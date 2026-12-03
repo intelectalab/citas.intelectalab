@@ -45,13 +45,13 @@ class CustomerImport
 
         return [
             'columns' => collect($columns)->map(fn ($c) => ['header' => $c['label'] . (!empty($c['required']) ? ' *' : ''), 'example' => $c['example']])->values()->all(),
-            'notes'   => array_values(array_filter([
+            'notes'   => array_filter([
                 'Los campos con * son obligatorios.',
                 'El celular se guarda con el código del país; puedes escribirlo con o sin él.',
                 'La fecha de nacimiento va como día/mes/año.',
                 'En Sexo escribe Masculino o Femenino.',
                 $sources ? 'En Cómo nos conoció escribe una de estas opciones o déjalo vacío: ' . implode(', ', $sources) . '.' : null,
-            ])),
+            ]),
         ];
     }
 
@@ -404,7 +404,7 @@ class CustomerImport
 
         return [
             'rows'    => $result,
-            'columns' => array_values(array_map(fn ($key) => self::COLUMNS[$key]['label'], array_keys($map))),
+            'columns' => array_map(fn ($key) => self::COLUMNS[$key]['label'], array_keys($map)),
             'missing_columns' => array_values(array_map(fn ($key) => self::COLUMNS[$key]['label'], array_diff(array_keys(self::columns()), array_keys($map)))),
             'counts'  => ['create' => $counts['create'] ?? 0, 'update' => $counts['update'] ?? 0, 'skip' => $counts['skip'] ?? 0, 'error' => $counts['error'] ?? 0],
         ];

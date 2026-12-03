@@ -361,7 +361,16 @@ export interface components {
             name: string;
             category?: string | null;
             duration_minutes: number;
+            /** @description Precio de la sede pedida en `branch_id`, o el precio base. */
             price: number;
+            /** @description Precio base del servicio. */
+            base_price?: number;
+            /** @description Precios distintos por sede. */
+            branch_prices?: {
+                /** Format: uuid */
+                branch_id: string;
+                price: number;
+            }[];
             /** @example PEN */
             currency?: string | null;
             /** @description `individual` o `group` (clase grupal). */
@@ -478,6 +487,11 @@ export interface components {
             document_number?: string | null;
             /** Format: date-time */
             created_at?: string | null;
+            /**
+             * @description Cómo nos conoció. Una de las opciones que la empresa tiene en Reglas del negocio.
+             * @example Instagram
+             */
+            heard_from?: string | null;
         };
         CustomerInput: {
             first_name: string;
@@ -492,6 +506,8 @@ export interface components {
             /** Format: date */
             birth_date?: string;
             address?: string;
+            /** @description Cómo nos conoció. Debe ser una de las opciones de la empresa (de fábrica: Instagram, Facebook, TikTok, Google, Referido, Pasaba por aquí, Otro). */
+            heard_from?: string;
         };
         SalePaid: {
             /** Format: uuid */
@@ -751,7 +767,10 @@ export type $defs = Record<string, never>;
 export interface operations {
     listServices: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Sede cuyo precio se devuelve en `price`. Sin ella, `price` es el precio base. */
+                branch_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1155,6 +1174,8 @@ export interface operations {
                 search?: string;
                 /** @description Correo exacto (sin distinguir mayúsculas). */
                 email?: string;
+                /** @description Solo los clientes que nos conocieron por esta opción (por ejemplo, Instagram). */
+                heard_from?: string;
                 /** @description Resultados por página (1 a 100). */
                 per_page?: components["parameters"]["PerPage"];
                 page?: components["parameters"]["Page"];

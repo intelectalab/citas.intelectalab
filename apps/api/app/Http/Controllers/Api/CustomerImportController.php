@@ -12,7 +12,9 @@ class CustomerImportController extends Controller
 {
     public function template(Request $request)
     {
-        return response()->json(CustomerImport::template($request->user()?->tenant));
+        $tenant = $request->user()?->tenant;
+
+        return response()->json(CustomerImport::template($tenant instanceof \App\Models\Tenant ? $tenant : null));
     }
 
     private function analyze(Request $request): array

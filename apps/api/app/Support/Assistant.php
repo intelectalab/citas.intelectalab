@@ -126,7 +126,9 @@ class Assistant
             return ['limit' => self::ADDON_CONVERSATIONS, 'used' => $used, 'reached' => !$open && $used >= self::ADDON_CONVERSATIONS, 'unit' => 'conversations', 'source' => 'addon'];
         }
 
-        $value = $tenant->activeSubscription?->plan?->limits[self::QUOTA_LIMIT] ?? null;
+        $subscription = $tenant->activeSubscription;
+        $plan = $subscription instanceof \App\Models\Subscription ? $subscription->plan : null;
+        $value = $plan instanceof \App\Models\SaaSPlan ? ($plan->limits[self::QUOTA_LIMIT] ?? null) : null;
         $limit = is_numeric($value) && (int) $value >= 0 ? (int) $value : null;
         $used = self::ready() ? $replies()->count() : 0;
 

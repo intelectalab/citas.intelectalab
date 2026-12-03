@@ -74,7 +74,7 @@ class Quotes
 
     public static function dentalChart(Tenant $tenant): bool
     {
-        if ($tenant->businessType?->slug === 'dental') {
+        if ($tenant->businessType()->value('slug') === 'dental') {
             return true;
         }
 

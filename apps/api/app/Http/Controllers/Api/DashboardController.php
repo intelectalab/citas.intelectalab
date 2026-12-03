@@ -154,7 +154,7 @@ class DashboardController extends Controller
                 'released'     => $today->whereIn('status', AppointmentFlow::RELEASED)->count(),
                 'occupancy'    => $scheduled > 0 ? min(100, (int) round($booked * 100 / $scheduled)) : null,
                 'branches'     => $branches,
-                'upcoming'     => ($agenda ? $upcoming : collect())->map(fn (Appointment $a) => [
+                'upcoming'     => ($agenda ? $upcoming : $upcoming->take(0))->map(fn (Appointment $a) => [
                     'id'           => $a->id,
                     'starts_at'    => $local($a->starts_at),
                     'who'          => $who($a),
@@ -185,7 +185,7 @@ class DashboardController extends Controller
             'assistant' => $own ? null : \App\Support\HomeBoard::assistant($tenant, $user),
             'my_day'    => $own ? \App\Support\HomeBoard::myDay($tenant, $user, $own, $limit, $now) : null,
             'pending'  => $pending,
-            'activity' => ($agenda ? $activity : collect())->map(fn (AppointmentStatusHistory $event) => [
+            'activity' => ($agenda ? $activity : $activity->take(0))->map(fn (AppointmentStatusHistory $event) => [
                 'at'      => $local($event->created_at),
                 'from'    => $event->from_status,
                 'to'      => $event->to_status,

@@ -153,8 +153,6 @@ class RuleCatalog
         'dependents.required' => 'required',
     ];
 
-    public const MANAGED_ELSEWHERE = [];
-
     public const OWN = ['booking.ask_email', 'booking.ask_document', 'crm.branch_staff_all_customers', 'crm.heard_from_options', 'loyalty.tier_gold_from', 'loyalty.tier_silver_from', 'loyalty.referral_bonus'];
 
     public const LIST_LIMITS = ['items' => 20, 'length' => 40];
@@ -263,7 +261,7 @@ class RuleCatalog
                 'factory'     => $factory,
                 'changed'     => $value !== $factory,
                 'stored_as'   => self::ALIASES[$key] ?? null,
-                'managed_in'  => self::MANAGED_ELSEWHERE[$key] ?? null,
+                'managed_in'  => null,
                 'admin_only'  => in_array($key, self::ADMIN_ONLY, true),
                 'decimal'     => in_array($key, self::DECIMALS, true),
                 'min'         => $range[0] ?? null,
@@ -281,10 +279,6 @@ class RuleCatalog
 
         if ($rule === null) {
             throw ValidationException::withMessages(['key' => 'Esa regla no existe.']);
-        }
-
-        if (isset(self::MANAGED_ELSEWHERE[$key])) {
-            throw ValidationException::withMessages(['value' => 'Esta regla se cambia en ' . self::MANAGED_ELSEWHERE[$key] . '.']);
         }
 
         if ($rule['type'] === 'bool') {

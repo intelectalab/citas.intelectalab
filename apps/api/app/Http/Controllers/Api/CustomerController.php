@@ -79,7 +79,7 @@ class CustomerController extends Controller
             'home_branch_id'            => ['nullable', 'uuid', \Illuminate\Validation\Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
             'preferred_professional_id' => ['nullable', 'uuid', \Illuminate\Validation\Rule::exists('professionals', 'id')->where('tenant_id', $tenantId)],
             'alert'                     => 'nullable|string|max:160',
-        ] + (\App\Support\CustomerSources::ready() ? ['heard_from' => ['nullable', 'string', 'max:60', \Illuminate\Validation\Rule::in(array_filter([...\App\Support\CustomerSources::options($request->user()->tenant), $currentHeard]))]] : []);
+        ] + (\App\Support\CustomerSources::ready() ? ['heard_from' => ['nullable', 'string', 'max:60', \Illuminate\Validation\Rule::in(array_filter([...\App\Support\CustomerSources::options($request->user()->tenant instanceof \App\Models\Tenant ? $request->user()->tenant : null), $currentHeard]))]] : []);
     }
 
     private const EXTRA_MESSAGES = [
@@ -256,7 +256,7 @@ class CustomerController extends Controller
     public function heardFrom(Request $request)
     {
         $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
+        abort_unless($tenant instanceof \App\Models\Tenant, 403);
 
         return response()->json(['ready' => \App\Support\CustomerSources::ready(), 'options' => \App\Support\CustomerSources::options($tenant)]);
     }
@@ -264,7 +264,7 @@ class CustomerController extends Controller
     public function segments(Request $request)
     {
         $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
+        abort_unless($tenant instanceof \App\Models\Tenant, 403);
 
         return response()->json(\App\Support\CustomerInsights::segmentCounts($tenant, $request->user()));
     }

@@ -555,7 +555,7 @@ class AppointmentController extends Controller
             'weight'       => $dependent->weight_kg !== null ? rtrim(rtrim(number_format((float) $dependent->weight_kg, 1, '.', ''), '0'), '.') . ' kg' : null,
             'kind'         => $dependent->kind,
             'color'        => $pet ? ($dependent->color ?? null) : null,
-            'sterilized'   => $pet && $dependent->sterilized !== null ? (bool) $dependent->sterilized : null,
+            'sterilized'   => $pet && $dependent->getAttribute('sterilized') !== null ? (bool) $dependent->getAttribute('sterilized') : null,
             'microchip'    => $pet ? ($dependent->microchip ?? null) : null,
             'relationship' => $pet ? null : ($dependent->relationship ?? null),
             'document'     => $pet ? null : ($dependent->document_number ?? null),

@@ -163,14 +163,15 @@ class Addons
             return collect();
         }
 
-        return Rls::bypass(fn () => DB::table('tenant_addons as t')
+        return collect(Rls::bypass(fn () => DB::table('tenant_addons as t')
             ->join('saas_addons as a', 'a.id', '=', 't.addon_id')
             ->where('t.tenant_id', $tenantId)
             ->where('t.status', 'removed')
             ->where('t.removed_reason', 'included')
             ->where('t.removed_at', '>=', now()->subDays($days))
             ->orderByDesc('t.removed_at')
-            ->get(['t.addon_id', 't.removed_at', 'a.name']));
+            ->get(['t.addon_id', 't.removed_at', 'a.name'])
+            ->all()));
     }
 
     public static function preview(Subscription $subscription, string $addonId, int $quantity): array
@@ -423,7 +424,7 @@ class Addons
                 'ends_at'   => $row->ends_at ? Carbon::parse($row->ends_at)->setTimezone($zone)->format('Y-m-d') : null,
                 'extra'     => $row->limit_key ? ['label' => self::LIMITS[$row->limit_key] ?? $row->limit_key, 'amount' => (int) $row->limit_amount * (int) $row->quantity] : null,
             ])->values()->all(),
-            'available' => self::catalog()->reject(fn ($addon) => self::included($addon, $subscription?->plan) && !$mine->firstWhere('addon_id', $addon->id))->map(fn ($addon) => [
+            'available' => self::catalog()->reject(fn ($addon) => self::included($addon, $subscription?->plan instanceof SaaSPlan ? $subscription->plan : null) && !$mine->firstWhere('addon_id', $addon->id))->map(fn ($addon) => [
                 'id'           => $addon->id,
                 'name'         => $addon->name,
                 'description'  => $addon->description,
@@ -436,7 +437,7 @@ class Addons
                 'id'         => $row->addon_id,
                 'name'       => $row->name,
                 'removed_on' => Carbon::parse($row->removed_at)->setTimezone($zone)->format('Y-m-d'),
-                'plan'       => $subscription?->plan?->name,
+                'plan'       => $subscription?->plan instanceof SaaSPlan ? $subscription->plan->name : null,
             ])->values()->all(),
             'billing_cycle' => $cycle,
             'total'         => self::total($tenant->id, $cycle),

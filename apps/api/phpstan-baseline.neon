@@ -1129,19 +1129,7 @@ parameters:
 			path: app/Http/Controllers/Api/CustomerController.php
 
 		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/CustomerController.php
-
-		-
 			message: '#^Parameter \#1 \$tenant of static method App\\Support\\CustomerInsights\:\:forList\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/CustomerController.php
-
-		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\CustomerInsights\:\:segmentCounts\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/CustomerController.php
@@ -3739,12 +3727,6 @@ parameters:
 			path: app/Support/Access.php
 
 		-
-			message: '#^Offset ''building'' on array\{section\: ''agenda''\|''care''\|''company''\|''footer''\|''inventory''\|''loyalty''\|''marketing''\|''sales''\|''start''\|''team'', screens\: array\{''Agenda'', ''Citas''\}\|array\{''Auditoría''\}\|array\{''Automatizaciones''\}\|array\{''Bloqueos y ausencias''\}\|array\{''Caja''\}\|array\{''Campañas''\}\|array\{''Clases''\}\|array\{''Cola sin cita''\}\|array\{''Comisiones''\}\|array\{''Configuración''\}\|array\{''Controles y…''\}\|array\{''Cupones''\}\|array\{''Empresa''\}\|array\{''Encuestas y reseñas''\}\|array\{''Fichas de atención''\}\|array\{''Horarios del equipo''\}\|array\{''Kárdex'', ''Traslados'', ''Compras''\}\|array\{''Libro de…''\}\|array\{''Lista de espera''\}\|array\{''Membresías''\}\|array\{''Mensajes''\}\|array\{''Mi empresa → Plan''\}\|array\{''Pagos'', ''Comprobantes''\}\|array\{''Paquetes''\}\|array\{''Presupuestos''\}\|array\{''Productos y stock''\}\|array\{''Punto de venta''\}\|array\{''Puntos'', ''Gift cards''\}\|array\{''Reportes''\}\|array\{''Salas y equipos''\}\|array\{''Servicios''\}\|array\{''Sucursales''\}\|array\{''Tiempos de atención''\}\|array\{''Usuarios y roles''\}\|array\{''Ventas''\}\|array\{''\{Clients\}''\}\|array\{''\{Pros\}''\}, short\: array\{plan\: ''Ver y pagar el plan''\}\|array\{view\: ''Abrir'', create\: ''Armar ventas'', edit\: ''Cambiar una venta…''\}\|array\{view\: ''Ver'', answer\: ''Responder''\}\|array\{view\: ''Ver'', create\: ''Agendar'', edit\: ''Reprogramar y notas'', confirm\: ''Confirmar'', checkin\: ''Marcar llegada'', start\: ''Empezar atención'', complete\: ''Completar'', noshow\: ''No asistió'', \.\.\.\}\|array\{view\: ''Ver'', create\: ''Agregar cajas'', edit\: ''Abrir, mover y…'', others\: ''Turnos de otros'', approve\: ''Aprobar cierres''\}\|array\{view\: ''Ver'', create\: ''Anotar'', edit\: ''Atender o retirar''\|''Cambiar o cerrar''\}\|array\{view\: ''Ver'', create\: ''Cobrar'', delete\: ''Anular y devolver'', approve\: ''Aprobar devoluciones''\}\|array\{view\: ''Ver'', create\: ''Crear planes'', edit\: ''Aprobar y avanzar…'', delete\: ''Anular''\}\|array\{view\: ''Ver'', create\: ''Crear'', edit\: ''Cambiar y dar más…'', delete\: ''Anular y devolver''\}\|array\{view\: ''Ver'', create\: ''Crear'', edit\: ''Cambiar y dar…'', delete\: ''Eliminar roles''\}\|array\{view\: ''Ver'', create\: ''Emitir y acreditar'', edit\: ''Ajustar y canjear'', delete\: ''Anular''\}\|array\{view\: ''Ver'', create\: ''Escribir'', edit\: ''Cambiar, cancelar y…'', reply\: ''Responder WhatsApp''\}\|array\{view\: ''Ver'', create\: ''Mover, comprar y…'', edit\: ''Contar, recibir y…'', delete\: ''Cancelar y eliminar''\}\|array\{view\: ''Ver'', create\: ''Programar'', edit\: ''Inscribir y…'', cancel\: ''Cancelar clase''\}\|array\{view\: ''Ver'', create\: ''Registrar'', edit\: ''Cambiar o dar por…''\}\|array\{view\: ''Ver'', create\?\: ''Crear''\|''Registrar'', edit\?\: ''Cambiar''\|''Cambiar datos''\|''Cambiar horarios''\|''Cambiar o cancelar''\|''Cambiar y poner…''\|''Encender y cambiar''\|''Gestionar y publicar''\|''Llenar, firmar y…'', delete\?\: ''Eliminar''\|''Quitar del catálogo''\}\|array\{view\: ''Ver'', money\: ''Ver montos'', own\: ''Sus números''\}\|array\{view\: ''Ver'', review\: ''Revisar comprobantes''\}\|array\{view\: ''Ver'', rules\: ''Reglas'', approve\: ''Aprobar'', pay\: ''Marcar pagadas''\}\}\|array\{section\: ''agenda''\|''care''\|''footer''\|''other'', screens\: array\{\}, note\: ''Es la pestaña…''\|''Está en…''\|''No es una pantalla\:…''\|''Se arman dentro de…'', short\: array\{\}\|array\{create\: ''Crear'', edit\: ''Cambiar'', delete\: ''Eliminar''\}\|array\{view\: ''Ver'', create\: ''Agregar'', edit\: ''Cambiar'', delete\: ''Eliminar''\}\|array\{view\: ''Ver'', edit\: ''Crear y revocar''\}\} on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Support/Access.php
-
-		-
 			message: '#^Parameter \#1 \$tenant of static method App\\Support\\Access\:\:ensureRoles\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -4151,12 +4133,6 @@ parameters:
 			identifier: return.type
 			count: 1
 			path: app/Support/Confirmations.php
-
-		-
-			message: '#^Parameter \#1 \$array \(non\-empty\-list\<''Alerta''\|''Apellidos''\|''Celular''\|''Correo''\|''Departamento''\|''Dirección''\|''Distrito''\|''Fecha de nacimiento''\|''Nombres''\|''Número de documento''\|''Observaciones''\|''Sexo''\|''Tipo de documento''\>\) of array_values is already a list, call has no effect\.$#'
-			identifier: arrayValues.list
-			count: 1
-			path: app/Support/CustomerImport.php
 
 		-
 			message: '#^Parameter \#1 \$array \(array\{0\: ''new'', 1\: ''frequent'', 2\: ''vip'', 3\: ''at_risk'', 4\: ''inactive'', 5\: ''no_visits'', 6\: ''birthday_month'', 7\?\: ''debt''\}\) of array_values is already a list, call has no effect\.$#'
@@ -4783,21 +4759,9 @@ parameters:
 			path: app/Support/PlanReceipts.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\SaaSPlan\>\|Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/PlanTransfers.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
 			identifier: argument.type
 			count: 2
-			path: app/Support/PlanTransfers.php
-
-		-
-			message: '#^Parameter \#1 \$plan of static method App\\Support\\Subscriptions\:\:price\(\) expects App\\Models\\SaaSPlan\|null, Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\SaaSPlan\>\|Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
 			path: app/Support/PlanTransfers.php
 
 		-

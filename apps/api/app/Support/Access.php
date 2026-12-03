@@ -769,7 +769,7 @@ class Access
                 'section_label' => self::SECTIONS[$layout['section']],
                 'screens'  => array_map(fn ($screen) => strtr($screen, $screenWords), $layout['screens']),
                 'note'     => $layout['note'] ?? null,
-                'building' => (bool) ($layout['building'] ?? false),
+                'building' => false,
                 'actions'  => $actions,
             ];
         }

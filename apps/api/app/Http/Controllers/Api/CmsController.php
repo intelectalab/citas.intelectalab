@@ -39,7 +39,7 @@ class CmsController extends Controller
             'description'     => $text($look['description'] ?? null),
             'primaryButton'   => $text($look['primary_button'] ?? null),
             'secondaryButton' => $text($look['secondary_button'] ?? null),
-            'cards'           => array_values(array_map(fn ($card) => ['icon' => $card['icon'] ?? 'calendar', 'title' => $card['title'] ?? '', 'text' => $card['text'] ?? null], array_filter((array) ($look['cards'] ?? []), fn ($card) => is_array($card) && !empty($card['title'])))),
+            'cards'           => array_values(array_map(fn ($card) => ['icon' => $card['icon'] ?? 'calendar', 'title' => $card['title'], 'text' => $card['text'] ?? null], array_filter((array) ($look['cards'] ?? []), fn ($card) => is_array($card) && !empty($card['title'])))),
             'heroVideo'       => $text($site['hero_video_url']),
             'rubrosTitle'     => $text($site['rubros_title']),
             'rubrosText'      => $text($site['rubros_text']),

@@ -81,7 +81,7 @@ class Customer extends Authenticatable
     {
         $branch = \App\Support\Access::ownBranchLimit($user);
 
-        if ($branch === null || !$user->tenant || (bool) \App\Support\RuleCatalog::value($user->tenant, 'crm.branch_staff_all_customers')) {
+        if ($branch === null || !$user->tenant instanceof Tenant || (bool) \App\Support\RuleCatalog::value($user->tenant, 'crm.branch_staff_all_customers')) {
             return null;
         }
 

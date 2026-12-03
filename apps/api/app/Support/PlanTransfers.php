@@ -168,7 +168,8 @@ class PlanTransfers
             throw ValidationException::withMessages(['voucher' => 'El comprobante pesa demasiado: usa uno de menos de 5 MB (una captura basta).']);
         }
 
-        $plan = !empty($values['plan_id']) ? SaaSPlan::findOrFail($values['plan_id']) : ($subscription->pending_plan_id ? SaaSPlan::find($subscription->pending_plan_id) : $subscription->plan);
+        $plan = !empty($values['plan_id']) ? SaaSPlan::whereKey($values['plan_id'])->firstOrFail() : ($subscription->pending_plan_id ? SaaSPlan::whereKey($subscription->pending_plan_id)->first() : $subscription->plan);
+        abort_unless($plan instanceof SaaSPlan, 422, 'Ese plan ya no existe.');
         $cycle = $values['billing_cycle'] ?? ($subscription->pending_plan_id ? $subscription->pending_billing_cycle : $subscription->billing_cycle) ?? 'monthly';
         if (!in_array($cycle, self::CYCLES, true)) {
             throw ValidationException::withMessages(['method_id' => self::MONTHLY_BLOCKED]);

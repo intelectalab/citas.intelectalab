@@ -423,7 +423,7 @@ class ServiceController extends Controller
             'buffer_before_minutes' => (int) $service->buffer_before_minutes,
             'buffer_after_minutes'  => (int) $service->buffer_after_minutes,
             'price'                 => (float) $service->price,
-            'tax'                   => \App\Support\Taxes::ready() ? \App\Support\Taxes::label(\App\Support\Taxes::resolve($service->tax_mode, $service->tax_rate, (float) \App\Support\Sales::rules(\App\Models\Tenant::find($service->tenant_id))['tax_rate']), $service->tax_mode === null) : null,
+            'tax'                   => \App\Support\Taxes::ready() ? \App\Support\Taxes::label(\App\Support\Taxes::resolve($service->getAttribute('tax_mode'), $service->getAttribute('tax_rate'), (float) \App\Support\Sales::rules(\App\Models\Tenant::find($service->tenant_id))['tax_rate']), $service->getAttribute('tax_mode') === null) : null,
             'status'                => $service->status_id ? Status::where('id', $service->status_id)->value('name') : null,
             'online_booking'        => (bool) $service->online_booking,
             'is_virtual'            => (bool) $service->is_virtual,

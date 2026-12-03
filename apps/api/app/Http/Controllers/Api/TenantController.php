@@ -169,14 +169,14 @@ class TenantController extends Controller
 
     private function creationPreview(array $validated, array $duplicates): array
     {
-        $type = \App\Models\BusinessType::find($validated['business_type_id']);
-        $plan = SaaSPlan::find($validated['plan_id']);
-        $template = $type?->template ?? [];
+        $type = \App\Models\BusinessType::findOrFail($validated['business_type_id']);
+        $plan = SaaSPlan::findOrFail($validated['plan_id']);
+        $template = $type->template ?? [];
         $setup = ($validated['setup'] ?? []) + ['cash' => true, 'warehouse' => true, 'series' => true, 'booking' => null];
         $names = [0 => 'Domingo', 1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado'];
         $trial = $validated['start_trial'] ?? true;
         $cycle = $validated['billing_cycle'] ?? 'monthly';
-        $symbol = $plan?->currency_symbol ?? 'S/';
+        $symbol = $plan->currency_symbol ?? 'S/';
 
         $hours = null;
         if (!empty($validated['hours'])) {
@@ -197,17 +197,17 @@ class TenantController extends Controller
                 'tax_id'     => $validated['tax_id'],
             ],
             'business_type' => [
-                'name'        => $type?->name,
+                'name'        => $type->name,
                 'services'    => collect($template['categories'] ?? [])->sum(fn ($c) => count($c['services'] ?? [])),
                 'rooms'       => count($template['rooms'] ?? []),
                 'packages'    => count($template['packages'] ?? []),
                 'memberships' => count($template['memberships'] ?? []),
             ],
             'plan' => [
-                'name'  => $plan?->name,
-                'price' => $symbol . ' ' . number_format((float) ($cycle === 'yearly' ? $plan?->price_yearly : $plan?->price_monthly), 2) . ($cycle === 'yearly' ? ' al año' : ' al mes'),
+                'name'  => $plan->name,
+                'price' => $symbol . ' ' . number_format((float) ($cycle === 'yearly' ? $plan->price_yearly : $plan->price_monthly), 2) . ($cycle === 'yearly' ? ' al año' : ' al mes'),
                 'start' => $trial
-                    ? 'Prueba de ' . (int) ($plan?->trial_config['trial_days'] ?? 14) . ' días'
+                    ? 'Prueba de ' . (int) ($plan->trial_config['trial_days'] ?? 14) . ' días'
                     : 'Activa desde hoy, cobro ' . ($cycle === 'yearly' ? 'anual' : 'mensual'),
             ],
             'branch' => [
