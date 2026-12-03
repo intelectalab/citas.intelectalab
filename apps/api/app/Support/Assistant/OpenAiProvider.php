@@ -17,13 +17,30 @@ class OpenAiProvider extends LlmProvider
         return 'OpenAI';
     }
 
-    private function request(array $body): array
+    private function reasoning(): array
+    {
+        $effort = (string) config('services.assistant.openai_reasoning', '');
+
+        return $effort !== '' && preg_match('/^(gpt-5|o\d)/', $this->model) ? ['reasoning_effort' => $effort] : [];
+    }
+
+    private function post(array $body): \Illuminate\Http\Client\Response
     {
         try {
-            $response = Http::withToken($this->apiKey)->acceptJson()->asJson()->timeout(60)->connectTimeout(8)
+            return Http::withToken($this->apiKey)->acceptJson()->asJson()->timeout(60)->connectTimeout(8)
                 ->post(rtrim((string) config('services.assistant.openai_url'), '/') . '/v1/chat/completions', $body + ['model' => $this->model]);
         } catch (ConnectionException $e) {
             throw $this->unreachable($e);
+        }
+    }
+
+    private function request(array $body): array
+    {
+        $reasoning = $this->reasoning();
+        $response = $this->post($body + $reasoning);
+
+        if ($reasoning && $response->status() === 400 && $response->json('error.param') === 'reasoning_effort') {
+            $response = $this->post($body);
         }
 
         if ($response->failed()) {

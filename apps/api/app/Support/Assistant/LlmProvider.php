@@ -82,6 +82,12 @@ abstract class LlmProvider implements Provider
             return ['action' => 'none', 'reason' => 'Faltan las herramientas del asistente.'];
         }
 
+        $limit = (int) ini_get('max_execution_time');
+
+        if ($limit > 0 && function_exists('set_time_limit')) {
+            set_time_limit(max(90, $limit));
+        }
+
         $result = $this->send(self::system($context, $tools), self::history($context), $tools);
 
         if ($tools->handoff) {

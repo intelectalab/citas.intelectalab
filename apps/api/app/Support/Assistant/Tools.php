@@ -105,6 +105,12 @@ class Tools
             return ['ok' => false, 'error' => 'Esa acción no está permitida.'];
         }
 
+        $input = $this->resolveIds($input);
+
+        if (isset($input['_error'])) {
+            return ['ok' => false, 'error' => $input['_error']];
+        }
+
         try {
             return match ($name) {
                 'ver_servicios'       => $this->services(),
@@ -123,7 +129,40 @@ class Tools
             return ['ok' => false, 'error' => $e->getMessage() ?: 'No se pudo hacer.'];
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return ['ok' => false, 'error' => 'No se encontró lo que buscas. Revisa el identificador.'];
+        } catch (\Illuminate\Database\QueryException $e) {
+            report($e);
+
+            return ['ok' => false, 'error' => 'No se pudo hacer por un problema del sistema: ofrece pasar con una persona.'];
         }
+    }
+
+    private function resolveIds(array $input): array
+    {
+        $lookups = [
+            'service_id'      => [fn () => $this->serviceQuery()->get(['id', 'name']), 'name', 'ese servicio', 'ver_servicios'],
+            'branch_id'       => [fn () => Branch::where('tenant_id', $this->tenant->id)->where('status', 'active')->get(['id', 'name']), 'name', 'esa sede', 'ver_sedes'],
+            'professional_id' => [fn () => Professional::where('tenant_id', $this->tenant->id)->get(['id', 'display_name']), 'display_name', 'ese profesional', 'buscar_horarios sin profesional'],
+        ];
+
+        foreach ($lookups as $key => [$rows, $column, $what, $hint]) {
+            $value = trim((string) ($input[$key] ?? ''));
+
+            if ($value === '' || Str::isUuid($value)) {
+                continue;
+            }
+
+            $plain = Str::lower(Str::ascii($value));
+            $match = $rows()->first(fn ($row) => Str::lower(Str::ascii((string) $row->{$column})) === $plain)
+                ?? $rows()->filter(fn ($row) => str_contains(Str::lower(Str::ascii((string) $row->{$column})), $plain))->whenNotEmpty(fn ($found) => $found->count() === 1 ? $found : collect())->first();
+
+            if (!$match) {
+                return ['_error' => "No se encontró {$what} «{$value}». Usa el identificador (id) que da {$hint}."];
+            }
+
+            $input[$key] = $match->id;
+        }
+
+        return $input;
     }
 
     private function serviceQuery()

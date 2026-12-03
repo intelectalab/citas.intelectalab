@@ -39,6 +39,7 @@ export default function PlatformIntegrationsCard() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [where, setWhere] = useState('');
 
   const apply = (payload: Payload) => {
     setData(payload);
@@ -57,8 +58,10 @@ export default function PlatformIntegrationsCard() {
       setBusy(key);
       setError('');
       setNotice('');
+      setWhere(key.startsWith('ai') ? 'ai' : 'captcha');
       const res = await call();
       if (res.data.ai) apply(res.data);
+      else api.get('/admin/integrations').then((fresh) => apply(fresh.data)).catch(() => undefined);
       done(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudo guardar.'));
@@ -111,6 +114,8 @@ export default function PlatformIntegrationsCard() {
             </button>
           )}
         </div>
+        {where === 'ai' && <SuccessAlert message={notice} />}
+        {where === 'ai' && <ErrorAlert message={error} />}
       </div>
 
       <div className="rounded-2xl border border-slate-200 p-4 space-y-3" data-platform-captcha>
@@ -146,8 +151,8 @@ export default function PlatformIntegrationsCard() {
         </div>
       </div>
 
-      <SuccessAlert message={notice} />
-      <ErrorAlert message={error} />
+      {where !== 'ai' && <SuccessAlert message={notice} />}
+      {where !== 'ai' && <ErrorAlert message={error} />}
       <IntegrationLogList entries={data.log} showKind />
       <GatewayWebhookList endpoint="/admin/payment-webhooks" canRetry hint="Avisos de Culqi y Mercado Pago sobre los cobros de los planes. Un aviso repetido no cobra dos veces; si uno falla, se reintenta solo y también lo puedes reintentar aquí." />
     </section>

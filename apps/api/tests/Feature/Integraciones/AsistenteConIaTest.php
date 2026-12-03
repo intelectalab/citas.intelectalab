@@ -292,3 +292,87 @@ describe('clave de OpenAI de verdad', function () {
         $this->as($this->co->owner)->postJson('/api/messaging/assistant/test')->assertOk()->assertJsonPath('message', \App\Support\Assistant::UNREADABLE);
     });
 });
+
+describe('lo visto en pantalla con OpenAI', function () {
+    it('pide a OpenAI que piense lo mínimo con gpt-5 para responder rápido, y no lo pide con otros modelos', function () {
+        ($this->ai)('openai');
+        $bodies = [];
+        Http::fake([OPENAI => function (HttpRequest $request) use (&$bodies) {
+            $bodies[] = $request->data();
+
+            return Http::response(['model' => $request->data()['model'], 'choices' => [['message' => ['role' => 'assistant', 'content' => 'Hola, ¿en qué te ayudo?']]]]);
+        }]);
+
+        ($this->inbound)('Hola');
+        DB::table('tenant_integrations')->where('kind', 'ai')->update(['settings' => json_encode(['model' => 'gpt-4.1-mini'])]);
+        ($this->inbound)('¿Atienden hoy?');
+
+        expect($bodies[0]['reasoning_effort'] ?? null)->toBe('minimal')
+            ->and($bodies[1])->not->toHaveKey('reasoning_effort');
+    });
+
+    it('si el modelo no acepta ese ajuste, vuelve a preguntar sin él', function () {
+        ($this->ai)('openai');
+        $bodies = [];
+        Http::fake([OPENAI => function (HttpRequest $request) use (&$bodies) {
+            $bodies[] = $request->data();
+
+            return isset($request->data()['reasoning_effort'])
+                ? Http::response(['error' => ['message' => 'Unsupported value', 'type' => 'invalid_request_error', 'param' => 'reasoning_effort', 'code' => 'unsupported_value']], 400)
+                : Http::response(['model' => 'gpt-5-mini', 'choices' => [['message' => ['role' => 'assistant', 'content' => 'Hola, ¿en qué te ayudo?']]]]);
+        }]);
+
+        ($this->inbound)('Hola');
+
+        expect($bodies)->toHaveCount(2)->and(($this->replies)())->toBe(['Hola, ¿en qué te ayudo?']);
+    });
+
+    it('si la IA pasa el nombre de la sede y del servicio en vez de su identificador, igual busca los horarios', function () {
+        ($this->ai)('openai');
+        $test = $this;
+        $results = [];
+        Http::fake([OPENAI => function (HttpRequest $request) use ($test, &$results) {
+            $tool = collect($request->data()['messages'])->firstWhere('role', 'tool');
+
+            if ($tool) {
+                $results[] = json_decode($tool['content'], true);
+
+                return Http::response(['model' => 'gpt-5-mini', 'choices' => [['message' => ['role' => 'assistant', 'content' => 'Tengo horas libres.']]]]);
+            }
+
+            return Http::response(['model' => 'gpt-5-mini', 'choices' => [['message' => ['role' => 'assistant', 'content' => null, 'tool_calls' => [[
+                'id' => 'call_1', 'type' => 'function',
+                'function' => ['name' => 'buscar_horarios', 'arguments' => json_encode(['service_id' => 'manicure', 'branch_id' => mb_strtoupper($test->co->branch->name), 'date' => $test->dia])],
+            ]]]]]]);
+        }]);
+
+        ($this->inbound)('¿Qué horas tienen para manicure?');
+
+        expect($results[0]['ok'])->toBeTrue()->and($results[0]['horas'])->not->toBeEmpty();
+    });
+
+    it('si el nombre no corresponde a ninguna sede, le dice a la IA que use el identificador, sin error de base de datos', function () {
+        ($this->ai)('openai');
+        $test = $this;
+        $results = [];
+        Http::fake([OPENAI => function (HttpRequest $request) use ($test, &$results) {
+            $tool = collect($request->data()['messages'])->firstWhere('role', 'tool');
+
+            if ($tool) {
+                $results[] = json_decode($tool['content'], true);
+
+                return Http::response(['model' => 'gpt-5-mini', 'choices' => [['message' => ['role' => 'assistant', 'content' => '¿En qué sede?']]]]);
+            }
+
+            return Http::response(['model' => 'gpt-5-mini', 'choices' => [['message' => ['role' => 'assistant', 'content' => null, 'tool_calls' => [[
+                'id' => 'call_1', 'type' => 'function',
+                'function' => ['name' => 'buscar_horarios', 'arguments' => json_encode(['service_id' => $test->servicio->id, 'branch_id' => 'Miraflores', 'date' => $test->dia])],
+            ]]]]]]);
+        }]);
+
+        ($this->inbound)('¿Tienen hora en Miraflores?');
+
+        expect($results[0]['ok'])->toBeFalse()->and($results[0]['error'])->toContain('ver_sedes')->not->toContain('SQLSTATE')
+            ->and(($this->replies)())->toBe(['¿En qué sede?']);
+    });
+});

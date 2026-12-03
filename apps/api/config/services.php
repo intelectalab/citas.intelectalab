@@ -36,6 +36,7 @@ return [
         'anthropic_model' => env('ASSISTANT_ANTHROPIC_MODEL', 'claude-sonnet-5-5'),
         'openai_url' => env('OPENAI_API_URL', 'https://api.openai.com'),
         'openai_model' => env('ASSISTANT_OPENAI_MODEL', 'gpt-5-mini'),
+        'openai_reasoning' => env('ASSISTANT_OPENAI_REASONING', 'minimal'),
         'max_turns' => (int) env('ASSISTANT_MAX_TURNS', 6),
     ],
 
