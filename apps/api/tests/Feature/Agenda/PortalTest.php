@@ -94,10 +94,11 @@ describe('adelanto', function () {
     });
 
     it('si otra persona toma el horario antes del pago, el link se anula y no se cobra', function () {
-        $token = ($this->reservar)($this->at($this->co->tenant, '10:00'))->assertStatus(202)->json('deposit.token');
+        $inicio = $this->at($this->co->tenant, '10:00');
+        $token = ($this->reservar)($inicio)->assertStatus(202)->json('deposit.token');
         $otra = $this->customer($this->co->tenant, 'Marta', 'Quispe');
         $this->travelTo(now()->addMinutes(\App\Support\PaymentLinks::HOLD_MINUTES + 1));
-        $this->book($this->co, $otra, $this->servicio, $this->ana, $this->at($this->co->tenant, '10:00'))->assertCreated();
+        $this->book($this->co, $otra, $this->servicio, $this->ana, $inicio)->assertCreated();
 
         $this->postJson("/api/pay/{$token}/simulate", ['result' => 'approved'])->assertStatus(422);
 
