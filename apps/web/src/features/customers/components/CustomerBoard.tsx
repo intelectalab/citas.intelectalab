@@ -11,21 +11,8 @@ import { PAGE_SIZE } from '@/app/components/common/Pager';
 import { dateOf, formatDate, timeOf } from '@/features/appointments/appointments';
 import type { BoardInfo } from '../board';
 
-export interface BoardCustomer {
-  id: string;
-  first_name: string;
-  last_name: string;
-  phone?: string | null;
-  pipeline_stage_id?: string | null;
-  last_visit?: string | null;
-  next_visit?: string | null;
-  stage_manual_at?: string | null;
-  code?: string;
-  email?: string | null;
-  document_number?: string | null;
-  insights?: CustomerInsights | null;
-  dependents?: { id: string; name: string }[];
-}
+import type { ClientesSchemas } from '@/types/panel';
+export type BoardCustomer = ClientesSchemas['BoardCustomer'];
 
 interface CustomerBoardProps {
   rows: BoardCustomer[];
@@ -111,7 +98,7 @@ export default function CustomerBoard({ rows, info, clientWord, onMove, onEditCo
 
                 <div className="flex flex-col gap-2.5 flex-1">
                   {cards.length === 0 && (
-                    <p className="text-xs text-slate-400 text-center py-6 border border-dashed border-slate-200 rounded-xl">
+                    <p className="text-xs text-slate-500 text-center py-6 border border-dashed border-slate-200 rounded-xl">
                       {info.can_move ? 'Suelta aquí una tarjeta.' : 'Nadie en esta etapa.'}
                     </p>
                   )}
@@ -128,7 +115,7 @@ export default function CustomerBoard({ rows, info, clientWord, onMove, onEditCo
                       <CustomerLink id={row.id} className="block text-sm font-bold text-brand-ink truncate">{`${row.first_name} ${row.last_name}`}</CustomerLink>
                       {row.stage_manual_at && <span data-manual-stage title="Se movió a mano: aquí se queda hasta su próxima cita" className="inline-block text-[10px] font-semibold text-violet-700 bg-violet-50 border border-violet-100 rounded-md px-1.5 py-0.5">Movido a mano</span>}
                       <div className="space-y-1 text-xs text-slate-500">
-                        <span className="flex items-center gap-1.5"><Phone size={12} className="text-slate-400 shrink-0" />{formatPhone(row.phone) || 'Sin teléfono'}</span>
+                        <span className="flex items-center gap-1.5"><Phone size={12} className="text-slate-500 shrink-0" />{formatPhone(row.phone) || 'Sin teléfono'}</span>
                         <span className="flex items-center gap-1.5"><CalendarCheck size={12} className="text-emerald-600 shrink-0" />{row.last_visit ? `Última visita: ${shortDate(row.last_visit)}` : 'Aún sin atenciones'}</span>
                         <span className="flex items-center gap-1.5"><CalendarClock size={12} className="text-sky-600 shrink-0" />
                           {row.next_visit ? <span className="first-letter:uppercase">Próxima cita: {formatDate(dateOf(row.next_visit), { weekday: 'short', day: 'numeric', month: 'short' })}, {timeOf(row.next_visit)}</span> : 'Sin cita agendada'}

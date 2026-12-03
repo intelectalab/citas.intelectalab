@@ -168,10 +168,10 @@ export default function PortalBenefits({ data, currency }: { data: PortalBenefit
                         <span className="block text-xs font-semibold text-rose-600" data-expired>{expiredAll ? 'Vencidos' : `Vencieron ${m.expired_points}`}</span>
                       )}
                       {m.points > 0 && m.expired_points === 0 && m.expires_at && (
-                        <span className="block text-xs text-slate-400">Vencen el {shortDate(m.expires_at)}</span>
+                        <span className="block text-xs text-slate-500">Vencen el {shortDate(m.expires_at)}</span>
                       )}
                     </div>
-                    <span className={`text-sm font-black tabular-nums shrink-0 ${m.points > 0 ? (expiredAll ? 'text-slate-400 line-through' : 'text-emerald-700') : 'text-rose-700'}`}>
+                    <span className={`text-sm font-black tabular-nums shrink-0 ${m.points > 0 ? (expiredAll ? 'text-slate-500 line-through' : 'text-emerald-700') : 'text-rose-700'}`}>
                       {m.points > 0 ? `+${m.points}` : m.points}
                     </span>
                   </li>

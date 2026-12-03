@@ -1,11 +1,7 @@
 import { X } from 'lucide-react';
 
-export interface CustomerTag {
-  id: string;
-  name: string;
-  color: string | null;
-  customers?: number;
-}
+import type { ClientesSchemas } from '@/types/panel';
+export type CustomerTag = ClientesSchemas['CustomerTag'];
 
 export default function TagChip({ tag, onRemove, size = 'md' }: { tag: CustomerTag; onRemove?: () => void; size?: 'sm' | 'md' }) {
   return (
@@ -16,7 +12,7 @@ export default function TagChip({ tag, onRemove, size = 'md' }: { tag: CustomerT
       <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: tag.color ?? undefined }} />
       <span className="truncate max-w-40">{tag.name}</span>
       {onRemove && (
-        <button type="button" data-action="remove-tag" title={`Quitar ${tag.name}`} onClick={onRemove} className="-mr-1 p-0.5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors">
+        <button type="button" data-action="remove-tag" title={`Quitar ${tag.name}`} onClick={onRemove} className="-mr-1 p-0.5 rounded-full text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors">
           <X size={12} />
         </button>
       )}

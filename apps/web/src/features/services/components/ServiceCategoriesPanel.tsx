@@ -113,9 +113,9 @@ export default function ServiceCategoriesPanel({ isOpen, onClose, canCreate, can
                   <div className="flex items-center gap-3">
                     <span className="w-3.5 h-3.5 rounded shrink-0" style={{ backgroundColor: categoryColor(row.color) }} />
                     <span className="flex-1 min-w-0 text-sm font-semibold text-slate-800 truncate">{row.name}</span>
-                    <span className="text-xs text-slate-400 whitespace-nowrap">{row.services_count ?? 0} {(row.services_count ?? 0) === 1 ? 'servicio' : 'servicios'}</span>
+                    <span className="text-xs text-slate-500 whitespace-nowrap">{row.services_count ?? 0} {(row.services_count ?? 0) === 1 ? 'servicio' : 'servicios'}</span>
                     {canEdit && (
-                      <button type="button" title={`Editar ${row.name}`} data-edit-category={row.id} onClick={() => setEditing({ ...row })} className="p-1.5 text-slate-400 hover:text-brand-ink hover:bg-slate-100 rounded-lg">
+                      <button type="button" title={`Editar ${row.name}`} data-edit-category={row.id} onClick={() => setEditing({ ...row })} className="p-1.5 text-slate-500 hover:text-brand-ink hover:bg-slate-100 rounded-lg">
                         <Pencil size={14} />
                       </button>
                     )}

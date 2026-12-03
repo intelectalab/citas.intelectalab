@@ -92,7 +92,7 @@ export default function ComplaintDetail({ id, platform = false }: { id: string; 
             [item.good_type === 'producto' ? 'Producto' : 'Servicio', item.good_description],
             ['Monto', item.amount !== null ? money(item.amount, item.currency) : 'No lo indicó'],
           ]} />
-          <p className="text-xs text-slate-400">Libro de {issuerLine(item.company) || item.company.name}</p>
+          <p className="text-xs text-slate-500">Libro de {issuerLine(item.company) || item.company.name}</p>
         </section>
 
         <section className={card}>

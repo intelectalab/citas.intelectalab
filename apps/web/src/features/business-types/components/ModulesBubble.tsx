@@ -77,19 +77,19 @@ export default function ModulesBubble({ modulesOff }: ModulesBubbleProps) {
             <div className="flex items-center justify-between gap-3">
               <span className="text-sm font-bold text-brand-ink">{enabled} módulos encendidos</span>
               {total - enabled > 0 && (
-                <span className="text-xs font-medium text-slate-400">{total - enabled} apagados</span>
+                <span className="text-xs font-medium text-slate-500">{total - enabled} apagados</span>
               )}
             </div>
 
             <div className="columns-2 gap-x-6" data-module-columns>
               {MODULE_GROUPS.map((group) => (
                 <div key={group.key} className="space-y-2 break-inside-avoid mb-4">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">{group.title}</span>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">{group.title}</span>
                   <ul className="space-y-2">
                     {group.items.map((item) => {
                       const isOn = !modulesOff.includes(item.key);
                       return (
-                        <li key={item.key} className={`flex items-start gap-2 text-xs leading-snug ${isOn ? 'text-slate-700' : 'text-slate-400 line-through decoration-slate-300'}`}>
+                        <li key={item.key} className={`flex items-start gap-2 text-xs leading-snug ${isOn ? 'text-slate-700' : 'text-slate-500 line-through decoration-slate-300'}`}>
                           {isOn
                             ? <Check size={13} className="text-emerald-500 shrink-0 mt-0.5" />
                             : <Minus size={13} className="text-slate-300 shrink-0 mt-0.5" />}

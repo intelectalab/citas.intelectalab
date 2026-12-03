@@ -68,14 +68,14 @@ export function FieldPreview({ field }: { field: TemplateField }) {
               ))}
             </div>
           ))}
-          <span className="block text-center text-[10px] text-slate-400 pt-1">Odontograma: se marca el estado de cada pieza</span>
+          <span className="block text-center text-[10px] text-slate-500 pt-1">Odontograma: se marca el estado de cada pieza</span>
         </div>
       );
 
     case 'next_control':
       return (
         <div className="flex items-center gap-2">
-          <div className={`${blankLine} flex-1 flex items-center gap-2 px-3 text-xs text-slate-400`}>
+          <div className={`${blankLine} flex-1 flex items-center gap-2 px-3 text-xs text-slate-500`}>
             <CalendarClock size={14} /> dd/mm/aaaa
           </div>
           {field.days ? (
@@ -111,7 +111,7 @@ export default function RecordPreview({ record, color, businessTypeName }: Recor
       <div className="grid grid-cols-3 gap-3 px-6 py-4 bg-slate-50 border-b border-slate-200">
         {['Cliente', 'Servicio', 'Fecha'].map((label) => (
           <div key={label}>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</span>
             <span className="block h-5 border-b border-dashed border-slate-300" />
           </div>
         ))}
@@ -119,7 +119,7 @@ export default function RecordPreview({ record, color, businessTypeName }: Recor
 
       <div className="px-6 py-5 space-y-5">
         {record.fields.length === 0 && (
-          <p className="text-xs text-slate-400 italic">La ficha aún no tiene campos.</p>
+          <p className="text-xs text-slate-500 italic">La ficha aún no tiene campos.</p>
         )}
 
         {record.fields.map((field, index) => (
@@ -144,14 +144,14 @@ export default function RecordPreview({ record, color, businessTypeName }: Recor
           </div>
           <p className="text-xs text-slate-600 leading-relaxed">{record.consent_text}</p>
           <div className="flex items-end gap-2 pt-3">
-            <PenLine size={14} className="text-slate-400 mb-0.5" />
+            <PenLine size={14} className="text-slate-500 mb-0.5" />
             <span className="flex-1 border-b border-slate-400" />
-            <span className="text-[10px] text-slate-400">Firma del cliente</span>
+            <span className="text-[10px] text-slate-500">Firma del cliente</span>
           </div>
         </div>
       )}
 
-      <div className="px-6 py-3 border-t border-slate-100 text-[10px] text-slate-400 flex items-center justify-between">
+      <div className="px-6 py-3 border-t border-slate-100 text-[10px] text-slate-500 flex items-center justify-between">
         <span>{record.fields.length} campos · {record.fields.filter((field) => field.required).length} obligatorios</span>
         <span>Vista previa</span>
       </div>

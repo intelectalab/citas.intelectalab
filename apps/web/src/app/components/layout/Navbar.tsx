@@ -94,7 +94,7 @@ export default function Navbar({ onOpenMenu }: { onOpenMenu?: () => void }) {
               <span className="block text-sm font-semibold text-gray-700">{userName}</span>
               {context && <span className="block text-[11px] text-slate-500">{context}</span>}
             </span>
-            <ChevronDown size={14} className={`text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown size={14} className={`text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {isOpen && (
@@ -102,7 +102,7 @@ export default function Navbar({ onOpenMenu }: { onOpenMenu?: () => void }) {
               <div className="px-4 py-3.5 border-b border-slate-100">
                 <span className="block text-sm font-bold text-slate-900">{userName}</span>
                 <span className="block text-xs text-slate-500 truncate">{user?.email}</span>
-                <span className="block text-xs text-slate-400 mt-0.5">{roleLabel}{context ? ` · ${context}` : ''}</span>
+                <span className="block text-xs text-slate-500 mt-0.5">{roleLabel}{context ? ` · ${context}` : ''}</span>
               </div>
 
               {(user?.branch_choices?.length ?? 0) > 1 && (
@@ -114,28 +114,28 @@ export default function Navbar({ onOpenMenu }: { onOpenMenu?: () => void }) {
               <div className="py-1.5 border-b border-slate-100">
                 {!user?.impersonator && (
                   <Link href="/account" role="menuitem" data-action="my-account" onClick={() => setIsOpen(false)} className={itemClass}>
-                    <UserRound size={16} className="text-slate-400" /> Mi cuenta
+                    <UserRound size={16} className="text-slate-500" /> Mi cuenta
                   </Link>
                 )}
                 <button type="button" role="menuitem" onClick={toggleTheme} className={itemClass}>
-                  {theme === 'dark' ? <Moon size={16} className="text-slate-400" /> : <Sun size={16} className="text-slate-400" />}
+                  {theme === 'dark' ? <Moon size={16} className="text-slate-500" /> : <Sun size={16} className="text-slate-500" />}
                   <span className="flex-1">Tema: {theme === 'dark' ? 'oscuro' : 'claro'}</span>
-                  <span className="text-[11px] font-semibold text-slate-400">Cambiar</span>
+                  <span className="text-[11px] font-semibold text-slate-500">Cambiar</span>
                 </button>
               </div>
 
               <div className="py-1.5">
                 {user?.impersonator ? (
                   <button type="button" role="menuitem" onClick={stopImpersonation} className={itemClass}>
-                    <LifeBuoy size={16} className="text-slate-400" /> Salir de la sesión de soporte
+                    <LifeBuoy size={16} className="text-slate-500" /> Salir de la sesión de soporte
                   </button>
                 ) : (
                   <button type="button" role="menuitem" onClick={handleSwitchAccount} className={itemClass}>
-                    <Users size={16} className="text-slate-400" /> Cambiar de cuenta
+                    <Users size={16} className="text-slate-500" /> Cambiar de cuenta
                   </button>
                 )}
                 <button type="button" role="menuitem" onClick={logout} className={itemClass}>
-                  <LogOut size={16} className="text-slate-400" /> Cerrar sesión
+                  <LogOut size={16} className="text-slate-500" /> Cerrar sesión
                 </button>
               </div>
             </div>

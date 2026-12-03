@@ -232,7 +232,7 @@ export default function ProfessionalDetail() {
                 data-action="edit-professional"
                 title={`Editar ${vocab.pro.toLowerCase()}`}
                 onClick={() => setEditing(true)}
-                className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors shrink-0"
+                className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors shrink-0"
               >
                 <Pencil size={16} />
               </button>
@@ -253,7 +253,7 @@ export default function ProfessionalDetail() {
           <dl className="space-y-3">
             {facts.filter(([, , value]) => value).map(([icon, label, value]) => (
               <div key={label} className="flex items-start gap-3">
-                <span className="mt-0.5 text-slate-400 shrink-0">{icon}</span>
+                <span className="mt-0.5 text-slate-500 shrink-0">{icon}</span>
                 <div className="min-w-0">
                   <dt className={smallLabel}>{label}</dt>
                   <dd className="text-sm font-semibold text-slate-800 break-words">{value}</dd>
@@ -349,7 +349,7 @@ export default function ProfessionalDetail() {
                     {day.label}{isToday ? ' · hoy' : ''}
                   </span>
                   {ranges.length === 0 ? (
-                    <span className="text-sm text-slate-400">No atiende</span>
+                    <span className="text-sm text-slate-500">No atiende</span>
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
                       {ranges.map((range, index) => (
@@ -369,13 +369,13 @@ export default function ProfessionalDetail() {
             <div className="px-6 py-4 border-t border-slate-100" data-card="blocks">
               <span className={`flex items-center gap-1.5 ${smallLabel}`}><CalendarOff size={13} /> Ausencias</span>
               {blocks.length + pastBlocks.length === 0 ? (
-                <p className="text-sm text-slate-400 mt-1.5">Ninguna registrada.</p>
+                <p className="text-sm text-slate-500 mt-1.5">Ninguna registrada.</p>
               ) : (
                 <ul className="mt-2 space-y-1.5">
                   {[...blocks, ...pastBlocks.filter((p) => !blocks.some((b) => b.id === p.id))].map((block) => {
                     const nowLocal = new Date().toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16);
                     const phase = block.ends_at.slice(0, 16) < nowLocal ? 'past' : block.starts_at.slice(0, 16) <= nowLocal ? 'now' : 'next';
-                    const tag = { past: ['Pasada', 'bg-slate-100 text-slate-500'], now: ['En curso', 'bg-amber-50 text-amber-700'], next: ['Programada', 'bg-sky-50 text-sky-700'] }[phase];
+                    const tag = { past: ['Pasada', 'bg-slate-100 text-slate-600'], now: ['En curso', 'bg-amber-50 text-amber-700'], next: ['Programada', 'bg-sky-50 text-sky-700'] }[phase];
                     return (
                     <li key={block.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm" data-block-phase={phase}>
                       <span className="text-slate-700">
@@ -413,7 +413,7 @@ export default function ProfessionalDetail() {
               </p>
             </div>
             {appointments.length === 0 ? (
-              <p className="px-6 pb-6 text-sm text-slate-400">Sin citas en este periodo.</p>
+              <p className="px-6 pb-6 text-sm text-slate-500">Sin citas en este periodo.</p>
             ) : focus && FOCUS_TITLES[focus] ? (
               <div className="border-t border-slate-100 flex flex-col" data-list="focus">
                 <div className="flex items-center justify-between gap-3 px-5 pt-3">

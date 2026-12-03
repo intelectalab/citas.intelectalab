@@ -265,7 +265,7 @@ export default function ServicesTable() {
               {service.name}
             </button>
             {service.kind === 'group' && <span className={`${pill} ml-1.5 bg-sky-50 text-sky-700`} data-class-badge>Clase · cupo {service.capacity ?? 1}</span>}
-            <span className="flex items-center gap-1.5 text-xs text-slate-400">
+            <span className="flex items-center gap-1.5 text-xs text-slate-500">
               {service.category && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: categoryColor(service.category.color) }} />}
               {service.category?.name || 'Sin categoría'}
             </span>
@@ -278,11 +278,11 @@ export default function ServicesTable() {
       cell: (service) => (
         <div key={`duration-${service.id}`} className="flex flex-col text-xs text-slate-600 gap-0.5">
           <div className="flex items-center gap-1 font-medium">
-            <Clock size={13} className="text-slate-400" />
+            <Clock size={13} className="text-slate-500" />
             <span>{service.duration_minutes} min</span>
           </div>
           {(service.buffer_before_minutes > 0 || service.buffer_after_minutes > 0) && (
-            <span className="text-slate-400 text-[11px]">
+            <span className="text-slate-500 text-[11px]">
               {[service.buffer_before_minutes > 0 && `Preparación ${service.buffer_before_minutes} min`, service.buffer_after_minutes > 0 && `limpieza ${service.buffer_after_minutes} min`].filter(Boolean).join(' · ')}
             </span>
           )}
@@ -294,8 +294,8 @@ export default function ServicesTable() {
       cell: (service) => (
         <div key={`price-${service.id}`} className="inline-flex items-center gap-1 font-semibold text-slate-700">
           <span>{formatMoney(priceOf(service))}</span>
-          {focus && service.branch_prices?.some((p) => p.branch_id === focus) && <span className="text-[11px] font-medium text-slate-400" title={`Precio general: ${Number(service.price).toFixed(2)}`}>de la sede</span>}
-          {!focus && (service.branch_prices?.length ?? 0) > 0 && <span className="text-[11px] font-medium text-slate-400">varía por sede</span>}
+          {focus && service.branch_prices?.some((p) => p.branch_id === focus) && <span className="text-[11px] font-medium text-slate-500" title={`Precio general: ${Number(service.price).toFixed(2)}`}>de la sede</span>}
+          {!focus && (service.branch_prices?.length ?? 0) > 0 && <span className="text-[11px] font-medium text-slate-500">varía por sede</span>}
           {taxBadge(service) && <span className="text-[11px] font-medium text-amber-700" data-tax-badge>{taxBadge(service)}</span>}
         </div>
       ),
@@ -311,7 +311,7 @@ export default function ServicesTable() {
         return (
           <span key={`pros-${service.id}`} className="text-sm font-semibold text-slate-700" title={names.join(', ')} data-pros-count={names.length}>
             {names.length}
-            {!service.professional_ids?.length && names.length > 0 && <span className="block text-[11px] font-medium text-slate-400">{vocab.pick('pro', 'todos', 'todas')}</span>}
+            {!service.professional_ids?.length && names.length > 0 && <span className="block text-[11px] font-medium text-slate-500">{vocab.pick('pro', 'todos', 'todas')}</span>}
           </span>
         );
       },
@@ -361,14 +361,14 @@ export default function ServicesTable() {
         <div key={`actions-${service.id}`} className="flex items-center gap-2">
           {canEdit && (<button
             onClick={() => openService(service)}
-            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
             title="Editar"
           >
             <Pencil size={16} />
           </button>)}
           <Can permission="services.delete" what="eliminar servicios"><button
             onClick={() => handleDelete(service.id)}
-            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
             title="Eliminar"
           >
             <Trash2 size={16} />
@@ -391,12 +391,12 @@ export default function ServicesTable() {
       {categories.length > 0 && (
         <div className="flex gap-2 overflow-x-auto pb-3 -mx-1 px-1" role="group" aria-label="Categorías" data-category-chips>
           <button type="button" className={chip(!filters.category_id)} aria-pressed={!filters.category_id} onClick={() => handleFilterChange('category_id', '')}>
-            Todas <span className="text-slate-400">{byTab.length}</span>
+            Todas <span className="text-slate-500">{byTab.length}</span>
           </button>
           {categories.map((cat) => (
             <button key={cat.id} type="button" data-category-chip={cat.id} className={chip(filters.category_id === cat.id)} aria-pressed={filters.category_id === cat.id} onClick={() => handleFilterChange('category_id', filters.category_id === cat.id ? '' : cat.id)}>
               <span className="w-2 h-2 rounded-full" style={{ backgroundColor: categoryColor(cat.color) }} />
-              {cat.name} <span className="text-slate-400">{countIn(cat.id)}</span>
+              {cat.name} <span className="text-slate-500">{countIn(cat.id)}</span>
             </button>
           ))}
         </div>

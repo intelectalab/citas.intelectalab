@@ -180,7 +180,7 @@ export default function MessagesBoard() {
       cell: (m) => (
         <div key={`to-${m.id}`} className="text-sm">
           <span className="block font-semibold text-slate-700">{m.customer ? <CustomerLink id={m.customer.id}>{m.customer.name}</CustomerLink> : m.to_name ?? '—'}</span>
-          <span className="block text-xs text-slate-400">{m.channel === 'whatsapp' ? `WhatsApp · ${m.to ? `+${m.to}` : 'sin celular'}` : m.to ?? 'Sin correo'}</span>
+          <span className="block text-xs text-slate-500">{m.channel === 'whatsapp' ? `WhatsApp · ${m.to ? `+${m.to}` : 'sin celular'}` : m.to ?? 'Sin correo'}</span>
         </div>
       ),
     },
@@ -189,7 +189,7 @@ export default function MessagesBoard() {
       cell: (m) => (
         <div key={`subject-${m.id}`} className="min-w-0 max-w-md">
           <button type="button" data-open-message={m.subject ?? ''} onClick={() => setDetail(m)} className={`${styles.customerName} hover:text-brand-accent transition-colors text-left truncate block max-w-full`}>{m.subject ?? '(sin asunto)'}</button>
-          <span className="block text-xs text-slate-400">{m.kind_label}</span>
+          <span className="block text-xs text-slate-500">{m.kind_label}</span>
         </div>
       ),
     },
@@ -205,7 +205,7 @@ export default function MessagesBoard() {
     {
       header: 'Acciones',
       cell: (m) => (
-        <button key={`actions-${m.id}`} type="button" title="Ver el mensaje" onClick={() => setDetail(m)} className="p-1.5 text-slate-400 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors">
+        <button key={`actions-${m.id}`} type="button" title="Ver el mensaje" onClick={() => setDetail(m)} className="p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors">
           <Eye size={16} />
         </button>
       ),

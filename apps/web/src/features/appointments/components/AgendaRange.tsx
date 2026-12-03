@@ -8,23 +8,10 @@ import {
   type Appointment,
 } from '../appointments';
 
-export interface RangeProfessional {
-  id: string;
-  display_name: string;
-  color_code: string | null;
-  schedules: { weekday: number; starts: string; ends: string; date?: string }[];
-}
+import type { AgendaSchemas } from '@/types/panel';
+export type RangeProfessional = AgendaSchemas['AgendaRangeProfessional'];
 
-export interface RangePayload {
-  from: string;
-  to: string;
-  now: string;
-  holidays: { date: string; name: string; closed: boolean }[];
-  professionals: RangeProfessional[];
-  blocks: { professional_id: string | null; starts: string; ends: string; reason: string | null; kind?: string; class_id?: string }[];
-  my_professional_id?: string | null;
-  appointments: Appointment[];
-}
+export type RangePayload = AgendaSchemas['AgendaRange'];
 
 export const WEEKDAY_NAMES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -185,7 +172,7 @@ export function AgendaWeek({ data, days, appointments, professionalId, colors, i
             const occ = occupancyOn(data, day, professionalId, appointments);
             return (
               <button key={day} type="button" data-week-head={day} onClick={() => onDay(day)} title="Ver este día" className={`flex-1 px-2 py-2 border-l border-slate-200 text-left hover:bg-white ${day === today ? 'bg-brand-soft/20' : ''}`}>
-                <span className="block text-[11px] font-bold uppercase text-slate-400">{WEEKDAY_NAMES[index]}</span>
+                <span className="block text-[11px] font-bold uppercase text-slate-500">{WEEKDAY_NAMES[index]}</span>
                 <span className={`block text-lg font-extrabold leading-tight ${day === today ? 'text-brand-accent' : 'text-slate-800'}`}>{Number(day.slice(8, 10))}</span>
                 {!closed && (
                   <span className="block text-[10px] font-semibold text-slate-500 truncate" data-week-summary={day}>
@@ -342,7 +329,7 @@ export function AgendaMonth({ data, days, appointments, professionalId, colors, 
   return (
     <div data-month>
       <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
-        {WEEKDAY_NAMES.map((name) => <span key={name} className="px-2 py-2 text-[11px] font-bold uppercase text-slate-400 text-center sm:text-left">{name}</span>)}
+        {WEEKDAY_NAMES.map((name) => <span key={name} className="px-2 py-2 text-[11px] font-bold uppercase text-slate-500 text-center sm:text-left">{name}</span>)}
       </div>
       <div className="grid grid-cols-7">
         {days.map((day) => {

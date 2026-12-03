@@ -234,7 +234,7 @@ export default function SchedulePanel({ isOpen, onClose, source, branchId, custo
                     <div key={weekday} className="flex items-center gap-3 px-3.5 py-2" data-weekday={weekday}>
                       <Switch checked={Boolean(day)} label={`Sesión los ${WEEKDAYS[weekday]}`}
                         onChange={(on) => setCustomDays((current) => (on ? [...current, { weekday, time: null }] : current.filter((d) => d.weekday !== weekday)).sort((a, b) => a.weekday - b.weekday))} />
-                      <span className={`w-24 text-sm capitalize ${day ? 'font-semibold text-slate-800' : 'text-slate-400'}`}>{WEEKDAYS[weekday]}</span>
+                      <span className={`w-24 text-sm capitalize ${day ? 'font-semibold text-slate-800' : 'text-slate-500'}`}>{WEEKDAYS[weekday]}</span>
                       {day && (
                         <div className="w-40">
                           <TimeField size="compact" ariaLabel={`Hora del ${WEEKDAYS[weekday]}`} placeholder="Hora" value={day.time ?? ''} clearable
@@ -303,7 +303,7 @@ export default function SchedulePanel({ isOpen, onClose, source, branchId, custo
                         className={`flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg transition-colors ${slot.ok ? 'text-slate-600 hover:bg-slate-100' : 'bg-brand text-white hover:bg-brand-hover'}`}>
                         <Pencil size={12} /> Cambiar
                       </button>
-                      <button type="button" title="Quitar esta fecha" onClick={() => removeSlot(index)} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+                      <button type="button" title="Quitar esta fecha" onClick={() => removeSlot(index)} className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
                         <Trash2 size={14} />
                       </button>
                     </div>
@@ -315,7 +315,7 @@ export default function SchedulePanel({ isOpen, onClose, source, branchId, custo
                             <span className={labelClass}>Otro día</span>
                             <DateField size="compact" ariaLabel="Elegir otro día" value={pickDate} min={todayISO()} max={preview?.expires_at} onChange={(value) => value && loadFree(value)} />
                           </div>
-                          {loadingFree && <Loader2 size={16} className="mb-2 animate-spin text-slate-400" />}
+                          {loadingFree && <Loader2 size={16} className="mb-2 animate-spin text-slate-500" />}
                         </div>
 
                         {free && free.times.length > 0 && (

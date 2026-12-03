@@ -37,7 +37,7 @@ export function AttachmentPicker({ file, onChange }: { file: File | null; onChan
       {file && (
         <span className="inline-flex items-center gap-1 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 max-w-full">
           <span className="truncate max-w-[220px]">{file.name}</span>
-          <button type="button" aria-label="Quitar la captura" onClick={() => onChange(null)} className="text-slate-400 hover:text-rose-600 cursor-pointer"><X size={13} /></button>
+          <button type="button" aria-label="Quitar la captura" onClick={() => onChange(null)} className="text-slate-500 hover:text-rose-600 cursor-pointer"><X size={13} /></button>
         </span>
       )}
     </div>

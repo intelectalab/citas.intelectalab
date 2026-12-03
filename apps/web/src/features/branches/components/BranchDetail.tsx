@@ -111,13 +111,13 @@ export default function BranchDetail() {
               <span className="w-12 h-12 rounded-2xl bg-brand-soft/20 text-brand-ink flex items-center justify-center shrink-0"><Store size={22} /></span>
               <div className="min-w-0">
                 <h1 className="text-xl font-black text-brand-ink tracking-tight truncate">{branch.name}</h1>
-                <span data-status={branch.status} className={`inline-block mt-1 px-2.5 py-0.5 text-xs rounded-full font-medium ${branch.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                <span data-status={branch.status} className={`inline-block mt-1 px-2.5 py-0.5 text-xs rounded-full font-medium ${branch.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
                   {branch.status === 'active' ? 'Activa' : 'Inactiva'}
                 </span>
               </div>
             </div>
             {canManage && (
-              <button type="button" data-action="edit-branch" title="Editar sucursal" onClick={() => setEditing(true)} className="p-2 text-slate-400 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors shrink-0">
+              <button type="button" data-action="edit-branch" title="Editar sucursal" onClick={() => setEditing(true)} className="p-2 text-slate-500 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors shrink-0">
                 <Pencil size={16} />
               </button>
             )}
@@ -126,10 +126,10 @@ export default function BranchDetail() {
           <dl className="space-y-3">
             {facts.map(([icon, label, value]) => (
               <div key={label} className="flex items-start gap-3">
-                <span className="text-slate-400 mt-0.5">{icon}</span>
+                <span className="text-slate-500 mt-0.5">{icon}</span>
                 <div className="min-w-0">
                   <dt className={smallLabel}>{label}</dt>
-                  <dd className={`text-sm ${value ? 'font-semibold text-slate-800' : 'text-slate-400'}`}>{value || 'Sin registrar'}</dd>
+                  <dd className={`text-sm ${value ? 'font-semibold text-slate-800' : 'text-slate-500'}`}>{value || 'Sin registrar'}</dd>
                 </div>
               </div>
             ))}
@@ -172,8 +172,8 @@ export default function BranchDetail() {
 
                 return (
                   <li key={day.weekday} className="flex items-center justify-between gap-3 py-2 text-sm">
-                    <span className={ranges.length ? 'font-semibold text-slate-800' : 'text-slate-400'}>{day.label}</span>
-                    <span className={ranges.length ? 'text-slate-700' : 'text-slate-400'}>{ranges.length ? rangesLabel(ranges) : 'Cerrada'}</span>
+                    <span className={ranges.length ? 'font-semibold text-slate-800' : 'text-slate-500'}>{day.label}</span>
+                    <span className={ranges.length ? 'text-slate-700' : 'text-slate-500'}>{ranges.length ? rangesLabel(ranges) : 'Cerrada'}</span>
                   </li>
                 );
               })}
@@ -202,7 +202,7 @@ export default function BranchDetail() {
             <ul className="space-y-3">
               {branch.professionals.map((p) => (
                 <li key={p.id} data-professional={p.id}>
-                  <ProfessionalLink id={p.id} className={`block text-sm font-semibold ${p.inactive ? 'text-slate-400' : 'text-slate-800'}`}>{p.display_name}{p.inactive ? ' · inactivo' : ''}</ProfessionalLink>
+                  <ProfessionalLink id={p.id} className={`block text-sm font-semibold ${p.inactive ? 'text-slate-500' : 'text-slate-800'}`}>{p.display_name}{p.inactive ? ' · inactivo' : ''}</ProfessionalLink>
                   <div className="flex flex-wrap gap-1.5 mt-1">
                     {WEEK.filter((day) => p.ranges.some((r) => r.weekday === day.weekday)).map((day) => {
                       const ranges = p.ranges.filter((r) => r.weekday === day.weekday);
@@ -247,7 +247,7 @@ export default function BranchDetail() {
                         {room.kind === 'equipment' ? <Wrench size={15} /> : <DoorOpen size={15} />}
                       </span>
                       <div className="min-w-0">
-                        <span className={`block text-sm font-semibold truncate ${statusOf(room) === 'active' ? 'text-slate-800' : 'text-slate-400'}`}>{room.name}</span>
+                        <span className={`block text-sm font-semibold truncate ${statusOf(room) === 'active' ? 'text-slate-800' : 'text-slate-500'}`}>{room.name}</span>
                         <span className="block text-xs text-slate-500 truncate">
                           {ROOM_KINDS[room.kind]}{room.parent_name ? ` · en ${room.parent_name}` : ''}{room.description ? ` · ${room.description}` : ''}{statusOf(room) !== 'active' ? ' · fuera de uso' : ''}
                         </span>
@@ -260,8 +260,8 @@ export default function BranchDetail() {
                     </div>
                     {canManage && (
                       <div className="flex items-center gap-1 shrink-0">
-                        <button title="Editar" onClick={() => openRoom(room)} className="p-1.5 text-slate-400 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors"><Edit2 size={15} /></button>
-                        <button data-delete-room={room.id} title="Eliminar" onClick={() => setRoomDeleting(room)} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={15} /></button>
+                        <button title="Editar" onClick={() => openRoom(room)} className="p-1.5 text-slate-500 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors"><Edit2 size={15} /></button>
+                        <button data-delete-room={room.id} title="Eliminar" onClick={() => setRoomDeleting(room)} className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={15} /></button>
                       </div>
                     )}
                   </li>

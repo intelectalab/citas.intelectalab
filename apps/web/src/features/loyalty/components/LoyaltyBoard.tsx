@@ -230,7 +230,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
           <div>
             <span className={styles.customerName}>{row.name}</span>
             {row.vip && <Badge tone="bg-brand-soft/30 text-brand-ink" bold>VIP</Badge>}
-            <span className="block text-xs text-slate-400">
+            <span className="block text-xs text-slate-500">
               {[row.document_number, row.phone, row.email].filter(Boolean).join(' · ') || 'Sin documento ni contacto'}
             </span>
           </div>
@@ -349,7 +349,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
       header: 'Puntos',
       cell: (row) => (
         <div>
-          <span className={`font-black tabular-nums ${row.points > 0 ? (row.expired_points && row.expired_points >= row.points ? 'text-slate-400 line-through' : 'text-emerald-700') : 'text-rose-700'}`}>
+          <span className={`font-black tabular-nums ${row.points > 0 ? (row.expired_points && row.expired_points >= row.points ? 'text-slate-500 line-through' : 'text-emerald-700') : 'text-rose-700'}`}>
             {row.points > 0 ? `+${row.points}` : row.points} pts
           </span>
           {row.points > 0 && (row.expired_points ?? 0) > 0 && (
@@ -358,7 +358,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
             </span>
           )}
           {row.points > 0 && !(row.expired_points ?? 0) && row.expires_at && (
-            <span className="block text-xs text-slate-400">Vencen {momentOf(row.expires_at)}</span>
+            <span className="block text-xs text-slate-500">Vencen {momentOf(row.expires_at)}</span>
           )}
         </div>
       ),
@@ -396,7 +396,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
               type="button"
               onClick={() => copyCode(row.code)}
               title="Copiar código"
-              className="p-1 rounded-md text-slate-400 hover:text-brand-ink hover:bg-slate-100 transition-colors"
+              className="p-1 rounded-md text-slate-500 hover:text-brand-ink hover:bg-slate-100 transition-colors"
             >
               <Copy size={13} />
             </button>
@@ -411,7 +411,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
         <div className="text-xs">
           <span className="block font-bold text-slate-800 text-sm">{row.recipient_name || 'Al portador'}</span>
           {row.recipient_email && <span className="block text-slate-500">{row.recipient_email}</span>}
-          {row.purchaser_name && <span className="block text-slate-400">Comprada por {row.purchaser_name}</span>}
+          {row.purchaser_name && <span className="block text-slate-500">Comprada por {row.purchaser_name}</span>}
         </div>
       ),
     },
@@ -438,7 +438,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
           <div className="text-xs">
             <span className="block text-slate-700 font-medium">{momentOf(row.expires_at)}</span>
             {row.status === 'active' && row.days_left !== null && (
-              <span className={`font-semibold ${expiringSoon ? 'text-amber-700' : 'text-slate-400'}`}>
+              <span className={`font-semibold ${expiringSoon ? 'text-amber-700' : 'text-slate-500'}`}>
                 {row.days_left === 0 ? 'Vence hoy' : row.days_left > 0 ? `Quedan ${row.days_left} ${row.days_left === 1 ? 'día' : 'días'}` : 'Vencida'}
               </span>
             )}

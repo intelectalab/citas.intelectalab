@@ -23,7 +23,7 @@ interface SuppliersPanelProps {
   onDelete: (supplier: Supplier) => void;
 }
 
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
 export default function SuppliersPanel({
   isOpen,
@@ -82,12 +82,12 @@ export default function SuppliersPanel({
                     ) : (
                       <span className="text-sm font-bold text-brand-ink truncate">{s.name}</span>
                     )}
-                    {s.status !== 'active' && <Badge tone="bg-slate-100 text-slate-500">Inactivo</Badge>}
+                    {s.status !== 'active' && <Badge tone="bg-slate-100 text-slate-600">Inactivo</Badge>}
                   </div>
                   <span className="block text-xs text-slate-500 truncate">
                     {[s.document_number, s.contact_name, s.phone, s.email].filter(Boolean).join(' · ') || 'Sin datos de contacto'}
                   </span>
-                  <span className="block text-xs text-slate-400 tabular-nums">
+                  <span className="block text-xs text-slate-500 tabular-nums">
                     {s.orders_count} {s.orders_count === 1 ? 'orden' : 'órdenes'} · {money(s.total_bought, currency)} comprado
                   </span>
                 </div>

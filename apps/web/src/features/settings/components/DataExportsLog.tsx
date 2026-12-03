@@ -43,7 +43,7 @@ export default function DataExportsLog({ className }: { className: string }) {
               <span className="flex-1 min-w-0">
                 <span className="block text-sm font-semibold text-slate-800">{row.title} · {row.rows} {row.rows === 1 ? 'fila' : 'filas'}{row.scope === 'selected' ? ' seleccionadas' : row.limit ? ` (las primeras ${row.limit})` : ''}{row.columns?.length ? ` · ${row.columns.length} columnas` : ''}</span>
                 <span className="block text-xs text-slate-500">{row.by} · {momentOf(row.at)} · {row.format === 'csv' ? 'CSV' : 'Excel'}</span>
-                {row.filters.length > 0 && <span className="block text-xs text-slate-400 line-clamp-2" title={row.filters.join(' · ')}>{row.filters.join(' · ')}</span>}
+                {row.filters.length > 0 && <span className="block text-xs text-slate-500 line-clamp-2" title={row.filters.join(' · ')}>{row.filters.join(' · ')}</span>}
               </span>
             </li>
           )}

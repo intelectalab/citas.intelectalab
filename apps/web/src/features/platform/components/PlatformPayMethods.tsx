@@ -42,7 +42,7 @@ function AccountEditor({ account, onChange, onRemove }: { account: TransferAccou
             </OptionCard>
           ))}
         </div>
-        <button type="button" aria-label="Quitar esta cuenta" onClick={onRemove} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"><Trash2 size={16} /></button>
+        <button type="button" aria-label="Quitar esta cuenta" onClick={onRemove} className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg"><Trash2 size={16} /></button>
       </div>
       {account.type === 'bank' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -153,7 +153,7 @@ export default function PlatformPayMethods() {
           <div className="max-w-sm">
             <label className={labelClass} htmlFor="review-text">Cuánto tardas en revisar</label>
             <input id="review-text" maxLength={60} value={reviewText} onChange={(e) => setReviewText(e.target.value)} className={inputClass} />
-            <p className="text-xs text-slate-400 mt-1.5">La empresa lo lee así: &quot;Lo revisaremos en {reviewText || '…'}&quot;.</p>
+            <p className="text-xs text-slate-500 mt-1.5">La empresa lo lee así: &quot;Lo revisaremos en {reviewText || '…'}&quot;.</p>
           </div>
         </div>
       )}

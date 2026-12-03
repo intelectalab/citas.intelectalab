@@ -109,10 +109,10 @@ export default function DateField({
           disabled ? 'bg-slate-50 text-slate-600 cursor-not-allowed' : 'bg-white cursor-pointer'
         } ${open ? 'border-brand ring-2 ring-brand/20' : 'border-slate-200 hover:border-slate-300'}`}
       >
-        <span className={`truncate ${value ? (disabled ? 'text-slate-600' : 'text-slate-800') : 'text-slate-400'}`}>
+        <span className={`truncate ${value ? (disabled ? 'text-slate-600' : 'text-slate-800') : 'text-slate-500'}`}>
           {value ? formatDay(value) : placeholder}
         </span>
-        <CalendarDays size={16} className="text-slate-400 shrink-0" />
+        <CalendarDays size={16} className="text-slate-500 shrink-0" />
       </button>
 
       {required && (
@@ -157,7 +157,7 @@ export default function DateField({
           {view === 'days' && (
             <div className="mt-2 grid grid-cols-7 gap-y-0.5 text-center">
               {WEEKDAYS.map((day) => (
-                <span key={day} className="py-1 text-[11px] font-medium text-slate-400">{day}</span>
+                <span key={day} className="py-1 text-[11px] font-medium text-slate-500">{day}</span>
               ))}
 
               {monthGrid(year, month).map((date) => {

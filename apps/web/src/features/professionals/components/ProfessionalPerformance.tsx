@@ -54,7 +54,7 @@ export default function ProfessionalPerformance({ professionalId, color }: { pro
               </div>
             ))}
           </div>
-          <div className="flex justify-between mt-1.5 text-[10px] text-slate-400 tabular-nums">
+          <div className="flex justify-between mt-1.5 text-[10px] text-slate-500 tabular-nums">
             <span>{dayLabel(data.days[0].date, { day: 'numeric', month: 'short' })}</span>
             <span>Hoy</span>
           </div>

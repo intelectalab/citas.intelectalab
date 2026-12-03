@@ -31,13 +31,13 @@ function AgendaMock() {
         {AGENDA_PROS.map((pro) => <span key={pro} className="text-center font-black text-brand-ink">{pro}</span>)}
         {AGENDA_HOURS.map((hour) => (
           <div key={hour} className="contents">
-            <span className="text-slate-400 font-semibold tabular-nums pt-1.5">{hour}</span>
+            <span className="text-slate-500 font-semibold tabular-nums pt-1.5">{hour}</span>
             {AGENDA_PROS.map((pro) => {
               const key = `${pro}-${hour}`;
               const taken = AGENDA_TAKEN[key];
               const mine = picked === key;
               return taken ? (
-                <span key={key} className="rounded-lg bg-slate-100 text-slate-500 px-1.5 py-1.5 truncate">{taken}</span>
+                <span key={key} className="rounded-lg bg-slate-100 text-slate-600 px-1.5 py-1.5 truncate">{taken}</span>
               ) : (
                 <button
                   key={key}

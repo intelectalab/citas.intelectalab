@@ -1,4 +1,5 @@
 import { MONTHS_SHORT as MONTHS } from '@/lib/dates';
+import type { VentasSchemas } from '@/types/panel';
 export type BookingMode = 'free' | 'scheduled';
 export type Frequency = 'weekly' | 'twice_weekly' | 'biweekly' | 'monthly' | 'custom';
 export type ProfessionalMode = 'chosen' | 'any';
@@ -11,18 +12,7 @@ export interface CustomDay {
   time: string | null;
 }
 
-export interface Conditions {
-  validity_days: number;
-  booking_mode: BookingMode;
-  frequency: Frequency;
-  custom_days: CustomDay[];
-  repeat_weeks: number;
-  professional_mode: ProfessionalMode;
-  late_policy: LatePolicy;
-  refund_policy: RefundPolicy;
-  terms: string | null;
-  terms_text?: string;
-}
+export type Conditions = VentasSchemas['Conditions'];
 
 export interface PlanItem {
   service_id: string;
@@ -32,26 +22,7 @@ export interface PlanItem {
   duration_minutes: number;
 }
 
-export interface PackagePlan extends Conditions {
-  id: string;
-  name: string;
-  description: string | null;
-  price: number;
-  currency: string;
-  status: 'active' | 'inactive';
-  sell_online?: boolean;
-  tax_mode?: string | null;
-  tax_rate?: number | null;
-  items: PlanItem[];
-  sessions: number;
-  normal_total: number;
-  savings: number;
-  savings_percent: number;
-  schedule_label: string;
-  terms_text: string;
-  sold: number;
-  created_at: string;
-}
+export type PackagePlan = VentasSchemas['PackagePlan'];
 
 export interface PackageItem {
   service_id: string;
@@ -179,11 +150,7 @@ export interface PackageDetailData extends Omit<CustomerPackage, 'customer'> {
   result?: { created?: { code: string }[]; failed?: { date: string; time: string | null; message: string }[]; cancelled_appointments?: string[]; refunded?: number };
 }
 
-export interface SlotInput {
-  date: string;
-  time: string | null;
-  professional_id?: string | null;
-}
+export type SlotInput = VentasSchemas['SlotInput'];
 
 export interface CheckedSlot {
   index: number;
@@ -212,11 +179,7 @@ export interface FreeTimes {
   next_days: { date: string; weekday: string; count: number; first: { time: string; label: string; professionals: { id: string; name: string }[] }[] }[];
 }
 
-export interface ScheduleDetails {
-  professional_id: string | null;
-  branch_id?: string | null;
-  slots: SlotInput[];
-}
+export type ScheduleDetails = VentasSchemas['ScheduleDetails'];
 
 export const STATUS_BADGES: Record<PackageStatus, string> = {
   active: 'bg-emerald-50 text-emerald-700',

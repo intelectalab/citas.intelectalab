@@ -118,7 +118,7 @@ export default function CommissionRulesPage() {
     }
   };
 
-  const state = (r: CommissionRule) => <Badge tone={r.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'} bold nowrap>{r.active ? 'Activa' : 'Apagada'}</Badge>;
+  const state = (r: CommissionRule) => <Badge tone={r.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'} bold nowrap>{r.active ? 'Activa' : 'Apagada'}</Badge>;
   const editCell = (r: CommissionRule) => canEdit ? (
     <button type="button" data-edit-rule={r.id} onClick={() => open(r.type, r)} className="text-sm font-semibold text-brand-accent hover:text-brand-ink">Cambiar</button>
   ) : null;
@@ -127,7 +127,7 @@ export default function CommissionRulesPage() {
       <Plus size={16} /> {label}
     </button>
   ) : null;
-  const empty = (text: string, cols: number) => <tr><td colSpan={cols} className="px-6 py-4 text-sm text-slate-400">{text}</td></tr>;
+  const empty = (text: string, cols: number) => <tr><td colSpan={cols} className="px-6 py-4 text-sm text-slate-500">{text}</td></tr>;
 
   const itemOptions = [
     ...(data?.services ?? []).map((s) => ({ value: `service:${s.id}`, label: s.name })),

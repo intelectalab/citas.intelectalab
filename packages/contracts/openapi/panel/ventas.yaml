@@ -1,0 +1,2406 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Caja y ventas
+  version: 1.0.0
+  description: Respuestas de caja, punto de venta, ventas, pagos y comprobantes que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /cash:
+    get:
+      operationId: cashBoard
+      summary: Cajas de la empresa y su turno abierto
+      responses:
+        '200':
+          description: Cajas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashBoardData'
+  /cash/online:
+    get:
+      operationId: onlineCashDay
+      summary: Pagos en línea de un día en una sede
+      responses:
+        '200':
+          description: Día
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnlineCashDay'
+  /cash/sessions/{session}:
+    get:
+      operationId: cashSession
+      summary: Detalle de un turno de caja
+      parameters:
+        - in: path
+          name: session
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Turno
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashSession'
+  /pos:
+    get:
+      operationId: posBoard
+      summary: Lo que se puede vender y lo pendiente de cobrar
+      responses:
+        '200':
+          description: Punto de venta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PosBoard'
+  /pos/walk-in:
+    get:
+      operationId: posWalkIn
+      summary: Profesionales libres para atender sin cita
+      responses:
+        '200':
+          description: Opciones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalkInOptions'
+  /pos/sales/{sale}:
+    get:
+      operationId: posLoadSale
+      summary: Venta pendiente cargada en el carrito
+      parameters:
+        - $ref: '#/components/parameters/SaleId'
+      responses:
+        '200':
+          description: Carrito
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoadedCart'
+  /pos/preview:
+    post:
+      operationId: posPreview
+      summary: Totales del carrito antes de cobrar
+      responses:
+        '200':
+          description: Vista previa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartPreview'
+  /appointments/{appointment}/sale:
+    get:
+      operationId: appointmentCharge
+      summary: Cobro de una cita
+      parameters:
+        - in: path
+          name: appointment
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cobro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChargeContext'
+  /sales:
+    get:
+      operationId: listSales
+      summary: Ventas
+      responses:
+        '200':
+          description: Ventas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesList'
+  /sales/{sale}:
+    get:
+      operationId: showSale
+      summary: Detalle de una venta
+      parameters:
+        - $ref: '#/components/parameters/SaleId'
+      responses:
+        '200':
+          description: Venta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaleDetail'
+  /payments:
+    get:
+      operationId: listPayments
+      summary: Pagos recibidos
+      responses:
+        '200':
+          description: Pagos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentsList'
+  /invoices:
+    get:
+      operationId: listInvoices
+      summary: Comprobantes electrónicos
+      responses:
+        '200':
+          description: Comprobantes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoicesList'
+components:
+  parameters:
+    SaleId:
+      in: path
+      name: sale
+      required: true
+      schema:
+        type: string
+  schemas:
+    SalesList:
+      type: object
+      required: [sales]
+      properties:
+        sales:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleRow'
+        refunded_30d:
+          type: object
+          nullable: true
+          required: [total, count]
+          properties:
+            total:
+              type: number
+            count:
+              type: number
+        unbilled:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/UnbilledAppointment'
+    PaymentsList:
+      type: object
+      required: [payments, methods]
+      properties:
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentRow'
+        methods:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+    InvoicesList:
+      type: object
+      required: [invoices]
+      properties:
+        invoices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invoice'
+        can_manage:
+          type: boolean
+        can_issue:
+          type: boolean
+        provider:
+          type: string
+        not_ready:
+          type: string
+          nullable: true
+    SaleInvoice:
+      type: object
+      required: [id, doc_type, doc_type_label, number, customer_doc_type, customer_doc_number, customer_name, customer_address, taxable, tax, total, status, simulated, sunat_status, sunat_message, issued_at]
+      properties:
+        currency:
+          type: string
+        id:
+          type: string
+        doc_type:
+          type: string
+          enum: [ticket, boleta, factura, nota_credito]
+        doc_type_label:
+          type: string
+        number:
+          type: string
+        customer_doc_type:
+          type: string
+          nullable: true
+        customer_doc_number:
+          type: string
+          nullable: true
+        customer_name:
+          type: string
+          nullable: true
+        customer_address:
+          type: string
+          nullable: true
+        taxable:
+          type: string
+        tax:
+          type: string
+        total:
+          type: string
+        status:
+          type: string
+        simulated:
+          type: boolean
+        sunat_status:
+          type: string
+          enum: [pending, accepted, observed, rejected, not_applicable]
+        sunat_message:
+          type: string
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+        issued_at:
+          type: string
+    SalePayment:
+      type: object
+      required: [id, method, method_label, status, amount, change, reference, register, by, at]
+      properties:
+        id:
+          type: string
+        method:
+          type: string
+        method_label:
+          type: string
+        status:
+          type: string
+        amount:
+          type: number
+        change:
+          type: number
+        reference:
+          type: string
+          nullable: true
+        register:
+          type: string
+          nullable: true
+        by:
+          type: string
+          nullable: true
+        at:
+          type: string
+    Sale:
+      type: object
+      required: [id, code, status, status_label, subtotal, discount, tax, total, paid, balance, tax_rate, prices_include_tax, created_at, paid_at, items, payments, coupon, invoice]
+      properties:
+        currency:
+          type: string
+        id:
+          type: string
+        code:
+          type: string
+        status:
+          type: string
+          enum: [pending, partial, paid, void, partially_refunded, refunded]
+        status_label:
+          type: string
+        subtotal:
+          type: number
+        discount:
+          type: number
+        manual_discount:
+          type: number
+        discount_reason:
+          type: string
+          nullable: true
+        tip:
+          type: number
+        tax:
+          type: number
+        total:
+          type: number
+        paid:
+          type: number
+        balance:
+          type: number
+        tax_rate:
+          type: number
+        prices_include_tax:
+          type: boolean
+        tax_detail:
+          allOf:
+            -
+              $ref: '#/components/schemas/TaxDetail'
+          nullable: true
+        created_at:
+          type: string
+        paid_at:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, description, quantity, unit_price, discount, total]
+            properties:
+              id:
+                type: string
+              description:
+                type: string
+              quantity:
+                type: number
+              unit_price:
+                type: number
+              discount:
+                type: number
+              total:
+                type: number
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalePayment'
+        coupon:
+          allOf:
+            -
+              $ref: '#/components/schemas/AppliedCoupon'
+          nullable: true
+        invoice:
+          allOf:
+            -
+              $ref: '#/components/schemas/SaleInvoice'
+          nullable: true
+        refunded:
+          type: number
+        deposit:
+          type: number
+        deposit_outcome:
+          type: string
+          enum: [refund_due, retained, refunded, credited]
+          nullable: true
+    PaymentLink:
+      type: object
+      required: [id, url, purpose, status, status_label, amount, currency, description, expires_at, paid_at, cancel_reason, provider, simulated]
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+        purpose:
+          type: string
+          enum: [sale, deposit]
+        status:
+          type: string
+          enum: [pending, paid, expired, cancelled, failed]
+        status_label:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        description:
+          type: string
+        expires_at:
+          type: string
+        paid_at:
+          type: string
+          nullable: true
+        cancel_reason:
+          type: string
+          nullable: true
+        provider:
+          type: string
+        simulated:
+          type: boolean
+        token:
+          type: string
+        minutes:
+          type: number
+        can_drop:
+          type: boolean
+    PaymentQr:
+      type: object
+      required: [image, holder]
+      properties:
+        image:
+          type: string
+        holder:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+    AppliedCoupon:
+      type: object
+      required: [code, description, benefit, discount]
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+          nullable: true
+        benefit:
+          type: string
+        discount:
+          type: number
+    Coupon:
+      type: object
+      required: [id, code, description, discount_type, discount_value, min_purchase, max_uses, used_count, starts_on, ends_on, status, state, created_at]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        description:
+          type: string
+          nullable: true
+        discount_type:
+          type: string
+          enum: [percent, amount]
+        discount_value:
+          type: number
+        min_purchase:
+          type: number
+        max_uses:
+          type: number
+          nullable: true
+        used_count:
+          type: number
+        starts_on:
+          type: string
+          nullable: true
+        ends_on:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [active, inactive]
+        state:
+          type: string
+          enum: [valid, scheduled, expired, used_up, inactive]
+        created_at:
+          type: string
+    TaxDetail:
+      type: object
+      required: [exonerated, unaffected, rates]
+      properties:
+        exonerated:
+          type: number
+        unaffected:
+          type: number
+        rates:
+          type: array
+          items:
+            type: object
+            required: [rate, base, tax]
+            properties:
+              rate:
+                type: number
+              base:
+                type: number
+              tax:
+                type: number
+    ChargeContext:
+      type: object
+      required: [sale, preview, blocked, item, methods, partial_payments, cash, doc_types, default_doc_type, customer, issuer]
+      properties:
+        sale:
+          allOf:
+            -
+              $ref: '#/components/schemas/Sale'
+          nullable: true
+        preview:
+          type: object
+          required: [subtotal, discount, tax, total, tax_rate, prices_include_tax]
+          properties:
+            subtotal:
+              type: number
+            discount:
+              type: number
+            tax:
+              type: number
+            total:
+              type: number
+            tax_rate:
+              type: number
+            prices_include_tax:
+              type: boolean
+            currency:
+              type: string
+            tax_detail:
+              allOf:
+                -
+                  $ref: '#/components/schemas/TaxDetail'
+              nullable: true
+        coupon:
+          allOf:
+            -
+              $ref: '#/components/schemas/AppliedCoupon'
+          nullable: true
+        blocked:
+          type: string
+          nullable: true
+        item:
+          type: string
+          nullable: true
+        methods:
+          type: array
+          items:
+            type: object
+            required: [value, label, needs_reference]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              needs_reference:
+                type: boolean
+        partial_payments:
+          type: boolean
+        cash:
+          type: object
+          required: [required, sessions]
+          properties:
+            required:
+              type: boolean
+            sessions:
+              type: array
+              items:
+                type: object
+                required: [id, register_name]
+                properties:
+                  id:
+                    type: string
+                  register_name:
+                    type: string
+        doc_types:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+        auto_issue:
+          type: boolean
+        default_doc_type:
+          type: string
+        customer:
+          type: object
+          required: [name, document_number]
+          properties:
+            name:
+              type: string
+            document_number:
+              type: string
+              nullable: true
+          nullable: true
+        issuer:
+          type: object
+          required: [name, tax_id, address]
+          properties:
+            name:
+              type: string
+            tax_id:
+              type: string
+              nullable: true
+            address:
+              type: string
+              nullable: true
+        change:
+          type: number
+        duplicate:
+          type: boolean
+        links:
+          type: object
+          required: [ready, hours, simulated, current]
+          properties:
+            ready:
+              type: boolean
+            hours:
+              type: number
+            simulated:
+              type: boolean
+            current:
+              allOf:
+                -
+                  $ref: '#/components/schemas/PaymentLink'
+              nullable: true
+        qr:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PaymentQr'
+        packages:
+          type: array
+          items:
+            type: object
+            required: [id, code, name, created, failed]
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+              name:
+                type: string
+              created:
+                type: array
+                items:
+                  type: object
+                  required: [code, starts_at]
+                  properties:
+                    code:
+                      type: string
+                    starts_at:
+                      type: string
+              failed:
+                type: array
+                items:
+                  type: object
+                  required: [date, time, message]
+                  properties:
+                    date:
+                      type: string
+                    time:
+                      type: string
+                      nullable: true
+                    message:
+                      type: string
+        memberships:
+          type: array
+          items:
+            type: object
+            required: [id, code, name, renewed, ends_at]
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+              name:
+                type: string
+              renewed:
+                type: boolean
+              replaced:
+                type: string
+                nullable: true
+              ends_at:
+                type: string
+        gift_cards:
+          type: array
+          items:
+            type: object
+            required: [code, amount, recipient_name, expires_at]
+            properties:
+              code:
+                type: string
+              amount:
+                type: number
+              recipient_name:
+                type: string
+                nullable: true
+              expires_at:
+                type: string
+                nullable: true
+        next_visit:
+          type: object
+          required: [customer_id, service_id, service_name, professional_id, branch_id, dependent_id]
+          properties:
+            suggested_from:
+              type: string
+              enum: [service, history]
+              nullable: true
+            suggested_days:
+              type: number
+              nullable: true
+            suggested_date:
+              type: string
+              nullable: true
+            customer_id:
+              type: string
+            service_id:
+              type: string
+            service_name:
+              type: string
+            professional_id:
+              type: string
+              nullable: true
+            branch_id:
+              type: string
+            dependent_id:
+              type: string
+              nullable: true
+          nullable: true
+        membership:
+          type: object
+          required: [code, name, included, percent, pos_url]
+          properties:
+            code:
+              type: string
+            name:
+              type: string
+            included:
+              type: boolean
+            percent:
+              type: number
+            pos_url:
+              type: string
+          nullable: true
+        package:
+          type: object
+          required: [current, usable, can_use]
+          properties:
+            current:
+              type: object
+              required: [id, code, name, status, consumed, usage_label, late_policy]
+              properties:
+                id:
+                  type: string
+                code:
+                  type: string
+                name:
+                  type: string
+                status:
+                  type: string
+                consumed:
+                  type: boolean
+                usage_label:
+                  type: string
+                  nullable: true
+                late_policy:
+                  type: string
+              nullable: true
+            usable:
+              type: array
+              items:
+                type: object
+                required: [id, code, name, sessions_available, sessions_total, sessions_used, expires_at, days_left]
+                properties:
+                  id:
+                    type: string
+                  code:
+                    type: string
+                  name:
+                    type: string
+                  sessions_available:
+                    type: number
+                  sessions_total:
+                    type: number
+                  sessions_used:
+                    type: number
+                  expires_at:
+                    type: string
+                  days_left:
+                    type: number
+            can_use:
+              type: boolean
+          nullable: true
+        credit:
+          type: object
+          required: [balance]
+          properties:
+            balance:
+              type: number
+          nullable: true
+        loyalty:
+          type: object
+          required: [points_enabled, gift_cards_enabled, points, customer_gift_cards]
+          properties:
+            points_enabled:
+              type: boolean
+            gift_cards_enabled:
+              type: boolean
+            points:
+              type: object
+              required: [balance, point_value, min_redeem_points, can_redeem, redeemable_value, max_amount, amount_per_point, will_earn]
+              properties:
+                balance:
+                  type: number
+                point_value:
+                  type: number
+                min_redeem_points:
+                  type: number
+                can_redeem:
+                  type: boolean
+                redeemable_value:
+                  type: number
+                max_amount:
+                  type: number
+                amount_per_point:
+                  type: number
+                will_earn:
+                  type: number
+              nullable: true
+            customer_gift_cards:
+              type: array
+              items:
+                type: object
+                required: [id, code, balance, initial_amount, recipient_name, expires_at]
+                properties:
+                  id:
+                    type: string
+                  code:
+                    type: string
+                  balance:
+                    type: number
+                  initial_amount:
+                    type: number
+                  recipient_name:
+                    type: string
+                    nullable: true
+                  expires_at:
+                    type: string
+                    nullable: true
+          nullable: true
+    CashMovement:
+      type: object
+      required: [id, type, type_label, sign, amount, description, by, at]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [sale, income, expense, withdrawal, refund]
+        type_label:
+          type: string
+        sign:
+          type: number
+          enum: [1, -1]
+        amount:
+          type: number
+        description:
+          type: string
+          nullable: true
+        by:
+          type: string
+          nullable: true
+        at:
+          type: string
+    CashSession:
+      type: object
+      required: [id, register_id, branch_id, status, opened_at, closed_at, opened_by, closed_by, opening_amount, sales, income, expense, withdrawal, refund, expected_amount, closing_amount, difference, closing_notes, movement_count, by_method]
+      properties:
+        closing_count:
+          type: array
+          items:
+            type: object
+            required: [value, quantity]
+            properties:
+              value:
+                type: number
+              quantity:
+                type: number
+          nullable: true
+        mine:
+          type: boolean
+        hidden:
+          type: boolean
+        currency:
+          type: string
+        id:
+          type: string
+        register_id:
+          type: string
+        branch_id:
+          type: string
+        register_name:
+          type: string
+          nullable: true
+        branch_name:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [open, closed]
+        opened_at:
+          type: string
+        closed_at:
+          type: string
+          nullable: true
+        opened_by:
+          type: string
+          nullable: true
+        closed_by:
+          type: string
+          nullable: true
+        opening_amount:
+          type: number
+        sales:
+          type: number
+        income:
+          type: number
+        expense:
+          type: number
+        withdrawal:
+          type: number
+        refund:
+          type: number
+        expected_amount:
+          type: number
+        closing_amount:
+          type: number
+          nullable: true
+        difference:
+          type: number
+          nullable: true
+        closing_notes:
+          type: string
+          nullable: true
+        movement_count:
+          type: number
+        by_method:
+          type: array
+          items:
+            type: object
+            required: [method, label, total, count]
+            properties:
+              method:
+                type: string
+              label:
+                type: string
+              total:
+                type: number
+              count:
+                type: number
+        online:
+          type: object
+          required: [total, count]
+          properties:
+            total:
+              type: number
+            count:
+              type: number
+        movements:
+          type: array
+          items:
+            $ref: '#/components/schemas/CashMovement'
+        tolerance:
+          type: number
+        review_status:
+          type: string
+          enum: [pending, approved, observed]
+          nullable: true
+        review_label:
+          type: string
+          nullable: true
+        reviewed_by:
+          type: string
+          nullable: true
+        reviewed_at:
+          type: string
+          nullable: true
+        review_notes:
+          type: string
+          nullable: true
+        can_review:
+          type: boolean
+    CashRegister:
+      type: object
+      required: [id, name, status, branch_id, branch_name, session]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        branch_id:
+          type: string
+        branch_name:
+          type: string
+          nullable: true
+        session:
+          allOf:
+            -
+              $ref: '#/components/schemas/CashSession'
+          nullable: true
+    CashBoardData:
+      type: object
+      required: [can_manage, tolerance, branches, registers, sessions]
+      properties:
+        can_manage:
+          type: boolean
+        tolerance:
+          type: number
+        review_over:
+          type: number
+        review_ready:
+          type: boolean
+        can_approve:
+          type: boolean
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        registers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CashRegister'
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CashSession'
+        online:
+          type: object
+          required: [date, currency, branches]
+          properties:
+            date:
+              type: string
+            currency:
+              type: string
+            branches:
+              type: array
+              items:
+                $ref: '#/components/schemas/OnlineCashBranch'
+          nullable: true
+    OnlineCashBranch:
+      type: object
+      required: [branch_id, branch_name, received, refunded, net, count]
+      properties:
+        branch_id:
+          type: string
+        branch_name:
+          type: string
+        received:
+          type: number
+        refunded:
+          type: number
+        net:
+          type: number
+        count:
+          type: number
+    OnlineCashPayment:
+      type: object
+      required: [id, at, method, method_label, provider, amount, sale_id, sale_code, customer, branch]
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+        method:
+          type: string
+        method_label:
+          type: string
+        provider:
+          type: string
+          nullable: true
+        amount:
+          type: number
+        sale_id:
+          type: string
+          nullable: true
+        sale_code:
+          type: string
+          nullable: true
+        customer:
+          type: string
+          nullable: true
+        branch:
+          type: string
+          nullable: true
+    OnlineCashDay:
+      type: object
+      required: [date, currency, branch_id, totals, payments]
+      properties:
+        date:
+          type: string
+        currency:
+          type: string
+        branch_id:
+          type: string
+          nullable: true
+        totals:
+          type: object
+          required: [received, refunded, net, count]
+          properties:
+            received:
+              type: number
+            refunded:
+              type: number
+            net:
+              type: number
+            count:
+              type: number
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/OnlineCashPayment'
+    SaleRow:
+      type: object
+      required: [id, code, status, status_label, created_at, branch_id, branch_name, customer, appointment_code, detail, total, paid, balance, refunded, invoice_number, invoice_label]
+      properties:
+        currency:
+          type: string
+        id:
+          type: string
+        code:
+          type: string
+        status:
+          type: string
+          enum: [pending, partial, paid, void, partially_refunded, refunded]
+        status_label:
+          type: string
+        created_at:
+          type: string
+        branch_id:
+          type: string
+        branch_name:
+          type: string
+          nullable: true
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        appointment_code:
+          type: string
+          nullable: true
+        detail:
+          type: string
+        item_types:
+          type: array
+          items:
+            type: string
+        total:
+          type: number
+        paid:
+          type: number
+        balance:
+          type: number
+        refunded:
+          type: number
+        invoice_number:
+          type: string
+          nullable: true
+        invoice_label:
+          type: string
+          nullable: true
+        unbilled:
+          type: boolean
+        appointment_id:
+          type: string
+    UnbilledAppointment:
+      type: object
+      required: [appointment_id, appointment_code, at, branch_id, branch_name, customer, detail, total]
+      properties:
+        currency:
+          type: string
+        appointment_id:
+          type: string
+        appointment_code:
+          type: string
+        at:
+          type: string
+        branch_id:
+          type: string
+        branch_name:
+          type: string
+          nullable: true
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        detail:
+          type: string
+          nullable: true
+        total:
+          type: number
+    SaleRefund:
+      type: object
+      required: [id, amount, method_label, reason, by, at, credit_note]
+      properties:
+        id:
+          type: string
+        amount:
+          type: number
+        method_label:
+          type: string
+        reason:
+          type: string
+        by:
+          type: string
+          nullable: true
+        at:
+          type: string
+        credit_note:
+          allOf:
+            -
+              $ref: '#/components/schemas/SaleInvoice'
+          nullable: true
+    SaleDetail:
+      allOf:
+        -
+          $ref: '#/components/schemas/Sale'
+        -
+          type: object
+          required: [branch, customer, appointment, void_reason, issuer, refunds, can_manage, void_blocked, refund_available, refund_blocked, refund_methods, cash_sessions]
+          properties:
+            branch:
+              type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+                  nullable: true
+            customer:
+              type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+              nullable: true
+            appointment:
+              type: object
+              required: [id, code]
+              properties:
+                id:
+                  type: string
+                code:
+                  type: string
+                  nullable: true
+              nullable: true
+            appointments:
+              type: array
+              items:
+                type: object
+                required: [id, code]
+                properties:
+                  id:
+                    type: string
+                  code:
+                    type: string
+            can_edit:
+              type: boolean
+            void_reason:
+              type: string
+              nullable: true
+            issuer:
+              type: object
+              required: [name, tax_id, address]
+              properties:
+                name:
+                  type: string
+                tax_id:
+                  type: string
+                  nullable: true
+                address:
+                  type: string
+                  nullable: true
+                logo_url:
+                  type: string
+                  nullable: true
+                footer:
+                  type: string
+            refunds:
+              type: array
+              items:
+                $ref: '#/components/schemas/SaleRefund'
+            can_manage:
+              type: boolean
+            void_blocked:
+              type: string
+              nullable: true
+            refund_available:
+              type: number
+            refund_to_loyalty:
+              type: number
+            refund_blocked:
+              type: string
+              nullable: true
+            refund_stock:
+              type: array
+              items:
+                type: object
+                required: [product_id, name, left]
+                properties:
+                  product_id:
+                    type: string
+                  name:
+                    type: string
+                  left:
+                    type: number
+            refund_methods:
+              type: array
+              items:
+                type: object
+                required: [value, label]
+                properties:
+                  value:
+                    type: string
+                  label:
+                    type: string
+            cash_sessions:
+              type: array
+              items:
+                type: object
+                required: [id, register_name]
+                properties:
+                  id:
+                    type: string
+                  register_name:
+                    type: string
+            can_approve:
+              type: boolean
+            refund_approval_over:
+              type: number
+            refund_requests:
+              type: array
+              items:
+                $ref: '#/components/schemas/RefundRequest'
+            penalty_notice:
+              type: string
+              nullable: true
+            commissions:
+              type: array
+              items:
+                $ref: '#/components/schemas/SaleCommission'
+              nullable: true
+    SaleCommission:
+      type: object
+      required: [id, professional, description, base, percent, fixed, amount, status_label, source_label]
+      properties:
+        id:
+          type: string
+        professional:
+          type: string
+          nullable: true
+        description:
+          type: string
+        base:
+          type: number
+        percent:
+          type: number
+        fixed:
+          type: number
+        amount:
+          type: number
+        status_label:
+          type: string
+        source_label:
+          type: string
+    RefundRequest:
+      type: object
+      required: [id, amount, currency, method_label, reason, status, status_label, requested_by, requested_at, reviewed_by, reviewed_at, review_notes, mine, can_review]
+      properties:
+        id:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        method_label:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        status_label:
+          type: string
+        requested_by:
+          type: string
+          nullable: true
+        requested_at:
+          type: string
+        reviewed_by:
+          type: string
+          nullable: true
+        reviewed_at:
+          type: string
+          nullable: true
+        review_notes:
+          type: string
+          nullable: true
+        mine:
+          type: boolean
+        can_review:
+          type: boolean
+    PaymentRow:
+      type: object
+      required: [id, at, method, method_label, kind, status, amount, reference, sale_id, sale_code, customer, branch_id, branch_name, register, by]
+      properties:
+        currency:
+          type: string
+        id:
+          type: string
+        at:
+          type: string
+        method:
+          type: string
+        method_label:
+          type: string
+        kind:
+          type: string
+          enum: [payment, refund]
+        status:
+          type: string
+        amount:
+          type: number
+        reference:
+          type: string
+          nullable: true
+        sale_id:
+          type: string
+          nullable: true
+        sale_code:
+          type: string
+          nullable: true
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        branch_id:
+          type: string
+          nullable: true
+        branch_name:
+          type: string
+          nullable: true
+        register:
+          type: string
+          nullable: true
+        by:
+          type: string
+          nullable: true
+    CartItemType:
+      type: string
+      enum: [appointment, service, product, package, membership, gift_card]
+    GiftCardDetails:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: number
+        recipient_name:
+          type: string
+          nullable: true
+        recipient_email:
+          type: string
+          nullable: true
+    PendingAppointment:
+      type: object
+      required: [id, code, starts_at, today, status, status_name, customer, service, professional, price]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        starts_at:
+          type: string
+        today:
+          type: boolean
+        status:
+          type: string
+        status_name:
+          type: string
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        service:
+          type: string
+          nullable: true
+        professional:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        price:
+          type: number
+        currency:
+          type: string
+    PendingSale:
+      type: object
+      required: [id, code, status, created_at, customer, by, detail, total, balance]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        status:
+          type: string
+          enum: [pending, partial]
+        created_at:
+          type: string
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        by:
+          type: string
+          nullable: true
+        detail:
+          type: string
+        total:
+          type: number
+        balance:
+          type: number
+        paid:
+          type: number
+        deposit:
+          type: number
+        currency:
+          type: string
+    PosService:
+      type: object
+      required: [id, name, price, duration_minutes, category, professional_ids]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        price:
+          type: number
+        duration_minutes:
+          type: number
+        category:
+          type: string
+          nullable: true
+        professional_ids:
+          type: array
+          items:
+            type: string
+    PosProduct:
+      type: object
+      required: [id, name, sku, price, category]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        sku:
+          type: string
+        price:
+          type: number
+        category:
+          type: string
+          nullable: true
+        track_stock:
+          type: boolean
+        stock:
+          type: number
+          nullable: true
+    PosBoard:
+      type: object
+      required: [branches, branch_id, currency, tax, products_ready, can, pending, services, products, professionals]
+      properties:
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        branch_id:
+          type: string
+          nullable: true
+        currency:
+          type: string
+        tax:
+          type: object
+          required: [rate, included]
+          properties:
+            rate:
+              type: number
+            included:
+              type: boolean
+        discounts:
+          type: object
+          required: [tips_enabled, max_discount, can_exceed, ready]
+          properties:
+            tips_enabled:
+              type: boolean
+            max_discount:
+              type: number
+            can_exceed:
+              type: boolean
+            ready:
+              type: boolean
+        products_ready:
+          type: boolean
+        can:
+          type: object
+          required: [create, edit, charge, walk_in, products]
+          properties:
+            create:
+              type: boolean
+            edit:
+              type: boolean
+            charge:
+              type: boolean
+            walk_in:
+              type: boolean
+            products:
+              type: boolean
+            packages:
+              type: boolean
+        packages_enabled:
+          type: boolean
+        memberships_enabled:
+          type: boolean
+        gift_cards_enabled:
+          type: boolean
+        inventory_enabled:
+          type: boolean
+        allow_negative_stock:
+          type: boolean
+        pending:
+          type: object
+          required: [appointments, sales]
+          properties:
+            appointments:
+              type: array
+              items:
+                $ref: '#/components/schemas/PendingAppointment'
+            sales:
+              type: array
+              items:
+                $ref: '#/components/schemas/PendingSale'
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/PosService'
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/PosProduct'
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackagePlan'
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/MembershipPlan'
+        professionals:
+          type: array
+          items:
+            type: object
+            required: [id, display_name]
+            properties:
+              id:
+                type: string
+              display_name:
+                type: string
+    PreviewLine:
+      type: object
+      required: [type, id, description, quantity, unit_price, total, professional, appointment]
+      properties:
+        type:
+          $ref: '#/components/schemas/CartItemType'
+        id:
+          type: string
+        description:
+          type: string
+        quantity:
+          type: number
+        unit_price:
+          type: number
+        discount:
+          type: number
+        discount_percent:
+          type: number
+          nullable: true
+        total:
+          type: number
+        membership:
+          type: object
+          required: [code, included, label]
+          properties:
+            code:
+              type: string
+            included:
+              type: number
+            label:
+              type: string
+          nullable: true
+        membership_plan:
+          type: object
+          required: [period_label, benefits_text, renews]
+          properties:
+            period_label:
+              type: string
+            benefits_text:
+              type: string
+            renews:
+              type: boolean
+            replaces:
+              type: object
+              required: [code, name, ends_at]
+              properties:
+                code:
+                  type: string
+                name:
+                  type: string
+                ends_at:
+                  type: string
+              nullable: true
+          nullable: true
+        no_membership:
+          type: boolean
+        professional:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        appointment:
+          type: object
+          required: [code, starts_at, status]
+          properties:
+            code:
+              type: string
+            starts_at:
+              type: string
+            status:
+              type: string
+          nullable: true
+        details:
+          allOf:
+            -
+              $ref: '#/components/schemas/ScheduleDetails'
+          nullable: true
+        package:
+          type: object
+          required: [sessions, booking_mode, schedule_label, scheduled]
+          properties:
+            sessions:
+              type: number
+            booking_mode:
+              type: string
+              enum: [free, scheduled]
+            schedule_label:
+              type: string
+            scheduled:
+              type: number
+          nullable: true
+    CartPreview:
+      type: object
+      required: [branch_id, customer, lines, totals, coupon]
+      properties:
+        branch_id:
+          type: string
+        customer:
+          allOf:
+            -
+              $ref: '#/components/schemas/PickedCustomer'
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewLine'
+        totals:
+          type: object
+          required: [subtotal, discount, tax, total, tax_rate, prices_include_tax, currency]
+          properties:
+            subtotal:
+              type: number
+            discount:
+              type: number
+            manual_discount:
+              type: number
+            tip:
+              type: number
+            tax:
+              type: number
+            total:
+              type: number
+            tax_rate:
+              type: number
+            prices_include_tax:
+              type: boolean
+            currency:
+              type: string
+            tax_detail:
+              allOf:
+                -
+                  $ref: '#/components/schemas/TaxDetail'
+              nullable: true
+        coupon:
+          allOf:
+            -
+              $ref: '#/components/schemas/AppliedCoupon'
+          nullable: true
+        membership:
+          allOf:
+            -
+              $ref: '#/components/schemas/MembershipSummary'
+          nullable: true
+    LoadedCart:
+      type: object
+      required: [sale_id, code, status, branch_id, customer, coupon_code, edit_blocked, items]
+      properties:
+        sale_id:
+          type: string
+        code:
+          type: string
+        status:
+          type: string
+        branch_id:
+          type: string
+        customer:
+          allOf:
+            -
+              $ref: '#/components/schemas/PickedCustomer'
+          nullable: true
+        coupon_code:
+          type: string
+          nullable: true
+        manual_discount:
+          type: number
+        discount_reason:
+          type: string
+          nullable: true
+        tip:
+          type: number
+        edit_blocked:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            type: object
+            required: [type, id, quantity, professional_id]
+            properties:
+              type:
+                $ref: '#/components/schemas/CartItemType'
+              id:
+                type: string
+              quantity:
+                type: number
+              professional_id:
+                type: string
+                nullable: true
+              no_membership:
+                type: boolean
+              discount_percent:
+                type: number
+                nullable: true
+              details:
+                allOf:
+                  -
+                    $ref: '#/components/schemas/ScheduleDetails'
+                  -
+                    type: object
+                    properties:
+                      amount:
+                        type: number
+                      recipient_name:
+                        type: string
+                        nullable: true
+                      recipient_email:
+                        type: string
+                        nullable: true
+                nullable: true
+    WalkInOptions:
+      type: object
+      required: [now, duration_minutes, price, currency, professionals]
+      properties:
+        now:
+          type: string
+        duration_minutes:
+          type: number
+        price:
+          type: number
+        currency:
+          type: string
+        professionals:
+          type: array
+          items:
+            type: object
+            required: [id, display_name, free_now, now_reason, slots]
+            properties:
+              id:
+                type: string
+              display_name:
+                type: string
+              free_now:
+                type: boolean
+              now_reason:
+                type: string
+                nullable: true
+              slots:
+                type: array
+                items:
+                  type: string
+    CustomerSummary:
+      type: object
+      required: [segments, loyalty, balance, currency]
+      properties:
+        segments:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+        loyalty:
+          type: object
+          required: [points, value, can_redeem, tier]
+          properties:
+            points:
+              type: number
+            value:
+              type: number
+            can_redeem:
+              type: boolean
+            tier:
+              type: object
+              required: [key, label]
+              properties:
+                key:
+                  type: string
+                label:
+                  type: string
+          nullable: true
+        balance:
+          type: number
+        currency:
+          type: string
+    BookedWalkIn:
+      type: object
+      required: [id, code, starts_at, status_name, customer, service, professional]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        starts_at:
+          type: string
+        status_name:
+          type: string
+        customer:
+          $ref: '#/components/schemas/PickedCustomer'
+        service:
+          $ref: '#/components/schemas/PosService'
+        professional:
+          type: string
+    Invoice:
+      type: object
+      required: [id, doc_type, doc_type_label, number, customer_doc_type, customer_doc_number, customer_name, total, currency, status, simulated, sunat_status, sunat_message, reason, issued_at, sale_id, sale_code, branch_name, reference, has_refund, voided_at, void_reason, can_resend, can_void]
+      properties:
+        id:
+          type: string
+        doc_type:
+          type: string
+          enum: [ticket, boleta, factura, nota_credito]
+        doc_type_label:
+          type: string
+        number:
+          type: string
+        customer_doc_type:
+          type: string
+          nullable: true
+        customer_doc_number:
+          type: string
+          nullable: true
+        customer_name:
+          type: string
+          nullable: true
+        total:
+          type: string
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [issued, voided]
+        simulated:
+          type: boolean
+        sunat_status:
+          type: string
+          enum: [pending, accepted, observed, rejected, not_applicable]
+        sunat_message:
+          type: string
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+        issued_at:
+          type: string
+        sale_id:
+          type: string
+        sale_code:
+          type: string
+          nullable: true
+        branch_name:
+          type: string
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+        has_refund:
+          type: boolean
+        voided_at:
+          type: string
+          nullable: true
+        void_reason:
+          type: string
+          nullable: true
+        can_resend:
+          type: boolean
+        can_void:
+          type: boolean
+        state_label:
+          type: string
+        received:
+          type: boolean
+        next_attempt_at:
+          type: string
+          nullable: true
+        gave_up:
+          type: boolean
+        pdf_url:
+          type: string
+          nullable: true
+        xml_url:
+          type: string
+          nullable: true
+        cdr_url:
+          type: string
+          nullable: true
+        void_method:
+          type: string
+          enum: [baja, credit_note, local]
+          nullable: true
+        void_status:
+          type: string
+          enum: [pending, accepted, rejected]
+          nullable: true
+        void_plan:
+          type: string
+          enum: [baja, credit_note, local]
+    ScheduleDetails:
+      type: object
+      required: [professional_id, slots]
+      properties:
+        professional_id:
+          type: string
+          nullable: true
+        branch_id:
+          type: string
+          nullable: true
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlotInput'
+    PackagePlan:
+      allOf:
+        -
+          $ref: '#/components/schemas/Conditions'
+        -
+          type: object
+          required: [id, name, description, price, currency, status, items, sessions, normal_total, savings, savings_percent, schedule_label, terms_text, sold, created_at]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            description:
+              type: string
+              nullable: true
+            price:
+              type: number
+            currency:
+              type: string
+            status:
+              type: string
+              enum: [active, inactive]
+            sell_online:
+              type: boolean
+            tax_mode:
+              type: string
+              nullable: true
+            tax_rate:
+              type: number
+              nullable: true
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/PlanItem'
+            sessions:
+              type: number
+            normal_total:
+              type: number
+            savings:
+              type: number
+            savings_percent:
+              type: number
+            schedule_label:
+              type: string
+            terms_text:
+              type: string
+            sold:
+              type: number
+            created_at:
+              type: string
+    Conditions:
+      type: object
+      required: [validity_days, booking_mode, frequency, custom_days, repeat_weeks, professional_mode, late_policy, refund_policy, terms]
+      properties:
+        validity_days:
+          type: number
+        booking_mode:
+          $ref: '#/components/schemas/BookingMode'
+        frequency:
+          $ref: '#/components/schemas/Frequency'
+        custom_days:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomDay'
+        repeat_weeks:
+          type: number
+        professional_mode:
+          $ref: '#/components/schemas/ProfessionalMode'
+        late_policy:
+          $ref: '#/components/schemas/LatePolicy'
+        refund_policy:
+          $ref: '#/components/schemas/RefundPolicy'
+        terms:
+          type: string
+          nullable: true
+        terms_text:
+          type: string
+    SlotInput:
+      type: object
+      required: [date, time]
+      properties:
+        date:
+          type: string
+        time:
+          type: string
+          nullable: true
+        professional_id:
+          type: string
+          nullable: true
+    PlanItem:
+      type: object
+      required: [service_id, name, sessions, price, duration_minutes]
+      properties:
+        service_id:
+          type: string
+        name:
+          type: string
+        sessions:
+          type: number
+        price:
+          type: number
+        duration_minutes:
+          type: number
+    BookingMode:
+      type: string
+      enum: [free, scheduled]
+    Frequency:
+      type: string
+      enum: [weekly, twice_weekly, biweekly, monthly, custom]
+    CustomDay:
+      type: object
+      required: [weekday, time]
+      properties:
+        weekday:
+          type: number
+        time:
+          type: string
+          nullable: true
+    ProfessionalMode:
+      type: string
+      enum: [chosen, any]
+    LatePolicy:
+      type: string
+      enum: [lose, reschedule]
+    RefundPolicy:
+      type: string
+      enum: [none, unused_normal, unused_package]
+    MembershipPlan:
+      type: object
+      required: [id, name, description, price, currency, billing_period, period_label, per_label, discount_percent, discount_scope, items, benefits_text, status, members, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        price:
+          type: number
+        tax_mode:
+          type: string
+          nullable: true
+        tax_rate:
+          type: number
+          nullable: true
+        currency:
+          type: string
+        billing_period:
+          $ref: '#/components/schemas/MembershipPeriod'
+        period_label:
+          type: string
+        per_label:
+          type: string
+        discount_percent:
+          type: number
+        discount_scope:
+          $ref: '#/components/schemas/DiscountScope'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MembershipPlanItem'
+        benefits_text:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        members:
+          type: number
+        created_at:
+          type: string
+    MembershipSummary:
+      type: object
+      required: [id, code, name, ends_at, days_left, discount_percent, discount_scope, period_start, period_end, benefits_text, included]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/MembershipStatus'
+        ends_at:
+          type: string
+        grace_until:
+          type: string
+          nullable: true
+        days_left:
+          type: number
+        discount_percent:
+          type: number
+        discount_scope:
+          $ref: '#/components/schemas/DiscountScope'
+        period_start:
+          type: string
+        period_end:
+          type: string
+        benefits_text:
+          type: string
+        included:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncludedLeft'
+    MembershipPeriod:
+      type: string
+      enum: [monthly, quarterly, semiannual, yearly]
+    DiscountScope:
+      type: string
+      enum: [services, all]
+    MembershipPlanItem:
+      type: object
+      required: [service_id, name, sessions, price]
+      properties:
+        service_id:
+          type: string
+        name:
+          type: string
+        sessions:
+          type: number
+        price:
+          type: number
+    MembershipStatus:
+      type: string
+      enum: [active, grace, paused, expired, cancelled]
+    IncludedLeft:
+      type: object
+      required: [service_id, name, sessions, used, left]
+      properties:
+        service_id:
+          type: string
+        name:
+          type: string
+        sessions:
+          type: number
+        used:
+          type: number
+        left:
+          type: number
+    PickedCustomer:
+      type: object
+      required: [id, code, first_name, last_name]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        document_number:
+          type: string
+          nullable: true
+        dependents:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              species:
+                type: string
+                nullable: true

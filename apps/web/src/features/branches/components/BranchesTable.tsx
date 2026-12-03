@@ -25,7 +25,7 @@ const CARDS: { id: string; title: string; match: (b: Branch) => boolean; icon: R
   { id: 'no-team', title: 'Sin nadie que atienda', match: (b) => b.professionals_count === 0, icon: <Users size={18} />, color: 'text-rose-700', active: 'border-rose-500 ring-2 ring-rose-500/20', hover: 'hover:border-rose-300' },
 ];
 
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors disabled:opacity-50';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors disabled:opacity-50';
 const normalize = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export default function BranchesTable() {
@@ -124,7 +124,7 @@ export default function BranchesTable() {
           <span className="p-2 rounded-lg shrink-0 bg-brand-soft/20 text-brand-ink"><Store size={16} /></span>
           <div>
             <Link href={`/branches/${b.id}`} data-open={b.id} className={`${styles.customerName} hover:text-brand-accent transition-colors`}>{b.name}</Link>
-            <span className="block text-xs text-slate-400">{b.phone ?? 'Sin teléfono'}</span>
+            <span className="block text-xs text-slate-500">{b.phone ?? 'Sin teléfono'}</span>
           </div>
         </div>
       ),
@@ -133,7 +133,7 @@ export default function BranchesTable() {
       header: 'Dirección',
       cell: (b) => (
         <span key={`address-${b.id}`} className="flex items-start gap-1.5 text-sm text-slate-700 max-w-xs">
-          <MapPin size={14} className="text-slate-400 mt-0.5 shrink-0" /> {addressLabel(b) || 'Sin registrar'}
+          <MapPin size={14} className="text-slate-500 mt-0.5 shrink-0" /> {addressLabel(b) || 'Sin registrar'}
         </span>
       ),
     },
@@ -141,7 +141,7 @@ export default function BranchesTable() {
       header: 'Hoy',
       cell: (b) => (
         <div key={`today-${b.id}`}>
-          <span className={`block text-sm font-semibold ${b.today === null ? 'text-amber-700' : b.today.length === 0 ? 'text-slate-400' : 'text-slate-800'}`}>{todayLabel(b)}</span>
+          <span className={`block text-sm font-semibold ${b.today === null ? 'text-amber-700' : b.today.length === 0 ? 'text-slate-500' : 'text-slate-800'}`}>{todayLabel(b)}</span>
           <span className="block text-xs text-slate-500">{b.has_hours ? `Abre ${b.open_days} ${b.open_days === 1 ? 'día' : 'días'} a la semana` : 'No limita la agenda'}</span>
         </div>
       ),

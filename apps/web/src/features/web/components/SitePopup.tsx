@@ -66,7 +66,7 @@ export default function SitePopup({ popup }: { popup: { title: string; text: str
   return (
     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-3 sm:p-6 bg-slate-900/40" onClick={close} data-site-popup>
       <div role="dialog" aria-modal="true" aria-labelledby="site-popup-title" className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 space-y-3" onClick={(e) => e.stopPropagation()}>
-        <button type="button" onClick={close} aria-label="Cerrar" className="absolute top-3 right-3 p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"><X size={18} /></button>
+        <button type="button" onClick={close} aria-label="Cerrar" className="absolute top-3 right-3 p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"><X size={18} /></button>
         <span className="inline-flex p-2.5 rounded-xl bg-brand-soft/25 text-brand-ink"><PhoneCall size={20} /></span>
         <h2 id="site-popup-title" className="text-xl font-black text-brand-ink tracking-tight pr-6">{popup.title}</h2>
         {popup.text && <p className="text-sm text-slate-600">{popup.text}</p>}

@@ -120,7 +120,7 @@ export default function RecordsTable() {
       cell: (r) => (
         <div key={`customer-${r.id}`}>
           <CustomerLink id={r.customer?.id} className={styles.customerName}>{r.customer?.name ?? '—'}</CustomerLink>
-          <button type="button" data-open={r.id} onClick={() => setOpenAppointmentId(r.appointment_id)} className="block text-left text-xs text-slate-400 hover:text-brand-accent transition-colors">
+          <button type="button" data-open={r.id} onClick={() => setOpenAppointmentId(r.appointment_id)} className="block text-left text-xs text-slate-500 hover:text-brand-accent transition-colors">
             {usesDependents && r.dependent ? `${vocab.dependent}: ${r.dependent.name}` : r.customer?.code} · ver ficha
           </button>
         </div>
@@ -134,7 +134,7 @@ export default function RecordsTable() {
             {r.template_name ?? '—'}
             {r.is_private && <span title="Privada: solo la ve quien la escribió"><EyeOff size={13} className="text-violet-600" /></span>}
           </span>
-          <span className="block text-xs text-slate-400">{r.appointment?.service ?? ''}</span>
+          <span className="block text-xs text-slate-500">{r.appointment?.service ?? ''}</span>
         </div>
       ),
     },
@@ -158,7 +158,7 @@ export default function RecordsTable() {
           onClick={() => setOpenAppointmentId(r.appointment_id)}
           disabled={!r.appointment_id}
           title="Ver la ficha"
-          className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors disabled:opacity-30"
+          className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors disabled:opacity-30"
         >
           <Eye size={16} />
         </button>

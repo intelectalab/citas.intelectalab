@@ -391,7 +391,7 @@ export default function FormService({
                               className="w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2.5 text-slate-800 font-mono focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none"
                               placeholder="Ej. COR-01"
                             />
-                            {!initialData && <p className="text-xs text-slate-400 mt-1">Sigue el orden de la categoría. Puedes cambiarlo.</p>}
+                            {!initialData && <p className="text-xs text-slate-500 mt-1">Sigue el orden de la categoría. Puedes cambiarlo.</p>}
                           </div>
 
                           <div>
@@ -425,7 +425,7 @@ export default function FormService({
                               className="w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2.5 text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none resize-y"
                               placeholder="Ej. Limpieza profunda con extracción y mascarilla hidratante."
                             />
-                            <span className="block text-xs text-slate-400 mt-1">Se muestra en la reserva en línea y en el portal, debajo del nombre.</span>
+                            <span className="block text-xs text-slate-500 mt-1">Se muestra en la reserva en línea y en el portal, debajo del nombre.</span>
                           </div>
                         </div>
                       )}
@@ -532,7 +532,7 @@ export default function FormService({
                                       <span className="text-sm text-slate-800">{branch.name}</span>
                                     </label>
                                   ))}
-                                  <span className="block text-xs text-slate-400">En las demás sedes no se puede agendar ni aparece en el portal ni en el kiosko.</span>
+                                  <span className="block text-xs text-slate-500">En las demás sedes no se puede agendar ni aparece en el portal ni en el kiosko.</span>
                                 </div>
                               )}
                             </div>
@@ -572,7 +572,7 @@ export default function FormService({
                                       />
                                     </div>
                                   ))}
-                                  <span className="block text-xs text-slate-400">Si dejas una sede vacía, cobra el precio general ({form.price}). La cita toma el precio de la sede donde se agenda.</span>
+                                  <span className="block text-xs text-slate-500">Si dejas una sede vacía, cobra el precio general ({form.price}). La cita toma el precio de la sede donde se agenda.</span>
                                 </div>
                               )}
                             </div>
@@ -581,7 +581,7 @@ export default function FormService({
                             <div className="rounded-xl border border-slate-200 p-4 space-y-3" data-service-professionals>
                               <div>
                                 <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600">{`${vocab.pros} que lo hacen`}</span>
-                                <span className="block text-xs text-slate-400 mt-1">Solo a quienes marques se les puede agendar este servicio, también en la reserva en línea y en la cola sin cita.</span>
+                                <span className="block text-xs text-slate-500 mt-1">Solo a quienes marques se les puede agendar este servicio, también en la reserva en línea y en la cola sin cita.</span>
                               </div>
                               <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={`${vocab.pros} que lo hacen`}>
                                 {([['all', vocab.pick('pro', 'Todos', 'Todas')], ['some', vocab.pick('pro', 'Solo algunos', 'Solo algunas')]] as const).map(([value, label]) => (
@@ -623,7 +623,7 @@ export default function FormService({
                               <div className="rounded-xl border border-slate-200 p-4 space-y-3" data-service-rooms>
                                 <div>
                                   <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600">¿En qué salas se hace?</span>
-                                  <span className="block text-xs text-slate-400 mt-1">Si marcas salas, solo se ofrecen las horas en que alguna de ellas está libre y la cita queda con una. Sin salas marcadas, se agenda como siempre.</span>
+                                  <span className="block text-xs text-slate-500 mt-1">Si marcas salas, solo se ofrecen las horas en que alguna de ellas está libre y la cita queda con una. Sin salas marcadas, se agenda como siempre.</span>
                                 </div>
                                 {groups.map((branchId) => (
                                   <div key={branchId} className="space-y-1.5">
@@ -642,7 +642,7 @@ export default function FormService({
                                     ))}
                                   </div>
                                 ))}
-                                {groups.length > 1 && <span className="block text-xs text-slate-400">En una sede sin salas marcadas, el servicio se agenda como siempre.</span>}
+                                {groups.length > 1 && <span className="block text-xs text-slate-500">En una sede sin salas marcadas, el servicio se agenda como siempre.</span>}
                               </div>
                             );
                           })()}
@@ -662,7 +662,7 @@ export default function FormService({
                                 />
                                 <span>
                                   <span className="block text-sm font-medium text-slate-800">{option.label}</span>
-                                  <span className="block text-xs text-slate-400">{option.hint}</span>
+                                  <span className="block text-xs text-slate-500">{option.hint}</span>
                                 </span>
                               </label>
                             ))}
@@ -672,7 +672,7 @@ export default function FormService({
                             <div data-service-video>
                               <label htmlFor="service-video-url" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Enlace de la videollamada (opcional)</label>
                               <input id="service-video-url" maxLength={500} placeholder="https://meet.google.com/..." value={form.video_url} onChange={(e) => setForm({ ...form, video_url: e.target.value })} className="w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand text-slate-800 bg-white" />
-                              <span className="block text-xs text-slate-400 mt-1">Una sala fija para este servicio. Sale en el correo de la cita, en el portal y en el enlace de la cita. En cada cita se puede poner otro.</span>
+                              <span className="block text-xs text-slate-500 mt-1">Una sala fija para este servicio. Sale en el correo de la cita, en el portal y en el enlace de la cita. En cada cita se puede poner otro.</span>
                             </div>
                           )}
 
@@ -751,7 +751,7 @@ export default function FormService({
                           <div className="border-t border-slate-100 pt-4 space-y-3">
                             <div>
                               <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600">Control de seguimiento</span>
-                              <span className="block text-xs text-slate-400">Se sugiere al completar la atención. Déjalo vacío si el servicio no lo necesita.</span>
+                              <span className="block text-xs text-slate-500">Se sugiere al completar la atención. Déjalo vacío si el servicio no lo necesita.</span>
                             </div>
                             <div className="grid grid-cols-3 gap-3">
                               <div className="col-span-2">

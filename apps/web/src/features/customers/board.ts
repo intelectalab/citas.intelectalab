@@ -1,31 +1,9 @@
-export interface BoardStage {
-  id: string;
-  name: string;
-  description?: string | null;
-  color: string;
-  system_key?: string | null;
-  customers: number;
-}
+import type { ClientesSchemas } from '@/types/panel';
+export type BoardStage = ClientesSchemas['BoardStage'];
 
-export interface BoardInfo {
-  ready: boolean;
-  message?: string;
-  stages: BoardStage[];
-  default_stage_id: string | null;
-  colors: string[];
-  max_columns: number;
-  can_move: boolean;
-  can_edit_columns: boolean;
-}
+export type BoardInfo = ClientesSchemas['BoardInfo'];
 
-export interface StageChange {
-  id: string;
-  from: string | null;
-  to: string | null;
-  source: 'board' | 'form' | 'detail' | 'column_deleted' | 'auto';
-  created_at: string;
-  by: { id: string; name: string } | null;
-}
+export type StageChange = ClientesSchemas['StageChange'];
 
 export const STAGE_SOURCE: Record<StageChange['source'], string> = {
   board: 'desde el tablero',

@@ -76,7 +76,7 @@ export default function SiteSettingsPage() {
     api.get('/admin/web/settings').then((res) => { setValues(res.data.values); setPages(res.data.legal_pages); setCms(Boolean(res.data.cms_enabled)); if (new URLSearchParams(window.location.search).get('cms') === 'vencido') setError('El pase al gestor de contenidos venció. Vuelve a pulsar «Abrir el gestor de contenidos».'); }).catch((err) => setError(apiError(err, 'No se pudieron cargar los ajustes del sitio.')));
   }, []);
 
-  if (!values) return <div className="space-y-3"><ErrorAlert message={error} />{!error && <Loader2 className="animate-spin text-slate-400" />}</div>;
+  if (!values) return <div className="space-y-3"><ErrorAlert message={error} />{!error && <Loader2 className="animate-spin text-slate-500" />}</div>;
 
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => {
     setValues({ ...values, [key]: value });

@@ -24,7 +24,7 @@ function Shell({ title, text, children }: { title: string; text: string; childre
     <div className="min-h-screen w-full bg-slate-100/70 flex items-center justify-center p-4 font-sans text-[#1F2937]">
       <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200/80 shadow-xl p-6 sm:p-10 space-y-5">
         <div className="space-y-2">
-          <span className="text-xs font-semibold text-slate-400">{platform.product_name}</span>
+          <span className="text-xs font-semibold text-slate-500">{platform.product_name}</span>
           <h1 className="text-2xl font-black text-brand-ink tracking-tight">{title}</h1>
           <p className="text-sm text-slate-500 font-medium">{text}</p>
         </div>
@@ -67,7 +67,7 @@ export function ForgotPasswordPage() {
           <div className="space-y-1.5">
             <label htmlFor="forgot-email" className="block text-xs font-bold text-brand-ink uppercase tracking-wider">Correo electrónico</label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400"><Mail className="w-4 h-4" /></div>
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500"><Mail className="w-4 h-4" /></div>
               <input id="forgot-email" type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder="usuario@empresa.com" className={inputClass} />
             </div>
           </div>
@@ -160,9 +160,9 @@ export function ResetPasswordPage() {
             <div key={field.id} className="space-y-1.5">
               <label htmlFor={field.id} className="block text-xs font-bold text-brand-ink uppercase tracking-wider">{field.label}</label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400"><Lock className="w-4 h-4" /></div>
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500"><Lock className="w-4 h-4" /></div>
                 <input id={field.id} type={show ? 'text' : 'password'} required minLength={8} autoComplete="new-password" value={field.value} onChange={(e) => field.set(e.target.value)} placeholder="••••••••" className={`${inputClass} pr-10`} />
-                <button type="button" aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'} onClick={() => setShow(!show)} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+                <button type="button" aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'} onClick={() => setShow(!show)} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-600">
                   {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>

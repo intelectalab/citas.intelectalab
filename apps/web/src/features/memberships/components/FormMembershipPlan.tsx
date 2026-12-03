@@ -183,7 +183,7 @@ export default function FormMembershipPlan({ isOpen, onClose, initialData, optio
                   <div className="w-20 shrink-0">
                     <input aria-label="Sesiones" inputMode="numeric" className={`${inputClass} text-center`} value={row.sessions} onChange={(e) => changeRow(row.key, { sessions: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
                   </div>
-                  <button type="button" title="Quitar servicio" onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))} className="mt-1 p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+                  <button type="button" title="Quitar servicio" onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))} className="mt-1 p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
                     <Trash2 size={15} />
                   </button>
                 </div>

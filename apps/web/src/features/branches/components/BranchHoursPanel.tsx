@@ -120,11 +120,11 @@ export default function BranchHoursPanel({ isOpen, onClose, branch, onSaved }: B
                 <div key={day.weekday} className="flex items-start gap-3 px-4 py-3" data-day={day.weekday}>
                   <div className="flex items-center gap-3 w-36 shrink-0 pt-1.5">
                     <Switch checked={isOn} onChange={(on) => toggleDay(day.weekday, on)} label={`Abre el ${day.label.toLowerCase()}`} />
-                    <span className={`text-sm font-semibold ${isOn ? 'text-slate-800' : 'text-slate-400'}`}>{day.label}</span>
+                    <span className={`text-sm font-semibold ${isOn ? 'text-slate-800' : 'text-slate-500'}`}>{day.label}</span>
                   </div>
 
                   <div className="flex-1 space-y-2">
-                    {!isOn && <span className="block text-sm text-slate-400 pt-1.5">Cerrada</span>}
+                    {!isOn && <span className="block text-sm text-slate-500 pt-1.5">Cerrada</span>}
 
                     {ranges.map((range, index) => (
                       <div key={index} className="flex items-center gap-2">
@@ -135,7 +135,7 @@ export default function BranchHoursPanel({ isOpen, onClose, branch, onSaved }: B
                           value={range.opens}
                           onChange={(value) => updateDay(day.weekday, ranges.map((r, i) => (i === index ? { ...r, opens: value } : r)))}
                         />
-                        <span className="text-sm text-slate-400">a</span>
+                        <span className="text-sm text-slate-500">a</span>
                         <TimeField
                           size="compact"
                           clearable={false}
@@ -148,7 +148,7 @@ export default function BranchHoursPanel({ isOpen, onClose, branch, onSaved }: B
                             type="button"
                             title="Quitar tramo"
                             onClick={() => updateDay(day.weekday, ranges.filter((_, i) => i !== index))}
-                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                            className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                           >
                             <X size={15} />
                           </button>

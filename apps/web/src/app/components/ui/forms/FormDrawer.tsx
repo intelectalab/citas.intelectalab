@@ -47,7 +47,7 @@ export default function FormDrawer({ isOpen, onClose, title, subtitle, icon, chi
               type="button"
               aria-label="Cerrar"
               onClick={onClose}
-              className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
+              className="text-slate-500 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
             >
               <X size={18} />
             </button>

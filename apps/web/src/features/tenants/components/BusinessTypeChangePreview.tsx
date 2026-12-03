@@ -58,7 +58,7 @@ export default function BusinessTypeChangePreview({ tenantId, businessTypeId, in
         {preview && (
           <>
             <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-800">
-              {preview.from ?? 'Sin rubro'} <ArrowRight size={14} className="text-slate-400" /> {preview.to}
+              {preview.from ?? 'Sin rubro'} <ArrowRight size={14} className="text-slate-500" /> {preview.to}
             </p>
 
             {nothing && <p className="text-sm text-slate-600">Con este cambio no cambian sus nombres, reglas ni módulos.</p>}
@@ -66,7 +66,7 @@ export default function BusinessTypeChangePreview({ tenantId, businessTypeId, in
             {preview.words.length > 0 && (
               <div className={box} data-preview-words>
                 <p className={title}>Nombres</p>
-                {preview.words.map((w) => <p key={w.key} className="text-sm text-slate-700">{w.label}: <span className="line-through text-slate-400">{w.from}</span> → <span className="font-semibold">{w.to}</span></p>)}
+                {preview.words.map((w) => <p key={w.key} className="text-sm text-slate-700">{w.label}: <span className="line-through text-slate-500">{w.from}</span> → <span className="font-semibold">{w.to}</span></p>)}
               </div>
             )}
 
@@ -81,7 +81,7 @@ export default function BusinessTypeChangePreview({ tenantId, businessTypeId, in
             {preview.rules.length > 0 && (
               <div className={box} data-preview-rules>
                 <p className={title}>Reglas ({preview.rules.length})</p>
-                {preview.rules.map((r) => <p key={r.key} className="text-sm text-slate-700">{r.label}: <span className="text-slate-400">{r.from}</span> → <span className="font-semibold">{r.to}</span></p>)}
+                {preview.rules.map((r) => <p key={r.key} className="text-sm text-slate-700">{r.label}: <span className="text-slate-500">{r.from}</span> → <span className="font-semibold">{r.to}</span></p>)}
               </div>
             )}
 

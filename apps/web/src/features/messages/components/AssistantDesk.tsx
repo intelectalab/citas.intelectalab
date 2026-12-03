@@ -135,7 +135,7 @@ export default function AssistantDesk() {
       cell: (r) => (
         <div key={`who-${r.id}`} className="text-sm">
           <span className="block font-semibold text-slate-700">{r.customer_id ? <CustomerLink id={r.customer_id}>{r.name}</CustomerLink> : <Link href={`/messages/whatsapp/${r.id}`} className={styles.customerName}>{r.name}</Link>}</span>
-          <span className="block text-xs text-slate-400">+{r.phone}</span>
+          <span className="block text-xs text-slate-500">+{r.phone}</span>
         </div>
       ),
     },
@@ -144,7 +144,7 @@ export default function AssistantDesk() {
       cell: (r) => (
         <div key={`text-${r.id}`} className="min-w-0 max-w-md">
           <Link href={`/messages/whatsapp/${r.id}`} className="block text-sm text-slate-700 truncate hover:text-brand-accent">{r.last_text || '—'}</Link>
-          <span className="block text-xs text-slate-400">{momentOf(r.at)} · {r.answers} {r.answers === 1 ? 'respuesta' : 'respuestas'} del asistente</span>
+          <span className="block text-xs text-slate-500">{momentOf(r.at)} · {r.answers} {r.answers === 1 ? 'respuesta' : 'respuestas'} del asistente</span>
         </div>
       ),
     },
@@ -155,7 +155,7 @@ export default function AssistantDesk() {
     {
       header: 'Acciones',
       cell: (r) => (
-        <Link key={`act-${r.id}`} href={`/messages/whatsapp/${r.id}`} title="Ver la conversación" className="inline-flex p-1.5 text-slate-400 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors">
+        <Link key={`act-${r.id}`} href={`/messages/whatsapp/${r.id}`} title="Ver la conversación" className="inline-flex p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors">
           <Eye size={16} />
         </Link>
       ),
@@ -200,10 +200,10 @@ export default function AssistantDesk() {
           </div>
           <div className="max-w-md">
             <CustomerPicker value={customer} onChange={(c) => { setCustomer(c); setTurns([]); }} required={false} />
-            <p className="text-xs text-slate-400 mt-1">Opcional: elige a alguien para que le responda como a esa persona.</p>
+            <p className="text-xs text-slate-500 mt-1">Opcional: elige a alguien para que le responda como a esa persona.</p>
           </div>
           <div ref={logRef} className="rounded-xl bg-slate-50 border border-slate-200 p-3 h-72 overflow-y-auto space-y-2" data-sim-log>
-            {turns.length === 0 && <p className="text-xs text-slate-400">Escribe un mensaje para empezar.</p>}
+            {turns.length === 0 && <p className="text-xs text-slate-500">Escribe un mensaje para empezar.</p>}
             {turns.map((t, i) => (
               <div key={i} className={`flex ${t.from === 'customer' ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm whitespace-pre-line ${t.from === 'customer' ? 'bg-emerald-100 text-emerald-950' : 'bg-white border border-slate-200 text-slate-800'}`} data-sim-turn={t.from}>
@@ -212,7 +212,7 @@ export default function AssistantDesk() {
                 </div>
               </div>
             ))}
-            {busy && <p className="text-xs text-slate-400" data-sim-typing>Escribiendo…</p>}
+            {busy && <p className="text-xs text-slate-500" data-sim-typing>Escribiendo…</p>}
           </div>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(text); }}>
             <input aria-label="Mensaje de prueba" maxLength={1000} className={`${inputClass} flex-1 min-w-0`} placeholder={`Ej.: ¿tienen hora para ${board?.example_service ? board.example_service.toLowerCase() : 'una cita'} mañana a las 4?`} value={text} onChange={(e) => setText(e.target.value)} />

@@ -73,7 +73,7 @@ export default function DateFilter({ label, value, onChange, future = false }: D
         className={`flex items-center gap-1 text-xs leading-5 font-medium rounded-md pl-2 pr-1 select-none transition-colors cursor-pointer hover:bg-slate-100 ${open ? 'bg-slate-100' : ''} ${value ? 'text-slate-700' : 'text-slate-500'}`}
       >
         <span className="truncate max-w-56">{describeDateFilter(value)}</span>
-        <ChevronDown size={13} className={`text-slate-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={13} className={`text-slate-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
 
       <Floating
@@ -94,7 +94,7 @@ export default function DateFilter({ label, value, onChange, future = false }: D
                   aria-label="Buscar periodo"
                   className="flex-1 min-w-0 text-sm text-slate-700 placeholder:text-slate-400 bg-transparent outline-none"
                 />
-                <Search size={14} className="text-slate-400 shrink-0" />
+                <Search size={14} className="text-slate-500 shrink-0" />
               </div>
             </div>
 
@@ -116,7 +116,7 @@ export default function DateFilter({ label, value, onChange, future = false }: D
                 </button>
               ))}
 
-              {presets.length === 0 && <p className="px-3.5 py-3 text-sm text-slate-400">Ningún periodo con ese nombre.</p>}
+              {presets.length === 0 && <p className="px-3.5 py-3 text-sm text-slate-500">Ningún periodo con ese nombre.</p>}
             </div>
 
             <div className="border-t border-slate-100 py-1">
@@ -164,7 +164,7 @@ export default function DateFilter({ label, value, onChange, future = false }: D
 
             <div className="mt-2 grid grid-cols-7 gap-y-0.5 text-center">
               {WEEKDAYS.map((day) => (
-                <span key={day} className="py-1 text-[11px] font-medium text-slate-400">{day}</span>
+                <span key={day} className="py-1 text-[11px] font-medium text-slate-500">{day}</span>
               ))}
 
               {monthGrid(cursor.getFullYear(), cursor.getMonth()).map((date) => {

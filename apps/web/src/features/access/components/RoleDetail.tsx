@@ -192,7 +192,7 @@ export default function RoleDetail() {
                 </div>
               </div>
               {detail.can_edit && (
-                <button type="button" data-action="edit-role" title="Cambiar el nombre" onClick={() => setEditing(true)} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors shrink-0">
+                <button type="button" data-action="edit-role" title="Cambiar el nombre" onClick={() => setEditing(true)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors shrink-0">
                   <Pencil size={16} />
                 </button>
               )}
@@ -208,7 +208,7 @@ export default function RoleDetail() {
             )}
 
             <div className="space-y-2 pt-1" data-card="scope">
-              <span className="block text-[11px] font-bold text-slate-400">Qué ve quien tiene este rol</span>
+              <span className="block text-[11px] font-bold text-slate-500">Qué ve quien tiene este rol</span>
               <div className="grid gap-2" role="radiogroup" aria-label="Qué ve">
                 {SCOPE_OPTIONS
                   .filter((option) => (role.slug === 'professional' ? option.id === 'own' : role.locked ? option.id === 'tenant' : option.id !== 'own'))
@@ -291,7 +291,7 @@ export default function RoleDetail() {
           </div>
 
           <div className="border-t border-slate-100 flex flex-col scroll-mt-4" data-card="people">
-            <span className="block px-5 pt-3 text-[11px] font-bold text-slate-400">Quiénes lo tienen ({users.length})</span>
+            <span className="block px-5 pt-3 text-[11px] font-bold text-slate-500">Quiénes lo tienen ({users.length})</span>
             <PagedList
               items={users}
               empty="Nadie tiene este rol todavía."
@@ -300,7 +300,7 @@ export default function RoleDetail() {
                   <span className="w-8 h-8 rounded-full bg-brand text-brand-soft flex items-center justify-center text-xs font-bold shrink-0">{initialsOf(person.name)}</span>
                   <div className="min-w-0 flex-1">
                     <UserLink id={person.id} className="block text-sm font-semibold text-slate-800 truncate">{person.name}</UserLink>
-                    <span className="block text-xs text-slate-400 truncate">{person.email}</span>
+                    <span className="block text-xs text-slate-500 truncate">{person.email}</span>
                   </div>
                   {person.is_owner && <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-brand-soft/25 text-brand-ink">Dueño</span>}
                   {person.status !== 'active' && <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-rose-50 text-rose-600">Desactivado</span>}

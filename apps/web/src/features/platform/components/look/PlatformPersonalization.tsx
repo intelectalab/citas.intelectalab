@@ -266,7 +266,7 @@ export default function PlatformPersonalization() {
         <span className="block text-xs text-slate-500">{hint}</span>
         <div className="flex flex-wrap items-center gap-3">
           <div className={`h-20 w-48 rounded-xl border border-dashed border-slate-300 flex items-center justify-center overflow-hidden ${dark ? 'bg-brand-menu' : 'bg-white'}`}>
-            {src ? <img src={src} alt={title} className={`max-h-full max-w-full ${name.startsWith('logo') ? 'object-contain p-1' : 'object-cover w-full h-full'}`} /> : <span className={`text-xs ${dark ? 'text-white/60' : 'text-slate-400'}`}>Sin imagen</span>}
+            {src ? <img src={src} alt={title} className={`max-h-full max-w-full ${name.startsWith('logo') ? 'object-contain p-1' : 'object-cover w-full h-full'}`} /> : <span className={`text-xs ${dark ? 'text-white/60' : 'text-slate-500'}`}>Sin imagen</span>}
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" data-upload-file={name} disabled={busy} onClick={() => inputs.current[name]?.click()} className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold border border-brand text-brand-ink rounded-lg hover:bg-brand-soft/15 disabled:opacity-50">

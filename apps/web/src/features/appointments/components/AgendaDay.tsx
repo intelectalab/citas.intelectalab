@@ -25,14 +25,8 @@ import {
   type Appointment,
 } from '../appointments';
 
-interface DayProfessional {
-  id: string;
-  display_name: string;
-  color_code: string | null;
-  occupancy?: { scheduled_minutes: number; booked_minutes: number; percent: number | null };
-  schedules: { starts: string; ends: string }[];
-  blocks: { starts: string; ends: string; reason: string | null; kind?: string; class_id?: string }[];
-}
+import type { AgendaSchemas } from '@/types/panel';
+type DayProfessional = AgendaSchemas['AgendaDayProfessional'];
 
 interface PendingMove {
   appointment: Appointment;
@@ -41,13 +35,7 @@ interface PendingMove {
   time: string;
 }
 
-interface DayRoom {
-  id: string;
-  name: string;
-  description: string | null;
-  active: boolean;
-  blocks: { starts: string; ends: string; reason: string | null; kind?: string }[];
-}
+type DayRoom = AgendaSchemas['AgendaDayRoom'];
 
 interface DayColumn {
   id: string;
@@ -72,16 +60,7 @@ const MARKS: { test: (a: Appointment) => boolean; label: string }[] = [
   { test: (a) => a.source === 'walkin' || a.source === 'kiosk', label: 'Sin cita' },
 ];
 
-interface DayPayload {
-  date: string;
-  now: string;
-  holidays?: { name: string; closed: boolean }[];
-  professionals: DayProfessional[];
-  rooms?: DayRoom[];
-  respect_buffers?: boolean;
-  my_professional_id?: string | null;
-  appointments: Appointment[];
-}
+type DayPayload = AgendaSchemas['AgendaDay'];
 
 type PhoneView = 'pro' | 'list';
 
@@ -242,8 +221,8 @@ export default function AgendaDay() {
     if (!branchId) return;
 
     const request = mode === 'day'
-      ? api.get('/appointments/day', { params: { date, branch_id: branchId } }).then((res) => setDay(res.data))
-      : api.get('/appointments/range', { params: { from: span.from, to: span.to, branch_id: branchId } }).then((res) => setRangeData(res.data));
+      ? api.get<AgendaSchemas['AgendaDay']>('/appointments/day', { params: { date, branch_id: branchId } }).then((res) => setDay(res.data))
+      : api.get<AgendaSchemas['AgendaRange']>('/appointments/range', { params: { from: span.from, to: span.to, branch_id: branchId } }).then((res) => setRangeData(res.data));
 
     request
       .then(() => {
@@ -325,7 +304,7 @@ export default function AgendaDay() {
   }, [openNew, openDetail]);
 
   useEffect(() => {
-    api.get('/appointments/context')
+    api.get<AgendaSchemas['AppointmentContext']>('/appointments/context')
       .then((res) => {
         setBranches(res.data.branches ?? []);
         setSlotInterval(res.data.slot_interval || 15);
@@ -734,7 +713,7 @@ export default function AgendaDay() {
                         className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap ${selected ? 'border-brand bg-brand-soft/20 text-brand-ink' : 'border-slate-200 bg-white text-slate-600'}`}
                       >
                         {professional.name}
-                        <span className={`px-1.5 rounded-full text-[11px] ${selected ? 'bg-brand text-white' : 'bg-slate-100 text-slate-500'}`}>{countFor(professional.id)}</span>
+                        <span className={`px-1.5 rounded-full text-[11px] ${selected ? 'bg-brand text-white' : 'bg-slate-100 text-slate-600'}`}>{countFor(professional.id)}</span>
                       </button>
                     );
                   })}

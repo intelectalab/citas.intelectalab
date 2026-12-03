@@ -33,7 +33,7 @@ export default function FeatureBento() {
             {SLOTS.map(([time, taken], index) => (
               <span
                 key={time}
-                className={`text-center text-[11px] font-bold rounded-lg py-1.5 tabular-nums ${taken ? 'bg-slate-200/70 text-slate-400 line-through decoration-slate-300' : index === 4 ? 'bg-brand text-white ring-2 ring-brand-soft site-breathe' : 'bg-white border border-brand-soft/60 text-brand-ink'}`}
+                className={`text-center text-[11px] font-bold rounded-lg py-1.5 tabular-nums ${taken ? 'bg-slate-200/70 text-slate-600 line-through decoration-slate-300' : index === 4 ? 'bg-brand text-white ring-2 ring-brand-soft site-breathe' : 'bg-white border border-brand-soft/60 text-brand-ink'}`}
               >
                 {time}
               </span>

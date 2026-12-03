@@ -520,7 +520,7 @@ export default function Portal() {
                 </div>
                 <div className="sm:col-span-2">
                   <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Correo con el que ingresas</dt>
-                  <dd className="flex items-center gap-1.5 font-semibold text-slate-800 break-all"><Mail size={14} className="text-slate-400 shrink-0" /> {overview.customer.email || 'Sin registrar'}</dd>
+                  <dd className="flex items-center gap-1.5 font-semibold text-slate-800 break-all"><Mail size={14} className="text-slate-500 shrink-0" /> {overview.customer.email || 'Sin registrar'}</dd>
                 </div>
                 <div className="sm:col-span-2">
                   <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Celular</dt>
@@ -540,7 +540,7 @@ export default function Portal() {
                     </dd>
                   ) : (
                     <dd className="flex items-center gap-3 font-semibold text-slate-800">
-                      <span className="flex items-center gap-1.5"><Phone size={14} className="text-slate-400" /> {overview.customer.phone || 'Sin registrar'}</span>
+                      <span className="flex items-center gap-1.5"><Phone size={14} className="text-slate-500" /> {overview.customer.phone || 'Sin registrar'}</span>
                       <button type="button" data-action="edit-phone" onClick={() => setEditingPhone(true)} className="text-xs font-bold text-brand-accent hover:text-brand-ink">
                         Cambiar
                       </button>
@@ -559,7 +559,7 @@ export default function Portal() {
                     </dd>
                   ) : (
                     <dd className="flex items-center gap-3 font-semibold text-slate-800">
-                      <span className="flex items-center gap-1.5"><KeyRound size={14} className="text-slate-400" /> ••••••••</span>
+                      <span className="flex items-center gap-1.5"><KeyRound size={14} className="text-slate-500" /> ••••••••</span>
                       <button type="button" data-action="edit-password" onClick={() => setEditingPassword(true)} className="text-xs font-bold text-brand-accent hover:text-brand-ink">
                         Cambiar
                       </button>

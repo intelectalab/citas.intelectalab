@@ -31,7 +31,7 @@ const CARDS: { id: string; title: string; match: (e: WalkinEntry) => boolean; ic
   { id: 'kiosk', title: 'Se anotaron en el kiosko', match: (e) => e.source === 'kiosk', icon: <MonitorSmartphone size={18} />, color: 'text-sky-600', active: 'border-sky-500 ring-2 ring-sky-500/20', hover: 'hover:border-sky-300' },
 ];
 
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors disabled:opacity-50';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors disabled:opacity-50';
 
 const EMPTY_SUMMARY: WalkinSummary = { waiting: 0, serving: 0, done: 0, left: 0, avg_wait_minutes: null };
 
@@ -164,7 +164,7 @@ export default function WalkinBoard() {
       cell: (e) => (
         <div key={`customer-${e.id}`}>
           <CustomerLink id={e.customer?.id} className="text-sm font-semibold text-slate-800">{e.customer?.full_name ?? '—'}</CustomerLink>
-          <span className="block text-xs text-slate-400">
+          <span className="block text-xs text-slate-500">
             {e.dependent ? `${vocab.dependent}: ${e.dependent.name}` : e.customer?.phone}
             {e.customer && e.customer.no_show_count > 0 && (
               <span className="ml-1.5 font-semibold text-rose-600">· faltó {e.customer.no_show_count} {e.customer.no_show_count === 1 ? 'vez' : 'veces'}</span>
@@ -184,7 +184,7 @@ export default function WalkinBoard() {
               : 'Con quien se libere primero'}
             {manyBranches && e.branch ? ` · ${e.branch.name}` : ''}
           </span>
-          {e.notes && <span className="block text-xs text-slate-400 mt-0.5 truncate" title={e.notes}>{e.notes}</span>}
+          {e.notes && <span className="block text-xs text-slate-500 mt-0.5 truncate" title={e.notes}>{e.notes}</span>}
         </div>
       ),
     },
@@ -300,7 +300,7 @@ export default function WalkinBoard() {
           title="Cola sin cita"
           headerActions={context?.kiosk_url && context.rules.self_checkin ? (
             <a href={context.kiosk_url} target="_blank" rel="noopener noreferrer" data-open-kiosk className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50">
-              <MonitorSmartphone size={15} /> Abrir kiosko <ExternalLink size={13} className="text-slate-400" />
+              <MonitorSmartphone size={15} /> Abrir kiosko <ExternalLink size={13} className="text-slate-500" />
             </a>
           ) : undefined}
           primaryActionLabel="Anotar en la cola"

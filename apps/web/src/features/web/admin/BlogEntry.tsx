@@ -13,7 +13,7 @@ export default function BlogEntry() {
     api.get('/admin/web/settings').then((res) => setCms(Boolean(res.data.cms_enabled))).catch(() => setCms(false));
   }, []);
 
-  if (cms === null) return <Loader2 className="animate-spin text-slate-400" />;
+  if (cms === null) return <Loader2 className="animate-spin text-slate-500" />;
   if (!cms) return <BlogAdminPage />;
 
   return (

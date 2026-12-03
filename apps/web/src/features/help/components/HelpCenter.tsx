@@ -51,7 +51,7 @@ export default function HelpCenter() {
       </div>
 
       <label className="flex items-center gap-2 bg-white px-4 py-2.5 rounded-2xl border border-slate-200/80 shadow-xs focus-within:border-brand-accent transition-colors">
-        <Search size={18} className="text-slate-400 shrink-0" />
+        <Search size={18} className="text-slate-500 shrink-0" />
         <input
           type="text"
           value={query}

@@ -356,7 +356,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
                   <div key={day.weekday} className="flex items-start gap-3 px-4 py-3" data-day={day.weekday}>
                     <div className="flex items-center gap-3 w-36 shrink-0 pt-1.5">
                       <Switch checked={isOn} onChange={(on) => toggleDay(day.weekday, on)} label={`Atiende el ${day.label.toLowerCase()}`} />
-                      <span className={`text-sm font-semibold ${isOn ? 'text-slate-800' : 'text-slate-400'}`}>{day.label}</span>
+                      <span className={`text-sm font-semibold ${isOn ? 'text-slate-800' : 'text-slate-500'}`}>{day.label}</span>
                     </div>
 
                     <div className="flex-1 space-y-2">
@@ -365,7 +365,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
                         const elsewhere = rows.filter((r) => r.branch_id !== branchId && r.weekday === day.weekday);
                         const nameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? 'otra sede';
                         return (
-                          <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-400" data-day-hints={day.weekday}>
+                          <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500" data-day-hints={day.weekday}>
                             <span data-branch-hours>{open.length ? `Sede: ${open.map((h) => `${h.starts}–${h.ends}`).join(', ')}` : 'Sede cerrada'}</span>
                             {elsewhere.length > 0 && (
                               <span data-other-branch className="text-amber-700">En {elsewhere.map((r) => `${nameOf(r.branch_id)} ${r.starts}–${r.ends}`).join(', ')}</span>
@@ -373,7 +373,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
                           </div>
                         );
                       })()}
-                      {!isOn && <span className="block text-sm text-slate-400 pt-1.5">No atiende</span>}
+                      {!isOn && <span className="block text-sm text-slate-500 pt-1.5">No atiende</span>}
 
                       {ranges.map((range, index) => (
                         <div key={index} className="flex items-center gap-2">
@@ -384,7 +384,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
                             value={range.starts}
                             onChange={(value) => updateDay(day.weekday, ranges.map((r, i) => (i === index ? { ...r, starts: value } : r)))}
                           />
-                          <span className="text-sm text-slate-400">a</span>
+                          <span className="text-sm text-slate-500">a</span>
                           <TimeField
                             size="compact"
                             clearable={false}
@@ -397,7 +397,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
                               type="button"
                               title="Quitar tramo"
                               onClick={() => updateDay(day.weekday, ranges.filter((_, i) => i !== index))}
-                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                              className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                             >
                               <X size={15} />
                             </button>
@@ -468,7 +468,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
                   <li key={block.id} className="flex items-center justify-between gap-3 px-4 py-3">
                     <div>
                       <span className="block text-sm font-semibold text-slate-800">{block.reason}</span>
-                      {block.kind_label && <span className="block text-xs text-slate-400">{block.kind_label}</span>}
+                      {block.kind_label && <span className="block text-xs text-slate-500">{block.kind_label}</span>}
                       <span className="block text-xs text-slate-500">
                         {formatDateTime(block.starts_at)} — {formatDateTime(block.ends_at)}
                       </span>
@@ -477,7 +477,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
                       type="button"
                       title="Quitar ausencia"
                       onClick={() => setRemoving(block)}
-                      className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                      className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                     >
                       <Trash2 size={16} />
                     </button>

@@ -1,5 +1,6 @@
 import { MONTHS_SHORT as MONTHS } from '@/lib/dates';
 
+import type { VentasSchemas } from '@/types/panel';
 export type MembershipPeriod = 'monthly' | 'quarterly' | 'semiannual' | 'yearly';
 export type MembershipStatus = 'active' | 'grace' | 'paused' | 'expired' | 'cancelled';
 export type DiscountScope = 'services' | 'all';
@@ -11,25 +12,7 @@ export interface MembershipPlanItem {
   price: number;
 }
 
-export interface MembershipPlan {
-  id: string;
-  name: string;
-  description: string | null;
-  price: number;
-  tax_mode?: string | null;
-  tax_rate?: number | null;
-  currency: string;
-  billing_period: MembershipPeriod;
-  period_label: string;
-  per_label: string;
-  discount_percent: number;
-  discount_scope: DiscountScope;
-  items: MembershipPlanItem[];
-  benefits_text: string;
-  status: 'active' | 'inactive';
-  members: number;
-  created_at: string;
-}
+export type MembershipPlan = VentasSchemas['MembershipPlan'];
 
 export interface IncludedLeft {
   service_id: string;
@@ -101,21 +84,7 @@ export interface MembershipDetailData extends CustomerMembership {
   result?: { days: number };
 }
 
-export interface MembershipSummary {
-  id: string;
-  code: string;
-  name: string;
-  status?: MembershipStatus;
-  ends_at: string;
-  grace_until?: string | null;
-  days_left: number;
-  discount_percent: number;
-  discount_scope: DiscountScope;
-  period_start: string;
-  period_end: string;
-  benefits_text: string;
-  included: IncludedLeft[];
-}
+export type MembershipSummary = VentasSchemas['MembershipSummary'];
 
 export interface Option { value: string; label: string }
 

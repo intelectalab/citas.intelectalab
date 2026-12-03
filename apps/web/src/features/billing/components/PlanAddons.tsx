@@ -108,7 +108,7 @@ export default function PlanAddons({ info, onDone }: Props) {
                   <button type="button" onClick={() => setConfirming('')} className="px-2.5 py-1 font-semibold text-slate-600 hover:bg-slate-50 rounded-lg">No</button>
                 </span>
               ) : (
-                <button type="button" data-addon-remove={addon.id} onClick={() => setConfirming(addon.id)} title="Quitar el complemento" aria-label="Quitar el complemento" className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                <button type="button" data-addon-remove={addon.id} onClick={() => setConfirming(addon.id)} title="Quitar el complemento" aria-label="Quitar el complemento" className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
                   <Trash2 size={15} />
                 </button>
               )}

@@ -58,7 +58,7 @@ function BreakdownCard({ title, rows }: { title: string; rows: Breakdown[] }) {
         <ul className="divide-y divide-slate-100 text-sm">
           {rows.map((row) => (
             <li key={row.id ?? row.name} className="flex items-center justify-between gap-3 py-2">
-              <span className="min-w-0 truncate text-slate-700">{row.name} <span className="text-xs text-slate-400">({row.answered})</span></span>
+              <span className="min-w-0 truncate text-slate-700">{row.name} <span className="text-xs text-slate-500">({row.answered})</span></span>
               <span className="shrink-0 text-right">
                 <span className="font-bold text-brand-ink">NPS {npsText(row.nps)}</span>
                 <span className="block text-xs text-slate-500">promedio {row.average ?? '—'}</span>
@@ -104,7 +104,7 @@ export default function SurveysPage() {
     { header: 'Atención', cell: (s) => <span className="block text-sm"><span className="block text-slate-700">{s.service?.name ?? '—'}</span><span className="block text-xs text-slate-500">con <ProfessionalLink id={s.professional?.id}>{s.professional?.name ?? '—'}</ProfessionalLink></span></span> },
     { header: 'Comentario', cell: (s) => <Link href={`/surveys/${s.id}`} className="block max-w-xs truncate text-sm text-slate-600 hover:text-brand-accent">{s.comment ? `«${s.comment}»` : s.skip_reason ?? '—'}</Link> },
     { header: 'Fecha', cell: (s) => shortDate(s.answered_at ?? s.sent_at ?? s.send_at) },
-    { header: 'Seguimiento', cell: (s) => (s.follow_up ? <Badge tone={FOLLOW_TONE[s.follow_up]} bold nowrap>{s.follow_up_label}</Badge> : s.published ? <Badge tone="bg-emerald-50 text-emerald-700" nowrap>Publicada</Badge> : <span className="text-xs text-slate-400">—</span>) },
+    { header: 'Seguimiento', cell: (s) => (s.follow_up ? <Badge tone={FOLLOW_TONE[s.follow_up]} bold nowrap>{s.follow_up_label}</Badge> : s.published ? <Badge tone="bg-emerald-50 text-emerald-700" nowrap>Publicada</Badge> : <span className="text-xs text-slate-500">—</span>) },
   ];
 
   if (!data) {

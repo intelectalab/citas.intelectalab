@@ -75,7 +75,7 @@ export default function RulesEditor({ value, onChange }: RulesEditorProps) {
           {activeRules.length === 0 ? 'Este rubro no tiene reglas activas' : `Activas en este rubro (${activeRules.length})`}
         </span>
         {activeRules.length === 0 ? (
-          <span className="block text-xs text-slate-400">Enciende un interruptor o escribe un número en las listas de abajo.</span>
+          <span className="block text-xs text-slate-500">Enciende un interruptor o escribe un número en las listas de abajo.</span>
         ) : (
           <div className="flex flex-wrap gap-1.5">
             {activeRules.map((rule) => (
@@ -92,13 +92,13 @@ export default function RulesEditor({ value, onChange }: RulesEditorProps) {
 
       {RULE_GROUPS.map((group) => (
         <div key={group.title} className="space-y-1">
-          <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 pb-1">{group.title}</span>
+          <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 pb-1">{group.title}</span>
           <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white">
             {group.rules.map((rule) => (
               <div key={rule.key} className="flex items-center justify-between gap-4 px-3.5 py-3">
                 <div className="min-w-0">
                   <span className="block text-sm font-medium text-slate-800">{rule.label}</span>
-                  <span className="block text-xs text-slate-400">{rule.hint}</span>
+                  <span className="block text-xs text-slate-500">{rule.hint}</span>
                 </div>
                 {renderControl(rule)}
               </div>

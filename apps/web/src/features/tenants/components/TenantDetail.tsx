@@ -102,7 +102,7 @@ const USAGE: Record<string, { label: string; icon: React.ReactNode; tint: string
 const formatDate = (value?: string | null) => (value ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value).toLocaleDateString('es-PE') : 'Sin fecha');
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6';
-const labelClass = 'block text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1';
+const labelClass = 'block text-[11px] uppercase tracking-wider text-slate-500 font-semibold mb-1';
 const inputClass =
   'w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand';
 const primaryButton =
@@ -150,7 +150,7 @@ function UsageTile({ item }: { item: { key: string; used: number; limit: number 
           <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">{meta.label}</span>
           <span className="block text-2xl font-black text-brand-ink leading-tight">
             {item.used.toLocaleString('es-PE')}
-            <span className="text-sm font-semibold text-slate-400"> / {hasLimit ? (item.limit as number).toLocaleString('es-PE') : '∞'}</span>
+            <span className="text-sm font-semibold text-slate-500"> / {hasLimit ? (item.limit as number).toLocaleString('es-PE') : '∞'}</span>
           </span>
           <span className={`block text-[11px] font-semibold ${level === 'over' || level === 'high' ? 'text-rose-600' : level === 'mid' ? 'text-amber-700' : 'text-slate-500'}`}>{note}</span>
         </div>
@@ -279,10 +279,10 @@ export default function TenantDetail() {
       <li key={key} className="flex items-center justify-between gap-3 py-1.5">
         <span className="flex items-center gap-2 min-w-0">
           <span className={`w-2 h-2 rounded-full shrink-0 ${module.enabled ? 'bg-emerald-500' : 'bg-slate-300'}`} />
-          <span className={`text-sm truncate ${module.enabled ? 'text-slate-800 font-medium' : 'text-slate-400'}`}>{label}</span>
+          <span className={`text-sm truncate ${module.enabled ? 'text-slate-800 font-medium' : 'text-slate-500'}`}>{label}</span>
         </span>
         <span className="flex items-center gap-2 shrink-0">
-          {!module.enabled && <span className="text-[11px] text-slate-400">{OFF_REASONS[module.off_reason ?? ''] ?? ''}</span>}
+          {!module.enabled && <span className="text-[11px] text-slate-500">{OFF_REASONS[module.off_reason ?? ''] ?? ''}</span>}
           {canToggle && (
             <Switch
               checked={!isPlatformOff}
@@ -351,7 +351,7 @@ export default function TenantDetail() {
                 )}
                 {detail.company && (detail.company.district || detail.company.department || detail.company.phone) && (
                   <p className="flex items-center gap-1.5 text-xs text-slate-500">
-                    <MapPin size={13} className="text-slate-400" />
+                    <MapPin size={13} className="text-slate-500" />
                     {[detail.company.address, detail.company.district, detail.company.department, detail.company.phone].filter(Boolean).join(' · ')}
                   </p>
                 )}
@@ -376,7 +376,7 @@ export default function TenantDetail() {
               { icon: <Calendar size={14} />, label: 'Registrada', value: formatDate(detail.created_at) },
             ].map((item) => (
               <div key={item.label} className="px-6 py-3.5">
-                <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">{item.icon} {item.label}</span>
+                <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">{item.icon} {item.label}</span>
                 <span className="block text-sm font-bold text-slate-800 mt-0.5">{item.value}</span>
               </div>
             ))}
@@ -461,7 +461,7 @@ export default function TenantDetail() {
           <div className="columns-1 md:columns-2 gap-x-8" data-module-columns>
             {MODULE_GROUPS.map((group) => (
               <div key={group.key} className="break-inside-avoid mb-4">
-                <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">{group.title}</span>
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">{group.title}</span>
                 <ul className="divide-y divide-slate-100">
                   {group.items.map((item) => renderModule(item.key, item.label))}
                 </ul>
@@ -510,7 +510,7 @@ export default function TenantDetail() {
                     Cambiar
                   </button>
                 </div>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-500">
                   {subscription && !subscription.is_current
                     ? 'Su suscripción no está vigente: cambiar el plan no la reactiva sola. Te pediremos confirmar y el motivo.'
                     : 'Incluye planes a medida. Si su suscripción está vigente conserva sus fechas. Si lo que usa no cabe en el plan nuevo, no se cambia.'}
@@ -533,7 +533,7 @@ export default function TenantDetail() {
                       <input type="text" maxLength={255} value={payment.reference} onChange={(e) => setPayment({ ...payment, reference: e.target.value })} className={inputClass} placeholder="N.º operación" />
                     </div>
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-[11px] text-slate-400">Deja la suscripción activa y suma un periodo.</p>
+                      <p className="text-[11px] text-slate-500">Deja la suscripción activa y suma un periodo.</p>
                       <button
                         type="button"
                         disabled={busy}
@@ -580,7 +580,7 @@ export default function TenantDetail() {
                         Marcar pago vencido
                       </button>
                     )}
-                    <p className="text-[11px] text-slate-400">Mover no registra cobro. Al cancelar, la empresa queda sin módulos de inmediato. Ambos piden el motivo.</p>
+                    <p className="text-[11px] text-slate-500">Mover no registra cobro. Al cancelar, la empresa queda sin módulos de inmediato. Ambos piden el motivo.</p>
                   </div>
                 </>
               )}
@@ -589,7 +589,7 @@ export default function TenantDetail() {
                 <div className="space-y-2 pt-4 border-t border-slate-100">
                   <span className={labelClass}>Borrar empresa</span>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] text-slate-400 flex-1 min-w-[12rem]">Queda desactivada desde ahora y sus datos se borran a los 90 días. Se puede anular dentro del plazo.</p>
+                    <p className="text-[11px] text-slate-500 flex-1 min-w-[12rem]">Queda desactivada desde ahora y sus datos se borran a los 90 días. Se puede anular dentro del plazo.</p>
                     <button type="button" data-tenant-delete disabled={busy} onClick={() => setDrawer('delete')} className="px-4 py-2 border border-rose-200 text-rose-600 text-xs font-bold rounded-xl hover:bg-rose-50 transition-colors disabled:opacity-50 shrink-0 cursor-pointer">
                       Borrar empresa
                     </button>
@@ -640,7 +640,7 @@ export default function TenantDetail() {
                 {detail.invoices.map((invoice) => (
                   <li key={invoice.id} className="flex items-center justify-between gap-3 p-3 bg-slate-50 border border-slate-100 rounded-2xl text-xs">
                     <div className="flex items-center gap-3 min-w-0">
-                      <Receipt size={16} className="text-slate-400 shrink-0" />
+                      <Receipt size={16} className="text-slate-500 shrink-0" />
                       <div className="min-w-0">
                         <p className="font-bold text-slate-900">{invoice.currency} {Number(invoice.amount).toFixed(2)}</p>
                         <p className="text-[11px] text-slate-500 truncate">
@@ -660,7 +660,7 @@ export default function TenantDetail() {
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-slate-400 italic">Aún no hay cobros registrados.</p>
+              <p className="text-xs text-slate-500 italic">Aún no hay cobros registrados.</p>
             )}
           </div>
         </section>
@@ -677,7 +677,7 @@ export default function TenantDetail() {
                   <span key={key} className="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700">{settings?.vocabulary[key]}</span>
                 ))}
               </div>
-              <p className="text-[11px] text-slate-400 mt-1.5">
+              <p className="text-[11px] text-slate-500 mt-1.5">
                 {vocabularyOverrides.length > 0
                   ? `Cambió ${vocabularyOverrides.length} ${vocabularyOverrides.length === 1 ? 'término' : 'términos'} del rubro: ${vocabularyOverrides.map(([, value]) => value).join(', ')}.`
                   : 'Usa los términos de su rubro, sin cambios.'}
@@ -689,7 +689,7 @@ export default function TenantDetail() {
               {settings && settings.modules_off.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {settings.modules_off.map((key) => (
-                    <span key={key} className="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-500 line-through decoration-slate-300">{MODULE_LABELS[key] ?? key}</span>
+                    <span key={key} className="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-600 line-through decoration-slate-300">{MODULE_LABELS[key] ?? key}</span>
                   ))}
                 </div>
               ) : (
@@ -765,7 +765,7 @@ export default function TenantDetail() {
                 onClose={() => setTypePreview(false)}
                 onConfirm={() => { setTypePreview(false); run(() => api.put(`/tenants/${detail.id}/business-type`, { business_type_id: businessTypeId, install_template: installTemplate }), 'Rubro actualizado.'); }}
               />
-              <p className="text-[11px] text-slate-400">Cambian sus nombres y sus reglas, y sus módulos vuelven a empezar como los del rubro nuevo (los que ese rubro deja apagados quedan apagados). Sus servicios y fichas no se tocan.</p>
+              <p className="text-[11px] text-slate-500">Cambian sus nombres y sus reglas, y sus módulos vuelven a empezar como los del rubro nuevo (los que ese rubro deja apagados quedan apagados). Sus servicios y fichas no se tocan.</p>
             </div>
           ) : (
             <p className="text-xs text-slate-500">El rubro lo cambia el administrador SaaS.</p>
@@ -818,7 +818,7 @@ export default function TenantDetail() {
           <CardTitle
             icon={<Users size={16} />}
             title={`Personal (${detail.users.length})`}
-            aside={<span className="text-xs font-medium text-slate-400">{detail.customer_accounts} {detail.customer_accounts === 1 ? 'cuenta' : 'cuentas'} de clientes en su portal</span>}
+            aside={<span className="text-xs font-medium text-slate-500">{detail.customer_accounts} {detail.customer_accounts === 1 ? 'cuenta' : 'cuentas'} de clientes en su portal</span>}
           />
           {detail.users.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">

@@ -103,7 +103,7 @@ export default function PlatformHelpArticles() {
     { header: 'Artículo', cell: (a) => <button type="button" data-article-edit={a.slug} onClick={() => edit(a)} className="block text-left"><span className="block font-bold text-brand-accent hover:text-brand-ink">{a.title}</span><span className="block text-xs text-slate-500">{a.category}{a.link ? ` · abre ${a.link}` : ''}</span></button> },
     { header: 'Quién lo ve', cell: (a) => <span className="text-sm">{audience(a)}</span> },
     { header: 'Reemplaza', cell: (a) => a.replaces_topic ?? '—' },
-    { header: 'Estado', cell: (a) => <span className="flex items-center gap-2"><Switch checked={a.is_active} onChange={() => toggle(a)} label={a.is_active ? 'Desactivar' : 'Activar'} /><Badge tone={a.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}>{a.is_active ? 'Activo' : 'Desactivado'}</Badge></span> },
+    { header: 'Estado', cell: (a) => <span className="flex items-center gap-2"><Switch checked={a.is_active} onChange={() => toggle(a)} label={a.is_active ? 'Desactivar' : 'Activar'} /><Badge tone={a.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}>{a.is_active ? 'Activo' : 'Desactivado'}</Badge></span> },
     { header: 'Cambio', cell: (a) => <span className="text-sm">{momentOf(a.updated_at)}</span> },
   ];
 

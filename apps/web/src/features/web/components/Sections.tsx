@@ -27,7 +27,7 @@ export function Faq({ items }: { items: SiteFaq[] }) {
         <details key={item.q} className="group bg-white rounded-2xl border border-slate-200 px-5 py-4">
           <summary className="flex items-center justify-between gap-3 cursor-pointer list-none font-bold text-brand-ink">
             {item.q}
-            <ChevronDown size={18} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+            <ChevronDown size={18} className="shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
           </summary>
           <p className="mt-2 text-sm text-slate-600 leading-relaxed">{item.a}</p>
         </details>
@@ -50,7 +50,7 @@ export function PostCards({ posts }: { posts: WebPost[] }) {
             {post.business_type_name && <span className="text-[11px] font-bold text-brand-accent">{post.business_type_name}</span>}
             <span className="font-bold text-brand-ink group-hover:text-brand-accent leading-snug">{post.title}</span>
             {post.excerpt && <span className="text-sm text-slate-500 line-clamp-3">{post.excerpt}</span>}
-            <span className="mt-auto pt-2 text-xs text-slate-400 flex items-center gap-1.5"><Clock size={12} /> {post.reading_minutes} min · {shortDate(post.published_at)}</span>
+            <span className="mt-auto pt-2 text-xs text-slate-500 flex items-center gap-1.5"><Clock size={12} /> {post.reading_minutes} min · {shortDate(post.published_at)}</span>
           </span>
         </Link>
       ))}

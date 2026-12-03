@@ -79,8 +79,8 @@ export default function TimeField({
           open ? 'border-brand ring-2 ring-brand/20' : 'border-slate-200 hover:border-slate-300'
         }`}
       >
-        <span className={`tabular-nums ${current ? 'text-slate-800' : 'text-slate-400'}`}>{current || placeholder}</span>
-        <Clock size={15} className="text-slate-400 shrink-0" />
+        <span className={`tabular-nums ${current ? 'text-slate-800' : 'text-slate-500'}`}>{current || placeholder}</span>
+        <Clock size={15} className="text-slate-500 shrink-0" />
       </button>
 
       {required && (
@@ -101,7 +101,7 @@ export default function TimeField({
         role="dialog"
         className="w-44 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden animate-in fade-in duration-150 flex flex-col"
       >
-        <div className="grid grid-cols-2 px-2 pt-2 text-center text-[11px] font-medium text-slate-400">
+        <div className="grid grid-cols-2 px-2 pt-2 text-center text-[11px] font-medium text-slate-500">
           <span>Hora</span>
           <span>Minutos</span>
         </div>

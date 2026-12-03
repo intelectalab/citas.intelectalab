@@ -120,7 +120,7 @@ export default function OnboardingCard() {
                     {step.done ? <Check size={14} className="stroke-[3]" /> : null}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <span className={`block text-sm font-semibold ${step.done ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{step.title}</span>
+                    <span className={`block text-sm font-semibold ${step.done ? 'text-slate-500 line-through' : 'text-slate-800'}`}>{step.title}</span>
                     {!step.done && <span className="block text-xs text-slate-500">{step.hint}</span>}
                   </div>
                   {!step.done && (
@@ -141,7 +141,7 @@ export default function OnboardingCard() {
       {showSample && sample && (
         <div className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 ${data.visible ? 'border-t border-slate-100' : ''}`} data-sample-data>
           <div className="flex items-start gap-3 min-w-0">
-            <Database size={18} className="text-slate-400 mt-0.5 shrink-0" />
+            <Database size={18} className="text-slate-500 mt-0.5 shrink-0" />
             <p className="text-xs text-slate-600">
               {sample.loaded
                 ? `Tienes datos de ejemplo: ${sample.customers} ${clients}, ${sample.professionals} del equipo y ${sample.appointments} ${sample.appointments === 1 ? 'cita' : 'citas'}. Bórralos antes de empezar a trabajar de verdad.`

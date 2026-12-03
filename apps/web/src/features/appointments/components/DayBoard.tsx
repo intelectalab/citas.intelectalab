@@ -6,6 +6,7 @@ import Select from '@/app/components/common/Select';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, Eye, Wallet } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { AgendaSchemas } from '@/types/panel';
 import { useAuth } from '@/hooks/useAuth';
 import { suggestPlural, useVocabulary } from '@/hooks/useVocabulary';
 import ChargePanel from '@/features/sales/components/ChargePanel';
@@ -45,7 +46,7 @@ export default function DayBoard({ onOpen, paused, version }: DayBoardProps) {
   const canCharge = hasModule('pos') && can('sales.create');
 
   const load = useCallback(() => {
-    api.get('/appointments', { params: { date, with_paid: 1, ...(professionalId ? { professional_id: professionalId } : {}) } })
+    api.get<AgendaSchemas['Appointment'][]>('/appointments', { params: { date, with_paid: 1, ...(professionalId ? { professional_id: professionalId } : {}) } })
       .then((res) => { setRows(Array.isArray(res.data) ? res.data : []); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudo cargar el tablero.')))
       .finally(() => setLoading(false));
@@ -55,7 +56,7 @@ export default function DayBoard({ onOpen, paused, version }: DayBoardProps) {
   useAutoRefresh(load, paused || busy !== '' || charging !== null, 30000);
 
   useEffect(() => {
-    api.get('/appointments/context')
+    api.get<AgendaSchemas['AppointmentContext']>('/appointments/context')
       .then((res) => setProfessionals(res.data.professionals ?? []))
       .catch(() => setProfessionals([]));
   }, []);
@@ -91,7 +92,7 @@ export default function DayBoard({ onOpen, paused, version }: DayBoardProps) {
           <span className="min-w-0">
             <span className="block text-sm font-bold text-slate-800 truncate">{timeOf(appointment.starts_at)} · {appointment.dependent?.name ?? appointment.customer?.name ?? '—'}</span>
             <span className="block text-xs text-slate-500 truncate">{appointment.service?.name}{appointment.professional ? ` · ${appointment.professional.display_name}` : ''}</span>
-            {appointment.source_label && appointment.source !== 'staff' && <span className="block text-[11px] text-slate-400 truncate">{appointment.source_label}</span>}
+            {appointment.source_label && appointment.source !== 'staff' && <span className="block text-[11px] text-slate-500 truncate">{appointment.source_label}</span>}
           </span>
           <button type="button" data-board-open={appointment.id} onClick={() => onOpen(appointment.id)} title="Ver la cita" className="shrink-0 flex items-center gap-1 px-2 py-1 text-xs font-semibold text-slate-500 hover:text-brand-ink hover:bg-slate-50 rounded-lg">
             <Eye size={13} /> Ver
@@ -175,7 +176,7 @@ export default function DayBoard({ onOpen, paused, version }: DayBoardProps) {
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-500">{list.length}</span>
                 </header>
-                {list.length === 0 ? <p className="px-1 text-xs text-slate-400">Ninguna.</p> : list.map(card)}
+                {list.length === 0 ? <p className="px-1 text-xs text-slate-500">Ninguna.</p> : list.map(card)}
               </section>
             );
           })}

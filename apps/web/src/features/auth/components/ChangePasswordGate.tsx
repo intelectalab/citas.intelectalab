@@ -63,9 +63,9 @@ export default function ChangePasswordGate({ children }: { children: React.React
           <div key={field.id} className="space-y-1.5">
             <label htmlFor={field.id} className="block text-xs font-bold text-brand-ink uppercase tracking-wider">{field.label}</label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400"><Lock className="w-4 h-4" /></div>
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500"><Lock className="w-4 h-4" /></div>
               <input id={field.id} type={show ? 'text' : 'password'} required minLength={field.id === 'gate-current' ? undefined : 8} autoComplete={field.auto} value={field.value} onChange={(e) => field.set(e.target.value)} className={inputClass} />
-              <button type="button" aria-label={show ? 'Ocultar contraseñas' : 'Mostrar contraseñas'} onClick={() => setShow(!show)} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+              <button type="button" aria-label={show ? 'Ocultar contraseñas' : 'Mostrar contraseñas'} onClick={() => setShow(!show)} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-600">
                 {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>

@@ -284,7 +284,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+          className="absolute top-5 right-5 text-slate-500 hover:text-slate-600 transition-colors cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -301,11 +301,11 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
 
         <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between text-xs">
           <div>
-            <span className="text-slate-400 font-medium block">Plan seleccionado</span>
+            <span className="text-slate-500 font-medium block">Plan seleccionado</span>
             <span className="font-extrabold text-brand-ink text-sm">{selectedPlan.name}</span>
           </div>
           <div className="text-right">
-            <span className="text-slate-400 font-medium block">Precio</span>
+            <span className="text-slate-500 font-medium block">Precio</span>
             <span className="font-extrabold text-brand-ink text-sm">{selectedPlan.currency_symbol ?? 'S/'} {selectedPlan.price_monthly} / mes</span>
           </div>
         </div>
@@ -451,7 +451,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-brand-ink uppercase">Nombres</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                     <User className="w-4 h-4" />
                   </div>
                   <input
@@ -468,7 +468,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-brand-ink uppercase">Apellidos</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                     <User className="w-4 h-4" />
                   </div>
                   <input
@@ -486,7 +486,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
             <div className="space-y-1">
               <label className="text-[11px] font-bold text-brand-ink uppercase">Correo Corporativo</label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                   <Mail className="w-4 h-4" />
                 </div>
                 <input
@@ -512,7 +512,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
             <div className="space-y-1">
               <label className="text-[11px] font-bold text-brand-ink uppercase">Contraseña</label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                   <Lock className="w-4 h-4" />
                 </div>
                 <input
@@ -526,7 +526,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-600 transition-colors cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>

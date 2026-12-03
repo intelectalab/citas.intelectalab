@@ -94,8 +94,8 @@ export default function PortalWaitlist({ entries, proWord, onChanged }: PortalWa
                   <div className="min-w-0">
                     <h3 className="text-base font-extrabold text-brand-ink leading-tight">{entry.service?.name}</h3>
                     <ul className="mt-1 space-y-0.5 text-sm text-slate-600">
-                      <li className="flex items-center gap-2"><UserRound size={14} className="text-slate-400 shrink-0" /> {entry.professional ? entry.professional.display_name : `Con cualquier ${proWord.toLowerCase()}`}</li>
-                      {entry.branch && <li className="flex items-center gap-2"><MapPin size={14} className="text-slate-400 shrink-0" /> {entry.branch.name}</li>}
+                      <li className="flex items-center gap-2"><UserRound size={14} className="text-slate-500 shrink-0" /> {entry.professional ? entry.professional.display_name : `Con cualquier ${proWord.toLowerCase()}`}</li>
+                      {entry.branch && <li className="flex items-center gap-2"><MapPin size={14} className="text-slate-500 shrink-0" /> {entry.branch.name}</li>}
                     </ul>
                     <p className="mt-1 text-xs text-slate-500">
                       Te sirve {timeLabel(entry)}

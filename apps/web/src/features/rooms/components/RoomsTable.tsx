@@ -33,7 +33,7 @@ const VIEWS = [
 ];
 
 const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
 export default function RoomsTable() {
   const [list, setList] = useState<RoomList | null>(null);
@@ -151,7 +151,7 @@ export default function RoomsTable() {
             ) : (
               <span className={styles.customerName}>{room.name}</span>
             )}
-            <span className="block text-xs text-slate-400">
+            <span className="block text-xs text-slate-500">
               {room.parent_name ? `En ${room.parent_name}${room.description ? ' · ' : ''}` : ''}{room.description || (room.parent_name ? '' : 'Sin descripción')}
             </span>
           </div>
@@ -265,7 +265,7 @@ export default function RoomsTable() {
 
       {list && rooms.length === 0 && (
         <p className="flex items-center gap-2 text-sm text-slate-500 px-1">
-          <Layers size={15} className="text-slate-400" />
+          <Layers size={15} className="text-slate-500" />
           Aún no hay salas ni equipos registrados.{canManage ? ' Empieza con "Nueva sala o equipo".' : ''}
         </p>
       )}

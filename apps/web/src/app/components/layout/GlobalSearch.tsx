@@ -152,17 +152,17 @@ export default function GlobalSearch() {
   const results = open && term.length >= 2 && (
     <div role="listbox" data-search-results className="absolute left-0 right-0 top-full mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-30 max-h-[70vh] overflow-y-auto">
       {loading && flat.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-slate-400">Buscando...</p>
+        <p className="px-4 py-3 text-sm text-slate-500">Buscando...</p>
       ) : failed ? (
         <p className="px-4 py-3 text-sm text-rose-600">No se pudo buscar. Inténtalo de nuevo.</p>
       ) : flat.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-slate-400">No encontramos «{term}». Prueba con el nombre, el celular o el código.</p>
+        <p className="px-4 py-3 text-sm text-slate-500">No encontramos «{term}». Prueba con el nombre, el celular o el código.</p>
       ) : (
         groups.map((group) => {
           const Icon = ICONS[group.key] ?? Search;
           return (
             <div key={group.key} data-search-group={group.key} className="py-1.5 border-b border-slate-100 last:border-b-0">
-              <span className="block px-4 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{labels[group.key] ?? group.key}</span>
+              <span className="block px-4 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{labels[group.key] ?? group.key}</span>
               {group.items.map((item) => {
                 position += 1;
                 const index = position;
@@ -176,7 +176,7 @@ export default function GlobalSearch() {
                     onClick={() => go(item.url)}
                     className={`w-full flex items-start gap-3 px-4 py-2 text-left transition-colors ${index === active ? 'bg-slate-50' : 'hover:bg-slate-50'}`}
                   >
-                    <Icon size={16} className="mt-0.5 shrink-0 text-slate-400" />
+                    <Icon size={16} className="mt-0.5 shrink-0 text-slate-500" />
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold text-slate-800 truncate">{item.title}</span>
                       {item.subtitle && <span className="block text-xs text-slate-500 truncate">{item.subtitle}</span>}

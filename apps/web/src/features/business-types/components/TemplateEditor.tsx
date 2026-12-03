@@ -104,7 +104,7 @@ const NEW_SERVICE: TemplateService = {
 const inputClass =
   'w-full text-sm border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none bg-white';
 const labelClass = 'block text-[11px] font-semibold uppercase tracking-wider text-slate-600 mb-1';
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent';
 const addLink = 'inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700 transition-colors';
 
 const fieldKeyFrom = (label: string, taken: string[]): string => {
@@ -293,7 +293,7 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
             <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800">
               <FolderOpen size={14} className="text-brand-accent" /> Categorías y servicios
             </span>
-            <span className="block text-xs text-slate-400">
+            <span className="block text-xs text-slate-500">
               {value.categories.length === 0
                 ? 'Sin catálogo: la empresa empieza sin servicios.'
                 : `${value.categories.length} categorías · ${totalServices} ${totalServices === 1 ? 'servicio' : 'servicios'}`}
@@ -323,7 +323,7 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
                   className="flex-1 min-w-0 text-sm font-semibold text-slate-800 bg-transparent border border-transparent hover:border-slate-200 focus:border-brand focus:bg-white rounded-lg px-2 py-1 outline-none"
                   placeholder="Nombre de la categoría"
                 />
-                <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                <span className="text-[11px] font-medium text-slate-500 shrink-0">
                   {category.services.length} {category.services.length === 1 ? 'servicio' : 'servicios'}
                 </span>
                 <button
@@ -343,7 +343,7 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
               {isOpen && (
                 <div className="p-3 space-y-2">
                   {category.services.length === 0 && (
-                    <p className="text-xs text-slate-400 italic">Esta categoría aún no tiene servicios.</p>
+                    <p className="text-xs text-slate-500 italic">Esta categoría aún no tiene servicios.</p>
                   )}
 
                   {category.services.map((service, serviceIndex) => {
@@ -359,10 +359,10 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
                           className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-slate-50/85 rounded-lg transition-colors"
                         >
                           <div className="flex-1 min-w-0">
-                            <span className={`block text-sm font-medium truncate ${service.name ? 'text-slate-800' : 'text-slate-400 italic'}`}>
+                            <span className={`block text-sm font-medium truncate ${service.name ? 'text-slate-800' : 'text-slate-500 italic'}`}>
                               {service.name || 'Servicio sin nombre'}
                             </span>
-                            <span className="flex items-center gap-2 text-[11px] text-slate-400">
+                            <span className="flex items-center gap-2 text-[11px] text-slate-500">
                               {service.code && <span className="font-mono">{service.code}</span>}
                               <span className="flex items-center gap-0.5"><Clock size={11} /> {service.duration_minutes} min</span>
                               {isGroup && <span className="flex items-center gap-0.5"><Users size={11} /> {service.capacity} {service.capacity === 1 ? 'cupo' : 'cupos'}</span>}
@@ -373,7 +373,7 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
                             </span>
                           </div>
                           <span className="text-sm font-semibold text-slate-700 shrink-0">S/ {Number(service.price || 0).toFixed(2)}</span>
-                          <ChevronDown size={14} className={`text-slate-400 shrink-0 transition-transform duration-200 ${isServiceOpen ? 'rotate-180' : ''}`} />
+                          <ChevronDown size={14} className={`text-slate-500 shrink-0 transition-transform duration-200 ${isServiceOpen ? 'rotate-180' : ''}`} />
                         </button>
 
                         {isServiceOpen && (
@@ -523,7 +523,7 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
             <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800">
               <ClipboardList size={14} className="text-brand-accent" /> Ficha de atención
             </span>
-            <span className="block text-xs text-slate-400">
+            <span className="block text-xs text-slate-500">
               Lo que el profesional llena al atender. Se usa en los servicios marcados "Con ficha".
             </span>
           </div>
@@ -560,7 +560,7 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
                     <div className="flex items-center gap-1 pl-3 pr-1.5 py-1.5">
                       <button type="button" onClick={() => setOpenField(isFieldOpen ? null : index)} className="flex-1 min-w-0 flex items-center gap-2 text-left">
                         <span className="text-[11px] font-mono text-slate-300 shrink-0">{index + 1}</span>
-                        <span className={`text-sm font-medium truncate ${field.label ? 'text-slate-800' : 'text-slate-400 italic'}`}>
+                        <span className={`text-sm font-medium truncate ${field.label ? 'text-slate-800' : 'text-slate-500 italic'}`}>
                           {field.label || 'Campo sin nombre'}
                           {field.required && <span className="text-red-500"> *</span>}
                         </span>

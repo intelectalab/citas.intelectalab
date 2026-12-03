@@ -67,7 +67,7 @@ export default function LeadDetail({ id }: { id: string }) {
   };
 
   if (!lead) {
-    return <div className="space-y-4"><BackLink href="/admin/funnel">Embudo e interesados</BackLink><ErrorAlert message={error} />{!error && <Loader2 className="animate-spin text-slate-400" />}</div>;
+    return <div className="space-y-4"><BackLink href="/admin/funnel">Embudo e interesados</BackLink><ErrorAlert message={error} />{!error && <Loader2 className="animate-spin text-slate-500" />}</div>;
   }
 
   const locked = Boolean(lead.paid_at);
@@ -131,7 +131,7 @@ export default function LeadDetail({ id }: { id: string }) {
                     {event.kind === 'note' ? 'Nota' : event.kind === 'chat' ? 'Conversación en el chat del sitio' : event.from_label ? `De ${event.from_label} a ${event.to_label}` : `Llegó como ${event.to_label}`}
                   </span>
                   {event.body && <span className="block text-slate-600 whitespace-pre-line break-words">{event.body}</span>}
-                  <span className="block text-xs text-slate-400">{when(event.at)}{event.user_name ? ` · ${event.user_name}` : ' · automático'}</span>
+                  <span className="block text-xs text-slate-500">{when(event.at)}{event.user_name ? ` · ${event.user_name}` : ' · automático'}</span>
                 </span>
               </li>
             ))}

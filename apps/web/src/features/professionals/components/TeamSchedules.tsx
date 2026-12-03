@@ -116,7 +116,7 @@ export default function TeamSchedules() {
               }`}
             >
               {item.name}
-              <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold ${item.id === branchId ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-500'}`}>{item.professionals.length}</span>
+              <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold ${item.id === branchId ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'}`}>{item.professionals.length}</span>
             </button>
           ))}
         </div>
@@ -154,7 +154,7 @@ export default function TeamSchedules() {
             <div className="overflow-x-auto">
               <div className="min-w-[980px]">
                 <div className="grid grid-cols-[220px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50/70">
-                  <div className="px-5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-end">{vocab.pro}</div>
+                  <div className="px-5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-end">{vocab.pro}</div>
                   {WEEK.map((day) => {
                     const hours = branch.hours[String(day.weekday)] ?? [];
                     const limits = Object.keys(branch.hours).length > 0;
@@ -162,7 +162,7 @@ export default function TeamSchedules() {
                     return (
                       <div key={day.weekday} className={`px-2 py-3 text-center border-l border-slate-200/70 ${day.weekday === today ? 'bg-brand-soft/15' : ''}`}>
                         <span className={`block text-xs font-bold ${day.weekday === today ? 'text-brand-ink' : 'text-slate-700'}`}>{day.label}</span>
-                        <span className="block text-[10px] text-slate-400 mt-0.5">
+                        <span className="block text-[10px] text-slate-500 mt-0.5">
                           {!limits ? 'Sin horario de sede' : hours.length ? hours.map((h) => `${h.opens}–${h.closes}`).join(' · ') : 'Cerrada'}
                         </span>
                       </div>
@@ -225,7 +225,7 @@ export default function TeamSchedules() {
               </div>
             </div>
 
-            <div className="px-5 py-3 border-t border-slate-100 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-5 py-3 border-t border-slate-100 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
               <span>Cada barra va de las {String(from / 60).padStart(2, '0')}:00 a las {String(to / 60).padStart(2, '0')}:00. El fondo gris marca cuándo abre la sede.</span>
               <span>Las ausencias y vacaciones se ven en Bloqueos y ausencias.</span>
             </div>

@@ -68,7 +68,7 @@ export default function QuickCreate() {
               onClick={() => { setOpen(false); openPath(router, pathname, action.url); }}
               className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors text-left"
             >
-              <action.icon size={16} className="text-slate-400" /> {action.label}
+              <action.icon size={16} className="text-slate-500" /> {action.label}
             </button>
           ))}
         </div>

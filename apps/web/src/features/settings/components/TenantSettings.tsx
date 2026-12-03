@@ -906,7 +906,7 @@ export default function TenantSettings() {
             </div>
           ))}
         </dl>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           Tus clientes usan el código de empresa para crear su cuenta. El rubro y el plan los cambia el equipo de la plataforma.
         </p>
       </section>
@@ -935,7 +935,7 @@ export default function TenantSettings() {
                   className="flex items-center justify-between gap-3 border border-slate-200 rounded-xl px-4 py-3 cursor-pointer hover:bg-slate-50 transition-colors"
                 >
                   <span className="flex items-center gap-1.5 min-w-0">
-                    <span className={`text-sm font-semibold ${isOn ? 'text-slate-800' : 'text-slate-400'}`}>{module.name}</span>
+                    <span className={`text-sm font-semibold ${isOn ? 'text-slate-800' : 'text-slate-500'}`}>{module.name}</span>
                     {MODULE_HINTS[module.key] && <InfoTip text={MODULE_HINTS[module.key]} title={module.name} label={`Qué permite ${module.name}`} />}
                   </span>
                   <Switch checked={isOn} onChange={() => toggleModule(module.key)} label={module.name} />
@@ -965,7 +965,7 @@ export default function TenantSettings() {
               <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">No disponibles para tu empresa</span>
               <ul className="space-y-1.5">
                 {unavailable.map((module) => (
-                  <li key={module.key} className="flex items-center justify-between gap-2 text-sm text-slate-400">
+                  <li key={module.key} className="flex items-center justify-between gap-2 text-sm text-slate-500">
                     <span className="flex items-center gap-2">
                       <Lock className="w-3.5 h-3.5 shrink-0" /> {module.name}
                     </span>
@@ -1067,7 +1067,7 @@ export default function TenantSettings() {
                           data-on-miss={option.id}
                           onClick={() => { setMessage(null); setBookingRules({ ...bookingRules, onMiss: option.id }); }} selected={chosen} className="flex items-start gap-3 text-left rounded-xl border px-4 py-3 transition-colors"
                         >
-                          <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-500'}`}>{option.icon}</span>
+                          <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-600'}`}>{option.icon}</span>
                           <span>
                             <span className="block text-sm font-bold text-brand-ink">{option.title}</span>
                             <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">{option.hint}</span>
@@ -1136,7 +1136,7 @@ export default function TenantSettings() {
                   data-equipment-down={option.id}
                   onClick={() => { setMessage(null); setEquipmentDown(option.id); }} selected={chosen} className="flex items-start gap-3 text-left rounded-xl border px-4 py-3 transition-colors"
                 >
-                  <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-500'}`}>{option.icon}</span>
+                  <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-600'}`}>{option.icon}</span>
                   <span>
                     <span className="block text-sm font-bold text-brand-ink">{option.title}</span>
                     <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">{option.hint}</span>
@@ -1638,7 +1638,7 @@ export default function TenantSettings() {
                     selected={chosen}
                     className="flex items-start gap-3 text-left rounded-xl border px-4 py-3 transition-colors"
                   >
-                    <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-500'}`}>{option.icon}</span>
+                    <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-600'}`}>{option.icon}</span>
                     <span>
                       <span className="block text-sm font-bold text-brand-ink">{option.title}</span>
                       <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">{option.hint}</span>
@@ -1965,7 +1965,7 @@ export default function TenantSettings() {
                     data-cancel-policy={option.id}
                     onClick={() => { setMessage(null); setQuoteRules({ ...quoteRules, cancelPolicy: option.id }); }} selected={chosen} className="flex items-start gap-3 text-left rounded-xl border px-4 py-3 transition-colors"
                   >
-                    <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-500'}`}>{option.icon}</span>
+                    <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-600'}`}>{option.icon}</span>
                     <span>
                       <span className="block text-sm font-bold text-brand-ink">{option.title}</span>
                       <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">{option.hint}</span>
@@ -2076,7 +2076,7 @@ export default function TenantSettings() {
                             data-on-cancel={option.id}
                             onClick={() => { setMessage(null); setPaymentRules({ ...paymentRules, onCancel: option.id }); }} selected={chosen} className="flex items-start gap-3 text-left rounded-xl border px-4 py-3 transition-colors"
                           >
-                            <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-500'}`}>{option.icon}</span>
+                            <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-600'}`}>{option.icon}</span>
                             <span>
                               <span className="block text-sm font-bold text-brand-ink">{option.title}</span>
                               <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">{option.hint}</span>
@@ -2124,7 +2124,7 @@ export default function TenantSettings() {
                   data-miss-action={option.id}
                   onClick={() => { setMessage(null); setMisses({ ...misses, action: option.id }); }} selected={chosen} className="flex items-start gap-3 text-left rounded-xl border px-4 py-3 transition-colors"
                 >
-                  <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-500'}`}>{option.icon}</span>
+                  <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-600'}`}>{option.icon}</span>
                   <span>
                     <span className="block text-sm font-bold text-brand-ink">{option.title}</span>
                     <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">{option.hint.replace('la lista de clientes', `la lista de ${vocab.clients.toLowerCase()}`)}</span>

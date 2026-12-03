@@ -126,10 +126,10 @@ export default function BusinessTypeTenants({ businessTypeId, businessTypeName, 
               )}
 
               <div className="flex items-center gap-2.5 min-w-[14rem] flex-1">
-                <span className="p-1.5 rounded-lg bg-slate-100 text-slate-500"><Building2 size={14} /></span>
+                <span className="p-1.5 rounded-lg bg-slate-100 text-slate-600"><Building2 size={14} /></span>
                 <div className="min-w-0">
                   <span className="block text-sm font-semibold text-slate-800 truncate">{tenant.name}</span>
-                  <span className="block text-[11px] text-slate-400">
+                  <span className="block text-[11px] text-slate-500">
                     {tenant.synced_at ? `Recibió el rubro el ${new Date(tenant.synced_at).toLocaleDateString()}` : 'Sin copia propia: lee el rubro directamente'}
                     {tenant.status !== 'active' ? ' · suspendida' : ''}
                   </span>

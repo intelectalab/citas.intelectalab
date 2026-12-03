@@ -451,7 +451,7 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
               </div>
             ))}
           </div>
-          <p className="text-xs text-slate-400">Últimos 30 días. <Link href="/messages/assistant" className="font-semibold text-brand-ink underline underline-offset-2" data-assistant-board-link>Ver el tablero de la recepcionista y probarla</Link></p>
+          <p className="text-xs text-slate-500">Últimos 30 días. <Link href="/messages/assistant" className="font-semibold text-brand-ink underline underline-offset-2" data-assistant-board-link>Ver el tablero de la recepcionista y probarla</Link></p>
           {data.assistant.ai && <AssistantAiSettings ai={data.assistant.ai} canSave={canSave} onChange={(ai) => setData({ ...data, assistant: { ...data.assistant, ai, connected: Boolean(ai.own || ai.platform) } })} />}
           </>) : (
             <p className="text-sm text-slate-600" data-assistant-module-off>La recepcionista con IA no está encendida para tu empresa: depende de tu plan. Su configuración y sus conversaciones se guardan y vuelven a aparecer cuando se encienda.</p>

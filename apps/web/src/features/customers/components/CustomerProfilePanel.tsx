@@ -22,17 +22,8 @@ import { STATUS_BADGES as MEMBERSHIP_BADGES } from '@/features/memberships/membe
 import { RECORD_STATUS, type CareRecord } from '@/features/records/records';
 import type { Appointment } from '@/features/appointments/appointments';
 
-export interface PendingRecall {
-  id: string;
-  label: string;
-  due_date: string;
-  overdue: boolean;
-  status: string;
-  service_id: string | null;
-  service: string | null;
-  dependent_id: string | null;
-  dependent: string | null;
-}
+import type { ClientesSchemas } from '@/types/panel';
+export type PendingRecall = ClientesSchemas['PendingRecall'];
 
 interface TimelineItem {
   id: string;
@@ -44,68 +35,13 @@ interface TimelineItem {
   href?: string;
 }
 
-interface Purchase {
-  id: string;
-  code: string;
-  status: keyof typeof SALE_BADGES;
-  status_label: string;
-  total: number;
-  balance: number;
-  branch: string | null;
-  date: string;
-  items: string[];
-}
+type Purchase = ClientesSchemas['Purchase'];
 
-interface Note {
-  id: string;
-  body: string;
-  is_private: boolean;
-  author: string;
-  mine: boolean;
-  created_at: string;
-}
+type Note = ClientesSchemas['CustomerNoteEntry'];
 
-interface ConsentEvent {
-  id: string;
-  channel: string;
-  granted: boolean;
-  source: string | null;
-  by: string;
-  ip: string | null;
-  at: string;
-}
+type ConsentEvent = ClientesSchemas['ConsentEvent'];
 
-interface Profile {
-  currency: { code: string };
-  money: { spent: number; balance: number; purchases: number; per_month: number; months: number; avg_ticket: number } | null;
-  points: number | null;
-  points_value: number | null;
-  credit?: { balance: number; items: { code: string; balance: number; initial: number; sale_code: string | null; created_at: string }[] } | null;
-  preferences: { favorite_service: { name: string; times: number } | null; usual_professional: { name: string; times: number } | null; preferred_professional: string | null; home_branch: string | null; district: string | null; birthday: string | null; origin: string | null };
-  recalls: PendingRecall[] | null;
-  memberships: { id: string; code: string; name: string; status: string; status_label: string; price: number; period_label: string; starts_at: string; ends_at: string; days_left: number; benefits_text: string; uses: number; grace_until: string | null }[] | null;
-  quotes: { id: string; code: string; title: string | null; status: keyof typeof QUOTE_STATUS_BADGES; status_label: string; total: number; balance: number; dependent: string | null; valid_until: string | null; created_at: string }[] | null;
-  loyalty: {
-    points_enabled: boolean;
-    gift_cards_enabled: boolean;
-    balance: number;
-    value: number;
-    rules: LoyaltyRules;
-    movements: { id: string; type: string; type_label: string; points: number; balance_after: number; reason: string | null; sale_code: string | null; created_at: string }[];
-    gift_cards: { id: string; code: string; initial_amount: number; balance: number; status: string; status_label: string; recipient_name: string | null; bought: boolean; expires_at: string | null }[];
-    can_adjust: boolean;
-  } | null;
-  messages: { id: string; channel: string; kind: string; status: string; status_label: string; summary: string; created_at: string }[] | null;
-  segments: { key: string; label: string; hint: string | null }[];
-  tags: CustomerTag[];
-  tags_ready: boolean;
-  purchases: Purchase[] | null;
-  notes_ready: boolean;
-  consent_history: ConsentEvent[];
-  consent_history_ready: boolean;
-  fields_ready: boolean;
-  can: { private_notes: boolean; write_notes: boolean; tags: boolean };
-}
+type Profile = ClientesSchemas['CustomerProfile'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
@@ -144,11 +80,11 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
   const [saleId, setSaleId] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    api.get(`/customers/${customerId}/profile`)
+    api.get<ClientesSchemas['CustomerProfile']>(`/customers/${customerId}/profile`)
       .then((res) => {
         setProfile(res.data);
         if (res.data.notes_ready) {
-          api.get(`/customers/${customerId}/notes`).then((r) => setNotes(r.data.notes ?? [])).catch(() => setNotes([]));
+          api.get<ClientesSchemas['CustomerNotes']>(`/customers/${customerId}/notes`).then((r) => setNotes(r.data.notes ?? [])).catch(() => setNotes([]));
         }
       })
       .catch((err) => setError(apiError(err, 'No se pudo cargar el resumen.')));
@@ -157,7 +93,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
   useEffect(() => { load(); }, [load, refreshKey]);
 
   useEffect(() => {
-    api.get('/customer-tags')
+    api.get<ClientesSchemas['CustomerTags']>('/customer-tags')
       .then((res) => { setAllTags(res.data.tags ?? []); setColors(res.data.colors ?? []); setNewColor(res.data.colors?.[0] ?? ''); })
       .catch(() => setAllTags([]));
   }, []);
@@ -280,7 +216,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
             <p role="alert" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Falta actualizar la base de datos para usar etiquetas: ejecuta php artisan migrate.</p>
           ) : (
             <div className="flex flex-wrap items-center gap-1.5">
-              {profile.tags.length === 0 && !profile.can.tags && <span className="text-sm text-slate-400">Sin etiquetas.</span>}
+              {profile.tags.length === 0 && !profile.can.tags && <span className="text-sm text-slate-500">Sin etiquetas.</span>}
               {profile.tags.map((t) => (
                 <TagChip key={t.id} tag={t} onRemove={profile.can.tags ? () => saveTags(profile.tags.filter((x) => x.id !== t.id).map((x) => x.id)) : undefined} />
               ))}
@@ -467,7 +403,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
                 <li key={m.id}>
                   <Link href={`/memberships/${m.id}`} className="w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-slate-50 transition-colors">
                     <div className="flex-1 min-w-0">
-                      <span className="block text-sm font-semibold text-slate-800 truncate">{m.name} <span className="font-mono text-xs text-slate-400">{m.code}</span></span>
+                      <span className="block text-sm font-semibold text-slate-800 truncate">{m.name} <span className="font-mono text-xs text-slate-500">{m.code}</span></span>
                       <span className="block text-xs text-slate-500 truncate">{formatDate(m.starts_at, { day: 'numeric', month: 'short', year: 'numeric' })} al {formatDate(m.ends_at, { day: 'numeric', month: 'short', year: 'numeric' })} · {m.uses} {m.uses === 1 ? 'uso' : 'usos'}{m.benefits_text ? ` · ${m.benefits_text}` : ''}</span>
                     </div>
                     <span className="text-sm font-bold text-slate-800 shrink-0">{money(m.price)}</span>
@@ -487,7 +423,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
                 {profile.loyalty.can_adjust && <Button variant="classic" type="button" data-action="adjust-points" onClick={() => setAdjusting(true)}>Ajustar</Button>}
               </div>
               {!profile.loyalty.points_enabled ? (
-                <p className="px-5 py-3 text-sm text-slate-400">Tu empresa no usa puntos.</p>
+                <p className="px-5 py-3 text-sm text-slate-500">Tu empresa no usa puntos.</p>
               ) : (
                 <PagedList
                   items={profile.loyalty.movements}
@@ -507,7 +443,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
             <div className="flex flex-col">
               <span className={`block px-5 pt-3 ${smallLabel}`}>Gift cards</span>
               {!profile.loyalty.gift_cards_enabled ? (
-                <p className="px-5 py-3 text-sm text-slate-400">Tu empresa no vende gift cards.</p>
+                <p className="px-5 py-3 text-sm text-slate-500">Tu empresa no vende gift cards.</p>
               ) : (
                 <PagedList
                   items={profile.loyalty.gift_cards}
@@ -522,7 +458,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
                         <span className="block text-sm font-bold text-slate-800">{money(g.balance)}</span>
                         <span className="block text-[11px] text-slate-500">de {money(g.initial_amount)}</span>
                       </span>
-                      <Badge tone={g.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'} nowrap>{g.status_label}</Badge>
+                      <Badge tone={g.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'} nowrap>{g.status_label}</Badge>
                     </li>
                   )}
                 />
@@ -601,7 +537,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
                         </span>
                       </div>
                       {n.mine && (
-                        <button type="button" data-action="delete-note" title="Borrar nota" onClick={() => removeNote(n.id)} className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                        <button type="button" data-action="delete-note" title="Borrar nota" onClick={() => removeNote(n.id)} className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
                           <Trash2 size={14} />
                         </button>
                       )}

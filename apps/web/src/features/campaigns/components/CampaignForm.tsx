@@ -384,7 +384,7 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
                       <Select ariaLabel={`Dato ${index + 1} de la plantilla`} options={waVariables.map((v) => ({ value: v.key, label: v.label }))} value={param}
                         onChange={(e) => { const value = String(e.target.value); if (!value) return; setWaParams(waParams.map((p, i) => (i === index ? value : p))); }} />
                     </div>
-                    <button type="button" title="Quitar este dato" aria-label={`Quitar el dato ${index + 1}`} onClick={() => setWaParams(waParams.filter((_, i) => i !== index))} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-slate-100 rounded-lg transition-colors">
+                    <button type="button" title="Quitar este dato" aria-label={`Quitar el dato ${index + 1}`} onClick={() => setWaParams(waParams.filter((_, i) => i !== index))} className="p-2 text-slate-500 hover:text-rose-600 hover:bg-slate-100 rounded-lg transition-colors">
                       <X size={15} />
                     </button>
                   </div>

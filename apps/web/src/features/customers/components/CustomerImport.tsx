@@ -12,23 +12,10 @@ import { api } from '@/lib/axios';
 import { formatPhone } from '@/lib/phone';
 import { apiError } from '@/features/appointments/appointments';
 
-interface PreviewRow {
-  row: number;
-  name: string;
-  document: string | null;
-  phone: string | null;
-  email: string | null;
-  action: 'create' | 'update' | 'skip' | 'error';
-  errors: string[];
-  match: { id: string; name: string; code: string; by: string } | null;
-}
+import type { ClientesSchemas } from '@/types/panel';
+type PreviewRow = ClientesSchemas['ImportPreviewRow'];
 
-interface Preview {
-  rows: PreviewRow[];
-  columns: string[];
-  missing_columns: string[];
-  counts: { create: number; update: number; skip: number; error: number };
-}
+type Preview = ClientesSchemas['ImportPreview'];
 
 const ACTIONS: Record<PreviewRow['action'], { label: string; tone: string }> = {
   create: { label: 'Nuevo', tone: 'bg-emerald-50 text-emerald-700' },
@@ -187,7 +174,7 @@ export default function CustomerImport({ isOpen, onClose, onImported, clientsWor
                   empty="No hay filas en este grupo."
                   renderRow={(r) => (
                     <li key={r.row} data-import-row={r.row} data-action-type={r.action} className="px-4 py-2.5 flex items-start gap-3">
-                      <span className="w-12 shrink-0 text-xs font-mono text-slate-400 pt-0.5">Fila {r.row}</span>
+                      <span className="w-12 shrink-0 text-xs font-mono text-slate-500 pt-0.5">Fila {r.row}</span>
                       <div className="flex-1 min-w-0">
                         <span className="block text-sm font-semibold text-slate-800 truncate">{r.name || 'Sin nombre'}</span>
                         <span className="block text-xs text-slate-500 truncate">{[r.document, formatPhone(r.phone), r.email].filter(Boolean).join(' · ') || 'Sin documento ni celular'}</span>

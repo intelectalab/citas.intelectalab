@@ -39,7 +39,7 @@ const KIND_SHORT: Record<Product['kind'], string> = {
   both: 'Se vende y se usa',
 };
 
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
 type StockView = 'all' | 'ok' | 'low' | 'out';
 
@@ -243,8 +243,8 @@ export default function ProductsTable() {
 
   const stockCell = (product: Product) => {
     const info = stockOf(product);
-    if (!info) return <span key={`stock-${product.id}`} className="text-xs text-slate-400">—</span>;
-    if (!info.track) return <span key={`stock-${product.id}`} className="text-xs text-slate-400" title="Empieza a controlarse con su primera entrada">Sin control</span>;
+    if (!info) return <span key={`stock-${product.id}`} className="text-xs text-slate-500">—</span>;
+    if (!info.track) return <span key={`stock-${product.id}`} className="text-xs text-slate-500" title="Empieza a controlarse con su primera entrada">Sin control</span>;
 
     const tone = info.out || info.low ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700';
     const perBranch = false;
@@ -294,7 +294,7 @@ export default function ProductsTable() {
         <span key={`price-${product.id}`} className="text-sm font-semibold text-slate-800 tabular-nums">
           {money(product.price, product.currency)}
           {taxBadge(product) && <span className="ml-1 text-[11px] font-medium text-amber-700" data-tax-badge>{taxBadge(product)}</span>}
-          {withStock && (product.cost ?? 0) > 0 && <span className="block text-xs font-normal text-slate-400">Costo {money(product.cost ?? 0, product.currency)}</span>}
+          {withStock && (product.cost ?? 0) > 0 && <span className="block text-xs font-normal text-slate-500">Costo {money(product.cost ?? 0, product.currency)}</span>}
         </span>
       ),
     },
@@ -313,7 +313,7 @@ export default function ProductsTable() {
                 header: w.branch_name,
                 cell: (product: Product) => {
                   const info = stockOf(product);
-                  if (!info?.track) return <span key={`w-${w.id}-${product.id}`} className="text-xs text-slate-400">—</span>;
+                  if (!info?.track) return <span key={`w-${w.id}-${product.id}`} className="text-xs text-slate-500">—</span>;
                   const qty = info.perWarehouse[w.id] ?? 0;
                   const under = qty <= 0 || ((product.min_stock ?? 0) > 0 && qty <= (product.min_stock ?? 0));
                   return <span key={`w-${w.id}-${product.id}`} data-warehouse-stock={w.branch_name} className={`text-sm font-bold tabular-nums ${under ? 'text-red-600' : 'text-slate-800'}`}>{formatUnits(qty)}</span>;
@@ -337,7 +337,7 @@ export default function ProductsTable() {
     {
       header: 'Estado',
       cell: (product) => (
-        <Badge key={`status-${product.id}`} data-status={product.status} tone={product.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}>
+        <Badge key={`status-${product.id}`} data-status={product.status} tone={product.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-600'}>
           {product.status === 'active' ? 'Activo' : 'Apagado'}
         </Badge>
       ),

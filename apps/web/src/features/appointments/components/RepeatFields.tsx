@@ -6,6 +6,7 @@ import Select from '@/app/components/common/Select';
 import DateField from '@/app/components/common/DateField';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 
+import type { AgendaSchemas } from '@/types/panel';
 export interface RepeatValue {
   on: boolean;
   frequency: 'weekly' | 'days' | 'monthly';
@@ -15,11 +16,7 @@ export interface RepeatValue {
   until: string;
 }
 
-export interface SeriesDate {
-  date: string;
-  ok: boolean;
-  reason: string | null;
-}
+export type SeriesDate = AgendaSchemas['SeriesDate'];
 
 export const REPEAT_OFF: RepeatValue = { on: false, frequency: 'weekly', every: 1, end: 'count', occurrences: 4, until: '' };
 
@@ -58,7 +55,7 @@ export default function RepeatFields({ value, onChange, dates, checking, canChec
     <div className="border border-slate-200 rounded-xl p-3.5 space-y-3" data-repeat>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <Repeat size={16} className="text-slate-400 shrink-0" />
+          <Repeat size={16} className="text-slate-500 shrink-0" />
           <div className="min-w-0">
             <span className="block text-sm font-semibold text-slate-800">Repetir esta cita</span>
             <span className="block text-xs text-slate-500">Para tratamientos o sesiones que se repiten, como una terapia cada semana.</span>

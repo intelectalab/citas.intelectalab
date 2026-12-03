@@ -200,7 +200,7 @@ export default async function BusinessTypePage({ params }: { params: Promise<{ s
               <li key={`${service.category}-${service.name}`} className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
                 <span className="min-w-0">
                   <span className="block font-semibold text-slate-800">{service.name}</span>
-                  <span className="text-xs text-slate-400 inline-flex items-center gap-1">{service.category} · <Clock size={11} /> {service.minutes} min{service.virtual && <> · <Video size={11} /> en línea</>}</span>
+                  <span className="text-xs text-slate-500 inline-flex items-center gap-1">{service.category} · <Clock size={11} /> {service.minutes} min{service.virtual && <> · <Video size={11} /> en línea</>}</span>
                 </span>
                 {service.price > 0 && <span className="font-bold text-brand-ink shrink-0">{money(service.price)}</span>}
               </li>

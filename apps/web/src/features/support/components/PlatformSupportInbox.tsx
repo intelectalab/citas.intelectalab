@@ -91,7 +91,7 @@ export default function PlatformSupportInbox() {
     { header: 'Empresa', cell: (t) => t.tenant ? <Link href={`/admin/tenants/${t.tenant.id}`} className="font-semibold text-brand-ink hover:text-brand-accent hover:underline">{t.tenant.name}</Link> : '—' },
     { header: 'Prioridad', cell: (t) => <Badge tone={PRIORITY_TONE[t.priority]} bold nowrap>{t.priority_label}</Badge> },
     { header: 'Responder hasta', cell: (t) => <span className={t.overdue ? 'text-rose-700 font-bold' : ''}>{['open', 'in_progress'].includes(t.status) ? `${dateTime(t.due_at)}${t.overdue ? ' · vencido' : ''}` : '—'}</span> },
-    { header: 'Asignado', cell: (t) => t.assigned_name ?? <span className="text-slate-400">Sin asignar</span> },
+    { header: 'Asignado', cell: (t) => t.assigned_name ?? <span className="text-slate-500">Sin asignar</span> },
     { header: 'Estado', cell: (t) => <Badge tone={STATUS_TONE[t.status]} bold nowrap>{t.status_label}</Badge> },
   ];
 

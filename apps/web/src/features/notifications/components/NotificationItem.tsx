@@ -24,7 +24,7 @@ export default function NotificationItem({ item, onOpen, roomy = false }: Notifi
       <span className="flex-1 min-w-0">
         <span className={`block text-sm text-brand-ink ${item.read ? 'font-medium' : 'font-bold'}`}>{item.title}</span>
         {item.body && <span className={`block text-xs text-slate-600 mt-0.5 ${roomy ? '' : 'line-clamp-2'}`}>{item.body}</span>}
-        <span className="block text-[11px] text-slate-400 mt-1">{timeAgo(item.seconds_ago)}</span>
+        <span className="block text-[11px] text-slate-500 mt-1">{timeAgo(item.seconds_ago)}</span>
       </span>
       {!item.read && <span className="w-2 h-2 rounded-full bg-brand-accent mt-1.5 shrink-0" aria-label="Sin leer" />}
     </button>

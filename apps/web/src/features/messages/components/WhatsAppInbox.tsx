@@ -68,7 +68,7 @@ export default function WhatsAppInbox() {
       cell: (c) => (
         <div key={`who-${c.id}`} className="text-sm">
           <span className="block font-semibold text-slate-700">{c.customer ? <CustomerLink id={c.customer.id}>{c.customer.name}</CustomerLink> : <Link href={`/messages/whatsapp/${c.id}`} className={styles.customerName}>{nameOf(c)}</Link>}</span>
-          <span className="block text-xs text-slate-400">+{c.phone}{!c.customer ? ' · sin cliente unido' : ''}</span>
+          <span className="block text-xs text-slate-500">+{c.phone}{!c.customer ? ' · sin cliente unido' : ''}</span>
         </div>
       ),
     },
@@ -77,7 +77,7 @@ export default function WhatsAppInbox() {
       cell: (c) => (
         <div key={`last-${c.id}`} className="min-w-0 max-w-md">
           <Link href={`/messages/whatsapp/${c.id}`} data-open-conversation={c.id} className="block text-sm text-slate-700 truncate hover:text-brand-accent">{c.last ? `${c.last.direction === 'out' ? 'Tú: ' : ''}${c.last.body}` : '—'}</Link>
-          <span className="block text-xs text-slate-400">{c.last_message_at ? momentOf(c.last_message_at) : ''}</span>
+          <span className="block text-xs text-slate-500">{c.last_message_at ? momentOf(c.last_message_at) : ''}</span>
         </div>
       ),
     },
@@ -93,7 +93,7 @@ export default function WhatsAppInbox() {
     {
       header: 'Acciones',
       cell: (c) => (
-        <Link key={`actions-${c.id}`} href={`/messages/whatsapp/${c.id}`} title="Ver la conversación" className="inline-flex p-1.5 text-slate-400 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors">
+        <Link key={`actions-${c.id}`} href={`/messages/whatsapp/${c.id}`} title="Ver la conversación" className="inline-flex p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors">
           <Eye size={16} />
         </Link>
       ),

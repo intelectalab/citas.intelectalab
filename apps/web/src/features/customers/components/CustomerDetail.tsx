@@ -32,35 +32,8 @@ import DependentAlert from './DependentAlert';
 import type { CustomerDependent } from './CustomerDependents';
 import Can from '@/app/components/common/Can';
 
-interface CustomerData {
-  id: string;
-  code: string;
-  first_name: string;
-  last_name: string;
-  birth_date?: string | null;
-  biological_sex?: string | null;
-  blood_type?: string | null;
-  document_number?: string | null;
-  type_document?: { name?: string; code?: string } | null;
-  email?: string | null;
-  phone?: string | null;
-  address?: string | null;
-  district?: string | null;
-  department?: string | null;
-  emergency_contact_name?: string | null;
-  emergency_contact_phone?: string | null;
-  medical_notes?: string | null;
-  created_at?: string;
-  portal_access?: PortalAccess;
-  online_booking?: OnlineBookingState | null;
-  dependents?: { id: string; name: string; species?: string | null; breed?: string | null; alert?: string | null }[];
-  alert?: string | null;
-  home_branch_id?: string | null;
-  preferred_professional_id?: string | null;
-  heard_from?: string | null;
-  home_branch?: { id: string; name: string } | null;
-  preferred_professional?: { id: string; display_name: string } | null;
-}
+import type { ClientesSchemas } from '@/types/panel';
+type CustomerData = ClientesSchemas['CustomerDetail'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
@@ -117,7 +90,7 @@ export default function CustomerDetail() {
   }, [params.id, usesAgenda, usesRecords]);
 
   const loadCustomer = useCallback(() => {
-    api.get(`/customers/${params.id}`)
+    api.get<ClientesSchemas['CustomerShow']>(`/customers/${params.id}`)
       .then((res) => { setCustomer(res.data.customer); setCanForgive(Boolean(res.data.can_forgive_booking)); setConsents(res.data.consents ?? null); setError(''); })
       .catch((err) => setError(err?.response?.status === 404 ? `${vocab.pick('client', 'Este', 'Esta')} ${vocab.client.toLowerCase()} no existe.` : 'No se pudo cargar la información.'))
       .finally(() => setLoading(false));
@@ -127,7 +100,7 @@ export default function CustomerDetail() {
 
   useEffect(() => {
     if (!usesDependents) return;
-    api.get(`/customers/${params.id}/dependents`)
+    api.get<ClientesSchemas['CustomerDependent'][]>(`/customers/${params.id}/dependents`)
       .then((res) => setDependentCards(Array.isArray(res.data) ? res.data : []))
       .catch(() => setDependentCards([]));
   }, [params.id, usesDependents, customer?.dependents?.length]);
@@ -266,7 +239,7 @@ export default function CustomerDetail() {
               data-action="edit-customer"
               title={`Editar ${vocab.client.toLowerCase()}`}
               onClick={() => setEditing(true)}
-              className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors shrink-0"
+              className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors shrink-0"
             >
               <Pencil size={16} />
             </button></Can>
@@ -305,7 +278,7 @@ export default function CustomerDetail() {
           <div className="space-y-3">
             {facts.filter(([, , value]) => value).map(([icon, label, value]) => (
               <div key={label} className="flex items-start gap-3">
-                <span className="mt-0.5 text-slate-400 shrink-0">{icon}</span>
+                <span className="mt-0.5 text-slate-500 shrink-0">{icon}</span>
                 <dl className="min-w-0">
                   <dt className={smallLabel}>{label}</dt>
                   <dd className="text-sm font-semibold text-slate-800 break-words">{value}</dd>
@@ -465,7 +438,7 @@ export default function CustomerDetail() {
               )}
             </div>
             {records.length === 0 ? (
-              <p className="px-6 pb-6 text-sm text-slate-400">Aún no tiene fichas de atención.</p>
+              <p className="px-6 pb-6 text-sm text-slate-500">Aún no tiene fichas de atención.</p>
             ) : (
               <div className="border-t border-slate-100 flex flex-col">
                 <PagedList items={shownRecords} empty="Ninguna ficha para este filtro." renderRow={(record) => {
@@ -511,7 +484,7 @@ export default function CustomerDetail() {
               <p className="text-xs text-slate-500 font-medium mt-1">Haz clic en una cita para ver su detalle. Las tarjetas de arriba filtran esta lista.</p>
             </div>
             {appointments.length === 0 ? (
-              <p className="px-6 pb-6 text-sm text-slate-400">Aún no tiene citas.</p>
+              <p className="px-6 pb-6 text-sm text-slate-500">Aún no tiene citas.</p>
             ) : focus && FOCUS_TITLES[focus] ? (
               <div className="border-t border-slate-100 flex flex-col" data-list="focus">
                 <div className="flex items-center justify-between gap-3 px-5 pt-3">

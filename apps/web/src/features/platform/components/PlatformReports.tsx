@@ -198,7 +198,7 @@ const count = (n: number) => n.toLocaleString('es-PE');
 const usageText = (limit: LimitUse) => (limit.limit ? `${count(limit.used)} de ${count(limit.limit)}` : count(limit.used));
 
 const UseCell = ({ limit }: { limit: LimitUse | undefined }) => {
-  if (!limit) return <span className="text-slate-400">—</span>;
+  if (!limit) return <span className="text-slate-500">—</span>;
   const tone = limit.percent === null ? 'text-slate-700' : limit.percent >= 100 ? 'text-rose-700 font-bold' : limit.percent >= 80 ? 'text-amber-700 font-bold' : 'text-slate-700';
   return <span className={`whitespace-nowrap ${tone}`}>{usageText(limit)}</span>;
 };

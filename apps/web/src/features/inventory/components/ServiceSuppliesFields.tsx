@@ -34,7 +34,7 @@ export const validLines = (lines: SupplyLine[]) =>
 
 export default function ServiceSuppliesFields({ data, error, lines, onChange, servicePrice }: ServiceSuppliesFieldsProps) {
   if (error) return <p className="text-xs text-red-600">{error}</p>;
-  if (!data) return <p className="text-xs text-slate-400">Cargando insumos…</p>;
+  if (!data) return <p className="text-xs text-slate-500">Cargando insumos…</p>;
 
   const products = data.products;
   const costOf = (id: string) => products.find((p) => p.id === id)?.cost ?? 0;
@@ -55,7 +55,7 @@ export default function ServiceSuppliesFields({ data, error, lines, onChange, se
               {data.supplies.map((s) => <li key={s.product_id}><strong>{s.quantity}</strong> × {s.product_name}</li>)}
             </ul>
           )}
-        <p className="text-xs text-slate-400">Para cambiarlos necesitas el permiso de Inventario &quot;Contar, recibir y ajustar&quot;.</p>
+        <p className="text-xs text-slate-500">Para cambiarlos necesitas el permiso de Inventario &quot;Contar, recibir y ajustar&quot;.</p>
       </div>
     );
   }
@@ -99,7 +99,7 @@ export default function ServiceSuppliesFields({ data, error, lines, onChange, se
                   onChange={(e) => update(index, { quantity: cleanAmount(e.target.value) })}
                 />
               </div>
-              <button type="button" title="Quitar insumo" onClick={() => onChange(lines.filter((_, i) => i !== index))} className="p-2.5 text-slate-400 hover:text-red-600 rounded-lg">
+              <button type="button" title="Quitar insumo" onClick={() => onChange(lines.filter((_, i) => i !== index))} className="p-2.5 text-slate-500 hover:text-red-600 rounded-lg">
                 <Trash2 size={16} />
               </button>
             </div>

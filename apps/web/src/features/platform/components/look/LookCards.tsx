@@ -29,7 +29,7 @@ export default function LookCards({ cards, onChange, hint }: LookCardsProps) {
         )}
       </div>
 
-      {cards.length === 0 && <p className="text-xs text-slate-400">Sin tarjetas.</p>}
+      {cards.length === 0 && <p className="text-xs text-slate-500">Sin tarjetas.</p>}
 
       {cards.map((card, index) => (
         <div key={index} className="rounded-xl border border-slate-200 p-3 space-y-2.5" data-card-index={index}>

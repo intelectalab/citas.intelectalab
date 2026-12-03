@@ -168,7 +168,7 @@ export default function ClassDetail() {
           <dl className="space-y-3">
             {facts.map(([icon, label, value]) => (
               <div key={label} className="flex items-start gap-3">
-                <span className="mt-0.5 text-slate-400 shrink-0">{icon}</span>
+                <span className="mt-0.5 text-slate-500 shrink-0">{icon}</span>
                 <div className="min-w-0"><dt className={smallLabel}>{label}</dt><dd className="text-sm font-semibold text-slate-800 break-words">{value}</dd></div>
               </div>
             ))}

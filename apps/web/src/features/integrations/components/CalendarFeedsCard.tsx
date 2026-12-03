@@ -40,7 +40,7 @@ function FeedRow({ owner, kind, details, canEdit, onChanged, onMessage }: { owne
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-bold text-brand-ink">{owner.name}</span>
         {!feed && canEdit && <button type="button" data-create-feed disabled={busy} onClick={create} className="px-3 py-1.5 text-xs font-semibold text-brand-accent hover:bg-slate-50 rounded-lg">Crear enlace</button>}
-        {!feed && !canEdit && <span className="text-xs text-slate-400">Sin enlace</span>}
+        {!feed && !canEdit && <span className="text-xs text-slate-500">Sin enlace</span>}
       </div>
       {feed && (
         <>
@@ -56,7 +56,7 @@ function FeedRow({ owner, kind, details, canEdit, onChanged, onMessage }: { owne
                 options={Object.entries(details).map(([value, label]) => ({ value, label }))}
                 onChange={(e) => run(() => api.put(`/integrations/api/calendars/${feed.id}`, { detail: e.target.value }))} />
             </div>
-            <span className="text-xs text-slate-400 flex-1">{feed.last_accessed_at ? `Consultado por última vez: ${momentOf(feed.last_accessed_at)}` : 'Todavía nadie se suscribió'}</span>
+            <span className="text-xs text-slate-500 flex-1">{feed.last_accessed_at ? `Consultado por última vez: ${momentOf(feed.last_accessed_at)}` : 'Todavía nadie se suscribió'}</span>
             {canEdit && (asking ? (
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-600">{asking === 'regenerate' ? 'El enlace actual dejará de funcionar.' : 'El calendario suscrito dejará de recibir citas.'}</span>

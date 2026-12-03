@@ -80,7 +80,7 @@ export default function PlatformCancellations() {
                   );
                 })}
               </div>
-              <p className="text-xs text-slate-400">El descuento se aplica a los cobros con tarjeta y a los pagos con link. Si la empresa paga con Suscripciones de Mercado Pago, el monto de Mercado Pago no cambia.</p>
+              <p className="text-xs text-slate-500">El descuento se aplica a los cobros con tarjeta y a los pagos con link. Si la empresa paga con Suscripciones de Mercado Pago, el monto de Mercado Pago no cambia.</p>
             </div>
           )}
           <div className="flex justify-end">

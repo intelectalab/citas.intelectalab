@@ -64,7 +64,7 @@ export function TenantSelectModal({
                 onClick={onClose}
                 disabled={isBusy}
                 aria-label="Cerrar"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors disabled:opacity-50 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-600 hover:bg-slate-100 transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -106,7 +106,7 @@ export function TenantSelectModal({
                       {isLoading ? (
                         <span className="w-5 h-5 border-2 border-brand-accent border-t-transparent rounded-full animate-spin shrink-0" />
                       ) : (
-                        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                        <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
                       )}
                     </button>
                   </li>

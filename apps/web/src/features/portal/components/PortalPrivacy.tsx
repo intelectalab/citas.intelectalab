@@ -65,7 +65,7 @@ export default function PortalPrivacy({ acceptedAt, onAccepted, onBack }: { acce
       {html !== null && (
         <>
           <RichTextView body={html} className="text-sm text-slate-700 [&_h2]:text-brand-ink [&_h3]:text-brand-ink" data-privacy-text />
-          {updatedAt && <p className="text-xs text-slate-400">Última modificación: {dateOf(updatedAt)}.</p>}
+          {updatedAt && <p className="text-xs text-slate-500">Última modificación: {dateOf(updatedAt)}.</p>}
           <div className="pt-3 border-t border-slate-100">
             {acceptedAt ? (
               <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700" data-privacy-accepted><ShieldCheck size={14} /> La aceptaste el {dateOf(acceptedAt)}.</p>

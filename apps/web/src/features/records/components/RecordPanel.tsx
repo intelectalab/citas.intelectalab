@@ -342,7 +342,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
                   <span className="flex items-center gap-1.5 text-xs font-bold text-slate-600 uppercase tracking-wider">
                     <Eye size={14} /> Quién abrió esta ficha ({record.reads?.length ?? 0})
                   </span>
-                  <ChevronDown size={15} className={`text-slate-400 transition-transform duration-200 ${showReads ? 'rotate-180' : ''}`} />
+                  <ChevronDown size={15} className={`text-slate-500 transition-transform duration-200 ${showReads ? 'rotate-180' : ''}`} />
                 </button>
                 {showReads && (
                   <div className="px-3 pb-3 space-y-1.5" data-record-reads-list>
@@ -353,7 +353,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
                         {read.by_emergency && <span className="ml-1 font-semibold text-amber-700">(con acceso de emergencia)</span>}
                       </p>
                     ))}
-                    <p className="text-[11px] text-slate-400 pt-1">Solo lo ven quienes pueden ver la auditoría. Si la misma persona la abre varias veces en 10 minutos, se anota una sola vez.</p>
+                    <p className="text-[11px] text-slate-500 pt-1">Solo lo ven quienes pueden ver la auditoría. Si la misma persona la abre varias veces en 10 minutos, se anota una sola vez.</p>
                   </div>
                 )}
               </section>
@@ -631,8 +631,8 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
                           <span className="block text-xs text-slate-500">{item.professional ?? item.author}</span>
                         </div>
                         {item.hidden
-                          ? <span className="flex items-center gap-1 text-xs text-slate-400"><EyeOff size={13} /> Privada</span>
-                          : <ChevronDown size={15} className={`text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />}
+                          ? <span className="flex items-center gap-1 text-xs text-slate-500"><EyeOff size={13} /> Privada</span>
+                          : <ChevronDown size={15} className={`text-slate-500 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />}
                       </button>
                       {isOpen && !item.hidden && (
                         <div className="px-3 pb-3 pt-2 border-t border-slate-100 space-y-3">

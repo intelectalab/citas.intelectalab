@@ -93,7 +93,7 @@ export default function MyDay({ data, onOpen, onChanged }: { data: MyDayData; on
           <h2 className="text-xs font-bold text-brand-ink uppercase tracking-wider flex items-center gap-2">
             <CalendarDays className="w-4 h-4 text-brand-accent" /> Mis citas de hoy
           </h2>
-          <span className="text-[11px] text-slate-400 font-medium">
+          <span className="text-[11px] text-slate-500 font-medium">
             {data.appointments.length} {data.appointments.length === 1 ? 'cita' : 'citas'} · {done} {done === 1 ? 'atendida' : 'atendidas'}
             {data.classes.length > 0 ? ` · ${data.classes.length} ${data.classes.length === 1 ? 'clase' : 'clases'}` : ''}
           </span>
@@ -102,7 +102,7 @@ export default function MyDay({ data, onOpen, onChanged }: { data: MyDayData; on
         {error && <div className="mb-4"><ErrorAlert message={error} /></div>}
 
         {timeline.length === 0 && (
-          <div className="p-6 text-center text-xs text-slate-400 bg-slate-50/80 rounded-xl border border-slate-100">
+          <div className="p-6 text-center text-xs text-slate-500 bg-slate-50/80 rounded-xl border border-slate-100">
             No tienes citas hoy. Revisa tu agenda de la semana.
           </div>
         )}
@@ -192,9 +192,9 @@ export default function MyDay({ data, onOpen, onChanged }: { data: MyDayData; on
               </div>
             </>
           ) : (
-            <p className="text-[11px] text-slate-400 mt-1">Aún no tienes una meta del mes.</p>
+            <p className="text-[11px] text-slate-500 mt-1">Aún no tienes una meta del mes.</p>
           )}
-          <p className="text-[11px] text-slate-400 mt-3">Suma lo atendido y los productos que vendiste este mes.</p>
+          <p className="text-[11px] text-slate-500 mt-3">Suma lo atendido y los productos que vendiste este mes.</p>
         </div>
 
         <div className={cardClass} data-card="next-days">
@@ -207,7 +207,7 @@ export default function MyDay({ data, onOpen, onChanged }: { data: MyDayData; on
                 <Link href={`/agenda?fecha=${d.day.slice(0, 10)}`} className="block bg-slate-50 hover:bg-brand-soft/10 rounded-xl border border-slate-200/60 px-2 py-2.5 text-center transition-colors">
                   <span className="block text-[10px] text-slate-500 font-semibold uppercase">{formatDate(d.day, { weekday: 'short', day: 'numeric' })}</span>
                   <span className="block text-xl font-extrabold text-brand-ink">{d.count}</span>
-                  <span className="block text-[10px] text-slate-400">{d.count === 1 ? 'cita' : 'citas'}</span>
+                  <span className="block text-[10px] text-slate-500">{d.count === 1 ? 'cita' : 'citas'}</span>
                 </Link>
               </li>
             ))}

@@ -28,6 +28,7 @@ import { dateOf, formatDate, timeOf } from '@/features/appointments/appointments
 import { SEGMENT_TONES, daysSince, segmentLabel, type CustomerInsights, type SegmentCount } from '../insights';
 import Can from '@/app/components/common/Can';
 
+import type { ClientesSchemas } from '@/types/panel';
 const VIEW_KEY = 'customers.view';
 
 const savedView = (): 'table' | 'board' => {
@@ -38,31 +39,7 @@ const savedView = (): 'table' | 'board' => {
   }
 };
 
-interface Customer {
-  id: string;
-  code: string;
-  created_at?: string;
-  first_name: string;
-  last_name: string;
-  biological_sex?: string;
-  email?: string;
-  phone?: string;
-  document_number?: string;
-  district?: string;
-  heard_from?: string | null;
-  dependents?: { id: string; name: string; species?: string | null }[];
-  online_booking?: OnlineBookingState | null;
-  pipeline_stage_id?: string | null;
-  last_visit?: string | null;
-  next_visit?: string | null;
-  tags?: CustomerTag[];
-  insights?: CustomerInsights | null;
-  status?: {
-    id: string;
-    name: string;
-    slug?: string;
-  };
-}
+type Customer = ClientesSchemas['CustomerRow'];
 
 export default function CustomersTable() {
   const vocab = useVocabulary();
@@ -110,7 +87,7 @@ export default function CustomersTable() {
   const { openNew, panels } = useAppointmentPanels(() => { fetchCustomers(searchTerm, filters); loadBoard(); });
 
   const loadBoard = () => {
-    api.get('/customer-board')
+    api.get<ClientesSchemas['BoardInfo']>('/customer-board')
       .then((res) => { setBoard(res.data); setBoardError(''); })
       .catch(() => setBoardError('No se pudo cargar el tablero.'));
   };
@@ -128,14 +105,14 @@ export default function CustomersTable() {
   useEffect(() => {
     setView(savedView());
     loadBoard();
-    api.get('/customer-tags').then((res) => setTags(res.data.tags ?? [])).catch(() => setTags([]));
+    api.get<ClientesSchemas['CustomerTags']>('/customer-tags').then((res) => setTags(res.data.tags ?? [])).catch(() => setTags([]));
     api.get('/customers/heard-from').then((res) => setHeardFrom(res.data?.ready ? res.data.options ?? [] : [])).catch(() => setHeardFrom([]));
     api.get('/branches').then((res) => setBranches((Array.isArray(res.data) ? res.data : res.data?.data ?? []).map((b: { id: string; name: string }) => ({ id: b.id, name: b.name })))).catch(() => setBranches([]));
     loadSegments();
   }, []);
 
   const loadSegments = () => {
-    api.get('/customers/segments').then((res) => setSegments(res.data)).catch(() => setSegments(null));
+    api.get<ClientesSchemas['CustomerSegments']>('/customers/segments').then((res) => setSegments(res.data)).catch(() => setSegments(null));
   };
 
   const changeView = (next: 'table' | 'board') => {
@@ -196,7 +173,7 @@ export default function CustomersTable() {
   const fetchCustomers = async (search = '', currentFilters = filters, segment = activeTab) => {
     try {
       setLoading(true);
-      const res = await api.get('/customers', {
+      const res = await api.get<ClientesSchemas['CustomerPage']>('/customers', {
         params: { search, ...currentFilters, segment: segment === 'all' ? undefined : segment, per_page: 500 }
       });
       const responseData = res.data;
@@ -312,7 +289,7 @@ export default function CustomersTable() {
       header: 'Código',
       cell: (pat) => (
         <div key={`code-${pat.id}`} className="font-mono text-xs font-semibold text-slate-700">
-          {pat.code ? pat.code : <span className="text-slate-400 font-normal italic">Sin código</span>}
+          {pat.code ? pat.code : <span className="text-slate-500 font-normal italic">Sin código</span>}
         </div>
       ),
     },
@@ -361,7 +338,7 @@ export default function CustomersTable() {
               </span>
             ))
           ) : (
-            <span className="text-xs text-slate-400 italic">Sin registrar</span>
+            <span className="text-xs text-slate-500 italic">Sin registrar</span>
           )}
         </div>
       ),
@@ -370,7 +347,7 @@ export default function CustomersTable() {
       header: 'Documento',
       cell: (pat) => (
         <div key={`doc-${pat.id}`} className="text-sm font-medium text-slate-700 font-mono">
-          {pat.document_number ? pat.document_number : <span className="text-slate-400 italic font-normal">No registrado</span>}
+          {pat.document_number ? pat.document_number : <span className="text-slate-500 italic font-normal">No registrado</span>}
         </div>
       ),
     },
@@ -379,7 +356,7 @@ export default function CustomersTable() {
       cell: (pat) => (
         <div key={`contact-${pat.id}`} className="space-y-0.5 text-xs text-slate-600">
           <div className="flex items-center gap-1.5">
-            <Phone size={12} className="text-slate-400" />
+            <Phone size={12} className="text-slate-500" />
             <span>{formatPhone(pat.phone) || 'Sin teléfono'}</span>
           </div>
           <div className="flex items-center gap-1.5 text-slate-500">
@@ -409,7 +386,7 @@ export default function CustomersTable() {
             <span key={k} className={`px-2 py-0.5 text-[11px] font-semibold rounded-md whitespace-nowrap ${SEGMENT_TONES[k] ?? 'bg-slate-100 text-slate-600'}`}>{segmentLabel(k, vocab.pick)}</span>
           ))}
         </div>
-      ) : <span key={`seg-${pat.id}`} className="text-xs text-slate-400">—</span>,
+      ) : <span key={`seg-${pat.id}`} className="text-xs text-slate-500">—</span>,
     },
     {
       header: 'Visitas',
@@ -427,7 +404,7 @@ export default function CustomersTable() {
       header: 'Próxima cita',
       cell: (pat) => (
         <div key={`next-${pat.id}`} className="text-xs text-slate-600 whitespace-nowrap">
-          {pat.next_visit ? <><span className="block font-semibold text-slate-800 first-letter:uppercase">{formatDate(dateOf(pat.next_visit), { weekday: 'short', day: 'numeric', month: 'short' })}</span><span className="block">{timeOf(pat.next_visit)}</span></> : <span className="text-slate-400">—</span>}
+          {pat.next_visit ? <><span className="block font-semibold text-slate-800 first-letter:uppercase">{formatDate(dateOf(pat.next_visit), { weekday: 'short', day: 'numeric', month: 'short' })}</span><span className="block">{timeOf(pat.next_visit)}</span></> : <span className="text-slate-500">—</span>}
         </div>
       ),
     },
@@ -464,21 +441,21 @@ export default function CustomersTable() {
           <Link
             href={`/customers/${pat.id}`}
             title={`Ver la historia de este ${clientLower}`}
-            className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
           >
             <Eye size={16} />
           </Link>
           <Can permission="customers.edit" what={`editar ${vocab.clients.toLowerCase()}`}><button 
             onClick={() => { setEditingCustomer(pat); setShowFormModal(true); }}
             title={`Editar ${clientLower}`}
-            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
           >
             <Pencil size={16} />
           </button></Can>
           <Can permission="customers.delete" what={`eliminar ${vocab.clients.toLowerCase()}`}><button 
             onClick={() => handleDelete(pat.id)}
             title={`Eliminar ${clientLower}`}
-            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
           >
             <Trash2 size={16} />
           </button></Can>

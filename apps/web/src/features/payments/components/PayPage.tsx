@@ -364,14 +364,14 @@ export default function PayPage() {
 
             {['expired', 'cancelled', 'failed'].includes(link.status) && (
               <div className="text-center space-y-2" data-pay-closed>
-                <span className="w-14 h-14 mx-auto rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><XCircle size={28} /></span>
+                <span className="w-14 h-14 mx-auto rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><XCircle size={28} /></span>
                 <h1 className="text-lg font-black text-brand-ink">{link.status === 'expired' ? 'Este link venció' : 'Este link ya no está disponible'}</h1>
                 <p className="text-sm text-slate-600">
                   {link.reason ?? (link.status === 'expired'
                     ? isDeposit ? 'Pasó el tiempo para pagar el adelanto. Si el horario sigue libre, vuelve a reservarlo.' : link.online_package ? 'Pasó el tiempo para pagar. Si aún lo quieres, cómpralo otra vez desde tu portal.' : 'Pídele a la empresa un link nuevo.'
                     : 'Pídele a la empresa un link nuevo.')}
                 </p>
-                <p className="text-xs text-slate-400">No se te cobró nada.</p>
+                <p className="text-xs text-slate-500">No se te cobró nada.</p>
               </div>
             )}
 
@@ -391,7 +391,7 @@ export default function PayPage() {
           </div>
         </section>
 
-        <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400">
+        <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
           <ShieldCheck size={13} /> {link.simulated ? 'Simulación de pasarela' : onlyTransfer ? 'Pago con comprobante revisado por la empresa' : `Pago procesado por ${link.provider}`}
         </p>
       </div>

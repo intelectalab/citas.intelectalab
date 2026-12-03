@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Globe } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { VentasSchemas } from '@/types/panel';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import DateField from '@/app/components/common/DateField';
 import { PagedList } from '@/app/components/common/Pager';
@@ -31,7 +32,7 @@ export default function OnlineCashPanel({ branch, date, onClose }: OnlineCashPan
     if (!branch || !day) return;
     let active = true;
     setError('');
-    api.get('/cash/online', { params: { branch_id: branch.id, date: day } })
+    api.get<VentasSchemas['OnlineCashDay']>('/cash/online', { params: { branch_id: branch.id, date: day } })
       .then((res) => { if (active) setData(res.data); })
       .catch((err) => { if (active) { setData(null); setError(apiError(err, 'No se pudieron cargar los pagos en línea.')); } });
     return () => { active = false; };

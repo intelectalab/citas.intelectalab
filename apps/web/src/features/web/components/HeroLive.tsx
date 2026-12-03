@@ -96,7 +96,7 @@ export default function HeroLive({ cards }: { cards: Card[] }) {
           <div className="relative grid grid-cols-[2.5rem_1fr_1fr] gap-2" style={{ height: (END - START) * HOUR }}>
             <div className="relative">
               {Array.from({ length: END - START }, (_, index) => (
-                <span key={index} className="absolute left-0 text-[10px] font-semibold text-slate-400 tabular-nums" style={{ top: index * HOUR }}>{START + index}:00</span>
+                <span key={index} className="absolute left-0 text-[10px] font-semibold text-slate-500 tabular-nums" style={{ top: index * HOUR }}>{START + index}:00</span>
               ))}
             </div>
             {PROS.map((pro, proIndex) => (

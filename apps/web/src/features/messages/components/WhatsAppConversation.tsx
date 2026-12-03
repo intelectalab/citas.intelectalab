@@ -148,7 +148,7 @@ export default function WhatsAppConversation() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={c.status === 'needs_human' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'} bold nowrap data-conversation-status={c.status}>{c.status_label}</Badge>
-          <Badge tone={c.window_open ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'} nowrap>
+          <Badge tone={c.window_open ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'} nowrap>
             {c.window_open && c.window_ends_at ? `Puedes responder hasta ${momentOf(c.window_ends_at)}` : 'Fuera de las 24 horas'}
           </Badge>
         </div>

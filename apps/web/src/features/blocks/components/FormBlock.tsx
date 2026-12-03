@@ -195,7 +195,7 @@ export default function FormBlock({ isOpen, onClose, initialData, options, onSav
           isOn ? 'border-brand bg-blue-50 ring-2 ring-brand/10' : 'border-slate-200 bg-white hover:border-slate-300'
         }`}
       >
-        <span className={`p-2 rounded-lg shrink-0 ${isOn ? 'bg-white text-brand-ink' : 'bg-slate-100 text-slate-500'}`}>{icon}</span>
+        <span className={`p-2 rounded-lg shrink-0 ${isOn ? 'bg-white text-brand-ink' : 'bg-slate-100 text-slate-600'}`}>{icon}</span>
         <span>
           <span className={`block text-sm font-bold ${isOn ? 'text-brand-ink' : 'text-slate-700'}`}>{label}</span>
           <span className="block text-xs text-slate-500">{hint}</span>

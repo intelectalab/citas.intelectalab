@@ -114,7 +114,7 @@ export default function PointsAdjustDrawer({
                   }}
                   className="flex items-start gap-3 text-left rounded-xl border px-3.5 py-2.5 transition-colors"
                 >
-                  <span className={`p-2 rounded-lg shrink-0 ${active ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-500'}`}>
+                  <span className={`p-2 rounded-lg shrink-0 ${active ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-600'}`}>
                     {option.icon}
                   </span>
                   <span>
@@ -145,7 +145,7 @@ export default function PointsAdjustDrawer({
               onClick={() => setDirection('add')}
               className="flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-left"
             >
-              <PlusCircle size={16} className={direction === 'add' ? 'text-brand-ink' : 'text-slate-400'} />
+              <PlusCircle size={16} className={direction === 'add' ? 'text-brand-ink' : 'text-slate-500'} />
               <span className="text-sm font-bold text-brand-ink">Sumar al saldo</span>
             </OptionCard>
             <OptionCard
@@ -154,7 +154,7 @@ export default function PointsAdjustDrawer({
               onClick={() => setDirection('subtract')}
               className="flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-left"
             >
-              <MinusCircle size={16} className={direction === 'subtract' ? 'text-brand-ink' : 'text-slate-400'} />
+              <MinusCircle size={16} className={direction === 'subtract' ? 'text-brand-ink' : 'text-slate-500'} />
               <span className="text-sm font-bold text-brand-ink">Restar del saldo</span>
             </OptionCard>
           </div>
@@ -174,7 +174,7 @@ export default function PointsAdjustDrawer({
           </div>
 
           <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 flex flex-col justify-center">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Valor equivalente</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Valor equivalente</span>
             <span className="text-sm font-black text-brand-ink mt-0.5">
               {money(ptsNumber * rules.point_value, currency)}
             </span>

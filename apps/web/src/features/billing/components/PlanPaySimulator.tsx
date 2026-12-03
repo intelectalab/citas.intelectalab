@@ -89,7 +89,7 @@ export default function PlanPaySimulator() {
             </div>
           ) : (
             <div className="text-center space-y-2">
-              <span className={`w-14 h-14 mx-auto rounded-full flex items-center justify-center ${view.status === 'paid' && !message.startsWith('Guardamos tu tarjeta, pero') ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}`}>
+              <span className={`w-14 h-14 mx-auto rounded-full flex items-center justify-center ${view.status === 'paid' && !message.startsWith('Guardamos tu tarjeta, pero') ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-600'}`}>
                 {view.status === 'paid' ? <CheckCircle2 size={28} /> : <XCircle size={28} />}
               </span>
               <p className="text-sm text-slate-600">{message || (view.status === 'paid' ? 'Listo.' : 'Este pago ya no está pendiente.')}</p>

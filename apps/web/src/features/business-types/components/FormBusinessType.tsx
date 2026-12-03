@@ -247,7 +247,7 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
                             />
                           </div>
                         </div>
-                        <p className="text-xs text-slate-400">Un rubro inactivo no aparece en el registro de empresas, pero las que ya lo usan siguen igual.</p>
+                        <p className="text-xs text-slate-500">Un rubro inactivo no aparece en el registro de empresas, pero las que ya lo usan siguen igual.</p>
                       </div>
                     )}
 
@@ -290,7 +290,7 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
 
                         {MODULE_GROUPS.map((group) => (
                           <div key={group.key} className="space-y-2">
-                            <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">{group.title}</span>
+                            <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">{group.title}</span>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               {group.items.map((item) => {
                                 const isOn = !form.modules_off.includes(item.key);
@@ -302,7 +302,7 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
                                     }`}
                                   >
                                     <span className="flex items-center gap-1.5 min-w-0">
-                                      <span className={`text-sm font-medium leading-snug ${isOn ? 'text-slate-800' : 'text-slate-400'}`}>{item.label}</span>
+                                      <span className={`text-sm font-medium leading-snug ${isOn ? 'text-slate-800' : 'text-slate-500'}`}>{item.label}</span>
                                       <InfoTip text={item.hint} title={item.label} label={`Qué permite ${item.label}`} />
                                     </span>
                                     <Switch checked={isOn} onChange={() => toggleModule(item.key)} label={`${item.label} en este rubro`} />
@@ -326,7 +326,7 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
                           />
                           <span>
                             <span className="block text-sm font-medium text-slate-800">El cliente tiene dependientes</span>
-                            <span className="block text-xs text-slate-400">Mascotas de un tutor, hijos de un titular. Agrega esa sección a la ficha del cliente.</span>
+                            <span className="block text-xs text-slate-500">Mascotas de un tutor, hijos de un titular. Agrega esa sección a la ficha del cliente.</span>
                           </span>
                         </label>
                         {form.dependents_enabled && (
@@ -350,7 +350,7 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
                               />
                               <span>
                                 <span className="block text-sm font-medium text-slate-800">Obligatorio en la cita</span>
-                                <span className="block text-xs text-slate-400">Cada cita es para un dependiente, no para el cliente.</span>
+                                <span className="block text-xs text-slate-500">Cada cita es para un dependiente, no para el cliente.</span>
                               </span>
                             </label>
                           </>

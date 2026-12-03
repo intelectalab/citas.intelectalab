@@ -8,15 +8,8 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 import FormCustomer from './FormCustomer';
 import Can from '@/app/components/common/Can';
 
-export interface PickedCustomer {
-  id: string;
-  code: string;
-  first_name: string;
-  last_name: string;
-  phone?: string | null;
-  document_number?: string | null;
-  dependents?: { id: string; name: string; species?: string | null }[];
-}
+import type { ClientesSchemas } from '@/types/panel';
+export type PickedCustomer = ClientesSchemas['PickedCustomer'];
 
 interface CustomerPickerProps {
   value: PickedCustomer | null;
@@ -66,13 +59,13 @@ export default function CustomerPicker({ value, onChange, active = true, require
             <span className="block text-xs text-slate-500 font-mono">{value.code}{value.phone ? ` · ${value.phone}` : ''}</span>
           </div>
           {locked ? (
-            lockedHint && <span className="text-xs text-slate-400 text-right max-w-[50%]">{lockedHint}</span>
+            lockedHint && <span className="text-xs text-slate-500 text-right max-w-[50%]">{lockedHint}</span>
           ) : (
             <button
               type="button"
               title={`Cambiar ${vocab.client.toLowerCase()}`}
               onClick={() => { onChange(null); setQuery(''); }}
-              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+              className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
             >
               <X size={16} />
             </button>
@@ -82,7 +75,7 @@ export default function CustomerPicker({ value, onChange, active = true, require
         <>
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
               <input
                 type="text"
                 aria-label={`Buscar ${vocab.client.toLowerCase()}`}
@@ -106,9 +99,9 @@ export default function CustomerPicker({ value, onChange, active = true, require
           {query.trim().length >= 2 && (
             <div className="mt-1.5 border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-56 overflow-y-auto bg-white">
               {searching && results.length === 0 ? (
-                <p className="px-3.5 py-2.5 text-sm text-slate-400">Buscando...</p>
+                <p className="px-3.5 py-2.5 text-sm text-slate-500">Buscando...</p>
               ) : results.length === 0 ? (
-                <p className="px-3.5 py-2.5 text-sm text-slate-400">Sin resultados.</p>
+                <p className="px-3.5 py-2.5 text-sm text-slate-500">Sin resultados.</p>
               ) : (
                 results.map((option) => (
                   <button

@@ -170,6 +170,12 @@ abstract class TestCase extends BaseTestCase
         self::forgetCaches();
     }
 
+    protected function assertContrato(mixed $valor, string $modulo, string $esquema): void
+    {
+        $errores = Contrato::errores($valor, $modulo, $esquema);
+        $this->assertSame([], $errores, "La respuesta no sigue el contrato {$modulo}/{$esquema}:\n" . implode("\n", array_slice($errores, 0, 20)));
+    }
+
     protected function as(User|\App\Models\Customer $user): static
     {
         self::forgetCaches();

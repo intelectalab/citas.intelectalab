@@ -66,7 +66,7 @@ export default function EmailDesignCard({ design, canSave, onSaved, onDirtyChang
               <div className="h-16 w-40 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden" data-logo-box>
                 {design.logo_url
                   ? <img src={design.logo_url} alt={`Logo de ${design.company}`} className="max-h-14 max-w-36 object-contain" data-logo />
-                  : <span className="text-xs text-slate-400">Sin logo</span>}
+                  : <span className="text-xs text-slate-500">Sin logo</span>}
               </div>
               <span className="w-8 h-8 rounded-full border border-slate-200 shrink-0" style={{ backgroundColor: design.color }} title={design.color} data-email-color />
               {onOpenBrand && (

@@ -8,7 +8,8 @@ import { api } from '@/lib/axios';
 import Switch from '@/app/components/common/Switch';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 
-export type PortalAccess = 'no_email' | 'no_document' | 'pending' | 'active' | 'disabled';
+import type { ClientesSchemas } from '@/types/panel';
+export type PortalAccess = ClientesSchemas['PortalAccess'];
 
 interface CustomerPortalAccessProps {
   customer: { id: string; first_name: string; email?: string | null; portal_access?: PortalAccess };
@@ -19,7 +20,7 @@ interface CustomerPortalAccessProps {
 const STATES: Record<PortalAccess, { label: string; badge: string }> = {
   active: { label: 'Activo', badge: 'bg-emerald-50 text-emerald-700' },
   pending: { label: 'Aún no ingresa', badge: 'bg-sky-50 text-sky-700' },
-  disabled: { label: 'Apagado', badge: 'bg-slate-100 text-slate-500' },
+  disabled: { label: 'Apagado', badge: 'bg-slate-100 text-slate-600' },
   no_email: { label: 'Falta su correo', badge: 'bg-amber-50 text-amber-700' },
   no_document: { label: 'Falta su documento', badge: 'bg-amber-50 text-amber-700' },
 };

@@ -131,7 +131,7 @@ export default function RuleCatalog() {
 
       <div className={`${cardClass} p-4 flex flex-col sm:flex-row gap-3 sm:items-center`}>
         <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
           <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Buscar una regla" aria-label="Buscar una regla" className={`${inputClass} pl-9`} data-rule-search />
         </div>
         <div className="sm:w-64">
@@ -154,16 +154,16 @@ export default function RuleCatalog() {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-slate-800">{rule.label}</p>
                   <p className="text-xs text-slate-500">{rule.desc}</p>
-                  {rule.managed_in && <p className="text-xs text-slate-400 mt-0.5">Se cambia en {rule.managed_in}.</p>}
-                  {rule.admin_only && !isAdmin && <p className="text-xs text-slate-400 mt-0.5" data-rule-admin-only>Solo el administrador de la empresa puede cambiarla.</p>}
+                  {rule.managed_in && <p className="text-xs text-slate-500 mt-0.5">Se cambia en {rule.managed_in}.</p>}
+                  {rule.admin_only && !isAdmin && <p className="text-xs text-slate-500 mt-0.5" data-rule-admin-only>Solo el administrador de la empresa puede cambiarla.</p>}
                 </div>
                 <div className="flex items-center gap-3 sm:justify-end">
                   <div className="text-left sm:text-right">
                     <span className={`block text-sm font-bold ${rule.changed ? 'text-brand-ink' : 'text-slate-700'}`} data-rule-value>{showRule(rule, rule.value)}</span>
-                    <span className="block text-xs text-slate-400">{rule.changed ? `De fábrica: ${showRule(rule, rule.factory)}` : 'Como viene de fábrica'}</span>
+                    <span className="block text-xs text-slate-500">{rule.changed ? `De fábrica: ${showRule(rule, rule.factory)}` : 'Como viene de fábrica'}</span>
                   </div>
                   {canEdit && !rule.managed_in && (!rule.admin_only || isAdmin) && (
-                    <button type="button" onClick={() => open(rule)} aria-label={`Cambiar ${rule.label}`} data-rule-edit={rule.key} className="p-2 text-slate-400 hover:text-brand-accent hover:bg-brand-soft/20 rounded-lg transition-colors">
+                    <button type="button" onClick={() => open(rule)} aria-label={`Cambiar ${rule.label}`} data-rule-edit={rule.key} className="p-2 text-slate-500 hover:text-brand-accent hover:bg-brand-soft/20 rounded-lg transition-colors">
                       <Pencil size={16} />
                     </button>
                   )}
@@ -203,7 +203,7 @@ export default function RuleCatalog() {
                       className={inputClass}
                       data-rule-list-item
                     />
-                    <button type="button" onClick={() => setDraft(draft.filter((_, i) => i !== index))} aria-label={`Quitar ${item || 'opción'}`} disabled={draft.length <= 1} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-40" data-rule-list-remove>
+                    <button type="button" onClick={() => setDraft(draft.filter((_, i) => i !== index))} aria-label={`Quitar ${item || 'opción'}`} disabled={draft.length <= 1} className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-40" data-rule-list-remove>
                       <X size={16} />
                     </button>
                   </div>
@@ -220,7 +220,7 @@ export default function RuleCatalog() {
               <div>
                 <label className={labelClass} htmlFor="rule-value">Valor</label>
                 <input id="rule-value" type="number" inputMode="decimal" step={editing.decimal ? '0.01' : '1'} min={editing.min ?? undefined} max={editing.max ?? undefined} value={String(draft)} onChange={(e) => setDraft(e.target.value)} className={inputClass} data-rule-input />
-                {editing.min !== null && editing.max !== null && <p className="text-xs text-slate-400 mt-1">Entre {editing.min} y {editing.max}.</p>}
+                {editing.min !== null && editing.max !== null && <p className="text-xs text-slate-500 mt-1">Entre {editing.min} y {editing.max}.</p>}
               </div>
             )}
 

@@ -6,6 +6,7 @@ import { CalendarDays, CalendarX2, CheckCircle, Eye, Hourglass, Stethoscope, Thu
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { api } from '@/lib/axios';
+import type { AgendaSchemas } from '@/types/panel';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { useAppointmentPanels } from './useAppointmentPanels';
@@ -65,7 +66,7 @@ export default function AppointmentsTable() {
     const range = dateRange ?? PERIODS.find((p) => p.id === period)!.range();
     const everything = !dateRange && period === 'all';
 
-    api.get('/appointments', {
+    api.get<AgendaSchemas['Appointment'][]>('/appointments', {
       params: {
         ...(everything ? { all: 1 } : range),
         ...(query ? { search: query } : {}),
@@ -87,7 +88,7 @@ export default function AppointmentsTable() {
   useAutoRefresh(load, isOpen || view !== 'table', 30000);
 
   useEffect(() => {
-    api.get('/appointments/context')
+    api.get<AgendaSchemas['AppointmentContext']>('/appointments/context')
       .then((res) => { setProfessionals(res.data.professionals ?? []); setOrigins(res.data.origins ?? []); setBranches(res.data.branches ?? []); })
       .catch(() => setProfessionals([]));
   }, []);
@@ -187,7 +188,7 @@ export default function AppointmentsTable() {
       cell: (a) => (
         <div key={`customer-${a.id}`}>
           <CustomerLink id={a.customer?.id} className={styles.customerName}>{a.customer?.name ?? '—'}</CustomerLink>
-          <span className="block text-xs text-slate-400">
+          <span className="block text-xs text-slate-500">
             {usesDependents && a.dependent ? `${vocab.dependent}: ${a.dependent.name}` : a.customer?.phone ?? a.customer?.code}
           </span>
         </div>
@@ -198,7 +199,7 @@ export default function AppointmentsTable() {
       cell: (a) => (
         <div key={`service-${a.id}`}>
           <span className="block text-sm text-slate-700">{a.service?.name ?? '—'}</span>
-          <span className="block text-xs text-slate-400">{a.duration_minutes} min · {formatMoney(a.price, a.currency)}</span>
+          <span className="block text-xs text-slate-500">{a.duration_minutes} min · {formatMoney(a.price, a.currency)}</span>
         </div>
       ),
     },
@@ -236,7 +237,7 @@ export default function AppointmentsTable() {
           key={`actions-${a.id}`}
           onClick={() => openDetail(a.id)}
           title="Ver la cita"
-          className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+          className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
         >
           <Eye size={16} />
         </button>
@@ -253,7 +254,7 @@ export default function AppointmentsTable() {
     setNotice('');
     setError('');
     try {
-      const res = await api.post<{ done: number; failed: { id: string; message: string }[] }>('/appointments/bulk-status', { ids, status, ...(reason.trim() ? { reason: reason.trim() } : {}) });
+      const res = await api.post<AgendaSchemas['BulkStatusResult']>('/appointments/bulk-status', { ids, status, ...(reason.trim() ? { reason: reason.trim() } : {}) });
       const { done, failed } = res.data;
       const verb = status === 'confirmed' ? (done === 1 ? 'confirmada' : 'confirmadas') : (done === 1 ? 'cancelada' : 'canceladas');
       if (done > 0) setNotice(`${done} ${done === 1 ? 'cita' : 'citas'} ${verb}.`);

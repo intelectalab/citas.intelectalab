@@ -32,7 +32,7 @@ const CARDS: { id: string; title: string; match: (e: WaitlistEntry) => boolean; 
   { id: 'notified', title: 'Ya avisados', match: (e) => e.status === 'notified', icon: <PhoneCall size={18} />, color: 'text-sky-600', active: 'border-sky-500 ring-2 ring-sky-500/20', hover: 'hover:border-sky-300' },
 ];
 
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors disabled:opacity-50';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors disabled:opacity-50';
 
 export default function WaitlistTable() {
   const { user, can } = useAuth();
@@ -222,7 +222,7 @@ export default function WaitlistTable() {
               {e.customer.name}
             </Link>
           ) : <span className={styles.customerName}>—</span>}
-          <span className="block text-xs text-slate-400">
+          <span className="block text-xs text-slate-500">
             {usesDependents && e.dependent ? `${vocab.dependent}: ${e.dependent.name}` : e.customer?.phone ?? e.customer?.code}
           </span>
         </div>
@@ -239,7 +239,7 @@ export default function WaitlistTable() {
               : `Con cualquier ${vocab.pro.toLowerCase()}`}
             {(context?.branches.length ?? 0) > 1 && e.branch ? ` · ${e.branch.name}` : ''}
           </span>
-          {e.notes && <span className="block text-xs text-slate-400 mt-0.5 truncate" title={e.notes}>{e.notes}</span>}
+          {e.notes && <span className="block text-xs text-slate-500 mt-0.5 truncate" title={e.notes}>{e.notes}</span>}
         </div>
       ),
     },

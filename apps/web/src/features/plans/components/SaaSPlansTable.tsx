@@ -199,7 +199,7 @@ export default function SaaSPlansTable() {
       title: 'Planes inactivos',
       value: totalInactivePlans,
       icon: <XCircle size={18} />,
-      iconColorClass: 'text-slate-400',
+      iconColorClass: 'text-slate-500',
       onClick: () => handleFilterChange('status', filters.status === 'inactive' ? '' : 'inactive'),
       borderColorClass: filters.status === 'inactive' ? 'border-slate-500 ring-2 ring-slate-100' : 'hover:border-slate-300',
     },
@@ -290,19 +290,19 @@ export default function SaaSPlansTable() {
         return (
           <div key={`limits-${plan.id}`} className="flex items-center gap-3 text-xs text-slate-600 whitespace-nowrap" data-plan-limits>
             <div className="flex items-center gap-1" title="Usuarios: todas las cuentas del personal, incluidos los profesionales. El dueño no cuenta." data-limit="users">
-              <Users size={14} className="text-slate-400" />
+              <Users size={14} className="text-slate-500" />
               {renderLimitValue(users)}
             </div>
             <div className="flex items-center gap-1" title="Profesionales: los que atienden citas. Cada uno gasta un usuario." data-limit="professionals">
-              <Contact size={14} className="text-slate-400" />
+              <Contact size={14} className="text-slate-500" />
               {renderLimitValue(professionals)}
             </div>
             <div className="flex items-center gap-1" title="Sedes" data-limit="branches">
-              <Store size={14} className="text-slate-400" />
+              <Store size={14} className="text-slate-500" />
               {renderLimitValue(branches)}
             </div>
             <div className="flex items-center gap-1" title="Citas al mes" data-limit="appointments_month">
-              <CalendarDays size={14} className="text-slate-400" />
+              <CalendarDays size={14} className="text-slate-500" />
               {renderLimitValue(appointments)}
             </div>
           </div>
@@ -318,7 +318,7 @@ export default function SaaSPlansTable() {
               {plan.trial_config.trial_days} {plan.trial_config.trial_days === 1 ? 'día' : 'días'}
             </span>
           ) : (
-            <span className="px-2.5 py-1 text-xs font-medium bg-slate-100 text-slate-500 rounded-full">
+            <span className="px-2.5 py-1 text-xs font-medium bg-slate-100 text-slate-600 rounded-full">
               No
             </span>
           )}
@@ -329,7 +329,7 @@ export default function SaaSPlansTable() {
       header: 'Estado',
       cell: (plan) => (
         <Badge key={`status-${plan.id}`} tone={
-          plan.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+          plan.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-600'
         }>
           {plan.status === 'active' ? 'Activo' : 'Inactivo'}
         </Badge>
@@ -342,21 +342,21 @@ export default function SaaSPlansTable() {
           <Link
             href={`/admin/plans/${plan.id}`}
             title="Ver detalles"
-            className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
           >
             <Eye size={16} />
           </Link>
           <button 
             onClick={() => { setEditingPlan(plan); setShowFormModal(true); }}
             title="Editar plan"
-            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
           >
             <Pencil size={16} />
           </button>
           <button 
             onClick={() => handleDelete(plan.id)}
             title="Eliminar plan"
-            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
           >
             <Trash2 size={16} />
           </button>

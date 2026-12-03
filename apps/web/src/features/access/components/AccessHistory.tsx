@@ -18,7 +18,7 @@ export default function AccessHistory({ history, empty, note = 'Quién cambió s
         renderRow={(change) => (
           <li key={change.id} className="px-6 py-2.5" data-history-row>
             <span className="block text-sm text-slate-700">{change.text}</span>
-            <span className="block text-xs text-slate-400">{change.by} · {momentOf(change.at)}</span>
+            <span className="block text-xs text-slate-500">{change.by} · {momentOf(change.at)}</span>
           </li>
         )}
       />

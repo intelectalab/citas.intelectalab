@@ -27,7 +27,7 @@ export function Kpi({ id, title, value, note, change, lowerIsBetter = false, ico
           <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{title}</span>
           <div className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900 truncate">{value}</div>
           {change !== undefined && (
-            <span data-change={change ?? ''} className={`block text-xs font-semibold mt-0.5 ${good ? 'text-emerald-700' : bad ? 'text-rose-700' : 'text-slate-400'}`}>
+            <span data-change={change ?? ''} className={`block text-xs font-semibold mt-0.5 ${good ? 'text-emerald-700' : bad ? 'text-rose-700' : 'text-slate-500'}`}>
               {change === null ? 'Sin comparación' : change === 0 ? 'Igual que el periodo anterior' : `${change > 0 ? '▲' : '▼'} ${Math.abs(change)} % frente al anterior`}
             </span>
           )}
@@ -94,7 +94,7 @@ export function DayBars({ points, format, empty, labelOf, titleOf, aggregate = '
   const label = labelOf ?? (weekly ? weekLabel : dayLabel);
   const title = titleOf ?? (weekly ? weekTitle : dayTitle);
   const top = Math.max(0, ...bars.map((p) => p.value ?? 0));
-  if (top <= 0) return <p className="px-6 pb-6 text-sm text-slate-400">{empty}</p>;
+  if (top <= 0) return <p className="px-6 pb-6 text-sm text-slate-500">{empty}</p>;
   const max = niceMax(top);
   const labelEvery = Math.max(1, Math.ceil(bars.length / 12));
   const tick = axis ?? format;
@@ -103,7 +103,7 @@ export function DayBars({ points, format, empty, labelOf, titleOf, aggregate = '
   return (
     <div className="px-6 pb-5" data-chart="days" data-weekly={weekly ? 'true' : 'false'}>
       <div className="flex">
-        <div className="relative w-16 shrink-0 h-44 text-[10px] text-slate-400 tabular-nums">
+        <div className="relative w-16 shrink-0 h-44 text-[10px] text-slate-500 tabular-nums">
           {[1, 0.5, 0].map((f) => (
             <span key={f} className="absolute right-2 -translate-y-1/2 whitespace-nowrap" style={{ top: `${(1 - f) * 100}%` }}>{tick(max * f)}</span>
           ))}
@@ -128,7 +128,7 @@ export function DayBars({ points, format, empty, labelOf, titleOf, aggregate = '
       </div>
       <div className={`flex ${gap} mt-1.5 ml-16`}>
         {bars.map((p, i) => (
-          <span key={p.day} className="flex-1 min-w-0 text-[10px] text-slate-400 text-center whitespace-nowrap overflow-visible">{i % labelEvery === 0 ? label(p.day) : ''}</span>
+          <span key={p.day} className="flex-1 min-w-0 text-[10px] text-slate-500 text-center whitespace-nowrap overflow-visible">{i % labelEvery === 0 ? label(p.day) : ''}</span>
         ))}
       </div>
     </div>
@@ -137,7 +137,7 @@ export function DayBars({ points, format, empty, labelOf, titleOf, aggregate = '
 
 export function ListBars({ items, format, empty, hrefOf }: { items: Serie[]; format: (v: number) => string; empty: string; hrefOf?: (item: Serie) => string | undefined }) {
   const max = Math.max(0, ...items.map((i) => Math.abs(i.value)));
-  if (items.length === 0 || max <= 0) return <p className="px-6 pb-6 text-sm text-slate-400">{empty}</p>;
+  if (items.length === 0 || max <= 0) return <p className="px-6 pb-6 text-sm text-slate-500">{empty}</p>;
 
   return (
     <ul className="px-6 pb-5 space-y-2.5" data-chart="list">
@@ -167,7 +167,7 @@ export function Donut({ items, format, unit, empty, limit = 6, hrefOf }: { items
   const positive = items.filter((i) => i.value > 0).sort((a, b) => b.value - a.value);
   const shown = positive.length > limit ? [...positive.slice(0, limit - 1), { key: 'others', label: 'Otros', value: positive.slice(limit - 1).reduce((s, i) => s + i.value, 0) }] : positive;
   const total = shown.reduce((s, i) => s + i.value, 0);
-  if (total <= 0) return <p className="px-6 pb-6 text-sm text-slate-400">{empty}</p>;
+  if (total <= 0) return <p className="px-6 pb-6 text-sm text-slate-500">{empty}</p>;
 
   const radius = 46;
   const length = 2 * Math.PI * radius;
@@ -192,7 +192,7 @@ export function Donut({ items, format, unit, empty, limit = 6, hrefOf }: { items
             <i className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: DONUT_COLORS[index % DONUT_COLORS.length] }} />
             <ItemLabel href={item.key === 'others' ? undefined : hrefOf?.(item)} className="font-semibold text-slate-700 truncate flex-1">{item.label}</ItemLabel>
             <span className="tabular-nums text-slate-800 font-semibold">{format(item.value)}</span>
-            <span className="tabular-nums text-xs text-slate-400 w-10 text-right">{Math.round((item.value / total) * 100)} %</span>
+            <span className="tabular-nums text-xs text-slate-500 w-10 text-right">{Math.round((item.value / total) * 100)} %</span>
           </li>
         ))}
       </ul>
@@ -201,7 +201,7 @@ export function Donut({ items, format, unit, empty, limit = 6, hrefOf }: { items
 }
 
 export function Heatmap({ cells }: { cells: { weekday: number; hour: number; value: number }[] }) {
-  if (cells.length === 0) return <p className="px-6 pb-6 text-sm text-slate-400">Aún no hay citas en este periodo.</p>;
+  if (cells.length === 0) return <p className="px-6 pb-6 text-sm text-slate-500">Aún no hay citas en este periodo.</p>;
   const hours = cells.map((c) => c.hour);
   const from = Math.min(...hours);
   const to = Math.max(...hours);
@@ -215,7 +215,7 @@ export function Heatmap({ cells }: { cells: { weekday: number; hour: number; val
         <thead>
           <tr>
             <th />
-            {range.map((h) => <th key={h} className="px-0.5 pb-1 font-semibold text-slate-400 text-center w-9">{h}h</th>)}
+            {range.map((h) => <th key={h} className="px-0.5 pb-1 font-semibold text-slate-500 text-center w-9">{h}h</th>)}
           </tr>
         </thead>
         <tbody>
@@ -245,7 +245,7 @@ export function Heatmap({ cells }: { cells: { weekday: number; hour: number; val
 }
 
 export function Table<T>({ columns, rows, empty, rowKey }: { columns: { header: string; align?: 'right'; cell: (row: T) => React.ReactNode }[]; rows: T[]; empty: string; rowKey: (row: T) => string }) {
-  if (rows.length === 0) return <p className="px-6 pb-6 text-sm text-slate-400">{empty}</p>;
+  if (rows.length === 0) return <p className="px-6 pb-6 text-sm text-slate-500">{empty}</p>;
 
   return (
     <div className="overflow-x-auto">

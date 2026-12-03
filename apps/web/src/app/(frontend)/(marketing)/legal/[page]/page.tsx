@@ -42,7 +42,7 @@ export default async function LegalPage({ params }: { params: Promise<{ page: st
         <Link href="/reclamaciones" className="px-3 py-1.5 rounded-full border bg-white border-slate-200 text-slate-600 hover:text-brand-ink font-semibold">Libro de Reclamaciones</Link>
       </nav>
       <h1 className="text-3xl sm:text-4xl font-black text-brand-ink tracking-tight">{data.title}</h1>
-      {data.updated_at && <p className="text-xs text-slate-400">Actualizado el {shortDate(data.updated_at)}</p>}
+      {data.updated_at && <p className="text-xs text-slate-500">Actualizado el {shortDate(data.updated_at)}</p>}
       <div className="rich-text text-slate-700 bg-white border border-slate-200 rounded-2xl p-5 sm:p-8" dangerouslySetInnerHTML={{ __html: sanitizeHtml(data.html ?? '') }} />
     </article>
   );

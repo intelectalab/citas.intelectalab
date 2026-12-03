@@ -17,9 +17,9 @@ import Can from '@/app/components/common/Can';
 const STATES: Record<Coupon['state'], { label: string; badge: string }> = {
   valid: { label: 'Vigente', badge: 'bg-emerald-50 text-emerald-600' },
   scheduled: { label: 'Aún no empieza', badge: 'bg-sky-50 text-sky-700' },
-  expired: { label: 'Vencido', badge: 'bg-slate-100 text-slate-500' },
+  expired: { label: 'Vencido', badge: 'bg-slate-100 text-slate-600' },
   used_up: { label: 'Agotado', badge: 'bg-amber-50 text-amber-700' },
-  inactive: { label: 'Desactivado', badge: 'bg-slate-100 text-slate-500' },
+  inactive: { label: 'Desactivado', badge: 'bg-slate-100 text-slate-600' },
 };
 
 const VIEWS = [
@@ -30,7 +30,7 @@ const VIEWS = [
 
 const isClosed = (coupon: Coupon) => coupon.state !== 'valid' && coupon.state !== 'scheduled';
 const benefitOf = (coupon: Coupon) => (coupon.discount_type === 'percent' ? `${coupon.discount_value} %` : money(coupon.discount_value));
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
 export default function CouponsTable() {
   const [coupons, setCoupons] = useState<Coupon[] | null>(null);
@@ -121,7 +121,7 @@ export default function CouponsTable() {
             <button type="button" data-edit={coupon.code} onClick={() => open(coupon)} className={`${styles.customerName} hover:text-brand-accent transition-colors text-left tracking-wide`}>
               {coupon.code}
             </button>
-            <span className="block text-xs text-slate-400">{coupon.description || 'Sin descripción'}</span>
+            <span className="block text-xs text-slate-500">{coupon.description || 'Sin descripción'}</span>
           </div>
         </div>
       ),
@@ -131,7 +131,7 @@ export default function CouponsTable() {
       cell: (coupon) => (
         <div key={`benefit-${coupon.id}`}>
           <span className="block text-sm font-semibold text-slate-800">{benefitOf(coupon)}</span>
-          <span className="block text-xs text-slate-400">{coupon.min_purchase > 0 ? `Desde ${money(coupon.min_purchase)}` : 'Sin compra mínima'}</span>
+          <span className="block text-xs text-slate-500">{coupon.min_purchase > 0 ? `Desde ${money(coupon.min_purchase)}` : 'Sin compra mínima'}</span>
         </div>
       ),
     },

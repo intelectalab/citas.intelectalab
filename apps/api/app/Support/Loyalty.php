@@ -254,12 +254,13 @@ class Loyalty
                 ->where('code', 'not like', CustomerCredit::PREFIX . '%')
                 ->orderBy('expires_at')
                 ->orderByDesc('balance')
-                ->get(['id', 'code', 'balance', 'initial_amount', 'expires_at'])
+                ->get(['id', 'code', 'balance', 'initial_amount', 'recipient_name', 'expires_at'])
                 ->map(fn ($gc) => [
                     'id'             => $gc->id,
                     'code'           => $gc->code,
                     'balance'        => round((float) $gc->balance, 2),
                     'initial_amount' => round((float) $gc->initial_amount, 2),
+                    'recipient_name' => $gc->recipient_name,
                     'expires_at'     => $gc->expires_at ? Carbon::parse($gc->expires_at)->toIso8601String() : null,
                 ])->values()->all();
         }
@@ -267,14 +268,16 @@ class Loyalty
         return [
             'points_enabled'         => $rules['points_enabled'],
             'gift_cards_enabled'     => $rules['gift_cards_enabled'],
-            'points_balance'         => $pointsBalance,
-            'point_value'            => $pointValue,
-            'amount_per_point'       => $rules['amount_per_point'],
-            'min_redeem_points'      => $minRedeem,
-            'redeemable_amount'      => $redeemableAmount,
-            'max_amount_with_points' => $maxAmountWithPoints,
-            'can_redeem_points'      => $canRedeemPoints,
-            'earn_preview'           => $earnPreview,
+            'points'                 => $rules['points_enabled'] ? [
+                'balance'           => $pointsBalance,
+                'point_value'       => $pointValue,
+                'min_redeem_points' => $minRedeem,
+                'can_redeem'        => $canRedeemPoints,
+                'redeemable_value'  => $redeemableAmount,
+                'max_amount'        => $maxAmountWithPoints,
+                'amount_per_point'  => $rules['amount_per_point'],
+                'will_earn'         => $earnPreview,
+            ] : null,
             'customer_gift_cards'    => $giftCards,
         ];
     }

@@ -31,7 +31,7 @@ const CARDS: { id: string; title: string; match: (r: Recall) => boolean; icon: R
   { id: 'notified', title: 'Ya avisados', match: (r) => r.status === 'notified', icon: <PhoneCall size={18} />, color: 'text-sky-600', active: 'border-sky-500 ring-2 ring-sky-500/20', hover: 'hover:border-sky-300' },
 ];
 
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors disabled:opacity-50';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors disabled:opacity-50';
 
 export default function RecallsTable() {
   const { user, can } = useAuth();
@@ -207,7 +207,7 @@ export default function RecallsTable() {
               {r.customer.name}
             </Link>
           ) : <span className={styles.customerName}>—</span>}
-          <span className="block text-xs text-slate-400">
+          <span className="block text-xs text-slate-500">
             {usesDependents && r.dependent ? `${vocab.dependent}: ${r.dependent.name}` : r.customer?.phone ?? r.customer?.code}
           </span>
         </div>
@@ -222,7 +222,7 @@ export default function RecallsTable() {
             {r.service?.name ?? 'Sin servicio definido'}
             {r.professional && <> · <ProfessionalLink id={r.professional.id}>{r.professional.display_name}</ProfessionalLink></>}
           </span>
-          {r.notes && <span className="block text-xs text-slate-400 mt-0.5 truncate" title={r.notes}>{r.notes}</span>}
+          {r.notes && <span className="block text-xs text-slate-500 mt-0.5 truncate" title={r.notes}>{r.notes}</span>}
         </div>
       ),
     },

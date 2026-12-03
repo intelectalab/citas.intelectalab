@@ -54,7 +54,7 @@ export default function AnnouncementsBar() {
               {item.link_url && <AnnouncementLink item={item} />}
               <Link href="/news" data-announcement-news className="text-xs font-semibold text-brand-accent hover:text-brand-ink">Ver novedades</Link>
             </div>
-            <button type="button" aria-label="Cerrar el anuncio" onClick={() => dismiss(item.id)} className="absolute top-2.5 right-2.5 p-1.5 rounded-lg text-slate-400 hover:text-brand-ink hover:bg-white/70 cursor-pointer" data-announcement-close>
+            <button type="button" aria-label="Cerrar el anuncio" onClick={() => dismiss(item.id)} className="absolute top-2.5 right-2.5 p-1.5 rounded-lg text-slate-500 hover:text-brand-ink hover:bg-white/70 cursor-pointer" data-announcement-close>
               <X size={16} />
             </button>
           </section>

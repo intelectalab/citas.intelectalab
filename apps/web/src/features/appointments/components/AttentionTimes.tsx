@@ -8,19 +8,10 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 import { addDays, apiError, formatDate, formatMinutes, todayISO, type TimingSummary } from '../appointments';
 import { CustomerLink, ProfessionalLink } from '@/app/components/common/PersonLink';
 
-interface TimingRow extends TimingSummary {
-  id: string;
-  name: string;
-}
+import type { AgendaSchemas } from '@/types/panel';
+type TimingRow = AgendaSchemas['TimingRow'];
 
-interface MetricsPayload {
-  from: string;
-  to: string;
-  summary: TimingSummary;
-  by_professional: TimingRow[];
-  by_service: TimingRow[];
-  by_customer: TimingRow[];
-}
+type MetricsPayload = AgendaSchemas['AttentionMetrics'];
 
 const PERIODS: { id: string; label: string; days: number }[] = [
   { id: '7', label: 'Últimos 7 días', days: 7 },
@@ -31,7 +22,7 @@ const PERIODS: { id: string; label: string; days: number }[] = [
 const cardClass = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 
 function Diff({ minutes }: { minutes: number | null }) {
-  if (minutes === null) return <span className="text-slate-400">—</span>;
+  if (minutes === null) return <span className="text-slate-500">—</span>;
   if (Math.round(minutes) === 0) return <span className="text-slate-500">En su tiempo</span>;
 
   return (
@@ -61,7 +52,7 @@ function TimingTable({ title, hint, firstColumn, rows, tableKey, showTotal = fal
       </div>
 
       {rows.length === 0 ? (
-        <p className="px-6 pb-6 text-sm text-slate-400">Aún no hay atenciones en este periodo.</p>
+        <p className="px-6 pb-6 text-sm text-slate-500">Aún no hay atenciones en este periodo.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -91,12 +82,12 @@ function TimingTable({ title, hint, firstColumn, rows, tableKey, showTotal = fal
                   <td className="px-4 py-3 text-right text-slate-700 tabular-nums">
                     {row.completed}
                     {row.measured < row.completed && (
-                      <span className="block text-[11px] text-slate-400">{row.measured} {row.measured === 1 ? 'medida' : 'medidas'}</span>
+                      <span className="block text-[11px] text-slate-500">{row.measured} {row.measured === 1 ? 'medida' : 'medidas'}</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
                     {row.avg_minutes === null ? (
-                      <span className="text-slate-400">Sin medir</span>
+                      <span className="text-slate-500">Sin medir</span>
                     ) : (
                       <div className="flex items-center gap-3">
                         <span className="w-20 shrink-0 font-semibold text-slate-800 tabular-nums">{formatMinutes(row.avg_minutes)}</span>
@@ -133,7 +124,7 @@ export default function AttentionTimes() {
     const to = todayISO();
 
     setLoading(true);
-    api.get('/appointments/metrics', { params: { from: addDays(to, -(days - 1)), to } })
+    api.get<AgendaSchemas['AttentionMetrics']>('/appointments/metrics', { params: { from: addDays(to, -(days - 1)), to } })
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los tiempos de atención.')))
       .finally(() => setLoading(false));
@@ -207,7 +198,7 @@ export default function AttentionTimes() {
           </div>
 
           {unmeasured > 0 && (
-            <p className="text-xs text-slate-500 bg-slate-100 border border-slate-200/70 rounded-xl px-4 py-3" data-unmeasured>
+            <p className="text-xs text-slate-600 bg-slate-100 border border-slate-200/70 rounded-xl px-4 py-3" data-unmeasured>
               {unmeasured} {unmeasured === 1 ? 'atención no entra' : 'atenciones no entran'} en los promedios: no se marcó «Iniciar atención» y «Dar por atendida» en su momento,
               o la cita quedó abierta mucho más de lo asignado. Para medir bien, marca cada paso cuando ocurre.
             </p>

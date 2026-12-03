@@ -23,7 +23,7 @@ export default function InfoTip({ text, label, title }: InfoTipProps) {
         aria-expanded={open}
         data-info-tip
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen((value) => !value); }}
-        className={`inline-flex items-center justify-center w-5 h-5 rounded-full shrink-0 transition-colors ${open ? 'text-brand-ink bg-brand-soft/30' : 'text-slate-400 hover:text-brand-ink hover:bg-slate-100'}`}
+        className={`inline-flex items-center justify-center w-5 h-5 rounded-full shrink-0 transition-colors ${open ? 'text-brand-ink bg-brand-soft/30' : 'text-slate-500 hover:text-brand-ink hover:bg-slate-100'}`}
       >
         <Info size={14} />
       </button>

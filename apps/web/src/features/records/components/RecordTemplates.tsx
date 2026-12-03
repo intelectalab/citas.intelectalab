@@ -137,7 +137,7 @@ export default function RecordTemplates() {
                           type="button"
                           title={`Servicios y descripción de ${template.name}`}
                           onClick={(e) => { e.stopPropagation(); guard(() => { setEditing(template); setFormOpen(true); }); }}
-                          className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                          className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                         >
                           <Pencil size={16} />
                         </button>
@@ -145,7 +145,7 @@ export default function RecordTemplates() {
                           type="button"
                           title={`Eliminar ${template.name}`}
                           onClick={(e) => { e.stopPropagation(); guard(() => setDeleting(template)); }}
-                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                          className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                         >
                           <Trash2 size={16} />
                         </button>

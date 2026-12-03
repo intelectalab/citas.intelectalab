@@ -48,7 +48,7 @@ interface PagedListProps<T> {
 export function PagedList<T>({ items, renderRow, empty, size = PAGE_SIZE }: PagedListProps<T>) {
   const { rows, page, pages, setPage } = usePaged(items, size);
 
-  if (items.length === 0) return <p className="px-5 py-3 text-sm text-slate-400">{empty}</p>;
+  if (items.length === 0) return <p className="px-5 py-3 text-sm text-slate-500">{empty}</p>;
 
   return (
     <div className="flex-1 flex flex-col">

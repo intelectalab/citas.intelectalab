@@ -162,7 +162,7 @@ export default function QuotesBoard() {
             >
               <span className="font-mono">{row.code}</span> · {row.title || 'Plan de tratamiento'}
             </button>
-            <span className="block text-xs text-slate-400">
+            <span className="block text-xs text-slate-500">
               {row.items_count} {row.items_count === 1 ? 'línea' : 'líneas'}
               {row.professional_name ? ` · ${row.professional_name}` : ''}
               {row.branch_name ? ` · ${row.branch_name}` : ''}
@@ -191,7 +191,7 @@ export default function QuotesBoard() {
       header: 'Avance de sesiones',
       cell: (row) => {
         if (row.sessions_total <= 0) {
-          return <span className="text-xs text-slate-400">Sin sesiones</span>;
+          return <span className="text-xs text-slate-500">Sin sesiones</span>;
         }
         return (
           <div className="w-36 space-y-1">

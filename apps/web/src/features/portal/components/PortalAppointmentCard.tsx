@@ -62,10 +62,10 @@ export default function PortalAppointmentCard({ appointment, featured = false, b
           </div>
 
           <ul className="space-y-1 text-sm text-slate-600">
-            <li className="flex items-center gap-2"><Clock size={14} className="text-slate-400 shrink-0" /> {timeOf(appointment.starts_at)} a {timeOf(appointment.ends_at)}</li>
-            {appointment.professional && <li className="flex items-center gap-2"><UserRound size={14} className="text-slate-400 shrink-0" /> {appointment.professional.display_name}</li>}
-            {appointment.dependent && <li className="flex items-center gap-2"><PawPrint size={14} className="text-slate-400 shrink-0" /> {appointment.dependent.name}</li>}
-            {appointment.branch && <li className="flex items-center gap-2"><MapPin size={14} className="text-slate-400 shrink-0" /> {appointment.branch.name}</li>}
+            <li className="flex items-center gap-2"><Clock size={14} className="text-slate-500 shrink-0" /> {timeOf(appointment.starts_at)} a {timeOf(appointment.ends_at)}</li>
+            {appointment.professional && <li className="flex items-center gap-2"><UserRound size={14} className="text-slate-500 shrink-0" /> {appointment.professional.display_name}</li>}
+            {appointment.dependent && <li className="flex items-center gap-2"><PawPrint size={14} className="text-slate-500 shrink-0" /> {appointment.dependent.name}</li>}
+            {appointment.branch && <li className="flex items-center gap-2"><MapPin size={14} className="text-slate-500 shrink-0" /> {appointment.branch.name}</li>}
           </ul>
 
           {appointment.can_confirm && appointment.confirm_by && (

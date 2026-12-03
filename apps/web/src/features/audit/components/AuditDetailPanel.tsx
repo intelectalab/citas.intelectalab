@@ -11,7 +11,7 @@ export default function AuditDetailPanel({ row, onClose, tenantHref }: { row: Au
 
   const facts: [string, React.ReactNode][] = [
     ['Cuándo', momentOf(row.at)],
-    ['Quién', <span key="who"><span className="font-semibold text-slate-800">{row.impersonator?.name ?? row.actor.name}</span><span className="block text-xs text-slate-400">{row.impersonator ? `Soporte de la plataforma, en la cuenta de ${row.actor.name}` : ACTOR_TYPES[row.actor.type]}</span></span>],
+    ['Quién', <span key="who"><span className="font-semibold text-slate-800">{row.impersonator?.name ?? row.actor.name}</span><span className="block text-xs text-slate-500">{row.impersonator ? `Soporte de la plataforma, en la cuenta de ${row.actor.name}` : ACTOR_TYPES[row.actor.type]}</span></span>],
     ...(row.tenant && tenantHref ? [['Empresa', <Link key="tenant" href={tenantHref(row.tenant.id)} className="font-semibold text-brand-accent hover:underline">{row.tenant.name}</Link>] as [string, React.ReactNode]] : []),
     ...(row.branch ? [['Sede', row.branch.name] as [string, React.ReactNode]] : []),
     ...(row.entity_label && row.entity_label !== row.tenant?.name ? [['Sobre qué', row.entity_label] as [string, React.ReactNode]] : []),
@@ -32,7 +32,7 @@ export default function AuditDetailPanel({ row, onClose, tenantHref }: { row: Au
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           {facts.map(([label, value]) => (
             <div key={label}>
-              <dt className="text-xs font-bold text-slate-400">{label}</dt>
+              <dt className="text-xs font-bold text-slate-500">{label}</dt>
               <dd className="mt-0.5 text-slate-700">{value}</dd>
             </div>
           ))}
@@ -49,7 +49,7 @@ export default function AuditDetailPanel({ row, onClose, tenantHref }: { row: Au
                   <span className="block text-xs font-bold text-slate-500">{change.field}</span>
                   <span className="mt-1 flex flex-wrap items-center gap-2 text-sm">
                     {change.from !== null && <span className="text-slate-500 line-through decoration-slate-300">{change.from}</span>}
-                    {change.from !== null && change.to !== null && <ArrowRight size={14} className="text-slate-400 shrink-0" />}
+                    {change.from !== null && change.to !== null && <ArrowRight size={14} className="text-slate-500 shrink-0" />}
                     {change.to !== null ? <span className="font-semibold text-slate-800">{change.to}</span> : <span className="text-slate-500">Se quitó</span>}
                   </span>
                 </li>

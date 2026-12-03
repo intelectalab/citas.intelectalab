@@ -99,7 +99,7 @@ export default function ContactsTable() {
                         <div>
                             <span className={styles.customerName}>{fullName}</span>
                             {contact.position && (
-                                <span className="block text-xs text-slate-400 flex items-center gap-1">
+                                <span className="block text-xs text-slate-500 flex items-center gap-1">
                                     <Briefcase size={12} /> {contact.position}
                                 </span>
                             )}
@@ -112,16 +112,16 @@ export default function ContactsTable() {
             header: 'Correo Electrónico',
             cell: (contact) => contact.email ? (
                 <a href={`mailto:${contact.email}`} className="inline-flex items-center gap-1.5 text-slate-600 hover:text-brand-ink">
-                    <Mail size={14} className="text-slate-400" />
+                    <Mail size={14} className="text-slate-500" />
                     <span>{contact.email}</span>
                 </a>
-            ) : <span className="text-slate-400">Sin correo</span>,
+            ) : <span className="text-slate-500">Sin correo</span>,
         },
         {
             header: 'Teléfono',
             cell: (contact) => (
                 <div className="flex items-center gap-1.5">
-                    <Phone size={14} className="text-slate-400" />
+                    <Phone size={14} className="text-slate-500" />
                     <span>{contact.phone || 'Sin teléfono'}</span>
                 </div>
             ),
@@ -140,14 +140,14 @@ export default function ContactsTable() {
                 <div className="flex items-center gap-2">
                     <button
                         onClick={() => openEditModal(contact)}
-                        className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                         title="Editar"
                     >
                         <Pencil size={16} />
                     </button>
                     <button
                         onClick={() => handleDelete(contact.id)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                        className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                         title="Eliminar"
                     >
                         <Trash2 size={16} />

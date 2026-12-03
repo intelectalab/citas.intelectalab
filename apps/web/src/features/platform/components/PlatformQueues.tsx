@@ -103,7 +103,7 @@ export default function PlatformQueues() {
                 <p className="mt-2 text-2xl font-black tabular-nums text-slate-800">{q.pending.toLocaleString('es-PE')}</p>
                 <p className="text-xs text-slate-500">en espera{q.retrying ? ` · ${q.retrying} reintentando` : ''}</p>
                 {q.failed > 0 && <p className="mt-1 text-xs font-semibold text-red-600">{q.failed} {q.failed === 1 ? 'fallido' : 'fallidos'}</p>}
-                {q.oldest && <p className="mt-1 text-xs text-slate-400">El más antiguo: {momentOf(q.oldest)}</p>}
+                {q.oldest && <p className="mt-1 text-xs text-slate-500">El más antiguo: {momentOf(q.oldest)}</p>}
               </div>
             ))}
           </div>

@@ -6,12 +6,8 @@ import Badge from '@/app/components/common/Badge';
 import { api } from '@/lib/axios';
 import { money } from '@/features/sales/sales';
 
-interface Summary {
-  segments: { key: string; label: string }[];
-  loyalty: { points: number; value: number; can_redeem: boolean; tier: { key: string; label: string } } | null;
-  balance: number;
-  currency: string;
-}
+import type { VentasSchemas } from '@/types/panel';
+type Summary = VentasSchemas['CustomerSummary'];
 
 const SEGMENT_TONES: Record<string, string> = {
   vip: 'bg-brand-soft/30 text-brand-ink',

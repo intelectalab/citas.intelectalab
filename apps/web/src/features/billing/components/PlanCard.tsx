@@ -230,7 +230,7 @@ export default function PlanCard({ onChanged }: { onChanged?: () => void } = {})
 
       {paid && billing.can_pay && (
         <div className="flex items-center gap-2 text-sm" data-card-status>
-          <CreditCard size={15} className="text-slate-400 shrink-0" />
+          <CreditCard size={15} className="text-slate-500 shrink-0" />
           {cardText ? <span className="font-semibold text-slate-800">{cardText}</span> : <span className="text-slate-500">Sin tarjeta guardada para el cobro automático</span>}
         </div>
       )}

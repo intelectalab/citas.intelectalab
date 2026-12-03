@@ -324,7 +324,7 @@ export default function BookingPageSettings() {
                 {uploading ? <Loader2 size={15} className="animate-spin" /> : <ImagePlus size={15} />} {data.page.cover_url ? 'Cambiar' : 'Subir imagen'}
               </Button>
               {data.page.cover_url && (
-                <button type="button" disabled={!canEdit || uploading} onClick={removeCover} title="Quitar portada" className="p-2 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors">
+                <button type="button" disabled={!canEdit || uploading} onClick={removeCover} title="Quitar portada" className="p-2 text-slate-500 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors">
                   <Trash2 size={15} />
                 </button>
               )}

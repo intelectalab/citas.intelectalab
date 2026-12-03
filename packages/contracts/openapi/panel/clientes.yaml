@@ -1,0 +1,1283 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Clientes
+  version: 1.0.0
+  description: Respuestas de clientes que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /customers:
+    get:
+      operationId: listCustomers
+      summary: Clientes por página (con pick=1 solo los datos para elegir)
+      responses:
+        '200':
+          description: Página de clientes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerPage'
+  /customers/{customer}:
+    get:
+      operationId: showCustomer
+      summary: Ficha del cliente
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      responses:
+        '200':
+          description: Cliente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerShow'
+  /customers/{customer}/profile:
+    get:
+      operationId: customerProfile
+      summary: Perfil 360 del cliente
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      responses:
+        '200':
+          description: Perfil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerProfile'
+  /customers/{customer}/notes:
+    get:
+      operationId: customerNotes
+      summary: Notas del cliente
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      responses:
+        '200':
+          description: Notas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerNotes'
+  /customers/{customer}/dependents:
+    get:
+      operationId: customerDependents
+      summary: Dependientes o mascotas del cliente
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      responses:
+        '200':
+          description: Dependientes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CustomerDependent'
+  /customers/{customer}/stage-changes:
+    get:
+      operationId: customerStageChanges
+      summary: Etapa del cliente y sus cambios
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      responses:
+        '200':
+          description: Etapa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StageData'
+  /customers/{customer}/merge-preview:
+    post:
+      operationId: customerMergePreview
+      summary: Vista previa de unir dos clientes
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      responses:
+        '200':
+          description: Vista previa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergePreview'
+  /customers/segments:
+    get:
+      operationId: customerSegments
+      summary: Cuántos clientes hay en cada segmento
+      responses:
+        '200':
+          description: Segmentos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerSegments'
+  /customer-board:
+    get:
+      operationId: customerBoard
+      summary: Columnas del tablero de clientes
+      responses:
+        '200':
+          description: Tablero
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardInfo'
+  /customer-tags:
+    get:
+      operationId: customerTags
+      summary: Etiquetas de clientes
+      responses:
+        '200':
+          description: Etiquetas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerTags'
+components:
+  parameters:
+    CustomerId:
+      in: path
+      name: customer
+      required: true
+      schema:
+        type: string
+  schemas:
+    CustomerPage:
+      type: object
+      required: [data, total, current_page, last_page, per_page]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerRow'
+        total:
+          type: number
+        current_page:
+          type: number
+        last_page:
+          type: number
+        per_page:
+          type: number
+    CustomerShow:
+      type: object
+      required: [customer, can_forgive_booking, consents]
+      properties:
+        customer:
+          $ref: '#/components/schemas/CustomerDetail'
+        can_forgive_booking:
+          type: boolean
+        consents:
+          allOf:
+            - $ref: '#/components/schemas/Consents'
+          nullable: true
+    CustomerNotes:
+      type: object
+      required: [notes]
+      properties:
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerNoteEntry'
+    CustomerSegments:
+      type: object
+      required: [total, segments]
+      properties:
+        total:
+          type: number
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SegmentCount'
+    CustomerTags:
+      type: object
+      required: [tags, colors, ready]
+      properties:
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerTag'
+        colors:
+          type: array
+          items:
+            type: string
+        ready:
+          type: boolean
+    BoardStage:
+      type: object
+      required: [id, name, color, customers]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        color:
+          type: string
+        system_key:
+          type: string
+          nullable: true
+        customers:
+          type: number
+    BoardInfo:
+      type: object
+      required: [ready, stages, default_stage_id, colors, max_columns, can_move, can_edit_columns]
+      properties:
+        ready:
+          type: boolean
+        message:
+          type: string
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardStage'
+        default_stage_id:
+          type: string
+          nullable: true
+        colors:
+          type: array
+          items:
+            type: string
+        max_columns:
+          type: number
+        can_move:
+          type: boolean
+        can_edit_columns:
+          type: boolean
+    StageChange:
+      type: object
+      required: [id, from, to, source, created_at, by]
+      properties:
+        id:
+          type: string
+        from:
+          type: string
+          nullable: true
+        to:
+          type: string
+          nullable: true
+        source:
+          type: string
+          enum: [board, form, detail, column_deleted, auto]
+        created_at:
+          type: string
+        by:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+    SegmentKey:
+      type: string
+      enum: [new, frequent, vip, at_risk, inactive, no_visits, birthday_month, debt]
+    CustomerInsights:
+      type: object
+      required: [visits, spend_12m, points, segments, origin, origin_label]
+      properties:
+        visits:
+          type: number
+        spend_12m:
+          type: number
+          nullable: true
+        points:
+          type: number
+          nullable: true
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SegmentKey'
+        origin:
+          type: string
+          nullable: true
+        origin_label:
+          type: string
+          nullable: true
+    SegmentCount:
+      type: object
+      required: [key, count, hint]
+      properties:
+        key:
+          $ref: '#/components/schemas/SegmentKey'
+        count:
+          type: number
+        hint:
+          type: string
+          nullable: true
+    OnlineBookingState:
+      type: object
+      required: [misses, last_miss_at, blocked, blocked_until, limit]
+      properties:
+        misses:
+          type: number
+        last_miss_at:
+          type: string
+        blocked:
+          type: boolean
+        blocked_until:
+          type: string
+          nullable: true
+        limit:
+          type: number
+          nullable: true
+    BoardCustomer:
+      type: object
+      required: [id, first_name, last_name]
+      properties:
+        id:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        pipeline_stage_id:
+          type: string
+          nullable: true
+        last_visit:
+          type: string
+          nullable: true
+        next_visit:
+          type: string
+          nullable: true
+        stage_manual_at:
+          type: string
+          nullable: true
+        code:
+          type: string
+        email:
+          type: string
+          nullable: true
+        document_number:
+          type: string
+          nullable: true
+        insights:
+          allOf:
+            -
+              $ref: '#/components/schemas/CustomerInsights'
+          nullable: true
+        dependents:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+    CustomerDependent:
+      type: object
+      required: [name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        species:
+          type: string
+          nullable: true
+        breed:
+          type: string
+          nullable: true
+        birth_date:
+          type: string
+          nullable: true
+        biological_sex:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        alert:
+          type: string
+          nullable: true
+        weight_kg:
+          oneOf:
+            -
+              type: number
+            -
+              type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        sterilized:
+          type: boolean
+          nullable: true
+        microchip:
+          type: string
+          nullable: true
+        relationship:
+          type: string
+          nullable: true
+        document_number:
+          type: string
+          nullable: true
+        stats:
+          allOf:
+            -
+              $ref: '#/components/schemas/DependentStats'
+          nullable: true
+    DependentStats:
+      type: object
+      required: [appointments, last_visit, next_appointment, next_control]
+      properties:
+        appointments:
+          type: number
+        last_visit:
+          type: string
+          nullable: true
+        next_appointment:
+          type: string
+          nullable: true
+        next_control:
+          type: object
+          required: [label, due_date]
+          properties:
+            label:
+              type: string
+            due_date:
+              type: string
+          nullable: true
+    CustomerDetail:
+      type: object
+      required: [id, code, first_name, last_name]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        birth_date:
+          type: string
+          nullable: true
+        biological_sex:
+          type: string
+          nullable: true
+        blood_type:
+          type: string
+          nullable: true
+        document_number:
+          type: string
+          nullable: true
+        type_document:
+          type: object
+          properties:
+            name:
+              type: string
+            code:
+              type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        district:
+          type: string
+          nullable: true
+        department:
+          type: string
+          nullable: true
+        emergency_contact_name:
+          type: string
+          nullable: true
+        emergency_contact_phone:
+          type: string
+          nullable: true
+        medical_notes:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        portal_access:
+          $ref: '#/components/schemas/PortalAccess'
+        online_booking:
+          allOf:
+            -
+              $ref: '#/components/schemas/OnlineBookingState'
+          nullable: true
+        dependents:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              species:
+                type: string
+                nullable: true
+              breed:
+                type: string
+                nullable: true
+              alert:
+                type: string
+                nullable: true
+        alert:
+          type: string
+          nullable: true
+        home_branch_id:
+          type: string
+          nullable: true
+        preferred_professional_id:
+          type: string
+          nullable: true
+        heard_from:
+          type: string
+          nullable: true
+        home_branch:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        preferred_professional:
+          type: object
+          required: [id, display_name]
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+          nullable: true
+    ImportPreviewRow:
+      type: object
+      required: [row, name, document, phone, email, action, errors, match]
+      properties:
+        row:
+          type: number
+        name:
+          type: string
+        document:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        action:
+          type: string
+          enum: [create, update, skip, error]
+        errors:
+          type: array
+          items:
+            type: string
+        match:
+          type: object
+          required: [id, name, code, by]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            code:
+              type: string
+            by:
+              type: string
+          nullable: true
+    ImportPreview:
+      type: object
+      required: [rows, columns, missing_columns, counts]
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportPreviewRow'
+        columns:
+          type: array
+          items:
+            type: string
+        missing_columns:
+          type: array
+          items:
+            type: string
+        counts:
+          type: object
+          required: [create, update, skip, error]
+          properties:
+            create:
+              type: number
+            update:
+              type: number
+            skip:
+              type: number
+            error:
+              type: number
+    PickedCustomer:
+      type: object
+      required: [id, code, first_name, last_name]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        document_number:
+          type: string
+          nullable: true
+        dependents:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              species:
+                type: string
+                nullable: true
+    PortalAccess:
+      type: string
+      enum: [no_email, no_document, pending, active, disabled]
+    PendingRecall:
+      type: object
+      required: [id, label, due_date, overdue, status, service_id, service, dependent_id, dependent]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        due_date:
+          type: string
+        overdue:
+          type: boolean
+        status:
+          type: string
+        service_id:
+          type: string
+          nullable: true
+        service:
+          type: string
+          nullable: true
+        dependent_id:
+          type: string
+          nullable: true
+        dependent:
+          type: string
+          nullable: true
+    Purchase:
+      type: object
+      required: [id, code, status, status_label, total, balance, branch, date, items]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        status:
+          type: string
+          enum: [pending, partial, paid, void, partially_refunded, refunded]
+        status_label:
+          type: string
+        total:
+          type: number
+        balance:
+          type: number
+        branch:
+          type: string
+          nullable: true
+        date:
+          type: string
+        items:
+          type: array
+          items:
+            type: string
+    CustomerNoteEntry:
+      type: object
+      required: [id, body, is_private, author, mine, created_at]
+      properties:
+        id:
+          type: string
+        body:
+          type: string
+        is_private:
+          type: boolean
+        author:
+          type: string
+        mine:
+          type: boolean
+        created_at:
+          type: string
+    ConsentEvent:
+      type: object
+      required: [id, channel, granted, source, by, ip, at]
+      properties:
+        id:
+          type: string
+        channel:
+          type: string
+        granted:
+          type: boolean
+        source:
+          type: string
+          nullable: true
+        by:
+          type: string
+        ip:
+          type: string
+          nullable: true
+        at:
+          type: string
+    CustomerProfile:
+      type: object
+      required: [currency, money, points, points_value, preferences, recalls, memberships, quotes, loyalty, messages, segments, tags, tags_ready, purchases, notes_ready, consent_history, consent_history_ready, fields_ready, can]
+      properties:
+        currency:
+          type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+        money:
+          type: object
+          required: [spent, balance, purchases, per_month, months, avg_ticket]
+          properties:
+            spent:
+              type: number
+            balance:
+              type: number
+            purchases:
+              type: number
+            per_month:
+              type: number
+            months:
+              type: number
+            avg_ticket:
+              type: number
+          nullable: true
+        points:
+          type: number
+          nullable: true
+        points_value:
+          type: number
+          nullable: true
+        credit:
+          type: object
+          required: [balance, items]
+          properties:
+            balance:
+              type: number
+            items:
+              type: array
+              items:
+                type: object
+                required: [code, balance, initial, sale_code, created_at]
+                properties:
+                  code:
+                    type: string
+                  balance:
+                    type: number
+                  initial:
+                    type: number
+                  sale_code:
+                    type: string
+                    nullable: true
+                  created_at:
+                    type: string
+          nullable: true
+        preferences:
+          type: object
+          required: [favorite_service, usual_professional, preferred_professional, home_branch, district, birthday, origin]
+          properties:
+            favorite_service:
+              type: object
+              required: [name, times]
+              properties:
+                name:
+                  type: string
+                times:
+                  type: number
+              nullable: true
+            usual_professional:
+              type: object
+              required: [name, times]
+              properties:
+                name:
+                  type: string
+                times:
+                  type: number
+              nullable: true
+            preferred_professional:
+              type: string
+              nullable: true
+            home_branch:
+              type: string
+              nullable: true
+            district:
+              type: string
+              nullable: true
+            birthday:
+              type: string
+              nullable: true
+            origin:
+              type: string
+              nullable: true
+        recalls:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingRecall'
+          nullable: true
+        memberships:
+          type: array
+          items:
+            type: object
+            required: [id, code, name, status, status_label, price, period_label, starts_at, ends_at, days_left, benefits_text, uses, grace_until]
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+              name:
+                type: string
+              status:
+                type: string
+              status_label:
+                type: string
+              price:
+                type: number
+              period_label:
+                type: string
+              starts_at:
+                type: string
+              ends_at:
+                type: string
+              days_left:
+                type: number
+              benefits_text:
+                type: string
+              uses:
+                type: number
+              grace_until:
+                type: string
+                nullable: true
+          nullable: true
+        quotes:
+          type: array
+          items:
+            type: object
+            required: [id, code, title, status, status_label, total, balance, dependent, valid_until, created_at]
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+              title:
+                type: string
+                nullable: true
+              status:
+                type: string
+                enum: [draft, sent, accepted, rejected, expired, cancelled]
+              status_label:
+                type: string
+              total:
+                type: number
+              balance:
+                type: number
+              dependent:
+                type: string
+                nullable: true
+              valid_until:
+                type: string
+                nullable: true
+              created_at:
+                type: string
+          nullable: true
+        loyalty:
+          type: object
+          required: [points_enabled, gift_cards_enabled, balance, value, rules, movements, gift_cards, can_adjust]
+          properties:
+            points_enabled:
+              type: boolean
+            gift_cards_enabled:
+              type: boolean
+            balance:
+              type: number
+            value:
+              type: number
+            rules:
+              $ref: '#/components/schemas/LoyaltyRules'
+            movements:
+              type: array
+              items:
+                type: object
+                required: [id, type, type_label, points, balance_after, reason, sale_code, created_at]
+                properties:
+                  id:
+                    type: string
+                  type:
+                    type: string
+                  type_label:
+                    type: string
+                  points:
+                    type: number
+                  balance_after:
+                    type: number
+                  reason:
+                    type: string
+                    nullable: true
+                  sale_code:
+                    type: string
+                    nullable: true
+                  created_at:
+                    type: string
+            gift_cards:
+              type: array
+              items:
+                type: object
+                required: [id, code, initial_amount, balance, status, status_label, recipient_name, bought, expires_at]
+                properties:
+                  id:
+                    type: string
+                  code:
+                    type: string
+                  initial_amount:
+                    type: number
+                  balance:
+                    type: number
+                  status:
+                    type: string
+                  status_label:
+                    type: string
+                  recipient_name:
+                    type: string
+                    nullable: true
+                  bought:
+                    type: boolean
+                  expires_at:
+                    type: string
+                    nullable: true
+            can_adjust:
+              type: boolean
+          nullable: true
+        messages:
+          type: array
+          items:
+            type: object
+            required: [id, channel, kind, status, status_label, summary, created_at]
+            properties:
+              id:
+                type: string
+              channel:
+                type: string
+              kind:
+                type: string
+              status:
+                type: string
+              status_label:
+                type: string
+              summary:
+                type: string
+              created_at:
+                type: string
+          nullable: true
+        segments:
+          type: array
+          items:
+            type: object
+            required: [key, label, hint]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              hint:
+                type: string
+                nullable: true
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerTag'
+        tags_ready:
+          type: boolean
+        purchases:
+          type: array
+          items:
+            $ref: '#/components/schemas/Purchase'
+          nullable: true
+        notes_ready:
+          type: boolean
+        consent_history:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsentEvent'
+        consent_history_ready:
+          type: boolean
+        fields_ready:
+          type: boolean
+        can:
+          type: object
+          required: [private_notes, write_notes, tags]
+          properties:
+            private_notes:
+              type: boolean
+            write_notes:
+              type: boolean
+            tags:
+              type: boolean
+    MergeCandidate:
+      type: object
+      required: [id, first_name, last_name, code, document_number, phone, email]
+      properties:
+        id:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        code:
+          type: string
+          nullable: true
+        document_number:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+    MergePreview:
+      type: object
+      required: [duplicate, counts, fills]
+      properties:
+        duplicate:
+          type: object
+          required: [id, code, name, document_number, phone, email]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+              nullable: true
+            name:
+              type: string
+            document_number:
+              type: string
+              nullable: true
+            phone:
+              type: string
+              nullable: true
+            email:
+              type: string
+              nullable: true
+        counts:
+          type: object
+          required: [appointments, sales, packages, records, quotes]
+          properties:
+            appointments:
+              type: number
+            sales:
+              type: number
+            packages:
+              type: number
+            records:
+              type: number
+            quotes:
+              type: number
+        fills:
+          type: array
+          items:
+            type: string
+    CustomerRow:
+      type: object
+      required: [id, code, first_name, last_name]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        created_at:
+          type: string
+          nullable: true
+        first_name:
+          type: string
+        last_name:
+          type: string
+        biological_sex:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        document_number:
+          type: string
+          nullable: true
+        district:
+          type: string
+          nullable: true
+        heard_from:
+          type: string
+          nullable: true
+        dependents:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              species:
+                type: string
+                nullable: true
+        online_booking:
+          allOf:
+            -
+              $ref: '#/components/schemas/OnlineBookingState'
+          nullable: true
+        pipeline_stage_id:
+          type: string
+          nullable: true
+        last_visit:
+          type: string
+          nullable: true
+        next_visit:
+          type: string
+          nullable: true
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerTag'
+        insights:
+          allOf:
+            -
+              $ref: '#/components/schemas/CustomerInsights'
+          nullable: true
+        status:
+          type: object
+          nullable: true
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            slug:
+              type: string
+    StageData:
+      allOf:
+        -
+          $ref: '#/components/schemas/BoardInfo'
+        -
+          type: object
+          required: [stage_id, manual, changes]
+          properties:
+            stage_id:
+              type: string
+              nullable: true
+            manual:
+              type: boolean
+              nullable: true
+            changes:
+              type: array
+              items:
+                $ref: '#/components/schemas/StageChange'
+    CreatedDependent:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        species:
+          type: string
+          nullable: true
+    CustomerTag:
+      type: object
+      required: [id, name, color]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+          nullable: true
+        customers:
+          type: number
+    LoyaltyRules:
+      type: object
+      required: [points_enabled, amount_per_point, point_value, min_redeem_points, points_validity_days, gift_cards_enabled, gift_card_validity_days]
+      properties:
+        points_enabled:
+          type: boolean
+        amount_per_point:
+          type: number
+        point_value:
+          type: number
+        min_redeem_points:
+          type: number
+        points_validity_days:
+          type: number
+        gift_cards_enabled:
+          type: boolean
+        gift_card_validity_days:
+          type: number
+        vip_multiplier:
+          type: number
+        vip_spend:
+          type: number
+        tier_gold_from:
+          type: number
+        tier_silver_from:
+          type: number
+        referral_bonus:
+          type: number
+    Consents:
+      type: object
+      required: [email, whatsapp]
+      properties:
+        email:
+          type: object
+          required: [granted, source, at]
+          properties:
+            granted:
+              type: boolean
+            source:
+              type: string
+              nullable: true
+            at:
+              type: string
+              nullable: true
+        whatsapp:
+          type: object
+          required: [granted, source, at]
+          properties:
+            granted:
+              type: boolean
+            source:
+              type: string
+              nullable: true
+            at:
+              type: string
+              nullable: true

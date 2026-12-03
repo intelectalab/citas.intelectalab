@@ -34,7 +34,7 @@ const toDraft = (template: RecordTemplate): Draft => ({
 
 const inlineText =
   'bg-transparent rounded-md border border-transparent hover:border-slate-200 focus:border-brand-accent focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-accent/15 transition-colors';
-const tool = 'p-1 rounded-md text-slate-400 hover:text-brand-ink hover:bg-slate-100 transition-colors disabled:opacity-30 disabled:hover:bg-transparent';
+const tool = 'p-1 rounded-md text-slate-500 hover:text-brand-ink hover:bg-slate-100 transition-colors disabled:opacity-30 disabled:hover:bg-transparent';
 
 export default function RecordSheetEditor({ template, color, companyName, onSaved, onDirtyChange }: RecordSheetEditorProps) {
   const vocab = useVocabulary();
@@ -128,14 +128,14 @@ export default function RecordSheetEditor({ template, color, companyName, onSave
       <div className="grid grid-cols-3 gap-3 px-6 py-4 bg-slate-50 border-b border-slate-200">
         {[vocab.client, 'Servicio', 'Fecha'].map((label) => (
           <div key={label}>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</span>
             <span className="block h-5 border-b border-dashed border-slate-300" />
           </div>
         ))}
       </div>
 
       <div className="px-6 py-5 space-y-3">
-        {draft.fields.length === 0 && <p className="text-xs text-slate-400 italic">La ficha aún no tiene campos. Agrega el primero abajo.</p>}
+        {draft.fields.length === 0 && <p className="text-xs text-slate-500 italic">La ficha aún no tiene campos. Agrega el primero abajo.</p>}
 
         {draft.fields.map((field, index) => {
           const hasOptions = ['select', 'multiselect'].includes(field.type);
@@ -161,7 +161,7 @@ export default function RecordSheetEditor({ template, color, companyName, onSave
                   title={field.required ? 'Obligatorio: clic para hacerlo opcional' : 'Opcional: clic para hacerlo obligatorio'}
                   onClick={() => setField(index, { required: !field.required })}
                   className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors shrink-0 ${
-                    field.required ? 'bg-rose-50 border-rose-100 text-rose-600' : 'bg-white border-slate-200 text-slate-400 hover:text-slate-600'
+                    field.required ? 'bg-rose-50 border-rose-100 text-rose-600' : 'bg-white border-slate-200 text-slate-500 hover:text-slate-600'
                   }`}
                 >
                   {field.required ? 'Obligatorio' : 'Opcional'}
@@ -283,9 +283,9 @@ export default function RecordSheetEditor({ template, color, companyName, onSave
             className={`${inlineText} w-full px-2 py-1.5 -mx-2 text-xs text-slate-600 leading-relaxed resize-y`}
           />
           <div className="flex items-end gap-2 pt-1">
-            <PenLine size={14} className="text-slate-400 mb-0.5" />
+            <PenLine size={14} className="text-slate-500 mb-0.5" />
             <span className="flex-1 border-b border-slate-400" />
-            <span className="text-[10px] text-slate-400">Firma del cliente</span>
+            <span className="text-[10px] text-slate-500">Firma del cliente</span>
           </div>
         </div>
       ) : (
@@ -297,7 +297,7 @@ export default function RecordSheetEditor({ template, color, companyName, onSave
       )}
 
       <div className={`px-6 py-3 border-t rounded-b-2xl flex flex-wrap items-center justify-between gap-3 sticky bottom-0 transition-colors ${dirty ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-100'}`} data-sheet-bar>
-        <span role={error ? 'alert' : undefined} className={`text-xs font-medium ${error ? 'text-red-600' : dirty ? 'text-amber-800' : 'text-slate-400'}`} data-sheet-status>
+        <span role={error ? 'alert' : undefined} className={`text-xs font-medium ${error ? 'text-red-600' : dirty ? 'text-amber-800' : 'text-slate-500'}`} data-sheet-status>
           {error || (dirty
             ? 'Tienes cambios sin guardar. Las fichas ya llenadas no cambian.'
             : `${draft.fields.length} campos · ${draft.fields.filter((field) => field.required).length} obligatorios · Haz clic en cualquier texto para cambiarlo`)}

@@ -45,7 +45,7 @@ export default function RecentAuditCard({ endpoint, params, title, allHref, empt
       </div>
 
       {rows === null ? (
-        <p className="text-xs text-slate-400">Cargando…</p>
+        <p className="text-xs text-slate-500">Cargando…</p>
       ) : rows.length === 0 ? (
         <p className="text-xs text-slate-500">{empty}</p>
       ) : (
@@ -53,7 +53,7 @@ export default function RecentAuditCard({ endpoint, params, title, allHref, empt
           {rows.map((row) => (
             <li key={row.id}>
               <button type="button" onClick={() => setViewing(row)} className="w-full flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 py-2.5 text-left hover:bg-slate-50 rounded-lg px-2 -mx-2 transition-colors">
-                <span className="text-xs text-slate-400 sm:w-36 shrink-0">{momentOf(row.at)}</span>
+                <span className="text-xs text-slate-500 sm:w-36 shrink-0">{momentOf(row.at)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
                     {row.impersonator && <LifeBuoy size={14} className="text-amber-600 shrink-0" />}

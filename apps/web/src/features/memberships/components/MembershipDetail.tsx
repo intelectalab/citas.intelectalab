@@ -126,7 +126,7 @@ export default function MembershipDetail() {
           <dl className="space-y-3">
             {facts.map(([icon, label, value]) => (
               <div key={label} className="flex items-start gap-3">
-                <span className="mt-0.5 text-slate-400 shrink-0">{icon}</span>
+                <span className="mt-0.5 text-slate-500 shrink-0">{icon}</span>
                 <div className="min-w-0">
                   <dt className={smallLabel}>{label}</dt>
                   <dd className="text-sm font-semibold text-slate-800 break-words">{value}</dd>
@@ -200,8 +200,8 @@ export default function MembershipDetail() {
                 ))}
               </div>
             )}
-            {!alive && <p className="text-xs text-slate-400">{data.status === 'paused' ? 'Pausada: no da beneficios hasta que se reactive.' : 'Ya no da beneficios.'}</p>}
-            <p className="text-xs text-slate-400">Son los beneficios con que se vendió: cambiar el plan no los toca.</p>
+            {!alive && <p className="text-xs text-slate-500">{data.status === 'paused' ? 'Pausada: no da beneficios hasta que se reactive.' : 'Ya no da beneficios.'}</p>}
+            <p className="text-xs text-slate-500">Son los beneficios con que se vendió: cambiar el plan no los toca.</p>
           </section>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
@@ -216,13 +216,13 @@ export default function MembershipDetail() {
                 renderRow={(u) => (
                   <li key={u.id} className="flex items-center gap-3 px-5 py-2.5" data-usage-row={u.sale.code}>
                     <div className="flex-1 min-w-0">
-                      <span className={`block text-sm font-semibold ${u.released ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{u.quantity > 1 ? `${u.quantity} × ` : ''}{u.service}</span>
+                      <span className={`block text-sm font-semibold ${u.released ? 'text-slate-500 line-through' : 'text-slate-800'}`}>{u.quantity > 1 ? `${u.quantity} × ` : ''}{u.service}</span>
                       <span className="block text-xs text-slate-500 truncate">
                         {momentOf(u.at)} · {u.sale.code}
                         {u.appointment ? <> · <button type="button" onClick={() => openDetail(u.appointment!.id)} className="hover:text-brand-accent hover:underline">{u.appointment.code}</button></> : ''}
                       </span>
                     </div>
-                    <Badge tone={u.released ? 'bg-slate-100 text-slate-500' : 'bg-emerald-50 text-emerald-700'} nowrap>{u.released ? 'Liberado' : 'Usado'}</Badge>
+                    <Badge tone={u.released ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-700'} nowrap>{u.released ? 'Liberado' : 'Usado'}</Badge>
                   </li>
                 )}
               />
@@ -240,10 +240,10 @@ export default function MembershipDetail() {
                     <li key={e.id} className="px-5 py-2.5" data-event={e.kind}>
                       <span className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-brand-ink">{EVENT_LABELS[e.kind] ?? e.kind}</span>
-                        <span className="text-xs text-slate-400">{momentOf(e.at)}</span>
+                        <span className="text-xs text-slate-500">{momentOf(e.at)}</span>
                       </span>
                       <span className="block text-sm text-slate-700">{e.detail}</span>
-                      {e.by && <span className="block text-xs text-slate-400">{e.by}</span>}
+                      {e.by && <span className="block text-xs text-slate-500">{e.by}</span>}
                     </li>
                   )}
                 />

@@ -9,30 +9,10 @@ import Select from '@/app/components/common/Select';
 import DateField from '@/app/components/common/DateField';
 import DependentAlert from './DependentAlert';
 
-export interface CustomerDependent {
-  id?: string;
-  name: string;
-  species?: string | null;
-  breed?: string | null;
-  birth_date?: string | null;
-  biological_sex?: string | null;
-  notes?: string | null;
-  alert?: string | null;
-  weight_kg?: number | string | null;
-  color?: string | null;
-  sterilized?: boolean | null;
-  microchip?: string | null;
-  relationship?: string | null;
-  document_number?: string | null;
-  stats?: DependentStats | null;
-}
+import type { ClientesSchemas } from '@/types/panel';
+export type CustomerDependent = ClientesSchemas['CustomerDependent'];
 
-export interface DependentStats {
-  appointments: number;
-  last_visit: string | null;
-  next_appointment: string | null;
-  next_control: { label: string; due_date: string } | null;
-}
+export type DependentStats = ClientesSchemas['DependentStats'];
 
 export const RELATIONSHIPS = ['Hijo', 'Hija', 'Pareja', 'Madre', 'Padre', 'Hermano', 'Hermana', 'Nieto', 'Nieta', 'Otro'];
 
@@ -67,7 +47,7 @@ export default function CustomerDependents({ customerId, onPendingChange }: Cust
 
     if (!customerId) return;
 
-    api.get(`/customers/${customerId}/dependents`)
+    api.get<ClientesSchemas['CustomerDependent'][]>(`/customers/${customerId}/dependents`)
       .then((res) => setItems(res.data))
       .catch(() => setError(`No se pudieron cargar los registros de ${vocab.dependents.toLowerCase()}.`));
   }, [customerId]);
@@ -150,7 +130,7 @@ export default function CustomerDependents({ customerId, onPendingChange }: Cust
   return (
     <div className="space-y-3">
       {items.length === 0 && !showForm && (
-        <p className="text-xs text-slate-400 italic">
+        <p className="text-xs text-slate-500 italic">
           Aún no hay {vocab.dependents.toLowerCase()} {vocab.pick('dependent', 'registrados', 'registradas')}.
         </p>
       )}
@@ -158,12 +138,12 @@ export default function CustomerDependents({ customerId, onPendingChange }: Cust
       {items.map((item, index) => (
         <div key={item.id ?? `new-${index}`} className="flex items-center justify-between gap-3 border border-slate-200 rounded-lg px-3 py-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="p-1.5 rounded-lg bg-slate-100 text-slate-500 shrink-0">
+            <span className="p-1.5 rounded-lg bg-slate-100 text-slate-600 shrink-0">
               <Icon size={14} />
             </span>
             <div className="min-w-0">
               <span className="block text-sm font-semibold text-slate-800 truncate">{item.name}</span>
-              <span className="block text-xs text-slate-400 truncate">
+              <span className="block text-xs text-slate-500 truncate">
                 {[item.species, item.breed, isPet && item.weight_kg ? `${item.weight_kg} kg` : null, isPet ? item.color : item.relationship].filter(Boolean).join(' · ') || 'Sin más datos'}
               </span>
               <DependentAlert alert={item.alert} compact />
@@ -174,7 +154,7 @@ export default function CustomerDependents({ customerId, onPendingChange }: Cust
               type="button"
               onClick={() => openForm(index)}
               title={`Editar ${dependentLower}`}
-              className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+              className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
             >
               <Pencil size={14} />
             </button>
@@ -182,7 +162,7 @@ export default function CustomerDependents({ customerId, onPendingChange }: Cust
               type="button"
               onClick={() => remove(index)}
               title={`Eliminar ${dependentLower}`}
-              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+              className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
             >
               <Trash2 size={14} />
             </button>

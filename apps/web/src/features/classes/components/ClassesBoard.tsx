@@ -95,7 +95,7 @@ export default function ClassesBoard() {
       ),
     },
     { header: vocab.pro, cell: (c) => <span key={`pro-${c.id}`} className="text-sm text-slate-700">{c.professional ? <ProfessionalLink id={c.professional.id}>{c.professional.display_name}</ProfessionalLink> : '—'}</span> },
-    { header: 'Lugar', cell: (c) => <span key={`room-${c.id}`} className="text-sm text-slate-700">{c.room?.name ?? 'Sin sala'}<span className="block text-xs text-slate-400">{c.branch?.name}</span></span> },
+    { header: 'Lugar', cell: (c) => <span key={`room-${c.id}`} className="text-sm text-slate-700">{c.room?.name ?? 'Sin sala'}<span className="block text-xs text-slate-500">{c.branch?.name}</span></span> },
     {
       header: 'Inscritos',
       cell: (c) => (
@@ -111,7 +111,7 @@ export default function ClassesBoard() {
     {
       header: 'Acciones',
       cell: (c) => (
-        <Link key={`act-${c.id}`} href={`/classes/${c.id}`} title={`Ver ${c.title}`} className="p-1.5 text-slate-400 rounded-lg transition-colors inline-flex hover:text-brand-ink hover:bg-slate-100">
+        <Link key={`act-${c.id}`} href={`/classes/${c.id}`} title={`Ver ${c.title}`} className="p-1.5 text-slate-500 rounded-lg transition-colors inline-flex hover:text-brand-ink hover:bg-slate-100">
           <Eye size={16} />
         </Link>
       ),

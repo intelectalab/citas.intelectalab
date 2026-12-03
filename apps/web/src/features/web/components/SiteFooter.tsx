@@ -16,7 +16,7 @@ export default function SiteFooter({ site, businessTypes, groups = [] }: { site:
         <div className="space-y-2">
           <span className="block text-base font-black text-brand-ink">{site.product_name}</span>
           {site.landing?.description && <p className="text-slate-500 text-xs leading-relaxed">{site.landing.description}</p>}
-          {site.legal_name && <p className="text-xs text-slate-400">{site.legal_name}{site.legal_tax_id ? ` · RUC ${site.legal_tax_id}` : ''}</p>}
+          {site.legal_name && <p className="text-xs text-slate-500">{site.legal_name}{site.legal_tax_id ? ` · RUC ${site.legal_tax_id}` : ''}</p>}
         </div>
         <div className="space-y-2">
           <span className="block font-bold text-brand-ink">Rubros</span>
@@ -24,7 +24,7 @@ export default function SiteFooter({ site, businessTypes, groups = [] }: { site:
             <div className="space-y-3" data-footer-groups>
               {grouped.map((group) => (
                 <div key={group.name}>
-                  <span className="block text-[11px] font-bold text-slate-400 mb-1">{group.name}</span>
+                  <span className="block text-[11px] font-bold text-slate-500 mb-1">{group.name}</span>
                   <ul className="space-y-1">
                     {group.types.map((type) => (
                       <li key={type.slug}><Link href={`/rubros/${type.slug}`} className="text-slate-500 hover:text-brand-ink">{type.short_name}</Link></li>

@@ -101,7 +101,7 @@ export default function CompanyProfile() {
               </div>
             </div>
             {data.can_edit && (
-              <button type="button" data-action="edit-company" title="Editar los datos de la empresa" onClick={() => setEditing(true)} className="p-2 text-slate-400 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors shrink-0">
+              <button type="button" data-action="edit-company" title="Editar los datos de la empresa" onClick={() => setEditing(true)} className="p-2 text-slate-500 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors shrink-0">
                 <Pencil size={16} />
               </button>
             )}
@@ -110,10 +110,10 @@ export default function CompanyProfile() {
           <dl className="space-y-3">
             {facts.map(([icon, label, value]) => (
               <div key={label} className="flex items-start gap-3">
-                <span className="text-slate-400 mt-0.5">{icon}</span>
+                <span className="text-slate-500 mt-0.5">{icon}</span>
                 <div className="min-w-0">
                   <dt className={smallLabel}>{label}</dt>
-                  <dd className={`text-sm ${value ? 'font-semibold text-slate-800' : 'text-slate-400'}`}>{value || 'Sin registrar'}</dd>
+                  <dd className={`text-sm ${value ? 'font-semibold text-slate-800' : 'text-slate-500'}`}>{value || 'Sin registrar'}</dd>
                 </div>
               </div>
             ))}
@@ -132,7 +132,7 @@ export default function CompanyProfile() {
                     <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{meta?.title ?? item.key}</span>
                     <div className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">
                       {item.used.toLocaleString('es-PE')}
-                      {item.limit !== null && <span className="text-sm font-semibold text-slate-400"> de {item.limit.toLocaleString('es-PE')}</span>}
+                      {item.limit !== null && <span className="text-sm font-semibold text-slate-500"> de {item.limit.toLocaleString('es-PE')}</span>}
                     </div>
                   </div>
                   <span className="text-brand-accent">{meta?.icon}</span>
@@ -188,7 +188,7 @@ export default function CompanyProfile() {
                     <span className="block text-xs text-slate-500 truncate">{item.detail}</span>
                   </div>
                 </div>
-                <ChevronRight size={16} className="text-slate-400 group-hover:text-brand-ink shrink-0" />
+                <ChevronRight size={16} className="text-slate-500 group-hover:text-brand-ink shrink-0" />
               </Link>
             ))}
           </div>

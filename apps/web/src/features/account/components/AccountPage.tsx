@@ -119,9 +119,9 @@ function PasswordCard({ onChanged }: { onChanged: () => void }) {
         <div key={field.id} className="space-y-1.5">
           <label htmlFor={field.id} className="block text-xs font-bold text-brand-ink uppercase tracking-wider">{field.label}</label>
           <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400"><Lock className="w-4 h-4" /></div>
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500"><Lock className="w-4 h-4" /></div>
             <input id={field.id} type={show ? 'text' : 'password'} required minLength={field.min} autoComplete={field.auto} value={field.value} onChange={(e) => field.set(e.target.value)} className={inputClass} />
-            <button type="button" aria-label={show ? 'Ocultar contraseñas' : 'Mostrar contraseñas'} onClick={() => setShow(!show)} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+            <button type="button" aria-label={show ? 'Ocultar contraseñas' : 'Mostrar contraseñas'} onClick={() => setShow(!show)} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-600">
               {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
@@ -208,7 +208,7 @@ function DevicesCard({ email, reload }: { email?: string; reload: number }) {
         <ul className="divide-y divide-slate-100 border-t border-slate-100 mt-2">
           {devices.map((device) => (
             <li key={device.id} data-device={device.id} className="flex flex-wrap items-center gap-3 px-6 py-3.5">
-              <span className="w-9 h-9 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center shrink-0"><Laptop size={17} /></span>
+              <span className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Laptop size={17} /></span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-slate-800">
                   {device.label}

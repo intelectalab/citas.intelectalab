@@ -16,7 +16,7 @@ import SuppliersPanel from './SuppliersPanel';
 import { PURCHASE_TONES, formatUnits, type PurchaseOrder, type Supplier } from '../inventory';
 import { useInventoryBoard } from '../useInventoryBoard';
 
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
 export default function InventoryPurchases() {
   const inv = useInventoryBoard();
@@ -128,7 +128,7 @@ export default function InventoryPurchases() {
       cell: (o) => (
         <div key={`oc-${o.id}`}>
           <span className="block text-sm font-bold text-brand-ink font-mono">{o.code}</span>
-          <span className="block text-xs text-slate-400">{momentOf(o.created_at)}</span>
+          <span className="block text-xs text-slate-500">{momentOf(o.created_at)}</span>
         </div>
       ),
     },

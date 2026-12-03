@@ -330,13 +330,13 @@ export default function HomePage() {
                   {own ? 'Tus próximas citas de hoy' : 'Próximas citas de hoy'}
                 </h2>
               </div>
-              <span className="text-[11px] text-slate-400 font-medium">Se actualiza sola cada minuto</span>
+              <span className="text-[11px] text-slate-500 font-medium">Se actualiza sola cada minuto</span>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <div className="lg:col-span-7 space-y-3">
                 {data.today.upcoming.length === 0 && (
-                  <div className="p-6 text-center text-xs text-slate-400 bg-slate-50/80 rounded-xl border border-slate-100">
+                  <div className="p-6 text-center text-xs text-slate-500 bg-slate-50/80 rounded-xl border border-slate-100">
                     <CheckCircle2 className="w-8 h-8 text-emerald-500/40 mx-auto mb-2" />
                     {data.today.total > 0 ? 'No quedan citas por atender hoy.' : 'No hay citas para hoy.'}
                   </div>
@@ -344,7 +344,7 @@ export default function HomePage() {
 
                 {data.today.upcoming.map((item) => (
                   <button type="button" key={item.id} onClick={() => openDetail(item.id)} data-upcoming={item.id} className="w-full text-left flex items-center gap-3 p-3 bg-slate-50/80 rounded-xl border border-slate-100 hover:border-brand-soft/60 transition-colors cursor-pointer">
-                    <div className="text-xs font-bold text-slate-400 w-12 text-right">{timeOf(item.starts_at)}</div>
+                    <div className="text-xs font-bold text-slate-500 w-12 text-right">{timeOf(item.starts_at)}</div>
                     <div className={`w-1 h-8 rounded-full ${statusStyle(item.status).dot}`} />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-bold text-brand-ink truncate">{item.who ?? vocab.client}</p>
@@ -491,7 +491,7 @@ export default function HomePage() {
                   <span className="font-bold text-brand-ink">Lo más pedido:</span>{' '}
                   {data.month.top_services.length ? data.month.top_services.map((service) => `${service.name} (${service.count})`).join(' · ') : 'aún no hay citas'}
                 </span>
-                <span className="text-slate-400">{own ? 'Tu producción' : 'El valor'} suma el precio de las citas atendidas; no es lo cobrado.</span>
+                <span className="text-slate-500">{own ? 'Tu producción' : 'El valor'} suma el precio de las citas atendidas; no es lo cobrado.</span>
                 {own && can('reports.own') && (
                   <Link href="/reports" data-link="my-numbers" className="font-bold text-brand-accent hover:text-brand-ink">Ver mis números →</Link>
                 )}
@@ -514,7 +514,7 @@ export default function HomePage() {
             </div>
             <span className="text-xs font-bold uppercase tracking-wider text-brand-ink">Acciones Rápidas</span>
           </div>
-          <span className="text-[11px] text-slate-400">Atajos frecuentes</span>
+          <span className="text-[11px] text-slate-500">Atajos frecuentes</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -532,7 +532,7 @@ export default function HomePage() {
                   </div>
                   <span>{item.label}</span>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-brand-ink group-hover:translate-x-1 transition-all" />
+                <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-brand-ink group-hover:translate-x-1 transition-all" />
               </Link>
             );
           })}
@@ -580,13 +580,13 @@ export default function HomePage() {
 
               <div className="mt-4 space-y-2.5" data-pending-list={taskFilter}>
                 {taskFilter === 'pending' && pendingItems.length === 0 && (
-                  <div className="p-6 text-center text-xs text-slate-400">
+                  <div className="p-6 text-center text-xs text-slate-500">
                     <CheckCircle2 className="w-8 h-8 text-emerald-500/40 mx-auto mb-2" />
                     Todo al día: no hay nada por resolver.
                   </div>
                 )}
                 {taskFilter === 'completed' && clearItems.length === 0 && (
-                  <div className="p-6 text-center text-xs text-slate-400">Todavía hay pendientes en todos los frentes.</div>
+                  <div className="p-6 text-center text-xs text-slate-500">Todavía hay pendientes en todos los frentes.</div>
                 )}
 
                 {(taskFilter === 'pending' ? pendingItems : clearItems).map((item) => (
@@ -597,13 +597,13 @@ export default function HomePage() {
                         : <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />}
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-slate-800">{pendingLabels[item.key]?.label ?? item.key}</p>
-                        <p className="text-[11px] text-slate-400 truncate">{pendingDetail(item)}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{pendingDetail(item)}</p>
                       </div>
                     </div>
                     {item.count > 0 ? (
                       <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 shrink-0">{item.count}</span>
                     ) : (
-                      <span className="text-[10px] font-semibold text-slate-500 bg-slate-200/60 px-2 py-0.5 rounded-md shrink-0">Al día</span>
+                      <span className="text-[10px] font-semibold text-slate-600 bg-slate-200/60 px-2 py-0.5 rounded-md shrink-0">Al día</span>
                     )}
                   </Link>
                 ))}
@@ -616,7 +616,7 @@ export default function HomePage() {
                   <Plus className="w-3.5 h-3.5 text-brand-accent" /> Nueva cita
                 </button>
               ) : <span />}
-              <span className="text-[11px] text-slate-400">{pendingItems.length} {pendingItems.length === 1 ? 'pendiente' : 'pendientes'}</span>
+              <span className="text-[11px] text-slate-500">{pendingItems.length} {pendingItems.length === 1 ? 'pendiente' : 'pendientes'}</span>
             </div>
           </div>
 
@@ -638,7 +638,7 @@ export default function HomePage() {
               </p>
 
               <div className="space-y-3">
-                {data.activity.length === 0 && <p className="p-6 text-center text-xs text-slate-400">Aún no hay movimientos.</p>}
+                {data.activity.length === 0 && <p className="p-6 text-center text-xs text-slate-500">Aún no hay movimientos.</p>}
 
                 {data.activity.map((event, index) => (
                   <div key={index} className="p-3 bg-slate-50 rounded-xl border border-slate-200/60 flex items-start gap-3" data-activity={event.to}>
@@ -648,7 +648,7 @@ export default function HomePage() {
                         <CustomerLink id={event.customer_id} className="font-bold">{event.who ?? `Un ${client}`}</CustomerLink> {activityText(event)}
                         {event.code && <> · <span className="font-mono text-brand-ink">{event.code}</span></>}
                       </p>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[10px] text-slate-500">
                         {[formatDateTime(event.at), event.service, event.by_customer ? 'desde el portal' : event.by].filter(Boolean).join(' • ')}
                       </span>
                     </div>
@@ -657,7 +657,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400 text-right mt-4">
+            <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-500 text-right mt-4">
               Se actualiza sola cada minuto
             </div>
           </div>

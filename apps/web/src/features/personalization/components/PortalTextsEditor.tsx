@@ -98,7 +98,7 @@ export default function PortalTextsEditor({ onOpenPrivacy }: { onOpenPrivacy: ()
                 )}
                 <span className="flex justify-between gap-2 text-xs text-slate-500 mt-1">
                   <span>{field.hint}</span>
-                  <span className="shrink-0 text-slate-400">{value.length}/{field.max}</span>
+                  <span className="shrink-0 text-slate-500">{value.length}/{field.max}</span>
                 </span>
               </div>
             );
@@ -191,7 +191,7 @@ export default function PortalTextsEditor({ onOpenPrivacy }: { onOpenPrivacy: ()
                   <span className="flex items-center gap-1.5 text-[11px] text-slate-600"><MapPin size={11} className="text-brand-accent" /> Tus sucursales, con su dirección y teléfono</span>
                 </div>
               )}
-              <p className="text-center text-[10px] text-slate-400">{data.tenant.name} · <span className="underline">Política de privacidad</span></p>
+              <p className="text-center text-[10px] text-slate-500">{data.tenant.name} · <span className="underline">Política de privacidad</span></p>
             </div>
           </div>
           {draft.show_contact && !company['Teléfono'] && (

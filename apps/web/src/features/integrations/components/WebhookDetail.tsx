@@ -103,7 +103,7 @@ export default function WebhookDetail({ id }: { id: string }) {
                 <h1 className="text-lg font-bold text-brand-ink break-all">{webhook.description || 'Webhook'}</h1>
                 <p className="text-sm text-slate-600 break-all">{webhook.url}</p>
                 <div className="flex flex-wrap gap-1.5 mt-2">
-                  {!webhook.active && <Badge tone="bg-slate-100 text-slate-500">Pausado</Badge>}
+                  {!webhook.active && <Badge tone="bg-slate-100 text-slate-600">Pausado</Badge>}
                   {webhook.events.map((e) => <Badge key={e} tone="bg-slate-100 text-slate-600">{events.find((x) => x.key === e)?.label ?? e}</Badge>)}
                 </div>
               </div>

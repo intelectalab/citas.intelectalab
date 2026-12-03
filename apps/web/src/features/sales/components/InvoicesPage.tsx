@@ -11,42 +11,8 @@ import { apiError } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
 import { useVocabulary } from '@/hooks/useVocabulary';
 
-type Invoice = {
-  id: string;
-  doc_type: 'ticket' | 'boleta' | 'factura' | 'nota_credito';
-  doc_type_label: string;
-  number: string;
-  customer_doc_type: string | null;
-  customer_doc_number: string | null;
-  customer_name: string | null;
-  total: string;
-  currency: string;
-  status: 'issued' | 'voided';
-  simulated: boolean;
-  sunat_status: 'pending' | 'accepted' | 'observed' | 'rejected' | 'not_applicable';
-  sunat_message: string | null;
-  reason: string | null;
-  issued_at: string;
-  sale_id: string;
-  sale_code: string | null;
-  branch_name: string | null;
-  reference: string | null;
-  has_refund: boolean;
-  voided_at: string | null;
-  void_reason: string | null;
-  can_resend: boolean;
-  can_void: boolean;
-  state_label?: string;
-  received?: boolean;
-  next_attempt_at?: string | null;
-  gave_up?: boolean;
-  pdf_url?: string | null;
-  xml_url?: string | null;
-  cdr_url?: string | null;
-  void_method?: 'baja' | 'credit_note' | 'local' | null;
-  void_status?: 'pending' | 'accepted' | 'rejected' | null;
-  void_plan?: 'baja' | 'credit_note' | 'local';
-};
+import type { VentasSchemas } from '@/types/panel';
+type Invoice = VentasSchemas['Invoice'];
 
 const VOID_PLAN: Record<NonNullable<Invoice['void_plan']>, string> = {
   baja: 'Se comunica la baja a SUNAT. La venta y su pago no cambian; después puedes emitir un comprobante nuevo desde la venta.',
@@ -99,7 +65,7 @@ export default function InvoicesPage() {
   const [panelError, setPanelError] = useState('');
 
   const load = useCallback(() => {
-    api.get('/invoices')
+    api.get<VentasSchemas['InvoicesList']>('/invoices')
       .then((res) => {
         setRows(res.data.invoices);
         setCanManage(Boolean(res.data.can_manage));
@@ -180,7 +146,7 @@ export default function InvoicesPage() {
           ))}
         </div>
         <label className="relative flex-1 min-w-[14rem] sm:max-w-xs sm:ml-auto">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Número, cliente o venta" aria-label="Buscar comprobante" className="w-full text-sm border border-slate-200 rounded-xl pl-9 pr-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand" />
         </label>
       </div>
@@ -226,7 +192,7 @@ export default function InvoicesPage() {
                 <button type="button" data-invoice-row={row.number} onClick={() => setOpen(row)} className="w-full text-left flex flex-wrap sm:flex-nowrap items-center gap-3 px-5 py-3.5 hover:bg-slate-50">
                   <span className="p-2 rounded-xl bg-brand-soft/20 text-brand-ink shrink-0"><FileText size={16} /></span>
                   <span className="flex-1 min-w-0">
-                    <span className={`block text-sm font-bold truncate ${row.status === 'voided' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{row.doc_type_label} {row.number}</span>
+                    <span className={`block text-sm font-bold truncate ${row.status === 'voided' ? 'text-slate-500 line-through' : 'text-slate-800'}`}>{row.doc_type_label} {row.number}</span>
                     <span className="block text-xs text-slate-500 truncate">{row.customer_name ?? 'Sin nombre'}{row.customer_doc_number ? ` · ${row.customer_doc_type ?? 'Doc.'} ${row.customer_doc_number}` : ''} · {momentOf(row.issued_at)}{row.sale_code ? ` · venta ${row.sale_code}` : ''}{row.branch_name ? ` · ${row.branch_name}` : ''}</span>
                   </span>
                   <span className="text-sm font-black text-slate-800 tabular-nums">{row.doc_type === 'nota_credito' ? '−' : ''}{money(row.total, row.currency)}</span>

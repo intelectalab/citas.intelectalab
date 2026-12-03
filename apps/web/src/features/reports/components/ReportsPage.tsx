@@ -219,7 +219,7 @@ export default function ReportsPage() {
             { header: 'Atendidas', align: 'right', cell: (r) => r.completed },
             ...(data?.money ? [{ header: 'Producción', align: 'right' as const, cell: (r: ProRow) => money(r.income) }, { header: 'Cobrado', align: 'right' as const, cell: (r: ProRow) => money(r.collected ?? 0) }] : []),
             ...(withCommissions ? [{ header: 'Comisiones', align: 'right' as const, cell: (r: ProRow) => money(r.commissions ?? 0) }] : []),
-            { header: 'Ocupación', cell: (r) => r.occupancy === null ? <span className="text-slate-400">Sin horario</span> : (
+            { header: 'Ocupación', cell: (r) => r.occupancy === null ? <span className="text-slate-500">Sin horario</span> : (
               <div className="flex items-center gap-3">
                 <span className="w-12 shrink-0 font-semibold tabular-nums">{r.occupancy} %</span>
                 <span className="flex-1 h-1.5 min-w-16 rounded-full bg-slate-100 overflow-hidden"><span className="block h-full rounded-full bg-[var(--brand-link)]" style={{ width: `${Math.max(3, r.occupancy)}%` }} /></span>
@@ -335,7 +335,7 @@ export default function ReportsPage() {
                   rows={registers}
                   empty="Aún no se abrió ninguna caja en este periodo."
                   columns={[
-                    { header: 'Caja', cell: (r) => (<span><span className="font-semibold text-slate-800">{r.name}</span>{r.branch && <span className="block text-xs text-slate-400">{r.branch}</span>}</span>) },
+                    { header: 'Caja', cell: (r) => (<span><span className="font-semibold text-slate-800">{r.name}</span>{r.branch && <span className="block text-xs text-slate-500">{r.branch}</span>}</span>) },
                     { header: 'Turnos', align: 'right', cell: (r) => (r.online ? <span title="Los pagos en línea no tienen turno: entran solos, sin efectivo.">—</span> : r.sessions) },
                     { header: 'Cobrado', align: 'right', cell: (r) => money(r.sales) },
                     { header: 'Neto', align: 'right', cell: (r) => money(r.net) },
@@ -355,7 +355,7 @@ export default function ReportsPage() {
                   rows={differences}
                   empty="Todos los cierres cuadraron."
                   columns={[
-                    { header: 'Caja', cell: (r) => (<span><span className="font-semibold text-slate-800">{r.register}</span>{r.notes && <span className="block text-xs text-slate-400 line-clamp-1" title={r.notes}>{r.notes}</span>}</span>) },
+                    { header: 'Caja', cell: (r) => (<span><span className="font-semibold text-slate-800">{r.register}</span>{r.notes && <span className="block text-xs text-slate-500 line-clamp-1" title={r.notes}>{r.notes}</span>}</span>) },
                     { header: 'Cerrada', cell: (r) => (r.closed_at ? formatDate(r.closed_at.slice(0, 10), { day: 'numeric', month: 'short' }) : '—') },
                     { header: 'Cerró', cell: (r) => r.closed_by ?? '—' },
                     { header: 'Diferencia', align: 'right', cell: (r) => <span className={r.difference < 0 ? 'text-rose-700 font-semibold' : 'text-amber-700 font-semibold'}>{signed(r.difference)}</span> },
@@ -512,7 +512,7 @@ export default function ReportsPage() {
         <p className="text-sm text-slate-500">Cargando el reporte...</p>
       ) : data?.locked ? (
         <div className={`${cardClass} p-6 flex items-start gap-3`} data-locked>
-          <Lock size={18} className="text-slate-400 mt-0.5" />
+          <Lock size={18} className="text-slate-500 mt-0.5" />
           <div>
             <p className="text-sm font-bold text-brand-ink">Esta pestaña viene con el módulo Analítica avanzada.</p>
             <p className="text-sm text-slate-500 mt-1">Ventas y Citas están en todos los planes. {vocab.clients}, {vocab.pros}, Servicios y productos, Caja, Inventario, la comparación con el periodo anterior y el mapa de días y horas vienen con Analítica avanzada. Si tu plan la incluye, enciéndela en Configuración → Módulos.</p>

@@ -222,7 +222,7 @@ export default function PurchaseDrawer({
                         Pedido: {formatUnits(item.quantity)} · Ya recibido: {formatUnits(item.received_quantity)} ·{' '}
                         <strong>Pendiente: {formatUnits(item.pending_quantity)}</strong>
                       </span>
-                      <span className="block text-[11px] text-slate-400">
+                      <span className="block text-[11px] text-slate-500">
                         Costo pactado: {money(item.unit_cost, currency)} c/u
                       </span>
                     </div>
@@ -341,7 +341,7 @@ export default function PurchaseDrawer({
                         <button
                           type="button"
                           onClick={() => removeLine(idx)}
-                          className="p-2.5 text-slate-400 hover:text-red-600 rounded-lg"
+                          className="p-2.5 text-slate-500 hover:text-red-600 rounded-lg"
                           title="Quitar línea"
                         >
                           <Trash2 size={16} />

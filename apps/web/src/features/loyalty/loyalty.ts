@@ -1,17 +1,5 @@
-export interface LoyaltyRules {
-  points_enabled: boolean;
-  amount_per_point: number;
-  point_value: number;
-  min_redeem_points: number;
-  points_validity_days: number;
-  gift_cards_enabled: boolean;
-  gift_card_validity_days: number;
-  vip_multiplier?: number;
-  vip_spend?: number;
-  tier_gold_from?: number;
-  tier_silver_from?: number;
-  referral_bonus?: number;
-}
+import type { ClientesSchemas } from '@/types/panel';
+export type LoyaltyRules = ClientesSchemas['LoyaltyRules'];
 
 export interface LoyaltyCustomerRow {
   id: string;

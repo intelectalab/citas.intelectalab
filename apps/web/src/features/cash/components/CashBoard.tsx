@@ -8,6 +8,7 @@ import { AlertTriangle, ArrowLeftRight, CheckCircle2, ClipboardCheck, Edit2, Eye
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { api } from '@/lib/axios';
+import type { VentasSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
 import { money, momentOf, type CashBoardData, type CashRegister, type CashSession } from '@/features/sales/sales';
 import { CashMovementPanel, CashSessionPanel, CloseCashPanel, OpenCashPanel, RegisterPanel } from './CashPanels';
@@ -21,7 +22,7 @@ const staleShift = (openedAt: string | null | undefined) => {
 };
 
 const ghostButton = 'flex items-center gap-1.5 px-3 py-2 text-sm font-medium border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors';
-const iconButton = 'p-1.5 text-slate-400 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors';
 
 const squared = (session: CashSession) => (session.difference ?? 0) === 0;
 
@@ -41,7 +42,7 @@ export default function CashBoard() {
   const [onlineBranch, setOnlineBranch] = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(() => {
-    api.get('/cash')
+    api.get<VentasSchemas['CashBoardData']>('/cash')
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudo cargar la caja.')));
   }, []);
@@ -133,7 +134,7 @@ export default function CashBoard() {
           <button type="button" data-view={session.id} onClick={() => setViewing(session.id)} className={`${styles.customerName} hover:text-brand-accent transition-colors text-left`}>
             {session.register_name ?? 'Caja'}
           </button>
-          <Link href={`/branches/${session.branch_id}`} className="block text-xs text-slate-400 hover:text-brand-accent hover:underline underline-offset-2 transition-colors">
+          <Link href={`/branches/${session.branch_id}`} className="block text-xs text-slate-500 hover:text-brand-accent hover:underline underline-offset-2 transition-colors">
             {session.branch_name ?? '—'}
           </Link>
         </div>
@@ -144,7 +145,7 @@ export default function CashBoard() {
       cell: (session) => (
         <div key={`opened-${session.id}`}>
           <span className="block text-sm text-slate-700">{momentOf(session.opened_at)}</span>
-          <span className="block text-xs text-slate-400">{session.opened_by ?? '—'} · {money(session.opening_amount, session?.currency)}</span>
+          <span className="block text-xs text-slate-500">{session.opened_by ?? '—'} · {money(session.opening_amount, session?.currency)}</span>
         </div>
       ),
     },
@@ -153,7 +154,7 @@ export default function CashBoard() {
       cell: (session) => (
         <div key={`closed-${session.id}`}>
           <span className="block text-sm text-slate-700">{momentOf(session.closed_at)}</span>
-          <span className="block text-xs text-slate-400">{session.closed_by ?? '—'}</span>
+          <span className="block text-xs text-slate-500">{session.closed_by ?? '—'}</span>
         </div>
       ),
     },
@@ -189,7 +190,7 @@ export default function CashBoard() {
         >
           {session.review_label}
         </Badge>
-      ) : <span key={`review-${session.id}`} className="text-xs text-slate-400">—</span>),
+      ) : <span key={`review-${session.id}`} className="text-xs text-slate-500">—</span>),
     },
     {
       header: 'Acciones',
@@ -246,7 +247,7 @@ export default function CashBoard() {
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <Badge tone={session ? 'bg-emerald-400/20 text-emerald-200' : inactive ? 'bg-slate-100 text-slate-500' : 'bg-slate-100 text-slate-600'} bold>
+                  <Badge tone={session ? 'bg-emerald-400/20 text-emerald-200' : inactive ? 'bg-slate-100 text-slate-600' : 'bg-slate-100 text-slate-600'} bold>
                     {session ? 'Abierta' : inactive ? 'Fuera de uso' : 'Cerrada'}
                   </Badge>
                   {canManage && !session && (

@@ -18,7 +18,7 @@ import FormRole from './FormRole';
 import CredentialsNote from './CredentialsNote';
 import { initialsOf, scopeTitle, type BranchOption, type PlanUsage, type RoleOption, type RoleRow, type StaffUser } from '../access';
 
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
 export default function UsersRolesBoard() {
   const router = useRouter();
@@ -228,7 +228,7 @@ export default function UsersRolesBoard() {
               {[user.granted ? `${user.granted} agregado${user.granted === 1 ? '' : 's'}` : '', user.revoked ? `${user.revoked} quitado${user.revoked === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}
             </span>
           ) : user.professional_id ? (
-            <ProfessionalLink id={user.professional_id} className="block text-xs text-slate-400">Atiende citas</ProfessionalLink>
+            <ProfessionalLink id={user.professional_id} className="block text-xs text-slate-500">Atiende citas</ProfessionalLink>
           ) : null}
         </div>
       ),
@@ -237,7 +237,7 @@ export default function UsersRolesBoard() {
       header: 'Sede',
       cell: (user) => lacksBranch(user)
         ? <span key={`branch-${user.id}`} data-lacks-branch={user.email} title="Su rol trabaja solo con su sede: asígnasela con el lápiz para que vea su agenda, su caja y sus ventas." className="px-2.5 py-1 text-xs rounded-full font-semibold bg-amber-50 text-amber-700 whitespace-nowrap">Falta su sede</span>
-        : <span key={`branch-${user.id}`} className="text-sm text-slate-700">{user.branch?.name ?? <span className="text-slate-400">Sin sede fija</span>}</span>,
+        : <span key={`branch-${user.id}`} className="text-sm text-slate-700">{user.branch?.name ?? <span className="text-slate-500">Sin sede fija</span>}</span>,
     },
     {
       header: 'Estado',
@@ -246,7 +246,7 @@ export default function UsersRolesBoard() {
           <Badge data-status={user.status} tone={user.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}>
             {user.status === 'active' ? 'Activo' : 'Desactivado'}
           </Badge>
-          <span className="block mt-1 text-[11px] text-slate-400" data-last-login>{user.last_login_at ? `Entró ${momentOf(user.last_login_at)}` : 'Todavía no entra'}</span>
+          <span className="block mt-1 text-[11px] text-slate-500" data-last-login>{user.last_login_at ? `Entró ${momentOf(user.last_login_at)}` : 'Todavía no entra'}</span>
           {(user.security?.mfa_active || user.security?.locked_minutes) && (
             <span className="flex flex-wrap gap-1 mt-1">
               {user.security?.mfa_active && <span data-user-2fa className="px-1.5 py-0.5 text-[10px] rounded font-bold bg-emerald-50 text-emerald-700">Código al entrar</span>}
@@ -296,7 +296,7 @@ export default function UsersRolesBoard() {
           <span className="p-2 rounded-lg shrink-0 bg-brand-soft/20 text-brand-ink"><ShieldCheck size={16} /></span>
           <div>
             <Link href={`/users/roles/${role.id}`} data-role-link={role.slug} className={`${styles.customerName} hover:text-brand-accent hover:underline underline-offset-2`}>{role.name}</Link>
-            <span className="block text-xs text-slate-400">{role.description || 'Sin descripción'}</span>
+            <span className="block text-xs text-slate-500">{role.description || 'Sin descripción'}</span>
           </div>
         </div>
       ),

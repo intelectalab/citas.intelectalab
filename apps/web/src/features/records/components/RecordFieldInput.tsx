@@ -157,7 +157,7 @@ export default function RecordFieldInput({ field, value, onChange, disabled = fa
       if (disabled) {
         return (
           <p className="flex items-center gap-1.5 text-sm text-slate-800" data-readonly-next-control>
-            <CalendarClock size={14} className="text-slate-400 shrink-0" />
+            <CalendarClock size={14} className="text-slate-500 shrink-0" />
             {date ? formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Sin próximo control'}
           </p>
         );
@@ -228,7 +228,7 @@ export default function RecordFieldInput({ field, value, onChange, disabled = fa
               </span>
             ))}
           </div>
-          {!disabled && <p className="text-center text-[11px] text-slate-400">Haz clic en una pieza para cambiar su estado.</p>}
+          {!disabled && <p className="text-center text-[11px] text-slate-500">Haz clic en una pieza para cambiar su estado.</p>}
         </div>
       );
     }

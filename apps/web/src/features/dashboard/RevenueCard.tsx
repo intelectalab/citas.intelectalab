@@ -48,11 +48,11 @@ export default function RevenueCard({ days, ticket, sales, canReports }: { days:
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <div className="lg:col-span-9 min-w-0">
           {top <= 0 ? (
-            <p className="p-6 text-center text-xs text-slate-400 bg-slate-50/80 rounded-xl border border-slate-100">Aún no hay ventas cobradas en estos 14 días.</p>
+            <p className="p-6 text-center text-xs text-slate-500 bg-slate-50/80 rounded-xl border border-slate-100">Aún no hay ventas cobradas en estos 14 días.</p>
           ) : (
             <div data-chart="revenue">
               <div className="flex">
-                <div className="relative w-14 shrink-0 h-40 text-[10px] text-slate-400 tabular-nums">
+                <div className="relative w-14 shrink-0 h-40 text-[10px] text-slate-500 tabular-nums">
                   {[1, 0.5, 0].map((f) => (
                     <span key={f} className="absolute right-2 -translate-y-1/2 whitespace-nowrap" style={{ top: `${(1 - f) * 100}%` }}>{short(max * f)}</span>
                   ))}
@@ -84,7 +84,7 @@ export default function RevenueCard({ days, ticket, sales, canReports }: { days:
               </div>
               <div className="flex gap-1 mt-1.5 ml-14">
                 {days.map((d, i) => (
-                  <span key={d.day} className="flex-1 min-w-0 text-[10px] text-slate-400 text-center whitespace-nowrap">{i % 2 === 1 ? formatDate(d.day, { day: 'numeric' }) : ''}</span>
+                  <span key={d.day} className="flex-1 min-w-0 text-[10px] text-slate-500 text-center whitespace-nowrap">{i % 2 === 1 ? formatDate(d.day, { day: 'numeric' }) : ''}</span>
                 ))}
               </div>
             </div>
@@ -95,12 +95,12 @@ export default function RevenueCard({ days, ticket, sales, canReports }: { days:
           <div className="bg-slate-50 rounded-xl border border-slate-200/60 px-4 py-3" data-metric="ticket">
             <span className="block text-[11px] text-slate-500 font-semibold">Ticket promedio (30 días)</span>
             <span className="block text-2xl font-extrabold text-brand-ink tracking-tight mt-1">{ticket === null ? '—' : money(ticket)}</span>
-            <span className="block text-[11px] text-slate-400">{sales ?? 0} {sales === 1 ? 'venta' : 'ventas'}</span>
+            <span className="block text-[11px] text-slate-500">{sales ?? 0} {sales === 1 ? 'venta' : 'ventas'}</span>
           </div>
           <div className="bg-slate-50 rounded-xl border border-slate-200/60 px-4 py-3" data-metric="revenue-14">
             <span className="block text-[11px] text-slate-500 font-semibold">Total de los 14 días</span>
             <span className="block text-2xl font-extrabold text-brand-ink tracking-tight mt-1">{money(sum)}</span>
-            <span className="block text-[11px] text-slate-400">Ventas cobradas, sin propinas</span>
+            <span className="block text-[11px] text-slate-500">Ventas cobradas, sin propinas</span>
           </div>
         </div>
       </div>

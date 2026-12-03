@@ -111,7 +111,7 @@ export default function ReferralDrawer({ isOpen, onClose, customers, rules, curr
             />
           </div>
           <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 flex flex-col justify-center">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Equivale a</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Equivale a</span>
             <span className="text-sm font-black text-brand-ink mt-0.5">{money(bonusPoints * rules.point_value, currency)}</span>
           </div>
         </div>

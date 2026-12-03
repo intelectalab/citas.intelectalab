@@ -125,17 +125,17 @@ export default function PlanDetail() {
     const list = screens[key] ?? [];
     return (
       <li key={key} className="py-2.5 flex items-start gap-3" data-plan-module={key} data-included={on ? 'true' : 'false'}>
-        <span className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${on ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400'}`}>
+        <span className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${on ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-600'}`}>
           {on ? <Check size={12} strokeWidth={3} /> : <Minus size={12} strokeWidth={3} />}
         </span>
         <span className="min-w-0 space-y-1">
-          <span className={`block text-sm ${on ? 'font-semibold text-slate-800' : 'text-slate-400'}`} title={hint}>
+          <span className={`block text-sm ${on ? 'font-semibold text-slate-800' : 'text-slate-500'}`} title={hint}>
             {label}{!on && <span className="ml-1.5 text-[11px] font-medium">· no incluido</span>}
           </span>
           {list.length > 0 && (
             <span className="flex flex-wrap gap-1" data-module-screens>
               {list.map((screen) => (
-                <span key={screen.name} className={`px-2 py-0.5 text-[11px] rounded-md border ${on ? 'bg-white border-slate-200 text-slate-600' : 'bg-slate-50 border-slate-100 text-slate-400'}`}>
+                <span key={screen.name} className={`px-2 py-0.5 text-[11px] rounded-md border ${on ? 'bg-white border-slate-200 text-slate-600' : 'bg-slate-50 border-slate-100 text-slate-500'}`}>
                   {screen.name}{screen.needs ? ` (con ${MODULE_LABELS[screen.needs] ?? screen.needs})` : ''}
                 </span>
               ))}
@@ -176,7 +176,7 @@ export default function PlanDetail() {
               <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-2xl font-black text-brand-ink tracking-tight">{plan.name}</h1>
-                  <span className={`px-2.5 py-0.5 text-xs rounded-full font-semibold ${active ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}`}>
+                  <span className={`px-2.5 py-0.5 text-xs rounded-full font-semibold ${active ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-600'}`}>
                     {active ? 'Activo' : 'Inactivo'}
                   </span>
                   {plan.code_internal && <span className="px-2 py-0.5 text-[11px] font-mono font-semibold bg-slate-100 text-slate-600 rounded">{plan.code_internal}</span>}
@@ -198,7 +198,7 @@ export default function PlanDetail() {
               ['Orden en la portada', plan.presentation_order ? `#${plan.presentation_order}` : '—'],
             ].map(([label, value]) => (
               <div key={label} className="px-5 py-3.5">
-                <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</span>
                 <span className="block text-base font-black text-brand-ink">{value}</span>
               </div>
             ))}
@@ -269,11 +269,11 @@ export default function PlanDetail() {
             <CardTitle icon={<HardDrive size={16} />} title="Consumo" />
             <dl className="space-y-3 text-sm">
               <div className="flex items-center justify-between gap-3">
-                <dt className="flex items-center gap-2 text-slate-500"><HardDrive size={15} className="text-slate-400" /> Almacenamiento</dt>
+                <dt className="flex items-center gap-2 text-slate-500"><HardDrive size={15} className="text-slate-500" /> Almacenamiento</dt>
                 <dd className="font-bold text-slate-800">{plan.consumption?.storage_gb ?? 0} GB</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="flex items-center gap-2 text-slate-500"><Cpu size={15} className="text-slate-400" /> Peticiones a la API al mes</dt>
+                <dt className="flex items-center gap-2 text-slate-500"><Cpu size={15} className="text-slate-500" /> Peticiones a la API al mes</dt>
                 <dd className="font-bold text-slate-800">{(plan.consumption?.api_requests_monthly ?? 0).toLocaleString('es-PE')}</dd>
               </div>
             </dl>
@@ -294,7 +294,7 @@ export default function PlanDetail() {
           </section>
 
           {plan.trial_config?.has_trial && (
-            <p className="flex items-center gap-2 text-xs text-slate-500 px-1"><Clock size={14} className="text-slate-400" /> Las empresas nuevas lo prueban gratis {plan.trial_config.trial_days ?? 0} días.</p>
+            <p className="flex items-center gap-2 text-xs text-slate-500 px-1"><Clock size={14} className="text-slate-500" /> Las empresas nuevas lo prueban gratis {plan.trial_config.trial_days ?? 0} días.</p>
           )}
         </div>
       </div>

@@ -47,7 +47,7 @@ export default function PortalMemberships({ memberships }: { memberships: Portal
                   {m.included.map((i) => (
                     <li key={i.service_id}>{i.name}: {i.left === 0 ? `ya usaste los ${i.sessions}` : `te ${i.left === 1 ? 'queda 1' : `quedan ${i.left}`} de ${i.sessions}`}</li>
                   ))}
-                  {m.period_end && <li className="text-slate-400">Hasta el {shortDate(m.period_end)}. Lo que no uses no pasa al periodo siguiente.</li>}
+                  {m.period_end && <li className="text-slate-500">Hasta el {shortDate(m.period_end)}. Lo que no uses no pasa al periodo siguiente.</li>}
                 </ul>
               )}
             </li>

@@ -81,7 +81,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
           {post.business_type_name && post.business_type && <Link href={`/rubros/${post.business_type}`} className="text-xs font-bold text-brand-accent">{post.business_type_name}</Link>}
           <h1 className="text-3xl sm:text-4xl font-black text-brand-ink tracking-tight leading-tight break-words">{post.title}</h1>
           {post.excerpt && <p className="text-slate-500 text-base">{post.excerpt}</p>}
-          <p className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2"><span>{post.author || site.product_name}</span> · <span>{shortDate(post.published_at)}</span> · <span className="inline-flex items-center gap-1"><Clock size={12} /> {post.reading_minutes} min de lectura</span></p>
+          <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2"><span>{post.author || site.product_name}</span> · <span>{shortDate(post.published_at)}</span> · <span className="inline-flex items-center gap-1"><Clock size={12} /> {post.reading_minutes} min de lectura</span></p>
         </header>
         {post.cover_url && <img src={post.cover_url} alt="" className="w-full rounded-2xl border border-slate-200 aspect-[1200/630] object-cover" />}
         <div className="rich-text text-slate-700 text-base" dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.body ?? '') }} />

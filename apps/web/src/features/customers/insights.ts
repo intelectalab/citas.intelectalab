@@ -1,19 +1,9 @@
-export type SegmentKey = 'new' | 'frequent' | 'vip' | 'at_risk' | 'inactive' | 'no_visits' | 'birthday_month' | 'debt';
+import type { ClientesSchemas } from '@/types/panel';
+export type SegmentKey = ClientesSchemas['SegmentKey'];
 
-export interface CustomerInsights {
-  visits: number;
-  spend_12m: number | null;
-  points: number | null;
-  segments: SegmentKey[];
-  origin: string | null;
-  origin_label: string | null;
-}
+export type CustomerInsights = ClientesSchemas['CustomerInsights'];
 
-export interface SegmentCount {
-  key: SegmentKey;
-  count: number;
-  hint: string | null;
-}
+export type SegmentCount = ClientesSchemas['SegmentCount'];
 
 type Pick = (word: 'client', masculine: string, feminine: string) => string;
 

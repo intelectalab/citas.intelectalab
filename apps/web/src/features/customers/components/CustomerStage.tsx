@@ -11,11 +11,8 @@ import { darkenUntil } from '@/lib/brand';
 import { apiError, dateOf, formatDate, timeOf } from '@/features/appointments/appointments';
 import { AUTO_STAGE, STAGE_SOURCE, stageOf, type BoardInfo, type StageChange } from '../board';
 
-interface StageData extends BoardInfo {
-  stage_id: string | null;
-  manual: boolean | null;
-  changes: StageChange[];
-}
+import type { ClientesSchemas } from '@/types/panel';
+type StageData = ClientesSchemas['StageData'];
 
 const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 
@@ -29,7 +26,7 @@ export default function CustomerStage({ customerId, refreshKey, onChanged }: { c
   const [error, setError] = useState('');
 
   const load = useCallback(() => {
-    api.get(`/customers/${customerId}/stage-changes`)
+    api.get<ClientesSchemas['StageData']>(`/customers/${customerId}/stage-changes`)
       .then((res) => { setData(res.data); setError(''); })
       .catch(() => setError('No se pudo cargar su etapa.'));
   }, [customerId]);

@@ -36,7 +36,7 @@ interface Detail {
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const cardTitle = 'flex items-center gap-2 text-sm font-extrabold text-brand-ink';
-const smallLabel = 'text-[11px] font-bold text-slate-400';
+const smallLabel = 'text-[11px] font-bold text-slate-500';
 
 const FOCUS_TITLES: Record<string, string> = {
   enters: 'Las pantallas a las que entra',
@@ -203,7 +203,7 @@ export default function UserAccessDetail() {
               </div>
             </div>
             {detail.can_edit && (
-              <button type="button" data-action="edit-user" title={`Editar a ${user.name}`} onClick={() => setEditing(true)} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors shrink-0">
+              <button type="button" data-action="edit-user" title={`Editar a ${user.name}`} onClick={() => setEditing(true)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors shrink-0">
                 <Pencil size={16} />
               </button>
             )}
@@ -220,7 +220,7 @@ export default function UserAccessDetail() {
           <dl className="space-y-3">
             {facts.filter(([, , value]) => value).map(([icon, label, value]) => (
               <div key={label} className="flex items-start gap-3">
-                <span className="mt-0.5 text-slate-400 shrink-0">{icon}</span>
+                <span className="mt-0.5 text-slate-500 shrink-0">{icon}</span>
                 <div className="min-w-0">
                   <dt className={smallLabel}>{label}</dt>
                   <dd className="text-sm font-semibold text-slate-800 break-words">{value}</dd>

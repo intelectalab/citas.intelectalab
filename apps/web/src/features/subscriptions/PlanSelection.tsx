@@ -135,7 +135,7 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
     return (
       <div className="flex flex-col items-center justify-center min-h-[300px] gap-3">
         <Loader2 className="w-8 h-8 text-brand-accent animate-spin" />
-        <p className="text-xs font-semibold text-slate-400">Verificando estado de la cuenta...</p>
+        <p className="text-xs font-semibold text-slate-500">Verificando estado de la cuenta...</p>
       </div>
     );
   }
@@ -155,7 +155,7 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
         </p>
 
         <div className="pt-2 flex items-center justify-center gap-3 text-xs font-semibold">
-          <span className={billingCycle === 'monthly' ? 'text-brand-ink' : 'text-slate-400'}>Facturación Mensual</span>
+          <span className={billingCycle === 'monthly' ? 'text-brand-ink' : 'text-slate-500'}>Facturación Mensual</span>
           <button
             type="button"
             onClick={() => setBillingCycle(prev => prev === 'monthly' ? 'yearly' : 'monthly')}
@@ -163,14 +163,14 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
           >
             <div className={`w-4 h-4 bg-brand rounded-full transition-transform ${billingCycle === 'yearly' ? 'translate-x-6' : 'translate-x-0'}`} />
           </button>
-          <span className={billingCycle === 'yearly' ? 'text-brand-ink' : 'text-slate-400'}>Facturación Anual</span>
+          <span className={billingCycle === 'yearly' ? 'text-brand-ink' : 'text-slate-500'}>Facturación Anual</span>
         </div>
       </div>
 
       {loadingPlans ? (
         <div className="flex flex-col items-center justify-center py-12 gap-3">
           <Loader2 className="w-8 h-8 text-brand-accent animate-spin" />
-          <p className="text-xs font-semibold text-slate-400">Cargando opciones de planes...</p>
+          <p className="text-xs font-semibold text-slate-500">Cargando opciones de planes...</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -194,7 +194,7 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
                   <div className="mb-6">
                     <div className="flex items-baseline gap-1">
                       <span className="text-3xl font-black text-brand-ink">{plan.currency_symbol ?? 'S/'} {Math.floor(Number(price))}</span>
-                      <span className="text-xs text-slate-400 font-medium">
+                      <span className="text-xs text-slate-500 font-medium">
                         /{billingCycle === 'monthly' ? 'mes' : 'año'}
                       </span>
                     </div>

@@ -7,7 +7,7 @@ import type { BusinessTemplate, TemplateBundle, TemplateRoom } from './TemplateE
 const inputClass = 'w-full text-sm border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none bg-white';
 const labelClass = 'block text-[11px] font-semibold uppercase tracking-wider text-slate-600 mb-1';
 const addLink = 'inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700 transition-colors';
-const removeButton = 'p-1.5 text-slate-400 rounded-lg hover:text-rose-600 hover:bg-rose-50 transition-colors';
+const removeButton = 'p-1.5 text-slate-500 rounded-lg hover:text-rose-600 hover:bg-rose-50 transition-colors';
 
 export const roomTypeOf = (room: TemplateRoom) => room.type?.trim() || room.name.trim();
 
@@ -18,7 +18,7 @@ function Bundles({ title, hint, icon, rows, codes, membership, onChange }: { tit
     <div className="space-y-2" data-template-bundles={membership ? 'memberships' : 'packages'}>
       <div>
         <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800">{icon} {title}</span>
-        <span className="block text-xs text-slate-400">{hint}</span>
+        <span className="block text-xs text-slate-500">{hint}</span>
       </div>
       {rows.map((row, index) => (
         <div key={index} className="rounded-xl border border-slate-200 p-3 space-y-2">
@@ -69,7 +69,7 @@ export default function TemplateExtras({ value, onChange }: { value: BusinessTem
       <div className="space-y-2" data-template-rooms>
         <div>
           <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800"><DoorOpen size={14} className="text-brand-accent" /> Salas y equipos</span>
-          <span className="block text-xs text-slate-400">Se crean en la primera sede de cada empresa nueva. Las salas del mismo tipo sirven para los mismos servicios (márcalo en cada servicio).</span>
+          <span className="block text-xs text-slate-500">Se crean en la primera sede de cada empresa nueva. Las salas del mismo tipo sirven para los mismos servicios (márcalo en cada servicio).</span>
         </div>
         {rooms.map((room, index) => (
           <div key={index} className="grid grid-cols-1 sm:grid-cols-[1fr_10rem_9rem_auto] gap-2 items-end">

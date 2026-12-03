@@ -7,6 +7,7 @@ import Button from '@/app/components/common/Button';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { PagedList } from '@/app/components/common/Pager';
 import { api } from '@/lib/axios';
+import type { ClientesSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
 import TagChip, { ColorPicker, type CustomerTag } from './TagChip';
 
@@ -33,7 +34,7 @@ export default function TagsManager({ isOpen, onClose, onChanged, clientsWord }:
     setError('');
     setEditing(null);
     setConfirmDelete(null);
-    api.get('/customer-tags')
+    api.get<ClientesSchemas['CustomerTags']>('/customer-tags')
       .then((res) => { setTags(res.data.tags ?? []); setColors(res.data.colors ?? []); setReady(Boolean(res.data.ready)); setColor(res.data.colors?.[0] ?? ''); setName(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar las etiquetas.')));
   }, [isOpen]);
@@ -103,8 +104,8 @@ export default function TagsManager({ isOpen, onClose, onChanged, clientsWord }:
                       </span>
                     ) : (
                       <span className="flex items-center gap-1">
-                        <button type="button" data-action="edit-tag" title="Cambiar" onClick={() => { setEditing(tag); setName(tag.name); setColor(tag.color ?? colors[0] ?? ''); }} className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"><Pencil size={14} /></button>
-                        <button type="button" data-action="delete-tag" title="Eliminar" onClick={() => setConfirmDelete(tag.id)} className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"><Trash2 size={14} /></button>
+                        <button type="button" data-action="edit-tag" title="Cambiar" onClick={() => { setEditing(tag); setName(tag.name); setColor(tag.color ?? colors[0] ?? ''); }} className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"><Pencil size={14} /></button>
+                        <button type="button" data-action="delete-tag" title="Eliminar" onClick={() => setConfirmDelete(tag.id)} className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"><Trash2 size={14} /></button>
                       </span>
                     )}
                   </li>

@@ -13,7 +13,7 @@ interface RecordFieldsEditorProps {
 const inputClass =
   'w-full text-sm border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none bg-white';
 const labelClass = 'block text-[11px] font-semibold uppercase tracking-wider text-slate-600 mb-1';
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent';
 
 export default function RecordFieldsEditor({ value, onChange }: RecordFieldsEditorProps) {
   const [openField, setOpenField] = useState<number | null>(null);
@@ -32,7 +32,7 @@ export default function RecordFieldsEditor({ value, onChange }: RecordFieldsEdit
 
   return (
     <div className="space-y-2" data-fields-editor>
-      {value.length === 0 && <p className="text-xs text-slate-400 italic">La ficha aún no tiene campos.</p>}
+      {value.length === 0 && <p className="text-xs text-slate-500 italic">La ficha aún no tiene campos.</p>}
 
       {value.map((field, index) => {
         const isOpen = openField === index;
@@ -43,7 +43,7 @@ export default function RecordFieldsEditor({ value, onChange }: RecordFieldsEdit
             <div className="flex items-center gap-1 pl-3 pr-1.5 py-1.5">
               <button type="button" onClick={() => setOpenField(isOpen ? null : index)} className="flex-1 min-w-0 flex items-center gap-2 text-left">
                 <span className="text-[11px] font-mono text-slate-300 shrink-0">{index + 1}</span>
-                <span className={`text-sm font-medium truncate ${field.label ? 'text-slate-800' : 'text-slate-400 italic'}`}>
+                <span className={`text-sm font-medium truncate ${field.label ? 'text-slate-800' : 'text-slate-500 italic'}`}>
                   {field.label || 'Campo sin nombre'}
                   {field.required && <span className="text-red-500"> *</span>}
                 </span>

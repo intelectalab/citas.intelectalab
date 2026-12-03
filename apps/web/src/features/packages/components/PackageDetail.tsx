@@ -182,7 +182,7 @@ export default function PackageDetail() {
           <dl className="space-y-3">
             {facts.map(([icon, label, value]) => (
               <div key={label} className="flex items-start gap-3">
-                <span className="mt-0.5 text-slate-400 shrink-0">{icon}</span>
+                <span className="mt-0.5 text-slate-500 shrink-0">{icon}</span>
                 <div className="min-w-0">
                   <dt className={smallLabel}>{label}</dt>
                   <dd className="text-sm font-semibold text-slate-800 break-words">{value}</dd>
@@ -311,7 +311,7 @@ export default function PackageDetail() {
                 <div><dt className={smallLabel}>Si cancela o no llega</dt><dd className="font-semibold text-slate-800">{LATE_TEXT[c.late_policy]}</dd></div>
                 <div><dt className={smallLabel}>Devolución</dt><dd className="font-semibold text-slate-800">{refundInfo?.policy_label ?? '—'}</dd></div>
               </dl>
-              <p className="text-xs text-slate-400">Son las condiciones con las que se vendió: cambiar el catálogo no las toca.</p>
+              <p className="text-xs text-slate-500">Son las condiciones con las que se vendió: cambiar el catálogo no las toca.</p>
             </section>
 
             <section className={`${card} overflow-hidden flex flex-col`} data-card="events">
@@ -325,10 +325,10 @@ export default function PackageDetail() {
                   <li key={e.id} className="px-5 py-2.5">
                     <span className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-brand-ink">{EVENT_LABELS[e.kind] ?? e.kind}</span>
-                      <span className="text-xs text-slate-400">{momentOf(e.at)}</span>
+                      <span className="text-xs text-slate-500">{momentOf(e.at)}</span>
                     </span>
                     <span className="block text-sm text-slate-700">{e.detail}</span>
-                    {e.by && <span className="block text-xs text-slate-400">{e.by}</span>}
+                    {e.by && <span className="block text-xs text-slate-500">{e.by}</span>}
                   </li>
                 )}
               />

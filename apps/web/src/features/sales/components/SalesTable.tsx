@@ -10,6 +10,7 @@ import { DataTable, type Column, type ExportColumn, type FilterConfig, type Metr
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { CustomerLink } from '@/app/components/common/PersonLink';
 import { api } from '@/lib/axios';
+import type { VentasSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
 import { dayOf, toISO } from '@/app/components/ui/table/dateFilters';
 import { currentCurrency } from '@/lib/currency';
@@ -55,7 +56,7 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
   const [error, setError] = useState('');
 
   const load = useCallback(() => {
-    api.get('/sales')
+    api.get<VentasSchemas['SalesList']>('/sales')
       .then((res) => {
         setSales(res.data.sales);
         setRefunded30(res.data.refunded_30d ?? null);
@@ -169,7 +170,7 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
           <button type="button" data-view={sale.unbilled ? sale.appointment_code ?? '' : sale.code} onClick={() => (sale.unbilled ? setCharging(sale) : setViewing(sale.id))} className={`${styles.customerName} hover:text-brand-accent transition-colors text-left tabular-nums`}>
             {sale.unbilled ? `Cobrar ${sale.appointment_code ?? 'cita'}` : sale.code}
           </button>
-          <span className="block text-xs text-slate-400">{momentOf(sale.created_at)}</span>
+          <span className="block text-xs text-slate-500">{momentOf(sale.created_at)}</span>
         </div>
       ),
     },
@@ -179,8 +180,8 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
         <div key={`customer-${sale.id}`}>
           {sale.customer
             ? <CustomerLink id={sale.customer.id} className="text-sm font-semibold text-slate-800">{sale.customer.name}</CustomerLink>
-            : <span className="text-sm text-slate-400">Sin cliente</span>}
-          <span className="block text-xs text-slate-400">{sale.branch_name ?? '—'}</span>
+            : <span className="text-sm text-slate-500">Sin cliente</span>}
+          <span className="block text-xs text-slate-500">{sale.branch_name ?? '—'}</span>
         </div>
       ),
     },
@@ -189,7 +190,7 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
       cell: (sale) => (
         <div key={`detail-${sale.id}`} className="max-w-[14rem]">
           <span className="block text-sm text-slate-700 truncate" title={sale.detail}>{sale.detail || '—'}</span>
-          {sale.appointment_code && <span className="block text-xs text-slate-400">Cita {sale.appointment_code}</span>}
+          {sale.appointment_code && <span className="block text-xs text-slate-500">Cita {sale.appointment_code}</span>}
         </div>
       ),
     },
@@ -197,7 +198,7 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
       header: 'Total',
       cell: (sale) => (
         <div key={`total-${sale.id}`}>
-          <span className={`block text-sm font-semibold tabular-nums ${sale.status === 'void' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{money(sale.total, sale.currency)}</span>
+          <span className={`block text-sm font-semibold tabular-nums ${sale.status === 'void' ? 'text-slate-500 line-through' : 'text-slate-800'}`}>{money(sale.total, sale.currency)}</span>
           {sale.balance > 0 && sale.status !== 'void' && <span className="block text-xs font-semibold text-amber-700 tabular-nums">Falta {money(sale.balance, sale.currency)}</span>}
           {sale.refunded > 0 && sale.status !== 'void' && <span className="block text-xs font-semibold text-rose-700 tabular-nums">Devuelto {money(sale.refunded, sale.currency)}</span>}
         </div>
@@ -208,7 +209,7 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
       cell: (sale) => (
         <div key={`invoice-${sale.id}`}>
           <span className="block text-sm text-slate-700 tabular-nums">{sale.invoice_number ?? '—'}</span>
-          {sale.invoice_label && <span className="block text-xs text-slate-400">{sale.invoice_label}</span>}
+          {sale.invoice_label && <span className="block text-xs text-slate-500">{sale.invoice_label}</span>}
         </div>
       ),
     },
@@ -223,7 +224,7 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
     {
       header: 'Acciones',
       cell: (sale) => (
-        <button key={`actions-${sale.id}`} title={sale.unbilled ? 'Cobrar la cita' : `Ver la venta ${sale.code}`} onClick={() => (sale.unbilled ? setCharging(sale) : setViewing(sale.id))} className="p-1.5 text-slate-400 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors">
+        <button key={`actions-${sale.id}`} title={sale.unbilled ? 'Cobrar la cita' : `Ver la venta ${sale.code}`} onClick={() => (sale.unbilled ? setCharging(sale) : setViewing(sale.id))} className="p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors">
           <Eye size={16} />
         </button>
       ),

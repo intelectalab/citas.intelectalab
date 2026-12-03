@@ -147,7 +147,7 @@ export default function TenantsTable() {
       title: 'Empresas suspendidas o inactivas',
       value: totalInactiveTenants,
       icon: <XCircle size={18} />,
-      iconColorClass: 'text-slate-400',
+      iconColorClass: 'text-slate-500',
       onClick: () => handleFilterChange('status', filters.status === 'not_active' ? '' : 'not_active'),
       borderColorClass: filters.status === 'not_active' ? 'border-slate-500 ring-2 ring-slate-100 shadow-sm' : 'hover:border-slate-300',
     }
@@ -181,7 +181,7 @@ export default function TenantsTable() {
               <span className="block text-sm text-slate-600">
                 {res.data?.data?.name} quedó lista. Le enviamos a <span className="font-semibold text-slate-800">{owner.email}</span> un correo de bienvenida para que cree su contraseña.
               </span>
-              <span className="block text-xs text-slate-500 bg-slate-100/80 border border-slate-200/60 p-3 rounded-xl font-medium">
+              <span className="block text-xs text-slate-600 bg-slate-100/80 border border-slate-200/60 p-3 rounded-xl font-medium">
                 El enlace vale 3 días. Si no le llega, en la página de la empresa (Personal → Acceso) puedes reenviarlo o darle una contraseña temporal.
               </span>
             </span>
@@ -208,7 +208,7 @@ export default function TenantsTable() {
                   <span className="text-xs font-mono font-bold text-slate-900 bg-white px-3 py-1.5 rounded-lg border border-slate-200 select-all">{owner.temporary_password}</span>
                 </span>
               </span>
-              <span className="block text-xs text-slate-500 bg-slate-100/80 border border-slate-200/60 p-3 rounded-xl font-medium">
+              <span className="block text-xs text-slate-600 bg-slate-100/80 border border-slate-200/60 p-3 rounded-xl font-medium">
                 Cópiala ahora: no se vuelve a mostrar. Al entrar con ella, el sistema le pedirá crear su propia contraseña. (No se envió invitación porque el correo de la plataforma no está funcionando.)
               </span>
             </span>
@@ -247,7 +247,7 @@ export default function TenantsTable() {
       header: 'Rubro',
       cell: (tenant) => (
         <span key={`type-${tenant.id}`} className="text-xs text-slate-600">
-          {tenant.business_type?.short_name ?? <span className="text-slate-400 italic">Sin rubro</span>}
+          {tenant.business_type?.short_name ?? <span className="text-slate-500 italic">Sin rubro</span>}
         </span>
       ),
     },
@@ -258,13 +258,13 @@ export default function TenantsTable() {
           {tenant.subscription?.plan?.name ? (
             <>
               <span className="font-semibold text-slate-700">{tenant.subscription.plan.name}</span>
-              {tenant.subscription.plan.is_public_catalog === false && <span className="text-slate-400"> · a medida</span>}
-              <span className={`block text-[11px] ${tenant.billing_state === 'locked' ? 'text-rose-600 font-semibold' : tenant.billing_state === 'grace' ? 'text-amber-700 font-semibold' : 'text-slate-400'}`} data-tenant-billing={tenant.billing_state}>
+              {tenant.subscription.plan.is_public_catalog === false && <span className="text-slate-500"> · a medida</span>}
+              <span className={`block text-[11px] ${tenant.billing_state === 'locked' ? 'text-rose-600 font-semibold' : tenant.billing_state === 'grace' ? 'text-amber-700 font-semibold' : 'text-slate-500'}`} data-tenant-billing={tenant.billing_state}>
                 {tenant.billing_state && BILLING_STATES[tenant.billing_state] ? BILLING_STATES[tenant.billing_state].label : SUBSCRIPTION_STATUS[tenant.subscription.status ?? ''] ?? tenant.subscription.status}
               </span>
             </>
           ) : (
-            <span className="text-slate-400 italic">Sin plan</span>
+            <span className="text-slate-500 italic">Sin plan</span>
           )}
         </div>
       ),
@@ -283,7 +283,7 @@ export default function TenantsTable() {
       cell: (tenant) => (
         <div key={`use-${tenant.id}`} className="text-xs text-slate-600" data-tenant-use>
           <span className="block">{tenant.active_users ?? 0} {(tenant.active_users ?? 0) === 1 ? 'usuario' : 'usuarios'}</span>
-          <span className="block text-[11px] text-slate-400">{tenant.appointments_30d ?? 0} citas en 30 días</span>
+          <span className="block text-[11px] text-slate-500">{tenant.appointments_30d ?? 0} citas en 30 días</span>
         </div>
       ),
     },
@@ -304,14 +304,14 @@ export default function TenantsTable() {
         <div key={`actions-${tenant.id}`} className="flex items-center gap-2">
           <Link
             href={`/admin/tenants/${tenant.id}`}
-            className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
             title="Ver detalles"
           >
             <Eye size={16} />
           </Link>
           <button
             onClick={() => handleImpersonate(tenant)}
-            className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
             title="Entrar al panel de la empresa"
           >
             <LogIn size={16} />
@@ -320,7 +320,7 @@ export default function TenantsTable() {
             <>
               <button
                 onClick={() => openEditModal(tenant)}
-                className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                 title="Editar"
               >
                 <Pencil size={16} />
@@ -328,7 +328,7 @@ export default function TenantsTable() {
               {tenant.status === 'active' && (
                 <button
                   onClick={() => setSuspending(tenant)}
-                  className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                  className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                   title="Suspender"
                   aria-label={`Suspender ${tenant.name}`}
                 >
@@ -337,7 +337,7 @@ export default function TenantsTable() {
               )}
               <button
                 onClick={() => setDeleting(tenant)}
-                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                 title="Borrar empresa"
                 aria-label={`Borrar ${tenant.name}`}
               >

@@ -34,7 +34,7 @@ export default function PortalHelp() {
               <span className="block text-sm font-semibold text-slate-800">{item.title}</span>
               {item.summary && <span className="block text-xs text-slate-500">{item.summary}</span>}
             </span>
-            <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${open === item.id ? 'rotate-180' : ''}`} />
+            <ChevronDown size={16} className={`shrink-0 text-slate-500 transition-transform ${open === item.id ? 'rotate-180' : ''}`} />
           </button>
           {open === item.id && <div className="pb-2"><RichTextView body={item.body} className="text-sm text-slate-600 leading-relaxed" /></div>}
         </div>

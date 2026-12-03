@@ -483,14 +483,14 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
                   <span className="block text-xs text-slate-500 line-clamp-2">{n.when}{n.options.hours ? ` · ${n.options.hours} h antes${n.options.second ? ' y 2 h antes' : ''}` : ''}{n.options.days !== undefined ? ` · ${n.options.days} ${n.options.days === 1 ? 'día' : 'días'} antes` : ''}</span>
                 </div>
                 {n.manual ? (
-                  <span className="text-xs text-slate-400 shrink-0">Lo envía el personal</span>
+                  <span className="text-xs text-slate-500 shrink-0">Lo envía el personal</span>
                 ) : (
                   <Switch checked={n.enabled} label={`Enviar ${n.label}`} disabled={!canSave}
                     onChange={(on) => api.put(`/messaging/notices/${n.kind}`, { enabled: on, subject: n.subject, body: n.body, options: n.options })
                       .then((res) => setData((current) => current && { ...current, notices: current.notices.map((x) => (x.kind === n.kind ? res.data : x)) }))
                       .catch((err) => setError(apiError(err, 'No se pudo cambiar el aviso.')))} />
                 )}
-                <button type="button" data-edit-notice={n.kind} title={`Ver y cambiar ${n.label}`} onClick={() => setEditing(n)} className="p-1.5 text-slate-400 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors shrink-0">
+                <button type="button" data-edit-notice={n.kind} title={`Ver y cambiar ${n.label}`} onClick={() => setEditing(n)} className="p-1.5 text-slate-500 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors shrink-0">
                   <Pencil size={15} />
                 </button>
               </li>

@@ -67,7 +67,7 @@ export default function NotificationsPage() {
               className={`px-3.5 py-1.5 text-sm font-semibold rounded-xl transition-colors ${view === option.id ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-100'}`}
             >
               {option.label}
-              <span className={`ml-2 text-xs ${view === option.id ? 'text-brand-soft' : 'text-slate-400'}`}>{option.id === 'all' ? total : unread}</span>
+              <span className={`ml-2 text-xs ${view === option.id ? 'text-brand-soft' : 'text-slate-500'}`}>{option.id === 'all' ? total : unread}</span>
             </button>
           ))}
         </div>

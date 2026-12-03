@@ -6,11 +6,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { apiError } from '@/features/appointments/appointments';
 
-export interface CreatedDependent {
-  id: string;
-  name: string;
-  species?: string | null;
-}
+import type { ClientesSchemas } from '@/types/panel';
+export type CreatedDependent = ClientesSchemas['CreatedDependent'];
 
 interface QuickDependentProps {
   customerId: string;

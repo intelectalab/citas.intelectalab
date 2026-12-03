@@ -59,7 +59,7 @@ export default function PlanCard({ plan, onSelect, cycle = 'monthly', actionLabe
 
         <div className="flex items-baseline gap-1" data-plan-price={yearly ? plan.price_yearly : plan.price_monthly}>
           <span className="text-3xl font-black text-brand-ink">{plan.currency_symbol ?? 'S/'} {yearly ? plan.price_yearly : plan.price_monthly}</span>
-          <span className="text-xs text-slate-400 font-medium">{yearly ? '/ año' : '/ mes'}</span>
+          <span className="text-xs text-slate-500 font-medium">{yearly ? '/ año' : '/ mes'}</span>
         </div>
         {yearly && saving > 0 && (
           <span className="block text-xs font-semibold text-emerald-700" data-plan-saving>Ahorras {plan.currency_symbol ?? 'S/'} {saving} frente a pagar mes a mes</span>

@@ -43,7 +43,7 @@ export function LowStockCard({ items }: { items: LowStockItem[] }) {
           <li key={`${item.id}-${item.warehouse}`} className="p-3 bg-slate-50 rounded-xl border border-slate-200/60 flex items-center justify-between gap-3" data-low-stock={item.id}>
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-800 truncate">{item.name}</p>
-              <p className="text-[11px] text-slate-400 truncate">{item.warehouse}</p>
+              <p className="text-[11px] text-slate-500 truncate">{item.warehouse}</p>
             </div>
             <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border shrink-0 ${item.quantity <= 0 ? 'text-red-700 bg-red-50 border-red-200' : 'text-amber-700 bg-amber-50 border-amber-200'}`}>
               {number(item.quantity)} de {number(item.min)} mín.
@@ -69,14 +69,14 @@ export function MarketingCard({ data }: { data: MarketingData }) {
             </Link>
           </div>
           {data.campaigns.length === 0 ? (
-            <p className="p-4 text-center text-xs text-slate-400">Todavía no hay campañas.</p>
+            <p className="p-4 text-center text-xs text-slate-500">Todavía no hay campañas.</p>
           ) : (
             <ul className="space-y-2">
               {data.campaigns.map((c) => (
                 <li key={c.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200/60 flex items-center justify-between gap-3" data-campaign={c.id}>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-slate-800 truncate">{c.name}</p>
-                    <p className="text-[11px] text-slate-400 truncate">{c.channel} · {c.recipients} {c.recipients === 1 ? 'destinatario' : 'destinatarios'}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{c.channel} · {c.recipients} {c.recipients === 1 ? 'destinatario' : 'destinatarios'}</p>
                   </div>
                   <span className="text-[10px] font-semibold text-slate-600 bg-slate-200/60 px-2 py-0.5 rounded-md shrink-0">{c.status_label}</span>
                 </li>
@@ -97,7 +97,7 @@ export function MarketingCard({ data }: { data: MarketingData }) {
             </Link>
           </div>
           {data.automations.length === 0 ? (
-            <p className="p-4 text-center text-xs text-slate-400">No hay automatizaciones encendidas.</p>
+            <p className="p-4 text-center text-xs text-slate-500">No hay automatizaciones encendidas.</p>
           ) : (
             <ul className="space-y-2.5">
               {data.automations.map((a) => {
@@ -116,7 +116,7 @@ export function MarketingCard({ data }: { data: MarketingData }) {
               })}
             </ul>
           )}
-          <p className="mt-3 text-[11px] text-slate-400">Envíos de los últimos 30 días.</p>
+          <p className="mt-3 text-[11px] text-slate-500">Envíos de los últimos 30 días.</p>
         </div>
       )}
     </div>
@@ -147,7 +147,7 @@ export function AssistantCard({ data }: { data: AssistantData }) {
           </div>
         ))}
       </div>
-      <p className="mt-3 text-[11px] text-slate-400">{data.enabled ? 'Últimos 30 días.' : 'Está apagada en Configuración → WhatsApp y asistente. Últimos 30 días.'}</p>
+      <p className="mt-3 text-[11px] text-slate-500">{data.enabled ? 'Últimos 30 días.' : 'Está apagada en Configuración → WhatsApp y asistente. Últimos 30 días.'}</p>
     </div>
   );
 }

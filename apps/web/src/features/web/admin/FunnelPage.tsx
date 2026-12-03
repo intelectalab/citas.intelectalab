@@ -285,7 +285,7 @@ export default function FunnelPage() {
                       <a href={`tel:${row.phone}`} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-brand rounded-lg hover:bg-brand-hover"><Phone size={13} /> Llamar</a>
                       <a href={waLink(row.phone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-50"><MessageCircle size={13} /> WhatsApp</a>
                     </span>
-                  ) : row.email ? <a href={`mailto:${row.email}`} className="text-xs font-semibold text-brand-accent hover:text-brand-ink">{row.email}</a> : <span className="text-xs text-slate-400">Sin celular</span>}
+                  ) : row.email ? <a href={`mailto:${row.email}`} className="text-xs font-semibold text-brand-accent hover:text-brand-ink">{row.email}</a> : <span className="text-xs text-slate-500">Sin celular</span>}
                 </li>
               ))}
             </ul>

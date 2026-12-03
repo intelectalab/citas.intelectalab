@@ -9,6 +9,8 @@ import { AlertTriangle, BellRing, Boxes, CalendarCheck, CalendarClock, CalendarX
 import Floating from '@/app/components/common/Floating';
 import Select from '@/app/components/common/Select';
 import { api } from '@/lib/axios';
+import type { VentasSchemas } from '@/types/panel';
+import type { AgendaSchemas } from '@/types/panel';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
@@ -110,7 +112,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
     setMoreOpen(false);
     setLoading(true);
 
-    api.get(`/appointments/${appointmentId}`)
+    api.get<AgendaSchemas['Appointment']>(`/appointments/${appointmentId}`)
       .then((res) => apply(res.data))
       .catch((err) => setError(apiError(err, 'No se pudo cargar la cita.')))
       .finally(() => setLoading(false));
@@ -121,7 +123,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
     setChargeNote('');
     if (!appointmentId || !canCharge) return;
 
-    api.get(`/appointments/${appointmentId}/sale`)
+    api.get<VentasSchemas['ChargeContext']>(`/appointments/${appointmentId}/sale`)
       .then((res) => setCharge(res.data))
       .catch((err) => setChargeNote(apiError(err, 'No se pudo cargar el cobro de esta cita.')));
   }, [appointmentId, reloadKey, canCharge, appointment?.status]);
@@ -280,7 +282,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
       ? <span data-dependent-detail className="flex items-start gap-2">
           {(() => {
             const Icon = appointment.dependent_detail?.kind === 'pet' ? PawPrint : UserRound;
-            return <span className="mt-0.5 p-1 rounded-md bg-slate-100 text-slate-500 shrink-0"><Icon size={13} /></span>;
+            return <span className="mt-0.5 p-1 rounded-md bg-slate-100 text-slate-600 shrink-0"><Icon size={13} /></span>;
           })()}
           <span className="min-w-0">
             {appointment.dependent.name}
@@ -288,7 +290,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
               const { main, extra } = dependentLines(appointment.dependent_detail, appointment.dependent.species);
               return <>
                 {main && <span className="block text-xs font-medium text-slate-500">{main}</span>}
-                {extra && <span className="block text-xs text-slate-400" data-dependent-extra>{extra}</span>}
+                {extra && <span className="block text-xs text-slate-500" data-dependent-extra>{extra}</span>}
               </>;
             })()}
           </span>
@@ -445,7 +447,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                       )}
                       <span
                         className={`relative z-10 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${
-                          done || current ? 'bg-[var(--accent)] text-[#fff]' : 'bg-slate-200 text-slate-500'
+                          done || current ? 'bg-[var(--accent)] text-[#fff]' : 'bg-slate-200 text-slate-600'
                         } ${current ? 'ring-4 ring-slate-100' : ''}`}
                       >
                         {done ? <Check size={13} /> : index + 1}
@@ -754,12 +756,12 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                   </span>
                   <Badge
                     data-charge-status={charge.sale?.status ?? 'none'} tone={
-                      charge.package?.current ? 'bg-brand-soft/25 text-brand-ink' : charge.sale ? SALE_BADGES[charge.sale.status] : charge.blocked ? 'bg-slate-100 text-slate-500' : 'bg-amber-50 text-amber-700'
+                      charge.package?.current ? 'bg-brand-soft/25 text-brand-ink' : charge.sale ? SALE_BADGES[charge.sale.status] : charge.blocked ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'
                     } bold className="shrink-0"
                   >
                     {charge.package?.current ? 'Con paquete' : charge.sale?.status_label ?? (charge.blocked ? 'No se cobra' : 'Por cobrar')}
                   </Badge>
-                  <ChevronRight size={16} className="text-slate-400 shrink-0" />
+                  <ChevronRight size={16} className="text-slate-500 shrink-0" />
                 </button>
               ) : (
                 <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{chargeNote}</p>
@@ -794,7 +796,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                 >
                   {appointment.record.status === null ? 'Pendiente' : appointment.record.status === 'draft' ? 'Borrador' : 'Firmada'}
                 </Badge>
-                <ChevronRight size={16} className="text-slate-400 shrink-0" />
+                <ChevronRight size={16} className="text-slate-500 shrink-0" />
               </button>
             </section>
           )}

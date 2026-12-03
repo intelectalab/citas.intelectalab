@@ -19,7 +19,7 @@ const ORDER = ['view', 'create', 'edit', 'delete'];
 export default function PermissionGrid({ grid, mode, canEdit, busy, onToggle, empty = 'Nada que mostrar.' }: PermissionGridProps) {
   const [open, setOpen] = useState<string | null>(null);
 
-  if (grid.length === 0) return <p className="px-6 py-5 text-sm text-slate-400">{empty}</p>;
+  if (grid.length === 0) return <p className="px-6 py-5 text-sm text-slate-500">{empty}</p>;
 
   const sections = grid.reduce<{ label: string; modules: GridModule[] }[]>((list, module) => {
     const label = module.section_label ?? 'Otras';
@@ -56,13 +56,13 @@ export default function PermissionGrid({ grid, mode, canEdit, busy, onToggle, em
                         className="inline-flex items-center gap-1.5 text-left text-sm font-semibold text-brand-ink hover:text-brand-accent transition-colors"
                       >
                         {titleOf(module)}
-                        <ChevronDown size={14} className={`text-slate-400 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                        <ChevronDown size={14} className={`text-slate-500 transition-transform ${expanded ? 'rotate-180' : ''}`} />
                       </button>
                       {module.building && (
                         <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-amber-100 text-amber-800 align-middle"><Construction size={10} /> En construcción</span>
                       )}
                       {menuText && <span className="block text-xs text-slate-500 mt-0.5">{menuText}</span>}
-                      {module.note && <span className="block text-xs text-slate-400 mt-0.5">{module.note}</span>}
+                      {module.note && <span className="block text-xs text-slate-500 mt-0.5">{module.note}</span>}
                     </div>
 
                     <div className="flex-1 flex flex-wrap gap-2">

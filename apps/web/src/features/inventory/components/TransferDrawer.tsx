@@ -273,7 +273,7 @@ export default function TransferDrawer({
                           <button
                             type="button"
                             onClick={() => removeLine(idx)}
-                            className="p-2.5 text-slate-400 hover:text-red-600 rounded-lg"
+                            className="p-2.5 text-slate-500 hover:text-red-600 rounded-lg"
                             title="Quitar línea"
                           >
                             <Trash2 size={16} />

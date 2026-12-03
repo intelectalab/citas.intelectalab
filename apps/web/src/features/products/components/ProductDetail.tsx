@@ -88,7 +88,7 @@ export default function ProductDetail() {
               <h1 className="text-xl font-black text-brand-ink tracking-tight break-words">{p.name}</h1>
               <p className="text-xs text-slate-500 font-mono">{p.sku}</p>
               <div className="flex flex-wrap gap-1.5 mt-2">
-                <Badge tone={p.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'} bold>{p.status === 'active' ? 'Activo' : 'Apagado'}</Badge>
+                <Badge tone={p.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-600'} bold>{p.status === 'active' ? 'Activo' : 'Apagado'}</Badge>
                 <Badge tone="bg-brand-soft/20 text-brand-ink">{p.kind_label}</Badge>
               </div>
             </div>
@@ -97,7 +97,7 @@ export default function ProductDetail() {
           <dl className="space-y-3">
             {facts.map(([icon, label, value]) => (
               <div key={label} className="flex items-start gap-3">
-                <span className="mt-0.5 text-slate-400 shrink-0">{icon}</span>
+                <span className="mt-0.5 text-slate-500 shrink-0">{icon}</span>
                 <div className="min-w-0">
                   <dt className={smallLabel}>{label}</dt>
                   <dd className="text-sm font-semibold text-slate-800 break-words">{value}</dd>
@@ -176,7 +176,7 @@ export default function ProductDetail() {
                     </span>
                     <span className="text-right">
                       <span className={`block text-sm font-black tabular-nums ${m.quantity > 0 ? 'text-emerald-600' : 'text-amber-700'}`}>{m.quantity > 0 ? `+${formatUnits(m.quantity)}` : formatUnits(m.quantity)}</span>
-                      <span className="block text-[11px] text-slate-400">quedan {formatUnits(m.balance_after)}</span>
+                      <span className="block text-[11px] text-slate-500">quedan {formatUnits(m.balance_after)}</span>
                     </span>
                   </li>
                 )}

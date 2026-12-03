@@ -66,7 +66,7 @@ export default function AppointmentLinkPage({ token }: { token: string }) {
     return (
       <main className="min-h-screen bg-[#F2F2F2] flex items-center justify-center px-4" data-link-expired={expired.reason}>
         <section className="max-w-md w-full bg-white border border-slate-200/80 rounded-3xl shadow-xs p-6 space-y-4 text-center">
-          <span className="mx-auto w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center">{expired.reason === 'cancelled' ? <CalendarX2 size={22} /> : <CalendarClock size={22} />}</span>
+          <span className="mx-auto w-12 h-12 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center">{expired.reason === 'cancelled' ? <CalendarX2 size={22} /> : <CalendarClock size={22} />}</span>
           <div className="space-y-1">
             <p className="text-xs font-semibold text-slate-500">{expired.company.name}</p>
             <h1 className="text-lg font-black text-slate-800">{expired.reason === 'cancelled' ? 'Esta cita fue cancelada' : 'Este enlace ya venció'}</h1>
@@ -86,7 +86,7 @@ export default function AppointmentLinkPage({ token }: { token: string }) {
       <main className="min-h-screen bg-[#F2F2F2] flex items-center justify-center px-4">
         {error
           ? <p role="alert" className="max-w-md text-center text-sm text-slate-600 bg-white border border-slate-200 rounded-2xl px-6 py-5">{error}</p>
-          : <Loader2 size={22} className="animate-spin text-slate-400" />}
+          : <Loader2 size={22} className="animate-spin text-slate-500" />}
       </main>
     );
   }

@@ -131,7 +131,7 @@ export default function FormRecordTemplate({ isOpen, onClose, initialData, servi
           <div className="space-y-3 pt-5 border-t border-slate-100">
             <div>
               <span className={blockTitle}>Campos ({fields.length})</span>
-              <span className="block text-xs text-slate-400">Lo que se llena en cada atención, en este orden.</span>
+              <span className="block text-xs text-slate-500">Lo que se llena en cada atención, en este orden.</span>
             </div>
             <RecordFieldsEditor value={fields} onChange={setFields} />
           </div>
@@ -156,7 +156,7 @@ export default function FormRecordTemplate({ isOpen, onClose, initialData, servi
           <div className="space-y-3 pt-5 border-t border-slate-100">
             <div>
               <span className={blockTitle}>Consentimiento informado</span>
-              <span className="block text-xs text-slate-400">Texto que el cliente acepta. Déjalo vacío si no aplica.</span>
+              <span className="block text-xs text-slate-500">Texto que el cliente acepta. Déjalo vacío si no aplica.</span>
             </div>
             <textarea
               rows={3}
@@ -175,7 +175,7 @@ export default function FormRecordTemplate({ isOpen, onClose, initialData, servi
           <div className="space-y-3 pt-5 border-t border-slate-100">
             <div>
               <span className={blockTitle}>Servicios que usan esta ficha ({serviceIds.length})</span>
-              <span className="block text-xs text-slate-400">Al atender uno de estos servicios se llena esta ficha. Un servicio usa una sola.</span>
+              <span className="block text-xs text-slate-500">Al atender uno de estos servicios se llena esta ficha. Un servicio usa una sola.</span>
             </div>
 
             {services.length === 0 ? (
@@ -192,7 +192,7 @@ export default function FormRecordTemplate({ isOpen, onClose, initialData, servi
                     <label key={service.id} data-service={service.id} className="flex items-center justify-between gap-3 px-4 py-2.5 cursor-pointer">
                       <span>
                         <span className={`block text-sm font-semibold ${isOn ? 'text-slate-800' : 'text-slate-500'}`}>{service.name}</span>
-                        <span className="block text-xs text-slate-400">
+                        <span className="block text-xs text-slate-500">
                           {other ? (isOn ? `Dejará de usar "${other.name}"` : `Hoy usa "${other.name}"`) : service.category ?? ''}
                         </span>
                       </span>

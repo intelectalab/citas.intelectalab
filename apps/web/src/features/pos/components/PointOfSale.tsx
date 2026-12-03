@@ -12,6 +12,7 @@ import SchedulePanel, { type ScheduleSource } from '@/features/packages/componen
 import { sessionsLabel, type ScheduleDetails } from '@/features/packages/packages';
 import { includedLeftText, shortDate } from '@/features/memberships/memberships';
 import { api } from '@/lib/axios';
+import type { VentasSchemas } from '@/types/panel';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import Select from '@/app/components/common/Select';
@@ -132,7 +133,7 @@ export default function PointOfSale() {
   const wantedRenewal = useRef<string | null>(null);
 
   const load = useCallback((branch?: string) => {
-    api.get('/pos', { params: branch ? { branch_id: branch } : {} })
+    api.get<VentasSchemas['PosBoard']>('/pos', { params: branch ? { branch_id: branch } : {} })
       .then((res) => {
         const data: PosBoard = res.data;
         setBoard(data);
@@ -144,7 +145,7 @@ export default function PointOfSale() {
 
   const loadSale = useCallback(async (saleId: string, onlyOpen = false) => {
     try {
-      const res = await api.get(`/pos/sales/${saleId}`);
+      const res = await api.get<VentasSchemas['LoadedCart']>(`/pos/sales/${saleId}`);
       const data: LoadedCart = res.data;
       if (onlyOpen && ['paid', 'void', 'refunded'].includes(data.status)) {
         setCart(emptyCart());
@@ -252,7 +253,7 @@ export default function PointOfSale() {
     setPreviewing(true);
     const seq = ++previewSeq.current;
     const timer = setTimeout(() => {
-      api.post('/pos/preview', {
+      api.post<VentasSchemas['CartPreview']>('/pos/preview', {
         branch_id: branchId,
         sale_id: cart.saleId,
         customer_id: cart.customer?.id ?? null,
@@ -485,7 +486,7 @@ export default function PointOfSale() {
     const code = cart.code;
     const id = await save();
     if (!id) return;
-    const res = await api.get(`/pos/sales/${id}`).catch(() => null);
+    const res = await api.get<VentasSchemas['LoadedCart']>(`/pos/sales/${id}`).catch(() => null);
     resetCart(`La venta ${res?.data?.code ?? code ?? ''} quedó por cobrar: la encuentras en "Por cobrar".`);
     load(branchId);
   };
@@ -626,7 +627,7 @@ export default function PointOfSale() {
               ))}
             </div>
             <div className={`relative w-full sm:w-64 ${tab === 'gift_cards' ? 'hidden' : ''}`}>
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
               <input
                 aria-label="Buscar en el catálogo"
                 placeholder={tab === 'pending' ? 'Cliente, cita o venta' : tab === 'services' ? 'Buscar servicio' : tab === 'packages' ? 'Buscar paquete' : tab === 'memberships' ? 'Buscar membresía' : 'Nombre o código'}
@@ -656,7 +657,7 @@ export default function PointOfSale() {
                       </span>
                       <span className="text-xs text-slate-500 line-clamp-2">{entry.sale.detail}</span>
                       {(entry.sale.deposit ?? 0) > 0 && <span className="text-xs font-semibold text-brand-accent">Adelanto en línea {money(entry.sale.deposit, entry.sale.currency)} · falta {money(entry.sale.balance, entry.sale.currency)}</span>}
-                      <span className="text-xs text-slate-400">{momentOf(entry.sale.created_at)}{entry.sale.by ? ` · ${entry.sale.by}` : ''}</span>
+                      <span className="text-xs text-slate-500">{momentOf(entry.sale.created_at)}{entry.sale.by ? ` · ${entry.sale.by}` : ''}</span>
                       <div className="flex items-center justify-between gap-2 mt-auto">
                         <span className="text-sm font-black text-brand-ink tabular-nums">{money(entry.sale.balance, entry.sale.currency)}</span>
                         <button type="button" data-open-sale={entry.sale.code} onClick={() => openSale(entry.sale)} className={addButton.replace('mt-auto self-start ', '')}>
@@ -963,7 +964,7 @@ export default function PointOfSale() {
                     </span>
                   </div>
                   <div className="text-right shrink-0">
-                    {(line?.discount ?? 0) > 0 && <span className="block text-xs text-slate-400 line-through tabular-nums">{money((line?.total ?? 0) + (line?.discount ?? 0), currency)}</span>}
+                    {(line?.discount ?? 0) > 0 && <span className="block text-xs text-slate-500 line-through tabular-nums">{money((line?.total ?? 0) + (line?.discount ?? 0), currency)}</span>}
                     <span className="block text-sm font-bold text-slate-800 tabular-nums">{money(line?.total ?? item.unit_price * item.quantity, currency)}</span>
                   </div>
                 </div>
@@ -1032,7 +1033,7 @@ export default function PointOfSale() {
                     </label>
                   )}
                   {!cart.editBlocked && (
-                    <button type="button" title="Quitar del carrito" data-remove-line onClick={() => removeItem(index)} className="ml-auto p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+                    <button type="button" title="Quitar del carrito" data-remove-line onClick={() => removeItem(index)} className="ml-auto p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
                       <Trash2 size={15} />
                     </button>
                   )}

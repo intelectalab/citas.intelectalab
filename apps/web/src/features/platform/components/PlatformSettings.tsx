@@ -162,7 +162,7 @@ export default function PlatformSettings() {
             </div>
           </div>
           {!thresholdsOk && <p className="text-xs font-medium text-red-600">El aviso debe empezar antes que la alerta.</p>}
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500">
             Por debajo del aviso se usa el color de acento. Los colores de aviso y alerta son fijos para que siempre se lean como advertencia.
           </p>
         </section>
@@ -198,7 +198,7 @@ export default function PlatformSettings() {
           <label className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 px-4 py-3.5 cursor-pointer">
             <span>
               <span className="block text-sm font-semibold text-slate-800">{values.allow_tenant_signup ? 'Registro abierto' : 'Registro cerrado'}</span>
-              <span className="block text-xs text-slate-400">
+              <span className="block text-xs text-slate-500">
                 {values.allow_tenant_signup ? 'Las empresas se registran solas y empiezan su prueba.' : 'Nadie puede registrarse; las empresas las crea la plataforma.'}
               </span>
             </span>

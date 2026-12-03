@@ -224,7 +224,7 @@ export default function BlogAdminPage() {
           <div>
             <label className={labelClass} htmlFor="post-slug">Dirección</label>
             <div className="flex items-center rounded-xl border border-slate-200 bg-white overflow-hidden">
-              <span className="pl-3 text-sm text-slate-400 shrink-0">/blog/</span>
+              <span className="pl-3 text-sm text-slate-500 shrink-0">/blog/</span>
               <input id="post-slug" maxLength={80} value={form.slug} onChange={(e) => { setSlugTouched(true); setForm({ ...form, slug: slugify(e.target.value) }); }} className="flex-1 min-w-0 px-1 py-2.5 text-sm font-mono outline-none bg-transparent" />
             </div>
           </div>

@@ -1,3 +1,4 @@
+import type { ClientesSchemas } from '@/types/panel';
 export type MessageStatus = 'scheduled' | 'queued' | 'sent' | 'simulated' | 'delivered' | 'read' | 'failed' | 'not_sent' | 'cancelled';
 
 export interface Message {
@@ -90,10 +91,7 @@ export interface EmailDesign {
   colors: string[];
 }
 
-export interface Consents {
-  email: { granted: boolean; source: string | null; at: string | null };
-  whatsapp: { granted: boolean; source: string | null; at: string | null };
-}
+export type Consents = ClientesSchemas['Consents'];
 
 export const MESSAGE_BADGES: Record<MessageStatus, string> = {
   scheduled: 'bg-violet-50 text-violet-700',

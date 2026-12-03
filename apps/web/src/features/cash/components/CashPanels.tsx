@@ -5,6 +5,7 @@ import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useState } from 'react';
 import { ArrowDownCircle, ArrowUpCircle, Banknote, Calculator, Lock, Unlock, Wallet } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { VentasSchemas } from '@/types/panel';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
@@ -119,7 +120,7 @@ export function CashMovementPanel({ session, registerName, onClose, onSaved }: P
                   data-movement-type={option.id}
                   onClick={() => setType(option.id)} selected={chosen} className="w-full flex items-start gap-3 text-left rounded-xl border px-4 py-3 transition-colors"
                 >
-                  <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-500'}`}>{option.icon}</span>
+                  <span className={`p-2 rounded-lg shrink-0 ${chosen ? 'bg-brand text-brand-soft' : 'bg-slate-100 text-slate-600'}`}>{option.icon}</span>
                   <span>
                     <span className="block text-sm font-bold text-brand-ink">{option.title}</span>
                     <span className="block text-xs text-slate-500 mt-0.5">{option.hint}</span>
@@ -248,7 +249,7 @@ export function CloseCashPanel({ session, registerName, tolerance, onClose, onSa
                       {values.map((value) => (
                         <label key={value} className="flex items-center gap-2 rounded-xl border border-slate-200 px-2.5 py-1.5">
                           <span className="text-xs font-semibold text-slate-700 w-16 shrink-0 tabular-nums">{money(value, session?.currency)}</span>
-                          <span className="text-xs text-slate-400">×</span>
+                          <span className="text-xs text-slate-500">×</span>
                           <input inputMode="numeric" aria-label={`Cantidad de ${money(value, session?.currency)}`} placeholder="0" className="w-full min-w-0 text-sm font-bold text-right bg-transparent outline-none tabular-nums" value={pieces[String(value)] ?? ''} onChange={(e) => setPiece(value, e.target.value)} />
                         </label>
                       ))}
@@ -386,7 +387,7 @@ export function CashSessionPanel({ sessionId, onClose, onChanged }: { sessionId:
     setError('');
     setReviewNotes('');
     setReviewError('');
-    api.get(`/cash/sessions/${sessionId}`)
+    api.get<VentasSchemas['CashSession']>(`/cash/sessions/${sessionId}`)
       .then((res) => setSession(res.data))
       .catch((err) => setError(apiError(err, 'No se pudo cargar el turno.')));
   }, [sessionId]);

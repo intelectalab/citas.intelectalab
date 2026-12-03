@@ -138,7 +138,7 @@ export default function PortalQuotes({ data, onChanged, onBook }: { data: Portal
                     {q.status === 'sent' && q.valid_until ? ` · válido hasta el ${day(q.valid_until)}` : ''}
                     {q.status === 'accepted' && q.accepted_at ? ` · aceptado el ${day(q.accepted_at)}` : ''}
                   </span>
-                  {(q.professional || q.branch) && <span className="block text-xs text-slate-400">{[q.professional, q.branch].filter(Boolean).join(' · ')}</span>}
+                  {(q.professional || q.branch) && <span className="block text-xs text-slate-500">{[q.professional, q.branch].filter(Boolean).join(' · ')}</span>}
                 </div>
                 <Badge tone={QUOTE_STATUS_BADGES[q.status]} bold nowrap>{q.status_label}</Badge>
               </div>
@@ -148,7 +148,7 @@ export default function PortalQuotes({ data, onChanged, onBook }: { data: Portal
                   <li key={index} className="flex items-center justify-between gap-3 px-3 py-2">
                     <span className="text-slate-700">
                       {item.quantity > 1 ? `${item.quantity} × ` : ''}{item.description}
-                      {item.sessions > 0 && <span className="text-slate-400"> · {item.sessions === 1 ? '1 sesión' : `${item.sessions} sesiones`}</span>}
+                      {item.sessions > 0 && <span className="text-slate-500"> · {item.sessions === 1 ? '1 sesión' : `${item.sessions} sesiones`}</span>}
                     </span>
                     <span className="font-semibold text-slate-800 tabular-nums whitespace-nowrap">{money(item.total, q.currency)}</span>
                   </li>

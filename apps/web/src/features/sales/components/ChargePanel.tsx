@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, Banknote, Boxes, Copy, Gift, Mail, CreditCard, ExternalLink, FileText, Landmark, Link2, Receipt, RefreshCw, Smartphone, Sparkles, TicketPercent, Wallet, X } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { VentasSchemas } from '@/types/panel';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Select from '@/app/components/common/Select';
 import { PagedList } from '@/app/components/common/Pager';
@@ -111,7 +112,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
     setCouponError('');
     setLoading(true);
 
-    api.get(contextUrl)
+    api.get<VentasSchemas['ChargeContext']>(contextUrl)
       .then((res) => apply(res.data))
       .catch((err) => setError(apiError(err, appointmentId ? 'No se pudo cargar el cobro de la cita.' : 'No se pudo cargar el cobro de la venta.')))
       .finally(() => setLoading(false));
@@ -153,7 +154,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
     if (!base || !pendingLink) return;
 
     const timer = setInterval(() => {
-      api.get(contextUrl).then((res) => {
+      api.get<VentasSchemas['ChargeContext']>(contextUrl).then((res) => {
         const data: ChargeContext = res.data;
         setContext(data);
         if (data.sale?.status !== context?.sale?.status) onChanged?.(data);
@@ -176,7 +177,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
       } else {
         await api.post(`/sales/${saleId}/links`);
       }
-      const res = await api.get(contextUrl);
+      const res = await api.get<VentasSchemas['ChargeContext']>(contextUrl);
       apply(res.data);
       setMethod('link');
       onChanged?.(res.data);
@@ -194,7 +195,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
       setSaving(true);
       setError('');
       await api.post(`/payment-links/${pendingLink.id}/cancel`);
-      const res = await api.get(contextUrl);
+      const res = await api.get<VentasSchemas['ChargeContext']>(contextUrl);
       apply(res.data);
       setMethod('link');
     } catch (err) {
@@ -206,7 +207,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
 
   const refreshLink = async () => {
     try {
-      const res = await api.get(contextUrl);
+      const res = await api.get<VentasSchemas['ChargeContext']>(contextUrl);
       setContext(res.data);
       if (res.data.sale?.status === 'paid') {
         setNotice(`Pago recibido por link: la venta ${res.data.sale.code} quedó pagada.`);

@@ -13,10 +13,8 @@ import DateField from '@/app/components/common/DateField';
 import { apiError } from '../appointments';
 import type { CustomerOption } from './AppointmentForm';
 
-interface Duplicate extends CustomerOption {
-  name: string;
-  by: string[];
-}
+import type { AgendaSchemas } from '@/types/panel';
+type Duplicate = AgendaSchemas['CustomerDuplicate'];
 
 interface QuickCustomerProps {
   isOpen: boolean;
@@ -83,7 +81,7 @@ export default function QuickCustomer({ isOpen, query, onClose, onChosen, onFull
       return;
     }
     const timer = setTimeout(() => {
-      api.post('/appointments/customer-duplicates', { phone: form.phone || undefined, email: form.email.includes('@') ? form.email : undefined, document_number: form.document_number || undefined })
+      api.post<AgendaSchemas['CustomerDuplicates']>('/appointments/customer-duplicates', { phone: form.phone || undefined, email: form.email.includes('@') ? form.email : undefined, document_number: form.document_number || undefined })
         .then((res) => { checked.current = key; setDuplicates(res.data?.matches ?? []); })
         .catch(() => setDuplicates([]));
     }, 400);

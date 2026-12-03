@@ -21,7 +21,7 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 type Tab = 'sold' | 'plans';
 type View = 'all' | 'active' | 'pending' | 'expiring';
 
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
 export function UsageBar({ pkg }: { pkg: Pick<CustomerPackage, 'sessions_total' | 'sessions_used' | 'sessions_scheduled' | 'sessions_owed'> }) {
   const total = Math.max(1, pkg.sessions_total);
@@ -176,7 +176,7 @@ export default function PackagesBoard() {
           <span className="p-2 rounded-lg shrink-0 bg-brand-soft/20 text-brand-ink"><Boxes size={16} /></span>
           <div className="min-w-0">
             <Link href={`/packages/${p.id}`} data-package={p.code} className={`${styles.customerName} hover:text-brand-accent transition-colors`}>{p.name}</Link>
-            <span className="block text-xs text-slate-400" title={p.schedule_label}><span className="font-mono">{p.code}</span> · {p.conditions.booking_mode === 'scheduled' ? 'Con fechas acordadas' : 'Libre'}</span>
+            <span className="block text-xs text-slate-500" title={p.schedule_label}><span className="font-mono">{p.code}</span> · {p.conditions.booking_mode === 'scheduled' ? 'Con fechas acordadas' : 'Libre'}</span>
           </div>
         </div>
       ),
@@ -191,7 +191,7 @@ export default function PackagesBoard() {
       cell: (p) => (
         <div key={`days-${p.id}`} className="text-sm">
           <span className={`block font-medium ${p.status === 'active' && p.days_left <= 30 ? 'text-amber-700' : 'text-slate-700'}`}>{daysLeftLabel(p)}</span>
-          <span className="block text-xs text-slate-400">Comprado el {shortDate(p.purchased_at)}</span>
+          <span className="block text-xs text-slate-500">Comprado el {shortDate(p.purchased_at)}</span>
         </div>
       ),
     },
@@ -218,7 +218,7 @@ export default function PackagesBoard() {
           <span className="p-2 rounded-lg shrink-0 bg-brand-soft/20 text-brand-ink"><Boxes size={16} /></span>
           <div className="min-w-0">
             <button type="button" data-edit-plan={p.name} disabled={!data?.can.edit} onClick={() => openPlan(p)} className={`${styles.customerName} hover:text-brand-accent transition-colors text-left disabled:hover:text-inherit`}>{p.name}</button>
-            <span className="block text-xs text-slate-400">{p.items.map((i) => `${i.sessions} × ${i.name}`).join(' · ')}</span>
+            <span className="block text-xs text-slate-500">{p.items.map((i) => `${i.sessions} × ${i.name}`).join(' · ')}</span>
           </div>
         </div>
       ),
@@ -235,13 +235,13 @@ export default function PackagesBoard() {
     { header: 'Precio', cell: (p) => <span key={`price-${p.id}`} className="text-sm font-semibold text-slate-800 tabular-nums">{money(p.price, p.currency)}</span> },
     {
       header: 'Ahorro',
-      cell: (p) => <span key={`save-${p.id}`} className={`text-sm tabular-nums ${p.savings > 0 ? 'text-emerald-700 font-semibold' : 'text-slate-400'}`}>{p.savings > 0 ? `${money(p.savings, p.currency)} (${p.savings_percent} %)` : '—'}</span>,
+      cell: (p) => <span key={`save-${p.id}`} className={`text-sm tabular-nums ${p.savings > 0 ? 'text-emerald-700 font-semibold' : 'text-slate-500'}`}>{p.savings > 0 ? `${money(p.savings, p.currency)} (${p.savings_percent} %)` : '—'}</span>,
     },
     { header: 'Vigencia', cell: (p) => <span key={`days-${p.id}`} className="text-sm text-slate-700">{p.validity_days} {p.validity_days === 1 ? 'día' : 'días'} · {sessionsLabel(p.sessions)}</span> },
     { header: 'Vendidos', cell: (p) => <span key={`sold-${p.id}`} className="text-sm text-slate-700 tabular-nums">{p.sold}</span> },
     {
       header: 'Estado',
-      cell: (p) => <Badge key={`status-${p.id}`} tone={p.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}>{p.status === 'active' ? 'Se vende' : 'Apagado'}</Badge>,
+      cell: (p) => <Badge key={`status-${p.id}`} tone={p.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-600'}>{p.status === 'active' ? 'Se vende' : 'Apagado'}</Badge>,
     },
     {
       header: 'Acciones',

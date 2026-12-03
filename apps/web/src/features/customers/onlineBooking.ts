@@ -1,10 +1,5 @@
-export interface OnlineBookingState {
-  misses: number;
-  last_miss_at: string;
-  blocked: boolean;
-  blocked_until: string | null;
-  limit: number | null;
-}
+import type { ClientesSchemas } from '@/types/panel';
+export type OnlineBookingState = ClientesSchemas['OnlineBookingState'];
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '');
 

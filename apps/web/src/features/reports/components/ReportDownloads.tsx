@@ -130,7 +130,7 @@ export function ReportDownloads({ items }: { items: ReportDownload[] }) {
           return (
             <li key={item.id} data-report-export={item.status} className="flex flex-col sm:flex-row sm:items-center gap-2 py-2.5">
               <span className="flex items-center gap-2 flex-1 min-w-0 text-sm">
-                {item.status === 'ready' ? <CheckCircle2 size={15} className={item.expired ? 'text-slate-400 shrink-0' : 'text-emerald-600 shrink-0'} />
+                {item.status === 'ready' ? <CheckCircle2 size={15} className={item.expired ? 'text-slate-500 shrink-0' : 'text-emerald-600 shrink-0'} />
                   : item.status === 'failed' ? <XCircle size={15} className="text-rose-600 shrink-0" />
                     : <Clock size={15} className="text-amber-600 shrink-0" />}
                 <span className="min-w-0">

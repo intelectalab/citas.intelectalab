@@ -174,7 +174,7 @@ export default function DocumentsEditor({ onOpenBrand }: { onOpenBrand: () => vo
             <span className="block text-xs text-slate-500 -mt-2">Va al pie de cada presupuesto. En la ficha de atención firma el profesional que atendió: su firma se sube en su ficha de Profesionales.</span>
             <div className="flex flex-wrap items-center gap-3" data-signature-slot>
               <div className="h-20 w-52 rounded-xl border border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden">
-                {signature ? <img src={signature} alt="Firma y sello" className="max-h-[4.5rem] max-w-48 object-contain" data-signature-image /> : <span className="text-xs text-slate-400">Sin firma</span>}
+                {signature ? <img src={signature} alt="Firma y sello" className="max-h-[4.5rem] max-w-48 object-contain" data-signature-image /> : <span className="text-xs text-slate-500">Sin firma</span>}
               </div>
               {canEdit && (
                 <div className="flex flex-wrap gap-2">
@@ -215,7 +215,7 @@ export default function DocumentsEditor({ onOpenBrand }: { onOpenBrand: () => vo
             <textarea id="quote-terms" rows={4} maxLength={1500} disabled={!canEdit} className={`${inputClass} resize-y`} placeholder="Sin condiciones" value={draft.quote_terms} onChange={(e) => set('quote_terms', e.target.value)} />
             <span className="flex justify-between gap-2 text-xs text-slate-500 mt-1">
               <span>Sale al pie de cada presupuesto: vigencia, formas de pago, qué pasa si el tratamiento cambia.</span>
-              <span className="shrink-0 text-slate-400">{draft.quote_terms.length}/1500</span>
+              <span className="shrink-0 text-slate-500">{draft.quote_terms.length}/1500</span>
             </span>
           </div>
 
@@ -240,9 +240,9 @@ export default function DocumentsEditor({ onOpenBrand }: { onOpenBrand: () => vo
               <span className="text-right font-bold">{data.codes.find((code) => code.type === 'quote')?.next ?? 'PRE-00042'}</span>
             </div>
             <div className="grid grid-cols-3 gap-1 bg-slate-50 border-b border-slate-200 px-3 py-1.5">
-              <span><span className="block text-[6px] uppercase text-slate-400 font-bold">Cliente</span><b>Ana Torres</b></span>
-              <span><span className="block text-[6px] uppercase text-slate-400 font-bold">Profesional</span><b>Dr. Luis Paz</b></span>
-              <span><span className="block text-[6px] uppercase text-slate-400 font-bold">Válido hasta</span><b>30/11/2026</b></span>
+              <span><span className="block text-[6px] uppercase text-slate-500 font-bold">Cliente</span><b>Ana Torres</b></span>
+              <span><span className="block text-[6px] uppercase text-slate-500 font-bold">Profesional</span><b>Dr. Luis Paz</b></span>
+              <span><span className="block text-[6px] uppercase text-slate-500 font-bold">Válido hasta</span><b>30/11/2026</b></span>
             </div>
             <div className="px-3 pt-2 space-y-1 flex-1">
               {[['Limpieza dental', '120.00'], ['Brackets metálicos', '2,400.00'], ['Controles mensuales (6)', '600.00']].map(([name, amount]) => (

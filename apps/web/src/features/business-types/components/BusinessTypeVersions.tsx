@@ -92,12 +92,12 @@ export default function BusinessTypeVersions({ typeId, refreshKey, onRestored }:
                   {v.current && <span className="ml-2 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-bold">La que usa ahora</span>}
                 </p>
                 <p className="text-xs text-slate-500">{v.reason_label}{v.restored_from ? ` (la ${v.restored_from})` : ''} · {momentOf(v.at)}{v.by ? ` · ${v.by}` : ''}</p>
-                <p className="text-xs text-slate-400">{v.summary}{v.changes ? ` · ${v.changes}` : ''}</p>
+                <p className="text-xs text-slate-500">{v.summary}{v.changes ? ` · ${v.changes}` : ''}</p>
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                <button type="button" onClick={() => view(v)} aria-label={`Ver la versión ${v.number}`} data-version-view={v.number} className="p-1.5 text-slate-400 hover:text-brand-accent hover:bg-brand-soft/20 rounded-lg transition-colors"><Eye size={16} /></button>
+                <button type="button" onClick={() => view(v)} aria-label={`Ver la versión ${v.number}`} data-version-view={v.number} className="p-1.5 text-slate-500 hover:text-brand-accent hover:bg-brand-soft/20 rounded-lg transition-colors"><Eye size={16} /></button>
                 {!v.current && (
-                  <button type="button" onClick={() => setRestoring(v)} aria-label={`Volver a la versión ${v.number}`} data-version-restore={v.number} className="p-1.5 text-slate-400 hover:text-brand-accent hover:bg-brand-soft/20 rounded-lg transition-colors"><RotateCcw size={16} /></button>
+                  <button type="button" onClick={() => setRestoring(v)} aria-label={`Volver a la versión ${v.number}`} data-version-restore={v.number} className="p-1.5 text-slate-500 hover:text-brand-accent hover:bg-brand-soft/20 rounded-lg transition-colors"><RotateCcw size={16} /></button>
                 )}
               </div>
             </li>

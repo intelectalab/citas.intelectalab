@@ -20,22 +20,10 @@ import { apiError, dateOf, formatDate, formatDateTime, timeOf, todayISO, type Ap
 import { formatMoney } from '@/lib/currency';
 import QuickCustomer from './QuickCustomer';
 
-export interface CustomerOption {
-  id: string;
-  code: string;
-  first_name: string;
-  last_name: string;
-  phone?: string | null;
-  document_number?: string | null;
-  dependents?: { id: string; name: string; species?: string | null }[];
-}
+import type { AgendaSchemas } from '@/types/panel';
+export type CustomerOption = AgendaSchemas['CustomerOption'];
 
-interface CustomerNote {
-  kind: 'alert' | 'dependent_alert' | 'debt' | 'no_show' | 'package' | 'membership';
-  tone: 'bad' | 'warn' | 'ok' | 'info';
-  title: string;
-  text: string;
-}
+type CustomerNote = AgendaSchemas['CustomerNote'];
 
 const NOTE_STYLES: Record<CustomerNote['tone'], string> = {
   bad: 'bg-rose-50 border-rose-200 text-rose-800',
@@ -59,11 +47,7 @@ const newRequestKey = (): string => {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 };
 
-interface SlotGroup {
-  professional: { id: string; display_name: string };
-  slots: string[];
-  busy?: { time: string; reason: string }[];
-}
+type SlotGroup = AgendaSchemas['SlotGroup'];
 
 interface AppointmentFormProps {
   isOpen: boolean;
@@ -167,7 +151,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
       setTime(initial?.time ?? '');
     }
 
-    api.get('/appointments/context')
+    api.get<AgendaSchemas['AppointmentContext']>('/appointments/context')
       .then((res) => {
         const data: AppointmentContext = res.data;
         setContext(data);
@@ -203,7 +187,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
     }
 
     let active = true;
-    api.get('/appointments/customer-notes', { params: { customer_id: customer.id, ...(serviceId ? { service_id: serviceId } : {}), ...(dependentId ? { customer_dependent_id: dependentId } : {}) } })
+    api.get<AgendaSchemas['CustomerNotes']>('/appointments/customer-notes', { params: { customer_id: customer.id, ...(serviceId ? { service_id: serviceId } : {}), ...(dependentId ? { customer_dependent_id: dependentId } : {}) } })
       .then((res) => { if (active) { setCustomerNotes(res.data?.notes ?? []); setCustomerSegments(res.data?.segments ?? []); } })
       .catch(() => { if (active) { setCustomerNotes([]); setCustomerSegments([]); } });
 
@@ -227,7 +211,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
     }
 
     setLoadingSlots(true);
-    api.get('/appointments/availability', {
+    api.get<AgendaSchemas['Availability']>('/appointments/availability', {
       params: {
         service_id: serviceId,
         branch_id: branchId,
@@ -423,7 +407,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
                     type="button"
                     title={`Cambiar ${vocab.client.toLowerCase()}`}
                     onClick={() => { setCustomer(null); setDependentId(''); }}
-                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                    className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                   >
                     <X size={16} />
                   </button>
@@ -446,7 +430,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
                 <>
                   <div className="flex items-center gap-2">
                     <div className="relative flex-1">
-                      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                       <input
                         type="text"
                         aria-label={`Buscar ${vocab.client.toLowerCase()}`}
@@ -470,9 +454,9 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
                   {customerQuery.trim().length >= 2 && (
                     <div className="mt-1.5 border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-56 overflow-y-auto bg-white">
                       {searching && customerResults.length === 0 ? (
-                        <p className="px-3.5 py-2.5 text-sm text-slate-400">Buscando...</p>
+                        <p className="px-3.5 py-2.5 text-sm text-slate-500">Buscando...</p>
                       ) : customerResults.length === 0 ? (
-                        <p className="px-3.5 py-2.5 text-sm text-slate-400">
+                        <p className="px-3.5 py-2.5 text-sm text-slate-500">
                           Sin resultados.{' '}
                           <button type="button" data-register-query onClick={() => setQuickOpen(true)} className="font-semibold text-brand-accent hover:text-brand-ink">
                             Registrar «{customerQuery.trim()}»
@@ -666,7 +650,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
                                 data-busy-slot={slot}
                                 title={busy[slot]}
                                 onClick={() => setBusyNote({ id: group.professional.id, text: `${slot}: ${busy[slot]}.` })}
-                                className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-400 line-through cursor-help"
+                                className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-500 line-through cursor-help"
                               >
                                 {slot}
                               </button>
@@ -694,7 +678,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
                     </div>
                   );
                 })}
-                <p className="text-xs text-slate-400">Los horarios tachados están ocupados: tócalos para ver el motivo.</p>
+                <p className="text-xs text-slate-500">Los horarios tachados están ocupados: tócalos para ver el motivo.</p>
               </div>
             )}
           </div>

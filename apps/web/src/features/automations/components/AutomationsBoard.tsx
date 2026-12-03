@@ -17,7 +17,7 @@ import AutomationForm from './AutomationForm';
 import { RUN_BADGES, channelLabel, repeatLabel, timingLabel, type Automation, type AutomationRun, type AutomationsPayload } from '../automations';
 import { useVocabulary } from '@/hooks/useVocabulary';
 
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors disabled:opacity-50';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors disabled:opacity-50';
 
 export default function AutomationsBoard() {
   const vocab = useVocabulary();
@@ -134,7 +134,7 @@ export default function AutomationsBoard() {
           <span className="block text-slate-700">{a.results.sent_month} {a.results.sent_month === 1 ? 'enviado' : 'enviados'} · {channelLabel(a.channel)}</span>
           {(a.results.failed_month ?? 0) > 0 && <span className="block text-xs text-rose-600">{a.results.failed_month} con error</span>}
           <span className="block text-xs text-slate-500">{a.results.booked_month} agendaron después</span>
-          {a.results.last_sent_at && <span className="block text-xs text-slate-400">Último: {momentOf(a.results.last_sent_at)}</span>}
+          {a.results.last_sent_at && <span className="block text-xs text-slate-500">Último: {momentOf(a.results.last_sent_at)}</span>}
         </div>
       ),
     },
@@ -145,7 +145,7 @@ export default function AutomationsBoard() {
           {canEdit ? (
             <Switch checked={a.active} disabled={busyId === a.id} onChange={(next) => toggle(a, next)} label={`${a.active ? 'Apagar' : 'Encender'} ${a.label}`} />
           ) : null}
-          <Badge tone={a.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'} nowrap data-state={a.active ? 'on' : 'off'}>
+          <Badge tone={a.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'} nowrap data-state={a.active ? 'on' : 'off'}>
             {a.active ? 'Encendida' : 'Apagada'}
           </Badge>
         </div>

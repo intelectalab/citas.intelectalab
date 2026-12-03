@@ -157,7 +157,7 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
             <span className="block text-sm font-semibold text-slate-800 first-letter:uppercase">
               {formatDate(h.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
             </span>
-            <span className={`block text-xs ${h.days_left < 0 ? 'text-slate-400' : h.days_left <= 7 ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>
+            <span className={`block text-xs ${h.days_left < 0 ? 'text-slate-500' : h.days_left <= 7 ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>
               {holidayDueLabel(h.days_left)}
             </span>
           </div>
@@ -203,16 +203,16 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
         >
           <AlertTriangle size={13} /> {h.affected_count} por resolver
         </button>
-      ) : <span key={`affected-${h.id}`} className="text-sm text-slate-400">{h.closed ? 'Ninguna' : '—'}</span>,
+      ) : <span key={`affected-${h.id}`} className="text-sm text-slate-500">{h.closed ? 'Ninguna' : '—'}</span>,
     },
     {
       header: 'Acciones',
       cell: (h) => h.can_manage ? (
         <div key={`actions-${h.id}`} className="flex items-center gap-1">
-          <button onClick={() => { setEditing(h); setFormOpen(true); }} title="Editar" className="p-1.5 text-slate-400 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors">
+          <button onClick={() => { setEditing(h); setFormOpen(true); }} title="Editar" className="p-1.5 text-slate-500 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors">
             <Edit2 size={16} />
           </button>
-          <button data-delete={h.id} onClick={() => setDeleting(h)} title="Eliminar" className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+          <button data-delete={h.id} onClick={() => setDeleting(h)} title="Eliminar" className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
             <Trash2 size={16} />
           </button>
         </div>
@@ -319,7 +319,7 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
                         </span>
                         <span className="flex items-center gap-2 shrink-0">
                           <Badge tone={statusStyle(a.status).badge} nowrap>{a.status_name}</Badge>
-                          <ChevronRight size={16} className="text-slate-400" />
+                          <ChevronRight size={16} className="text-slate-500" />
                         </span>
                       </button>
                     </li>

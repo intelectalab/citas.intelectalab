@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Ban, Banknote, CreditCard, Landmark, Mail, Printer, Receipt, RotateCcw, Smartphone, TicketPercent, Wallet, ShoppingCart } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { VentasSchemas } from '@/types/panel';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Select from '@/app/components/common/Select';
 import { PagedList } from '@/app/components/common/Pager';
@@ -60,7 +61,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
   const [restock, setRestock] = useState<Record<string, string>>({});
 
   const load = (id: string) =>
-    api.get(`/sales/${id}`)
+    api.get<VentasSchemas['SaleDetail']>(`/sales/${id}`)
       .then((res) => setSale(res.data))
       .catch((err) => setError(apiError(err, 'No se pudo cargar la venta.')));
 

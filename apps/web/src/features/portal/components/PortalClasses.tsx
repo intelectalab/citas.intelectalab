@@ -103,7 +103,7 @@ export default function PortalClasses({ data, proWord, onChanged, onError }: Por
             <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${c.my_status === 'waitlist' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{c.my_status === 'waitlist' ? 'En espera' : 'Inscrito'}</span>
             {c.can_leave
               ? <button type="button" data-portal-class-leave disabled={busy !== ''} onClick={() => setLeaving(c)} className="px-3 py-2 text-sm font-semibold text-slate-600 hover:text-red-600 transition-colors">Salir</button>
-              : own && <span className="text-xs text-slate-400">Para salir, escríbenos</span>}
+              : own && <span className="text-xs text-slate-500">Para salir, escríbenos</span>}
           </>
         ) : (
           <button

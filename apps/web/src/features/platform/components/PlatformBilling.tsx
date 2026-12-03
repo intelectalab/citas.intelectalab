@@ -285,7 +285,7 @@ export default function PlatformBilling() {
           <div>
             <label className={labelClass} htmlFor="retry-days">Volver a cobrar los días</label>
             <input id="retry-days" value={dunning.retry} onChange={(e) => setDunning({ ...dunning, retry: e.target.value })} placeholder="0, 1, 3, 7" className={inputClass} />
-            <p className="text-xs text-slate-400 mt-1">El 0 es el mismo día en que vence.</p>
+            <p className="text-xs text-slate-500 mt-1">El 0 es el mismo día en que vence.</p>
           </div>
           <div>
             <label className={labelClass} htmlFor="remind-days">Avisar los días</label>
@@ -294,12 +294,12 @@ export default function PlatformBilling() {
           <div>
             <label className={labelClass} htmlFor="readonly-day">Queda en solo lectura el día</label>
             <input id="readonly-day" type="number" min={1} max={60} value={dunning.readonly} onChange={(e) => setDunning({ ...dunning, readonly: Number(e.target.value) })} className={inputClass} />
-            <p className="text-xs text-slate-400 mt-1">Puede ver, exportar y pagar, pero no agendar ni vender.</p>
+            <p className="text-xs text-slate-500 mt-1">Puede ver, exportar y pagar, pero no agendar ni vender.</p>
           </div>
           <div>
             <label className={labelClass} htmlFor="cancel-day">Se cancela el plan el día</label>
             <input id="cancel-day" type="number" min={2} max={180} value={dunning.cancel} onChange={(e) => setDunning({ ...dunning, cancel: Number(e.target.value) })} className={inputClass} />
-            <p className="text-xs text-slate-400 mt-1">Sus datos se conservan; si paga, vuelve a tener todo.</p>
+            <p className="text-xs text-slate-500 mt-1">Sus datos se conservan; si paga, vuelve a tener todo.</p>
           </div>
         </div>
         <button type="button" data-dunning-save disabled={busy !== '' || !data.dunning_ready} onClick={saveDunning} className="px-5 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50">

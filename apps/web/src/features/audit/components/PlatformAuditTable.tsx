@@ -119,7 +119,7 @@ export default function PlatformAuditTable() {
       cell: (row) => (
         <div key={`at-${row.id}`}>
           <span className="block text-sm text-slate-700 whitespace-nowrap">{momentOf(row.at)}</span>
-          <span className="block text-xs text-slate-400">{row.device ?? '—'}</span>
+          <span className="block text-xs text-slate-500">{row.device ?? '—'}</span>
         </div>
       ),
     },
@@ -128,7 +128,7 @@ export default function PlatformAuditTable() {
       cell: (row) => (
         <div key={`who-${row.id}`}>
           <span className="block text-sm font-semibold text-slate-800">{row.impersonator ? row.impersonator.name : row.actor.name}</span>
-          <span className="block text-xs text-slate-400">{row.impersonator ? `Como soporte, en la cuenta de ${row.actor.name}` : row.area_label}</span>
+          <span className="block text-xs text-slate-500">{row.impersonator ? `Como soporte, en la cuenta de ${row.actor.name}` : row.area_label}</span>
         </div>
       ),
     },
@@ -145,12 +145,12 @@ export default function PlatformAuditTable() {
       header: 'Empresa',
       cell: (row) => (row.tenant
         ? <Link key={`tenant-${row.id}`} href={tenantHref(row.tenant.id)} className="text-sm font-semibold text-slate-700 hover:text-brand-accent">{row.tenant.name}</Link>
-        : <span key={`tenant-${row.id}`} className="text-sm text-slate-400">Plataforma</span>),
+        : <span key={`tenant-${row.id}`} className="text-sm text-slate-500">Plataforma</span>),
     },
     {
       header: 'Acciones',
       cell: (row) => (
-        <button key={`view-${row.id}`} type="button" data-audit-view={row.id} onClick={() => setViewing(row)} title="Ver el detalle" aria-label="Ver el detalle" className="p-1.5 text-slate-400 hover:text-brand-accent hover:bg-brand-soft/20 rounded-lg transition-colors">
+        <button key={`view-${row.id}`} type="button" data-audit-view={row.id} onClick={() => setViewing(row)} title="Ver el detalle" aria-label="Ver el detalle" className="p-1.5 text-slate-500 hover:text-brand-accent hover:bg-brand-soft/20 rounded-lg transition-colors">
           <Eye size={16} />
         </button>
       ),

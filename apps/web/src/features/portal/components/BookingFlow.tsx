@@ -517,7 +517,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
 
             {!overview.dependents.required && (
               <button type="button" aria-pressed={dependentId === ''} onClick={() => setDependentId('')} className={optionClass(dependentId === '' && !addingPet)}>
-                <span className="w-10 h-10 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center shrink-0"><UserRound size={18} /></span>
+                <span className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><UserRound size={18} /></span>
                 <span className="text-sm font-bold text-slate-800">Para mí</span>
               </button>
             )}
@@ -556,7 +556,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
           <div className="space-y-2.5" data-service-tools>
             <label className="relative block">
               <span className="sr-only">Buscar servicio</span>
-              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" aria-hidden="true" />
               <input
                 type="search"
                 data-service-search
@@ -641,7 +641,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
         {step === 'professional' && (
           <>
             <button type="button" data-professional="any" aria-pressed={professionalId === ''} onClick={() => { setProfessionalId(''); setTime(''); }} className={optionClass(professionalId === '')}>
-              <span className="w-10 h-10 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center shrink-0"><Search size={18} /></span>
+              <span className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Search size={18} /></span>
               <span>
                 <span className="block text-sm font-bold text-slate-800">Cualquiera disponible</span>
                 <span className="block text-xs text-slate-500">Verás más horarios para elegir</span>
@@ -687,7 +687,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
                       disabled={empty && date !== day}
                       onClick={() => pickDate(day)}
                       className={`flex flex-col items-center py-2 rounded-xl border transition-colors disabled:cursor-not-allowed ${
-                        date === day ? 'bg-brand border-brand text-white' : empty ? 'bg-slate-50 border-slate-200 text-slate-400' : 'bg-white border-slate-200 text-slate-700 hover:border-brand-accent'
+                        date === day ? 'bg-brand border-brand text-white' : empty ? 'bg-slate-50 border-slate-200 text-slate-500' : 'bg-white border-slate-200 text-slate-700 hover:border-brand-accent'
                       }`}
                     >
                       <span className="text-[10px] font-semibold uppercase opacity-80">{formatDate(day, { weekday: 'short' }).replace('.', '')}</span>

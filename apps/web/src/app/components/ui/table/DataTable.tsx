@@ -593,7 +593,7 @@ export function DataTable<T extends Record<string, any>>({
                   {filterChips.map((chip, idx) => (
                     <button key={`chip-${idx}`} className={styles.filterChip}>
                       <span>{chip}</span>
-                      <ChevronDown size={13} className="text-slate-400" />
+                      <ChevronDown size={13} className="text-slate-500" />
                     </button>
                   ))}
                 </div>

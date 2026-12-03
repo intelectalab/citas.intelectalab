@@ -105,7 +105,7 @@ export default function PortalShop({ data }: { data: ShopData }) {
           </li>
         ))}
       </ul>
-      <p className="px-5 py-3 text-[11px] text-slate-400 border-t border-slate-100">Al comprar aceptas las condiciones del paquete. Para devoluciones, comunícate con nosotros.</p>
+      <p className="px-5 py-3 text-[11px] text-slate-500 border-t border-slate-100">Al comprar aceptas las condiciones del paquete. Para devoluciones, comunícate con nosotros.</p>
     </section>
   );
 }

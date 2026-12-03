@@ -93,12 +93,12 @@ abstract class LlmProvider implements Provider
         $history = self::history($context);
         $result = $this->send($system, $history, $tools);
 
-        if (!$tools->handoff && empty($result['refused']) && self::stalls((string) ($result['text'] ?? ''))) {
+        if (self::promisedOnly($tools, $result)) {
             $history[] = ['role' => 'assistant', 'text' => trim((string) $result['text'])];
             $history[] = ['role' => 'user', 'text' => self::NUDGE];
             $result = $this->send($system, $history, $tools);
 
-            if (!$tools->handoff && empty($result['refused']) && self::stalls((string) ($result['text'] ?? ''))) {
+            if (self::promisedOnly($tools, $result)) {
                 return ['action' => 'handoff', 'reason' => 'El asistente dijo que iba a revisar algo pero no lo hizo.', 'done' => $tools->done];
             }
         }
@@ -121,6 +121,11 @@ abstract class LlmProvider implements Provider
     }
 
     public const NUDGE = '[Aviso del sistema, no del cliente: no podrás escribirle después. No prometas revisar ni pidas un momento: usa ahora las herramientas que hagan falta y responde con el resultado.]';
+
+    private static function promisedOnly(Tools $tools, array $result): bool
+    {
+        return $tools->handoff === null && empty($result['refused']) && self::stalls((string) ($result['text'] ?? ''));
+    }
 
     public static function stalls(string $text): bool
     {

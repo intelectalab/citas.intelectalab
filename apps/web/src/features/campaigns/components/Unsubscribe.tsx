@@ -44,7 +44,7 @@ export default function Unsubscribe() {
 
         {error && !data && (
           <>
-            <span className="mx-auto mb-5 w-14 h-14 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center"><MailX size={26} /></span>
+            <span className="mx-auto mb-5 w-14 h-14 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center"><MailX size={26} /></span>
             <h1 className="text-xl font-extrabold text-brand-ink mb-2">Enlace no válido</h1>
             <p className="text-sm text-slate-500">{error}</p>
           </>

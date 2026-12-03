@@ -204,7 +204,7 @@ export default function DataMigration() {
                     empty="No hay filas en este grupo."
                     renderRow={(r) => (
                       <li key={r.row} data-migration-row={r.row} data-action-type={r.action} className="px-4 py-2.5 flex items-start gap-3">
-                        <span className="w-12 shrink-0 text-xs font-mono text-slate-400 pt-0.5">Fila {r.row}</span>
+                        <span className="w-12 shrink-0 text-xs font-mono text-slate-500 pt-0.5">Fila {r.row}</span>
                         <div className="flex-1 min-w-0">
                           <span className="block text-sm font-semibold text-slate-800 truncate">{r.label}</span>
                           {r.external && <span className="block text-xs text-slate-500">Código anterior: {r.external}</span>}

@@ -7,6 +7,7 @@ import { DataTable, type Column, type ExportColumn, type FilterConfig, type Metr
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { CustomerLink } from '@/app/components/common/PersonLink';
 import { api } from '@/lib/axios';
+import type { VentasSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
 import { dayOf, toISO } from '@/app/components/ui/table/dateFilters';
 import { currentCurrency } from '@/lib/currency';
@@ -49,7 +50,7 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
   const [error, setError] = useState('');
 
   const load = useCallback(() => {
-    api.get('/payments')
+    api.get<VentasSchemas['PaymentsList']>('/payments')
       .then((res) => { setPayments(res.data.payments); setMethods(res.data.methods); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los pagos.')));
   }, []);
@@ -132,7 +133,7 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
       cell: (payment) => (
         <div key={`at-${payment.id}`}>
           <span className="block text-sm text-slate-700">{momentOf(payment.at)}</span>
-          <span className="block text-xs text-slate-400">{payment.by ?? '—'}</span>
+          <span className="block text-xs text-slate-500">{payment.by ?? '—'}</span>
         </div>
       ),
     },
@@ -145,7 +146,7 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
           </span>
           <div>
             <span className="block text-sm font-semibold text-slate-800">{payment.method_label}</span>
-            <span className="block text-xs text-slate-400">{payment.kind === 'refund' ? 'Devolución' : payment.reference ?? (payment.register ?? 'Cobro')}</span>
+            <span className="block text-xs text-slate-500">{payment.kind === 'refund' ? 'Devolución' : payment.reference ?? (payment.register ?? 'Cobro')}</span>
           </div>
         </div>
       ),
@@ -156,7 +157,7 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
         <button key={`sale-${payment.id}`} type="button" data-view={payment.sale_code} onClick={() => setViewing(payment.sale_id)} className={`${styles.customerName} hover:text-brand-accent transition-colors text-left tabular-nums`}>
           {payment.sale_code}
         </button>
-      ) : <span key={`sale-${payment.id}`} className="text-sm text-slate-400">—</span>),
+      ) : <span key={`sale-${payment.id}`} className="text-sm text-slate-500">—</span>),
     },
     {
       header: vocab.client,
@@ -164,8 +165,8 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
         <div key={`customer-${payment.id}`}>
           {payment.customer
             ? <CustomerLink id={payment.customer.id} className="text-sm font-semibold text-slate-800">{payment.customer.name}</CustomerLink>
-            : <span className="text-sm text-slate-400">Sin cliente</span>}
-          <span className="block text-xs text-slate-400">{[payment.branch_name, payment.register].filter(Boolean).join(' · ') || '—'}</span>
+            : <span className="text-sm text-slate-500">Sin cliente</span>}
+          <span className="block text-xs text-slate-500">{[payment.branch_name, payment.register].filter(Boolean).join(' · ') || '—'}</span>
         </div>
       ),
     },

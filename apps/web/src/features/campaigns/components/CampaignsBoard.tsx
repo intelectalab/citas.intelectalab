@@ -81,7 +81,7 @@ export default function CampaignsBoard() {
       cell: (c) => (
         <div key={`name-${c.id}`} className="min-w-0 max-w-sm">
           <Link href={`/campaigns/${c.id}`} data-open-campaign={c.name} className={`${styles.customerName} hover:text-brand-accent transition-colors truncate block`}>{c.name}</Link>
-          <span className="block text-xs text-slate-400 truncate">{c.channel && c.channel !== 'email' ? `${c.channel_label} · ` : ''}{c.audience}</span>
+          <span className="block text-xs text-slate-500 truncate">{c.channel && c.channel !== 'email' ? `${c.channel_label} · ` : ''}{c.audience}</span>
         </div>
       ),
     },
@@ -94,7 +94,7 @@ export default function CampaignsBoard() {
       cell: (c) => (
         <div key={`at-${c.id}`} className="text-sm">
           <span className="block text-slate-700">{momentOf(c.sent_at ?? c.scheduled_at ?? c.created_at)}</span>
-          <span className="block text-xs text-slate-400">{c.status === 'scheduled' ? 'Sale ese día' : c.status === 'draft' ? 'Sin enviar' : c.by ? `Por ${c.by}` : ''}</span>
+          <span className="block text-xs text-slate-500">{c.status === 'scheduled' ? 'Sale ese día' : c.status === 'draft' ? 'Sin enviar' : c.by ? `Por ${c.by}` : ''}</span>
         </div>
       ),
     },
@@ -126,12 +126,12 @@ export default function CampaignsBoard() {
       header: 'Acciones',
       cell: (c) => (
         <div key={`actions-${c.id}`} className="flex items-center gap-1">
-          <Link href={`/campaigns/${c.id}`} title="Ver resultados" className="p-1.5 text-slate-400 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors"><Eye size={16} /></Link>
+          <Link href={`/campaigns/${c.id}`} title="Ver resultados" className="p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors"><Eye size={16} /></Link>
           {c.editable && can('campaigns.edit') && (
-            <button type="button" title="Cambiar campaña" onClick={() => openCampaign(c)} className="p-1.5 text-slate-400 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors"><Pencil size={16} /></button>
+            <button type="button" title="Cambiar campaña" onClick={() => openCampaign(c)} className="p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors"><Pencil size={16} /></button>
           )}
           <Can permission="campaigns.create" what="crear campañas">
-            <button type="button" title="Duplicar: crear una campaña nueva con lo mismo" data-action="duplicate" data-duplicate={c.name} onClick={() => openCampaign(null, c)} className="p-1.5 text-slate-400 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors"><Copy size={16} /></button>
+            <button type="button" title="Duplicar: crear una campaña nueva con lo mismo" data-action="duplicate" data-duplicate={c.name} onClick={() => openCampaign(null, c)} className="p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors"><Copy size={16} /></button>
           </Can>
         </div>
       ),

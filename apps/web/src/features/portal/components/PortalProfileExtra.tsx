@@ -38,11 +38,11 @@ export default function PortalProfileExtra({ birthDate, district, onSaved, onErr
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm pt-3 border-t border-slate-100" data-profile-extra>
         <div>
           <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Fecha de nacimiento</dt>
-          <dd className="flex items-center gap-1.5 font-semibold text-slate-800"><Cake size={14} className="text-slate-400" /> {birthDate ? formatDate(birthDate, { day: 'numeric', month: 'long', year: 'numeric' }) : 'Sin registrar'}</dd>
+          <dd className="flex items-center gap-1.5 font-semibold text-slate-800"><Cake size={14} className="text-slate-500" /> {birthDate ? formatDate(birthDate, { day: 'numeric', month: 'long', year: 'numeric' }) : 'Sin registrar'}</dd>
         </div>
         <div>
           <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Distrito</dt>
-          <dd className="flex items-center gap-1.5 font-semibold text-slate-800"><MapPin size={14} className="text-slate-400" /> {district || 'Sin registrar'}</dd>
+          <dd className="flex items-center gap-1.5 font-semibold text-slate-800"><MapPin size={14} className="text-slate-500" /> {district || 'Sin registrar'}</dd>
         </div>
         <div className="sm:col-span-2">
           <button type="button" data-action="edit-profile-extra" onClick={() => setEditing(true)} className="text-xs font-bold text-brand-accent hover:text-brand-ink">

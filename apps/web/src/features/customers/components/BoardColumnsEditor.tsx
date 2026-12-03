@@ -131,8 +131,8 @@ export default function BoardColumnsEditor({ isOpen, info, clientsWord, onClose,
             <div key={column.key} data-column-row={column.name} className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5" style={{ borderLeft: `4px solid ${column.color}` }}>
               <div className="flex items-center gap-2">
                 <div className="flex flex-col">
-                  <button type="button" aria-label="Subir" data-action="up" disabled={index === 0} onClick={() => shift(index, -1)} className="p-0.5 text-slate-400 hover:text-brand-ink disabled:opacity-30"><ArrowUp size={14} /></button>
-                  <button type="button" aria-label="Bajar" data-action="down" disabled={index === columns.length - 1} onClick={() => shift(index, 1)} className="p-0.5 text-slate-400 hover:text-brand-ink disabled:opacity-30"><ArrowDown size={14} /></button>
+                  <button type="button" aria-label="Subir" data-action="up" disabled={index === 0} onClick={() => shift(index, -1)} className="p-0.5 text-slate-500 hover:text-brand-ink disabled:opacity-30"><ArrowUp size={14} /></button>
+                  <button type="button" aria-label="Bajar" data-action="down" disabled={index === columns.length - 1} onClick={() => shift(index, 1)} className="p-0.5 text-slate-500 hover:text-brand-ink disabled:opacity-30"><ArrowDown size={14} /></button>
                 </div>
                 <input
                   aria-label="Nombre de la columna"
@@ -151,7 +151,7 @@ export default function BoardColumnsEditor({ isOpen, info, clientsWord, onClose,
                   disabled={columns.length === 1}
                   title={columns.length === 1 ? 'El tablero necesita al menos una columna' : 'Borrar columna'}
                   onClick={() => remove(column)}
-                  className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                  className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
                 >
                   <Trash2 size={16} />
                 </button>

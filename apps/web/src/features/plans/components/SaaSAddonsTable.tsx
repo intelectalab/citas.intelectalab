@@ -124,9 +124,9 @@ export default function SaaSAddonsTable() {
       header: 'Acciones',
       cell: (row) => (
         <div key={`a-${row.id}`} className="flex items-center gap-1">
-          <button type="button" data-addon-edit={row.id} onClick={() => start(row)} title="Editar" aria-label="Editar" className="p-1.5 text-slate-400 hover:text-brand-accent hover:bg-brand-soft/20 rounded-lg"><Pencil size={16} /></button>
+          <button type="button" data-addon-edit={row.id} onClick={() => start(row)} title="Editar" aria-label="Editar" className="p-1.5 text-slate-500 hover:text-brand-accent hover:bg-brand-soft/20 rounded-lg"><Pencil size={16} /></button>
           {row.tenants === 0 && (
-            <button type="button" data-addon-delete={row.id} disabled={deleting !== ''} onClick={() => remove(row)} title="Eliminar" aria-label="Eliminar" className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg">
+            <button type="button" data-addon-delete={row.id} disabled={deleting !== ''} onClick={() => remove(row)} title="Eliminar" aria-label="Eliminar" className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg">
               {deleting === row.id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
             </button>
           )}

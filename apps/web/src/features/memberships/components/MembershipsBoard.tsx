@@ -19,7 +19,7 @@ import { STATUS_BADGES, daysLeftLabel, includedLeftText, shortDate, type Custome
 type Tab = 'members' | 'plans';
 type View = 'all' | 'active' | 'expiring' | 'grace' | 'expired';
 
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
 export default function MembershipsBoard() {
   const router = useRouter();
@@ -137,7 +137,7 @@ export default function MembershipsBoard() {
           <span className="p-2 rounded-lg shrink-0 bg-brand-soft/20 text-brand-ink"><BadgeCheck size={16} /></span>
           <div className="min-w-0">
             <span className={styles.customerName} data-membership={m.code}>{m.customer ? <CustomerLink id={m.customer.id}>{m.customer.name}</CustomerLink> : '—'}</span>
-            <Link href={`/memberships/${m.id}`} data-membership-link={m.code} className="block text-xs text-slate-400 hover:text-brand-accent hover:underline"><span className="font-mono">{m.code}</span> · {m.name}</Link>
+            <Link href={`/memberships/${m.id}`} data-membership-link={m.code} className="block text-xs text-slate-500 hover:text-brand-accent hover:underline"><span className="font-mono">{m.code}</span> · {m.name}</Link>
           </div>
         </div>
       ),
@@ -146,8 +146,8 @@ export default function MembershipsBoard() {
       header: 'Este periodo',
       cell: (m) => (
         <div key={`use-${m.id}`} className="text-xs text-slate-600 max-w-[16rem]">
-          {m.included.length ? includedLeftText(m.included) : <span className="text-slate-400">{m.status === 'active' || m.status === 'grace' ? 'Sin servicios incluidos' : '—'}</span>}
-          {m.period_end && m.included.length > 0 && <span className="block text-slate-400">Periodo hasta el {shortDate(m.period_end)}</span>}
+          {m.included.length ? includedLeftText(m.included) : <span className="text-slate-500">{m.status === 'active' || m.status === 'grace' ? 'Sin servicios incluidos' : '—'}</span>}
+          {m.period_end && m.included.length > 0 && <span className="block text-slate-500">Periodo hasta el {shortDate(m.period_end)}</span>}
         </div>
       ),
     },
@@ -156,7 +156,7 @@ export default function MembershipsBoard() {
       cell: (m) => (
         <div key={`days-${m.id}`} className="text-sm">
           <span className={`block font-medium ${(m.status === 'active' && m.days_left <= 7) || m.status === 'grace' ? 'text-amber-700' : 'text-slate-700'}`}>{daysLeftLabel(m)}</span>
-          <span className="block text-xs text-slate-400">Desde el {shortDate(m.starts_at)}</span>
+          <span className="block text-xs text-slate-500">Desde el {shortDate(m.starts_at)}</span>
         </div>
       ),
     },
@@ -168,7 +168,7 @@ export default function MembershipsBoard() {
         </span>
       ),
     },
-    { header: 'Precio', cell: (m) => <span key={`price-${m.id}`} className="text-sm font-semibold text-slate-800 tabular-nums whitespace-nowrap">{money(m.price, m.currency)} <span className="block text-xs font-normal text-slate-400">{m.period_label}</span></span> },
+    { header: 'Precio', cell: (m) => <span key={`price-${m.id}`} className="text-sm font-semibold text-slate-800 tabular-nums whitespace-nowrap">{money(m.price, m.currency)} <span className="block text-xs font-normal text-slate-500">{m.period_label}</span></span> },
     { header: 'Estado', cell: (m) => <Badge key={`status-${m.id}`} data-status={m.status} tone={STATUS_BADGES[m.status]} nowrap>{m.status_label}</Badge> },
     {
       header: 'Acciones',
@@ -188,7 +188,7 @@ export default function MembershipsBoard() {
           <span className="p-2 rounded-lg shrink-0 bg-brand-soft/20 text-brand-ink"><BadgeCheck size={16} /></span>
           <div className="min-w-0">
             <button type="button" data-edit-plan={p.name} disabled={!data?.can.edit} onClick={() => openPlan(p)} className={`${styles.customerName} hover:text-brand-accent transition-colors text-left disabled:hover:text-inherit`}>{p.name}</button>
-            <span className="block text-xs text-slate-400">{p.benefits_text}</span>
+            <span className="block text-xs text-slate-500">{p.benefits_text}</span>
           </div>
         </div>
       ),
@@ -196,7 +196,7 @@ export default function MembershipsBoard() {
     { header: 'Precio', cell: (p) => <span key={`price-${p.id}`} className="text-sm font-semibold text-slate-800 tabular-nums">{money(p.price, p.currency)} <span className="text-xs font-normal text-slate-500">{p.per_label}</span></span> },
     { header: 'Descuento', cell: (p) => <span key={`disc-${p.id}`} className="text-sm text-slate-700 tabular-nums">{p.discount_percent > 0 ? `${p.discount_percent} %` : '—'}</span> },
     { header: 'Socios vigentes', cell: (p) => <span key={`members-${p.id}`} className="text-sm text-slate-700 tabular-nums">{p.members}</span> },
-    { header: 'Estado', cell: (p) => <Badge key={`status-${p.id}`} tone={p.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}>{p.status === 'active' ? 'Se vende' : 'Apagado'}</Badge> },
+    { header: 'Estado', cell: (p) => <Badge key={`status-${p.id}`} tone={p.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-600'}>{p.status === 'active' ? 'Se vende' : 'Apagado'}</Badge> },
     {
       header: 'Acciones',
       cell: (p) => (

@@ -77,7 +77,7 @@ export default function CustomerMessages({ customer, consents: initial, canView,
             <div key={channel} className="flex items-center justify-between gap-3 px-4 py-2.5">
               <div className="min-w-0">
                 <span className="block text-sm text-slate-700">{label}</span>
-                {consents[channel].at && <span className="block text-[11px] text-slate-400">{consents[channel].granted ? 'Aceptó' : 'Lo retiró'} {momentOf(consents[channel].at!)}{consents[channel].source === 'portal' ? ' desde el portal' : ''}</span>}
+                {consents[channel].at && <span className="block text-[11px] text-slate-500">{consents[channel].granted ? 'Aceptó' : 'Lo retiró'} {momentOf(consents[channel].at!)}{consents[channel].source === 'portal' ? ' desde el portal' : ''}</span>}
               </div>
               <Switch checked={consents[channel].granted} onChange={(on) => toggle(channel, on)} label={label} disabled={!canEditConsents} />
             </div>

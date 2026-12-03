@@ -159,11 +159,11 @@ export default function Select({
           {...keyboard}
           onClick={toggle}
           className={`flex items-center gap-1 text-xs leading-5 font-medium rounded-md pl-2 pr-1 select-none transition-colors ${
-            disabled ? 'text-slate-400 cursor-not-allowed' : 'text-slate-700 cursor-pointer hover:bg-slate-100'
+            disabled ? 'text-slate-500 cursor-not-allowed' : 'text-slate-700 cursor-pointer hover:bg-slate-100'
           } ${isOpen ? 'bg-slate-100' : ''}`}
         >
           <span className={`truncate max-w-48 ${!selectedOption ? 'text-slate-500' : ''}`}>{selectedOption ? selectedOption.label : placeholder}</span>
-          <ChevronDown size={13} className={`text-slate-400 transition-transform duration-200 ${isOpen ? 'transform rotate-180' : ''}`} />
+          <ChevronDown size={13} className={`text-slate-500 transition-transform duration-200 ${isOpen ? 'transform rotate-180' : ''}`} />
         </div>
         {menu}
       </div>
@@ -190,7 +190,7 @@ export default function Select({
           className={`text-sm border rounded-lg py-2.5 flex items-center justify-between transition-all select-none ${
             onAdd ? 'flex-1 min-w-0' : 'w-full'
           } ${
-            disabled ? 'bg-slate-50 text-slate-400 cursor-not-allowed' : 'bg-white text-slate-800 cursor-pointer'
+            disabled ? 'bg-slate-50 text-slate-500 cursor-not-allowed' : 'bg-white text-slate-800 cursor-pointer'
           } ${
             icon ? 'pl-9 pr-3' : 'px-3.5'
           } ${
@@ -200,7 +200,7 @@ export default function Select({
           } ${error ? 'border-red-500 ring-red-200' : ''}`}
         >
           {icon && (
-            <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400 mt-6">
+            <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-500 mt-6">
               {icon}
             </span>
           )}
@@ -211,7 +211,7 @@ export default function Select({
 
           <ChevronDown
             size={16}
-            className={`text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'transform rotate-180' : ''}`}
+            className={`text-slate-500 shrink-0 transition-transform duration-200 ${isOpen ? 'transform rotate-180' : ''}`}
           />
         </div>
 

@@ -16,15 +16,8 @@ import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import type { PosService, WalkInOptions } from '../pos';
 
-export interface BookedWalkIn {
-  id: string;
-  code: string;
-  starts_at: string;
-  status_name: string;
-  customer: PickedCustomer;
-  service: PosService;
-  professional: string;
-}
+import type { VentasSchemas } from '@/types/panel';
+export type BookedWalkIn = VentasSchemas['BookedWalkIn'];
 
 interface WalkInPanelProps {
   isOpen: boolean;
@@ -66,7 +59,7 @@ export default function WalkInPanel({ isOpen, onClose, branchId, services, custo
     setLoading(true);
     setChoice(null);
     setError('');
-    api.get('/pos/walk-in', { params: { branch_id: branchId, service_id: serviceId } })
+    api.get<VentasSchemas['WalkInOptions']>('/pos/walk-in', { params: { branch_id: branchId, service_id: serviceId } })
       .then((res) => {
         const data: WalkInOptions = res.data;
         setOptions(data);
@@ -170,7 +163,7 @@ export default function WalkInPanel({ isOpen, onClose, branchId, services, custo
                               {slot}
                             </button>
                           ))}
-                          {!pro.free_now && pro.slots.length === 0 && <span className="text-xs text-slate-400">No le quedan horarios libres hoy.</span>}
+                          {!pro.free_now && pro.slots.length === 0 && <span className="text-xs text-slate-500">No le quedan horarios libres hoy.</span>}
                         </div>
                       </li>
                     ))}

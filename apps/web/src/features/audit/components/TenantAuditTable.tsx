@@ -129,7 +129,7 @@ export default function TenantAuditTable() {
     return (
       <>
         <span className="block">{link}</span>
-        <span className="block text-xs text-slate-400">{row.actor.type === 'staff' ? row.area_label : ACTOR_TYPES[row.actor.type]}</span>
+        <span className="block text-xs text-slate-500">{row.actor.type === 'staff' ? row.area_label : ACTOR_TYPES[row.actor.type]}</span>
       </>
     );
   };
@@ -140,7 +140,7 @@ export default function TenantAuditTable() {
       cell: (row) => (
         <div key={`at-${row.id}`}>
           <span className="block text-sm text-slate-700 whitespace-nowrap">{momentOf(row.at)}</span>
-          <span className="block text-xs text-slate-400">{row.device ?? '—'}</span>
+          <span className="block text-xs text-slate-500">{row.device ?? '—'}</span>
         </div>
       ),
     },
@@ -158,7 +158,7 @@ export default function TenantAuditTable() {
     {
       header: 'Acciones',
       cell: (row) => (
-        <button key={`view-${row.id}`} type="button" data-audit-view={row.id} onClick={() => setViewing(row)} title="Ver el detalle" aria-label="Ver el detalle" className="p-1.5 text-slate-400 hover:text-brand-accent hover:bg-brand-soft/20 rounded-lg transition-colors">
+        <button key={`view-${row.id}`} type="button" data-audit-view={row.id} onClick={() => setViewing(row)} title="Ver el detalle" aria-label="Ver el detalle" className="p-1.5 text-slate-500 hover:text-brand-accent hover:bg-brand-soft/20 rounded-lg transition-colors">
           <Eye size={16} />
         </button>
       ),

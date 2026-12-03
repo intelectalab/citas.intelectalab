@@ -64,7 +64,7 @@ export default function PlatformIntegrationStatus() {
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-bold text-brand-ink">{item.name}{item.provider ? <span className="font-medium text-slate-500"> · {item.provider}</span> : null}</span>
                     <span className="block text-xs text-slate-500">{item.purpose}</span>
-                    <span className="block text-xs text-slate-400 mt-0.5">Dónde: {item.where}</span>
+                    <span className="block text-xs text-slate-500 mt-0.5">Dónde: {item.where}</span>
                     {item.detail && <span className={`block text-xs mt-0.5 ${item.state === 'error' ? 'text-rose-700' : 'text-slate-600'}`}>{item.detail}</span>}
                   </span>
                   <Badge tone={TONES[item.state]} bold nowrap className="self-start sm:self-center shrink-0">{item.state_label}</Badge>

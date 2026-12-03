@@ -92,7 +92,7 @@ export default function PlatformHealth() {
     { header: 'Empresa', cell: (r) => <Link href={`/admin/tenants/${r.id}`} className="font-semibold text-brand-ink hover:text-brand-accent hover:underline" data-health-row={r.id}>{r.name}</Link> },
     { header: 'Plan', cell: (r) => <span>{r.plan ?? '—'}<span className="block text-xs text-slate-500">{r.status_label}{r.trial_days_left !== null ? ` · vence en ${r.trial_days_left} ${r.trial_days_left === 1 ? 'día' : 'días'}` : ''}</span></span> },
     { header: 'Riesgo', cell: (r) => <span className="flex items-center gap-2"><Badge tone={LEVEL[r.level].tone} bold nowrap>{LEVEL[r.level].label}</Badge><span className="text-xs text-slate-500">{r.score} pts</span></span> },
-    { header: 'Por qué', cell: (r) => r.signals.length ? <span className="flex flex-wrap gap-1">{r.signals.map((s) => <Badge key={s.key} tone={SIGNAL_TONE[s.key] ?? 'bg-slate-100 text-slate-700'} nowrap>{s.label}</Badge>)}</span> : <span className="text-slate-400">Nada que revisar</span> },
+    { header: 'Por qué', cell: (r) => r.signals.length ? <span className="flex flex-wrap gap-1">{r.signals.map((s) => <Badge key={s.key} tone={SIGNAL_TONE[s.key] ?? 'bg-slate-100 text-slate-700'} nowrap>{s.label}</Badge>)}</span> : <span className="text-slate-500">Nada que revisar</span> },
     { header: 'Último ingreso', cell: (r) => (data?.login_ready ? (r.days_away === null ? 'Nunca' : r.days_away === 0 ? 'Hoy' : `Hace ${r.days_away} ${r.days_away === 1 ? 'día' : 'días'}`) : '—') },
     { header: 'Citas (30 días)', cell: (r) => r.appointments },
   ];

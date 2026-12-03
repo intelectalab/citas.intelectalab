@@ -103,7 +103,7 @@ export default function FormServiceCategory({
                     <button
                         type="button"
                         onClick={handleClose}
-                        className="p-1 text-slate-400 hover:text-slate-600 rounded-lg transition-colors"
+                        className="p-1 text-slate-500 hover:text-slate-600 rounded-lg transition-colors"
                     >
                         <X size={18} />
                     </button>

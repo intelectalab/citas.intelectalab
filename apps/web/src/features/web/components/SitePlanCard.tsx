@@ -54,9 +54,9 @@ export default function SitePlanCard({ plan, previous, cycle, onSelect, index, b
 
       <div className="mt-4" data-plan-price={yearly ? plan.price_yearly : plan.price_monthly}>
         <div className="flex items-baseline gap-1">
-          <span className={`text-sm font-bold ${popular ? 'text-white/70' : 'text-slate-400'}`}>{symbol}</span>
+          <span className={`text-sm font-bold ${popular ? 'text-white/70' : 'text-slate-500'}`}>{symbol}</span>
           <span key={`${cycle}-${plan.id}`} className={`text-4xl font-black tabular-nums tracking-tight site-pop ${popular ? 'text-white' : 'text-brand-ink'}`}>{money(yearly ? plan.price_yearly : plan.price_monthly)}</span>
-          <span className={`text-xs font-semibold ${popular ? 'text-white/60' : 'text-slate-400'}`}>{yearly ? '/ año' : '/ mes'}</span>
+          <span className={`text-xs font-semibold ${popular ? 'text-white/60' : 'text-slate-500'}`}>{yearly ? '/ año' : '/ mes'}</span>
         </div>
         <p className={`text-[11px] mt-1 min-h-4 whitespace-nowrap ${popular ? 'text-white/70' : 'text-slate-500'}`}>
           {yearly ? <>Equivale a {symbol} {money(Math.round(plan.price_yearly / 12))} al mes{saving > 0 && <span className={`font-bold ${popular ? 'text-brand-soft' : 'text-emerald-700'}`} data-plan-saving> · ahorras {symbol} {money(saving)}</span>}</> : trial ? `${trial} ${trial === 1 ? 'día' : 'días'} gratis, sin tarjeta` : 'Pago mes a mes'}

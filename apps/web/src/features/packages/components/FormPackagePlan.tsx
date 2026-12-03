@@ -252,7 +252,7 @@ export default function FormPackagePlan({ isOpen, onClose, initialData, options,
                     <input aria-label="Sesiones" inputMode="numeric" className={`${inputClass} text-center`} value={row.sessions} onChange={(e) => changeRow(row.key, { sessions: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
                   </div>
                   {rows.length > 1 && (
-                    <button type="button" title="Quitar servicio" onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))} className="mt-1 p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+                    <button type="button" title="Quitar servicio" onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))} className="mt-1 p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
                       <Trash2 size={15} />
                     </button>
                   )}
@@ -316,7 +316,7 @@ export default function FormPackagePlan({ isOpen, onClose, initialData, options,
                       return (
                         <div key={weekday} className="flex items-center gap-3 px-3.5 py-2" data-weekday={weekday}>
                           <Switch checked={Boolean(day)} onChange={(on) => toggleDay(weekday, on)} label={`Sesión los ${WEEKDAYS[weekday]}`} />
-                          <span className={`w-24 text-sm capitalize ${day ? 'font-semibold text-slate-800' : 'text-slate-400'}`}>{WEEKDAYS[weekday]}</span>
+                          <span className={`w-24 text-sm capitalize ${day ? 'font-semibold text-slate-800' : 'text-slate-500'}`}>{WEEKDAYS[weekday]}</span>
                           {day && (
                             <div className="w-40">
                               <TimeField size="compact" ariaLabel={`Hora del ${WEEKDAYS[weekday]}`} placeholder="Hora (opcional)" value={day.time ?? ''} clearable

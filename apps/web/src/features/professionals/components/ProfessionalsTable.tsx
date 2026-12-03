@@ -261,7 +261,7 @@ export default function ProfessionalsTable() {
               </div>
             </div>
 
-            <div className="text-xs text-slate-500 bg-slate-100/80 border border-slate-200/60 p-3 rounded-xl font-medium">
+            <div className="text-xs text-slate-600 bg-slate-100/80 border border-slate-200/60 p-3 rounded-xl font-medium">
               Asegúrate de copiar las credenciales de forma segura antes de cerrar.
             </div>
           </div>
@@ -353,7 +353,7 @@ export default function ProfessionalsTable() {
                   <span className="block h-full rounded-full" style={{ width: `${info.occupancy}%`, backgroundColor: info.color || '#3C7DC4' }} />
                 </span>
               </>
-            ) : info ? <span className="block text-xs text-slate-400">No atiende hoy</span> : null}
+            ) : info ? <span className="block text-xs text-slate-500">No atiende hoy</span> : null}
           </div>
         );
       },
@@ -365,7 +365,7 @@ export default function ProfessionalsTable() {
         return (
           <div key={`where-${prof.id}`} className="text-xs text-slate-600">
             <span className="block">{info ? (info.branches.length ? info.branches.join(' · ') : 'Sin horario') : ''}</span>
-            <span className="block text-slate-400" data-services-count={info?.services_count ?? ''}>{info ? `${info.services_count} ${info.services_count === 1 ? 'servicio' : 'servicios'}` : ''}</span>
+            <span className="block text-slate-500" data-services-count={info?.services_count ?? ''}>{info ? `${info.services_count} ${info.services_count === 1 ? 'servicio' : 'servicios'}` : ''}</span>
           </div>
         );
       },
@@ -377,9 +377,9 @@ export default function ProfessionalsTable() {
           {prof.document_number ? (
             <>
               <span className="block font-medium font-mono">{prof.document_number}</span>
-              {prof.type_document?.name && <span className="block text-xs text-slate-400">{prof.type_document.name}</span>}
+              {prof.type_document?.name && <span className="block text-xs text-slate-500">{prof.type_document.name}</span>}
             </>
-          ) : <span className="text-slate-400 italic">Sin registrar</span>}
+          ) : <span className="text-slate-500 italic">Sin registrar</span>}
         </div>
       ),
     },
@@ -387,7 +387,7 @@ export default function ProfessionalsTable() {
       header: 'Celular',
       cell: (prof) => (
         <div key={`phone-${prof.id}`} className="text-sm font-medium text-slate-700 font-mono whitespace-nowrap">
-          {prof.phone ? prof.phone : <span className="text-slate-400 italic font-sans font-normal">Sin registrar</span>}
+          {prof.phone ? prof.phone : <span className="text-slate-500 italic font-sans font-normal">Sin registrar</span>}
         </div>
       ),
     },
@@ -402,7 +402,7 @@ export default function ProfessionalsTable() {
               </span>
             ))
           ) : (
-            <span className="text-xs text-slate-400 italic">Sin especialidades</span>
+            <span className="text-xs text-slate-500 italic">Sin especialidades</span>
           )}
         </div>
       ),
@@ -431,28 +431,28 @@ export default function ProfessionalsTable() {
             href={`/professionals/${prof.id}`}
             data-open={prof.id}
             title={`Ver la página de ${prof.display_name}`}
-            className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
           >
             <Eye size={16} />
           </Link>
           <Can permission="schedules.edit" what="cambiar horarios"><button
             onClick={() => setScheduleProfessional(prof)}
             title="Horario y ausencias"
-            className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors"
           >
             <CalendarClock size={16} />
           </button></Can>
           <Can permission="professionals.edit" what={`editar ${vocab.pros.toLowerCase()}`}><button 
             onClick={() => { setEditingProfessional(prof); setShowFormModal(true); }}
             title={`Editar ${proLower}`}
-            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
           >
             <Pencil size={16} />
           </button></Can>
           <Can permission="professionals.delete" what={`eliminar ${vocab.pros.toLowerCase()}`}><button 
             onClick={() => handleDelete(prof.id)}
             title={`Eliminar ${proLower}`}
-            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
           >
             <Trash2 size={16} />
           </button></Can>

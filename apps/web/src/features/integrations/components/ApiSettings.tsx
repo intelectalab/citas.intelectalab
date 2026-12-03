@@ -213,10 +213,10 @@ function KeyRow({ apiKey, data, canEdit, onRevoked }: { apiKey: ApiKey; data: Ap
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-bold text-brand-ink">{apiKey.name}</span>
           <code className="text-xs text-slate-500">{apiKey.prefix}…</code>
-          {apiKey.revoked_at ? <Badge tone="bg-slate-100 text-slate-500">Revocada</Badge> : <Badge tone="bg-emerald-50 text-emerald-700">Activa</Badge>}
+          {apiKey.revoked_at ? <Badge tone="bg-slate-100 text-slate-600">Revocada</Badge> : <Badge tone="bg-emerald-50 text-emerald-700">Activa</Badge>}
         </div>
         <p className="text-xs text-slate-500">{scopes.join(' · ')}</p>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           {apiKey.revoked_at ? `Revocada el ${momentOf(apiKey.revoked_at)}${apiKey.revoked_by ? ` por ${apiKey.revoked_by}` : ''}` : apiKey.last_used_at ? `Último uso: ${momentOf(apiKey.last_used_at)}` : 'Todavía no se usa'}
           {apiKey.created_by ? ` · Creada por ${apiKey.created_by}` : ''}
         </p>
@@ -313,11 +313,11 @@ export default function ApiSettings() {
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <Link href={`/settings/webhooks/${hook.id}`} className="text-sm font-bold text-brand-ink hover:text-brand-accent break-all">{hook.description || hook.url}</Link>
-                  {!hook.active && <Badge tone="bg-slate-100 text-slate-500">Pausado</Badge>}
+                  {!hook.active && <Badge tone="bg-slate-100 text-slate-600">Pausado</Badge>}
                   {hook.last && <Badge tone={DELIVERY_TONES[hook.last.status]}>Último: {hook.last.status_label}</Badge>}
                 </div>
                 {hook.description && <p className="text-xs text-slate-500 break-all">{hook.url}</p>}
-                <p className="text-xs text-slate-400">{hook.events.map((e) => data.events.find((x) => x.key === e)?.label ?? e).join(' · ')}</p>
+                <p className="text-xs text-slate-500">{hook.events.map((e) => data.events.find((x) => x.key === e)?.label ?? e).join(' · ')}</p>
               </div>
               <div className="flex flex-wrap gap-1">
                 <Link href={`/settings/webhooks/${hook.id}`} className="px-3 py-1.5 text-xs font-semibold text-brand-accent hover:bg-slate-50 rounded-lg">Ver envíos</Link>

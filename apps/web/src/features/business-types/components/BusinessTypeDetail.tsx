@@ -53,7 +53,7 @@ function ServiceFlags({ service }: { service: TemplateService }) {
   return (
     <div className="flex flex-wrap gap-1">
       {flags.map((flag) => (
-        <span key={flag.label} title={flag.label} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-medium">
+        <span key={flag.label} title={flag.label} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-medium">
           {flag.icon} {flag.label}
         </span>
       ))}
@@ -152,7 +152,7 @@ export default function BusinessTypeDetail() {
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-black text-brand-ink tracking-tight">{type.name}</h1>
-                <span className={`px-2 py-0.5 text-xs rounded-full font-medium ${type.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}`}>
+                <span className={`px-2 py-0.5 text-xs rounded-full font-medium ${type.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-600'}`}>
                   {type.status === 'active' ? 'Activo' : 'Inactivo'}
                 </span>
               </div>
@@ -211,7 +211,7 @@ export default function BusinessTypeDetail() {
             ] as [string, string[]][]).map(([label, items]) => (
               <div key={label}>
                 <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">{label}</span>
-                {items.length ? <ul className="space-y-0.5 text-slate-700">{items.map((item, i) => <li key={`${item}-${i}`}>{item}</li>)}</ul> : <span className="text-slate-400">Ninguno</span>}
+                {items.length ? <ul className="space-y-0.5 text-slate-700">{items.map((item, i) => <li key={`${item}-${i}`}>{item}</li>)}</ul> : <span className="text-slate-500">Ninguno</span>}
               </div>
             ))}
           </div>
@@ -233,7 +233,7 @@ export default function BusinessTypeDetail() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {VOCABULARY.map((word) => (
                 <div key={word.key} className="rounded-xl border border-slate-200 px-3.5 py-3">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">{word.label}</span>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">{word.label}</span>
                   <span className="block text-sm font-bold text-slate-800">{type.vocabulary?.[word.key] || word.fallback}</span>
                 </div>
               ))}
@@ -263,12 +263,12 @@ export default function BusinessTypeDetail() {
             <div className="columns-1 md:columns-2 gap-x-8" data-module-columns>
               {MODULE_GROUPS.map((group) => (
                 <div key={group.key} className="space-y-2 break-inside-avoid mb-5">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">{group.title}</span>
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">{group.title}</span>
                   <ul className="space-y-1.5">
                     {group.items.map((item) => {
                       const isOn = !modulesOff.includes(item.key);
                       return (
-                        <li key={item.key} className={`flex items-center gap-2 text-sm ${isOn ? 'text-slate-700' : 'text-slate-400 line-through decoration-slate-300'}`}>
+                        <li key={item.key} className={`flex items-center gap-2 text-sm ${isOn ? 'text-slate-700' : 'text-slate-500 line-through decoration-slate-300'}`}>
                           {isOn ? <Check size={15} className="text-emerald-500 shrink-0" /> : <Minus size={15} className="text-slate-300 shrink-0" />}
                           {item.label}
                         </li>
@@ -288,7 +288,7 @@ export default function BusinessTypeDetail() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
                 {definedRules.map((group) => (
                   <div key={group.title} className="space-y-2">
-                    <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">{group.title}</span>
+                    <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">{group.title}</span>
                     <ul className="space-y-2">
                       {group.rules.map((rule) => {
                         const current = rules[rule.key];
@@ -296,7 +296,7 @@ export default function BusinessTypeDetail() {
                           <li key={rule.key} className="flex items-center justify-between gap-3 text-sm">
                             <span className="text-slate-700">{rule.label}</span>
                             {rule.type === 'boolean' ? (
-                              <span className={`px-2 py-0.5 rounded-md text-xs font-bold shrink-0 ${current === true ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                              <span className={`px-2 py-0.5 rounded-md text-xs font-bold shrink-0 ${current === true ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
                                 {current === true ? 'Sí' : 'No'}
                               </span>
                             ) : (
@@ -316,19 +316,19 @@ export default function BusinessTypeDetail() {
             <SectionTitle
               icon={<FolderOpen size={16} />}
               title="Catálogo inicial"
-              aside={<span className="text-xs font-medium text-slate-400">{template.categories.length} categorías · {totalServices} {totalServices === 1 ? 'servicio' : 'servicios'}</span>}
+              aside={<span className="text-xs font-medium text-slate-500">{template.categories.length} categorías · {totalServices} {totalServices === 1 ? 'servicio' : 'servicios'}</span>}
             />
             <p className="text-xs text-slate-500">Lo que recibe una empresa al registrarse con este rubro. Después lo ajusta a su manera.</p>
 
             {template.categories.length === 0 && (
-              <p className="text-xs text-slate-400 italic">Sin catálogo: la empresa empieza sin servicios.</p>
+              <p className="text-xs text-slate-500 italic">Sin catálogo: la empresa empieza sin servicios.</p>
             )}
 
             {template.categories.map((category) => (
               <div key={category.name} className="rounded-xl border border-slate-200 overflow-hidden">
                 <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50/85 border-b border-slate-200">
                   <span className="text-sm font-bold text-slate-800">{category.name}</span>
-                  <span className="text-[11px] font-medium text-slate-400">{category.services.length} {category.services.length === 1 ? 'servicio' : 'servicios'}</span>
+                  <span className="text-[11px] font-medium text-slate-500">{category.services.length} {category.services.length === 1 ? 'servicio' : 'servicios'}</span>
                 </div>
                 <ul className="divide-y divide-slate-100">
                   {category.services.map((service) => (
@@ -336,7 +336,7 @@ export default function BusinessTypeDetail() {
                       <div className="min-w-0 space-y-1.5">
                         <div className="flex items-baseline gap-2">
                           <span className="text-sm font-semibold text-slate-800">{service.name}</span>
-                          {service.code && <span className="text-[11px] font-mono text-slate-400">{service.code}</span>}
+                          {service.code && <span className="text-[11px] font-mono text-slate-500">{service.code}</span>}
                         </div>
                         <ServiceFlags service={service} />
                         {service.recall?.label && (
@@ -347,7 +347,7 @@ export default function BusinessTypeDetail() {
                       </div>
                       <div className="text-right shrink-0">
                         <span className="block text-sm font-bold text-slate-800">S/ {Number(service.price || 0).toFixed(2)}</span>
-                        <span className="flex items-center justify-end gap-1 text-[11px] text-slate-400">
+                        <span className="flex items-center justify-end gap-1 text-[11px] text-slate-500">
                           <Clock size={11} /> {service.duration_minutes} min
                           {service.buffer_after_minutes ? ` + ${service.buffer_after_minutes}` : ''}
                         </span>
@@ -367,7 +367,7 @@ export default function BusinessTypeDetail() {
             <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
               <ClipboardList size={28} className="mx-auto text-slate-300" />
               <p className="text-sm font-semibold text-slate-600">Sin ficha de atención</p>
-              <p className="text-xs text-slate-400">Las empresas de este rubro empiezan sin una ficha que llenar al atender.</p>
+              <p className="text-xs text-slate-500">Las empresas de este rubro empiezan sin una ficha que llenar al atender.</p>
             </div>
           )}
           <BusinessTypeVersions typeId={type.id} refreshKey={version} onRestored={(message) => { load(); setNotice(message); setVersion((v) => v + 1); }} />

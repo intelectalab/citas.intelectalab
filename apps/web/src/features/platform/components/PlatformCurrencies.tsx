@@ -66,7 +66,7 @@ export default function PlatformCurrencies() {
             <li key={currency.code} className="flex items-center justify-between gap-4 px-6 py-3" data-currency={currency.code}>
               <div className="min-w-0">
                 <span className="block text-sm font-semibold text-slate-800">{currency.name} <span className="font-normal text-slate-500">· {currency.symbol} · {currency.code}</span></span>
-                <span className="block text-xs text-slate-400">
+                <span className="block text-xs text-slate-500">
                   {currency.tenants || currency.plans
                     ? [currency.tenants ? `${plural(currency.tenants, 'empresa cobra', 'empresas cobran')} en ella` : '', currency.plans ? plural(currency.plans, 'plan', 'planes') + ' con su precio en ella' : ''].filter(Boolean).join(' · ')
                     : 'Nadie la usa todavía'}

@@ -122,7 +122,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
   if (!info || !overview) {
     return (
       <main className="min-h-screen bg-[#F2F2F2] flex items-center justify-center">
-        <Loader2 size={22} className="animate-spin text-slate-400" />
+        <Loader2 size={22} className="animate-spin text-slate-500" />
       </main>
     );
   }

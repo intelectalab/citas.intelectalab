@@ -134,7 +134,7 @@ export default function PayPlanDrawer({ open, billing, activate = false, target 
                   <span className="block text-xs text-slate-500 mt-0.5">{account.type === 'bank' ? `Cuenta en ${account.currency ?? 'PEN'}` : account.phone}. Luego subes la foto del comprobante.</span>
                 </OptionCard>
               ))}
-              {accounts === null && <p className="text-xs text-slate-400">Cargando...</p>}
+              {accounts === null && <p className="text-xs text-slate-500">Cargando...</p>}
               {transferBlocked && <p data-transfer-yearly className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">La transferencia, Yape y Plin son solo para el plan anual. Para pagar así, cambia tu plan a &quot;Cada año&quot;.</p>}
             </div>
           </>
@@ -166,7 +166,7 @@ export default function PayPlanDrawer({ open, billing, activate = false, target 
               <span className="block text-sm font-bold text-brand-ink">2. Envíanos tu comprobante</span>
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" data-voucher-file onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
               <button type="button" data-voucher-pick onClick={() => fileRef.current?.click()} className="w-full flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-sm font-semibold text-slate-600 hover:bg-slate-100">
-                {voucher?.image ? <img src={voucher.data} alt="Comprobante" className="max-h-40 rounded-lg" /> : <ImagePlus size={22} className="text-slate-400" />}
+                {voucher?.image ? <img src={voucher.data} alt="Comprobante" className="max-h-40 rounded-lg" /> : <ImagePlus size={22} className="text-slate-500" />}
                 {voucher ? `${voucher.name} · cambiar` : 'Subir foto o captura del comprobante'}
               </button>
               <label className="block space-y-1">

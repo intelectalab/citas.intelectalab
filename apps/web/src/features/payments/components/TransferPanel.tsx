@@ -32,7 +32,7 @@ function CopyRow({ label, value }: { label: string; value?: string }) {
     <div className="flex items-center justify-between gap-2 text-sm">
       <span className="text-slate-500">{label}</span>
       <button type="button" onClick={() => { navigator.clipboard?.writeText(value).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }} className="inline-flex items-center gap-1.5 font-semibold text-slate-800 tabular-nums hover:text-brand-accent">
-        {value} <Copy size={13} className="text-slate-400" /> {copied && <span className="text-[11px] text-emerald-600">Copiado</span>}
+        {value} <Copy size={13} className="text-slate-500" /> {copied && <span className="text-[11px] text-emerald-600">Copiado</span>}
       </button>
     </div>
   );
@@ -122,7 +122,7 @@ export default function TransferPanel({ token, options, accent, amountLabel, onS
       </div>
 
       <label className="flex items-center gap-3 px-4 py-3 rounded-xl border border-dashed border-slate-300 bg-white cursor-pointer hover:bg-slate-50" data-transfer-file>
-        <FileUp size={18} className="text-slate-400 shrink-0" />
+        <FileUp size={18} className="text-slate-500 shrink-0" />
         <span className="text-sm text-slate-600 truncate">{file ? file.name : 'Sube la foto o el PDF del comprobante (hasta 5 MB)'}</span>
         <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" onChange={(e) => pick(e.target)} />
       </label>

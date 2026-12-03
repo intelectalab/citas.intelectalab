@@ -85,7 +85,7 @@ export default function ScreenJump({ anchorRef }: { anchorRef: React.RefObject<H
         aria-haspopup="listbox"
         data-screen-jump
         onClick={() => setOpen((value) => !value)}
-        className="p-1 rounded-lg text-slate-400 hover:text-brand-ink hover:bg-slate-100 transition-colors"
+        className="p-1 rounded-lg text-slate-500 hover:text-brand-ink hover:bg-slate-100 transition-colors"
       >
         <ChevronDown size={20} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -113,7 +113,7 @@ export default function ScreenJump({ anchorRef }: { anchorRef: React.RefObject<H
           </div>
         </div>
         <div ref={listRef} role="listbox" className="min-h-0 max-h-80 overflow-y-auto select-scroll py-1" data-screen-list>
-          {flat.length === 0 && <p className="px-4 py-3 text-sm text-slate-400">No hay ninguna pantalla con ese nombre.</p>}
+          {flat.length === 0 && <p className="px-4 py-3 text-sm text-slate-500">No hay ninguna pantalla con ese nombre.</p>}
           {sections.map((section) => (
             <div key={section.title} data-screen-section={section.title}>
               <span className="block px-4 pt-2.5 pb-1 text-xs font-bold text-brand-ink">{section.title}</span>
@@ -135,9 +135,9 @@ export default function ScreenJump({ anchorRef }: { anchorRef: React.RefObject<H
                       position === active ? 'bg-slate-100 text-brand-ink' : 'text-slate-700'
                     } ${current ? 'font-semibold' : ''}`}
                   >
-                    <Icon size={15} className={current ? 'text-brand-accent' : 'text-slate-400'} />
+                    <Icon size={15} className={current ? 'text-brand-accent' : 'text-slate-500'} />
                     <span className="truncate">{item.name}</span>
-                    {current && <span className="ml-auto text-[11px] font-medium text-slate-400">Aquí estás</span>}
+                    {current && <span className="ml-auto text-[11px] font-medium text-slate-500">Aquí estás</span>}
                   </div>
                 );
               })}

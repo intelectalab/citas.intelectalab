@@ -66,7 +66,7 @@ export default function LinkPageView({ slug, initial = null }: { slug: string; i
   if (!data) {
     return (
       <main className="min-h-screen bg-[#F2F2F2] flex items-center justify-center px-4">
-        {error ? <p role="alert" className="max-w-md text-center text-sm text-slate-600 bg-white border border-slate-200 rounded-2xl px-6 py-5">{error}</p> : <Loader2 size={22} className="animate-spin text-slate-400" />}
+        {error ? <p role="alert" className="max-w-md text-center text-sm text-slate-600 bg-white border border-slate-200 rounded-2xl px-6 py-5">{error}</p> : <Loader2 size={22} className="animate-spin text-slate-500" />}
       </main>
     );
   }

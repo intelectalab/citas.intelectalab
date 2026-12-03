@@ -209,7 +209,7 @@ export default function BrandEditor() {
         <span className="block text-xs text-slate-500">{hint}</span>
         <div className="flex flex-wrap items-center gap-3">
           <div className={`h-16 w-44 rounded-xl border border-dashed border-slate-300 flex items-center justify-center overflow-hidden ${variant === 'dark' ? 'bg-brand-menu' : 'bg-white'}`} style={variant === 'dark' ? { backgroundColor: colors.menu } : undefined}>
-            {src ? <img src={src} alt={title} className="max-h-14 max-w-40 object-contain" data-logo-image={variant} /> : <span className={`text-xs ${variant === 'dark' ? 'text-white/60' : 'text-slate-400'}`}>Sin logo</span>}
+            {src ? <img src={src} alt={title} className="max-h-14 max-w-40 object-contain" data-logo-image={variant} /> : <span className={`text-xs ${variant === 'dark' ? 'text-white/60' : 'text-slate-500'}`}>Sin logo</span>}
           </div>
           {canEdit && (
             <div className="flex flex-wrap gap-2">

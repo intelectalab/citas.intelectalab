@@ -142,7 +142,7 @@ export default function ChannelSettings() {
               <input className={inputClass} maxLength={60} disabled={!canEdit} placeholder="Ej. Nuestra carta de servicios" value={item.label} onChange={(e) => setLinkItem(index, 'label', e.target.value)} aria-label="Nombre del enlace" />
               <input className={inputClass} maxLength={500} disabled={!canEdit} placeholder="https://..." value={item.url} onChange={(e) => setLinkItem(index, 'url', e.target.value)} aria-label="Dirección del enlace" />
               {canEdit && (
-                <button type="button" title="Quitar enlace" onClick={() => setLink({ ...link, links: link.links.filter((_, i) => i !== index) })} className="p-2 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 self-start cursor-pointer"><Trash2 size={15} /></button>
+                <button type="button" title="Quitar enlace" onClick={() => setLink({ ...link, links: link.links.filter((_, i) => i !== index) })} className="p-2 text-slate-500 hover:text-red-600 rounded-lg hover:bg-red-50 self-start cursor-pointer"><Trash2 size={15} /></button>
               )}
             </div>
           ))}

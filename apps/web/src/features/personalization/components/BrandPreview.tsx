@@ -73,7 +73,7 @@ export default function BrandPreview({ colors, dark, logo, logoDark, mark, tenan
       {!dark && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" style={previewStyle(colors, false)}>
           <div className="bg-white rounded-2xl border border-slate-200 p-3 space-y-2" data-preview-portal>
-            <span className="block text-[10px] font-bold text-slate-400">Portal de tus clientes</span>
+            <span className="block text-[10px] font-bold text-slate-500">Portal de tus clientes</span>
             <div className="flex items-center gap-2">
               {logo
                 ? <img src={logo} alt={tenantName} className="h-6 max-w-28 object-contain" />
@@ -86,7 +86,7 @@ export default function BrandPreview({ colors, dark, logo, logoDark, mark, tenan
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden" data-preview-email>
             <div className="h-2" style={{ backgroundColor: colors.primary }} />
             <div className="p-3 space-y-2">
-              <span className="block text-[10px] font-bold text-slate-400">Tus correos</span>
+              <span className="block text-[10px] font-bold text-slate-500">Tus correos</span>
               {logo ? <img src={logo} alt={tenantName} className="h-6 max-w-28 object-contain" /> : <span className="text-xs font-bold text-slate-700">{tenantName}</span>}
               <span className="block text-[11px] text-slate-600">Te recordamos tu cita del martes.</span>
               <span className="inline-block px-3 py-1 rounded-lg text-[11px] font-bold" style={{ backgroundColor: colors.primary, color: onColor(colors.primary) }}>Ver mi cita</span>

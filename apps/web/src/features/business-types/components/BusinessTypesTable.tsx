@@ -129,7 +129,7 @@ export default function BusinessTypesTable() {
       title: 'Inactivos',
       value: types.filter(t => t.status !== 'active').length,
       icon: <XCircle size={18} />,
-      iconColorClass: 'text-slate-400',
+      iconColorClass: 'text-slate-500',
       onClick: () => handleFilterChange('status', filters.status === 'inactive' ? '' : 'inactive'),
       borderColorClass: ring(filters.status === 'inactive', 'border-slate-500 ring-2 ring-slate-100 shadow-sm', 'hover:border-slate-300'),
     },
@@ -145,7 +145,7 @@ export default function BusinessTypesTable() {
       title: 'Sin empresas',
       value: types.filter(quickFilters.unused).length,
       icon: <CircleDashed size={18} />,
-      iconColorClass: 'text-slate-400',
+      iconColorClass: 'text-slate-500',
       onClick: () => toggleQuick('unused'),
       borderColorClass: ring(quickFilter === 'unused', 'border-slate-500 ring-2 ring-slate-100 shadow-sm', 'hover:border-slate-300'),
     },
@@ -190,7 +190,7 @@ export default function BusinessTypesTable() {
         <div key={`vocab-${type.id}`} className="text-xs text-slate-600">
           <span>{type.vocabulary?.clients ?? 'Clientes'} · {type.vocabulary?.pros ?? 'Profesionales'}</span>
           {type.dependents?.enabled && (
-            <span className="block text-[11px] text-slate-400">con {(type.vocabulary?.dependents ?? 'dependientes').toLowerCase()}</span>
+            <span className="block text-[11px] text-slate-500">con {(type.vocabulary?.dependents ?? 'dependientes').toLowerCase()}</span>
           )}
         </div>
       ),
@@ -210,9 +210,9 @@ export default function BusinessTypesTable() {
         const services = categories.reduce((total: number, category: any) => total + (category.services?.length ?? 0), 0);
         return (
           <div key={`tpl-${type.id}`} className="text-xs text-slate-600">
-            {services > 0 ? `${categories.length} categorías · ${services} ${services === 1 ? 'servicio' : 'servicios'}` : <span className="text-slate-400 italic">Sin catálogo</span>}
+            {services > 0 ? `${categories.length} categorías · ${services} ${services === 1 ? 'servicio' : 'servicios'}` : <span className="text-slate-500 italic">Sin catálogo</span>}
             {type.template?.record_template?.name && (
-              <span className="block text-[11px] text-slate-400">{type.template.record_template.name}</span>
+              <span className="block text-[11px] text-slate-500">{type.template.record_template.name}</span>
             )}
           </div>
         );
@@ -239,7 +239,7 @@ export default function BusinessTypesTable() {
       header: 'Estado',
       cell: (type) => (
         <span key={`status-${type.id}`} className={`px-2 py-0.5 text-xs rounded-full font-medium ${
-          type.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+          type.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-600'
         }`}>
           {type.status === 'active' ? 'Activo' : 'Inactivo'}
         </span>
@@ -251,21 +251,21 @@ export default function BusinessTypesTable() {
         <div key={`actions-${type.id}`} className="flex items-center gap-2">
           <Link
             href={`/admin/business-types/${type.id}`}
-            className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
             title="Ver detalles"
           >
             <Eye size={16} />
           </Link>
           <button
             onClick={() => { setEditingType(type); setShowFormModal(true); }}
-            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
             title="Editar"
           >
             <Pencil size={16} />
           </button>
           <button
             onClick={() => handleDelete(type)}
-            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
             title="Eliminar"
           >
             <Trash2 size={16} />

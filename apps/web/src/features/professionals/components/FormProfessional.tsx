@@ -302,7 +302,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
               value={form.document_number}
               onChange={e => setForm({...form, document_number: e.target.value})}
             />
-            <span className="text-[10px] text-slate-400 mt-1 block">Se usará como contraseña inicial.</span>
+            <span className="text-[10px] text-slate-500 mt-1 block">Se usará como contraseña inicial.</span>
           </div>
 
           {usesLicense && (
@@ -329,7 +329,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
                 value={form.commission_percent}
                 onChange={e => { const v = e.target.value.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 6); setForm({...form, commission_percent: Number(v) > 100 ? '100' : v}); }}
               />
-              <span className="text-[10px] text-slate-400 mt-1 block">Lo que gana por los servicios que atiende y que no tienen una regla de comisión. Las reglas están en Comisiones → Reglas.</span>
+              <span className="text-[10px] text-slate-500 mt-1 block">Lo que gana por los servicios que atiende y que no tienen una regla de comisión. Las reglas están en Comisiones → Reglas.</span>
             </div>
           )}
 
@@ -344,7 +344,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
                 value={form.goal_month}
                 onChange={e => setForm({...form, goal_month: e.target.value.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 11)})}
               />
-              <span className="text-[10px] text-slate-400 mt-1 block">Cuánto debería producir en el mes (servicios y productos que vende). Se ve con su avance en su página.</span>
+              <span className="text-[10px] text-slate-500 mt-1 block">Cuánto debería producir en el mes (servicios y productos que vende). Se ve con su avance en su página.</span>
             </div>
           )}
 
@@ -353,7 +353,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
               <Switch checked={form.online_booking} onChange={(checked) => setForm({ ...form, online_booking: checked })} label="Aparece en la reserva en línea" />
               <span className="text-sm text-slate-700">
                 Aparece en la reserva en línea
-                <span className="block text-[10px] text-slate-400">Si lo apagas, los clientes no lo ven en la página de reservas ni en el portal. El personal sí puede agendarle.</span>
+                <span className="block text-[10px] text-slate-500">Si lo apagas, los clientes no lo ven en la página de reservas ni en el portal. El personal sí puede agendarle.</span>
               </span>
             </div>
           )}
@@ -424,7 +424,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
           <div data-field="color_code">
             <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Color en la agenda</span>
             <ColorPicker colors={AGENDA_COLORS} value={form.color_code} onChange={(color) => setForm({ ...form, color_code: color })} />
-            <span className="text-[10px] text-slate-400 mt-1 block">Sus citas se pintan con este color en la agenda.</span>
+            <span className="text-[10px] text-slate-500 mt-1 block">Sus citas se pintan con este color en la agenda.</span>
           </div>
 
           <div>
@@ -438,7 +438,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
               value={form.bio}
               onChange={(e) => setForm({ ...form, bio: e.target.value })}
             />
-            <span className="text-[10px] text-slate-400 mt-1 block">Se muestra en la reserva en línea, junto a su nombre.</span>
+            <span className="text-[10px] text-slate-500 mt-1 block">Se muestra en la reserva en línea, junto a su nombre.</span>
           </div>
 
           {canPickServices && catalog.length > 0 && (
@@ -458,7 +458,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
                   </label>
                 ))}
               </div>
-              <span className="text-[10px] text-slate-400 mt-1 block">Solo se le puede agendar lo que marques. Es lo mismo que «{vocab.pros} que lo hacen» en cada servicio.</span>
+              <span className="text-[10px] text-slate-500 mt-1 block">Solo se le puede agendar lo que marques. Es lo mismo que «{vocab.pros} que lo hacen» en cada servicio.</span>
             </div>
           )}
 
@@ -468,7 +468,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
             </label>
             <div className="border border-slate-200 rounded-lg p-3 max-h-48 overflow-y-auto space-y-2 bg-white">
               {specialtiesList.length === 0 ? (
-                <p className="text-xs text-slate-400 italic">Aún no hay especialidades. Agrega la primera abajo.</p>
+                <p className="text-xs text-slate-500 italic">Aún no hay especialidades. Agrega la primera abajo.</p>
               ) : (
                 specialtiesList.map(spec => {
                   const isSelected = form.specialties.includes(spec.id);

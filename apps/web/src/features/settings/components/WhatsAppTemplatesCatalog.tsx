@@ -40,8 +40,8 @@ export const TEMPLATE_TONES: Record<CatalogTemplate['status'], string> = {
   REJECTED: 'bg-rose-50 text-rose-700',
   PAUSED: 'bg-amber-50 text-amber-800',
   DISABLED: 'bg-rose-50 text-rose-700',
-  DELETED: 'bg-slate-100 text-slate-500',
-  UNKNOWN: 'bg-slate-100 text-slate-500',
+  DELETED: 'bg-slate-100 text-slate-600',
+  UNKNOWN: 'bg-slate-100 text-slate-600',
 };
 
 const EMPTY = { name: '', language: 'es', category: 'UTILITY', body: '', examples: [] as string[] };
@@ -106,7 +106,7 @@ export default function WhatsAppTemplatesCatalog({ info, canSave, simulated, onC
             <li key={t.id} className="px-4 py-3 space-y-1" data-catalog-template={t.name}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-bold text-slate-800 font-mono break-all">{t.name}</span>
-                <span className="text-xs text-slate-400">{t.language}</span>
+                <span className="text-xs text-slate-500">{t.language}</span>
                 <Badge tone={TEMPLATE_TONES[t.status] ?? TEMPLATE_TONES.UNKNOWN} nowrap data-template-status={t.status}>{t.status_label}</Badge>
               </div>
               {t.body && <p className="text-xs text-slate-600 whitespace-pre-line">{t.body}</p>}

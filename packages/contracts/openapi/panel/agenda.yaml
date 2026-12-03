@@ -1,0 +1,1078 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Agenda
+  version: 1.0.0
+  description: Respuestas de la agenda que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /appointments:
+    get:
+      operationId: listAppointments
+      summary: Citas filtradas (con with_paid=1 trae si la cita atendida está pagada)
+      responses:
+        '200':
+          description: Citas
+          headers:
+            X-Rows-Cut:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Appointment'
+  /appointments/{appointment}:
+    get:
+      operationId: showAppointment
+      summary: Detalle de una cita
+      parameters:
+        - in: path
+          name: appointment
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cita
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+  /appointments/context:
+    get:
+      operationId: appointmentContext
+      summary: Sedes, profesionales, servicios y opciones para agendar
+      responses:
+        '200':
+          description: Contexto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentContext'
+  /appointments/day:
+    get:
+      operationId: agendaDay
+      summary: Agenda de un día
+      responses:
+        '200':
+          description: Día
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgendaDay'
+  /appointments/range:
+    get:
+      operationId: agendaRange
+      summary: Agenda de una semana o un mes
+      responses:
+        '200':
+          description: Rango
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgendaRange'
+  /appointments/availability:
+    get:
+      operationId: appointmentAvailability
+      summary: Horarios libres por profesional
+      responses:
+        '200':
+          description: Disponibilidad
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+  /appointments/metrics:
+    get:
+      operationId: attentionMetrics
+      summary: Tiempos de atención
+      responses:
+        '200':
+          description: Tiempos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttentionMetrics'
+  /appointments/customer-notes:
+    get:
+      operationId: appointmentCustomerNotes
+      summary: Avisos del cliente al agendar
+      responses:
+        '200':
+          description: Avisos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerNotes'
+  /appointments/customer-duplicates:
+    post:
+      operationId: appointmentCustomerDuplicates
+      summary: Clientes parecidos antes de crear uno
+      responses:
+        '200':
+          description: Coincidencias
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerDuplicates'
+  /appointments/bulk-status:
+    post:
+      operationId: appointmentBulkStatus
+      summary: Cambiar el estado de varias citas
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkStatusResult'
+components:
+  schemas:
+    Availability:
+      type: object
+      required: [date, duration_minutes, professionals]
+      properties:
+        date:
+          type: string
+        duration_minutes:
+          type: number
+        professionals:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlotGroup'
+        next_days:
+          type: array
+          items:
+            type: object
+            required: [date, count]
+            properties:
+              date:
+                type: string
+              count:
+                type: number
+    CustomerNotes:
+      type: object
+      required: [notes, segments]
+      properties:
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerNote'
+        segments:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+    CustomerDuplicates:
+      type: object
+      required: [matches]
+      properties:
+        matches:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerDuplicate'
+    BulkStatusResult:
+      type: object
+      required: [done, failed]
+      properties:
+        done:
+          type: number
+        failed:
+          type: array
+          items:
+            type: object
+            required: [id, message]
+            properties:
+              id:
+                type: string
+              message:
+                type: string
+    Appointment:
+      type: object
+      required: [id, code, status, status_name, next_statuses, can_reschedule, starts_at, ends_at, duration_minutes, price, source, notes, reschedule_count, override_reason, cancel_reason, customer, dependent, service, professional, branch, timing, record, occupied_until]
+      properties:
+        currency:
+          type: string
+        id:
+          type: string
+        code:
+          type: string
+        status:
+          type: string
+        status_name:
+          type: string
+        next_statuses:
+          type: array
+          items:
+            type: string
+        can_reschedule:
+          type: boolean
+        can_remind:
+          type: boolean
+        can_undo_no_show:
+          type: boolean
+        confirm_by:
+          type: string
+          nullable: true
+        confirmation_overdue:
+          type: boolean
+        starts_at:
+          type: string
+        ends_at:
+          type: string
+        duration_minutes:
+          type: number
+        price:
+          type: string
+        source:
+          type: string
+        source_label:
+          type: string
+        paid:
+          type: boolean
+          nullable: true
+        deposit_paid:
+          type: boolean
+        buffers:
+          type: object
+          required: [before, after]
+          properties:
+            before:
+              type: number
+            after:
+              type: number
+        customer_profile:
+          allOf:
+            -
+              $ref: '#/components/schemas/CustomerProfileSummary'
+          nullable: true
+        dependent_detail:
+          allOf:
+            -
+              $ref: '#/components/schemas/DependentDetail'
+          nullable: true
+        deposit:
+          type: object
+          required: [status, amount, currency]
+          properties:
+            status:
+              type: string
+              enum: [paid, pending]
+            amount:
+              type: number
+            currency:
+              type: string
+              nullable: true
+          nullable: true
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppointmentMessage'
+        can_waive_penalty:
+          type: boolean
+        cancel_reasons:
+          type: array
+          items:
+            type: string
+        late_cancel_strike:
+          type: object
+          required: [window_hours, misses, limit, block_days, would_block]
+          properties:
+            window_hours:
+              type: number
+            misses:
+              type: number
+            limit:
+              type: number
+              nullable: true
+            block_days:
+              type: number
+            would_block:
+              type: boolean
+          nullable: true
+        no_show_deposit:
+          type: object
+          required: [amount, outcome, currency]
+          properties:
+            amount:
+              type: number
+            outcome:
+              type: string
+              enum: [kept, credit, refund]
+            currency:
+              type: string
+          nullable: true
+        penalty_preview:
+          type: object
+          required: [late_cancel, late_cancel_percent, no_show, no_show_percent, window_hours, currency]
+          properties:
+            late_cancel:
+              type: number
+              nullable: true
+            late_cancel_percent:
+              type: number
+            no_show:
+              type: number
+              nullable: true
+            no_show_percent:
+              type: number
+            window_hours:
+              type: number
+            currency:
+              type: string
+          nullable: true
+        penalty:
+          type: object
+          required: [sale_id, code, kind, label, total, balance, status, currency]
+          properties:
+            sale_id:
+              type: string
+            code:
+              type: string
+            kind:
+              type: string
+              nullable: true
+            label:
+              type: string
+            total:
+              type: number
+            balance:
+              type: number
+            status:
+              type: string
+            currency:
+              type: string
+              nullable: true
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        video_url:
+          type: string
+          nullable: true
+        own_video_url:
+          type: string
+          nullable: true
+        is_virtual:
+          type: boolean
+        reschedule_count:
+          type: number
+        series:
+          type: object
+          required: [id, number]
+          properties:
+            id:
+              type: string
+            number:
+              type: number
+              nullable: true
+            label:
+              type: string
+            total:
+              type: number
+            following:
+              type: number
+          nullable: true
+        override_reason:
+          type: string
+          nullable: true
+        cancel_reason:
+          type: string
+          nullable: true
+        customer:
+          type: object
+          required: [id, code, name, phone]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            name:
+              type: string
+            phone:
+              type: string
+              nullable: true
+          nullable: true
+        dependent:
+          type: object
+          required: [id, name, species]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            species:
+              type: string
+              nullable: true
+          nullable: true
+        dependent_alert:
+          type: string
+          nullable: true
+        service:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        professional:
+          type: object
+          required: [id, display_name, color_code]
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+            color_code:
+              type: string
+              nullable: true
+          nullable: true
+        branch:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        room:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        room_options:
+          type: array
+          items:
+            type: object
+            required: [id, name, free]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              free:
+                type: boolean
+          nullable: true
+        timing:
+          $ref: '#/components/schemas/AppointmentTiming'
+        record:
+          type: object
+          required: [uses, status]
+          properties:
+            uses:
+              type: boolean
+            status:
+              type: string
+              enum: [draft, signed, locked]
+              nullable: true
+            required:
+              type: boolean
+        occupied_until:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppointmentStep'
+        customer_timing:
+          $ref: '#/components/schemas/TimingSummary'
+    CustomerProfileSummary:
+      type: object
+      required: [visits, no_shows, spend_12m, balance, points, segments, tags, alert, block_after, document]
+      properties:
+        visits:
+          type: number
+        no_shows:
+          type: number
+        spend_12m:
+          type: number
+          nullable: true
+        balance:
+          type: number
+          nullable: true
+        points:
+          type: number
+          nullable: true
+        segments:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+        tags:
+          type: array
+          items:
+            type: object
+            required: [id, name, color]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              color:
+                type: string
+                nullable: true
+        alert:
+          type: string
+          nullable: true
+        block_after:
+          type: number
+          nullable: true
+        document:
+          type: string
+          nullable: true
+    AppointmentMessage:
+      type: object
+      required: [id, channel, kind, status, status_label, error, at]
+      properties:
+        id:
+          type: string
+        channel:
+          type: string
+        kind:
+          type: string
+        status:
+          type: string
+        status_label:
+          type: string
+        error:
+          type: string
+          nullable: true
+        at:
+          type: string
+    AppointmentTiming:
+      type: object
+      required: [planned_seconds, wait_seconds, service_seconds, running, measured]
+      properties:
+        planned_seconds:
+          type: number
+          nullable: true
+        wait_seconds:
+          type: number
+          nullable: true
+        service_seconds:
+          type: number
+          nullable: true
+        running:
+          type: string
+          enum: [wait, service]
+          nullable: true
+        measured:
+          type: boolean
+    TimingSummary:
+      type: object
+      required: [completed, measured, avg_minutes, planned_minutes, diff_minutes, total_minutes, avg_wait_minutes]
+      properties:
+        completed:
+          type: number
+        measured:
+          type: number
+        avg_minutes:
+          type: number
+          nullable: true
+        planned_minutes:
+          type: number
+          nullable: true
+        diff_minutes:
+          type: number
+          nullable: true
+        total_minutes:
+          type: number
+          nullable: true
+        avg_wait_minutes:
+          type: number
+          nullable: true
+    AppointmentStep:
+      type: object
+      required: [from, to, to_name, reason, by, at]
+      properties:
+        from:
+          type: string
+          nullable: true
+        to:
+          type: string
+        to_name:
+          type: string
+        reason:
+          type: string
+          nullable: true
+        by:
+          type: string
+          nullable: true
+        at:
+          type: string
+    AppointmentContext:
+      type: object
+      required: [branches, professionals, services, can_override, slot_interval]
+      properties:
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        professionals:
+          type: array
+          items:
+            type: object
+            required: [id, display_name, color_code, branch_ids]
+            properties:
+              id:
+                type: string
+              display_name:
+                type: string
+              color_code:
+                type: string
+                nullable: true
+              branch_ids:
+                type: array
+                items:
+                  type: string
+        services:
+          type: array
+          items:
+            type: object
+            required: [id, name, duration_minutes, price, professional_ids]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              duration_minutes:
+                type: number
+              price:
+                type: string
+              professional_ids:
+                type: array
+                items:
+                  type: string
+              branch_ids:
+                type: array
+                items:
+                  type: string
+              category:
+                type: string
+                nullable: true
+              buffer_before:
+                type: number
+              buffer_after:
+                type: number
+              deposit:
+                type: object
+                required: [label, amount]
+                properties:
+                  label:
+                    type: string
+                  amount:
+                    type: number
+                nullable: true
+        can_override:
+          type: boolean
+        slot_interval:
+          type: number
+        respect_buffers:
+          type: boolean
+        origins:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+        cancel_reasons:
+          type: array
+          items:
+            type: string
+        rooms:
+          type: array
+          items:
+            type: object
+            required: [id, name, branch_id]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              branch_id:
+                type: string
+    DependentDetail:
+      type: object
+      required: [species, breed, sex, age, kind]
+      properties:
+        species:
+          type: string
+          nullable: true
+        breed:
+          type: string
+          nullable: true
+        sex:
+          type: string
+          nullable: true
+        age:
+          type: string
+          nullable: true
+        weight:
+          type: string
+          nullable: true
+        kind:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        sterilized:
+          type: boolean
+          nullable: true
+        microchip:
+          type: string
+          nullable: true
+        relationship:
+          type: string
+          nullable: true
+        document:
+          type: string
+          nullable: true
+    AgendaDayProfessional:
+      type: object
+      required: [id, display_name, color_code, schedules, blocks]
+      properties:
+        id:
+          type: string
+        display_name:
+          type: string
+        color_code:
+          type: string
+          nullable: true
+        occupancy:
+          type: object
+          required: [scheduled_minutes, booked_minutes, percent]
+          properties:
+            scheduled_minutes:
+              type: number
+            booked_minutes:
+              type: number
+            percent:
+              type: number
+              nullable: true
+        schedules:
+          type: array
+          items:
+            type: object
+            required: [starts, ends]
+            properties:
+              starts:
+                type: string
+              ends:
+                type: string
+        blocks:
+          type: array
+          items:
+            type: object
+            required: [starts, ends, reason]
+            properties:
+              starts:
+                type: string
+              ends:
+                type: string
+              reason:
+                type: string
+                nullable: true
+              kind:
+                type: string
+              class_id:
+                type: string
+    AgendaDayRoom:
+      type: object
+      required: [id, name, description, active, blocks]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        active:
+          type: boolean
+        blocks:
+          type: array
+          items:
+            type: object
+            required: [starts, ends, reason]
+            properties:
+              starts:
+                type: string
+              ends:
+                type: string
+              reason:
+                type: string
+                nullable: true
+              kind:
+                type: string
+    AgendaDay:
+      type: object
+      required: [date, now, professionals, appointments]
+      properties:
+        date:
+          type: string
+        now:
+          type: string
+        holidays:
+          type: array
+          items:
+            type: object
+            required: [name, closed]
+            properties:
+              name:
+                type: string
+              closed:
+                type: boolean
+        professionals:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgendaDayProfessional'
+        rooms:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgendaDayRoom'
+        respect_buffers:
+          type: boolean
+        my_professional_id:
+          type: string
+          nullable: true
+        appointments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Appointment'
+    AgendaRangeProfessional:
+      type: object
+      required: [id, display_name, color_code, schedules]
+      properties:
+        id:
+          type: string
+        display_name:
+          type: string
+        color_code:
+          type: string
+          nullable: true
+        schedules:
+          type: array
+          items:
+            type: object
+            required: [weekday, starts, ends]
+            properties:
+              weekday:
+                type: number
+              starts:
+                type: string
+              ends:
+                type: string
+              date:
+                type: string
+    AgendaRange:
+      type: object
+      required: [from, to, now, holidays, professionals, blocks, appointments]
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        now:
+          type: string
+        holidays:
+          type: array
+          items:
+            type: object
+            required: [date, name, closed]
+            properties:
+              date:
+                type: string
+              name:
+                type: string
+              closed:
+                type: boolean
+        professionals:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgendaRangeProfessional'
+        blocks:
+          type: array
+          items:
+            type: object
+            required: [professional_id, starts, ends, reason]
+            properties:
+              professional_id:
+                type: string
+                nullable: true
+              starts:
+                type: string
+              ends:
+                type: string
+              reason:
+                type: string
+                nullable: true
+              kind:
+                type: string
+              class_id:
+                type: string
+        my_professional_id:
+          type: string
+          nullable: true
+        appointments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Appointment'
+    CustomerOption:
+      type: object
+      required: [id, code, first_name, last_name]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        document_number:
+          type: string
+          nullable: true
+        dependents:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              species:
+                type: string
+                nullable: true
+    CustomerNote:
+      type: object
+      required: [kind, tone, title, text]
+      properties:
+        kind:
+          type: string
+          enum: [alert, dependent_alert, debt, no_show, package, membership]
+        tone:
+          type: string
+          enum: [bad, warn, ok, info]
+        title:
+          type: string
+        text:
+          type: string
+    SlotGroup:
+      type: object
+      required: [professional, slots]
+      properties:
+        professional:
+          type: object
+          required: [id, display_name]
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+        slots:
+          type: array
+          items:
+            type: string
+        busy:
+          type: array
+          items:
+            type: object
+            required: [time, reason]
+            properties:
+              time:
+                type: string
+              reason:
+                type: string
+    TimingRow:
+      allOf:
+        -
+          $ref: '#/components/schemas/TimingSummary'
+        -
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+    AttentionMetrics:
+      type: object
+      required: [from, to, summary, by_professional, by_service, by_customer]
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        summary:
+          $ref: '#/components/schemas/TimingSummary'
+        by_professional:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimingRow'
+        by_service:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimingRow'
+        by_customer:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimingRow'
+    CustomerDuplicate:
+      allOf:
+        -
+          $ref: '#/components/schemas/CustomerOption'
+        -
+          type: object
+          required: [name, by]
+          properties:
+            name:
+              type: string
+            by:
+              type: array
+              items:
+                type: string
+    SeriesDate:
+      type: object
+      required: [date, ok, reason]
+      properties:
+        date:
+          type: string
+        ok:
+          type: boolean
+        reason:
+          type: string
+          nullable: true

@@ -173,7 +173,7 @@ export default function BlocksTable() {
       header: 'Aplica a',
       cell: (b) => (
         <div key={`who-${b.id}`} className="flex items-center gap-3">
-          <span className={`p-2 rounded-lg shrink-0 ${b.scope === 'branch' ? 'bg-violet-50 text-violet-600' : b.scope === 'room' ? 'bg-teal-50 text-teal-600' : 'bg-slate-100 text-slate-500'}`}>
+          <span className={`p-2 rounded-lg shrink-0 ${b.scope === 'branch' ? 'bg-violet-50 text-violet-600' : b.scope === 'room' ? 'bg-teal-50 text-teal-600' : 'bg-slate-100 text-slate-600'}`}>
             {b.scope === 'branch' ? <Building2 size={16} /> : b.scope === 'room' ? <DoorOpen size={16} /> : <UserRound size={16} />}
           </span>
           <div>
@@ -189,7 +189,7 @@ export default function BlocksTable() {
             ) : (
               <span className={styles.customerName}>{b.professional?.display_name ?? b.room?.name ?? b.branch?.name ?? '—'}</span>
             )}
-            <span className="block text-xs text-slate-400">
+            <span className="block text-xs text-slate-500">
               {b.scope === 'room'
                 ? `${b.room?.kind === 'equipment' ? 'Equipo' : 'Sala'}${b.branch ? ` · ${b.branch.name}` : ''}`
                 : b.scope === 'branch' || !b.professional
@@ -206,7 +206,7 @@ export default function BlocksTable() {
         <div key={`reason-${b.id}`}>
           <span className="block text-sm text-slate-700">{b.reason || '—'}</span>
           <span className={`inline-block mt-1 px-2 py-0.5 text-[11px] rounded-full font-medium ${KIND_STYLES[b.kind] ?? KIND_STYLES.other}`}>{b.kind_label}</span>
-          {b.created_by_name && <span className="block mt-1 text-[11px] text-slate-400" data-created-by>Registrado por {b.created_by_name}</span>}
+          {b.created_by_name && <span className="block mt-1 text-[11px] text-slate-500" data-created-by>Registrado por {b.created_by_name}</span>}
         </div>
       ),
     },
@@ -241,7 +241,7 @@ export default function BlocksTable() {
           <AlertTriangle size={13} /> {b.affected_count} por resolver
         </button>
       ) : (
-        <span key={`affected-${b.id}`} className="text-sm text-slate-400">Ninguna</span>
+        <span key={`affected-${b.id}`} className="text-sm text-slate-500">Ninguna</span>
       ),
     },
     {
@@ -251,7 +251,7 @@ export default function BlocksTable() {
           <Can permission="blocks.edit" what="editar bloqueos"><button
             onClick={() => { setEditing(b); setFormOpen(true); }}
             title="Editar"
-            className="p-1.5 text-slate-400 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors"
           >
             <Edit2 size={16} />
           </button></Can>
@@ -259,7 +259,7 @@ export default function BlocksTable() {
             data-delete={b.id}
             onClick={() => { setDeleteError(''); setDeleting(b); }}
             title="Eliminar"
-            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
           >
             <Trash2 size={16} />
           </button></Can>
@@ -361,7 +361,7 @@ export default function BlocksTable() {
                         </span>
                         <span className="flex items-center gap-2 shrink-0">
                           <Badge tone={statusStyle(a.status).badge} nowrap>{a.status_name}</Badge>
-                          <ChevronRight size={16} className="text-slate-400" />
+                          <ChevronRight size={16} className="text-slate-500" />
                         </span>
                       </button>
                     </li>

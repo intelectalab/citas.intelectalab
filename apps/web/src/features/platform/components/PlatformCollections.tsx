@@ -149,7 +149,7 @@ export default function PlatformCollections() {
             </dl>
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2 min-h-40 flex items-center justify-center" data-voucher>
-              {!voucher ? <Loader2 size={20} className="animate-spin text-slate-400" /> : voucher.pdf
+              {!voucher ? <Loader2 size={20} className="animate-spin text-slate-500" /> : voucher.pdf
                 ? <iframe title="Comprobante" src={voucher.url} className="w-full h-96 rounded-xl bg-white" />
                 : <img src={voucher.url} alt="Comprobante" className="max-h-[28rem] rounded-xl" />}
             </div>

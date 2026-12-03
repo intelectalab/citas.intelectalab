@@ -13,7 +13,7 @@ import TransferDrawer from './TransferDrawer';
 import { TRANSFER_TONES, formatUnits, type StockTransfer } from '../inventory';
 import { useInventoryBoard } from '../useInventoryBoard';
 
-const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors';
+const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
 export default function InventoryTransfers() {
   const inv = useInventoryBoard();
@@ -88,7 +88,7 @@ export default function InventoryTransfers() {
       cell: (t) => (
         <div key={`tc-${t.id}`}>
           <span className="block text-sm font-bold text-brand-ink font-mono">{t.code}</span>
-          <span className="block text-xs text-slate-400">{momentOf(t.created_at)}</span>
+          <span className="block text-xs text-slate-500">{momentOf(t.created_at)}</span>
         </div>
       ),
     },
@@ -97,9 +97,9 @@ export default function InventoryTransfers() {
       cell: (t) => (
         <div key={`tr-${t.id}`} className="text-sm">
           <span className="font-semibold text-slate-800">{t.from_branch_name}</span>
-          <span className="mx-1.5 text-slate-400">→</span>
+          <span className="mx-1.5 text-slate-500">→</span>
           <span className="font-bold text-brand-ink">{t.to_branch_name}</span>
-          {t.notes && <span className="block text-xs text-slate-400">{t.notes}</span>}
+          {t.notes && <span className="block text-xs text-slate-500">{t.notes}</span>}
         </div>
       ),
     },

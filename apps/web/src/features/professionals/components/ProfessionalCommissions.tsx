@@ -59,7 +59,7 @@ export default function ProfessionalCommissions({ professionalId, reload, onEdit
       {error ? (
         <p className="px-6 pb-6 text-sm text-red-600">{error}</p>
       ) : !data ? (
-        <p className="px-6 pb-6 text-sm text-slate-400">Cargando…</p>
+        <p className="px-6 pb-6 text-sm text-slate-500">Cargando…</p>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 border-t border-slate-100 lg:divide-x divide-slate-100">
           <div className="p-6 space-y-3" data-part="goal">
@@ -103,7 +103,7 @@ export default function ProfessionalCommissions({ professionalId, reload, onEdit
                 </li>
               ))}
             </ul>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               Se calcula sobre el precio {data.base === 'gross' ? 'antes de descuentos' : 'cobrado, ya con descuentos'}. Una excepción gana a la regla del servicio, y esta a su porcentaje.
               {data.can_edit && <> <Link href="/commissions/rules" className="font-bold text-brand-accent hover:text-brand-ink">Editar reglas</Link></>}
             </p>

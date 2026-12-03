@@ -43,7 +43,7 @@ export default function EmailPreview({ subject, body, design, version = 0, title
     <div className="rounded-2xl border border-slate-200 overflow-hidden" data-email-preview>
       <div className="flex items-center justify-between gap-2 px-5 py-2.5 bg-slate-50/80 border-b border-slate-100">
         <span className="text-xs font-bold text-slate-500">{title}</span>
-        {loading && <Loader2 size={14} className="animate-spin text-slate-400" />}
+        {loading && <Loader2 size={14} className="animate-spin text-slate-500" />}
       </div>
       {subject !== undefined && <div className="px-5 py-3 text-sm font-bold text-brand-ink border-b border-slate-100" data-preview-subject>{shownSubject || 'Sin asunto'}</div>}
       {failed ? (

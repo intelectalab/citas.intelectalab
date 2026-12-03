@@ -114,7 +114,7 @@ export default async function PricingPage() {
               <div key={addon.code} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col gap-2">
                 <span className="flex items-start justify-between gap-3">
                   <span className="font-bold text-brand-ink">{addon.name}</span>
-                  <span className="shrink-0 text-sm font-black text-brand-ink tabular-nums">{money(addon.monthly_price, addon.currency_symbol)}<span className="text-xs font-semibold text-slate-400"> /mes</span></span>
+                  <span className="shrink-0 text-sm font-black text-brand-ink tabular-nums">{money(addon.monthly_price, addon.currency_symbol)}<span className="text-xs font-semibold text-slate-500"> /mes</span></span>
                 </span>
                 {addon.description && <span className="text-sm text-slate-500">{addon.description}</span>}
               </div>

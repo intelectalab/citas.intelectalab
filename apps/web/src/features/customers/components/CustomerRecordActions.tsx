@@ -9,18 +9,15 @@ import { inputClass } from '@/app/components/ui/forms/styles';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { apiError } from '@/features/appointments/appointments';
 
+import type { ClientesSchemas } from '@/types/panel';
 interface Props {
   customer: { id: string; first_name: string; last_name: string; code?: string | null; anonymized_at?: string | null };
   onChanged: () => void;
 }
 
-interface Found { id: string; first_name: string; last_name: string; code: string | null; document_number: string | null; phone: string | null; email: string | null }
+type Found = ClientesSchemas['MergeCandidate'];
 
-interface Preview {
-  duplicate: { id: string; code: string | null; name: string; document_number: string | null; phone: string | null; email: string | null };
-  counts: { appointments: number; sales: number; packages: number; records: number; quotes: number };
-  fills: string[];
-}
+type Preview = ClientesSchemas['MergePreview'];
 
 const FIELD_LABELS: Record<string, string> = {
   type_document_id: 'tipo de documento', document_number: 'documento', email: 'correo', phone: 'celular', birth_date: 'fecha de nacimiento',
@@ -62,7 +59,7 @@ export default function CustomerRecordActions({ customer, onChanged }: Props) {
   const pick = async (row: Found) => {
     try {
       setError('');
-      const res = await api.post(`/customers/${customer.id}/merge-preview`, { duplicate_id: row.id });
+      const res = await api.post<ClientesSchemas['MergePreview']>(`/customers/${customer.id}/merge-preview`, { duplicate_id: row.id });
       setPreview(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudo revisar esa ficha.'));
@@ -125,7 +122,7 @@ export default function CustomerRecordActions({ customer, onChanged }: Props) {
           {!preview ? (
             <>
               <label className="relative block">
-                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Busca por nombre, documento o celular" aria-label="Buscar ficha repetida" className={`${inputClass} pl-9`} />
               </label>
               {searching && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={14} className="animate-spin" /> Buscando...</p>}
@@ -133,7 +130,7 @@ export default function CustomerRecordActions({ customer, onChanged }: Props) {
                 {found.map((row) => (
                   <li key={row.id}>
                     <button type="button" data-merge-candidate={row.id} onClick={() => pick(row)} className="w-full text-left px-4 py-3 hover:bg-slate-50">
-                      <span className="block text-sm font-bold text-slate-800">{row.first_name} {row.last_name}{row.code ? <span className="font-medium text-slate-400"> · {row.code}</span> : null}</span>
+                      <span className="block text-sm font-bold text-slate-800">{row.first_name} {row.last_name}{row.code ? <span className="font-medium text-slate-500"> · {row.code}</span> : null}</span>
                       <span className="block text-xs text-slate-500">{[row.document_number, row.phone, row.email].filter(Boolean).join(' · ') || 'Sin documento ni contacto'}</span>
                     </button>
                   </li>
