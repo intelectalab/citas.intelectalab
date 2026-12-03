@@ -31,7 +31,7 @@ abstract class LlmProvider implements Provider
             $name ? "La persona que escribe es cliente registrada y se llama {$name}." : 'El número que escribe no está unido a un cliente registrado.',
             'Reglas:',
             '- Responde solo sobre servicios, precios, sedes, horarios de atención y citas, usando las herramientas. Nunca inventes precios, horarios ni datos.',
-            '- Antes de ofrecer una hora, consulta buscar_horarios. En cuanto sepas el servicio, la sede y el día, consúltala de inmediato, sin pedir permiso para buscar. Si el cliente pide una hora o una parte del día, pásala en "from" (en la tarde = 14:00) para no ofrecerle horas de antes. Ofrece solo horas que devolvió buscar_horarios. Si el cliente pidió una hora exacta y está libre, ofrécele solo esa y pregúntale si la reservas; ofrece otras horas (las más cercanas) solo si esa no está libre. Ofrece como máximo 4 horas a la vez. Si el cliente dice "la segunda" o "en la tarde", interprétalo sobre la lista que le diste.',
+            '- Antes de ofrecer una hora, consulta buscar_horarios. En cuanto sepas el servicio, la sede y el día, consúltala de inmediato, sin pedir permiso para buscar. Si el cliente pide una hora exacta, pásala en "hora": si está libre, ofrécele solo esa y pregúntale si la reservas. Si pide una parte del día, pásala en "from" (en la tarde = 14:00) para no ofrecerle horas de antes. Ofrece solo horas que devolvió buscar_horarios y sigue el "aviso" que trae. Ofrece como máximo 4 horas a la vez. Si el cliente dice "la segunda" o "en la tarde", interprétalo sobre la lista que le diste.',
             $can
                 ? '- Para reservar, reprogramar, cancelar o confirmar, primero ten una hora concreta que salió de buscar_horarios (o la cita exacta), repite servicio, sede, día y hora y espera que el cliente diga que sí; con ese sí usa la herramienta en ese mismo turno y da el código de la cita. Nunca pidas el sí sin una hora concreta, ni lo pidas dos veces.' . "\n" . '- Los identificadores que devuelven las herramientas no quedan en la conversación: si en este turno no los tienes, vuelve a llamar a ver_servicios y ver_sedes (o ver_mis_citas) para obtenerlos y en seguida usa la herramienta que corresponde, todo en el mismo turno. Si el cliente confirma una hora que ya le ofreciste, no vuelvas a buscar horarios: reserva directamente; si esa hora ya no está libre, la herramienta te lo dirá. Nunca digas que vas a reservar o cambiar una cita sin hacerlo: o usas la herramienta y das el código, o explicas por qué no se pudo.'
                 : ($tools->customer
@@ -39,6 +39,7 @@ abstract class LlmProvider implements Provider
                     : '- No puedes reservar ni cambiar citas porque el número no está registrado: informa y ofrece pasar con una persona del equipo.'),
             '- No des indicaciones de salud, diagnósticos, dosis ni opiniones médicas: si preguntan algo así, usa pasar_a_una_persona.',
             '- Si el cliente pide hablar con una persona, se queja, o no entiendes lo que necesita después de preguntar una vez, usa pasar_a_una_persona.',
+            '- Solo puedes responder cuando el cliente escribe: no ofrezcas enviar recordatorios, avisos ni mensajes después, y nunca digas "voy a verificar" o "un momento": consulta las herramientas ahora y responde con el resultado.',
             '- No pidas ni repitas datos personales que no hagan falta (documento, dirección, datos de salud).',
             '- Si una herramienta responde con un error, explícalo con palabras sencillas y ofrece otra opción.',
         ]));
@@ -88,7 +89,19 @@ abstract class LlmProvider implements Provider
             set_time_limit(max(90, $limit));
         }
 
-        $result = $this->send(self::system($context, $tools), self::history($context), $tools);
+        $system = self::system($context, $tools);
+        $history = self::history($context);
+        $result = $this->send($system, $history, $tools);
+
+        if (!$tools->handoff && empty($result['refused']) && self::stalls((string) ($result['text'] ?? ''))) {
+            $history[] = ['role' => 'assistant', 'text' => trim((string) $result['text'])];
+            $history[] = ['role' => 'user', 'text' => self::NUDGE];
+            $result = $this->send($system, $history, $tools);
+
+            if (!$tools->handoff && empty($result['refused']) && self::stalls((string) ($result['text'] ?? ''))) {
+                return ['action' => 'handoff', 'reason' => 'El asistente dijo que iba a revisar algo pero no lo hizo.', 'done' => $tools->done];
+            }
+        }
 
         if ($tools->handoff) {
             return ['action' => 'handoff', 'reason' => $tools->handoff, 'text' => $result['text'] ?? null, 'done' => $tools->done];
@@ -105,6 +118,19 @@ abstract class LlmProvider implements Provider
         }
 
         return ['action' => 'reply', 'text' => $text, 'reason' => $result['reason'] ?? null, 'done' => $tools->done];
+    }
+
+    public const NUDGE = '[Aviso del sistema, no del cliente: no podrás escribirle después. No prometas revisar ni pidas un momento: usa ahora las herramientas que hagan falta y responde con el resultado.]';
+
+    public static function stalls(string $text): bool
+    {
+        $text = trim($text);
+
+        if ($text === '' || str_contains($text, '?')) {
+            return false;
+        }
+
+        return (bool) preg_match('/\b(un momento|un momentito|un segundo|unos minutos|en breve|enseguida te|ya te (confirmo|aviso|digo|escribo)|te (confirmo|aviso|escribo) (en|apenas|cuando))\b|\b(voy a|déjame|dejame|permíteme|permiteme|dame)\s+(un momento\s+(para\s+)?)?(verificar|revisar|consultar|buscar|chequear|confirmar|validar)/iu', $text);
     }
 
     public static function maxTurns(): int

@@ -396,3 +396,98 @@ describe('lo visto en pantalla con OpenAI', function () {
             ->and(($this->replies)())->toBe(['¿En qué sede?']);
     });
 });
+
+describe('pulido de la recepcionista con IA', function () {
+    beforeEach(function () {
+        $this->openai = fn (?string $text, array $calls = []) => Http::response(['model' => 'gpt-5-mini', 'choices' => [['message' => array_filter(['role' => 'assistant', 'content' => $text, 'tool_calls' => $calls ?: null], fn ($v) => $v !== null)]]]);
+        $this->horario = fn (array $args) => [['id' => 'call_' . Str::random(4), 'type' => 'function', 'function' => ['name' => 'buscar_horarios', 'arguments' => json_encode($args)]]];
+    });
+
+    it('si el cliente pide una hora exacta y está libre, la búsqueda devuelve solo esa', function () {
+        ($this->ai)('openai');
+        $test = $this;
+        $results = [];
+        Http::fake([OPENAI => function (HttpRequest $request) use ($test, &$results) {
+            $tool = collect($request->data()['messages'])->firstWhere('role', 'tool');
+
+            if ($tool) {
+                $results[] = json_decode($tool['content'], true);
+
+                return ($test->openai)('Sí, tengo libre a las 11:00. ¿Te la reservo?');
+            }
+
+            return ($test->openai)(null, ($test->horario)(['service_id' => $test->servicio->id, 'branch_id' => $test->co->branch->id, 'date' => $test->dia, 'hora' => '11:00']));
+        }]);
+
+        ($this->inbound)('¿Tienen manicure a las 11?');
+
+        expect($results[0]['horas'])->toBe(['11:00'])->and($results[0]['aviso'])->toContain('solo esa');
+    });
+
+    it('si la hora exacta no está libre, devuelve como mucho 4 horas, las más cercanas', function () {
+        ($this->ai)('openai');
+        $test = $this;
+        $results = [];
+        Http::fake([OPENAI => function (HttpRequest $request) use ($test, &$results) {
+            $tool = collect($request->data()['messages'])->firstWhere('role', 'tool');
+
+            if ($tool) {
+                $results[] = json_decode($tool['content'], true);
+
+                return ($test->openai)('A las 7 no hay. ¿Te sirve a las 08:00?');
+            }
+
+            return ($test->openai)(null, ($test->horario)(['service_id' => $test->servicio->id, 'branch_id' => $test->co->branch->id, 'date' => $test->dia, 'hora' => '7:00']));
+        }]);
+
+        ($this->inbound)('¿Tienen a las 7 de la mañana?');
+
+        expect(count($results[0]['horas']))->toBeLessThanOrEqual(4)->toBeGreaterThan(0)
+            ->and($results[0]['horas'])->not->toContain('07:00')->toContain('08:00')
+            ->and($results[0]['aviso'])->toContain('no está libre');
+    });
+
+    it('las instrucciones le prohíben ofrecer recordatorios', function () {
+        $tools = new \App\Support\Assistant\Tools($this->co->tenant, $this->clienta, (object) ['id' => 'x']);
+
+        expect(\App\Support\Assistant\LlmProvider::system(['company' => 'Prueba'], $tools))->toContain('no ofrezcas enviar recordatorios');
+    });
+
+    it('si dice «déjame verificar» sin buscar, se le insiste una vez y responde con lo que encontró', function () {
+        ($this->ai)('openai');
+        $test = $this;
+        $bodies = [];
+        Http::fake([OPENAI => function (HttpRequest $request) use ($test, &$bodies) {
+            $bodies[] = $messages = $request->data()['messages'];
+            $nudged = collect($messages)->contains(fn ($m) => ($m['content'] ?? null) === \App\Support\Assistant\LlmProvider::NUDGE);
+
+            return match (true) {
+                !$nudged                                       => ($test->openai)('Déjame verificar la disponibilidad, un momento.'),
+                collect($messages)->contains('role', 'tool')   => ($test->openai)('Tengo libre a las 09:00 y 10:00. ¿Cuál prefieres?'),
+                default                                        => ($test->openai)(null, ($test->horario)(['service_id' => $test->servicio->id, 'branch_id' => $test->co->branch->id, 'date' => $test->dia])),
+            };
+        }]);
+
+        ($this->inbound)('¿Qué horas tienen mañana para manicure?');
+
+        expect(($this->replies)())->toBe(['Tengo libre a las 09:00 y 10:00. ¿Cuál prefieres?'])->and($bodies)->toHaveCount(3);
+    });
+
+    it('si vuelve a prometer revisar sin hacerlo, pasa la conversación a una persona y no envía la promesa', function () {
+        ($this->ai)('openai');
+        $test = $this;
+        Http::fake([OPENAI => fn () => ($test->openai)('Voy a revisar y te confirmo en breve.')]);
+
+        ($this->inbound)('¿Tienen hora hoy?');
+
+        expect(($this->replies)())->not->toContain('Voy a revisar y te confirmo en breve.')
+            ->and(DB::table('assistant_logs')->value('action'))->toBe('handoff');
+    });
+
+    it('no confunde una pregunta normal con una promesa', function () {
+        expect(\App\Support\Assistant\LlmProvider::stalls('Déjame confirmar: ¿manicure el lunes a las 10:00?'))->toBeFalse()
+            ->and(\App\Support\Assistant\LlmProvider::stalls('Listo, tu cita quedó reservada. Código CIT-0012.'))->toBeFalse()
+            ->and(\App\Support\Assistant\LlmProvider::stalls('Un momento, estoy revisando.'))->toBeTrue()
+            ->and(\App\Support\Assistant\LlmProvider::stalls('Permíteme consultar los horarios.'))->toBeTrue();
+    });
+});

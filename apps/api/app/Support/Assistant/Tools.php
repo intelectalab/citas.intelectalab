@@ -48,7 +48,8 @@ class Tools
                     'service_id'      => ['type' => 'string', 'description' => 'Identificador del servicio (de ver_servicios).'],
                     'branch_id'       => ['type' => 'string', 'description' => 'Identificador de la sede (de ver_sedes).'],
                     'date'            => ['type' => 'string', 'description' => 'Fecha en formato AAAA-MM-DD.'],
-                    'from'            => ['type' => 'string', 'description' => 'Opcional: desde qué hora, en formato HH:MM. Úsala si el cliente pide una hora o una parte del día (en la tarde = 14:00).'],
+                    'hora'            => ['type' => 'string', 'description' => 'Opcional: la hora exacta que pidió el cliente, en formato HH:MM. Si está libre se devuelve solo esa; si no, las más cercanas.'],
+                    'from'            => ['type' => 'string', 'description' => 'Opcional: desde qué hora, en formato HH:MM. Úsala si el cliente pide una parte del día (en la tarde = 14:00).'],
                     'professional_id' => ['type' => 'string', 'description' => 'Opcional: identificador del profesional.'],
                 ],
                 'required' => ['service_id', 'branch_id', 'date'],
@@ -219,8 +220,27 @@ class Tools
             : null;
 
         $groups = (new AppointmentScheduler($this->tenant, true))->slots($service, $branch, $date, $professional, null);
-        $from = preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) ($input['from'] ?? '')) ? (string) $input['from'] : null;
-        $times = collect($groups)->flatMap(fn (array $g) => $g['slots'])->unique()->sort()->filter(fn ($t) => $from === null || substr((string) $t, 0, 5) >= $from)->values();
+        $from = self::clock($input['from'] ?? null);
+        $exact = self::clock($input['hora'] ?? null);
+        $times = collect($groups)->flatMap(fn (array $g) => $g['slots'])->map(fn ($t) => substr((string) $t, 0, 5))->unique()->sort()->values();
+
+        if ($exact !== null) {
+            $free = $times->contains($exact);
+            $minutes = fn (string $t) => (int) substr($t, 0, 2) * 60 + (int) substr($t, 3, 2);
+
+            return [
+                'ok'    => true,
+                'fecha' => $date->format('Y-m-d') . ' (' . self::WEEKDAYS[(int) $date->dayOfWeek] . ')',
+                'horas' => $free ? [$exact] : $times->sortBy(fn ($t) => abs($minutes($t) - $minutes($exact)))->take(4)->sort()->values()->all(),
+                'aviso' => match (true) {
+                    $free               => "Las {$exact} está libre: ofrécele solo esa hora y pregúntale si la reservas.",
+                    $times->isEmpty()   => 'No hay horas libres ese día.',
+                    default             => "Las {$exact} no está libre: estas son las horas libres más cercanas.",
+                },
+            ];
+        }
+
+        $times = $times->filter(fn ($t) => $from === null || $t >= $from)->values();
 
         return [
             'ok'      => true,
@@ -229,6 +249,11 @@ class Tools
             'mas'     => max(0, $times->count() - 96),
             'aviso'   => $times->isEmpty() ? 'No hay horas libres ese día.' : null,
         ];
+    }
+
+    private static function clock(mixed $value): ?string
+    {
+        return preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', trim((string) $value), $m) ? str_pad($m[1], 2, '0', STR_PAD_LEFT) . ':' . $m[2] : null;
     }
 
     private function appointments(): array
