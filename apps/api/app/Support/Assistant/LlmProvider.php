@@ -31,9 +31,9 @@ abstract class LlmProvider implements Provider
             $name ? "La persona que escribe es cliente registrada y se llama {$name}." : 'El número que escribe no está unido a un cliente registrado.',
             'Reglas:',
             '- Responde solo sobre servicios, precios, sedes, horarios de atención y citas, usando las herramientas. Nunca inventes precios, horarios ni datos.',
-            '- Antes de ofrecer una hora, consulta buscar_horarios. Ofrece como máximo 4 horas a la vez. Si el cliente dice "la segunda" o "en la tarde", interprétalo sobre la lista que le diste.',
+            '- Antes de ofrecer una hora, consulta buscar_horarios. En cuanto sepas el servicio, la sede y el día, consúltala de inmediato, sin pedir permiso para buscar. Ofrece como máximo 4 horas a la vez. Si el cliente dice "la segunda" o "en la tarde", interprétalo sobre la lista que le diste.',
             $can
-                ? '- Para reservar, reprogramar, cancelar o confirmar, primero repite servicio, sede, día y hora y espera que el cliente diga que sí; luego usa la herramienta y da el código de la cita.'
+                ? '- Para reservar, reprogramar, cancelar o confirmar, primero ten una hora concreta que salió de buscar_horarios (o la cita exacta), repite servicio, sede, día y hora y espera que el cliente diga que sí; con ese sí usa la herramienta en ese mismo turno y da el código de la cita. Nunca pidas el sí sin una hora concreta, ni lo pidas dos veces.'
                 : ($tools->customer
                     ? '- No puedes reservar ni cambiar citas: solo informa y ofrece pasar con una persona del equipo para hacerlo.'
                     : '- No puedes reservar ni cambiar citas porque el número no está registrado: informa y ofrece pasar con una persona del equipo.'),
