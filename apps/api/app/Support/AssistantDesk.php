@@ -41,7 +41,7 @@ class AssistantDesk
                 'action' => 'none',
                 'label'  => 'Sin inteligencia artificial',
                 'reply'  => null,
-                'reason' => 'Todavía no hay una clave de inteligencia artificial: pégala en Configuración → Mensajes → WhatsApp y asistente, o pide a la plataforma que active la suya.',
+                'reason' => Assistant::unreadable($tenant->id) ? Assistant::UNREADABLE : 'Todavía no hay una clave de inteligencia artificial: pégala en Configuración → Mensajes → WhatsApp y asistente, o pide a la plataforma que active la suya.',
                 'done'   => [],
             ];
         }

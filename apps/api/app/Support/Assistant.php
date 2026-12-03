@@ -59,6 +59,7 @@ class Assistant
         try {
             $secret = $row->credentials ? (json_decode(Crypt::decryptString($row->credentials), true) ?: []) : [];
         } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('La clave de IA guardada no se puede leer: cambió APP_KEY. Hay que volver a pegarla.', ['provider' => $row->provider]);
             $secret = [];
         }
 
@@ -73,6 +74,21 @@ class Assistant
     public static function platformConfig(): ?array
     {
         return self::decode(Schema::hasTable('platform_integrations') ? DB::table('platform_integrations')->where('kind', 'ai')->first() : null);
+    }
+
+    public const UNREADABLE = 'Hay una clave guardada, pero el sistema ya no puede leerla (cambió la llave del servidor). Vuelve a pegar la clave y guárdala.';
+
+    public static function unreadable(?string $tenantId): bool
+    {
+        $table = $tenantId ? 'tenant_integrations' : 'platform_integrations';
+
+        if (!Schema::hasTable($table)) {
+            return false;
+        }
+
+        $row = DB::table($table)->where('kind', 'ai')->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))->first();
+
+        return $row && $row->credentials && self::decode($row) === null;
     }
 
     public static function configFor(?Tenant $tenant): ?array

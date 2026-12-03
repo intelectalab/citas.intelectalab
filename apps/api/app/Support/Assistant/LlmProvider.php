@@ -114,11 +114,16 @@ abstract class LlmProvider implements Provider
     protected function fail(Response $response): \RuntimeException
     {
         $status = $response->status();
+        $code = (string) ($response->json('error.code') ?? $response->json('error.type') ?? '');
+        $detail = mb_substr(trim((string) ($response->json('error.message') ?? '')), 0, 200);
 
         return new \RuntimeException(match (true) {
-            $status === 401 || $status === 403 => "{$this->label()} no aceptó la clave (API key): revísala en Integraciones.",
-            $status === 404                    => "{$this->label()} no reconoce el modelo «{$this->model}».",
-            $status === 429                    => "{$this->label()} pidió esperar: se enviaron muchos mensajes seguidos o se acabó el saldo de la cuenta.",
+            in_array($code, ['insufficient_quota', 'billing_not_active'], true) => "{$this->label()} aceptó la clave, pero la cuenta no tiene saldo: carga crédito en la sección de facturación (Billing) de {$this->label()} y vuelve a probar.",
+            $code === 'model_not_found' || ($status === 404 && $code !== 'invalid_api_key') => "{$this->label()} no reconoce el modelo «{$this->model}» o la cuenta no tiene acceso a él: deja el modelo vacío para usar el de siempre.",
+            $code === 'unsupported_country_region_territory' => "{$this->label()} no atiende desde el país o región del servidor.",
+            $status === 401                    => "{$this->label()} no aceptó la clave (API key): revisa que la copiaste completa, sin espacios, y que no la borraste en {$this->label()}.",
+            $status === 403                    => "{$this->label()} no aceptó la clave (API key) o no le da permiso" . ($detail !== '' ? ": {$detail}" : '.'),
+            $status === 429                    => "{$this->label()} pidió esperar: se enviaron muchos mensajes seguidos. Prueba de nuevo en un minuto.",
             $status >= 500                     => "{$this->label()} no está disponible en este momento.",
             default                            => "{$this->label()} respondió con un error ({$status}): " . mb_substr((string) ($response->json('error.message') ?? ''), 0, 200),
         });
@@ -126,6 +131,14 @@ abstract class LlmProvider implements Provider
 
     protected function unreachable(ConnectionException $e): \RuntimeException
     {
-        return new \RuntimeException("No se pudo conectar con {$this->label()}.");
+        report($e);
+        $raw = $e->getMessage();
+
+        return new \RuntimeException(match (true) {
+            str_contains($raw, 'cURL error 60') || str_contains($raw, 'SSL certificate') => "No se pudo conectar con {$this->label()}: el servidor no tiene instalados los certificados de seguridad (error SSL 60). Es un ajuste del servidor, no de la clave.",
+            str_contains($raw, 'cURL error 28')                                          => "No se pudo conectar con {$this->label()}: tardó demasiado en responder. Prueba de nuevo en un momento.",
+            str_contains($raw, 'cURL error 6')                                           => "No se pudo conectar con {$this->label()}: el servidor no encuentra la dirección (sin internet o DNS).",
+            default                                                                      => "No se pudo conectar con {$this->label()}.",
+        });
     }
 }

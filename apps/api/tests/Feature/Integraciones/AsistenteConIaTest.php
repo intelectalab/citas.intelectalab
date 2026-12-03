@@ -263,3 +263,32 @@ describe('pantalla del asistente', function () {
         $this->as($this->staff($this->co, 'reception'))->putJson('/api/messaging/assistant', ['provider' => 'anthropic', 'api_key' => 'x'])->assertForbidden();
     });
 });
+
+describe('clave de OpenAI de verdad', function () {
+    it('guarda la clave solo si OpenAI responde y desde ahí el asistente usa OpenAI, no la simulación', function () {
+        Http::fake([OPENAI => Http::response(['model' => 'gpt-5-mini', 'choices' => [['message' => ['role' => 'assistant', 'content' => 'OK']]]])]);
+
+        $this->as($this->co->owner)->putJson('/api/messaging/assistant', ['provider' => 'openai', 'api_key' => 'sk-proj-prueba'])->assertOk();
+
+        Http::assertSent(fn (HttpRequest $r) => $r->url() === OPENAI && $r->hasHeader('Authorization', 'Bearer sk-proj-prueba'));
+        expect(\App\Support\Assistant::provider($this->co->tenant->fresh()))->toBeInstanceOf(\App\Support\Assistant\OpenAiProvider::class);
+    });
+
+    it('si la cuenta de OpenAI no tiene saldo lo dice así y no guarda', function () {
+        Http::fake([OPENAI => Http::response(['error' => ['message' => 'You exceeded your current quota', 'type' => 'insufficient_quota', 'code' => 'insufficient_quota']], 429)]);
+
+        $this->as($this->co->owner)->putJson('/api/messaging/assistant', ['provider' => 'openai', 'api_key' => 'sk-proj-prueba'])
+            ->assertStatus(422)->assertJsonPath('errors.api_key.0', fn ($m) => str_contains($m, 'no tiene saldo'));
+
+        expect(DB::table('tenant_integrations')->where('kind', 'ai')->count())->toBe(0);
+    });
+
+    it('si la clave guardada ya no se puede leer, la prueba lo dice', function () {
+        DB::table('tenant_integrations')->insert([
+            'id' => (string) Str::uuid(), 'tenant_id' => $this->co->tenant->id, 'kind' => 'ai', 'provider' => 'openai', 'mode' => 'production', 'status' => 'active',
+            'credentials' => 'cifrada-con-otra-llave', 'settings' => json_encode(['model' => null]),
+        ]);
+
+        $this->as($this->co->owner)->postJson('/api/messaging/assistant/test')->assertOk()->assertJsonPath('message', \App\Support\Assistant::UNREADABLE);
+    });
+});

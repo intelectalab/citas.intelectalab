@@ -139,6 +139,10 @@ class AssistantController extends Controller
         $tenant = $this->tenant($request, false);
         $config = Assistant::configFor($tenant);
 
+        if (!$config && Assistant::unreadable($tenant->id)) {
+            return response()->json(['ok' => false, 'message' => Assistant::UNREADABLE] + self::summary($tenant, false));
+        }
+
         if (!$config) {
             return response()->json(['ok' => false, 'message' => 'Todavía no hay una clave de inteligencia artificial: pégala aquí o pide a la plataforma que active la suya.']);
         }

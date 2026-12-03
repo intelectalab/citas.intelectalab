@@ -163,7 +163,7 @@ class PlatformIntegrationController extends Controller
         $config = Assistant::platformConfig();
 
         if (!$config) {
-            return response()->json(['ok' => false, 'message' => 'Todavía no hay una clave guardada.']);
+            return response()->json(['ok' => false, 'message' => Assistant::unreadable(null) ? Assistant::UNREADABLE : 'Todavía no hay una clave guardada.']);
         }
 
         try {

@@ -66,7 +66,7 @@ class OpenAiProvider extends LlmProvider
 
     public function ping(): array
     {
-        $data = $this->request(['messages' => [['role' => 'user', 'content' => 'Responde solo: OK']], 'max_completion_tokens' => 16]);
+        $data = $this->request(['messages' => [['role' => 'user', 'content' => 'Responde solo: OK']], 'max_completion_tokens' => 2000]);
 
         return ['ok' => true, 'message' => "{$this->label()} respondió con el modelo " . ($data['model'] ?? $this->model) . '.'];
     }
