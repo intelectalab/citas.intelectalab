@@ -21,6 +21,7 @@ import {
   type Supplier,
   type WarehouseInfo,
 } from '../inventory';
+import type { InventarioSchemas } from '@/types/panel';
 
 interface PurchaseDrawerProps {
   isOpen: boolean;
@@ -135,7 +136,7 @@ export default function PurchaseDrawer({
       setError('');
 
       if (receivingOrder) {
-        const res = await api.post(`/inventory/purchases/${receivingOrder.id}/receive`, {
+        const res = await api.post<InventarioSchemas['InventoryBoard']>(`/inventory/purchases/${receivingOrder.id}/receive`, {
           notes: notes.trim() || null,
           items: receivingOrder.items.map((item) => ({
             id: item.id,
@@ -154,7 +155,7 @@ export default function PurchaseDrawer({
         return;
       }
 
-      const res = await api.post('/inventory/purchases', {
+      const res = await api.post<InventarioSchemas['InventoryBoard']>('/inventory/purchases', {
         supplier_id: supplierId,
         warehouse_id: warehouseId,
         expected_at: expectedAt || null,

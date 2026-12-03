@@ -12,6 +12,7 @@ import { momentOf } from '@/features/sales/sales';
 import TransferDrawer from './TransferDrawer';
 import { TRANSFER_TONES, formatUnits, type StockTransfer } from '../inventory';
 import { useInventoryBoard } from '../useInventoryBoard';
+import type { InventarioSchemas } from '@/types/panel';
 
 const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
@@ -45,7 +46,7 @@ export default function InventoryTransfers() {
     if (!cancelling) return;
     try {
       setBusy(true);
-      const res = await api.post(`/inventory/transfers/${cancelling.id}/cancel`);
+      const res = await api.post<InventarioSchemas['InventoryBoard']>(`/inventory/transfers/${cancelling.id}/cancel`);
       inv.saved(res.data, `Traslado ${cancelling.code} cancelado: las unidades volvieron a ${cancelling.from_branch_name}.`);
     } catch (err) {
       inv.setError(apiError(err, 'No se pudo cancelar el traslado.'));

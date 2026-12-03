@@ -83,7 +83,7 @@ export default function SchedulePanel({ isOpen, onClose, source, branchId, custo
     try {
       setChecking(true);
       setError('');
-      const res = await api.post('/packages/schedule/preview', { ...base(), ...body });
+      const res = await api.post<SchedulePreview>('/packages/schedule/preview', { ...base(), ...body });
       const data: SchedulePreview = res.data;
       setPreview(data);
       setSlots(data.slots);
@@ -112,7 +112,7 @@ export default function SchedulePanel({ isOpen, onClose, source, branchId, custo
     setSlots([]);
 
     if (initial?.slots?.length && branchId && customerId) {
-      api.post('/packages/schedule/preview', {
+      api.post<SchedulePreview>('/packages/schedule/preview', {
         branch_id: branchId,
         customer_id: customerId,
         ...(source.kind === 'plan' ? { plan_id: source.id } : { package_id: source.id }),
@@ -120,7 +120,7 @@ export default function SchedulePanel({ isOpen, onClose, source, branchId, custo
         slots: initial.slots,
       }).then((res) => { setPreview(res.data); setSlots(res.data.slots); }).catch((err) => setError(apiError(err, 'No se pudieron revisar las fechas.')));
     } else if (branchId && customerId) {
-      api.post('/packages/schedule/preview', {
+      api.post<SchedulePreview>('/packages/schedule/preview', {
         branch_id: branchId,
         customer_id: customerId,
         ...(source.kind === 'plan' ? { plan_id: source.id } : { package_id: source.id }),
@@ -149,7 +149,7 @@ export default function SchedulePanel({ isOpen, onClose, source, branchId, custo
     try {
       setLoadingFree(true);
       setPickDate(date);
-      const res = await api.get('/packages/free-times', { params: { branch_id: branchId, service_id: preview.service.id, date, customer_id: customerId ?? undefined, professional_id: chosenMode && professionalId ? professionalId : undefined } });
+      const res = await api.get<FreeTimes>('/packages/free-times', { params: { branch_id: branchId, service_id: preview.service.id, date, customer_id: customerId ?? undefined, professional_id: chosenMode && professionalId ? professionalId : undefined } });
       setFree(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudieron cargar las horas libres.'));

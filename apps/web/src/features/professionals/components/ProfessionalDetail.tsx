@@ -21,26 +21,10 @@ import { RELEASED, addDays, dateOf, formatDate, formatMinutes, statusStyle, time
 import type { Block } from '@/features/blocks/blocks';
 import Can from '@/app/components/common/Can';
 
-interface ProfessionalData {
-  id: string;
-  display_name: string;
-  license_number?: string | null;
-  document_number?: string | null;
-  phone?: string | null;
-  bio?: string | null;
-  color_code?: string | null;
-  created_at?: string;
-  type_document?: { name?: string; code?: string } | null;
-  status?: { id: string; name: string; slug?: string } | null;
-  user?: { id: string; email: string; first_name?: string; last_name?: string } | null;
-  specialties?: { id: string; name: string }[];
-  services?: { id: string; name: string }[];
-}
+import type { ProfesionalesSchemas } from '@/types/panel';
+type ProfessionalData = ProfesionalesSchemas['ProfessionalDetail'];
 
-interface ScheduleData {
-  branches: { id: string; name: string }[];
-  schedules: { branch_id: string; weekday: number; starts: string; ends: string }[];
-}
+type ScheduleData = Pick<ProfesionalesSchemas['ProfessionalScheduleData'], 'branches' | 'schedules'>;
 
 const WEEK: { weekday: number; label: string }[] = [
   { weekday: 1, label: 'Lunes' },
@@ -90,14 +74,14 @@ export default function ProfessionalDetail() {
   const today = todayISO();
 
   const loadProfessional = useCallback(() => {
-    api.get(`/professionals/${params.id}`)
+    api.get<ProfesionalesSchemas['ProfessionalDetail']>(`/professionals/${params.id}`)
       .then((res) => { setProfessional(res.data); setError(''); })
       .catch((err) => setError(err?.response?.status === 404 ? `${vocab.pick('pro', 'Este', 'Esta')} ${vocab.pro.toLowerCase()} no existe.` : 'No se pudo cargar la información.'))
       .finally(() => setLoading(false));
   }, [params.id, vocab.pro]);
 
   const loadSchedule = useCallback(() => {
-    api.get(`/professionals/${params.id}/schedule`)
+    api.get<ProfesionalesSchemas['ProfessionalScheduleData']>(`/professionals/${params.id}/schedule`)
       .then((res) => setSchedule({ branches: res.data.branches ?? [], schedules: res.data.schedules ?? [] }))
       .catch(() => setSchedule(null));
 
@@ -181,7 +165,7 @@ export default function ProfessionalDetail() {
   const facts: [React.ReactNode, string, string | null | undefined][] = [
     [<Mail key="i" size={14} />, 'Correo de acceso', professional.user?.email],
     [<Phone key="i" size={14} />, 'Celular', professional.phone],
-    [<IdCard key="i" size={14} />, professional.type_document?.code ?? professional.type_document?.name ?? 'Documento', professional.document_number],
+    [<IdCard key="i" size={14} />, professional.type_document?.name ?? 'Documento', professional.document_number],
     ...(usesLicense ? [[<FileBadge key="i" size={14} />, 'Colegiatura', professional.license_number] as [React.ReactNode, string, string | null | undefined]] : []),
     [<Sun key="i" size={14} />, worksAt.length > 1 ? 'Sedes donde atiende' : 'Sede donde atiende', worksAt.join(' · ') || null],
   ];

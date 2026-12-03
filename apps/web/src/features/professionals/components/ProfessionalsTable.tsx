@@ -15,40 +15,10 @@ import { useAuth } from '@/hooks/useAuth';
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
 import Can from '@/app/components/common/Can';
 
-interface Professional {
-  id: string;
-  display_name: string;
-  created_at?: string;
-  license_number?: string;
-  document_number?: string;
-  phone?: string;
-  type_document?: { name?: string } | null;
-  status?: {
-    id: string;
-    name: string;
-    slug?: string;
-    color?: string;
-  };
-  user?: {
-    id: string;
-    email: string;
-    first_name?: string;
-    last_name?: string;
-  };
-  specialties?: Array<{
-    id: string;
-    name: string;
-  }>;
-}
+import type { ProfesionalesSchemas } from '@/types/panel';
+type Professional = ProfesionalesSchemas['Professional'];
 
-interface Overview {
-  color?: string | null;
-  today_count: number;
-  occupancy: number | null;
-  branches: string[];
-  services_count: number;
-  vacation: { starts: string; ends: string; now: boolean } | null;
-}
+type Overview = ProfesionalesSchemas['ProfessionalOverview'];
 
 const shortDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
 
@@ -92,7 +62,7 @@ export default function ProfessionalsTable() {
   const [overview, setOverview] = useState<Record<string, Overview>>({});
 
   const fetchOverview = () => {
-    api.get('/team-overview')
+    api.get<ProfesionalesSchemas['TeamOverview']>('/team-overview')
       .then((res) => setOverview(res.data && typeof res.data === 'object' ? res.data : {}))
       .catch(() => setOverview({}));
   };
@@ -121,17 +91,10 @@ export default function ProfessionalsTable() {
   const fetchProfessionals = async (search = '', currentFilters = filters) => {
     try {
       setLoading(true);
-      const res = await api.get('/professionals', {
+      const res = await api.get<Professional[]>('/professionals', {
         params: { search, ...currentFilters }
       });
-      const responseData = res.data;
-      if (Array.isArray(responseData)) {
-        setProfessionals(responseData);
-      } else if (responseData && Array.isArray(responseData.data)) {
-        setProfessionals(responseData.data);
-      } else {
-        setProfessionals([]);
-      }
+      setProfessionals(Array.isArray(res.data) ? res.data : []);
     } catch (error) {
       console.error('Error al cargar profesionales:', error);
       setProfessionals([]);

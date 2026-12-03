@@ -15,6 +15,7 @@ import SupplierDrawer from './SupplierDrawer';
 import SuppliersPanel from './SuppliersPanel';
 import { PURCHASE_TONES, formatUnits, type PurchaseOrder, type Supplier } from '../inventory';
 import { useInventoryBoard } from '../useInventoryBoard';
+import type { InventarioSchemas } from '@/types/panel';
 
 const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
@@ -68,7 +69,7 @@ export default function InventoryPurchases() {
     if (!cancelling) return;
     try {
       setBusy(true);
-      const res = await api.post(`/inventory/purchases/${cancelling.id}/cancel`);
+      const res = await api.post<InventarioSchemas['InventoryBoard']>(`/inventory/purchases/${cancelling.id}/cancel`);
       inv.saved(res.data, `Orden de compra ${cancelling.code} cancelada.`);
     } catch (err) {
       inv.setError(apiError(err, 'No se pudo cancelar la orden de compra.'));
@@ -82,7 +83,7 @@ export default function InventoryPurchases() {
     if (!deleting) return;
     try {
       setBusy(true);
-      const res = await api.delete(`/inventory/suppliers/${deleting.id}`);
+      const res = await api.delete<InventarioSchemas['InventoryBoard']>(`/inventory/suppliers/${deleting.id}`);
       inv.saved(res.data, deleting.orders_count > 0
         ? `${deleting.name} tiene órdenes registradas: quedó inactivo para conservar el historial.`
         : `${deleting.name} se eliminó.`);

@@ -15,45 +15,10 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 import { categoryColor, taxBadge, type ServiceCategoryRow } from '../services';
 import Can from '@/app/components/common/Can';
 
-interface Status {
-  id: string;
-  name: string;
-  slug: string;
-  color?: string;
-  module?: {
-    name: string;
-  };
-}
+import type { ServiciosSchemas } from '@/types/panel';
+type Status = ServiciosSchemas['ServiceStatus'];
 
-interface Service {
-  id: string;
-  code?: string | null;
-  description?: string | null;
-  branch_ids?: string[];
-  branch_names?: string[];
-  category_id: string | null;
-  category?: { id: string; name: string; color?: string | null };
-  status_id: string | null;
-  status?: Status;
-  name: string;
-  duration_minutes: number;
-  buffer_before_minutes: number;
-  buffer_after_minutes: number;
-  price: number;
-  tax_mode?: string | null;
-  tax_rate?: number | string | null;
-  kind?: 'individual' | 'group';
-  capacity?: number;
-  online_booking?: boolean;
-  requires_deposit?: boolean;
-  is_virtual?: boolean;
-  requires_record?: boolean;
-  room_names?: string[];
-  professional_ids?: string[];
-  professional_names?: string[];
-  branch_prices?: { branch_id: string; price: number }[];
-  created_at?: string;
-}
+type Service = ServiciosSchemas['ServiceRow'];
 
 const STATUS_TABS: { id: string; label: string; test: (s: Service) => boolean }[] = [
   { id: 'all', label: 'Todos', test: () => true },
@@ -101,7 +66,7 @@ export default function ServicesTable() {
 
   const fetchCategories = async () => {
     try {
-      const res = await api.get('/service-categories');
+      const res = await api.get<ServiceCategoryRow[]>('/service-categories');
       setCategories(Array.isArray(res.data) ? res.data : []);
     } catch {
       setCategories([]);
@@ -133,7 +98,7 @@ export default function ServicesTable() {
 
   const fetchServices = async (search = searchTerm, currentFilters = filters) => {
     try {
-      const res = await api.get('/services', { params: { search, status_id: currentFilters.status_id } });
+      const res = await api.get<Service[]>('/services', { params: { search, status_id: currentFilters.status_id } });
       setServices(res.data);
     } catch (error) {
       console.error('SERVICES_TABLE: Error loading services:', error);
@@ -186,9 +151,9 @@ export default function ServicesTable() {
   };
 
   const handleDelete = async (id: string) => {
-    let impact: { future_count: number; has_history: boolean; appointments: { code: string; starts_at: string; customer: string | null }[] } | null = null;
+    let impact: ServiciosSchemas['ServiceImpact'] | null = null;
     try {
-      impact = (await api.get(`/services/${id}/impact`)).data;
+      impact = (await api.get<ServiciosSchemas['ServiceImpact']>(`/services/${id}/impact`)).data;
     } catch {
       impact = null;
     }
@@ -209,7 +174,7 @@ export default function ServicesTable() {
       onConfirm: async () => {
         try {
           setIsActionLoading(true);
-          const res = await api.delete(`/services/${id}`);
+          const res = await api.delete<ServiciosSchemas['ServiceDeleted']>(`/services/${id}`);
           fetchServices(searchTerm, filters);
           fetchCategories();
           if (res.data?.deactivated) {

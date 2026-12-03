@@ -1,0 +1,373 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Servicios
+  version: 1.0.0
+  description: Respuestas de servicios que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /services:
+    get:
+      operationId: listServices
+      summary: Servicios con su categoría, estado, sedes, salas y profesionales
+      responses:
+        '200':
+          description: Servicios
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceRow'
+    post:
+      operationId: createService
+      summary: Crear un servicio
+      responses:
+        '201':
+          description: Servicio creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedService'
+  /services/{service}:
+    put:
+      operationId: updateService
+      summary: Cambiar un servicio
+      parameters:
+        - in: path
+          name: service
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Servicio guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedService'
+    delete:
+      operationId: deleteService
+      summary: Eliminar un servicio o dejarlo inactivo si tiene historial
+      parameters:
+        - in: path
+          name: service
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceDeleted'
+  /services/next-code:
+    get:
+      operationId: nextServiceCode
+      summary: Código sugerido para un servicio nuevo
+      responses:
+        '200':
+          description: Código
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NextServiceCode'
+  /services/{service}/impact:
+    get:
+      operationId: serviceImpact
+      summary: Citas por venir e historial antes de eliminar
+      parameters:
+        - in: path
+          name: service
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Impacto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceImpact'
+  /service-categories:
+    get:
+      operationId: listServiceCategories
+      summary: Categorías de servicios con cuántos servicios tiene cada una
+      responses:
+        '200':
+          description: Categorías
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceCategoryRow'
+    post:
+      operationId: createServiceCategory
+      summary: Crear una categoría
+      responses:
+        '201':
+          description: Categoría creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedServiceCategory'
+  /service-categories/{service_category}:
+    put:
+      operationId: updateServiceCategory
+      summary: Cambiar el nombre o el color de una categoría
+      parameters:
+        - in: path
+          name: service_category
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Categoría guardada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedServiceCategory'
+components:
+  schemas:
+    ServiceStatus:
+      type: object
+      required: [id, name, slug, color]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        color:
+          type: string
+          nullable: true
+        is_default:
+          type: boolean
+    ServiceCategoryRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+          nullable: true
+    Service:
+      type: object
+      required: [id, category_id, name, code, duration_minutes, buffer_before_minutes, buffer_after_minutes, price, requires_deposit, deposit_type, deposit_value, online_booking, is_virtual, kind, capacity, recall_label, recall_days, recall_service_id, status_id, branch_ids, created_at]
+      properties:
+        id:
+          type: string
+        category_id:
+          type: string
+          nullable: true
+        name:
+          type: string
+        code:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        duration_minutes:
+          type: number
+        buffer_before_minutes:
+          type: number
+        buffer_after_minutes:
+          type: number
+        price:
+          type: string
+        tax_mode:
+          type: string
+          nullable: true
+        tax_rate:
+          type: string
+          nullable: true
+        requires_deposit:
+          type: boolean
+        deposit_type:
+          type: string
+          enum: [percent, amount]
+        deposit_value:
+          type: string
+        online_booking:
+          type: boolean
+        is_virtual:
+          type: boolean
+        video_url:
+          type: string
+          nullable: true
+        kind:
+          type: string
+          enum: [individual, group]
+        capacity:
+          type: number
+        recall_label:
+          type: string
+          nullable: true
+        recall_days:
+          type: number
+          nullable: true
+        recall_service_id:
+          type: string
+          nullable: true
+        status_id:
+          type: string
+          nullable: true
+        requires_record:
+          type: boolean
+        branch_ids:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+    BranchPrice:
+      type: object
+      required: [branch_id, price]
+      properties:
+        branch_id:
+          type: string
+        price:
+          type: number
+    ServiceRow:
+      allOf:
+        - $ref: '#/components/schemas/Service'
+        - type: object
+          required: [category, status, room_ids, room_names, professional_ids, professional_names, branch_names, branch_prices]
+          properties:
+            category:
+              allOf:
+                - $ref: '#/components/schemas/ServiceCategoryRef'
+              nullable: true
+            status:
+              allOf:
+                - $ref: '#/components/schemas/ServiceStatus'
+              nullable: true
+            room_ids:
+              type: array
+              items:
+                type: string
+            room_names:
+              type: array
+              items:
+                type: string
+            professional_ids:
+              type: array
+              items:
+                type: string
+            professional_names:
+              type: array
+              items:
+                type: string
+            branch_names:
+              type: array
+              items:
+                type: string
+            branch_prices:
+              type: array
+              items:
+                $ref: '#/components/schemas/BranchPrice'
+    SavedService:
+      allOf:
+        - $ref: '#/components/schemas/Service'
+        - type: object
+          required: [category, room_ids, professional_ids]
+          properties:
+            category:
+              allOf:
+                - $ref: '#/components/schemas/ServiceCategoryRef'
+              nullable: true
+            status:
+              allOf:
+                - $ref: '#/components/schemas/ServiceStatus'
+              nullable: true
+            room_ids:
+              type: array
+              items:
+                type: string
+            professional_ids:
+              type: array
+              items:
+                type: string
+            branch_prices:
+              type: array
+              items:
+                $ref: '#/components/schemas/BranchPrice'
+            future_appointments:
+              type: number
+            notice:
+              type: string
+              nullable: true
+    ServiceDeleted:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        deactivated:
+          type: boolean
+        future_appointments:
+          type: number
+    NextServiceCode:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+    ServiceImpact:
+      type: object
+      required: [future_count, has_history, appointments]
+      properties:
+        future_count:
+          type: number
+        has_history:
+          type: boolean
+        appointments:
+          type: array
+          items:
+            type: object
+            required: [id, code, starts_at, customer, professional]
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+              starts_at:
+                type: string
+              customer:
+                type: string
+                nullable: true
+              professional:
+                type: string
+                nullable: true
+    ServiceCategoryRow:
+      type: object
+      required: [id, name, color, services_count]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+          nullable: true
+        services_count:
+          type: number
+    SavedServiceCategory:
+      type: object
+      required: [id, name, color]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+          nullable: true

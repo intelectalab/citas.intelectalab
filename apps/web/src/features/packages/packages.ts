@@ -1,183 +1,47 @@
 import { MONTHS_SHORT as MONTHS } from '@/lib/dates';
-import type { VentasSchemas } from '@/types/panel';
-export type BookingMode = 'free' | 'scheduled';
-export type Frequency = 'weekly' | 'twice_weekly' | 'biweekly' | 'monthly' | 'custom';
-export type ProfessionalMode = 'chosen' | 'any';
-export type LatePolicy = 'lose' | 'reschedule';
-export type RefundPolicy = 'none' | 'unused_normal' | 'unused_package';
-export type PackageStatus = 'active' | 'consumed' | 'expired' | 'cancelled';
+import type { PaquetesSchemas, VentasSchemas } from '@/types/panel';
+export type BookingMode = PaquetesSchemas['BookingMode'];
+export type Frequency = PaquetesSchemas['Frequency'];
+export type ProfessionalMode = PaquetesSchemas['ProfessionalMode'];
+export type LatePolicy = PaquetesSchemas['LatePolicy'];
+export type RefundPolicy = PaquetesSchemas['RefundPolicy'];
+export type PackageStatus = PaquetesSchemas['PackageStatus'];
 
-export interface CustomDay {
-  weekday: number;
-  time: string | null;
-}
+export type CustomDay = PaquetesSchemas['CustomDay'];
 
-export type Conditions = VentasSchemas['Conditions'];
+export type Conditions = PaquetesSchemas['Conditions'];
 
-export interface PlanItem {
-  service_id: string;
-  name: string;
-  sessions: number;
-  price: number;
-  duration_minutes: number;
-}
+export type PlanItem = PaquetesSchemas['PlanItem'];
 
-export type PackagePlan = VentasSchemas['PackagePlan'];
+export type PackagePlan = PaquetesSchemas['PackagePlan'];
 
-export interface PackageItem {
-  service_id: string;
-  name: string;
-  total: number;
-  used: number;
-  scheduled: number;
-  available: number;
-  owed?: number;
-  unit_price: number;
-  duration_minutes: number;
-}
+export type PackageItem = PaquetesSchemas['PackageItem'];
 
-export interface CustomerPackage {
-  id: string;
-  code: string;
-  name: string;
-  status: PackageStatus;
-  status_label: string;
-  customer: { id: string; name: string } | null;
-  price: number;
-  currency: string;
-  purchased_at: string;
-  expires_at: string;
-  days_left: number;
-  items: PackageItem[];
-  sessions_total: number;
-  sessions_used: number;
-  sessions_scheduled: number;
-  sessions_available: number;
-  sessions_owed?: number;
-  pending_value: number;
-  refunded_amount: number;
-  sale_id: string | null;
-  quote?: { id: string; code: string } | null;
-  professional_id: string | null;
-  schedule_label: string;
-  conditions: Conditions;
-}
+export type CustomerPackage = PaquetesSchemas['CustomerPackage'];
 
-export interface Option {
-  value: string;
-  label: string;
-}
+export type Option = PaquetesSchemas['Option'];
 
-export interface PackageOptions {
-  modes: Option[];
-  frequencies: Option[];
-  professional_modes: Option[];
-  late_policies: Option[];
-  refund_policies: Option[];
-  statuses: Option[];
-  weekdays: string[];
-}
+export type PackageOptions = PaquetesSchemas['PackageOptions'];
 
-export interface PackagesBoardData {
-  currency: string;
-  packages: CustomerPackage[];
-  plans: PackagePlan[];
-  options: PackageOptions;
-  can: { create: boolean; edit: boolean; delete: boolean; use: boolean; sell: boolean; rules?: boolean };
-  allow_overdraw?: boolean;
-}
+export type PackagesBoardData = PaquetesSchemas['PackagesBoardData'];
 
-export interface PackageUsage {
-  id: string;
-  kind: string;
-  kind_label: string;
-  note: string | null;
-  at: string;
-  service: string;
-  appointment: { id: string; code: string } | null;
-  professional: { id: string; name: string } | null;
-  by: string | null;
-}
+export type PackageUsage = PaquetesSchemas['PackageUsage'];
 
-export interface PackageAppointment {
-  id: string;
-  code: string;
-  starts_at: string;
-  status: string;
-  status_name: string;
-  service: string | null;
-  professional: { id: string; name: string } | null;
-  branch: string | null;
-}
+export type PackageAppointment = PaquetesSchemas['PackageAppointment'];
 
-export interface PackageEvent {
-  id: string;
-  kind: string;
-  detail: string | null;
-  amount: number | null;
-  by: string | null;
-  at: string;
-}
+export type PackageEvent = PaquetesSchemas['PackageEvent'];
 
-export interface RefundQuote {
-  policy: RefundPolicy;
-  policy_label: string;
-  amount: number;
-  suggested: number;
-  explain: string;
-  currency: string;
-  blocked: string | null;
-  sale: { id: string; code: string } | null;
-}
+export type RefundQuote = PaquetesSchemas['RefundQuote'];
 
-export interface PackageDetailData extends Omit<CustomerPackage, 'customer'> {
-  customer: { id: string; name: string; phone: string | null } | null;
-  terms_text: string;
-  cancel_reason: string | null;
-  cancelled_at: string | null;
-  sale: { id: string; code: string; status: string; status_label: string } | null;
-  branch: { id: string; name: string } | null;
-  professional: { id: string; name: string } | null;
-  usages: PackageUsage[];
-  appointments: PackageAppointment[];
-  events: PackageEvent[];
-  refund: RefundQuote | null;
-  refund_methods: Option[];
-  cash_sessions: { id: string; register_name: string }[];
-  can: { edit: boolean; delete: boolean; use: boolean; schedule: boolean };
-  allow_overdraw?: boolean;
-  today: string;
-  result?: { created?: { code: string }[]; failed?: { date: string; time: string | null; message: string }[]; cancelled_appointments?: string[]; refunded?: number };
-}
+export type PackageDetailData = PaquetesSchemas['PackageDetailData'];
 
 export type SlotInput = VentasSchemas['SlotInput'];
 
-export interface CheckedSlot {
-  index: number;
-  date: string;
-  time: string | null;
-  weekday?: string;
-  starts_at?: string;
-  ok: boolean;
-  professional: { id: string; name: string } | null;
-  reasons: { code: string; message: string }[];
-}
+export type CheckedSlot = PaquetesSchemas['CheckedSlot'];
 
-export interface SchedulePreview {
-  service: { id: string; name: string; duration_minutes: number };
-  count: number;
-  expires_at: string;
-  slots: CheckedSlot[];
-  ok: boolean;
-  professionals: { id: string; name: string }[];
-}
+export type SchedulePreview = PaquetesSchemas['SchedulePreview'];
 
-export interface FreeTimes {
-  date: string;
-  weekday: string;
-  times: { time: string; label: string; professionals: { id: string; name: string }[] }[];
-  next_days: { date: string; weekday: string; count: number; first: { time: string; label: string; professionals: { id: string; name: string }[] }[] }[];
-}
+export type FreeTimes = PaquetesSchemas['FreeTimes'];
 
 export type ScheduleDetails = VentasSchemas['ScheduleDetails'];
 

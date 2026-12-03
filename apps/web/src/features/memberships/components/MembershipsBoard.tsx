@@ -15,6 +15,7 @@ import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import FormMembershipPlan from './FormMembershipPlan';
 import { STATUS_BADGES, daysLeftLabel, includedLeftText, shortDate, type CustomerMembership, type MembershipPlan, type MembershipsBoardData } from '../memberships';
+import type { MembresiasSchemas } from '@/types/panel';
 
 type Tab = 'members' | 'plans';
 type View = 'all' | 'active' | 'expiring' | 'grace' | 'expired';
@@ -36,7 +37,7 @@ export default function MembershipsBoard() {
   const [notice, setNotice] = useState('');
 
   const load = useCallback(() => {
-    api.get('/memberships')
+    api.get<MembershipsBoardData>('/memberships')
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar las membresías.')));
   }, []);
@@ -75,7 +76,7 @@ export default function MembershipsBoard() {
     try {
       setBusy(true);
       setError('');
-      const res = await api.delete(`/membership-plans/${deleting.id}`);
+      const res = await api.delete<MembresiasSchemas['DeletedPlan']>(`/membership-plans/${deleting.id}`);
       setNotice(res.data?.kept
         ? `${deleting.name} ya se vendió: se quitó de los planes y las membresías vendidas siguen igual.`
         : `${deleting.name} se eliminó.`);

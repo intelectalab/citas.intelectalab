@@ -1,0 +1,552 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Presupuestos
+  version: 1.0.0
+  description: Respuestas de presupuestos que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /quotes:
+    get:
+      operationId: quotesBoard
+      summary: Presupuestos con sus líneas, cuotas, plan e historial, y lo necesario para armarlos
+      responses:
+        '200':
+          description: Tablero de presupuestos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotesBoardData'
+    post:
+      operationId: storeQuote
+      summary: Crea un presupuesto y devuelve el tablero
+      responses:
+        '200':
+          description: Tablero de presupuestos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotesBoardData'
+  /quotes/{quote}:
+    put:
+      operationId: updateQuote
+      summary: Edita un presupuesto y devuelve el tablero
+      parameters:
+        - $ref: '#/components/parameters/QuoteId'
+      responses:
+        '200':
+          description: Tablero de presupuestos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotesBoardData'
+  /quotes/{quote}/status:
+    post:
+      operationId: changeQuoteStatus
+      summary: Cambia el estado (enviar, aprobar, rechazar, anular, reabrir) y devuelve el tablero
+      parameters:
+        - $ref: '#/components/parameters/QuoteId'
+      responses:
+        '200':
+          description: Tablero de presupuestos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotesBoardData'
+  /quotes/{quote}/items/{item}/sessions:
+    post:
+      operationId: recordQuoteSession
+      summary: Descuenta una sesión sin cita de una línea del plan y devuelve el tablero
+      parameters:
+        - $ref: '#/components/parameters/QuoteId'
+        - in: path
+          name: item
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tablero de presupuestos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotesBoardData'
+  /quotes/{quote}/sale:
+    post:
+      operationId: createQuoteSale
+      summary: Pasa el presupuesto a cobro; el tablero trae created_sale_id
+      parameters:
+        - $ref: '#/components/parameters/QuoteId'
+      responses:
+        '200':
+          description: Tablero con la venta creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotesBoardData'
+  /quotes/{quote}/cancel:
+    get:
+      operationId: quoteCancelPreview
+      summary: Cuánto se devuelve o se cobra al anular un presupuesto aprobado
+      parameters:
+        - $ref: '#/components/parameters/QuoteId'
+      responses:
+        '200':
+          description: Cálculo de la anulación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteCancelPreview'
+    post:
+      operationId: cancelAcceptedQuote
+      summary: Anula un presupuesto aprobado; el tablero trae cancel_result
+      parameters:
+        - $ref: '#/components/parameters/QuoteId'
+      responses:
+        '200':
+          description: Tablero con el resultado de la anulación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotesBoardData'
+components:
+  parameters:
+    QuoteId:
+      in: path
+      name: quote
+      required: true
+      schema:
+        type: string
+  schemas:
+    QuotesBoardData:
+      type: object
+      required: [currency, rules, tax, can, discount_limit, branches, professionals, services, products, packages, quotes]
+      properties:
+        currency:
+          type: string
+        rules:
+          $ref: '#/components/schemas/QuoteRules'
+        tax:
+          type: object
+          required: [rate, included]
+          properties:
+            rate:
+              type: number
+            included:
+              type: boolean
+        can:
+          type: object
+          required: [create, edit, delete, charge]
+          properties:
+            create:
+              type: boolean
+            edit:
+              type: boolean
+            delete:
+              type: boolean
+            charge:
+              type: boolean
+        discount_limit:
+          type: object
+          required: [max_percent, can_exceed]
+          properties:
+            max_percent:
+              type: number
+            can_exceed:
+              type: boolean
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        professionals:
+          type: array
+          items:
+            type: object
+            required: [id, display_name, branch_ids]
+            properties:
+              id:
+                type: string
+              display_name:
+                type: string
+              branch_ids:
+                type: array
+                items:
+                  type: string
+        services:
+          type: array
+          items:
+            type: object
+            required: [id, name, price, duration_minutes, branch_prices]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              price:
+                type: number
+              duration_minutes:
+                type: number
+              branch_prices:
+                type: object
+                additionalProperties:
+                  type: number
+        products:
+          type: array
+          items:
+            type: object
+            required: [id, name, sku, price]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              sku:
+                type: string
+                nullable: true
+              price:
+                type: number
+        packages:
+          type: array
+          items:
+            type: object
+            required: [id, name, price, sessions_total]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              price:
+                type: number
+              sessions_total:
+                type: number
+        quotes:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteRow'
+        created_sale_id:
+          type: string
+        cancel_result:
+          type: object
+          required: [refunded, balance, cancelled_appointments, message]
+          properties:
+            refunded:
+              type: number
+            balance:
+              type: number
+            cancelled_appointments:
+              type: array
+              items:
+                type: string
+            message:
+              type: string
+    QuoteCancelPreview:
+      type: object
+      required: [policy, policy_label, used_sessions, total_sessions, used_value, paid, refund, refund_max, refund_blocked, debt, explain, currency, sale, can_refund, methods, cash]
+      properties:
+        policy:
+          type: string
+          enum: [unused_quote, unused_normal, none]
+        policy_label:
+          type: string
+        used_sessions:
+          type: number
+        total_sessions:
+          type: number
+        used_value:
+          type: number
+        paid:
+          type: number
+        refund:
+          type: number
+        refund_max:
+          type: number
+        refund_blocked:
+          type: string
+          nullable: true
+        debt:
+          type: number
+        explain:
+          type: string
+        currency:
+          type: string
+        sale:
+          type: object
+          required: [id, code]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            branch_id:
+              type: string
+              nullable: true
+          nullable: true
+        can_refund:
+          type: boolean
+        methods:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+        cash:
+          type: array
+          items:
+            type: object
+            required: [id, register_name]
+            properties:
+              id:
+                type: string
+              register_name:
+                type: string
+    QuoteRules:
+      type: object
+      required: [validity_days, allow_installments, auto_create_sale, track_clinical_zones, plan_validity_days, portal_accept, cancel_policy, cancel_policy_label, dental_chart]
+      properties:
+        validity_days:
+          type: number
+        allow_installments:
+          type: boolean
+        auto_create_sale:
+          type: boolean
+        track_clinical_zones:
+          type: boolean
+        plan_validity_days:
+          type: number
+        portal_accept:
+          type: boolean
+        cancel_policy:
+          type: string
+          enum: [unused_quote, unused_normal, none]
+        cancel_policy_label:
+          type: string
+        dental_chart:
+          type: boolean
+    QuoteRow:
+      type: object
+      required: [id, code, title, status, status_label, valid_until, days_left, branch_id, branch_name, customer_id, customer_name, customer_document, customer_phone, customer_email, professional_id, professional_name, customer_dependent_id, dependent_name, subtotal, discount, tax, total, notes, accepted_at, accepted_via, sale_id, sale_code, sale_status, sale_status_label, sale_paid, sale_balance, sessions_total, sessions_used, progress_percent, items_count, items, installments_count, installments, overdue_installments, plan, history, created_at]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        title:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [draft, sent, accepted, rejected, expired, cancelled]
+        status_label:
+          type: string
+        valid_until:
+          type: string
+          nullable: true
+        days_left:
+          type: number
+          nullable: true
+        branch_id:
+          type: string
+          nullable: true
+        branch_name:
+          type: string
+          nullable: true
+        customer_id:
+          type: string
+        customer_name:
+          type: string
+        customer_document:
+          type: string
+          nullable: true
+        customer_phone:
+          type: string
+          nullable: true
+        customer_email:
+          type: string
+          nullable: true
+        professional_id:
+          type: string
+          nullable: true
+        professional_name:
+          type: string
+          nullable: true
+        customer_dependent_id:
+          type: string
+          nullable: true
+        dependent_name:
+          type: string
+          nullable: true
+        subtotal:
+          type: number
+        discount:
+          type: number
+        tax:
+          type: number
+        total:
+          type: number
+        notes:
+          type: string
+          nullable: true
+        accepted_at:
+          type: string
+          nullable: true
+        accepted_via:
+          type: string
+          enum: [staff, portal]
+          nullable: true
+        sale_id:
+          type: string
+          nullable: true
+        sale_code:
+          type: string
+          nullable: true
+        sale_status:
+          type: string
+          nullable: true
+        sale_status_label:
+          type: string
+          nullable: true
+        sale_paid:
+          type: number
+        sale_balance:
+          type: number
+        sessions_total:
+          type: number
+        sessions_used:
+          type: number
+        progress_percent:
+          type: number
+        items_count:
+          type: number
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteItemRow'
+        installments_count:
+          type: number
+        installments:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteInstallmentRow'
+        overdue_installments:
+          type: number
+        plan:
+          allOf:
+            -
+              $ref: '#/components/schemas/QuotePlan'
+          nullable: true
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteHistoryRow'
+        created_at:
+          type: string
+          nullable: true
+    QuoteItemRow:
+      type: object
+      required: [id, item_type, item_type_label, reference_id, description, quantity, unit_price, discount, total, sessions_total, sessions_used, zone, teeth, phase, notes]
+      properties:
+        id:
+          type: string
+        item_type:
+          type: string
+          enum: [service, product, package, other]
+        item_type_label:
+          type: string
+        reference_id:
+          type: string
+          nullable: true
+        description:
+          type: string
+        quantity:
+          type: number
+        unit_price:
+          type: number
+        discount:
+          type: number
+        total:
+          type: number
+        sessions_total:
+          type: number
+        sessions_used:
+          type: number
+        zone:
+          type: string
+          nullable: true
+        teeth:
+          type: array
+          items:
+            type: string
+        phase:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+    QuoteInstallmentRow:
+      type: object
+      required: [id, number, due_date, amount, status, status_label, paid_at]
+      properties:
+        id:
+          type: string
+        number:
+          type: number
+        due_date:
+          type: string
+        amount:
+          type: number
+        status:
+          type: string
+          enum: [pending, paid, overdue, cancelled]
+        status_label:
+          type: string
+        paid_at:
+          type: string
+          nullable: true
+    QuotePlan:
+      type: object
+      required: [id, code, status, status_label, expires_at]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        status:
+          type: string
+          enum: [active, consumed, expired, cancelled]
+        status_label:
+          type: string
+        expires_at:
+          type: string
+          nullable: true
+    QuoteHistoryRow:
+      type: object
+      required: [id, from_status, to_status, to_status_label, actor, note, created_at]
+      properties:
+        id:
+          type: string
+        from_status:
+          type: string
+          nullable: true
+        to_status:
+          type: string
+        to_status_label:
+          type: string
+        actor:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          nullable: true

@@ -92,8 +92,8 @@ export default function FormMembershipPlan({ isOpen, onClose, initialData, optio
     try {
       setSaving(true);
       setError('');
-      if (initialData) await api.put(`/membership-plans/${initialData.id}`, payload);
-      else await api.post('/membership-plans', payload);
+      if (initialData) await api.put<MembershipPlan>(`/membership-plans/${initialData.id}`, payload);
+      else await api.post<MembershipPlan>('/membership-plans', payload);
       onSaved();
       onClose();
     } catch (err) {

@@ -61,7 +61,7 @@ export default function PackageDetail() {
 
   const load = useCallback(() => {
     if (!id) return;
-    api.get(`/packages/${id}`)
+    api.get<PackageDetailData>(`/packages/${id}`)
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudo cargar el paquete.')));
   }, [id]);
@@ -101,7 +101,7 @@ export default function PackageDetail() {
     try {
       setSaving(true);
       setFormError('');
-      const res = await api.post(url, body);
+      const res = await api.post<PackageDetailData>(url, body);
       setData(res.data);
       setNotice(done(res.data));
       setDrawer(null);
@@ -113,7 +113,7 @@ export default function PackageDetail() {
   };
 
   const schedule = async (details: ScheduleDetails) => {
-    const res = await api.post(`/packages/${id}/schedule`, { slots: details.slots, branch_id: details.branch_id });
+    const res = await api.post<PackageDetailData>(`/packages/${id}/schedule`, { slots: details.slots, branch_id: details.branch_id });
     const fresh: PackageDetailData = res.data;
     setData(fresh);
     setScheduling(false);

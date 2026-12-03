@@ -1,107 +1,20 @@
-import type { ClientesSchemas } from '@/types/panel';
-export type LoyaltyRules = ClientesSchemas['LoyaltyRules'];
+import type { FidelizacionSchemas } from '@/types/panel';
 
-export interface LoyaltyCustomerRow {
-  id: string;
-  name: string;
-  document_number: string | null;
-  email: string | null;
-  phone: string | null;
-  points: number;
-  earned: number;
-  redeemed: number;
-  movements_count: number;
-  redeemable_value: number;
-  can_redeem: boolean;
-  tier?: { key: 'gold' | 'silver' | 'bronze'; label: string };
-  vip?: boolean;
-  last_movement_at: string | null;
-}
+export type LoyaltyRules = FidelizacionSchemas['LoyaltyRules'];
 
-export interface PointMovementRow {
-  id: string;
-  customer_id: string;
-  customer_name: string;
-  customer_document: string | null;
-  type: 'earn' | 'redeem' | 'adjust' | 'expire' | 'referral' | 'reversal';
-  type_label: string;
-  points: number;
-  balance_after: number;
-  reason: string | null;
-  sale_code: string | null;
-  expires_at: string | null;
-  expired_points?: number;
-  actor: string | null;
-  created_at: string | null;
-}
+export type LoyaltyCustomerRow = FidelizacionSchemas['LoyaltyCustomerRow'];
 
-export interface GiftCardRow {
-  id: string;
-  code: string;
-  initial_amount: number;
-  balance: number;
-  used_amount: number;
-  status: 'active' | 'redeemed' | 'expired' | 'cancelled';
-  status_label: string;
-  purchaser_customer_id: string | null;
-  purchaser_name: string | null;
-  recipient_customer_id: string | null;
-  recipient_name: string | null;
-  recipient_email: string | null;
-  sale_code: string | null;
-  expires_at: string | null;
-  days_left: number | null;
-  created_at: string | null;
-}
+export type PointMovementRow = FidelizacionSchemas['PointMovementRow'];
 
-export interface GiftCardMovementRow {
-  id: string;
-  gift_card_id: string;
-  gift_card_code: string;
-  recipient_name: string | null;
-  type: 'issue' | 'redeem' | 'refund' | 'extend' | 'cancel';
-  type_label: string;
-  amount: number;
-  reason?: string | null;
-  sale_code: string | null;
-  created_at: string | null;
-}
+export type GiftCardRow = FidelizacionSchemas['GiftCardRow'];
 
-export interface LoyaltySummary {
-  points_in_circulation: number;
-  points_debt: number;
-  issued_30d: number;
-  redeemed_30d: number;
-  gift_cards_pending: number;
-  gift_cards_sold: number;
-  gift_cards_expired: number;
-}
+export type GiftCardMovementRow = FidelizacionSchemas['GiftCardMovementRow'];
 
-export interface ReferralRow {
-  id: string;
-  referrer_id: string;
-  referrer_name: string;
-  referred_id: string;
-  referred_name: string;
-  bonus_points: number;
-  status: 'pending' | 'rewarded' | 'void';
-  status_label: string;
-  created_at: string;
-  rewarded_at: string | null;
-}
+export type LoyaltySummary = FidelizacionSchemas['LoyaltySummary'];
 
-export interface LoyaltyBoardData {
-  currency: string;
-  rules: LoyaltyRules;
-  can: { create: boolean; edit: boolean; delete: boolean };
-  customers: LoyaltyCustomerRow[];
-  point_movements: PointMovementRow[];
-  gift_cards: GiftCardRow[];
-  gift_card_movements: GiftCardMovementRow[];
-  summary?: LoyaltySummary;
-  referrals?: ReferralRow[];
-  tiers?: { key: string; label: string; from: number }[];
-}
+export type ReferralRow = FidelizacionSchemas['ReferralRow'];
+
+export type LoyaltyBoardData = FidelizacionSchemas['LoyaltyBoardData'];
 
 export const TIER_BADGES: Record<string, string> = {
   gold: 'bg-amber-50 text-amber-800',

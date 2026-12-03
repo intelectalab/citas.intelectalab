@@ -286,7 +286,7 @@ class ProfessionalController extends Controller
         $this->audit($request, 'professional.created', $professional, [], array_filter($this->auditProfessional($professional), fn ($value) => $value !== null && $value !== '' && $value !== []));
 
         return response()->json([
-            'professional' => $professional->load(['status', 'specialties', 'user', 'typeDocument']),
+            'professional' => $professional->refresh()->load(['status', 'specialties', 'user', 'typeDocument']),
             'temporary_password' => $rawPassword,
         ], 201);
     }
@@ -313,13 +313,10 @@ class ProfessionalController extends Controller
             ->findOrFail($id);
         $this->assertOwnBranch($currentUser, $professional->id);
 
-        $request->merge([
-            'type_document_id' => $request->type_document_id ?: null,
-            'status_id' => $request->status_id ?: null,
-            'document_number' => $request->document_number ?: null,
-            'license_number' => $request->license_number ?: null,
-            'phone' => $request->phone ?: null,
-        ]);
+        $request->merge(collect(['type_document_id', 'status_id', 'document_number', 'license_number', 'phone'])
+            ->filter(fn (string $key) => $request->exists($key))
+            ->mapWithKeys(fn (string $key) => [$key => $request->input($key) ?: null])
+            ->all());
 
         $validated = $request->validate([
             'display_name' => 'sometimes|required|string|max:150',

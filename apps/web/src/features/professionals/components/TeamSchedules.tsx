@@ -11,19 +11,11 @@ import { WEEK } from '@/features/branches/branches';
 import ProfessionalSchedule from './ProfessionalSchedule';
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
 
-interface Range { weekday: number; starts: string; ends: string }
-interface Member { id: string; display_name: string; weekly_minutes: number; ranges: Range[]; next_change?: string | null }
-interface BranchSchedule {
-  id: string;
-  name: string;
-  hours: Record<string, { opens: string; closes: string }[]>;
-  professionals: Member[];
-}
-interface TeamData {
-  can_edit: boolean;
-  branches: BranchSchedule[];
-  without_schedule: { id: string; display_name: string }[];
-}
+import type { ProfesionalesSchemas } from '@/types/panel';
+type Range = ProfesionalesSchemas['TeamRange'];
+type Member = ProfesionalesSchemas['TeamMember'];
+type BranchSchedule = ProfesionalesSchemas['TeamBranchSchedule'];
+type TeamData = ProfesionalesSchemas['TeamSchedules'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 
@@ -52,10 +44,10 @@ export default function TeamSchedules() {
   const [editing, setEditing] = useState<{ id: string; display_name: string } | null>(null);
 
   const load = useCallback(() => {
-    api.get('/schedules')
+    api.get<TeamData>('/schedules')
       .then((res) => {
         setData(res.data);
-        setBranchId((current) => (res.data.branches.some((b: BranchSchedule) => b.id === current) ? current : res.data.branches[0]?.id ?? null));
+        setBranchId((current) => (res.data.branches.some((b) => b.id === current) ? current : res.data.branches[0]?.id ?? null));
         setError('');
       })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los horarios.')));

@@ -5,6 +5,7 @@ import { X, CheckCircle2, AlertCircle } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { ColorPicker } from '@/features/customers/components/TagChip';
 import { CATEGORY_COLORS } from '../services';
+import type { ServiciosSchemas } from '@/types/panel';
 
 interface FormServiceCategoryProps {
     isOpen: boolean;
@@ -60,7 +61,7 @@ export default function FormServiceCategory({
             setErrorMessage(null);
             setSuccessMessage(null);
 
-            const res = await api.post('/service-categories', { name: trimmedName, color });
+            const res = await api.post<ServiciosSchemas['SavedServiceCategory']>('/service-categories', { name: trimmedName, color });
 
             setSuccessMessage('¡Categoría creada con éxito!');
 

@@ -197,8 +197,8 @@ export default function FormPackagePlan({ isOpen, onClose, initialData, options,
     try {
       setSaving(true);
       setError('');
-      if (initialData) await api.put(`/package-plans/${initialData.id}`, payload);
-      else await api.post('/package-plans', payload);
+      if (initialData) await api.put<PackagePlan>(`/package-plans/${initialData.id}`, payload);
+      else await api.post<PackagePlan>('/package-plans', payload);
       onSaved();
       onClose();
     } catch (err) {

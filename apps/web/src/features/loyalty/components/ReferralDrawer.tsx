@@ -32,9 +32,9 @@ export default function ReferralDrawer({ isOpen, onClose, customers, rules, curr
     if (!isOpen) return;
     setReferrerId('');
     setReferredId('');
-    setBonus(String(rules.referral_bonus ?? Math.max(1, Math.round(15 / Math.max(0.01, rules.point_value)))));
+    setBonus(String(rules.referral_bonus));
     setError('');
-  }, [isOpen, rules.point_value, rules.referral_bonus]);
+  }, [isOpen, rules.referral_bonus]);
 
   const options = customers.map((c) => ({
     value: c.id,

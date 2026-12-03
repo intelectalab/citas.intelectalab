@@ -18,6 +18,7 @@ import CustomerPicker, { type PickedCustomer } from '@/features/customers/compon
 import type { QuoteRow, QuotesBoardData } from '../quotes';
 import TeethPicker from './TeethPicker';
 import DiscountApprovalDrawer from '@/features/pos/components/DiscountApprovalDrawer';
+import type { ClientesSchemas } from '@/types/panel';
 
 interface Props {
   isOpen: boolean;
@@ -162,8 +163,8 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
       setDependents([]);
       return;
     }
-    api.get(`/customers/${customerId}/dependents`)
-      .then((res) => setDependents((Array.isArray(res.data) ? res.data : []).map((d: { id: string; name: string }) => ({ id: d.id, name: d.name }))))
+    api.get<ClientesSchemas['CustomerDependent'][]>(`/customers/${customerId}/dependents`)
+      .then((res) => setDependents((Array.isArray(res.data) ? res.data : []).flatMap((d) => (d.id ? [{ id: d.id, name: d.name }] : []))))
       .catch(() => setDependents([]));
   }, [isOpen, usesDependents, customerId]);
 

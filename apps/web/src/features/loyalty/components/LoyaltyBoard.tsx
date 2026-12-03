@@ -40,6 +40,7 @@ import {
   type GiftCardRow,
   type LoyaltyBoardData,
   type LoyaltyCustomerRow,
+  type LoyaltyRules,
   type PointMovementRow,
 } from '../loyalty';
 import PointsAdjustDrawer from './PointsAdjustDrawer';
@@ -117,7 +118,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
   };
 
   const currency = data?.currency ?? 'PEN';
-  const rules = data?.rules ?? {
+  const rules: LoyaltyRules = data?.rules ?? {
     points_enabled: true,
     amount_per_point: 10,
     point_value: 0.5,
@@ -125,6 +126,11 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
     points_validity_days: 365,
     gift_cards_enabled: true,
     gift_card_validity_days: 365,
+    vip_multiplier: 1,
+    vip_spend: 0,
+    tier_gold_from: 3000,
+    tier_silver_from: 1200,
+    referral_bonus: 30,
   };
 
   const customers = data?.customers ?? [];
@@ -133,7 +139,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
   const gcMovements = data?.gift_card_movements ?? [];
   const referrals = data?.referrals ?? [];
   const summary = data?.summary;
-  const vipMultiplier = rules.vip_multiplier ?? 1;
+  const vipMultiplier = rules.vip_multiplier;
   const rulesText = rules.points_enabled
     ? `1 punto por cada ${money(rules.amount_per_point, currency)} pagado${vipMultiplier > 1 ? ` (x${vipMultiplier} para clientes VIP)` : ''}. 1 punto = ${money(rules.point_value, currency)} · canje desde ${rules.min_redeem_points} ${rules.min_redeem_points === 1 ? 'punto' : 'puntos'} · ${rules.points_validity_days > 0 ? `vencen a los ${rules.points_validity_days} ${rules.points_validity_days === 1 ? 'día' : 'días'}` : 'no vencen'}. La propina no da puntos y las devoluciones los descuentan.`
     : 'Los puntos están apagados en las reglas: las compras no suman puntos.';

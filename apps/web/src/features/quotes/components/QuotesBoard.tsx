@@ -34,6 +34,7 @@ import QuoteCancelDrawer from './QuoteCancelDrawer';
 import type { PickedCustomer } from '@/features/customers/components/CustomerPicker';
 import { useAppointmentPanels } from '@/features/appointments/components/useAppointmentPanels';
 import { useVocabulary } from '@/hooks/useVocabulary';
+import type { ClientesSchemas } from '@/types/panel';
 
 type QuotesFilter = 'all' | 'pending' | 'accepted' | 'in_progress' | 'overdue' | 'closed';
 
@@ -84,7 +85,7 @@ export default function QuotesBoard() {
     if (query.get('nuevo') === '1') {
       window.history.replaceState(null, '', '/quotes');
       if (forCustomer) {
-        api.get(`/customers/${forCustomer}`)
+        api.get<ClientesSchemas['CustomerShow']>(`/customers/${forCustomer}`)
           .then((res) => { const c = res.data.customer; setPresetCustomer({ id: c.id, code: c.code, first_name: c.first_name, last_name: c.last_name, phone: c.phone, document_number: c.document_number }); })
           .catch(() => setPresetCustomer(null))
           .finally(() => { setEditingQuote(null); setFormOpen(true); });

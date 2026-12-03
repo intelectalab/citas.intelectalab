@@ -1,0 +1,858 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Inventario
+  version: 1.0.0
+  description: Respuestas de inventario y productos que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /products:
+    get:
+      operationId: listProducts
+      summary: Catálogo de productos con categorías, marcas y unidades
+      responses:
+        '200':
+          description: Catálogo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCatalog'
+    post:
+      operationId: createProduct
+      summary: Crea un producto
+      responses:
+        '201':
+          description: Producto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+  /products/{product}:
+    parameters:
+      - in: path
+        name: product
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: showProduct
+      summary: Detalle de un producto con stock por sede, servicios que lo usan y últimos movimientos
+      responses:
+        '200':
+          description: Detalle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetail'
+    put:
+      operationId: updateProduct
+      summary: Edita un producto
+      responses:
+        '200':
+          description: Producto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+    delete:
+      operationId: deleteProduct
+      summary: Elimina un producto (si tiene historia se guarda oculto)
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDeleted'
+  /product-categories:
+    post:
+      operationId: createProductCategory
+      summary: Crea una categoría de productos
+      responses:
+        '201':
+          description: Categoría
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamedOption'
+  /product-brands:
+    post:
+      operationId: createProductBrand
+      summary: Crea una marca de productos
+      responses:
+        '201':
+          description: Marca
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamedOption'
+  /inventory:
+    get:
+      operationId: inventoryBoard
+      summary: Inventario completo (stock, kardex, traslados, proveedores y compras)
+      responses:
+        '200':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBoard'
+  /inventory/movements:
+    post:
+      operationId: createInventoryMovement
+      summary: Registra una entrada, salida o conteo y devuelve el inventario
+      responses:
+        '201':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBoard'
+  /inventory/services/{service}/supplies:
+    parameters:
+      - in: path
+        name: service
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: serviceSupplies
+      summary: Insumos de un servicio (con new, solo los productos que se pueden usar)
+      responses:
+        '200':
+          description: Insumos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceSupplies'
+    put:
+      operationId: updateServiceSupplies
+      summary: Guarda los insumos de un servicio
+      responses:
+        '200':
+          description: Insumos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceSupplies'
+  /inventory/transfers:
+    post:
+      operationId: createTransfer
+      summary: Crea un traslado entre sedes y devuelve el inventario
+      responses:
+        '201':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBoard'
+  /inventory/transfers/{transfer}/receive:
+    parameters:
+      - in: path
+        name: transfer
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: receiveTransfer
+      summary: Recibe un traslado y devuelve el inventario
+      responses:
+        '200':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBoard'
+  /inventory/transfers/{transfer}/cancel:
+    parameters:
+      - in: path
+        name: transfer
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: cancelTransfer
+      summary: Anula un traslado y devuelve el inventario
+      responses:
+        '200':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBoard'
+  /inventory/suppliers:
+    post:
+      operationId: createSupplier
+      summary: Crea un proveedor y devuelve el inventario
+      responses:
+        '201':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBoard'
+  /inventory/suppliers/{supplier}:
+    parameters:
+      - in: path
+        name: supplier
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateSupplier
+      summary: Edita un proveedor y devuelve el inventario
+      responses:
+        '200':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBoard'
+    delete:
+      operationId: deleteSupplier
+      summary: Elimina un proveedor y devuelve el inventario
+      responses:
+        '200':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBoard'
+  /inventory/purchases:
+    post:
+      operationId: createPurchase
+      summary: Crea una orden de compra y devuelve el inventario
+      responses:
+        '201':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBoard'
+  /inventory/purchases/{order}/receive:
+    parameters:
+      - in: path
+        name: order
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: receivePurchase
+      summary: Recibe una orden de compra y devuelve el inventario
+      responses:
+        '200':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBoard'
+  /inventory/purchases/{order}/cancel:
+    parameters:
+      - in: path
+        name: order
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: cancelPurchase
+      summary: Anula una orden de compra y devuelve el inventario
+      responses:
+        '200':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBoard'
+components:
+  schemas:
+    NamedOption:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    ProductKind:
+      type: string
+      enum: [retail, supply, both]
+    KindOption:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          $ref: '#/components/schemas/ProductKind'
+        label:
+          type: string
+    ProductDeleted:
+      type: object
+      required: [kept]
+      properties:
+        kept:
+          type: boolean
+    Product:
+      type: object
+      required: [id, name, sku, barcode, brand_id, brand, unit_id, unit, price, tax_mode, tax_rate, cost, min_stock, track_stock, stock, in_transit, currency, kind, kind_label, category_id, category, status, sold, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        sku:
+          type: string
+        barcode:
+          type: string
+          nullable: true
+        brand_id:
+          type: string
+          nullable: true
+        brand:
+          type: string
+          nullable: true
+        unit_id:
+          type: string
+          nullable: true
+        unit:
+          type: string
+          nullable: true
+        price:
+          type: number
+        tax_mode:
+          type: string
+          nullable: true
+        tax_rate:
+          type: number
+          nullable: true
+        cost:
+          type: number
+        min_stock:
+          type: number
+        track_stock:
+          type: boolean
+        stock:
+          type: number
+        in_transit:
+          type: number
+        currency:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ProductKind'
+        kind_label:
+          type: string
+        category_id:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [active, inactive]
+        sold:
+          type: number
+        created_at:
+          type: string
+    ProductCatalog:
+      type: object
+      required: [inventory_enabled, kinds, categories, brands, units, products]
+      properties:
+        inventory_enabled:
+          type: boolean
+        kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/KindOption'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamedOption'
+        brands:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamedOption'
+        units:
+          type: array
+          items:
+            type: object
+            required: [id, name, abbreviation]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              abbreviation:
+                type: string
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+    ProductDetail:
+      type: object
+      required: [product, with_stock, warehouses, used_in, movements]
+      properties:
+        product:
+          $ref: '#/components/schemas/Product'
+        with_stock:
+          type: boolean
+        warehouses:
+          type: array
+          items:
+            type: object
+            required: [id, name, quantity, in_transit]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              quantity:
+                type: number
+              in_transit:
+                type: number
+        used_in:
+          type: array
+          items:
+            type: object
+            required: [id, name, quantity]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              quantity:
+                type: number
+        movements:
+          type: array
+          items:
+            type: object
+            required: [id, type_label, quantity, balance_after, unit_cost, reason, branch_name, by, created_at]
+            properties:
+              id:
+                type: string
+              type_label:
+                type: string
+              quantity:
+                type: number
+              balance_after:
+                type: number
+              unit_cost:
+                type: number
+                nullable: true
+              reason:
+                type: string
+                nullable: true
+              branch_name:
+                type: string
+              by:
+                type: string
+              created_at:
+                type: string
+    InventoryBoard:
+      type: object
+      required: [movements_cut, currency, rules, branch_limit, can, warehouses, categories, kinds, products, movements, transfers, suppliers, purchases]
+      properties:
+        movements_cut:
+          type: number
+          nullable: true
+        currency:
+          type: string
+        rules:
+          $ref: '#/components/schemas/InventoryRules'
+        branch_limit:
+          type: string
+          nullable: true
+        can:
+          type: object
+          required: [create, edit, delete, products, export]
+          properties:
+            create:
+              type: boolean
+            edit:
+              type: boolean
+            delete:
+              type: boolean
+            products:
+              type: boolean
+            export:
+              type: boolean
+        warehouses:
+          type: array
+          items:
+            $ref: '#/components/schemas/WarehouseInfo'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamedOption'
+        kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/KindOption'
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryProduct'
+        movements:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryMovement'
+        transfers:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockTransfer'
+        suppliers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Supplier'
+        purchases:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrder'
+    InventoryRules:
+      type: object
+      required: [allow_negative, consume_on_service, transfer_two_step, cost_method, alert_min_stock]
+      properties:
+        allow_negative:
+          type: boolean
+        consume_on_service:
+          type: boolean
+        transfer_two_step:
+          type: boolean
+        cost_method:
+          type: string
+          enum: [last, average, none]
+        alert_min_stock:
+          type: boolean
+    WarehouseInfo:
+      type: object
+      required: [id, branch_id, branch_name, branch_code, name, is_main, status, can_operate]
+      properties:
+        id:
+          type: string
+        branch_id:
+          type: string
+        branch_name:
+          type: string
+        branch_code:
+          type: string
+          nullable: true
+        name:
+          type: string
+        is_main:
+          type: boolean
+        status:
+          type: string
+          enum: [active, inactive]
+        can_operate:
+          type: boolean
+    InventoryProduct:
+      type: object
+      required: [id, name, sku, kind, kind_label, category_id, category, price, cost, min_stock, track_stock, status, currency, stocks, total_stock, total_in_transit, stock_value, out_of_stock, low_stock]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        sku:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ProductKind'
+        kind_label:
+          type: string
+        category_id:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        price:
+          type: number
+        cost:
+          type: number
+        min_stock:
+          type: number
+        track_stock:
+          type: boolean
+        status:
+          type: string
+          enum: [active, inactive]
+        currency:
+          type: string
+        stocks:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ProductStockEntry'
+        total_stock:
+          type: number
+        total_in_transit:
+          type: number
+        stock_value:
+          type: number
+        out_of_stock:
+          type: boolean
+        low_stock:
+          type: boolean
+    InventoryMovement:
+      type: object
+      required: [id, warehouse_id, branch_id, branch_name, product_id, product_name, product_sku, type, type_label, quantity, unit_cost, balance_after, reference_type, reference_id, reference_label, reason, by, created_at]
+      properties:
+        id:
+          type: string
+        warehouse_id:
+          type: string
+        branch_id:
+          type: string
+        branch_name:
+          type: string
+        product_id:
+          type: string
+        product_name:
+          type: string
+        product_sku:
+          type: string
+        type:
+          $ref: '#/components/schemas/MovementType'
+        type_label:
+          type: string
+        quantity:
+          type: number
+        unit_cost:
+          type: number
+        balance_after:
+          type: number
+        reference_type:
+          type: string
+          nullable: true
+        reference_id:
+          type: string
+          nullable: true
+        reference_label:
+          type: string
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+        by:
+          type: string
+        created_at:
+          type: string
+    StockTransfer:
+      type: object
+      required: [id, code, from_warehouse_id, from_branch_id, from_branch_name, to_warehouse_id, to_branch_id, to_branch_name, status, status_label, notes, created_by_name, received_by_name, sent_at, received_at, created_at, items, total_units]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        from_warehouse_id:
+          type: string
+        from_branch_id:
+          type: string
+        from_branch_name:
+          type: string
+        to_warehouse_id:
+          type: string
+        to_branch_id:
+          type: string
+        to_branch_name:
+          type: string
+        status:
+          type: string
+          enum: [draft, in_transit, received, cancelled]
+        status_label:
+          type: string
+        notes:
+          type: string
+          nullable: true
+        created_by_name:
+          type: string
+        received_by_name:
+          type: string
+          nullable: true
+        sent_at:
+          type: string
+          nullable: true
+        received_at:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferItem'
+        total_units:
+          type: number
+    Supplier:
+      type: object
+      required: [id, name, document_number, contact_name, email, phone, address, status, orders_count, total_bought, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        document_number:
+          type: string
+          nullable: true
+        contact_name:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [active, inactive]
+        orders_count:
+          type: number
+        total_bought:
+          type: number
+        created_at:
+          type: string
+    PurchaseOrder:
+      type: object
+      required: [id, code, supplier_id, supplier_name, warehouse_id, branch_id, branch_name, status, status_label, subtotal, tax, total, currency, expected_at, received_at, notes, created_by_name, created_at, items]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        supplier_id:
+          type: string
+        supplier_name:
+          type: string
+        warehouse_id:
+          type: string
+        branch_id:
+          type: string
+        branch_name:
+          type: string
+        status:
+          type: string
+          enum: [draft, sent, ordered, partial, received, cancelled]
+        status_label:
+          type: string
+        subtotal:
+          type: number
+        tax:
+          type: number
+        total:
+          type: number
+        currency:
+          type: string
+        expected_at:
+          type: string
+          nullable: true
+        received_at:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        created_by_name:
+          type: string
+        created_at:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderItem'
+    ProductStockEntry:
+      type: object
+      required: [warehouse_id, branch_id, branch_name, quantity, in_transit]
+      properties:
+        warehouse_id:
+          type: string
+        branch_id:
+          type: string
+        branch_name:
+          type: string
+        quantity:
+          type: number
+        in_transit:
+          type: number
+    MovementType:
+      type: string
+      enum: [initial, purchase, sale, service_consumption, adjustment, transfer_out, transfer_in, return]
+    TransferItem:
+      type: object
+      required: [id, product_id, product_name, product_sku, quantity, received_quantity]
+      properties:
+        id:
+          type: string
+        product_id:
+          type: string
+        product_name:
+          type: string
+        product_sku:
+          type: string
+        quantity:
+          type: number
+        received_quantity:
+          type: number
+    PurchaseOrderItem:
+      type: object
+      required: [id, product_id, product_name, product_sku, quantity, received_quantity, pending_quantity, unit_cost, total]
+      properties:
+        id:
+          type: string
+        product_id:
+          type: string
+        product_name:
+          type: string
+        product_sku:
+          type: string
+        quantity:
+          type: number
+        received_quantity:
+          type: number
+        pending_quantity:
+          type: number
+        unit_cost:
+          type: number
+        total:
+          type: number
+    ServiceSupplies:
+      type: object
+      required: [currency, consume_on_service, can_edit, products, supplies]
+      properties:
+        currency:
+          type: string
+        consume_on_service:
+          type: boolean
+        can_edit:
+          type: boolean
+        products:
+          type: array
+          items:
+            type: object
+            required: [id, name, sku, cost]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              sku:
+                type: string
+              cost:
+                type: number
+        supplies:
+          type: array
+          items:
+            type: object
+            required: [product_id, product_name, product_sku, quantity, unit_cost]
+            properties:
+              product_id:
+                type: string
+              product_name:
+                type: string
+              product_sku:
+                type: string
+              quantity:
+                type: number
+              unit_cost:
+                type: number

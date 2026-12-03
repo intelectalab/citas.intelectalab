@@ -43,7 +43,7 @@ export default function MembershipDetail() {
 
   const load = useCallback(() => {
     if (!id) return;
-    api.get(`/memberships/${id}`)
+    api.get<MembershipDetailData>(`/memberships/${id}`)
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudo cargar la membresía.')));
   }, [id]);
@@ -63,7 +63,7 @@ export default function MembershipDetail() {
     try {
       setSaving(true);
       setFormError('');
-      const res = await api.post(url, body);
+      const res = await api.post<MembershipDetailData>(url, body);
       setData(res.data);
       setNotice(done(res.data));
       setDrawer(null);

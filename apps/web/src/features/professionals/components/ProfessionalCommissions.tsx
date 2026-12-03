@@ -8,23 +8,10 @@ import SectionTitle from '@/app/components/common/SectionTitle';
 import { money } from '@/features/sales/sales';
 import { apiError } from '@/features/appointments/appointments';
 
-type Rule = { id: string; type: 'service' | 'exception' | 'category' | 'product'; service: string | null; category?: string | null; product: string | null; percent: number; fixed: number };
+import type { ProfesionalesSchemas } from '@/types/panel';
+type Rule = ProfesionalesSchemas['CommissionRule'];
 
-type Data = {
-  month: string;
-  currency: string;
-  goal_ready: boolean;
-  goal: number | null;
-  production: number;
-  with_products?: boolean;
-  progress: number | null;
-  earned: number;
-  own_percent: number | null;
-  base: 'net' | 'gross';
-  on_products: boolean;
-  rules: Rule[];
-  can_edit: boolean;
-};
+type Data = ProfesionalesSchemas['ProfessionalCommissions'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 
@@ -39,7 +26,7 @@ export default function ProfessionalCommissions({ professionalId, reload, onEdit
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get(`/professionals/${professionalId}/commissions`)
+    api.get<Data>(`/professionals/${professionalId}/commissions`)
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar las comisiones.')));
   }, [professionalId, reload]);

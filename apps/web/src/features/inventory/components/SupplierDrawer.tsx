@@ -10,6 +10,7 @@ import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import type { InventoryBoardData, Supplier } from '../inventory';
+import type { InventarioSchemas } from '@/types/panel';
 
 interface SupplierDrawerProps {
   isOpen: boolean;
@@ -74,8 +75,8 @@ export default function SupplierDrawer({
       };
 
       const res = initialData
-        ? await api.put(`/inventory/suppliers/${initialData.id}`, payload)
-        : await api.post('/inventory/suppliers', payload);
+        ? await api.put<InventarioSchemas['InventoryBoard']>(`/inventory/suppliers/${initialData.id}`, payload)
+        : await api.post<InventarioSchemas['InventoryBoard']>('/inventory/suppliers', payload);
 
       onSaved(res.data, initialData ? 'Proveedor actualizado.' : 'Proveedor registrado.');
       onClose();

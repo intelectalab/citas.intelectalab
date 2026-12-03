@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { ColorPicker } from '@/features/customers/components/TagChip';
 import { CATEGORY_COLORS } from '@/features/services/services';
 
+import type { ProfesionalesSchemas, ServiciosSchemas } from '@/types/panel';
 const AGENDA_COLORS = ['#022340', ...CATEGORY_COLORS];
 
 interface FutureAppointment {
@@ -26,38 +27,7 @@ interface FutureAppointment {
   branch: string | null;
 }
 
-interface Professional {
-  id: string;
-  display_name: string;
-  document_number?: string;
-  type_document_id?: string;
-  license_number?: string;
-  signature_url?: string | null;
-  phone?: string;
-  commission_percent?: string | number | null;
-  goal_month?: string | number | null;
-  online_booking?: boolean;
-  color_code?: string | null;
-  bio?: string | null;
-  status_id?: string;
-  first_name?: string;
-  last_name?: string;
-  status?: {
-    id: string;
-    name: string;
-    slug?: string;
-  };
-  user?: {
-    id: string;
-    email: string;
-    first_name?: string;
-    last_name?: string;
-  };
-  specialties?: Array<{
-    id: string;
-    name: string;
-  }>;
-}
+type Professional = ProfesionalesSchemas['Professional'];
 
 interface FormProfessionalProps {
   isOpen: boolean;
@@ -153,11 +123,11 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
   useEffect(() => {
     if (!isOpen || !canPickServices) return;
     setServicesTouched(false);
-    api.get('/services')
+    api.get<ServiciosSchemas['ServiceRow'][]>('/services')
       .then((res) => {
-        const list = (Array.isArray(res.data) ? res.data : []).map((s: any) => ({ id: s.id, name: s.name, professional_ids: s.professional_ids ?? [], inactive: s.status?.slug === 'inactive' }));
-        setCatalog(list.sort((a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name)));
-        setServiceIds(list.filter((s: { professional_ids: string[] }) => s.professional_ids.length === 0 || (initialData?.id ? s.professional_ids.includes(initialData.id) : false)).map((s: { id: string }) => s.id));
+        const list = res.data.map((s) => ({ id: s.id, name: s.name, professional_ids: s.professional_ids, inactive: s.status?.slug === 'inactive' }));
+        setCatalog(list.sort((a, b) => a.name.localeCompare(b.name)));
+        setServiceIds(list.filter((s) => s.professional_ids.length === 0 || (initialData?.id ? s.professional_ids.includes(initialData.id) : false)).map((s) => s.id));
       })
       .catch(() => setCatalog([]));
   }, [isOpen, canPickServices, initialData?.id]);
@@ -172,8 +142,8 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
     if (initialData) {
       setForm({
         display_name: initialData.display_name || '',
-        first_name: initialData.first_name || initialData.user?.first_name || '',
-        last_name: initialData.last_name || initialData.user?.last_name || '',
+        first_name: initialData.user?.first_name || '',
+        last_name: initialData.user?.last_name || '',
         email: initialData.user?.email || '',
         type_document_id: initialData.type_document_id || '',
         document_number: initialData.document_number || '',
@@ -234,20 +204,17 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
       };
 
       if (initialData) {
-        const res = await api.put(`/professionals/${initialData.id}`, payload);
+        const res = await api.put<ProfesionalesSchemas['UpdatedProfessional']>(`/professionals/${initialData.id}`, payload);
         await saveSignature(initialData.id, signature);
         onClose();
         onSubmitSuccess(res.data?.notice ? { notice: res.data.notice } : undefined);
       } else {
-        const res = await api.post('/professionals', payload);
-
-        console.log("Respuesta del servidor:", res.data);
-
+        const res = await api.post<ProfesionalesSchemas['CreatedProfessional']>('/professionals', payload);
         const responseData = res.data;
-        const createdId = responseData?.professional?.id ?? responseData?.id;
+        const createdId = responseData.professional.id;
         if (createdId) await saveSignature(createdId, signature);
-        const tempPassword = responseData?.temporary_password;
-        const userEmail = responseData?.professional?.user?.email || form.email;
+        const tempPassword = responseData.temporary_password ?? undefined;
+        const userEmail = responseData.professional.user?.email || form.email;
         onClose();
         
         onSubmitSuccess({ email: userEmail, tempPassword });

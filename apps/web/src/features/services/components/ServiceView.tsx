@@ -7,28 +7,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { categoryColor, taxLabel, taxNote } from '../services';
 
-export interface ServiceViewData {
-  name: string;
-  tax_mode?: string | null;
-  tax_rate?: number | string | null;
-  code?: string | null;
-  description?: string | null;
-  duration_minutes: number;
-  buffer_before_minutes: number;
-  buffer_after_minutes: number;
-  price: number;
-  kind?: 'individual' | 'group';
-  capacity?: number;
-  online_booking?: boolean;
-  requires_deposit?: boolean;
-  is_virtual?: boolean;
-  requires_record?: boolean;
-  category?: { name: string; color?: string | null } | null;
-  status?: { name: string } | null;
-  room_names?: string[];
-  professional_names?: string[];
-  branch_names?: string[];
-}
+import type { ServiciosSchemas } from '@/types/panel';
+export type ServiceViewData = ServiciosSchemas['ServiceRow'];
 
 export default function ServiceView({ service, onClose }: { service: ServiceViewData | null; onClose: () => void }) {
   const { user } = useAuth();

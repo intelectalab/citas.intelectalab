@@ -12,17 +12,13 @@ import TimeField from '@/app/components/common/TimeField';
 import Switch from '@/app/components/common/Switch';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 
+import type { ProfesionalesSchemas } from '@/types/panel';
 interface Range {
   starts: string;
   ends: string;
 }
 
-interface ScheduleRow extends Range {
-  branch_id: string;
-  weekday: number;
-  valid_from?: string | null;
-  valid_until?: string | null;
-}
+type ScheduleRow = ProfesionalesSchemas['ScheduleRow'];
 
 interface Period {
   valid_from: string;
@@ -30,19 +26,9 @@ interface Period {
   week: Record<number, Range[]>;
 }
 
-interface Branch {
-  id: string;
-  name: string;
-}
+type Branch = ProfesionalesSchemas['ScheduleBranch'];
 
-interface Block {
-  id: string;
-  reason: string;
-  kind?: string;
-  kind_label?: string;
-  starts_at: string;
-  ends_at: string;
-}
+type Block = ProfesionalesSchemas['ProfessionalBlock'];
 
 interface ProfessionalScheduleProps {
   isOpen: boolean;
@@ -109,7 +95,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchId, setBranchId] = useState('');
   const [rows, setRows] = useState<ScheduleRow[]>([]);
-  const [branchHours, setBranchHours] = useState<ScheduleRow[]>([]);
+  const [branchHours, setBranchHours] = useState<ProfesionalesSchemas['BranchHourRow'][]>([]);
   const [periods, setPeriods] = useState<Period[]>([{ valid_from: '', valid_until: '', week: emptyWeek() }]);
   const [active, setActive] = useState(0);
   const [periodsReady, setPeriodsReady] = useState(false);
@@ -124,7 +110,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
   const [error, setError] = useState('');
   const [blockError, setBlockError] = useState('');
   const [saved, setSaved] = useState(false);
-  const [outside, setOutside] = useState<{ id: string; code: string; starts_at: string; customer: string | null }[]>([]);
+  const [outside, setOutside] = useState<ProfesionalesSchemas['OutsideAppointment'][]>([]);
   const [beyondBranch, setBeyondBranch] = useState<string[]>([]);
 
   const periodsFor = (allRows: ScheduleRow[], branch: string): Period[] => {
@@ -157,8 +143,8 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
     setBlockForm(emptyBlock());
 
     Promise.all([
-      api.get(`/professionals/${professional.id}/schedule`),
-      api.get('/availability-blocks', { params: { professional_id: professional.id } }),
+      api.get<ProfesionalesSchemas['ProfessionalScheduleData']>(`/professionals/${professional.id}/schedule`),
+      api.get<Block[]>('/availability-blocks', { params: { professional_id: professional.id } }),
     ])
       .then(([scheduleRes, blocksRes]) => {
         const branchList: Branch[] = scheduleRes.data.branches ?? [];
@@ -230,7 +216,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
       setSaving(true);
       setError('');
       const rangesOf = (target: Record<number, Range[]>) => DAYS.flatMap((day) => target[day.weekday].map((range) => ({ weekday: day.weekday, ...range })));
-      const res = await api.put(`/professionals/${professional.id}/schedule`, periodsReady
+      const res = await api.put<ProfesionalesSchemas['SavedProfessionalSchedule']>(`/professionals/${professional.id}/schedule`, periodsReady
         ? { branch_id: branchId, periods: periods.map((period) => ({ valid_from: period.valid_from || null, valid_until: period.valid_until || null, ranges: rangesOf(period.week) })) }
         : { branch_id: branchId, ranges: rangesOf(week) });
       setRows(res.data.schedules ?? []);
@@ -252,7 +238,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
     try {
       setAddingBlock(true);
       setBlockError('');
-      const res = await api.post('/availability-blocks', { professional_id: professional.id, ...blockForm });
+      const res = await api.post<Block>('/availability-blocks', { professional_id: professional.id, ...blockForm });
       setBlocks((current) => [...current, res.data].sort((a, b) => a.starts_at.localeCompare(b.starts_at)));
       setBlockForm(emptyBlock());
     } catch (err) {

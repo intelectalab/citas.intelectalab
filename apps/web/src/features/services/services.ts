@@ -1,11 +1,7 @@
+import type { ServiciosSchemas } from '@/types/panel';
 export const CATEGORY_COLORS = ['#3C7DC4', '#0F9D8A', '#7C5CC4', '#D9467A', '#E0812E', '#C9A227', '#4C9A2A', '#64748B'];
 
-export interface ServiceCategoryRow {
-  id: string;
-  name: string;
-  color?: string | null;
-  services_count?: number;
-}
+export type ServiceCategoryRow = ServiciosSchemas['ServiceCategoryRow'];
 
 export const categoryColor = (color?: string | null) => color || '#94A3B8';
 

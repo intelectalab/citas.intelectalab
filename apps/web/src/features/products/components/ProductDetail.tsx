@@ -15,15 +15,10 @@ import { apiError } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
 import { formatUnits } from '@/features/inventory/inventory';
 import FormProduct from './FormProduct';
-import type { Product, ProductCatalog } from '../products';
+import type { ProductCatalog } from '../products';
+import type { InventarioSchemas } from '@/types/panel';
 
-interface ProductDetailData {
-  product: Product;
-  with_stock: boolean;
-  warehouses: { id: string; name: string; quantity: number; in_transit: number }[];
-  used_in: { id: string; name: string; quantity: number }[];
-  movements: { id: string; type_label: string; quantity: number; balance_after: number; unit_cost: number | null; reason: string | null; branch_name: string; by: string; created_at: string }[];
-}
+type ProductDetailData = InventarioSchemas['ProductDetail'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
@@ -38,7 +33,7 @@ export default function ProductDetail() {
 
   const load = useCallback(() => {
     if (!id) return;
-    api.get(`/products/${id}`)
+    api.get<InventarioSchemas['ProductDetail']>(`/products/${id}`)
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudo cargar el producto.')));
   }, [id]);
@@ -46,7 +41,7 @@ export default function ProductDetail() {
   useEffect(() => { load(); }, [load]);
 
   const openEdit = () => {
-    api.get('/products')
+    api.get<InventarioSchemas['ProductCatalog']>('/products')
       .then((res) => { setCatalog(res.data); setEditing(true); })
       .catch((err) => setError(apiError(err, 'No se pudo abrir el producto.')));
   };

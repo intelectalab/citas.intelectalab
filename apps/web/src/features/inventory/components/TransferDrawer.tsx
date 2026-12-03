@@ -17,6 +17,7 @@ import {
   type StockTransfer,
   type WarehouseInfo,
 } from '../inventory';
+import type { InventarioSchemas } from '@/types/panel';
 
 interface TransferDrawerProps {
   isOpen: boolean;
@@ -97,7 +98,7 @@ export default function TransferDrawer({
       setError('');
 
       if (receivingTransfer) {
-        const res = await api.post(`/inventory/transfers/${receivingTransfer.id}/receive`, {
+        const res = await api.post<InventarioSchemas['InventoryBoard']>(`/inventory/transfers/${receivingTransfer.id}/receive`, {
           notes: notes.trim() || null,
           items: receivingTransfer.items.map((item) => ({
             product_id: item.product_id,
@@ -116,7 +117,7 @@ export default function TransferDrawer({
         return;
       }
 
-      const res = await api.post('/inventory/transfers', {
+      const res = await api.post<InventarioSchemas['InventoryBoard']>('/inventory/transfers', {
         from_warehouse_id: fromId,
         to_warehouse_id: toId,
         notes: notes.trim() || null,

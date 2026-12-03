@@ -1,0 +1,486 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Membresias
+  version: 1.0.0
+  description: Respuestas de membresias que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /memberships:
+    get:
+      operationId: listMemberships
+      summary: Membresías vendidas, catálogo, opciones y permisos
+      responses:
+        '200':
+          description: Tablero de membresías
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipsBoardData'
+  /memberships/{membership}:
+    get:
+      operationId: showMembership
+      summary: Detalle de una membresía
+      parameters:
+        - in: path
+          name: membership
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Membresía
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipDetailData'
+  /memberships/{membership}/pause:
+    post:
+      operationId: pauseMembership
+      summary: Pausa la membresía
+      parameters:
+        - in: path
+          name: membership
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Membresía
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipDetailData'
+  /memberships/{membership}/resume:
+    post:
+      operationId: resumeMembership
+      summary: Reanuda la membresía (con los días que estuvo pausada)
+      parameters:
+        - in: path
+          name: membership
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Membresía
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipDetailData'
+  /memberships/{membership}/cancel:
+    post:
+      operationId: cancelMembership
+      summary: Cancela la membresía
+      parameters:
+        - in: path
+          name: membership
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Membresía
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipDetailData'
+  /membership-plans:
+    post:
+      operationId: storeMembershipPlan
+      summary: Crea una membresía del catálogo
+      responses:
+        '201':
+          description: Membresía del catálogo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipPlan'
+  /membership-plans/{plan}:
+    put:
+      operationId: updateMembershipPlan
+      summary: Edita una membresía del catálogo
+      parameters:
+        - in: path
+          name: plan
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Membresía del catálogo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipPlan'
+    delete:
+      operationId: destroyMembershipPlan
+      summary: Elimina una membresía del catálogo (si tiene socios, solo se oculta)
+      parameters:
+        - in: path
+          name: plan
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedPlan'
+components:
+  schemas:
+    DeletedPlan:
+      type: object
+      required: [kept]
+      properties:
+        kept:
+          type: boolean
+    MembershipsBoardData:
+      type: object
+      required: [currency, memberships, plans, options, can]
+      properties:
+        currency:
+          type: string
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerMembership'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/MembershipPlan'
+        options:
+          type: object
+          required: [periods, scopes, statuses, services]
+          properties:
+            periods:
+              type: array
+              items:
+                $ref: '#/components/schemas/Option'
+            scopes:
+              type: array
+              items:
+                $ref: '#/components/schemas/Option'
+            statuses:
+              type: array
+              items:
+                $ref: '#/components/schemas/Option'
+            services:
+              type: array
+              items:
+                allOf:
+                  -
+                    $ref: '#/components/schemas/Option'
+                  -
+                    type: object
+                    required: [price]
+                    properties:
+                      price:
+                        type: number
+        can:
+          type: object
+          required: [create, edit, delete, sell]
+          properties:
+            create:
+              type: boolean
+            edit:
+              type: boolean
+            delete:
+              type: boolean
+            sell:
+              type: boolean
+    MembershipDetailData:
+      allOf:
+        -
+          $ref: '#/components/schemas/CustomerMembership'
+        -
+          type: object
+          required: [customer, plan_id, plan_on_sale, discount_percent, discount_scope_label, period_start, grace_days, sale, branch, usages, events, history_ready, can]
+          properties:
+            customer:
+              type: object
+              required: [id, code, first_name, last_name, name, phone]
+              properties:
+                id:
+                  type: string
+                code:
+                  type: string
+                first_name:
+                  type: string
+                last_name:
+                  type: string
+                name:
+                  type: string
+                phone:
+                  type: string
+                  nullable: true
+              nullable: true
+            plan_id:
+              type: string
+            plan_on_sale:
+              type: boolean
+            discount_percent:
+              type: number
+            discount_scope_label:
+              type: string
+            period_start:
+              type: string
+              nullable: true
+            grace_days:
+              type: number
+            sale:
+              type: object
+              required: [id, code, status, status_label]
+              properties:
+                id:
+                  type: string
+                code:
+                  type: string
+                status:
+                  type: string
+                status_label:
+                  type: string
+              nullable: true
+            branch:
+              type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+              nullable: true
+            usages:
+              type: array
+              items:
+                $ref: '#/components/schemas/MembershipUsage'
+            events:
+              type: array
+              items:
+                $ref: '#/components/schemas/MembershipEvent'
+            history_ready:
+              type: boolean
+            can:
+              type: object
+              required: [edit, delete, sell]
+              properties:
+                edit:
+                  type: boolean
+                delete:
+                  type: boolean
+                sell:
+                  type: boolean
+            result:
+              type: object
+              required: [days]
+              properties:
+                days:
+                  type: number
+    CustomerMembership:
+      type: object
+      required: [auto_renew, id, code, name, status, status_label, customer, price, currency, period_label, months, starts_at, ends_at, days_left, benefits_text, included, period_end, uses, grace_until, paused_at, paused_days, cancel_reason, cancelled_at]
+      properties:
+        auto_renew:
+          type: boolean
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/MembershipStatus'
+        status_label:
+          type: string
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        price:
+          type: number
+        currency:
+          type: string
+        period_label:
+          type: string
+        months:
+          type: number
+        starts_at:
+          type: string
+        ends_at:
+          type: string
+        days_left:
+          type: number
+        benefits_text:
+          type: string
+        included:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncludedLeft'
+        period_end:
+          type: string
+          nullable: true
+        uses:
+          type: number
+        grace_until:
+          type: string
+          nullable: true
+        paused_at:
+          type: string
+          nullable: true
+        paused_days:
+          type: number
+        cancel_reason:
+          type: string
+          nullable: true
+        cancelled_at:
+          type: string
+          nullable: true
+    Option:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+    MembershipUsage:
+      type: object
+      required: [id, service, quantity, period_start, at, sale, released, appointment]
+      properties:
+        id:
+          type: string
+        service:
+          type: string
+        quantity:
+          type: number
+        period_start:
+          type: string
+        at:
+          type: string
+        sale:
+          type: object
+          required: [id, code, status, status_label]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            status:
+              type: string
+            status_label:
+              type: string
+        released:
+          type: boolean
+        appointment:
+          type: object
+          required: [id, code]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+          nullable: true
+    MembershipEvent:
+      type: object
+      required: [id, kind, detail, by, at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        detail:
+          type: string
+          nullable: true
+        by:
+          type: string
+          nullable: true
+        at:
+          type: string
+    MembershipStatus:
+      type: string
+      enum: [active, grace, paused, expired, cancelled]
+    IncludedLeft:
+      type: object
+      required: [service_id, name, sessions, used, left]
+      properties:
+        service_id:
+          type: string
+        name:
+          type: string
+        sessions:
+          type: number
+        used:
+          type: number
+        left:
+          type: number
+    MembershipPlan:
+      type: object
+      required: [id, name, description, price, currency, billing_period, period_label, per_label, discount_percent, discount_scope, items, benefits_text, status, members, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        price:
+          type: number
+        tax_mode:
+          type: string
+          nullable: true
+        tax_rate:
+          type: number
+          nullable: true
+        tax_label:
+          type: string
+        currency:
+          type: string
+        billing_period:
+          $ref: '#/components/schemas/MembershipPeriod'
+        period_label:
+          type: string
+        per_label:
+          type: string
+        discount_percent:
+          type: number
+        discount_scope:
+          $ref: '#/components/schemas/DiscountScope'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MembershipPlanItem'
+        benefits_text:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        members:
+          type: number
+        created_at:
+          type: string
+    MembershipPlanItem:
+      type: object
+      required: [service_id, name, sessions, price]
+      properties:
+        service_id:
+          type: string
+        name:
+          type: string
+        sessions:
+          type: number
+        price:
+          type: number
+    MembershipPeriod:
+      type: string
+      enum: [monthly, quarterly, semiannual, yearly]
+    DiscountScope:
+      type: string
+      enum: [services, all]

@@ -317,6 +317,8 @@ class ServiceController extends Controller
         $this->saveBranchPrices($service, $branchPrices);
         $this->audit($request, 'service.created', $service, [], array_filter($this->auditable($service->fresh()), fn ($value) => $value !== null && $value !== false));
 
+        $service->refresh();
+
         return response()->json($service->load('category')->toArray() + ['room_ids' => \App\Support\RoomBooking::roomIdsOf($service->id), 'professional_ids' => \App\Support\ServiceProfessionals::idsOf($service->id)], 201);
     }
 
@@ -351,6 +353,7 @@ class ServiceController extends Controller
             $this->audit($request, 'service.updated', $service, $before, $after);
         }
 
+        $service->refresh();
         $service->load(['category', 'status']);
         $future = $wasActive && $service->status?->slug === 'inactive' ? $this->futureAppointments($service)->count() : 0;
 

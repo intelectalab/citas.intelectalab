@@ -16,6 +16,7 @@ import { money } from '@/features/sales/sales';
 import FormPackagePlan from './FormPackagePlan';
 import Switch from '@/app/components/common/Switch';
 import { STATUS_BADGES, daysLeftLabel, sessionsLabel, shortDate, type CustomerPackage, type PackagePlan, type PackagesBoardData } from '../packages';
+import type { PaquetesSchemas } from '@/types/panel';
 import { useVocabulary } from '@/hooks/useVocabulary';
 
 type Tab = 'sold' | 'plans';
@@ -23,7 +24,7 @@ type View = 'all' | 'active' | 'pending' | 'expiring';
 
 const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
-export function UsageBar({ pkg }: { pkg: Pick<CustomerPackage, 'sessions_total' | 'sessions_used' | 'sessions_scheduled' | 'sessions_owed'> }) {
+export function UsageBar({ pkg }: { pkg: Pick<CustomerPackage, 'sessions_total' | 'sessions_used' | 'sessions_scheduled'> & Partial<Pick<CustomerPackage, 'sessions_owed'>> }) {
   const total = Math.max(1, pkg.sessions_total);
   const owed = Math.max(pkg.sessions_owed ?? 0, pkg.sessions_used - pkg.sessions_total);
   const used = Math.min(pkg.sessions_used, pkg.sessions_total);
@@ -60,7 +61,7 @@ export default function PackagesBoard() {
   const changeOverdraw = async (allow: boolean) => {
     setBusy(true);
     try {
-      const res = await api.put('/packages/rules', { allow_overdraw: allow });
+      const res = await api.put<PaquetesSchemas['OverdrawRule']>('/packages/rules', { allow_overdraw: allow });
       setData((current) => current ? { ...current, allow_overdraw: res.data.allow_overdraw } : current);
       setNotice(res.data.allow_overdraw ? 'Listo: los paquetes se pueden usar aunque ya no tengan sesiones.' : 'Listo: cuando un paquete se acaba, el servicio se cobra normalmente.');
       setError('');
@@ -72,7 +73,7 @@ export default function PackagesBoard() {
   };
 
   const load = useCallback(() => {
-    api.get('/packages')
+    api.get<PackagesBoardData>('/packages')
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los paquetes.')));
   }, []);
@@ -110,7 +111,7 @@ export default function PackagesBoard() {
     try {
       setBusy(true);
       setError('');
-      const res = await api.delete(`/package-plans/${deleting.id}`);
+      const res = await api.delete<PaquetesSchemas['DeletedPlan']>(`/package-plans/${deleting.id}`);
       setNotice(res.data?.kept
         ? `${deleting.name} ya se vendió: se quitó del catálogo y los paquetes vendidos siguen igual.`
         : `${deleting.name} se eliminó.`);

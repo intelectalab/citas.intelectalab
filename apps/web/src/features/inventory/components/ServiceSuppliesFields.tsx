@@ -5,18 +5,14 @@ import Select from '@/app/components/common/Select';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { cleanAmount, money } from '@/features/sales/sales';
 
+import type { InventarioSchemas } from '@/types/panel';
+
 export interface SupplyLine {
   productId: string;
   quantity: string;
 }
 
-export interface ServiceSuppliesData {
-  currency: string;
-  consume_on_service: boolean;
-  can_edit: boolean;
-  products: { id: string; name: string; sku: string; cost: number }[];
-  supplies: { product_id: string; product_name: string; quantity: number; unit_cost: number }[];
-}
+export type ServiceSuppliesData = InventarioSchemas['ServiceSupplies'];
 
 interface ServiceSuppliesFieldsProps {
   data: ServiceSuppliesData | null;

@@ -9,7 +9,7 @@ import { api } from '@/lib/axios';
 import { PagedList } from '@/app/components/common/Pager';
 import { money } from '@/features/sales/sales';
 import { UsageBar } from './PackagesBoard';
-import { STATUS_BADGES, daysLeftLabel, type CustomerPackage } from '../packages';
+import { STATUS_BADGES, daysLeftLabel, type CustomerPackage, type PackagesBoardData } from '../packages';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 
@@ -17,7 +17,7 @@ export default function CustomerPackages({ customerId }: { customerId: string })
   const [packages, setPackages] = useState<CustomerPackage[] | null>(null);
 
   useEffect(() => {
-    api.get('/packages', { params: { customer_id: customerId } })
+    api.get<PackagesBoardData>('/packages', { params: { customer_id: customerId } })
       .then((res) => setPackages(res.data.packages ?? []))
       .catch(() => setPackages([]));
   }, [customerId]);

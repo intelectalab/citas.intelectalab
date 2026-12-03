@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/axios';
 import FormService from './FormService';
+import type { ServiceCategoryRow } from '../services';
 
 export interface CreatedService {
   id: string;
@@ -24,11 +25,8 @@ export default function QuickService({ isOpen, onClose, onCreated }: QuickServic
   useEffect(() => {
     if (!isOpen) return;
 
-    api.get('/service-categories')
-      .then((res) => {
-        const list = Array.isArray(res.data) ? res.data : res.data?.data ?? [];
-        setCategories(list.map((category: any) => ({ value: category.id, label: category.name })));
-      })
+    api.get<ServiceCategoryRow[]>('/service-categories')
+      .then((res) => setCategories(res.data.map((category) => ({ value: category.id, label: category.name }))))
       .catch(() => setCategories([]));
   }, [isOpen]);
 
@@ -44,7 +42,7 @@ export default function QuickService({ isOpen, onClose, onCreated }: QuickServic
             name: service.name,
             duration_minutes: Number(service.duration_minutes),
             price: String(service.price ?? '0'),
-            professional_ids: [],
+            professional_ids: service.professional_ids,
           });
         }
       }}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import type { InventoryBoardData } from './inventory';
+import type { InventarioSchemas } from '@/types/panel';
 
 export function useInventoryBoard(enabled = true) {
   const [board, setBoard] = useState<InventoryBoardData | null>(null);
@@ -14,7 +15,7 @@ export function useInventoryBoard(enabled = true) {
   const load = useCallback(() => {
     if (!enabled) return;
     api
-      .get('/inventory')
+      .get<InventarioSchemas['InventoryBoard']>('/inventory')
       .then((res) => {
         setBoard(res.data);
         setError('');

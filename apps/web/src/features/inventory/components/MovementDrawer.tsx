@@ -18,6 +18,7 @@ import {
   type InventoryProduct,
   type WarehouseInfo,
 } from '../inventory';
+import type { InventarioSchemas } from '@/types/panel';
 
 interface MovementDrawerProps {
   isOpen: boolean;
@@ -137,7 +138,7 @@ export default function MovementDrawer({
     try {
       setSaving(true);
       setError('');
-      const res = await api.post('/inventory/movements', {
+      const res = await api.post<InventarioSchemas['InventoryBoard']>('/inventory/movements', {
         mode,
         warehouse_id: warehouseId,
         product_id: productId,

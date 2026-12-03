@@ -6,13 +6,8 @@ import SectionTitle from '@/app/components/common/SectionTitle';
 import { api } from '@/lib/axios';
 import { formatMoney } from '@/lib/currency';
 
-interface Performance {
-  currency: string;
-  with_products: boolean;
-  days: { date: string; amount: number }[] | null;
-  total: number | null;
-  services: { name: string; count: number }[];
-}
+import type { ProfesionalesSchemas } from '@/types/panel';
+type Performance = ProfesionalesSchemas['ProfessionalPerformance'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 
@@ -23,7 +18,7 @@ export default function ProfessionalPerformance({ professionalId, color }: { pro
   const tint = color || 'var(--brand-link)';
 
   useEffect(() => {
-    api.get(`/professionals/${professionalId}/performance`)
+    api.get<Performance>(`/professionals/${professionalId}/performance`)
       .then((res) => setData(res.data))
       .catch(() => setData(null));
   }, [professionalId]);

@@ -39,7 +39,7 @@ export default function GiftCardDrawer({ isOpen, onClose, customers, rules, onSa
     setRecipientId('');
     setRecipientName('');
     setRecipientEmail('');
-    setValidityDays(String(rules.gift_card_validity_days ?? 365));
+    setValidityDays(String(rules.gift_card_validity_days));
     setError('');
   }, [isOpen, rules.gift_card_validity_days]);
 

@@ -17,6 +17,7 @@ import { useAuth } from '@/hooks/useAuth';
 import type { Product, ProductCatalog } from '../products';
 import TaxModeField from '@/features/services/components/TaxModeField';
 import { companyTaxRate, taxChoiceOf, taxPayload, type TaxChoice } from '@/features/services/services';
+import type { InventarioSchemas } from '@/types/panel';
 
 interface FormProductProps {
   isOpen: boolean;
@@ -91,7 +92,7 @@ export default function FormProduct({ isOpen, onClose, initialData, catalog, onS
 
     try {
       setError('');
-      const res = await api.post('/product-categories', { name: newCategory.trim() });
+      const res = await api.post<InventarioSchemas['NamedOption']>('/product-categories', { name: newCategory.trim() });
       setCategories((current) => [...current, res.data].sort((a, b) => a.name.localeCompare(b.name)));
       set({ categoryId: res.data.id });
       setNewCategory(null);
@@ -105,7 +106,7 @@ export default function FormProduct({ isOpen, onClose, initialData, catalog, onS
 
     try {
       setError('');
-      const res = await api.post('/product-brands', { name: newBrand.trim() });
+      const res = await api.post<InventarioSchemas['NamedOption']>('/product-brands', { name: newBrand.trim() });
       setBrands((current) => [...current, res.data].sort((a, b) => a.name.localeCompare(b.name)));
       set({ brandId: res.data.id });
       setNewBrand(null);
@@ -142,9 +143,9 @@ export default function FormProduct({ isOpen, onClose, initialData, catalog, onS
       setSaving(true);
       setError('');
       if (initialData) {
-        await api.put(`/products/${initialData.id}`, payload);
+        await api.put<InventarioSchemas['Product']>(`/products/${initialData.id}`, payload);
       } else {
-        await api.post('/products', payload);
+        await api.post<InventarioSchemas['Product']>('/products', payload);
       }
       onSaved();
       onClose();

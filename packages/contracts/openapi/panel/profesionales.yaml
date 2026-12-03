@@ -1,0 +1,643 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Profesionales
+  version: 1.0.0
+  description: Respuestas de profesionales y horarios que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /professionals:
+    get:
+      operationId: listProfessionals
+      summary: Profesionales con estado, especialidades, usuario y documento
+      responses:
+        '200':
+          description: Profesionales
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Professional'
+    post:
+      operationId: createProfessional
+      summary: Crear un profesional con su usuario
+      responses:
+        '201':
+          description: Profesional creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedProfessional'
+  /professionals/{professional}:
+    get:
+      operationId: showProfessional
+      summary: Página de un profesional
+      parameters:
+        - in: path
+          name: professional
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Profesional
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfessionalDetail'
+    put:
+      operationId: updateProfessional
+      summary: Cambiar un profesional
+      parameters:
+        - in: path
+          name: professional
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Profesional guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdatedProfessional'
+  /professionals/{professional}/schedule:
+    get:
+      operationId: professionalSchedule
+      summary: Horario de un profesional por sede
+      parameters:
+        - in: path
+          name: professional
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Horario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfessionalScheduleData'
+    put:
+      operationId: saveProfessionalSchedule
+      summary: Guardar el horario de una sede
+      parameters:
+        - in: path
+          name: professional
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Horario guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedProfessionalSchedule'
+  /professionals/{professional}/performance:
+    get:
+      operationId: professionalPerformance
+      summary: Producción y servicios de los últimos 30 días
+      parameters:
+        - in: path
+          name: professional
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Rendimiento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfessionalPerformance'
+  /professionals/{professional}/commissions:
+    get:
+      operationId: professionalCommissions
+      summary: Comisiones y meta del mes
+      parameters:
+        - in: path
+          name: professional
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Comisiones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfessionalCommissions'
+  /team-overview:
+    get:
+      operationId: teamOverview
+      summary: Resumen de hoy por profesional
+      responses:
+        '200':
+          description: Resumen por id de profesional
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamOverview'
+  /schedules:
+    get:
+      operationId: teamSchedules
+      summary: Horarios del equipo por sede
+      responses:
+        '200':
+          description: Horarios
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamSchedules'
+  /availability-blocks:
+    get:
+      operationId: listProfessionalBlocks
+      summary: Ausencias de un profesional
+      responses:
+        '200':
+          description: Ausencias
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProfessionalBlock'
+    post:
+      operationId: createProfessionalBlock
+      summary: Registrar una ausencia
+      responses:
+        '201':
+          description: Ausencia registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfessionalBlock'
+components:
+  schemas:
+    ProfessionalStatus:
+      type: object
+      required: [id, name, slug, color]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        color:
+          type: string
+          nullable: true
+    ProfessionalUser:
+      type: object
+      required: [id, email, first_name, last_name]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+    NamedItem:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Professional:
+      type: object
+      required: [id, user_id, display_name, type_document_id, document_number, license_number, phone, signature_url, bio, color_code, status_id, created_at, status, specialties, user, type_document]
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+          nullable: true
+        display_name:
+          type: string
+        type_document_id:
+          type: string
+          nullable: true
+        document_number:
+          type: string
+          nullable: true
+        license_number:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        signature_url:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        color_code:
+          type: string
+          nullable: true
+        commission_percent:
+          type: string
+          nullable: true
+        goal_month:
+          type: string
+          nullable: true
+        online_booking:
+          type: boolean
+        status_id:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        status:
+          allOf:
+            - $ref: '#/components/schemas/ProfessionalStatus'
+          nullable: true
+        specialties:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamedItem'
+        user:
+          allOf:
+            - $ref: '#/components/schemas/ProfessionalUser'
+          nullable: true
+        type_document:
+          allOf:
+            - $ref: '#/components/schemas/NamedItem'
+          nullable: true
+    ProfessionalDetail:
+      allOf:
+        - $ref: '#/components/schemas/Professional'
+        - type: object
+          required: [services]
+          properties:
+            services:
+              type: array
+              items:
+                $ref: '#/components/schemas/NamedItem'
+    CreatedProfessional:
+      type: object
+      required: [professional, temporary_password]
+      properties:
+        professional:
+          $ref: '#/components/schemas/Professional'
+        temporary_password:
+          type: string
+          nullable: true
+    UpdatedProfessional:
+      allOf:
+        - $ref: '#/components/schemas/Professional'
+        - type: object
+          properties:
+            future_appointments:
+              type: number
+            notice:
+              type: string
+    ScheduleRow:
+      type: object
+      required: [branch_id, weekday, starts, ends, valid_from, valid_until]
+      properties:
+        branch_id:
+          type: string
+        weekday:
+          type: number
+        starts:
+          type: string
+        ends:
+          type: string
+        valid_from:
+          type: string
+          nullable: true
+        valid_until:
+          type: string
+          nullable: true
+    BranchHourRow:
+      type: object
+      required: [branch_id, weekday, starts, ends]
+      properties:
+        branch_id:
+          type: string
+        weekday:
+          type: number
+        starts:
+          type: string
+        ends:
+          type: string
+    ScheduleBranch:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    ProfessionalScheduleData:
+      type: object
+      required: [professional, branches, periods_ready, branch_hours, schedules]
+      properties:
+        professional:
+          type: object
+          required: [id, display_name]
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleBranch'
+        periods_ready:
+          type: boolean
+        branch_hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchHourRow'
+        schedules:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleRow'
+    OutsideAppointment:
+      type: object
+      required: [id, code, starts_at, customer]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        starts_at:
+          type: string
+        customer:
+          type: string
+          nullable: true
+    SavedProfessionalSchedule:
+      allOf:
+        - $ref: '#/components/schemas/ProfessionalScheduleData'
+        - type: object
+          required: [outside, branch_closed]
+          properties:
+            outside:
+              type: array
+              items:
+                $ref: '#/components/schemas/OutsideAppointment'
+            branch_closed:
+              type: array
+              items:
+                type: string
+    ProfessionalPerformance:
+      type: object
+      required: [currency, with_products, days, total, services]
+      properties:
+        currency:
+          type: string
+        with_products:
+          type: boolean
+        days:
+          type: array
+          nullable: true
+          items:
+            type: object
+            required: [date, amount]
+            properties:
+              date:
+                type: string
+              amount:
+                type: number
+        total:
+          type: number
+          nullable: true
+        services:
+          type: array
+          items:
+            type: object
+            required: [name, count]
+            properties:
+              name:
+                type: string
+              count:
+                type: number
+    CommissionRule:
+      type: object
+      required: [id, type, professional_id, professional, service_id, service, product_id, product, category_id, category, percent, fixed, active]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [service, exception, category, product]
+        professional_id:
+          type: string
+          nullable: true
+        professional:
+          type: string
+          nullable: true
+        service_id:
+          type: string
+          nullable: true
+        service:
+          type: string
+          nullable: true
+        product_id:
+          type: string
+          nullable: true
+        product:
+          type: string
+          nullable: true
+        category_id:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        percent:
+          type: number
+        fixed:
+          type: number
+        active:
+          type: boolean
+    ProfessionalCommissions:
+      type: object
+      required: [month, currency, goal_ready, goal, production, with_products, progress, earned, own_percent, base, on_products, rules, can_edit]
+      properties:
+        month:
+          type: string
+        currency:
+          type: string
+        goal_ready:
+          type: boolean
+        goal:
+          type: number
+          nullable: true
+        production:
+          type: number
+        with_products:
+          type: boolean
+        progress:
+          type: number
+          nullable: true
+        earned:
+          type: number
+        own_percent:
+          type: number
+          nullable: true
+        base:
+          type: string
+          enum: [net, gross]
+        on_products:
+          type: boolean
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommissionRule'
+        can_edit:
+          type: boolean
+    ProfessionalOverview:
+      type: object
+      required: [color, today_count, occupancy, branches, services_count, vacation]
+      properties:
+        color:
+          type: string
+          nullable: true
+        today_count:
+          type: number
+        occupancy:
+          type: number
+          nullable: true
+        branches:
+          type: array
+          items:
+            type: string
+        services_count:
+          type: number
+        vacation:
+          type: object
+          nullable: true
+          required: [starts, ends, now]
+          properties:
+            starts:
+              type: string
+            ends:
+              type: string
+            now:
+              type: boolean
+    TeamOverview:
+      type: object
+      additionalProperties:
+        $ref: '#/components/schemas/ProfessionalOverview'
+    TeamRange:
+      type: object
+      required: [weekday, starts, ends]
+      properties:
+        weekday:
+          type: number
+        starts:
+          type: string
+        ends:
+          type: string
+    TeamMember:
+      type: object
+      required: [id, display_name, weekly_minutes, ranges, next_change]
+      properties:
+        id:
+          type: string
+        display_name:
+          type: string
+        weekly_minutes:
+          type: number
+        ranges:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamRange'
+        next_change:
+          type: string
+          nullable: true
+    TeamBranchSchedule:
+      type: object
+      required: [id, name, hours, professionals]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        hours:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              required: [opens, closes]
+              properties:
+                opens:
+                  type: string
+                closes:
+                  type: string
+        professionals:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamMember'
+    TeamSchedules:
+      type: object
+      required: [can_edit, branches, without_schedule]
+      properties:
+        can_edit:
+          type: boolean
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamBranchSchedule'
+        without_schedule:
+          type: array
+          items:
+            type: object
+            required: [id, display_name]
+            properties:
+              id:
+                type: string
+              display_name:
+                type: string
+    ProfessionalBlock:
+      type: object
+      required: [id, professional_id, branch_id, scope, kind, kind_label, overridable, reason, starts_at, ends_at, state, affected_count, can_manage, created_by_name, created_at]
+      properties:
+        id:
+          type: string
+        professional_id:
+          type: string
+          nullable: true
+        branch_id:
+          type: string
+          nullable: true
+        scope:
+          type: string
+          enum: [professional, branch, room]
+        kind:
+          type: string
+        kind_label:
+          type: string
+        overridable:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
+        starts_at:
+          type: string
+        ends_at:
+          type: string
+        state:
+          type: string
+          enum: [past, current, upcoming]
+        affected_count:
+          type: number
+        can_manage:
+          type: boolean
+        created_by_name:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          nullable: true

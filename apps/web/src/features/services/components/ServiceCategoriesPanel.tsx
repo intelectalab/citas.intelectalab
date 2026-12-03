@@ -28,7 +28,7 @@ export default function ServiceCategoriesPanel({ isOpen, onClose, canCreate, can
   const [notice, setNotice] = useState('');
 
   const load = () => {
-    api.get('/service-categories')
+    api.get<ServiceCategoryRow[]>('/service-categories')
       .then((res) => setRows(Array.isArray(res.data) ? res.data : []))
       .catch((err) => setError(apiError(err, 'No se pudieron cargar las categorías.')));
   };

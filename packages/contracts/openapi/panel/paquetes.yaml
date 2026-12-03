@@ -1,0 +1,855 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Paquetes
+  version: 1.0.0
+  description: Respuestas de paquetes que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /packages:
+    get:
+      operationId: listPackages
+      summary: Paquetes vendidos, catálogo, opciones y permisos (con customer_id, solo los del cliente)
+      responses:
+        '200':
+          description: Tablero de paquetes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackagesBoardData'
+  /packages/rules:
+    put:
+      operationId: packagesOverdrawRule
+      summary: Permitir usar paquetes sin sesiones
+      responses:
+        '200':
+          description: Regla guardada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverdrawRule'
+  /packages/free-times:
+    get:
+      operationId: packageFreeTimes
+      summary: Horas libres de un día para una sesión del paquete
+      responses:
+        '200':
+          description: Horas libres
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreeTimes'
+  /packages/schedule/preview:
+    post:
+      operationId: packageSchedulePreview
+      summary: Revisa las fechas propuestas para agendar las sesiones
+      responses:
+        '200':
+          description: Fechas revisadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchedulePreview'
+  /packages/{package}:
+    get:
+      operationId: showPackage
+      summary: Detalle de un paquete vendido
+      parameters:
+        - in: path
+          name: package
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paquete
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageDetailData'
+  /packages/{package}/usages:
+    post:
+      operationId: usePackage
+      summary: Registra un uso sin cita
+      parameters:
+        - in: path
+          name: package
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paquete actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageDetailData'
+  /packages/{package}/extend:
+    post:
+      operationId: extendPackage
+      summary: Da más días al paquete
+      parameters:
+        - in: path
+          name: package
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paquete actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageDetailData'
+  /packages/{package}/cancel:
+    post:
+      operationId: cancelPackage
+      summary: Anula el paquete (con o sin devolución)
+      parameters:
+        - in: path
+          name: package
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paquete anulado con el resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageDetailData'
+  /packages/{package}/schedule:
+    post:
+      operationId: schedulePackage
+      summary: Agenda sesiones del paquete
+      parameters:
+        - in: path
+          name: package
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paquete con el resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageDetailData'
+  /package-plans:
+    post:
+      operationId: storePackagePlan
+      summary: Crea un paquete del catálogo
+      responses:
+        '201':
+          description: Paquete del catálogo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackagePlan'
+  /package-plans/{plan}:
+    put:
+      operationId: updatePackagePlan
+      summary: Edita un paquete del catálogo
+      parameters:
+        - in: path
+          name: plan
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paquete del catálogo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackagePlan'
+    delete:
+      operationId: destroyPackagePlan
+      summary: Elimina un paquete del catálogo (si ya se vendió, solo se oculta)
+      parameters:
+        - in: path
+          name: plan
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedPlan'
+components:
+  schemas:
+    OverdrawRule:
+      type: object
+      required: [allow_overdraw]
+      properties:
+        allow_overdraw:
+          type: boolean
+    DeletedPlan:
+      type: object
+      required: [kept]
+      properties:
+        kept:
+          type: boolean
+    PackagesBoardData:
+      type: object
+      required: [currency, packages, plans, options, can, allow_overdraw]
+      properties:
+        currency:
+          type: string
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerPackage'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackagePlan'
+        options:
+          $ref: '#/components/schemas/PackageOptions'
+        can:
+          type: object
+          required: [create, edit, delete, use, sell, rules]
+          properties:
+            create:
+              type: boolean
+            edit:
+              type: boolean
+            delete:
+              type: boolean
+            use:
+              type: boolean
+            sell:
+              type: boolean
+            rules:
+              type: boolean
+        allow_overdraw:
+          type: boolean
+    PackageDetailData:
+      allOf:
+        -
+          $ref: '#/components/schemas/CustomerPackage'
+        -
+          type: object
+          required: [terms_text, cancel_reason, cancelled_at, sale, branch, professional, usages, appointments, events, refund, refund_methods, cash_sessions, can, today, allow_overdraw]
+          properties:
+            terms_text:
+              type: string
+            cancel_reason:
+              type: string
+              nullable: true
+            cancelled_at:
+              type: string
+              nullable: true
+            sale:
+              type: object
+              required: [id, code, status, status_label]
+              properties:
+                id:
+                  type: string
+                code:
+                  type: string
+                status:
+                  type: string
+                status_label:
+                  type: string
+              nullable: true
+            branch:
+              type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+              nullable: true
+            professional:
+              type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+              nullable: true
+            usages:
+              type: array
+              items:
+                $ref: '#/components/schemas/PackageUsage'
+            appointments:
+              type: array
+              items:
+                $ref: '#/components/schemas/PackageAppointment'
+            events:
+              type: array
+              items:
+                $ref: '#/components/schemas/PackageEvent'
+            refund:
+              allOf:
+                -
+                  $ref: '#/components/schemas/RefundQuote'
+              nullable: true
+            refund_methods:
+              type: array
+              items:
+                $ref: '#/components/schemas/Option'
+            cash_sessions:
+              type: array
+              items:
+                type: object
+                required: [id, register_name]
+                properties:
+                  id:
+                    type: string
+                  register_name:
+                    type: string
+            can:
+              type: object
+              required: [edit, delete, use, schedule]
+              properties:
+                edit:
+                  type: boolean
+                delete:
+                  type: boolean
+                use:
+                  type: boolean
+                schedule:
+                  type: boolean
+            allow_overdraw:
+              type: boolean
+            today:
+              type: string
+            result:
+              type: object
+              properties:
+                created:
+                  type: array
+                  items:
+                    type: object
+                    required: [id, code, starts_at, professional]
+                    properties:
+                      id:
+                        type: string
+                      code:
+                        type: string
+                      starts_at:
+                        type: string
+                      professional:
+                        type: string
+                failed:
+                  type: array
+                  items:
+                    type: object
+                    required: [date, time, message]
+                    properties:
+                      date:
+                        type: string
+                      time:
+                        type: string
+                        nullable: true
+                      message:
+                        type: string
+                cancelled_appointments:
+                  type: array
+                  items:
+                    type: string
+                refunded:
+                  type: number
+    SchedulePreview:
+      type: object
+      required: [service, count, expires_at, slots, ok, professionals]
+      properties:
+        service:
+          type: object
+          required: [id, name, duration_minutes]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            duration_minutes:
+              type: number
+        count:
+          type: number
+        expires_at:
+          type: string
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckedSlot'
+        ok:
+          type: boolean
+        professionals:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+    FreeTimes:
+      type: object
+      required: [date, weekday, times, next_days]
+      properties:
+        date:
+          type: string
+        weekday:
+          type: string
+        times:
+          type: array
+          items:
+            type: object
+            required: [time, label, professionals]
+            properties:
+              time:
+                type: string
+              label:
+                type: string
+              professionals:
+                type: array
+                items:
+                  type: object
+                  required: [id, name]
+                  properties:
+                    id:
+                      type: string
+                    name:
+                      type: string
+        next_days:
+          type: array
+          items:
+            type: object
+            required: [date, weekday, count, first]
+            properties:
+              date:
+                type: string
+              weekday:
+                type: string
+              count:
+                type: number
+              first:
+                type: array
+                items:
+                  type: object
+                  required: [time, label, professionals]
+                  properties:
+                    time:
+                      type: string
+                    label:
+                      type: string
+                    professionals:
+                      type: array
+                      items:
+                        type: object
+                        required: [id, name]
+                        properties:
+                          id:
+                            type: string
+                          name:
+                            type: string
+    CustomerPackage:
+      type: object
+      required: [id, code, name, status, status_label, customer, price, currency, purchased_at, expires_at, days_left, items, sessions_total, sessions_used, sessions_scheduled, sessions_available, sessions_owed, pending_value, refunded_amount, sale_id, quote, professional_id, schedule_label, conditions]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/PackageStatus'
+        status_label:
+          type: string
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        price:
+          type: number
+        currency:
+          type: string
+        purchased_at:
+          type: string
+        expires_at:
+          type: string
+        days_left:
+          type: number
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackageItem'
+        sessions_total:
+          type: number
+        sessions_used:
+          type: number
+        sessions_scheduled:
+          type: number
+        sessions_available:
+          type: number
+        sessions_owed:
+          type: number
+        pending_value:
+          type: number
+        refunded_amount:
+          type: number
+        sale_id:
+          type: string
+          nullable: true
+        quote:
+          type: object
+          required: [id, code]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+          nullable: true
+        professional_id:
+          type: string
+          nullable: true
+        schedule_label:
+          type: string
+        conditions:
+          $ref: '#/components/schemas/Conditions'
+    PackageOptions:
+      type: object
+      required: [modes, frequencies, professional_modes, late_policies, refund_policies, statuses, weekdays]
+      properties:
+        modes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        frequencies:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        professional_modes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        late_policies:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        refund_policies:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        weekdays:
+          type: array
+          items:
+            type: string
+    PackageUsage:
+      type: object
+      required: [id, kind, kind_label, note, at, service, appointment, professional, by]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        kind_label:
+          type: string
+        note:
+          type: string
+          nullable: true
+        at:
+          type: string
+        service:
+          type: string
+        appointment:
+          type: object
+          required: [id, code]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+          nullable: true
+        professional:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        by:
+          type: string
+          nullable: true
+    PackageAppointment:
+      type: object
+      required: [id, code, starts_at, status, status_name, service, professional, branch]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        starts_at:
+          type: string
+        status:
+          type: string
+        status_name:
+          type: string
+        service:
+          type: string
+          nullable: true
+        professional:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        branch:
+          type: string
+          nullable: true
+    PackageEvent:
+      type: object
+      required: [id, kind, detail, amount, by, at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        detail:
+          type: string
+          nullable: true
+        amount:
+          type: number
+          nullable: true
+        by:
+          type: string
+          nullable: true
+        at:
+          type: string
+    RefundQuote:
+      type: object
+      required: [policy, policy_label, amount, suggested, explain, currency, blocked, sale]
+      properties:
+        policy:
+          $ref: '#/components/schemas/RefundPolicy'
+        policy_label:
+          type: string
+        amount:
+          type: number
+        suggested:
+          type: number
+        explain:
+          type: string
+        currency:
+          type: string
+        blocked:
+          type: string
+          nullable: true
+        sale:
+          type: object
+          required: [id, code]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+          nullable: true
+    Option:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+    CheckedSlot:
+      type: object
+      required: [index, date, time, ok, professional, reasons]
+      properties:
+        index:
+          type: number
+        date:
+          type: string
+        time:
+          type: string
+          nullable: true
+        weekday:
+          type: string
+        starts_at:
+          type: string
+        ok:
+          type: boolean
+        professional:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        reasons:
+          type: array
+          items:
+            type: object
+            required: [code, message]
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+    PackageStatus:
+      type: string
+      enum: [active, consumed, expired, cancelled]
+    PackageItem:
+      type: object
+      required: [service_id, name, total, used, scheduled, available, owed, unit_price, duration_minutes]
+      properties:
+        service_id:
+          type: string
+        name:
+          type: string
+        total:
+          type: number
+        used:
+          type: number
+        scheduled:
+          type: number
+        available:
+          type: number
+        owed:
+          type: number
+        unit_price:
+          type: number
+        duration_minutes:
+          type: number
+    PackagePlan:
+      allOf:
+        -
+          $ref: '#/components/schemas/Conditions'
+        -
+          type: object
+          required: [id, name, description, price, currency, status, items, sessions, normal_total, savings, savings_percent, schedule_label, terms_text, sold, created_at]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            description:
+              type: string
+              nullable: true
+            price:
+              type: number
+            currency:
+              type: string
+            status:
+              type: string
+              enum: [active, inactive]
+            sell_online:
+              type: boolean
+            tax_mode:
+              type: string
+              nullable: true
+            tax_rate:
+              type: number
+              nullable: true
+            tax_label:
+              type: string
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/PlanItem'
+            sessions:
+              type: number
+            normal_total:
+              type: number
+            savings:
+              type: number
+            savings_percent:
+              type: number
+            schedule_label:
+              type: string
+            terms_text:
+              type: string
+            sold:
+              type: number
+            created_at:
+              type: string
+    Conditions:
+      type: object
+      required: [validity_days, booking_mode, frequency, custom_days, repeat_weeks, professional_mode, late_policy, refund_policy, terms]
+      properties:
+        validity_days:
+          type: number
+        booking_mode:
+          $ref: '#/components/schemas/BookingMode'
+        frequency:
+          $ref: '#/components/schemas/Frequency'
+        custom_days:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomDay'
+        repeat_weeks:
+          type: number
+        professional_mode:
+          $ref: '#/components/schemas/ProfessionalMode'
+        late_policy:
+          $ref: '#/components/schemas/LatePolicy'
+        refund_policy:
+          $ref: '#/components/schemas/RefundPolicy'
+        terms:
+          type: string
+          nullable: true
+        terms_text:
+          type: string
+    PlanItem:
+      type: object
+      required: [service_id, name, sessions, price, duration_minutes]
+      properties:
+        service_id:
+          type: string
+        name:
+          type: string
+        sessions:
+          type: number
+        price:
+          type: number
+        duration_minutes:
+          type: number
+    BookingMode:
+      type: string
+      enum: [free, scheduled]
+    Frequency:
+      type: string
+      enum: [weekly, twice_weekly, biweekly, monthly, custom]
+    CustomDay:
+      type: object
+      required: [weekday, time]
+      properties:
+        weekday:
+          type: number
+        time:
+          type: string
+          nullable: true
+    ProfessionalMode:
+      type: string
+      enum: [chosen, any]
+    LatePolicy:
+      type: string
+      enum: [lose, reschedule]
+    RefundPolicy:
+      type: string
+      enum: [none, unused_normal, unused_package]

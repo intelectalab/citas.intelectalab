@@ -16,41 +16,13 @@ import TaxModeField from './TaxModeField';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import ServiceSuppliesFields, { toLines, validLines, type ServiceSuppliesData, type SupplyLine } from '@/features/inventory/components/ServiceSuppliesFields';
 
+import type { ProfesionalesSchemas, ServiciosSchemas } from '@/types/panel';
 interface ServiceCategory {
   label: string;
   value: string;
 }
 
-interface Service {
-  id: string;
-  category_id: string | null;
-  name: string;
-  duration_minutes: number;
-  buffer_before_minutes: number;
-  buffer_after_minutes: number;
-  price: number;
-  status_id?: string | null;
-  code?: string | null;
-  requires_deposit?: boolean;
-  deposit_type?: 'percent' | 'amount';
-  deposit_value?: number | string;
-  online_booking?: boolean;
-  is_virtual?: boolean;
-  video_url?: string | null;
-  kind?: 'individual' | 'group';
-  capacity?: number;
-  recall_label?: string | null;
-  recall_days?: number | null;
-  recall_service_id?: string | null;
-  branch_ids?: string[];
-  branch_prices?: { branch_id: string; price: number }[];
-  room_ids?: string[];
-  professional_ids?: string[];
-  description?: string | null;
-  requires_record?: boolean;
-  tax_mode?: string | null;
-  tax_rate?: number | string | null;
-}
+type Service = ServiciosSchemas['ServiceRow'];
 
 const EMPTY_FORM = {
   name: '',
@@ -81,7 +53,7 @@ interface FormServiceProps {
   onClose: () => void;
   initialData?: Service | null;
   categories: ServiceCategory[];
-  onSubmitSuccess?: (service?: any) => void;
+  onSubmitSuccess?: (service?: ServiciosSchemas['SavedService']) => void;
 }
 
 export default function FormService({
@@ -155,7 +127,7 @@ export default function FormService({
 
   useEffect(() => {
     if (!isOpen || initialData || codeTouched) return;
-    api.get('/services/next-code', { params: { category_id: form.category_id || undefined } })
+    api.get<ServiciosSchemas['NextServiceCode']>('/services/next-code', { params: { category_id: form.category_id || undefined } })
       .then((res) => { if (res.data?.code) setForm((current) => ({ ...current, code: res.data.code })); })
       .catch(() => undefined);
   }, [isOpen, initialData, codeTouched, form.category_id]);
@@ -169,7 +141,7 @@ export default function FormService({
         duration_minutes: initialData.duration_minutes || 30,
         buffer_before_minutes: initialData.buffer_before_minutes || 0,
         buffer_after_minutes: initialData.buffer_after_minutes || 0,
-        price: initialData.price || 0,
+        price: Number(initialData.price) || 0,
         status_id: initialData.status_id || '',
         requires_deposit: Boolean(initialData.requires_deposit),
         deposit_type: initialData.deposit_type ?? 'percent',
@@ -211,10 +183,9 @@ export default function FormService({
 
   useEffect(() => {
     if (!isOpen) return;
-    api.get('/professionals')
+    api.get<ProfesionalesSchemas['Professional'][]>('/professionals')
       .then((res) => {
-        const list = (Array.isArray(res.data) ? res.data : res.data?.data ?? []) as { id: string; display_name: string; status?: { slug?: string } | null }[];
-        setTeam(list.map((p) => ({ id: p.id, display_name: p.display_name, inactive: p.status?.slug === 'inactive' })).sort((a, b) => a.display_name.localeCompare(b.display_name)));
+        setTeam(res.data.map((p) => ({ id: p.id, display_name: p.display_name, inactive: p.status?.slug === 'inactive' })).sort((a, b) => a.display_name.localeCompare(b.display_name)));
       })
       .catch(() => setTeam([]));
   }, [isOpen]);
@@ -229,8 +200,8 @@ export default function FormService({
   useEffect(() => {
     if (!isOpen) return;
 
-    api.get('/services')
-      .then((res) => setOtherServices((res.data as { id: string; name: string }[]).filter((item) => item.id !== initialData?.id)))
+    api.get<ServiciosSchemas['ServiceRow'][]>('/services')
+      .then((res) => setOtherServices(res.data.filter((item) => item.id !== initialData?.id)))
       .catch((err) => console.error('Error cargando servicios:', err));
   }, [isOpen, initialData]);
 
@@ -307,9 +278,9 @@ export default function FormService({
       };
 
       const res = initialData?.id
-        ? await api.put(`/services/${initialData.id}`, payload)
-        : await api.post('/services', payload);
-      const saved = res?.data?.data ?? res?.data;
+        ? await api.put<ServiciosSchemas['SavedService']>(`/services/${initialData.id}`, payload)
+        : await api.post<ServiciosSchemas['SavedService']>('/services', payload);
+      const saved = res.data;
       const serviceId = initialData?.id ?? saved?.id;
 
       if (suppliesTouched && supplies?.can_edit && serviceId && form.kind !== 'group') {

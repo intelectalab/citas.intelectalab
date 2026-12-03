@@ -20,6 +20,7 @@ import { useInventoryBoard } from '@/features/inventory/useInventoryBoard';
 import FormProduct from './FormProduct';
 import type { Product, ProductCatalog } from '../products';
 import Can from '@/app/components/common/Can';
+import type { InventarioSchemas } from '@/types/panel';
 
 const VIEWS = [
   { id: 'all', label: 'Todos' },
@@ -74,7 +75,7 @@ export default function ProductsTable() {
   const { warehouses, warehouseFilter } = inv;
 
   const load = useCallback(() => {
-    api.get('/products')
+    api.get<InventarioSchemas['ProductCatalog']>('/products')
       .then((res) => { setCatalog(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los productos.')));
   }, []);
@@ -128,7 +129,7 @@ export default function ProductsTable() {
     try {
       setBusy(true);
       setError('');
-      const res = await api.delete(`/products/${deleting.id}`);
+      const res = await api.delete<InventarioSchemas['ProductDeleted']>(`/products/${deleting.id}`);
       setNotice(res.data?.kept
         ? `${deleting.name} ya tiene ventas o movimientos: se quitó de la lista y se conserva en las ventas donde aparece.`
         : `${deleting.name} se eliminó.`);

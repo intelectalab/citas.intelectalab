@@ -13,13 +13,15 @@ import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import type { LoyaltyBoardData, LoyaltyCustomerRow, LoyaltyRules } from '../loyalty';
 
+type AdjustCustomer = Omit<LoyaltyCustomerRow, 'tier' | 'vip'>;
+
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  customers: LoyaltyCustomerRow[];
-  initialCustomer?: LoyaltyCustomerRow | null;
+  customers: AdjustCustomer[];
+  initialCustomer?: AdjustCustomer | null;
   initialType?: 'earn' | 'redeem' | 'adjust' | 'referral';
-  rules: LoyaltyRules;
+  rules: Pick<LoyaltyRules, 'point_value'>;
   currency: string;
   onSaved: (data: LoyaltyBoardData, notice: string) => void;
 }

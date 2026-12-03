@@ -1,0 +1,391 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Fidelizacion
+  version: 1.0.0
+  description: Respuestas de fidelizacion que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /loyalty:
+    get:
+      operationId: loyaltyBoard
+      summary: Puntos, gift cards, referidos, resumen y reglas de fidelización
+      responses:
+        '200':
+          description: Tablero de fidelización
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyBoardData'
+  /loyalty/points/adjust:
+    post:
+      operationId: adjustLoyaltyPoints
+      summary: Suma, descuenta o canjea puntos de un cliente y devuelve el tablero
+      responses:
+        '200':
+          description: Tablero de fidelización
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyBoardData'
+  /loyalty/gift-cards:
+    post:
+      operationId: storeGiftCard
+      summary: Emite una gift card y devuelve el tablero
+      responses:
+        '200':
+          description: Tablero de fidelización
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyBoardData'
+  /loyalty/gift-cards/{giftCard}/redeem:
+    post:
+      operationId: redeemGiftCard
+      summary: Usa saldo de una gift card y devuelve el tablero
+      parameters:
+        - in: path
+          name: giftCard
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tablero de fidelización
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyBoardData'
+  /loyalty/gift-cards/{giftCard}/extend:
+    post:
+      operationId: extendGiftCard
+      summary: Amplía la vigencia de una gift card y devuelve el tablero
+      parameters:
+        - in: path
+          name: giftCard
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tablero de fidelización
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyBoardData'
+  /loyalty/gift-cards/{giftCard}/cancel:
+    post:
+      operationId: cancelGiftCard
+      summary: Anula una gift card y devuelve el tablero
+      parameters:
+        - in: path
+          name: giftCard
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tablero de fidelización
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyBoardData'
+  /loyalty/referrals:
+    post:
+      operationId: storeReferral
+      summary: Registra un referido y devuelve el tablero (la cabecera dice si el bono ya se entregó)
+      responses:
+        '200':
+          description: Tablero de fidelización
+          headers:
+            X-Referral-Credited:
+              schema:
+                type: string
+                enum: ['0', '1']
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyBoardData'
+components:
+  schemas:
+    LoyaltyBoardData:
+      type: object
+      required: [currency, rules, can, customers, point_movements, gift_cards, gift_card_movements, summary, referrals, tiers]
+      properties:
+        currency:
+          type: string
+        rules:
+          $ref: '#/components/schemas/LoyaltyRules'
+        can:
+          type: object
+          required: [create, edit, delete]
+          properties:
+            create:
+              type: boolean
+            edit:
+              type: boolean
+            delete:
+              type: boolean
+        customers:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoyaltyCustomerRow'
+        point_movements:
+          type: array
+          items:
+            $ref: '#/components/schemas/PointMovementRow'
+        gift_cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/GiftCardRow'
+        gift_card_movements:
+          type: array
+          items:
+            $ref: '#/components/schemas/GiftCardMovementRow'
+        summary:
+          $ref: '#/components/schemas/LoyaltySummary'
+        referrals:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReferralRow'
+        tiers:
+          type: array
+          items:
+            type: object
+            required: [key, label, from]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              from:
+                type: number
+    LoyaltyRules:
+      type: object
+      required: [points_enabled, amount_per_point, point_value, min_redeem_points, points_validity_days, gift_cards_enabled, gift_card_validity_days, vip_multiplier, vip_spend, tier_gold_from, tier_silver_from, referral_bonus]
+      properties:
+        points_enabled:
+          type: boolean
+        amount_per_point:
+          type: number
+        point_value:
+          type: number
+        min_redeem_points:
+          type: number
+        points_validity_days:
+          type: number
+        gift_cards_enabled:
+          type: boolean
+        gift_card_validity_days:
+          type: number
+        vip_multiplier:
+          type: number
+        vip_spend:
+          type: number
+        tier_gold_from:
+          type: number
+        tier_silver_from:
+          type: number
+        referral_bonus:
+          type: number
+    LoyaltyCustomerRow:
+      type: object
+      required: [id, name, document_number, email, phone, points, earned, redeemed, movements_count, redeemable_value, can_redeem, tier, vip, last_movement_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        document_number:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        points:
+          type: number
+        earned:
+          type: number
+        redeemed:
+          type: number
+        movements_count:
+          type: number
+        redeemable_value:
+          type: number
+        can_redeem:
+          type: boolean
+        tier:
+          type: object
+          required: [key, label]
+          properties:
+            key:
+              type: string
+              enum: [gold, silver, bronze]
+            label:
+              type: string
+        vip:
+          type: boolean
+        last_movement_at:
+          type: string
+          nullable: true
+    PointMovementRow:
+      type: object
+      required: [id, customer_id, customer_name, customer_document, type, type_label, points, balance_after, reason, sale_code, expires_at, expired_points, actor, created_at]
+      properties:
+        id:
+          type: string
+        customer_id:
+          type: string
+        customer_name:
+          type: string
+        customer_document:
+          type: string
+          nullable: true
+        type:
+          type: string
+          enum: [earn, redeem, adjust, expire, referral, reversal]
+        type_label:
+          type: string
+        points:
+          type: number
+        balance_after:
+          type: number
+        reason:
+          type: string
+          nullable: true
+        sale_code:
+          type: string
+          nullable: true
+        expires_at:
+          type: string
+          nullable: true
+        expired_points:
+          type: number
+        actor:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          nullable: true
+    GiftCardRow:
+      type: object
+      required: [id, code, initial_amount, balance, used_amount, status, status_label, purchaser_customer_id, purchaser_name, recipient_customer_id, recipient_name, recipient_email, sale_code, expires_at, days_left, created_at]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        initial_amount:
+          type: number
+        balance:
+          type: number
+        used_amount:
+          type: number
+        status:
+          type: string
+          enum: [active, redeemed, expired, cancelled]
+        status_label:
+          type: string
+        purchaser_customer_id:
+          type: string
+          nullable: true
+        purchaser_name:
+          type: string
+          nullable: true
+        recipient_customer_id:
+          type: string
+          nullable: true
+        recipient_name:
+          type: string
+          nullable: true
+        recipient_email:
+          type: string
+          nullable: true
+        sale_code:
+          type: string
+          nullable: true
+        expires_at:
+          type: string
+          nullable: true
+        days_left:
+          type: number
+          nullable: true
+        created_at:
+          type: string
+          nullable: true
+    GiftCardMovementRow:
+      type: object
+      required: [id, gift_card_id, gift_card_code, recipient_name, type, type_label, amount, reason, sale_code, created_at]
+      properties:
+        id:
+          type: string
+        gift_card_id:
+          type: string
+        gift_card_code:
+          type: string
+        recipient_name:
+          type: string
+          nullable: true
+        type:
+          type: string
+          enum: [issue, redeem, refund, extend, cancel]
+        type_label:
+          type: string
+        amount:
+          type: number
+        reason:
+          type: string
+          nullable: true
+        sale_code:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          nullable: true
+    LoyaltySummary:
+      type: object
+      required: [points_in_circulation, points_debt, issued_30d, redeemed_30d, gift_cards_pending, gift_cards_sold, gift_cards_expired]
+      properties:
+        points_in_circulation:
+          type: number
+        points_debt:
+          type: number
+        issued_30d:
+          type: number
+        redeemed_30d:
+          type: number
+        gift_cards_pending:
+          type: number
+        gift_cards_sold:
+          type: number
+        gift_cards_expired:
+          type: number
+    ReferralRow:
+      type: object
+      required: [id, referrer_id, referrer_name, referred_id, referred_name, bonus_points, status, status_label, created_at, rewarded_at]
+      properties:
+        id:
+          type: string
+        referrer_id:
+          type: string
+        referrer_name:
+          type: string
+        referred_id:
+          type: string
+        referred_name:
+          type: string
+        bonus_points:
+          type: number
+        status:
+          type: string
+          enum: [pending, rewarded, void]
+        status_label:
+          type: string
+        created_at:
+          type: string
+        rewarded_at:
+          type: string
+          nullable: true
