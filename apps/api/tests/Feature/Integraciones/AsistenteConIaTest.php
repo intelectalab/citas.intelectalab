@@ -64,6 +64,7 @@ describe('conversaciones de prueba con Claude', function () {
         $result = json_decode($calls[1]['messages'][2]['content'][0]['content'], true);
         expect($calls[1]['messages'][2]['content'][0]['tool_use_id'])->toBe('toolu_1')
             ->and($result['ok'])->toBeTrue()->and($result['horas'])->not->toBeEmpty()
+            ->and($result['horas'])->toContain('08:00', '15:00', '19:00')
             ->and(DB::table('assistant_logs')->value('action'))->toBe('reply');
         Http::assertSent(fn ($r) => $r->hasHeader('x-api-key', 'sk-ant-prueba') && $r->hasHeader('anthropic-version', '2023-06-01'));
     });

@@ -225,8 +225,8 @@ class Tools
         return [
             'ok'      => true,
             'fecha'   => $date->format('Y-m-d') . ' (' . self::WEEKDAYS[(int) $date->dayOfWeek] . ')',
-            'horas'   => $times->take(16)->all(),
-            'mas'     => max(0, $times->count() - 16),
+            'horas'   => $times->take(96)->all(),
+            'mas'     => max(0, $times->count() - 96),
             'aviso'   => $times->isEmpty() ? 'No hay horas libres ese día.' : null,
         ];
     }
