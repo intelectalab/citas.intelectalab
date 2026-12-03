@@ -88,9 +88,14 @@ export default function PlatformMailCard() {
     }
   };
 
+  const [testPrefilled, setTestPrefilled] = useState(false);
+
   useEffect(() => {
-    if (user?.email && !testTo) setTestTo(user.email);
-  }, [user?.email, testTo]);
+    if (user?.email && !testPrefilled) {
+      setTestTo(user.email);
+      setTestPrefilled(true);
+    }
+  }, [user?.email, testPrefilled]);
 
   if (!data) {
     return error ? <section className={card}><ErrorAlert message={error} /></section> : null;
@@ -232,7 +237,7 @@ export default function PlatformMailCard() {
         <>
         <div>
           <label className={labelClass} htmlFor="pm-user">Usuario</label>
-          <input id="pm-user" maxLength={190} value={form.username} onChange={(e) => set('username', e.target.value)} placeholder="Casi siempre, el mismo correo" className={inputClass} />
+          <input id="pm-user" autoComplete="off" maxLength={190} value={form.username} onChange={(e) => set('username', e.target.value)} placeholder="Casi siempre, el mismo correo" className={inputClass} />
         </div>
         <div>
           <label className={labelClass} htmlFor="pm-pass">Contraseña</label>
@@ -253,7 +258,7 @@ export default function PlatformMailCard() {
       <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2">
         <label className={labelClass} htmlFor="pm-test">Enviar un correo de prueba a</label>
         <div className="flex flex-col sm:flex-row gap-2">
-          <input id="pm-test" type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} className={`${inputClass} flex-1`} />
+          <input id="pm-test" type="email" autoComplete="off" value={testTo} onChange={(e) => setTestTo(e.target.value)} className={`${inputClass} flex-1`} />
           <button type="button" data-mail-test disabled={busy !== '' || !data.configured || !testTo} onClick={test} className="flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold border border-slate-200 bg-white rounded-xl text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50">
             <Send size={14} /> {busy === 'test' ? 'Enviando...' : 'Enviar prueba'}
           </button>
