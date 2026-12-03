@@ -20,6 +20,8 @@ export interface AuditRow {
   device: string | null;
   changes: AuditChange[];
   branch?: { id: string; name: string } | null;
+  entity_type?: string | null;
+  entity_type_label?: string;
 }
 
 export const ACTOR_TYPES: Record<AuditRow['actor']['type'], string> = {

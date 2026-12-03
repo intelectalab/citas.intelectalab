@@ -34,6 +34,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
   const [documentTypes, setDocumentTypes] = useState<any[]>([]);
   const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const [professionals, setProfessionals] = useState<{ id: string; display_name: string }[]>([]);
+  const [heardFrom, setHeardFrom] = useState<{ ready: boolean; options: string[] }>({ ready: false, options: [] });
   const [activeAccordion, setActiveAccordion] = useState<number | string>(1);
   const sectionRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
 
@@ -59,6 +60,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
     home_branch_id: '',
     preferred_professional_id: '',
     alert: '',
+    heard_from: '',
   });
 
   const sections = [
@@ -95,6 +97,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
         home_branch_id: initialData.home_branch_id || '',
         preferred_professional_id: initialData.preferred_professional_id || '',
         alert: initialData.alert || '',
+        heard_from: initialData.heard_from || '',
       });
     } else {
       setForm({
@@ -119,6 +122,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
         home_branch_id: '',
         preferred_professional_id: '',
         alert: '',
+        heard_from: '',
       });
     }
     setPendingDependents([]);
@@ -140,6 +144,10 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
       api.get('/professionals')
         .then((res) => setProfessionals((Array.isArray(res.data) ? res.data : res.data?.data ?? []).map((p: { id: string; display_name: string }) => ({ id: p.id, display_name: p.display_name }))))
         .catch(() => setProfessionals([]));
+
+      api.get('/customers/heard-from')
+        .then((res) => setHeardFrom({ ready: Boolean(res.data?.ready), options: res.data?.options ?? [] }))
+        .catch(() => setHeardFrom({ ready: false, options: [] }));
 
       api.get('/type-documents')
         .then(res => {
@@ -409,6 +417,19 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                             options={branches.map((b) => ({ value: b.id, label: b.name }))}
                           />
                         </div>
+                        {heardFrom.ready && (
+                        <div data-field="heard-from">
+                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Cómo nos conoció</label>
+                          <Select
+                            ariaLabel="Cómo nos conoció"
+                            placeholder="Sin dato"
+                            value={form.heard_from}
+                            onChange={(e) => setForm({ ...form, heard_from: String(e.target.value) })}
+                            options={[...heardFrom.options, ...(form.heard_from && !heardFrom.options.includes(form.heard_from) ? [form.heard_from] : [])].map((o) => ({ value: o, label: o }))}
+                          />
+                          <p className="text-xs text-slate-500 mt-1.5">Opcional. La lista se cambia en Configuración, Reglas del negocio.</p>
+                        </div>
+                        )}
                         <div data-field="preferred-professional">
                           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">{vocab.pro} preferido</label>
                           <Select

@@ -19,6 +19,7 @@ import { ProfessionalLink } from '@/app/components/common/PersonLink';
 import { useAuth } from '@/hooks/useAuth';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { AgendaMonth, AgendaWeek, addMonths, daysBetween, mondayOf, monthGrid, type RangePayload } from './AgendaRange';
+import Can from '@/app/components/common/Can';
 import {
   RELEASED, addDays, apiError, formatDate, fromMinutes, statusStyle, timeOf, toMinutes, todayISO,
   type Appointment,
@@ -172,10 +173,13 @@ export default function AgendaDay() {
   const [groupBy, setGroupBy] = useState<GroupBy>('pro');
   const [blockOpen, setBlockOpen] = useState(false);
   const [blockOptions, setBlockOptions] = useState<BlockOptions | null>(null);
-  const [blockPreset, setBlockPreset] = useState<{ date?: string; time?: string; professional_id?: string; branch_id?: string; room_id?: string } | null>(null);
+  const [blockPreset, setBlockPreset] = useState<{ date?: string; time?: string; professional_id?: string; branch_id?: string; room_id?: string; scope?: 'room' } | null>(null);
   const nowLine = useRef<HTMLDivElement>(null);
 
+  const fromLink = useRef(false);
+
   useEffect(() => {
+    if (fromLink.current) return;
     try { if (localStorage.getItem(GROUP_KEY) === 'room') setGroupBy('room'); } catch {}
   }, []);
 
@@ -185,7 +189,7 @@ export default function AgendaDay() {
     try { localStorage.setItem(GROUP_KEY, next); } catch {}
   };
 
-  const openBlock = (preset: { date?: string; time?: string; professional_id?: string; room_id?: string } = {}) => {
+  const openBlock = (preset: { date?: string; time?: string; professional_id?: string; room_id?: string; scope?: 'room' } = {}) => {
     setBlockPreset({ date, branch_id: branchId, ...preset });
     setBlockOpen(true);
   };
@@ -197,7 +201,7 @@ export default function AgendaDay() {
   }, [canBlock]);
   const scrolledFor = useRef('');
 
-  useEffect(() => { setMode(readMode()); }, []);
+  useEffect(() => { if (!fromLink.current) setMode(readMode()); }, []);
 
   const chooseMode = (next: ViewMode) => {
     setMode(next);
@@ -268,13 +272,34 @@ export default function AgendaDay() {
       openNew();
       return;
     }
-    if (query.get('nueva') !== '1' || !customerId) return;
+    if (query.get('nueva') !== '1') {
+      const day = query.get('fecha') ?? '';
+      const pro = query.get('profesional') ?? '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) && !pro) return;
+      window.history.replaceState(null, '', '/agenda');
+      fromLink.current = true;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day)) setDate(day);
+      if (query.get('sede')) setBranchId(query.get('sede') as string);
+      if (pro) {
+        setProFilter(pro);
+        setFocusPro(pro);
+        setGroupBy('pro');
+        setMode('week');
+      } else {
+        setMode('day');
+      }
+      return;
+    }
+    if (!customerId) return;
     window.history.replaceState(null, '', '/agenda');
     const sede = query.get('sede');
     if (sede) setBranchId(sede);
+    const suggested = /^\d{4}-\d{2}-\d{2}$/.test(query.get('fecha') ?? '') && (query.get('fecha') as string) >= todayISO() ? query.get('fecha') as string : undefined;
+    if (suggested) setDate(suggested);
 
     api.get(`/customers/${customerId}`)
       .then((res) => openNew({
+        date: suggested,
         customer: res.data.customer,
         customer_dependent_id: query.get('dependiente') ?? undefined,
         service_id: query.get('servicio') ?? undefined,
@@ -304,7 +329,8 @@ export default function AgendaDay() {
       .then((res) => {
         setBranches(res.data.branches ?? []);
         setSlotInterval(res.data.slot_interval || 15);
-        setBranchId(res.data.branches?.[0]?.id ?? '');
+        const list: { id: string }[] = res.data.branches ?? [];
+        setBranchId((current) => (current && list.some((b) => b.id === current) ? current : list[0]?.id ?? ''));
         if (!res.data.branches?.length) setLoading(false);
       })
       .catch((err) => { setError(apiError(err, 'No se pudo cargar la agenda.')); setLoading(false); });
@@ -463,15 +489,15 @@ export default function AgendaDay() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-brand-ink tracking-tight">Agenda</h1>
-          <p className="text-sm text-slate-500 font-medium first-letter:uppercase" data-agenda-date={date}>
+          <p className="text-sm text-slate-600 font-medium first-letter:uppercase" data-agenda-date={date}>
             {mode === 'week'
               ? `${formatDate(span.from, { day: 'numeric', month: 'short' })} – ${formatDate(span.to, { day: 'numeric', month: 'short', year: 'numeric' })}`
               : mode === 'month'
                 ? formatDate(span.month, { month: 'long', year: 'numeric' })
                 : formatDate(date)}
           </p>
-          <p className="flex items-center gap-1.5 text-xs text-slate-400 mt-0.5">
-            <button type="button" title="Actualizar ahora" data-refresh onClick={load} className="hover:text-brand-accent transition-colors">
+          <p className="flex items-center gap-1.5 text-xs text-slate-600 mt-0.5">
+            <button type="button" aria-label="Actualizar ahora" data-refresh onClick={load} className="hover:text-brand-accent transition-colors">
               <RefreshCw size={12} />
             </button>
             <span data-updated-at>{updatedAt ? `Se actualiza sola · última vez a las ${updatedAt}` : 'Se actualiza sola'}</span>
@@ -562,24 +588,24 @@ export default function AgendaDay() {
             </div>
           )}
 
-          {can('blocks.create') && (
+          <Can permission="blocks.create" what="bloquear horarios">
             <button
               type="button"
               data-agenda-block
-              onClick={() => openBlock({ time: '13:00', ...(day?.my_professional_id ? { professional_id: day.my_professional_id } : {}) })}
+              onClick={() => openBlock({ time: '13:00', ...(day?.my_professional_id ? { professional_id: day.my_professional_id } : byRoom ? { scope: 'room' as const } : {}) })}
               className="flex items-center gap-2 px-4 py-2 text-sm font-semibold border border-slate-200 bg-white rounded-lg text-slate-700 hover:bg-slate-50 transition-colors"
             >
               <Ban size={16} /> Bloquear horario
             </button>
-          )}
+          </Can>
 
-          {can('agenda.create') && (<button
+          <Can permission="agenda.create" what="agendar citas"><button
             type="button"
             onClick={() => openNew({ date, branch_id: branchId })}
             className="flex items-center gap-2 px-4 py-2 text-sm font-bold bg-brand text-white rounded-lg hover:bg-brand-hover shadow-sm transition-colors"
           >
             <Plus size={16} className="text-brand-soft stroke-[2.5]" /> Nueva cita
-          </button>)}
+          </button></Can>
         </div>
       </div>
 
@@ -603,7 +629,7 @@ export default function AgendaDay() {
             >
               <div className="flex items-center justify-between">
                 <div className="min-w-0">
-                  <span className="block sm:inline text-[9px] sm:text-[10px] leading-tight font-semibold tracking-wider text-slate-400 uppercase">{item.title}</span>
+                  <span className="block sm:inline text-[9px] sm:text-[10px] leading-tight font-semibold tracking-wider text-slate-500 uppercase">{item.title}</span>
                   <div className="mt-0.5 text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">{count}</div>
                 </div>
                 <div className={`hidden sm:block p-2 rounded-xl bg-slate-50 border border-slate-100 ${item.color}`}>{item.icon}</div>
@@ -752,7 +778,7 @@ export default function AgendaDay() {
                       {professional.sub}{professional.kind === 'room' ? ` · ${countFor(professional.id)} ${countFor(professional.id) === 1 ? 'cita' : 'citas'}` : ''}
                     </span>
                     {professional.occupancy?.percent !== null && professional.occupancy?.percent !== undefined && (
-                      <div className="mt-1.5 flex items-center gap-2" data-occupancy={professional.occupancy.percent} title={`${professional.occupancy.booked_minutes} de ${professional.occupancy.scheduled_minutes} minutos de su horario tienen citas`}>
+                      <div className="mt-1.5 flex items-center gap-2" data-occupancy={professional.occupancy.percent} title={`${professional.occupancy.booked_minutes} de ${professional.occupancy.scheduled_minutes} ${professional.occupancy.scheduled_minutes === 1 ? 'minuto' : 'minutos'} de su horario tienen citas`}>
                         <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
                           <div className="h-full rounded-full bg-brand" style={{ width: `${professional.occupancy.percent}%` }} />
                         </div>

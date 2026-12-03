@@ -92,7 +92,7 @@ class Branding
     {
         $prefix = (self::VARIANTS[$variant] ?? 'logo') . '.';
 
-        foreach (Storage::disk('local')->files("branding/{$tenantId}") as $file) {
+        foreach (\App\Support\Files::disk()->files("branding/{$tenantId}") as $file) {
             if (str_starts_with(basename($file), $prefix)) {
                 return $file;
             }
@@ -106,7 +106,7 @@ class Branding
         self::deleteFile($tenant->id, $variant);
         $name = self::VARIANTS[$variant];
         $extension = strtolower($file->extension() ?: 'png');
-        Storage::disk('local')->putFileAs("branding/{$tenant->id}", $file, "{$name}.{$extension}");
+        \App\Support\Files::disk()->putFileAs("branding/{$tenant->id}", $file, "{$name}.{$extension}");
 
         $settings = $tenant->settings ?? new TenantSetting(['tenant_id' => $tenant->id]);
         $url = rtrim((string) config('app.url'), '/') . "/api/branding/{$tenant->id}/{$name}?v=" . now()->timestamp;
@@ -146,7 +146,7 @@ class Branding
     private static function deleteFile(string $tenantId, string $variant): void
     {
         while ($path = self::logoPath($tenantId, $variant)) {
-            Storage::disk('local')->delete($path);
+            \App\Support\Files::disk()->delete($path);
         }
     }
 }

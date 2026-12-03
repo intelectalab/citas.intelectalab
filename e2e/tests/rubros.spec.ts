@@ -10,6 +10,7 @@ type Journey = {
   service: { id: string; name: string; price: string };
   customers: Person[];
   no_show_appointment?: string | null;
+  no_show_appointments?: string[];
 };
 type Headers = Record<string, string>;
 
@@ -348,13 +349,13 @@ test('13. Cancelación tardía con penalidad y aviso a la lista de espera', asyn
 
 test('14. Inasistencia con penalidad y mensaje automático de recuperación', async ({ page, request }, info) => {
   const j = need('barber');
-  test.skip(info.project.name === 'celular', 'La cita pasada de la muestra se usa una sola vez (en escritorio).');
-  test.skip(!j.no_show_appointment, 'La muestra no pudo crear la cita pasada.');
+  const pasada = j.no_show_appointments?.[info.project.name === 'celular' ? 1 : 0] ?? (info.project.name === 'celular' ? null : j.no_show_appointment);
+  test.skip(!pasada, 'La muestra no pudo crear la cita pasada.');
   test.skip(!process.env.E2E_API_DIR, 'Hace falta correr con node run.mjs para enviar los mensajes programados.');
   const headers = await tokenFor(request, j.owner.email);
   const quien = j.customers[2];
 
-  const res = await changeStatus(request, headers, j.no_show_appointment!, { status: 'no_show' });
+  const res = await changeStatus(request, headers, pasada!, { status: 'no_show' });
   expect(res.status(), await res.text()).toBe(200);
   expect(Number((await res.json()).penalty?.total)).toBeCloseTo(Number(j.service.price) * 0.5, 2);
 
@@ -365,7 +366,7 @@ test('14. Inasistencia con penalidad y mensaje automático de recuperación', as
   expect(automaticos.length).toBeGreaterThan(0);
 
   await loginAs(page, j.owner.email);
-  await seeOnCustomer(page, quien.id, j.no_show_appointment!, /no asisti/i);
+  await seeOnCustomer(page, quien.id, pasada!, /no asisti/i);
 });
 
 test('15. Caja: apertura, venta, arqueo con diferencia y aprobación', async ({ page, request }) => {

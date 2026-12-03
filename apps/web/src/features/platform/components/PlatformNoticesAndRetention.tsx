@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Loader2, MessageCircle, PlugZap, ShieldAlert, Trash2 } from 'lucide-react';
+import { Loader2, MessageCircle, PlugZap, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
+import Select from '@/app/components/common/Select';
+import WhatsAppTemplatesCatalog, { type MetaTemplatesInfo } from '@/features/settings/components/WhatsAppTemplatesCatalog';
 import OptionCard from '@/app/components/common/OptionCard';
 import SectionTitle from '@/app/components/common/SectionTitle';
 import Switch from '@/app/components/common/Switch';
@@ -16,6 +18,8 @@ interface WhatsAppConfig {
   saved: boolean;
   provider: string | null;
   phone_number_id: string | null;
+  business_account_id?: string | null;
+  meta_templates?: MetaTemplatesInfo;
   language: string;
   templates: Record<string, string | null>;
   active: boolean;
@@ -37,14 +41,14 @@ const longDate = (date: string) => formatDate(date, { day: 'numeric', month: 'lo
 
 function WhatsAppCard() {
   const [config, setConfig] = useState<WhatsAppConfig | null>(null);
-  const [form, setForm] = useState({ provider: 'cloud', token: '', phone_number_id: '', language: 'es', templates: {} as Record<string, string>, active: true });
+  const [form, setForm] = useState({ provider: 'cloud', token: '', phone_number_id: '', business_account_id: '', language: 'es', templates: {} as Record<string, string>, active: true });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState('');
 
   const fill = (data: WhatsAppConfig) => {
     setConfig(data);
-    setForm({ provider: data.provider ?? 'cloud', token: '', phone_number_id: data.phone_number_id ?? '', language: data.language || 'es', templates: Object.fromEntries(Object.entries(data.templates ?? {}).map(([k, v]) => [k, v ?? ''])), active: data.active });
+    setForm({ provider: data.provider ?? 'cloud', token: '', phone_number_id: data.phone_number_id ?? '', business_account_id: data.business_account_id ?? '', language: data.language || 'es', templates: Object.fromEntries(Object.entries(data.templates ?? {}).map(([k, v]) => [k, v ?? ''])), active: data.active });
   };
 
   useEffect(() => {
@@ -94,15 +98,44 @@ function WhatsAppCard() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div><label className={labelClass} htmlFor="pw-token">Token de acceso</label><input id="pw-token" type="password" autoComplete="off" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} className={inputClass} placeholder={config.token_saved && config.provider === form.provider ? `Ya guardado (${config.token_saved})` : ''} /></div>
               {form.provider === 'cloud' && <div><label className={labelClass} htmlFor="pw-phone">Identificador del número (Phone number ID)</label><input id="pw-phone" inputMode="numeric" value={form.phone_number_id} onChange={(e) => setForm({ ...form, phone_number_id: e.target.value.replace(/\D/g, '') })} className={inputClass} /></div>}
+              {form.provider === 'cloud' && <div><label className={labelClass} htmlFor="pw-waba">Identificador de la cuenta (WABA ID)</label><input id="pw-waba" inputMode="numeric" value={form.business_account_id} onChange={(e) => setForm({ ...form, business_account_id: e.target.value.replace(/\D/g, '') })} className={inputClass} /><span className="block text-[11px] text-slate-400 mt-1">Con él se leen las plantillas y se comprueba que estén aprobadas antes de enviar.</span></div>}
             </div>
           )}
           <div className="space-y-2">
-            <span className="block text-xs text-slate-500">Plantillas aprobadas en Meta (opcional). Fuera de las 24 horas WhatsApp solo deja enviar plantillas: escribe su nombre tal como está en Meta. Sin plantilla se envía un texto.</span>
+            <span className="block text-xs text-slate-500">Plantilla de cada aviso (opcional). Fuera de las 24 horas WhatsApp solo deja enviar plantillas aprobadas por Meta: elígela de la lista o escribe su nombre. Sin plantilla se envía un texto.</span>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {config.kinds.map((kind) => (
-                <div key={kind.key}><label className={labelClass} htmlFor={`pw-t-${kind.key}`}>{kind.label}</label><input id={`pw-t-${kind.key}`} value={form.templates[kind.key] ?? ''} onChange={(e) => setForm({ ...form, templates: { ...form.templates, [kind.key]: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') } })} className={inputClass} placeholder="Ej. plan_vencido" /></div>
-              ))}
+              {config.kinds.map((kind) => {
+                const approved = (config.meta_templates?.catalog ?? []).filter((t) => t.status === 'APPROVED');
+                const current = form.templates[kind.key] ?? '';
+                return approved.length > 0 ? (
+                  <div key={kind.key} data-platform-template={kind.key}>
+                    <span className={labelClass}>{kind.label}</span>
+                    <Select
+                      ariaLabel={kind.label}
+                      value={current}
+                      options={[
+                        { value: '', label: 'Sin plantilla (texto)' },
+                        ...approved.map((t) => ({ value: t.name, label: `${t.name} · ${t.language}` })),
+                        ...(current && !approved.some((t) => t.name === current) ? [{ value: current, label: `${current} (no está aprobada)` }] : []),
+                      ]}
+                      onChange={(e) => setForm({ ...form, templates: { ...form.templates, [kind.key]: String(e.target.value) } })}
+                    />
+                  </div>
+                ) : (
+                  <div key={kind.key}><label className={labelClass} htmlFor={`pw-t-${kind.key}`}>{kind.label}</label><input id={`pw-t-${kind.key}`} value={current} onChange={(e) => setForm({ ...form, templates: { ...form.templates, [kind.key]: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') } })} className={inputClass} placeholder="Ej. plan_vencido" /></div>
+                );
+              })}
             </div>
+            {config.saved && config.meta_templates && (
+              <div className="space-y-2 pt-2" data-platform-catalog>
+                {config.provider !== 'simulated' && (
+                  <button type="button" data-platform-templates-sync disabled={busy !== ''} onClick={() => run('sync', () => api.post('/admin/billing/whatsapp/templates/sync'), (data) => { fill(data.whatsapp as unknown as WhatsAppConfig); setNotice(`Leímos ${Number(data.count ?? 0)} plantillas de Meta.`); })} className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50">
+                    {busy === 'sync' ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Traer las plantillas de Meta
+                  </button>
+                )}
+                <WhatsAppTemplatesCatalog info={config.meta_templates} canSave simulated={config.provider === 'simulated'} endpoint="/admin/billing/whatsapp/templates" onChange={(catalog, message) => { setConfig({ ...config, meta_templates: { ...config.meta_templates!, catalog } }); setNotice(message); }} />
+              </div>
+            )}
           </div>
           <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
             <span className="text-sm font-semibold text-slate-700">Enviar los avisos por WhatsApp</span>
@@ -154,7 +187,7 @@ function RetentionCard() {
       const warn = [...new Set([Number(form.first), Number(form.last)].filter((d) => d > 0))];
       const res = await api.put('/admin/billing/retention', { enabled: form.enabled, days: Number(form.days), warn_days: warn });
       fill(res.data);
-      setNotice(res.data.enabled ? `Listo: a los ${res.data.days} días de la baja se borrarán los datos personales, con avisos antes.` : 'Listo: los datos de las empresas dadas de baja se conservan sin plazo.');
+      setNotice(res.data.enabled ? `Listo: a los ${res.data.days} ${res.data.days === 1 ? 'día' : 'días'} de la baja se borrarán los datos personales, con avisos antes.` : 'Listo: los datos de las empresas dadas de baja se conservan sin plazo.');
     } catch (err) {
       setError(apiError(err, 'No se pudo guardar.'));
     } finally {

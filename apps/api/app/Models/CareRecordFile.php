@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CareRecordFile extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasUuids;
 
     public const UPDATED_AT = null;

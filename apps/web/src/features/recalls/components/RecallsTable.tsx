@@ -16,6 +16,7 @@ import { apiError, formatDate, formatDateTime, todayISO } from '@/features/appoi
 import FormRecall from './FormRecall';
 import { ORIGIN_LABELS, RECALL_STATUS_STYLES, dueLabel, dueTone, type Recall, type RecallStatus } from '../recalls';
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
+import Can from '@/app/components/common/Can';
 
 const VIEWS = [
   { id: 'open', label: 'Por agendar' },
@@ -282,7 +283,7 @@ export default function RecallsTable() {
 
         return (
           <div key={`actions-${r.id}`} className="flex items-center gap-1">
-            {can('agenda.create') && (<button
+            <Can permission="agenda.create" what="agendar citas"><button
               type="button"
               data-book={r.id}
               disabled={busy}
@@ -290,8 +291,8 @@ export default function RecallsTable() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-brand text-white rounded-lg hover:bg-brand-hover transition-colors disabled:opacity-50"
             >
               <CalendarPlus size={14} /> Agendar
-            </button>)}
-            {can('recalls.edit') && (<button
+            </button></Can>
+            <Can permission="recalls.edit" what="cambiar controles"><button
               data-notify={r.id}
               aria-pressed={r.status === 'notified'}
               title={r.status === 'notified' ? 'Ya se le avisó. Clic para quitar la marca' : 'Avisarle por correo o WhatsApp que se acerca su control'}
@@ -300,16 +301,16 @@ export default function RecallsTable() {
               className={`${iconButton} ${r.status === 'notified' ? 'text-sky-600 bg-sky-50' : 'hover:text-sky-600 hover:bg-sky-50'}`}
             >
               <PhoneCall size={16} />
-            </button>)}
-            {can('recalls.edit') && (<button data-done={r.id} title="Ya se atendió sin pasar por aquí" disabled={busy} onClick={() => changeStatus(r, 'done', 'Se dio por realizado sin cita')} className={`${iconButton} hover:text-emerald-600 hover:bg-emerald-50`}>
+            </button></Can>
+            <Can permission="recalls.edit" what="cambiar controles"><button data-done={r.id} title="Ya se atendió sin pasar por aquí" disabled={busy} onClick={() => changeStatus(r, 'done', 'Se dio por realizado sin cita')} className={`${iconButton} hover:text-emerald-600 hover:bg-emerald-50`}>
               <CheckCircle size={16} />
-            </button>)}
-            {can('recalls.edit') && (<button title="Editar" onClick={() => { setEditing(r); setFormOpen(true); }} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
+            </button></Can>
+            <Can permission="recalls.edit" what="cambiar controles"><button title="Editar" onClick={() => { setEditing(r); setFormOpen(true); }} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
               <Edit2 size={16} />
-            </button>)}
-            {can('recalls.edit') && (<button data-discard={r.id} title="Descartar" onClick={() => { setDiscardReason(''); setDiscarding(r); }} className={`${iconButton} hover:text-red-600 hover:bg-red-50`}>
+            </button></Can>
+            <Can permission="recalls.edit" what="cambiar controles"><button data-discard={r.id} title="Descartar" onClick={() => { setDiscardReason(''); setDiscarding(r); }} className={`${iconButton} hover:text-red-600 hover:bg-red-50`}>
               <XCircle size={16} />
-            </button>)}
+            </button></Can>
           </div>
         );
       },
@@ -325,7 +326,7 @@ export default function RecallsTable() {
         <DataTable<Recall>
           title="Controles y seguimiento"
           primaryActionLabel="Nuevo control"
-          onPrimaryAction={can('recalls.create') ? () => { setEditing(null); setFormOpen(true); } : undefined}
+          onPrimaryAction={() => { setEditing(null); setFormOpen(true); }} primaryPermission="recalls.create"
           tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === view ? recalls.length : undefined }))}
           activeTab={view}
           onTabChange={(id) => { setView(id); setActiveCard(''); }}

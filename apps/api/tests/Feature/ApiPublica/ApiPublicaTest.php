@@ -86,7 +86,7 @@ it('limita las solicitudes por minuto de cada clave', function () {
     $id = DB::table('api_keys')->where('tenant_id', $co->tenant->id)->value('id');
 
     foreach (range(1, ApiKeys::PER_MINUTE) as $i) {
-        RateLimiter::hit('api-key:' . $id, 60);
+        RateLimiter::hit(\App\Support\TenantKeys::for($co->tenant->id, 'api-key', $id), 60);
     }
 
     apiCall($this, $plain, 'GET', '/api/v1/services')->assertStatus(429)->assertHeader('Retry-After');

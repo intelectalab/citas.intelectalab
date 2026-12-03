@@ -172,7 +172,7 @@ export default function PortalQuotes({ data, onChanged, onBook }: { data: Portal
                 <div className="text-xs rounded-xl bg-brand-soft/15 border border-brand-soft/50 px-3 py-2 space-y-0.5" data-portal-quote-plan>
                   {q.plan ? (
                     <span className="block text-brand-ink font-semibold">
-                      Plan {q.plan.code}: {q.plan.sessions_used} de {q.plan.sessions_total} sesiones usadas · {q.plan.status === 'active' ? `vigente hasta el ${day(q.plan.expires_at)}` : q.plan.status_label.toLowerCase()}
+                      Plan {q.plan.code}: {q.plan.sessions_used} de {q.plan.sessions_total} {q.plan.sessions_total === 1 ? 'sesión' : 'sesiones'} usadas · {q.plan.status === 'active' ? `vigente hasta el ${day(q.plan.expires_at)}` : q.plan.status_label.toLowerCase()}
                     </span>
                   ) : (
                     <span className="block text-brand-ink font-semibold">Te avisaremos cuando tu plan de sesiones esté listo.</span>

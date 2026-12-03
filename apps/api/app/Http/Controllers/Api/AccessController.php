@@ -110,12 +110,12 @@ class AccessController extends Controller
     private function assertMyStaff(User $actor, User $target): void
     {
         $mine = $this->staffOfBranch($actor);
-        abort_if($mine !== null && !in_array($target->id, $mine, true), 403, 'Esta persona no es de tu sede. ' . Access::onlyBranch($actor));
+        \App\Support\Access::outOfScopeIf($mine !== null && !in_array($target->id, $mine, true), 'Esta persona no es de tu sede. ' . Access::onlyBranch($actor));
     }
 
     private function assertWholeCompany(User $actor): void
     {
-        abort_if(Access::ownBranchLimit($actor) !== null, 403, 'Los roles valen para todas las sedes: los crea y los cambia quien administra la empresa.');
+        \App\Support\Access::outOfScopeIf(Access::ownBranchLimit($actor) !== null, 'Los roles valen para todas las sedes: los crea y los cambia quien administra la empresa.');
     }
 
     private function scopeOfRole(Role $role): string
@@ -135,6 +135,45 @@ class AccessController extends Controller
     private function isAdminRole(?Role $role): bool
     {
         return in_array($role?->slug, ['owner', 'admin'], true);
+    }
+
+    private function assertEditableRole(Role $role): void
+    {
+        if ($role->is_system) {
+            throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
+                'message' => "{$role->name} es un rol de fábrica y no se cambia. Para ajustarlo, cópialo: crea un rol nuevo con sus mismos permisos y cambia la copia.",
+                'code'    => 'SYSTEM_ROLE',
+            ], 422));
+        }
+    }
+
+    private function roleModified(Role $role): bool
+    {
+        if (!$role->is_system || !isset(Access::FACTORY[$role->slug]) || $this->isAdminRole($role)) {
+            return false;
+        }
+
+        $current = Access::rolePermissions($role->id);
+        $factory = Access::factoryPermissions($role->slug);
+        sort($current);
+        sort($factory);
+
+        return $current !== $factory || (Access::scopeReady() && $role->scope !== Access::FACTORY[$role->slug]['scope']);
+    }
+
+    private function assertNotLastAdmin(Tenant $tenant, User $target): void
+    {
+        $others = User::where('tenant_id', $tenant->id)->where('status', 'active')->where('id', '!=', $target->id)
+            ->where(fn ($q) => $q->where('is_owner', true)->orWhereIn('id', DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')
+                ->where('roles.tenant_id', $tenant->id)->whereIn('roles.slug', ['owner', 'admin'])->select('user_roles.user_id')))
+            ->exists();
+
+        if (!$others) {
+            throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
+                'message' => "{$target->first_name} es la única persona activa con el rol Administrador. La empresa siempre necesita al menos una: primero dale ese rol a otra persona.",
+                'code'    => 'LAST_ADMIN',
+            ], 422));
+        }
     }
 
     private function presentRole(?Role $role): ?array
@@ -291,8 +330,8 @@ class AccessController extends Controller
         abort_if($scope === 'branch' && !$branchId, 422, "Quien tiene el rol {$role->name} trabaja solo con su sede: elige cuál es.");
 
         if (($limit = Access::ownBranchLimit($actor)) !== null) {
-            abort_if($scope === 'tenant', 403, "El rol {$role->name} ve toda la empresa: solo lo da quien administra la empresa.");
-            abort_if($branchId !== $limit, 403, 'Solo puedes registrar personal de tu sede. ' . Access::onlyBranch($actor));
+            \App\Support\Access::outOfScopeIf($scope === 'tenant', "El rol {$role->name} ve toda la empresa: solo lo da quien administra la empresa.");
+            \App\Support\Access::outOfScopeIf($branchId !== $limit, 'Solo puedes registrar personal de tu sede. ' . Access::onlyBranch($actor));
         }
     }
 
@@ -308,7 +347,7 @@ class AccessController extends Controller
         $actor = $request->user();
 
         if ($blocked = $this->limitReached($tenant)) {
-            return response()->json(['message' => $blocked, 'code' => 'PLAN_LIMIT'], 422);
+            return response()->json(['message' => $blocked, 'code' => 'PLAN_LIMIT'], 402);
         }
 
         $validated = $this->validateUser($request, $tenant);
@@ -330,6 +369,7 @@ class AccessController extends Controller
                 'password_hash' => Hash::make($password),
                 'status'        => 'active',
             ]);
+            $user->forceFill(['must_change_password' => true])->saveQuietly();
 
             $this->setRole($user, $role);
 
@@ -362,6 +402,10 @@ class AccessController extends Controller
             abort_if($target->is_owner, 422, 'La cuenta del dueño no cambia de rol ni se desactiva.');
             abort_if($target->id === $actor->id, 422, 'No puedes cambiar tu propio rol ni desactivar tu propia cuenta: pídeselo a otro administrador.');
             abort_if($this->isAdminRole($current) && !$actor->isTenantAdmin(), 403, 'Solo un administrador puede cambiar a otro administrador.');
+
+            if ($this->isAdminRole($current) && (($roleChanges && !$this->isAdminRole($role)) || ($statusChanges && $status !== 'active'))) {
+                $this->assertNotLastAdmin($tenant, $target);
+            }
         }
 
         if ($roleChanges) {
@@ -369,7 +413,7 @@ class AccessController extends Controller
             $this->assertRoleAllowed($role, $actor, $isProfessional, $validated['branch_id'] ?? null);
         } else {
             abort_if($this->scopeOfRole($role) === 'branch' && empty($validated['branch_id']), 422, "Quien tiene el rol {$role->name} trabaja solo con su sede: elige cuál es.");
-            abort_if(($validated['branch_id'] ?? null) !== $target->branch_id && Access::ownBranchLimit($actor) !== null && ($validated['branch_id'] ?? null) !== Access::ownBranchLimit($actor), 403, Access::otherBranch($actor));
+            \App\Support\Access::outOfScopeIf(($validated['branch_id'] ?? null) !== $target->branch_id && Access::ownBranchLimit($actor) !== null && ($validated['branch_id'] ?? null) !== Access::ownBranchLimit($actor), Access::otherBranch($actor));
         }
 
         $branchChanges = ($validated['branch_id'] ?? null) !== $target->branch_id;
@@ -383,7 +427,7 @@ class AccessController extends Controller
         }
 
         if ($statusChanges && $status === 'active' && ($blocked = $this->limitReached($tenant))) {
-            return response()->json(['message' => $blocked, 'code' => 'PLAN_LIMIT'], 422);
+            return response()->json(['message' => $blocked, 'code' => 'PLAN_LIMIT'], 402);
         }
 
         $auditBefore = $this->auditUser($target, $current?->name);
@@ -462,15 +506,19 @@ class AccessController extends Controller
         $this->assertMyStaff($actor, $target);
         abort_unless(\App\Support\AccountSecurity::ready(), 503, 'Falta actualizar la base de datos: ejecuta php artisan migrate.');
 
-        $validated = $request->validate(['action' => ['required', Rule::in(['unlock', 'require_code', 'default_code'])]]);
+        $validated = $request->validate(['action' => ['required', Rule::in(['unlock', 'require_code', 'default_code', 'reset_code'])]]);
         abort_if($validated['action'] !== 'unlock' && !$actor->isTenantAdmin(), 403, 'Solo un administrador cambia quién entra con código.');
-        abort_if($validated['action'] !== 'unlock' && $target->mfa_mode === 'off', 422, 'El equipo de la plataforma le quitó el código de ingreso a esta persona. Pídeles que lo vuelvan a activar.');
+        abort_if(in_array($validated['action'], ['require_code', 'default_code'], true) && $target->mfa_mode === 'off', 422, 'El equipo de la plataforma le quitó el código de ingreso a esta persona. Pídeles que lo vuelvan a activar.');
         $name = trim("{$target->first_name} {$target->last_name}");
 
         if ($validated['action'] === 'unlock') {
             \App\Support\AccountSecurity::unlock($target);
             Access::logChange($request, $tenant, 'user', $target->id, 'Le quitó el bloqueo por intentos fallidos.');
             $this->audit($request, $tenant, 'user.unlocked', 'user', $target->id, $name, [], [], $target->branch_id);
+        } elseif ($validated['action'] === 'reset_code') {
+            $devices = \App\Support\AccountSecurity::resetSecondFactor($target);
+            Access::logChange($request, $tenant, 'user', $target->id, 'Reinició su código al entrar: sus equipos de confianza ya no sirven y el próximo ingreso pide un código nuevo.');
+            $this->audit($request, $tenant, 'user.mfa_reset', 'user', $target->id, $name, ['trusted_devices' => $devices], ['trusted_devices' => 0], $target->branch_id);
         } else {
             $mode = $validated['action'] === 'require_code' ? 'required' : null;
             $before = $target->mfa_mode;
@@ -597,9 +645,11 @@ class AccessController extends Controller
 
         return response()->json([
             'role'        => $this->presentRoleRow($role, $people->count(), $on, $total),
-            'can_edit'    => $whole && $actor->allows('users.edit') && !$admin,
+            'can_edit'    => $whole && $actor->allows('users.edit') && !$admin && !$role->is_system,
             'can_delete'  => $whole && $actor->allows('users.delete') && !$role->is_system,
-            'can_restore' => $whole && $actor->allows('users.edit') && $role->is_system && !$admin,
+            'can_restore' => $whole && $actor->isTenantAdmin() && $this->roleModified($role),
+            'can_copy'    => $whole && $actor->allows('users.create'),
+            'modified'    => $this->roleModified($role),
             'scopes'      => Access::SCOPES,
             'scope_ready' => Access::scopeReady(),
             'grid'        => $grid,
@@ -667,6 +717,7 @@ class AccessController extends Controller
         $role = $this->findRole($tenant, $role);
 
         abort_if($this->isAdminRole($role), 422, 'El rol Administrador no se cambia.');
+        $this->assertEditableRole($role);
 
         $validated = $request->validate([
             'name'        => ['required', 'string', 'max:100', Rule::unique('roles', 'name')->where('tenant_id', $tenant->id)->ignore($role->id)],
@@ -703,6 +754,7 @@ class AccessController extends Controller
         $name = $validated['permission'];
 
         abort_if($this->isAdminRole($role), 422, 'El rol Administrador puede todo y no se recorta.');
+        $this->assertEditableRole($role);
         abort_unless($actor->allows($name), 403, 'No puedes dar ni quitar un permiso que tú no tienes.');
         abort_if(Access::roleOf($actor)?->id === $role->id && !$actor->isTenantAdmin(), 422, 'Es tu propio rol: sus permisos los cambia un administrador.');
 
@@ -733,6 +785,7 @@ class AccessController extends Controller
         $validated = $request->validate(['scope' => ['required', Rule::in(array_keys(Access::SCOPES))]], ['scope.in' => 'Elige qué tanto ve.']);
 
         abort_if($this->isAdminRole($role), 422, 'El Administrador ve toda la empresa.');
+        $this->assertEditableRole($role);
         abort_if($role->slug === 'professional' && $validated['scope'] !== 'own', 422, 'El rol Profesional ve solo lo suyo: sus citas, sus fichas y sus controles.');
         abort_if($role->slug !== 'professional' && $validated['scope'] === 'own', 422, '"Solo lo suyo" es para quien atiende citas: el rol Profesional.');
 
@@ -794,7 +847,9 @@ class AccessController extends Controller
         $this->assertWholeCompany($request->user());
         $role = $this->findRole($tenant, $role);
 
-        abort_if($role->is_system, 422, 'Los roles de fábrica no se eliminan.');
+        if ($role->is_system) {
+            return response()->json(['message' => 'Los roles de fábrica no se eliminan. Si no lo usas, simplemente no se lo des a nadie.', 'code' => 'SYSTEM_ROLE'], 422);
+        }
 
         $people = DB::table('user_roles')->where('role_id', $role->id)->count();
         abort_if($people > 0, 422, $people === 1

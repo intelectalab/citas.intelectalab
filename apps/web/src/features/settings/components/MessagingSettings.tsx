@@ -14,6 +14,7 @@ import { PagedList } from '@/app/components/common/Pager';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import EmailDesignCard from './EmailDesignCard';
+import EmailBouncesPanel from './EmailBouncesPanel';
 import MessageFields from '@/features/messages/components/MessageFields';
 import { EMAIL_BADGES, type MessagingSettingsData, type NoticeSetting } from '@/features/messages/messages';
 
@@ -445,6 +446,8 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
           </div>
         )}
 
+        {status.state !== 'none' && status.config?.provider !== 'simulated' && <EmailBouncesPanel canSave={canSave} noNotices={status.config?.preset === 'gmail' || status.config?.preset === 'outlook'} />}
+
         <div className="flex items-start gap-3 rounded-xl border border-slate-200 px-4 py-3">
           <span className="p-2 rounded-lg bg-brand-soft/20 text-brand-ink shrink-0"><MessageCircle size={16} /></span>
           <span>
@@ -477,7 +480,7 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
                     {n.label}
                     {n.custom && <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-violet-50 text-violet-700">Texto propio</span>}
                   </span>
-                  <span className="block text-xs text-slate-500 line-clamp-2">{n.when}{n.options.hours ? ` · ${n.options.hours} h antes${n.options.second ? ' y 2 h antes' : ''}` : ''}{n.options.days !== undefined ? ` · ${n.options.days} días antes` : ''}</span>
+                  <span className="block text-xs text-slate-500 line-clamp-2">{n.when}{n.options.hours ? ` · ${n.options.hours} h antes${n.options.second ? ' y 2 h antes' : ''}` : ''}{n.options.days !== undefined ? ` · ${n.options.days} ${n.options.days === 1 ? 'día' : 'días'} antes` : ''}</span>
                 </div>
                 {n.manual ? (
                   <span className="text-xs text-slate-400 shrink-0">Lo envía el personal</span>

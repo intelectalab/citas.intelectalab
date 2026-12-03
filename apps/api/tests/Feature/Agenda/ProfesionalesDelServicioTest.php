@@ -98,6 +98,7 @@ it('la gerencia de una sede no borra a quienes trabajan en otra sede', function 
     ($this->guardar)([$this->ana->id, $lejos->id])->assertOk();
 
     $gerente = $this->staff($this->co, 'manager', $this->co->branch, 'Gerente Sede');
+    DB::table('user_permissions')->insert(['tenant_id' => $this->co->tenant->id, 'user_id' => $gerente->id, 'permission_id' => App\Support\Access::permissionIds()['services.edit'], 'granted' => true, 'created_at' => now()]);
     $this->as($gerente)->putJson("/api/services/{$this->servicio->id}", [
         'name' => 'Peeling', 'duration_minutes' => 60, 'price' => 90,
         'status_id' => DB::table('services')->where('id', $this->servicio->id)->value('status_id'),

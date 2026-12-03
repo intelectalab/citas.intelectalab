@@ -10,7 +10,9 @@ import Select from '@/app/components/common/Select';
 import { addDays, dateOf, formatDate, timeOf, todayISO } from '@/features/appointments/appointments';
 import { portalError, type PortalAppointment, type PortalAvailability, type PortalCatalog, type PortalDay, type PortalDependent, type PortalOverview, type PortalService } from '../portal';
 import { money } from '@/features/sales/sales';
-import GuestFields, { emptyGuest, guestReady, type GuestData } from './GuestFields';
+import GuestFields, { emptyGuest, guestAsk, guestReady, type GuestData } from './GuestFields';
+import CancelTimelineBox from './CancelTimelineBox';
+import { cancelTimeline } from '../cancelTimeline';
 
 export interface GuestBooking {
   slug: string;
@@ -306,7 +308,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
       case 'branch': return Boolean(branchId);
       case 'professional': return true;
       case 'when': return Boolean(time);
-      case 'you': return guestReady(you, overview.dependents.enabled && overview.dependents.required);
+      case 'you': return guestReady(you, overview.dependents.enabled && overview.dependents.required, guestAsk(policies));
       default: return true;
     }
   })();
@@ -330,15 +332,16 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
               starts_at: startsAt,
               notes: notes.trim() || null,
               first_name: you.first_name.trim(),
-              last_name: you.last_name.trim(),
+              last_name: you.last_name.trim() || null,
               type_document_id: you.type_document_id || null,
-              document_number: you.document_number.trim(),
+              document_number: you.document_number.trim() || null,
               phone: you.phone.trim(),
-              email: you.email.trim(),
+              email: you.email.trim() || null,
+              heard_from: you.heard_from || null,
               dependent_name: you.dependent_name.trim() || null,
               dependent_species: you.dependent_species.trim() || null,
               accept_privacy: you.accept_privacy,
-              marketing: you.marketing,
+              marketing: you.email.trim() !== '' && you.marketing,
               website: you.website,
               request_key: requestKey,
               channel: guest.channel ?? null,
@@ -422,8 +425,8 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
               {portalInfo?.email ? ` Si la empresa envía avisos por correo, te llegarán a ${portalInfo.email}.` : ''}
             </p>
             <p>
-              Para ver, confirmar{policies.cancel_allowed ? `, cambiar o cancelar (hasta ${policies.cancel_window_hours} horas antes)` : ''} tu cita, entra al portal con tu correo.
-              {portalInfo?.known
+              {portalInfo?.email ? <>Para ver, confirmar{policies.cancel_allowed ? `, cambiar o cancelar (hasta ${policies.cancel_window_hours} ${policies.cancel_window_hours === 1 ? 'hora' : 'horas'} antes)` : ''} tu cita, entra al portal con tu correo.</> : 'Si necesitas cambiar o cancelar tu cita, comunícate con la sede.'}
+              {!portalInfo?.email ? '' : portalInfo?.known
                 ? ' Ya tenías una cuenta: entra con tu correo y tu contraseña. Si no la recuerdas, pídele a la empresa que te dé una nueva.'
                 : portalInfo?.first_use ? ' Como es tu primera vez, tu contraseña es tu número de documento; luego te pediremos crear una propia.' : ''}
             </p>
@@ -433,7 +436,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
             {done.status === 'confirmed'
               ? 'Tu cita quedó confirmada.'
               : 'Tu cita quedó pendiente: confirma tu asistencia desde "Mis citas" cuando lo tengas claro.'}
-            {policies.cancel_allowed && ` Puedes cambiarla o cancelarla hasta ${policies.cancel_window_hours} horas antes.`}
+            {policies.cancel_allowed && ` Puedes cambiarla o cancelarla hasta ${policies.cancel_window_hours} ${policies.cancel_window_hours === 1 ? 'hora' : 'horas'} antes.`}
           </p>
         )}
         {guest ? (
@@ -647,7 +650,10 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
             {professionals.map((item) => (
               <button key={item.id} type="button" data-professional={item.display_name} aria-pressed={professionalId === item.id} onClick={() => { setProfessionalId(item.id); setTime(''); }} className={optionClass(professionalId === item.id)}>
                 <span className="w-10 h-10 rounded-xl bg-brand-soft/20 text-brand-ink flex items-center justify-center shrink-0"><UserRound size={18} /></span>
-                <span className="text-sm font-bold text-slate-800">{item.display_name}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-bold text-slate-800">{item.display_name}</span>
+                  {item.bio && <span className="block text-xs text-slate-500 mt-0.5 line-clamp-2" data-professional-bio>{item.bio}</span>}
+                </span>
               </button>
             ))}
           </>
@@ -865,7 +871,6 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
                 <p>
                   Te apartamos el horario por 10 minutos mientras pagas, y tienes {policies.deposit_minutes ?? 30} minutos para pagar. Si demoras más de 10 minutos y otra persona toma ese horario, el link se anula y no se te cobra nada.
                 </p>
-                <p>Si cancelas con al menos {policies.deposit_refund_hours ?? 24} horas de anticipación, {policies.deposit_on_cancel === 'refund' ? 'se te devuelve el adelanto' : 'el adelanto queda como saldo a favor para tu próxima compra o cita'}. Si cancelas después o no vienes, el adelanto no se devuelve.</p>
               </div>
             )}
 
@@ -882,23 +887,12 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
                 ) : (
                   <>
                     <span className="font-bold">El pago se hace en la sede, antes de la atención.</span>{' '}
-                    {(policies.arrive_minutes ?? 0) > 0 ? `Llega ${policies.arrive_minutes} minutos antes de tu hora para pagar en recepción.` : 'Acércate a recepción al llegar.'}
+                    {(policies.arrive_minutes ?? 0) > 0 ? `Llega ${policies.arrive_minutes} ${policies.arrive_minutes === 1 ? 'minuto' : 'minutos'} antes de tu hora para pagar en recepción.` : 'Acércate a recepción al llegar.'}
                   </>
                 )}
               </p>
             )}
 
-            {!isReschedule && policies.miss && policies.miss.action !== 'none' && (
-              <p data-miss-notice className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
-                {policies.miss.action === 'note'
-                  ? 'Si no asistes y no cancelas a tiempo, quedará registrado en tu ficha.'
-                  : policies.miss.action === 'deposit'
-                  ? `Si no asistes a ${policies.miss.limit === 1 ? 'una cita reservada' : `${policies.miss.limit} citas reservadas`} por aquí, para volver a reservar en línea tendrás que pagar un adelanto${policies.miss.block_days > 0 ? ` durante ${policies.miss.block_days} días` : ''}.`
-                  : `Si no asistes a ${policies.miss.limit === 1 ? 'una cita reservada' : `${policies.miss.limit} citas reservadas`} por aquí, no podrás volver a reservar en línea ${
-                      policies.miss.block_days > 0 ? `durante ${policies.miss.block_days} días` : 'hasta que la sede lo permita'
-                    }.`}
-              </p>
-            )}
 
             {(service?.is_virtual || (isReschedule && reschedule?.is_virtual)) && (
               <div data-virtual-notice className="flex items-start gap-2.5 text-xs text-brand-ink bg-brand-soft/15 border border-brand-soft/50 rounded-xl px-4 py-3">
@@ -910,22 +904,24 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
               </div>
             )}
 
+            {date && time && (
+              <CancelTimelineBox
+                timeline={cancelTimeline({
+                  policies,
+                  startsAt: `${date}T${time}`,
+                  price: priceHere,
+                  deposit: !isReschedule && service?.needs_deposit ? { amount: depositHere, on_cancel: policies.deposit_on_cancel, refund_hours: policies.deposit_refund_hours ?? 24 } : isReschedule ? reschedule?.deposit ?? null : null,
+                  contactPhone: overview.look?.contact?.phone ?? overview.look?.contact?.branches?.[0]?.phone ?? null,
+                })}
+              />
+            )}
+
             <div data-policies-before className="text-xs text-slate-600 bg-slate-50 border border-slate-200/70 rounded-xl px-4 py-3 space-y-1.5">
               <p className="font-bold text-slate-700">Antes de confirmar</p>
               <ul className="list-disc pl-4 space-y-1">
-                {policies.cancel_allowed ? (
-                  <li>
-                    Puedes cambiar o cancelar tu cita {guest ? 'desde el portal' : 'desde aquí'} hasta {policies.cancel_window_hours} horas antes
-                    {policies.reschedule_max > 0 ? ` (puedes cambiarla hasta ${policies.reschedule_max === 1 ? '1 vez' : `${policies.reschedule_max} veces`})` : ''}.
-                  </li>
-                ) : (
-                  <li>Para cambiar o cancelar tu cita, comunícate con la sede.</li>
+                {policies.cancel_allowed && policies.reschedule_max > 0 && (
+                  <li>Puedes cambiar la fecha {guest ? 'desde el portal' : 'desde aquí'} hasta {policies.reschedule_max === 1 ? '1 vez' : `${policies.reschedule_max} veces`}.</li>
                 )}
-                {(policies.late_fee_percent ?? 0) > 0 && (
-                  <li>Si cancelas con menos de {policies.cancel_window_hours} horas, se cobra el {policies.late_fee_percent} % del servicio.</li>
-                )}
-                {(policies.noshow_fee_percent ?? 0) > 0 && <li>Si no asistes sin avisar, se cobra el {policies.noshow_fee_percent} % del servicio.</li>}
-                {service?.needs_deposit && <li>Si no asistes o cancelas tarde, el adelanto no se devuelve.</li>}
                 <li>{policies.auto_confirm ? 'Tu cita queda confirmada al instante.' : 'Tu cita queda pendiente hasta que la sede la confirme; también podrás confirmarla tú desde el portal.'}</li>
               </ul>
             </div>
@@ -940,6 +936,9 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
             dependents={overview.dependents}
             dependentLabel={vocab.dependent}
             privacyHtml={guest.privacyHtml}
+            matchByPhone={policies.dedupe_clients !== false}
+            ask={guestAsk(policies)}
+            heardFromOptions={policies.heard_from_options ?? []}
           />
         )}
 

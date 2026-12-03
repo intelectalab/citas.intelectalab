@@ -29,7 +29,9 @@ export default function TenantAuditTable() {
   const [area, setArea] = useState('all');
   const [card, setCard] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [filters, setFilters] = useState<Record<string, string>>({ actor: '', branch_id: '' });
+  const [filters, setFilters] = useState<Record<string, string>>({ actor: '', branch_id: '', entity: '', action: '' });
+  const [entities, setEntities] = useState<{ value: string; label: string }[]>([]);
+  const [actions, setActions] = useState<{ value: string; label: string }[]>([]);
   const [viewing, setViewing] = useState<AuditRow | null>(null);
   const [error, setError] = useState('');
   const request = useRef(0);
@@ -43,18 +45,20 @@ export default function TenantAuditTable() {
 
   const load = useCallback(() => {
     const current = ++request.current;
-    api.get('/audit', { params: { ...(range ?? {}), ...(actorId ? { actor_id: actorId } : {}) } })
+    api.get('/audit', { params: { ...(range ?? {}), ...(actorId ? { actor_id: actorId } : {}), ...(filters.entity ? { entity: filters.entity } : {}), ...(filters.action ? { action: filters.action } : {}) } })
       .then((res) => {
         if (current !== request.current) return;
         setRows(res.data.events);
         setAreas(res.data.areas);
+        setEntities(res.data.entities ?? []);
+        setActions(res.data.actions ?? []);
         setReady(res.data.ready);
         setScope(res.data.scope);
         setTruncated(res.data.truncated);
         setError('');
       })
       .catch((err) => setError(apiError(err, 'No se pudo cargar la auditoría.')));
-  }, [range, actorId]);
+  }, [range, actorId, filters.entity, filters.action]);
 
   useEffect(() => { if (paramsRead) load(); }, [load, paramsRead]);
 
@@ -85,6 +89,8 @@ export default function TenantAuditTable() {
 
   const filterConfigs: FilterConfig[] = [
     { id: 'actor', label: 'Persona', type: 'select', options: people.map((name) => ({ value: name, label: name })) },
+    { id: 'entity', label: 'Sobre qué', type: 'select', options: entities },
+    { id: 'action', label: 'Acción', type: 'select', options: actions },
     ...(branches.length > 1 ? [{ id: 'branch_id', label: 'Sede', type: 'select' as const, options: branches.map(([value, label]) => ({ value, label })) }] : []),
   ];
 
@@ -165,6 +171,7 @@ export default function TenantAuditTable() {
     { header: 'En la cuenta de', value: (row) => (row.impersonator ? row.actor.name : null) },
     { header: 'Área', value: (row) => row.area_label },
     { header: 'Qué hizo', value: (row) => row.label },
+    { header: 'Tipo de registro', value: (row) => row.entity_type_label },
     { header: 'Sobre qué', value: (row) => row.entity_label },
     { header: 'Qué cambió', value: (row) => row.changes.map((c) => `${c.field}: ${c.from ?? '—'} → ${c.to ?? '—'}`).join('; ') },
     { header: 'Sede', value: (row) => row.branch?.name },

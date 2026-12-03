@@ -25,6 +25,11 @@ class RoomBooking
         return $tenant !== null && self::ready() && $tenant->hasModule('resources');
     }
 
+    public static function checks(?Tenant $tenant): bool
+    {
+        return $tenant !== null && (bool) AppointmentFlow::rule($tenant, 'agenda.check_resources');
+    }
+
     public static function roomIdsOf(string $serviceId): array
     {
         if (!self::ready()) {
@@ -276,7 +281,7 @@ class RoomBooking
             throw \Illuminate\Validation\ValidationException::withMessages(['room_id' => "La sala {$name} está fuera de uso."]);
         }
 
-        if (!in_array($roomId, self::freeIn($context, $service, $appointment->starts_at, $appointment->ends_at), true)) {
+        if (self::checks($tenant) && !in_array($roomId, self::freeIn($context, $service, $appointment->starts_at, $appointment->ends_at), true)) {
             throw \Illuminate\Validation\ValidationException::withMessages(['room_id' => "La sala {$name} ya está ocupada a esa hora."]);
         }
     }

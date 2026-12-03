@@ -49,8 +49,15 @@ class ErrorLogs
     public static function config(): array
     {
         $stored = PlatformSetting::value('error_monitoring');
+        $config = array_merge(self::DEFAULTS, is_array($stored) ? array_intersect_key($stored, self::DEFAULTS) : []);
+        $env = (string) config('services.sentry.dsn');
 
-        return array_merge(self::DEFAULTS, is_array($stored) ? array_intersect_key($stored, self::DEFAULTS) : []);
+        if (empty($config['sentry_dsn']) && $env !== '') {
+            $config['sentry_dsn'] = $env;
+            $config['sentry_enabled'] = true;
+        }
+
+        return $config;
     }
 
     public static function shouldCapture(\Throwable $e): bool
@@ -86,10 +93,10 @@ class ErrorLogs
         self::store([
             'source'  => 'server',
             'kind'    => get_class($e),
-            'message' => $e->getMessage() ?: get_class($e),
+            'message' => PersonalData::exceptionMessage($e),
             'file'    => self::relative($e->getFile()),
             'line'    => $e->getLine(),
-            'url'     => $request ? mb_substr('/' . ltrim($request->path(), '/'), 0, 500) : (app()->runningInConsole() ? 'consola: ' . implode(' ', array_slice($_SERVER['argv'] ?? [], 1, 3)) : null),
+            'url'     => $request ? mb_substr((string) PersonalData::maskPath('/' . ltrim($request->path(), '/')), 0, 500) : (app()->runningInConsole() ? 'consola: ' . implode(' ', array_slice($_SERVER['argv'] ?? [], 1, 3)) : null),
             'method'  => $request?->method(),
             'tenant'  => $user?->tenant_id,
             'user'    => $user instanceof User ? $user->id : null,
@@ -104,14 +111,14 @@ class ErrorLogs
         self::store([
             'source'  => 'web',
             'kind'    => mb_substr((string) ($values['kind'] ?? 'Error'), 0, 190),
-            'message' => mb_substr((string) $values['message'], 0, 2000),
+            'message' => mb_substr(PersonalData::mask((string) $values['message']), 0, 2000),
             'file'    => isset($values['file']) ? mb_substr(preg_replace('#^https?://[^/]+#', '', (string) $values['file']), 0, 255) : null,
             'line'    => isset($values['line']) ? (int) $values['line'] : null,
-            'url'     => isset($values['url']) ? mb_substr(preg_replace('#^https?://[^/]+#', '', (string) $values['url']), 0, 500) : null,
+            'url'     => isset($values['url']) ? mb_substr((string) PersonalData::maskPath(preg_replace('#^https?://[^/]+#', '', (string) $values['url'])), 0, 500) : null,
             'method'  => null,
             'tenant'  => $user?->tenant_id,
             'user'    => $user instanceof User ? $user->id : null,
-            'sample'  => ['stack' => mb_substr((string) ($values['stack'] ?? ''), 0, 3000), 'browser' => mb_substr((string) $request?->userAgent(), 0, 300)],
+            'sample'  => ['stack' => mb_substr(PersonalData::mask((string) ($values['stack'] ?? '')), 0, 3000), 'browser' => mb_substr((string) $request?->userAgent(), 0, 300)],
         ]);
     }
 
@@ -132,7 +139,8 @@ class ErrorLogs
 
         try {
             $fingerprint = self::fingerprint($row);
-            $sample = json_encode($row['sample'] + ['url' => $row['url']], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            $row['request_id'] ??= ApiErrors::requestId();
+            $sample = json_encode($row['sample'] + ['url' => $row['url'], 'request_id' => $row['request_id']], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 
             $saved = Rls::bypass(fn () => DB::selectOne(
                 'INSERT INTO error_logs (id, fingerprint, source, kind, message, file, line, url, method, tenant_id, user_id, sample, occurrences, first_seen_at, last_seen_at)
@@ -140,7 +148,7 @@ class ErrorLogs
                  ON CONFLICT (fingerprint) DO UPDATE SET occurrences = error_logs.occurrences + 1, last_seen_at = now(), url = EXCLUDED.url, sample = EXCLUDED.sample,
                     tenant_id = coalesce(EXCLUDED.tenant_id, error_logs.tenant_id), resolved_at = NULL, resolved_by = NULL
                  RETURNING id, occurrences, notified_at, (xmax = 0) AS inserted',
-                [(string) Str::uuid(), $fingerprint, $row['source'], $row['kind'], mb_substr($row['message'], 0, 5000), $row['file'], $row['line'], $row['url'], $row['method'],
+                [(string) Str::uuid(), $fingerprint, $row['source'], $row['kind'], mb_substr(PersonalData::mask($row['message']), 0, 5000), $row['file'], $row['line'], $row['url'], $row['method'],
                     $row['tenant'] && Str::isUuid($row['tenant']) ? $row['tenant'] : null, $row['user'], $sample],
             ));
 
@@ -169,7 +177,7 @@ class ErrorLogs
         $emails = Rls::bypass(fn () => User::whereNull('tenant_id')->where('status', 'active')->get()->filter(fn (User $user) => $user->isSaasAdmin())->pluck('email')->filter()->unique()->take(10));
         $where = $row['source'] === 'web' ? 'en la web' : 'en el servidor';
         $body = '<p>Hay un error ' . $where . ($occurrences > 1 ? " que ya pasó {$occurrences} veces" : '') . ':</p><p><strong>' . e(Str::limit($row['message'], 300)) . '</strong></p>'
-            . '<p>' . e(trim(($row['url'] ?? '') . ' ' . ($row['file'] ? "({$row['file']}:{$row['line']})" : ''))) . '</p><p>Míralo en la consola de la plataforma → Errores.</p>';
+            . '<p>' . e(trim(($row['url'] ?? '') . ' ' . ($row['file'] ? "({$row['file']}:{$row['line']})" : ''))) . '</p>' . (!empty($row['request_id']) ? '<p>Identificador de la solicitud: <strong>' . e($row['request_id']) . '</strong></p>' : '') . '<p>Míralo en la consola de la plataforma → Errores.</p>';
 
         foreach ($emails as $email) {
             PlatformMail::trySend($email, 'Error ' . $where . ': ' . Str::limit($row['message'], 60), $body);
@@ -206,7 +214,7 @@ class ErrorLogs
                 'logger'    => $row['source'],
                 'message'   => Str::limit($row['message'], 1000),
                 'culprit'   => $row['file'] ? "{$row['file']}:{$row['line']}" : $row['url'],
-                'tags'      => ['source' => $row['source'], 'kind' => $row['kind']],
+                'tags'      => array_filter(['source' => $row['source'], 'kind' => $row['kind'], 'request_id' => $row['request_id'] ?? null]),
                 'extra'     => ['url' => $row['url']] + $row['sample'],
             ]);
         } catch (\Throwable) {
@@ -234,7 +242,7 @@ class ErrorLogs
 
             if (!empty($filters['q'])) {
                 $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $filters['q']) . '%';
-                $query->where(fn ($q) => $q->where('e.message', 'ilike', $like)->orWhere('e.url', 'ilike', $like)->orWhere('e.file', 'ilike', $like));
+                $query->where(fn ($q) => $q->where('e.message', 'ilike', $like)->orWhere('e.url', 'ilike', $like)->orWhere('e.file', 'ilike', $like)->orWhereRaw("e.sample->>'request_id' = ?", [$filters['q']]));
             }
 
             return [

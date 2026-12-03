@@ -144,7 +144,7 @@ export default function RepeatFields({ value, onChange, dates, checking, canChec
                 {dates.map((d) => (
                   <li key={d.date} data-series-date={d.date} data-ok={d.ok ? '1' : '0'} className={`flex items-start gap-2 px-3 py-1.5 text-xs ${d.ok ? 'text-slate-700' : 'text-rose-700 bg-rose-50'}`}>
                     {d.ok ? <CalendarCheck2 size={14} className="mt-0.5 shrink-0 text-emerald-600" /> : <CalendarX2 size={14} className="mt-0.5 shrink-0" />}
-                    <span><span className="font-semibold capitalize">{longDate(d.date)}</span>{d.reason ? ` · ${d.reason}` : ''}</span>
+                    <span><span className="font-semibold inline-block first-letter:uppercase">{longDate(d.date)}</span>{d.reason ? ` · ${d.reason}` : ''}</span>
                   </li>
                 ))}
               </ul>

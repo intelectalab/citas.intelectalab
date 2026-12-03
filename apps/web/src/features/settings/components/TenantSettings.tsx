@@ -58,6 +58,7 @@ interface SettingsPayload {
   session_idle_roles?: { id: string; name: string; minutes: number | null }[];
   help_enabled?: boolean;
   mfa_admin?: boolean;
+  lock_attempts?: number;
   mfa_ready?: boolean;
   session_portal_idle_minutes?: number;
   customer_groups?: { inactive_days: number; frequent_visits: number; vip_spend: number; manager_scope?: 'branch' | 'choose' } | null;
@@ -256,6 +257,7 @@ const FACTORY_FIELDS: Partial<Record<SectionId, { path: string; label: string; k
     { path: 'session_idle_minutes', label: 'Cierre de sesión del equipo', kind: 'minutes' },
     { path: 'session_portal_idle_minutes', label: 'Cierre de sesión del portal', kind: 'minutes' },
     { path: 'mfa_admin', label: 'Código al entrar del administrador', kind: 'bool' },
+    { path: 'lock_attempts', label: 'Intentos antes de bloquear la cuenta', kind: 'number' },
   ],
   ayuda: [
     { path: 'help_enabled', label: 'Autoayuda', kind: 'bool' },
@@ -298,6 +300,7 @@ export default function TenantSettings() {
   const [idleRoles, setIdleRoles] = useState<{ id: string; name: string; value: IdleValue | null }[]>([]);
   const [helpOn, setHelpOn] = useState(true);
   const [mfaAdmin, setMfaAdmin] = useState(true);
+  const [lockAttempts, setLockAttempts] = useState('5');
   const [mfaReady, setMfaReady] = useState(false);
   const [portalIdle, setPortalIdle] = useState<{ on: boolean } & IdleValue>({ on: false, choice: '30', custom: '' });
   const [groups, setGroups] = useState<{ inactive: string; frequent: string; vip: string; scope: string } | null>(null);
@@ -412,6 +415,7 @@ export default function TenantSettings() {
     setIdleRoles((payload.session_idle_roles ?? []).map((role) => ({ id: role.id, name: role.name, value: role.minutes ? toIdle(role.minutes) : null })));
     setHelpOn(payload.help_enabled ?? true);
     setMfaAdmin(payload.mfa_admin ?? true);
+    setLockAttempts(String(payload.lock_attempts ?? 5));
     setMfaReady(Boolean(payload.mfa_ready));
     const portalMinutes = payload.session_portal_idle_minutes ?? 0;
     setPortalIdle(portalMinutes > 0 ? { on: true, ...toIdle(portalMinutes) } : { on: false, choice: '30', custom: '' });
@@ -446,7 +450,7 @@ export default function TenantSettings() {
       case 'modulos': return { modules_off: [...modulesOff].sort() };
       case 'fases': return { appointment_statuses: statusNames };
       case 'ayuda': return { help_enabled: helpOn };
-      case 'seguridad': return { session_idle_minutes: fromIdle(idle), session_idle_roles: Object.fromEntries(idleRoles.map((role) => [role.id, role.value ? fromIdle(role.value) : null])), session_portal_idle_minutes: portalIdle.on ? fromIdle(portalIdle) : 0, ...(user?.is_tenant_admin ? { mfa_admin: mfaAdmin } : {}) };
+      case 'seguridad': return { session_idle_minutes: fromIdle(idle), session_idle_roles: Object.fromEntries(idleRoles.map((role) => [role.id, role.value ? fromIdle(role.value) : null])), session_portal_idle_minutes: portalIdle.on ? fromIdle(portalIdle) : 0, ...(user?.is_tenant_admin ? { mfa_admin: mfaAdmin, lock_attempts: Number(lockAttempts) } : {}) };
       case 'grupos': return groups ? { customer_groups: { inactive_days: Number(groups.inactive || 0), frequent_visits: Number(groups.frequent || 0), vip_spend: Number(groups.vip || 0), manager_scope: groups.scope } } : null;
       case 'salas': return equipmentDown ? { equipment_down: equipmentDown } : null;
       case 'ventas': return salesRules ? {
@@ -846,6 +850,9 @@ export default function TenantSettings() {
           onChange={(e) => { if (e.target.value) openSection(e.target.value as SectionId); }}
           options={index.flatMap((group) => group.sections.map((s) => ({ value: s.id, label: `${group.title} · ${s.label}` })))}
         />
+        <Link href="/settings/reglas" data-rules-link-mobile className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-brand-accent">
+          <ListOrdered size={15} /> Todas las reglas del negocio
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[15rem_minmax(0,1fr)] gap-6 items-start">
@@ -873,6 +880,11 @@ export default function TenantSettings() {
               })}
             </div>
           ))}
+          <div className="border-t border-slate-100 pt-3">
+            <Link href="/settings/reglas" data-rules-link className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-semibold text-brand-accent hover:bg-slate-50">
+              <ListOrdered size={15} /> Todas las reglas del negocio
+            </Link>
+          </div>
         </nav>
 
         <div className="min-w-0 space-y-6" data-settings-section={current}>
@@ -2034,7 +2046,7 @@ export default function TenantSettings() {
                     <input id="deposit-minutes" inputMode="numeric" data-rule="deposit_minutes" value={paymentRules.depositMinutes} onChange={(e) => { setMessage(null); setPaymentRules({ ...paymentRules, depositMinutes: e.target.value.replace(/\D/g, '').slice(0, 4) }); }} className={hoursInput} />
                     <span className="text-sm text-slate-600">minutos para pagar el adelanto.</span>
                     <span className="w-full text-xs text-slate-500">
-                      El horario no se aparta mientras tanto: la cita existe recién cuando paga. Si otra persona toma ese horario antes, su link se anula y no se le cobra nada.
+                      El horario queda apartado los primeros 10 minutos (en la agenda se ve como «Reserva por confirmar»). La cita existe recién cuando paga: si pasado ese tiempo otra persona toma el horario, su link se anula y no se le cobra nada.
                     </span>
                   </div>
 
@@ -2043,7 +2055,7 @@ export default function TenantSettings() {
                     <input id="refund-hours" inputMode="numeric" data-rule="deposit_refund_hours" value={paymentRules.refundHours} onChange={(e) => { setMessage(null); setPaymentRules({ ...paymentRules, refundHours: e.target.value.replace(/\D/g, '').slice(0, 3) }); }} className={hoursInput} />
                     <span className="text-sm text-slate-600">horas de anticipación.</span>
                     <span className="w-full text-xs text-slate-500">
-                      Ejemplo con 24 horas: si su cita es el sábado a las 10:00, cancela a tiempo hasta el viernes a las 10:00. Si cancela después o no asiste, el adelanto queda para la empresa. Con 0, cualquier cancelación antes de la cita es a tiempo.
+                      Ejemplo con 24 horas: si su cita es el sábado a las 10:00, cancela a tiempo hasta el viernes a las 10:00. Si cancela después, el adelanto queda para la empresa; si no asiste, depende de la regla «Quedarse con el adelanto si no asiste» en Reglas del negocio. Con 0, cualquier cancelación antes de la cita es a tiempo.
                     </span>
                   </div>
 
@@ -2271,6 +2283,25 @@ export default function TenantSettings() {
           </div>
           {!mfaReady && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">Todavía no se pide: el equipo de la plataforma aún no conecta el correo desde el que salen los códigos.</p>}
           {!user?.is_tenant_admin && <p className="text-xs text-slate-500">Solo el administrador de la empresa cambia esto.</p>}
+        </div>
+
+        <div className="pt-4 border-t border-slate-100 space-y-2" data-row="lock-attempts">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-slate-800">Bloquear la cuenta tras varios intentos fallidos</span>
+              <span className="block text-xs text-slate-500 mt-0.5">Si alguien escribe mal la contraseña esas veces seguidas, la cuenta se bloquea 15 minutos y le llega un correo. Si vuelve a pasar el mismo día, el bloqueo dura el doble cada vez, hasta 4 horas. En Usuarios se puede quitar el bloqueo antes.</span>
+            </span>
+            <div className="w-full sm:w-44">
+              <Select
+                ariaLabel="Intentos antes de bloquear la cuenta"
+                clearable={false}
+                disabled={!user?.is_tenant_admin}
+                options={[3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ value: String(n), label: `${n} intentos` }))}
+                value={lockAttempts}
+                onChange={(e) => { setMessage(null); setLockAttempts(String(e.target.value)); }}
+              />
+            </div>
+          </div>
         </div>
         {saveBar('seguridad')}
       </section>

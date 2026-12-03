@@ -12,6 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(\App\Http\Middleware\AssignRequestId::class);
         $middleware->alias([
             'staff' => \App\Http\Middleware\EnsureStaffAccount::class,
             'customer' => \App\Http\Middleware\EnsureCustomerAccount::class,
@@ -22,9 +23,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'idempotent' => \App\Http\Middleware\Idempotency::class,
         ]);
         $middleware->prependToGroup('api', \App\Http\Middleware\SetTenantContext::class);
+        $middleware->appendToGroup('api', \App\Http\Middleware\EnsureTenantRecords::class);
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->context(fn () => array_filter(['request_id' => \App\Support\ApiErrors::requestId()]));
         $exceptions->shouldRenderJsonWhen(fn ($request) => $request->is('api/*') || $request->expectsJson());
+        $exceptions->map(fn (\Illuminate\Database\QueryException $e) => \App\Support\RouteIds::notFound($e) ?? $e);
         $exceptions->render(fn (\Illuminate\Auth\AuthenticationException $e, $request) => \App\Support\Sessions::response($request));
         $exceptions->render(function (\Illuminate\Database\QueryException $e) {
             if (str_contains($e->getMessage(), 'appointments_no_overlap')) {

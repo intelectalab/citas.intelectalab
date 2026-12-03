@@ -18,6 +18,7 @@ interface OnboardingStep {
 interface SampleStatus {
   ready: boolean;
   loaded: boolean;
+  available?: boolean;
   customers: number;
   professionals: number;
   appointments: number;
@@ -56,7 +57,7 @@ export default function OnboardingCard() {
   if (!data) return null;
 
   const sample = data.sample_data;
-  const showSample = Boolean(sample?.ready && (sample.loaded || data.visible));
+  const showSample = Boolean(sample?.ready && (sample.loaded || (data.visible && sample.available !== false)));
 
   if (!data.visible && !showSample) return null;
 
@@ -69,7 +70,7 @@ export default function OnboardingCard() {
         await api.post('/tenant/onboarding/hide');
       } else if (action === 'sample') {
         const res = await api.post('/tenant/sample-data');
-        setNote(`Listo: cargamos ${res.data.customers} ${clients}, ${res.data.professionals} personas del equipo y ${res.data.appointments} citas de ejemplo para que pruebes. Puedes borrarlos cuando quieras.`);
+        setNote(`Listo: cargamos ${res.data.customers} ${clients}, ${res.data.professionals} ${res.data.professionals === 1 ? 'persona' : 'personas'} del equipo y ${res.data.appointments} ${res.data.appointments === 1 ? 'cita' : 'citas'} de ejemplo para que pruebes. Puedes borrarlos cuando quieras.`);
       } else {
         const res = await api.delete('/tenant/sample-data');
         setNote(res.data.message);
@@ -143,7 +144,7 @@ export default function OnboardingCard() {
             <Database size={18} className="text-slate-400 mt-0.5 shrink-0" />
             <p className="text-xs text-slate-600">
               {sample.loaded
-                ? `Tienes datos de ejemplo: ${sample.customers} ${clients}, ${sample.professionals} del equipo y ${sample.appointments} citas. Bórralos antes de empezar a trabajar de verdad.`
+                ? `Tienes datos de ejemplo: ${sample.customers} ${clients}, ${sample.professionals} del equipo y ${sample.appointments} ${sample.appointments === 1 ? 'cita' : 'citas'}. Bórralos antes de empezar a trabajar de verdad.`
                 : `¿Quieres ver cómo se ve todo con movimiento? Carga ${clients}, equipo y citas de ejemplo. Se borran con un clic y no tocan tus datos.`}
             </p>
           </div>

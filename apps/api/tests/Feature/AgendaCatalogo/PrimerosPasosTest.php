@@ -91,8 +91,8 @@ describe('datos de ejemplo', function () {
     });
 
     it('no toca los datos reales de la empresa', function () {
-        $real = $this->customer($this->co->tenant, 'Clienta', 'Real');
         $this->as($this->co->owner)->postJson('/api/tenant/sample-data')->assertCreated();
+        $real = $this->customer($this->co->tenant, 'Clienta', 'Real');
         $this->as($this->co->owner)->deleteJson('/api/tenant/sample-data')->assertOk();
 
         expect(DB::table('customers')->where('id', $real->id)->exists())->toBeTrue();

@@ -20,12 +20,13 @@ export interface Appointment {
   deposit_paid?: boolean;
   buffers?: { before: number; after: number };
   customer_profile?: CustomerProfileSummary | null;
-  dependent_detail?: { species: string | null; breed: string | null; sex: string | null; age: string | null; kind: string | null } | null;
+  dependent_detail?: DependentDetail | null;
   deposit?: { status: 'paid' | 'pending'; amount: number; currency: string | null } | null;
   messages?: AppointmentMessage[];
   can_waive_penalty?: boolean;
   cancel_reasons?: string[];
   late_cancel_strike?: { window_hours: number; misses: number; limit: number | null; block_days: number; would_block: boolean } | null;
+  no_show_deposit?: { amount: number; outcome: 'kept' | 'credit' | 'refund'; currency: string } | null;
   penalty_preview?: { late_cancel: number | null; late_cancel_percent: number; no_show: number | null; no_show_percent: number; window_hours: number; currency: string } | null;
   penalty?: { sale_id: string; code: string; kind: string | null; label: string; total: number; balance: number; status: string; currency: string | null } | null;
   notes: string | null;
@@ -161,6 +162,32 @@ export const formatClock = (seconds: number): string => {
     : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 };
 
+export type DependentDetail = {
+  species: string | null;
+  breed: string | null;
+  sex: string | null;
+  age: string | null;
+  weight?: string | null;
+  kind: string | null;
+  color?: string | null;
+  sterilized?: boolean | null;
+  microchip?: string | null;
+  relationship?: string | null;
+  document?: string | null;
+};
+
+export const dependentLines = (detail: DependentDetail | null | undefined, species?: string | null): { main: string; extra: string } => {
+  if (!detail) return { main: species ?? '', extra: '' };
+  const main = [detail.relationship, detail.species, detail.breed, detail.sex, detail.age, detail.weight].filter(Boolean).join(' · ');
+  const extra = [
+    detail.color ? `Color: ${detail.color}` : null,
+    detail.sterilized == null ? null : detail.sterilized ? 'Esterilizado' : 'Sin esterilizar',
+    detail.microchip ? `Microchip ${detail.microchip}` : null,
+    detail.document ? `Documento ${detail.document}` : null,
+  ].filter(Boolean).join(' · ');
+  return { main, extra };
+};
+
 export const formatMinutes = (minutes: number | null | undefined): string => {
   if (minutes === null || minutes === undefined) return '—';
   const total = Math.round(Math.abs(minutes));
@@ -196,5 +223,7 @@ export const apiError = (error: any, fallback: string): string => {
     const first = Object.values(errors)[0];
     if (Array.isArray(first) && first[0]) return String(first[0]);
   }
-  return error?.response?.data?.message || fallback;
+  if (error?.response?.data?.message) return error.response.data.message;
+  if (error?.response?.data?.code === 'OUT_OF_SCOPE') return 'Esto es de otra sede o de otra persona, y tu cuenta solo trabaja con lo suyo.';
+  return fallback;
 };

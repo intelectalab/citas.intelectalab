@@ -9,7 +9,7 @@
     <style>
         @page { margin: 28px 34px 50px; }
         body { font-family: 'DejaVu Sans', sans-serif; font-size: 10.5px; color: #1f2937; }
-        .header { background: {{ $document['color'] }}; color: #ffffff; padding: 14px 18px; }
+        .header { background: {{ $document['color'] }}; color: {{ $document['on_color'] }}; padding: 14px 18px; }
         .header .kicker { font-size: 8px; letter-spacing: 1.5px; text-transform: uppercase; opacity: .85; }
         .header h1 { font-size: 17px; margin: 3px 0 2px; }
         .header .company { font-size: 10px; opacity: .9; }
@@ -17,7 +17,7 @@
         .logo img { max-height: 38px; max-width: 120px; }
         .code { float: right; text-align: right; }
         .code .number { font-size: 14px; font-weight: bold; }
-        .code .date { font-size: 9px; color: #ffffff; opacity: .9; }
+        .code .date { font-size: 9px; color: {{ $document['on_color'] }}; opacity: .9; }
         table.meta { width: 100%; border-collapse: collapse; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
         table.meta td { width: 33%; padding: 8px 18px; vertical-align: top; }
         .label { font-size: 7.5px; font-weight: bold; text-transform: uppercase; letter-spacing: .8px; color: #94a3b8; }
@@ -120,6 +120,8 @@
     <table class="totals">
         <tr><td>Subtotal</td><td class="right">{{ $quote['subtotal'] }}</td></tr>
         @if ($quote['discount'])<tr><td>Descuento</td><td class="right">− {{ $quote['discount'] }}</td></tr>@endif
+        @if ($quote['exonerated'] ?? null)<tr><td>Op. exonerada</td><td class="right">{{ $quote['exonerated'] }}</td></tr>@endif
+        @if ($quote['unaffected'] ?? null)<tr><td>Op. inafecta</td><td class="right">{{ $quote['unaffected'] }}</td></tr>@endif
         @if ($quote['tax'])<tr><td>{{ $quote['tax_label'] }}</td><td class="right">{{ $quote['tax'] }}</td></tr>@endif
         <tr class="total"><td>Total</td><td class="right">{{ $quote['total'] }}</td></tr>
     </table>

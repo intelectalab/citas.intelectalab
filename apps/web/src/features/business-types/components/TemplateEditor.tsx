@@ -296,7 +296,7 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
             <span className="block text-xs text-slate-400">
               {value.categories.length === 0
                 ? 'Sin catálogo: la empresa empieza sin servicios.'
-                : `${value.categories.length} categorías · ${totalServices} servicios`}
+                : `${value.categories.length} categorías · ${totalServices} ${totalServices === 1 ? 'servicio' : 'servicios'}`}
             </span>
           </div>
         </div>
@@ -365,7 +365,7 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
                             <span className="flex items-center gap-2 text-[11px] text-slate-400">
                               {service.code && <span className="font-mono">{service.code}</span>}
                               <span className="flex items-center gap-0.5"><Clock size={11} /> {service.duration_minutes} min</span>
-                              {isGroup && <span className="flex items-center gap-0.5"><Users size={11} /> {service.capacity} cupos</span>}
+                              {isGroup && <span className="flex items-center gap-0.5"><Users size={11} /> {service.capacity} {service.capacity === 1 ? 'cupo' : 'cupos'}</span>}
                               {service.requires_deposit && <span title="Exige adelanto"><HandCoins size={11} /></span>}
                               {service.is_virtual && <span title="Videollamada"><Video size={11} /></span>}
                               {service.uses_record && <span title="Se atiende con ficha"><FileText size={11} /></span>}

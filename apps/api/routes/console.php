@@ -90,9 +90,7 @@ Artisan::command('messages:send', function () {
         return;
     }
 
-    foreach (\App\Models\Tenant::where('status', 'active')->with('settings')->get() as $tenant) {
-        \App\Support\Messaging::generate($tenant, true);
-    }
+    \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->with('settings')->get(), fn ($tenant) => \App\Support\Messaging::generate($tenant, true));
 
     $campaigns = \App\Support\Campaigns::dispatchDue();
     $automations = \App\Support\Automations::runDue();
@@ -117,12 +115,10 @@ Artisan::command('webhooks:send', function () {
 Schedule::command('webhooks:send')->everyMinute()->withoutOverlapping();
 
 Artisan::command('appointments:confirmations', function () {
-    $count = 0;
-    foreach (\App\Models\Tenant::where('status', 'active')->with('settings')->get() as $tenant) {
+    $count = \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->with('settings')->get(), function ($tenant) {
         \App\Support\Confirmations::process($tenant);
         \App\Support\Notifier::upcomingAbsences($tenant);
-        $count++;
-    }
+    });
 
     $this->info("Empresas revisadas: {$count}.");
 })->purpose('Revisa las citas sin confirmar (avisa o libera según la regla) y las ausencias próximas');
@@ -137,9 +133,9 @@ Artisan::command('customers:stages', function () {
     }
 
     $moved = 0;
-    foreach (\App\Models\Tenant::where('status', 'active')->with('settings')->get() as $tenant) {
+    \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->with('settings')->get(), function ($tenant) use (&$moved) {
         $moved += \App\Support\CustomerStages::refresh($tenant);
-    }
+    });
 
     $this->info("Clientes que cambiaron de columna: {$moved}.");
 })->purpose('Ubica a cada cliente en la columna del tablero que corresponde a su historia');
@@ -147,11 +143,7 @@ Artisan::command('customers:stages', function () {
 Schedule::command('customers:stages')->dailyAt('03:10')->withoutOverlapping();
 
 Artisan::command('notifications:due', function () {
-    $count = 0;
-    foreach (\App\Models\Tenant::where('status', 'active')->with(['settings', 'activeSubscription.plan'])->get() as $tenant) {
-        \App\Support\DueNotices::run($tenant, true);
-        $count++;
-    }
+    $count = \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->with(['settings', 'activeSubscription.plan'])->get(), fn ($tenant) => \App\Support\DueNotices::run($tenant, true));
 
     $this->info("Empresas revisadas: {$count}.");
 })->purpose('Avisa controles por vencer, fichas en borrador, tope del plan y suscripción por vencer');
@@ -231,8 +223,9 @@ Artisan::command('integrations:watch', function () {
         $avisos++;
     }
 
+    $confirmados = \App\Support\PaymentLinks::checkConfirming();
     $pasadas = \App\Support\Assistant::sweep();
-    $this->info("Avisos de pasarelas reintentados: {$avisos}. Conversaciones de WhatsApp pasadas a una persona por tiempo: {$pasadas}.");
+    $this->info("Avisos de pasarelas reintentados: {$avisos}. Pagos por confirmar revisados: {$confirmados}. Conversaciones de WhatsApp pasadas a una persona por tiempo: {$pasadas}.");
 })->purpose('Reintenta los avisos de Culqi, Mercado Pago e Izipay que fallaron y pasa a una persona las conversaciones que nadie respondió a tiempo');
 
 Schedule::command('integrations:watch')->everyMinute()->withoutOverlapping();

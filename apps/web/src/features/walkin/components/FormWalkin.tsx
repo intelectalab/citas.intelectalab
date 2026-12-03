@@ -189,7 +189,7 @@ export default function FormWalkin({ isOpen, onClose, initialData, context, onSa
             <p className="text-xs text-slate-500 mt-1.5" data-choices-hint>
               {serviceId && choices && choices.professionals.length === 0
                 ? `Hoy no trabaja en esta sede nadie que haga este servicio.`
-                : `Solo aparecen quienes trabajan hoy en esta sede y hacen este servicio. La espera ya cuenta sus citas, sus pausas y a ${choices?.waiting ? `las ${choices.waiting} personas` : 'quienes están'} antes en la cola.`}
+                : `Solo aparecen quienes trabajan hoy en esta sede y hacen este servicio. La espera ya cuenta sus citas, sus pausas y a ${choices?.waiting ? `las ${choices.waiting} ${choices.waiting === 1 ? 'persona' : 'personas'}` : 'quienes están'} antes en la cola.`}
             </p>
             {serviceId && choices && full && (
               <p className="text-xs font-semibold text-amber-700 mt-1" data-choices-full>

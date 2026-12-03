@@ -3,7 +3,9 @@
 import Badge from '@/app/components/common/Badge';
 import { CalendarClock, Check, Clock, MapPin, PawPrint, UserRound, Video, Wallet, X } from 'lucide-react';
 import { dateOf, formatDate, statusStyle, timeOf } from '@/features/appointments/appointments';
-import type { PortalAppointment } from '../portal';
+import type { PortalAppointment, PortalPolicies } from '../portal';
+import { cancelTimeline, deadlineText } from '../cancelTimeline';
+import CancelTimelineBox from './CancelTimelineBox';
 import { money } from '@/features/sales/sales';
 
 interface PortalAppointmentCardProps {
@@ -17,13 +19,27 @@ interface PortalAppointmentCardProps {
   arriveMinutes?: number;
   windowHours?: number;
   contactPhone?: string | null;
+  policies?: PortalPolicies;
 }
 
-export default function PortalAppointmentCard({ appointment, featured = false, busy = false, onConfirm, onReschedule, onCancel, onMiss = 'notify', arriveMinutes = 0, windowHours, contactPhone }: PortalAppointmentCardProps) {
+export default function PortalAppointmentCard({ appointment, featured = false, busy = false, onConfirm, onReschedule, onCancel, onMiss = 'notify', arriveMinutes = 0, windowHours, contactPhone, policies }: PortalAppointmentCardProps) {
   const date = dateOf(appointment.starts_at);
   const hasActions = appointment.can_confirm || appointment.can_reschedule || appointment.can_cancel;
   const hoursLeft = (new Date(appointment.starts_at).getTime() - Date.now()) / 3600000;
-  const insideWindow = windowHours !== undefined && appointment.is_upcoming && hoursLeft > 0 && hoursLeft < windowHours && !appointment.can_cancel && !appointment.can_reschedule;
+  const timeline = policies && appointment.is_upcoming && ['pending', 'confirmed'].includes(appointment.status) && !appointment.deposit?.outcome
+    ? cancelTimeline({
+        policies,
+        startsAt: appointment.starts_at,
+        price: Number(appointment.price ?? 0),
+        currency: appointment.deposit?.currency,
+        deposit: appointment.deposit ? { amount: appointment.deposit.amount, on_cancel: appointment.deposit.on_cancel, refund_hours: appointment.deposit.refund_hours } : null,
+        losesPackageSession: appointment.package?.late_policy === 'lose',
+        online: appointment.source === 'online',
+        contactPhone,
+      })
+    : null;
+  const currentStep = timeline?.steps.find((step) => step.key === timeline.current);
+  const insideWindow = !timeline && windowHours !== undefined && appointment.is_upcoming && hoursLeft > 0 && hoursLeft < windowHours && !appointment.can_cancel && !appointment.can_reschedule;
 
   return (
     <article
@@ -72,7 +88,7 @@ export default function PortalAppointmentCard({ appointment, featured = false, b
               {appointment.is_virtual
                 ? 'Esta atención es por videollamada y se paga antes de empezar: comunícate con la sede para coordinar el pago.'
                 : arriveMinutes > 0
-                  ? `Llega ${arriveMinutes} minutos antes de tu hora para pagar en recepción: la atención empieza con la cita pagada.`
+                  ? `Llega ${arriveMinutes} ${arriveMinutes === 1 ? 'minuto' : 'minutos'} antes de tu hora para pagar en recepción: la atención empieza con la cita pagada.`
                   : 'Esta cita se paga en recepción antes de la atención.'}
             </p>
           )}
@@ -97,15 +113,31 @@ export default function PortalAppointmentCard({ appointment, featured = false, b
                     ? `Cancelaste a tiempo: el adelanto de ${money(appointment.deposit.amount, appointment.deposit.currency)} quedó como saldo a favor para tu próxima compra o cita.`
                   : appointment.deposit.outcome === 'retained'
                     ? `El adelanto de ${money(appointment.deposit.amount, appointment.deposit.currency)} quedó para la sede porque la cita se canceló tarde o no asististe.`
-                    : `Pagaste ${money(appointment.deposit.amount, appointment.deposit.currency)} de adelanto. ${appointment.deposit.balance > 0 ? `Falta ${money(appointment.deposit.balance, appointment.deposit.currency)}, que pagas en la sede.` : ''} Si cancelas con al menos ${appointment.deposit.refund_hours} horas de anticipación, ${appointment.deposit.on_cancel === 'refund' ? 'se te devuelve' : 'queda como saldo a favor para tu próxima compra o cita'}.`}
+                    : `Pagaste ${money(appointment.deposit.amount, appointment.deposit.currency)} de adelanto. ${appointment.deposit.balance > 0 ? `Falta ${money(appointment.deposit.balance, appointment.deposit.currency)}, que pagas en la sede.` : ''}`}
             </p>
           )}
 
           {insideWindow && (
             <p data-inside-window className="text-xs font-medium text-amber-700">
-              Faltan menos de {windowHours} horas para tu cita: ya no se puede cambiar ni cancelar en línea.{' '}
+              Faltan menos de {windowHours} {windowHours === 1 ? 'hora' : 'horas'} para tu cita: ya no se puede cambiar ni cancelar en línea.{' '}
               {contactPhone ? <>Si necesitas hacerlo, llama a la sede al <a href={`tel:${contactPhone.replace(/[^\d+]/g, '')}`} className="font-bold underline">{contactPhone}</a>.</> : 'Si necesitas hacerlo, comunícate con la sede.'}
             </p>
+          )}
+
+          {timeline && (
+            <div data-cancel-now className="space-y-1.5">
+              <p className={`text-xs font-medium ${timeline.current === 'after' || timeline.current === 'late' ? 'text-amber-700' : 'text-slate-600'}`}>
+                {currentStep?.key === 'late'
+                  ? `Si cancelas ahora, el adelanto ya no se devuelve. Puedes cancelar desde aquí hasta el ${deadlineText(currentStep.until).replace(/^./, (c) => c.toLowerCase())}.`
+                  : currentStep
+                    ? `${currentStep.key === 'free' ? 'Puedes cambiar o cancelar sin costo' : 'Puedes cancelar'} hasta el ${deadlineText(currentStep.until).replace(/^./, (c) => c.toLowerCase())}${currentStep.key === 'refund' ? ' y se te devuelve el adelanto' : currentStep.key === 'credit' ? ' y tu adelanto queda como saldo a favor' : ''}.`
+                    : timeline.after}
+              </p>
+              <details className="group">
+                <summary className="text-xs font-bold text-brand-accent cursor-pointer select-none">Qué pasa si cancelo o no voy</summary>
+                <div className="pt-2"><CancelTimelineBox timeline={timeline} highlight /></div>
+              </details>
+            </div>
           )}
 
           {appointment.status === 'cancelled' && appointment.cancel_reason && (

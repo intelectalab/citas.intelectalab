@@ -57,6 +57,16 @@ export default function PlatformAuditTable() {
 
   useEffect(() => { if (paramsRead) load(); }, [load, paramsRead]);
 
+  useEffect(() => {
+    const reselect = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== '/admin/audit') return;
+      setFilters((values) => (values.tenant_id ? { ...values, tenant_id: '' } : values));
+      load();
+    };
+    window.addEventListener('menu:select', reselect);
+    return () => window.removeEventListener('menu:select', reselect);
+  }, [load]);
+
   const all = rows ?? [];
   const term = normalize(searchTerm.trim());
   const today = toISO(new Date());
@@ -135,7 +145,7 @@ export default function PlatformAuditTable() {
       header: 'Empresa',
       cell: (row) => (row.tenant
         ? <Link key={`tenant-${row.id}`} href={tenantHref(row.tenant.id)} className="text-sm font-semibold text-slate-700 hover:text-brand-accent">{row.tenant.name}</Link>
-        : <span key={`tenant-${row.id}`} className="text-sm text-slate-400">{row.entity_label ?? 'Plataforma'}</span>),
+        : <span key={`tenant-${row.id}`} className="text-sm text-slate-400">Plataforma</span>),
     },
     {
       header: 'Acciones',

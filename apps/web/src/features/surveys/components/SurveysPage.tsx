@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MessageSquareHeart, Settings2, Star } from 'lucide-react';
 import { api } from '@/lib/axios';
-import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import Badge from '@/app/components/common/Badge';
 import Button from '@/app/components/common/Button';
@@ -15,6 +14,7 @@ import { DataTable, type Column } from '@/app/components/ui/table/DataTable';
 import { apiError } from '@/features/appointments/appointments';
 import SurveySettingsDrawer from './SurveySettingsDrawer';
 import { FOLLOW_TONE, npsText, scoreTone, shortDate, type Breakdown, type Survey, type SurveyConfig, type SurveySummary } from '../surveys';
+import Can from '@/app/components/common/Can';
 
 interface Payload {
   config: SurveyConfig;
@@ -72,7 +72,6 @@ function BreakdownCard({ title, rows }: { title: string; rows: Breakdown[] }) {
 }
 
 export default function SurveysPage() {
-  const { can } = useAuth();
   const vocab = useVocabulary();
   const [data, setData] = useState<Payload | null>(null);
   const [period, setPeriod] = useState('90');
@@ -123,9 +122,9 @@ export default function SurveysPage() {
         </div>
         <div className="flex flex-wrap gap-2 items-center">
           <div className="w-48"><Select ariaLabel="Periodo" value={period} clearable={false} options={data.periods.filter((p) => p.value !== 'custom')} onChange={(e) => setPeriod(String(e.target.value))} /></div>
-          {can('surveys.edit') && (
+          <Can permission="surveys.edit" what="cambiar las encuestas">
             <Button variant="secondary" type="button" onClick={() => setSettingsOpen(true)} data-action="survey-settings" className="inline-flex items-center gap-1.5"><Settings2 size={15} /> Cómo se envían</Button>
-          )}
+          </Can>
         </div>
       </div>
 

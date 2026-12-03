@@ -15,12 +15,12 @@ export interface AssistantAi {
   own: { provider: string; label: string; model: string | null; key_saved: string | null; saved_at: string | null } | null;
   platform: { label: string } | null;
   providers: { key: string; label: string; default_model: string }[];
-  quota: { limit: number | null; used: number; reached: boolean };
+  quota: { limit: number | null; used: number; reached: boolean; unit?: 'replies' | 'conversations'; source?: 'plan' | 'addon' };
   log: IntegrationLogEntry[];
 }
 
 export default function AssistantAiSettings({ ai, canSave, onChange }: { ai: AssistantAi; canSave: boolean; onChange: (ai: AssistantAi) => void }) {
-  const [provider, setProvider] = useState(ai.own?.provider ?? ai.providers[0]?.key ?? 'anthropic');
+  const [provider, setProvider] = useState(ai.own?.provider ?? ai.providers[0]?.key ?? 'openai');
   const [apiKey, setApiKey] = useState('');
   const [model, setModel] = useState(ai.own?.model ?? '');
   const [busy, setBusy] = useState(false);
@@ -65,7 +65,7 @@ export default function AssistantAiSettings({ ai, canSave, onChange }: { ai: Ass
           <OptionCard key={p.key} type="button" role="radio" aria-checked={provider === p.key} data-ai-provider={p.key} disabled={!canSave || !ai.ready} selected={provider === p.key}
             onClick={() => { setProvider(p.key); setNotice(''); setError(''); }} className="text-left rounded-xl border px-3.5 py-3 transition-colors">
             <span className="block text-sm font-bold text-brand-ink">{p.label}</span>
-            <span className="block text-xs text-slate-500 mt-0.5">{p.key === 'anthropic' ? 'Recomendado.' : 'Alternativa.'} Modelo por defecto: {p.default_model}</span>
+            <span className="block text-xs text-slate-500 mt-0.5">{p.key === 'openai' ? 'Recomendado.' : 'Alternativa.'} Modelo por defecto: {p.default_model}</span>
           </OptionCard>
         ))}
       </div>
@@ -84,7 +84,11 @@ export default function AssistantAiSettings({ ai, canSave, onChange }: { ai: Ass
       {ai.own?.saved_at && <p className="text-xs text-slate-500">Guardada el {momentOf(ai.own.saved_at)}. Deja la clave vacía para no cambiarla.</p>}
 
       <p className="text-xs text-slate-600" data-ai-quota>
-        Respuestas del asistente este mes: <span className="font-semibold tabular-nums">{ai.quota.used}</span>{ai.quota.limit !== null ? ` de ${ai.quota.limit} que incluye tu plan` : ' (tu plan no tiene tope)'}.
+        {ai.quota.source === 'addon' ? (
+          <>Conversaciones que atendió el asistente este mes: <span className="font-semibold tabular-nums">{ai.quota.used}</span> de {ai.quota.limit} que incluye el complemento. Las conversaciones que ya empezó las sigue atendiendo.</>
+        ) : (
+          <>Respuestas del asistente este mes: <span className="font-semibold tabular-nums">{ai.quota.used}</span>{ai.quota.limit !== null ? ` de ${ai.quota.limit} que incluye tu plan` : ' (tu plan no tiene tope)'}.</>
+        )}
         {ai.quota.reached && ' Llegaste al tope: los mensajes nuevos pasan a una persona.'}
       </p>
 

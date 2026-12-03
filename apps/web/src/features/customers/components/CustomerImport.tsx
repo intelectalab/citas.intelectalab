@@ -172,7 +172,7 @@ export default function CustomerImport({ isOpen, onClose, onImported, clientsWor
                     onClick={() => setFilter((current) => (current === action ? '' : action))}
                     className={`px-3 py-2 rounded-xl border text-left transition-colors ${filter === action ? 'border-brand-accent ring-2 ring-brand-accent/20' : 'border-slate-200 hover:border-slate-300'}`}
                   >
-                    <span className="block text-[10px] font-semibold tracking-wider text-slate-400 uppercase">{ACTIONS[action].label}</span>
+                    <span className="block text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{ACTIONS[action].label}</span>
                     <span className="block text-xl font-extrabold text-slate-900">{preview.counts[action]}</span>
                   </button>
                 ))}

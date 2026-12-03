@@ -48,6 +48,7 @@ export default function QuickCreate() {
       <button
         type="button"
         data-quick-create
+        aria-label="Crear"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}

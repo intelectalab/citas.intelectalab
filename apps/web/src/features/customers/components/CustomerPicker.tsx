@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useVocabulary } from '@/hooks/useVocabulary';
-import { useAuth } from '@/hooks/useAuth';
 import FormCustomer from './FormCustomer';
+import Can from '@/app/components/common/Can';
 
 export interface PickedCustomer {
   id: string;
@@ -30,7 +30,6 @@ interface CustomerPickerProps {
 
 export default function CustomerPicker({ value, onChange, active = true, required = true, locked = false, lockedHint }: CustomerPickerProps) {
   const vocab = useVocabulary();
-  const { can } = useAuth();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PickedCustomer[]>([]);
   const [searching, setSearching] = useState(false);
@@ -93,7 +92,7 @@ export default function CustomerPicker({ value, onChange, active = true, require
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
-            {can('customers.create') && <button
+            <Can permission="customers.create" what={`registrar ${vocab.client.toLowerCase()}s`}><button
               type="button"
               data-new-customer
               title={`${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client.toLowerCase()}`}
@@ -102,7 +101,7 @@ export default function CustomerPicker({ value, onChange, active = true, require
               className="shrink-0 p-2.5 bg-brand text-white rounded-lg hover:bg-brand-hover shadow-sm transition-colors"
             >
               <Plus size={18} className="stroke-[2.5]" />
-            </button>}
+            </button></Can>
           </div>
           {query.trim().length >= 2 && (
             <div className="mt-1.5 border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-56 overflow-y-auto bg-white">

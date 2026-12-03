@@ -34,10 +34,10 @@ class PlatformLook
             'made_by_url' => null,
         ],
         'landing' => [
-            'tag'              => 'Plataforma Empresarial SaaS',
-            'title'            => 'Gestiona tu empresa desde una sola plataforma.',
+            'tag'              => 'Citas, clientes y cobros para negocios con cita',
+            'title'            => 'Tu agenda, tus clientes y tu caja en un solo lugar.',
             'highlight'        => null,
-            'description'      => 'Selecciona el plan que necesitas, registra tu empresa y accede de forma inmediata a los módulos habilitados para tu suscripción.',
+            'description'      => 'Para consultorios, clínicas, salones, barberías, spas y todo negocio que trabaja con cita. Elige tu plan, registra tu negocio y empieza a agendar hoy mismo.',
             'primary_button'   => 'Ver planes',
             'secondary_button' => 'Ya tengo una cuenta',
             'plans_title'      => 'Elige el plan para tu empresa',
@@ -45,10 +45,10 @@ class PlatformLook
             'cards'            => [],
         ],
         'login' => [
-            'tag'         => 'ERP Multi-Tenant',
-            'title'       => 'Gestiona tus operaciones en un solo lugar.',
+            'tag'         => 'Para negocios con cita',
+            'title'       => 'Tu negocio con cita, en orden.',
             'highlight'   => null,
-            'description' => 'Acceso centralizado para finanzas, inventario, clientes y servicios especializados.',
+            'description' => 'Entra para ver tu agenda del día, atender a tus clientes y cobrar sin papeles.',
             'cards'       => [
                 ['icon' => 'shield', 'title' => 'Todo tu negocio conectado', 'text' => 'Mantén el control de tus ventas, sucursales y citas en una sola plataforma.'],
             ],
@@ -86,7 +86,7 @@ class PlatformLook
     {
         $path = self::filePath($name);
 
-        return $path ? rtrim((string) config('app.url'), '/') . "/api/platform/files/{$name}?v=" . Storage::disk('local')->lastModified($path) : null;
+        return $path ? rtrim((string) config('app.url'), '/') . "/api/platform/files/{$name}?v=" . \App\Support\Files::disk()->lastModified($path) : null;
     }
 
     public static function filePath(string $name): ?string
@@ -95,7 +95,7 @@ class PlatformLook
             return null;
         }
 
-        foreach (Storage::disk('local')->files('platform') as $file) {
+        foreach (\App\Support\Files::disk()->files('platform') as $file) {
             if (pathinfo($file, PATHINFO_FILENAME) === $name) {
                 return $file;
             }
@@ -257,7 +257,7 @@ class PlatformLook
     {
         self::removeFile($name);
         $extension = strtolower($file->extension() ?: 'png');
-        Storage::disk('local')->putFileAs('platform', $file, "{$name}.{$extension}");
+        \App\Support\Files::disk()->putFileAs('platform', $file, "{$name}.{$extension}");
         self::forget();
         AuditEvent::record($request, 'platform.look_file_changed', null, null, ['archivo' => $name]);
     }
@@ -272,7 +272,7 @@ class PlatformLook
     private static function removeFile(string $name): void
     {
         while ($path = self::filePath($name)) {
-            Storage::disk('local')->delete($path);
+            \App\Support\Files::disk()->delete($path);
         }
     }
 }

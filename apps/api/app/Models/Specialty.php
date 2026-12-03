@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Specialty extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasFactory;
 
     protected $table = 'specialties';

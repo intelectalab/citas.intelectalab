@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Support\AccountSecurity;
 use App\Support\Audit;
+use App\Support\PasswordRule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -17,14 +18,10 @@ class AccountPasswordController extends Controller
 
         $validated = $request->validate([
             'current_password' => 'required|string',
-            'password'         => ['required', 'string', 'min:8', 'max:100', 'confirmed', 'regex:/[a-z]/', 'regex:/[A-Z]/', 'regex:/[0-9]/'],
+            'password'         => PasswordRule::rules(100, true),
         ], [
             'current_password.required' => 'Escribe la contraseña con la que entraste.',
-            'password.required'         => 'Escribe tu contraseña nueva.',
-            'password.min'              => 'La contraseña debe tener al menos 8 caracteres.',
-            'password.confirmed'        => 'Las dos contraseñas no coinciden.',
-            'password.regex'            => 'La contraseña debe tener al menos una mayúscula, una minúscula y un número.',
-        ]);
+        ] + PasswordRule::messages());
 
         if (!Hash::check($validated['current_password'], $user->getAuthPassword())) {
             throw ValidationException::withMessages(['current_password' => 'La contraseña con la que entraste no es correcta.']);

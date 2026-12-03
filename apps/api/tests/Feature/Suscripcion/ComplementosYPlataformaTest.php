@@ -56,7 +56,7 @@ function comFresh(string $tenantId): \App\Models\Tenant
 describe('complementos del plan', function () {
     it('vienen apagados y el Administrador SaaS los enciende, cambia y no puede borrar uno ya contratado', function () {
         expect(DB::table('saas_addons')->where('status', 'active')->count())->toBe(0)
-            ->and(DB::table('saas_addons')->pluck('code')->sort()->values()->all())->toBe(['profesional-adicional', 'sede-adicional', 'usuario-adicional', 'whatsapp-500']);
+            ->and(DB::table('saas_addons')->pluck('code')->sort()->values()->all())->toBe(['encuestas', 'profesional-adicional', 'recepcionista-ia', 'sede-adicional', 'usuario-adicional', 'whatsapp-500']);
 
         $admin = comPlatform();
         $list = $this->as($admin)->getJson('/api/admin/addons')->assertOk()->json('addons');

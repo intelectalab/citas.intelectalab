@@ -6,6 +6,7 @@ export interface QuoteRules {
   plan_validity_days: number;
   cancel_policy: 'unused_quote' | 'unused_normal' | 'none';
   cancel_policy_label: string;
+  dental_chart?: boolean;
 }
 
 export interface QuotePlan {
@@ -48,6 +49,7 @@ export interface QuoteItemRow {
   sessions_total: number;
   sessions_used: number;
   zone: string | null;
+  teeth?: string[];
   phase: string | null;
   notes: string | null;
 }
@@ -124,8 +126,7 @@ export interface QuotesBoardData {
   can: { create: boolean; edit: boolean; delete: boolean; charge: boolean };
   discount_limit?: { max_percent: number; can_exceed: boolean };
   branches: { id: string; name: string }[];
-  customers: { id: string; name: string; document_number: string | null; phone: string | null; email: string | null }[];
-  professionals: { id: string; display_name: string }[];
+  professionals: { id: string; display_name: string; branch_ids?: string[] }[];
   services: { id: string; name: string; price: number; duration_minutes: number; branch_prices?: Record<string, number> }[];
   products: { id: string; name: string; sku: string | null; price: number }[];
   packages: { id: string; name: string; price: number; sessions_total: number }[];

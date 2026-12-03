@@ -10,7 +10,7 @@ beforeEach(function () {
         $venta = $this->sell($this->co, [['type' => 'service', 'id' => $this->servicio->id]], ['customer_id' => $this->clienta->id]);
         $link = $this->as($this->co->owner)->postJson("/api/sales/{$venta['id']}/links")->assertCreated()->json();
         $token = DB::table('payment_links')->where('id', $link['id'])->value('token');
-        $this->postJson("/api/pay/{$token}/simulate", ['result' => 'approved'])->assertOk()->assertJsonPath('result.status', 'paid');
+        $this->postJson("/api/pay/{$token}/simulate", ['result' => 'approved'])->assertOk()->assertJsonPath('result.status', 'confirming');
 
         return $venta;
     };

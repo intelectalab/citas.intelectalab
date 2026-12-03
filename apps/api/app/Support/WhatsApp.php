@@ -653,7 +653,7 @@ class WhatsApp
             default                             => 'bin',
         };
         $path = "whatsapp/{$tenant->id}/{$row->id}.{$extension}";
-        \Illuminate\Support\Facades\Storage::disk('local')->put($path, $file['body']);
+        \App\Support\Files::disk()->put($path, $file['body']);
 
         DB::table('whatsapp_messages')->where('id', $row->id)->update([
             'media_path' => $path,
@@ -690,7 +690,7 @@ class WhatsApp
         $id = null;
 
         try {
-            $result = $provider->sendMedia($config, $conversation->phone, $type, \Illuminate\Support\Facades\Storage::disk('local')->path($path), $mime, $caption, $name);
+            $result = $provider->sendMedia($config, $conversation->phone, $type, \App\Support\Files::localPath($path), $mime, $caption, $name);
             $id = $result['id'];
             $status = !empty($result['simulated']) ? 'simulated' : 'sent';
         } catch (\Throwable $e) {

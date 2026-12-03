@@ -13,6 +13,9 @@ import Switch from '@/app/components/common/Switch';
 import { apiError } from '@/features/appointments/appointments';
 import { cleanAmount, money } from '@/features/sales/sales';
 import { currencySymbol } from '@/lib/currency';
+import { useAuth } from '@/hooks/useAuth';
+import TaxModeField from '@/features/services/components/TaxModeField';
+import { companyTaxRate, taxChoiceOf, taxPayload, type TaxChoice } from '@/features/services/services';
 import type { DiscountScope, MembershipPeriod, MembershipPlan, MembershipsBoardData } from '../memberships';
 
 interface Props {
@@ -50,6 +53,8 @@ export default function FormMembershipPlan({ isOpen, onClose, initialData, optio
   const [rows, setRows] = useState<Row[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const { user } = useAuth();
+  const [tax, setTax] = useState<TaxChoice>(() => taxChoiceOf(initialData));
 
   useEffect(() => {
     if (!isOpen) return;
@@ -61,6 +66,7 @@ export default function FormMembershipPlan({ isOpen, onClose, initialData, optio
     setScope(initialData?.discount_scope ?? 'services');
     setActive(initialData ? initialData.status === 'active' : true);
     setRows((initialData?.items ?? []).map((i) => newRow(i.service_id, String(i.sessions))));
+    setTax(taxChoiceOf(initialData));
     setError('');
   }, [isOpen, initialData]);
 
@@ -79,6 +85,7 @@ export default function FormMembershipPlan({ isOpen, onClose, initialData, optio
       discount_percent: Number(discount || 0),
       discount_scope: scope,
       status: active ? 'active' : 'inactive',
+      ...taxPayload(tax),
       items: rows.filter((r) => r.serviceId).map((r) => ({ service_id: r.serviceId, sessions: Number(r.sessions || 0) })),
     };
 
@@ -136,6 +143,7 @@ export default function FormMembershipPlan({ isOpen, onClose, initialData, optio
                 <span className="shrink-0 text-sm text-slate-500">{perLabel}</span>
               </div>
             </div>
+            <TaxModeField value={tax} onChange={setTax} companyRate={companyTaxRate(user?.tenant?.rules)} what="este plan" />
           </section>
 
           <section className={sectionClass}>

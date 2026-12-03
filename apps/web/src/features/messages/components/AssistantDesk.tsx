@@ -15,6 +15,7 @@ import { Bot, CalendarCheck, CalendarClock, CheckCircle2, Eye, Hand, HelpCircle,
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 type Outcome = 'booked' | 'confirmed' | 'rescheduled' | 'cancelled' | 'faq' | 'handoff' | 'open';
 
@@ -36,11 +37,12 @@ interface Board {
   enabled: boolean;
   connected: boolean;
   handoff_minutes: number;
-  quota: { limit: number | null; used: number; reached: boolean };
+  quota: { limit: number | null; used: number; reached: boolean; unit?: 'replies' | 'conversations'; source?: 'plan' | 'addon' };
   kpis: { key: string; label: string; value: number; hint: string | null }[];
   conversations: BoardRow[];
   errors: number;
   can: { simulate: boolean; settings: boolean; reply: boolean };
+  example_service?: string | null;
 }
 
 interface SimTurn { from: 'customer' | 'assistant'; text: string; note?: string }
@@ -69,6 +71,7 @@ const KPI_FILTER: Record<string, Outcome | null> = { conversations: null, booked
 const SUGGESTIONS = ['Hola', '¿Tienen hora para mañana en la tarde?', 'La segunda', 'Confirmo mi cita', 'Quiero reprogramar mi cita', '¿Aceptan Yape?', 'Quiero hablar con una persona'];
 
 export default function AssistantDesk() {
+  const vocab = useVocabulary();
   const [board, setBoard] = useState<Board | null>(null);
   const [days, setDays] = useState(30);
   const [filter, setFilter] = useState<Outcome | null>(null);
@@ -128,7 +131,7 @@ export default function AssistantDesk() {
 
   const columns: Column<BoardRow>[] = [
     {
-      header: 'Cliente',
+      header: vocab.client,
       cell: (r) => (
         <div key={`who-${r.id}`} className="text-sm">
           <span className="block font-semibold text-slate-700">{r.customer_id ? <CustomerLink id={r.customer_id}>{r.name}</CustomerLink> : <Link href={`/messages/whatsapp/${r.id}`} className={styles.customerName}>{r.name}</Link>}</span>
@@ -172,8 +175,8 @@ export default function AssistantDesk() {
         <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${board.enabled && board.connected ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`} data-assistant-state={board.enabled && board.connected ? 'on' : 'off'}>
           <span className="flex items-center gap-2 text-sm font-semibold">
             <Bot size={16} />
-            {!board.connected ? 'Falta la clave de inteligencia artificial: la recepcionista no responde.' : board.enabled ? `Encendida: responde el WhatsApp y pasa a una persona si no resuelve en ${board.handoff_minutes} minutos.` : 'Apagada: no responde los mensajes de WhatsApp. Puedes probarla igual en el simulador.'}
-            {board.quota.limit !== null && <span className="font-normal"> · {board.quota.used} de {board.quota.limit} respuestas este mes</span>}
+            {!board.connected ? 'Falta la clave de inteligencia artificial: la recepcionista no responde.' : board.enabled ? `Encendida: responde el WhatsApp y pasa a una persona si no resuelve en ${board.handoff_minutes} ${board.handoff_minutes === 1 ? 'minuto' : 'minutos'}.` : 'Apagada: no responde los mensajes de WhatsApp. Puedes probarla igual en el simulador.'}
+            {board.quota.limit !== null && <span className="font-normal"> · {board.quota.used} de {board.quota.limit} {board.quota.unit === 'conversations' ? 'conversaciones' : 'respuestas'} este mes</span>}
           </span>
           <span className="flex items-center gap-3">
             <span className="w-36"><Select ariaLabel="Periodo del tablero" value={String(days)} options={[{ value: '7', label: 'Últimos 7 días' }, { value: '30', label: 'Últimos 30 días' }, { value: '90', label: 'Últimos 90 días' }]} onChange={(e) => setDays(Number(e.target.value))} /></span>
@@ -212,7 +215,7 @@ export default function AssistantDesk() {
             {busy && <p className="text-xs text-slate-400" data-sim-typing>Escribiendo…</p>}
           </div>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-            <input aria-label="Mensaje de prueba" maxLength={1000} className={`${inputClass} flex-1 min-w-0`} placeholder="Ej.: ¿tienen hora para manicure mañana a las 4?" value={text} onChange={(e) => setText(e.target.value)} />
+            <input aria-label="Mensaje de prueba" maxLength={1000} className={`${inputClass} flex-1 min-w-0`} placeholder={`Ej.: ¿tienen hora para ${board?.example_service ? board.example_service.toLowerCase() : 'una cita'} mañana a las 4?`} value={text} onChange={(e) => setText(e.target.value)} />
             <button type="submit" data-sim-send disabled={busy || !text.trim()} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm disabled:opacity-50">
               <Send size={14} /> <span className="hidden sm:inline">Enviar</span>
             </button>
@@ -232,7 +235,7 @@ export default function AssistantDesk() {
         onSearchChange={setSearchTerm}
         sortOptions={[
           { id: 'at', label: 'Más recientes', type: 'date', value: (r) => r.at },
-          { id: 'name', label: 'Cliente', value: (r) => r.name },
+          { id: 'name', label: vocab.client, value: (r) => r.name },
         ]}
         columns={columns}
         data={data}

@@ -180,7 +180,7 @@ class DataRetention
 
             if (DataExports::ready()) {
                 foreach (DB::table('data_exports')->where('tenant_id', $tenant->id)->whereNotNull('file_path')->get(['id', 'file_path']) as $row) {
-                    Storage::disk('local')->delete($row->file_path);
+                    \App\Support\Files::disk()->delete($row->file_path);
                     DB::table('data_exports')->where('id', $row->id)->update(['file_path' => null, 'updated_at' => now()]);
                     $files++;
                 }

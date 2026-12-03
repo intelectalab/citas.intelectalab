@@ -7,6 +7,7 @@ import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { usePlatform } from '@/hooks/usePlatform';
 import { useAuth } from '@/hooks/useAuth';
+import PasswordRules, { PASSWORD_HINT, PASSWORD_WEAK, strongPassword } from '@/features/auth/components/PasswordRules';
 
 const inputClass = 'w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 font-medium placeholder-slate-400 focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all';
 const buttonClass = 'w-full bg-brand hover:bg-brand-hover text-white font-bold py-3 px-6 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm flex items-center justify-center gap-2 text-sm shadow-md transition-all disabled:opacity-70 cursor-pointer';
@@ -104,6 +105,10 @@ export function ResetPasswordPage() {
       setError('Las dos contraseñas no coinciden.');
       return;
     }
+    if (!strongPassword(password)) {
+      setError(PASSWORD_WEAK);
+      return;
+    }
     try {
       setBusy(true);
       setError('');
@@ -136,7 +141,7 @@ export function ResetPasswordPage() {
   return (
     <Shell
       title={info?.invite ? `Te damos la bienvenida${info.name ? `, ${info.name}` : ''}` : 'Crea tu contraseña nueva'}
-      text={info ? (info.invite ? `Crea la contraseña con la que entrarás a ${info.where} (${info.email}). Usa al menos 8 caracteres.` : `Para ${info.email} en ${info.where}. Usa al menos 8 caracteres.`) : 'Revisando el enlace...'}
+      text={info ? (info.invite ? `Crea la contraseña con la que entrarás a ${info.where} (${info.email}). ${PASSWORD_HINT}` : `Para ${info.email} en ${info.where}. ${PASSWORD_HINT}`) : 'Revisando el enlace...'}
     >
       {invalid ? (
         <div className="space-y-3">
@@ -163,6 +168,7 @@ export function ResetPasswordPage() {
               </div>
             </div>
           ))}
+          <PasswordRules value={password} />
           <button type="submit" disabled={busy} className={buttonClass}>
             {busy ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : info.invite ? 'Guardar y entrar' : 'Guardar mi contraseña nueva'}
           </button>

@@ -12,7 +12,8 @@ import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api, readBranchFocus } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
-import { categoryColor, type ServiceCategoryRow } from '../services';
+import { categoryColor, taxBadge, type ServiceCategoryRow } from '../services';
+import Can from '@/app/components/common/Can';
 
 interface Status {
   id: string;
@@ -39,6 +40,8 @@ interface Service {
   buffer_before_minutes: number;
   buffer_after_minutes: number;
   price: number;
+  tax_mode?: string | null;
+  tax_rate?: number | string | null;
   kind?: 'individual' | 'group';
   capacity?: number;
   online_booking?: boolean;
@@ -293,6 +296,7 @@ export default function ServicesTable() {
           <span>{formatMoney(priceOf(service))}</span>
           {focus && service.branch_prices?.some((p) => p.branch_id === focus) && <span className="text-[11px] font-medium text-slate-400" title={`Precio general: ${Number(service.price).toFixed(2)}`}>de la sede</span>}
           {!focus && (service.branch_prices?.length ?? 0) > 0 && <span className="text-[11px] font-medium text-slate-400">varía por sede</span>}
+          {taxBadge(service) && <span className="text-[11px] font-medium text-amber-700" data-tax-badge>{taxBadge(service)}</span>}
         </div>
       ),
     },
@@ -362,13 +366,13 @@ export default function ServicesTable() {
           >
             <Pencil size={16} />
           </button>)}
-          {can('services.delete') && (<button
+          <Can permission="services.delete" what="eliminar servicios"><button
             onClick={() => handleDelete(service.id)}
             className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
             title="Eliminar"
           >
             <Trash2 size={16} />
-          </button>)}
+          </button></Can>
         </div>
       ),
     },
@@ -401,7 +405,7 @@ export default function ServicesTable() {
       <DataTable<Service>
         title="Catálogo de Servicios"
         primaryActionLabel="Nuevo Servicio"
-        onPrimaryAction={can('services.create') ? openCreateModal : undefined}
+        onPrimaryAction={openCreateModal} primaryPermission="services.create"
         headerActions={(can('services.create') || canEdit) ? (
           <button type="button" data-open-categories onClick={() => setCategoriesOpen(true)} className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50">
             <Tag size={15} /> Categorías

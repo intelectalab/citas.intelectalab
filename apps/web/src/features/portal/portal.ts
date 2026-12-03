@@ -48,6 +48,11 @@ export interface PortalPolicies {
   miss?: { action: 'none' | 'note' | 'block' | 'deposit'; limit: number; block_days: number };
   late_fee_percent?: number;
   noshow_fee_percent?: number;
+  noshow_keep_deposit?: boolean;
+  dedupe_clients?: boolean;
+  ask_email?: boolean;
+  ask_document?: boolean;
+  heard_from_options?: string[];
   cancel_reason_required?: boolean;
 }
 
@@ -100,7 +105,7 @@ export interface PortalService {
 export interface PortalCatalog {
   branches: { id: string; name: string }[];
   services: PortalService[];
-  professionals: { id: string; display_name: string; branch_ids: string[] }[];
+  professionals: { id: string; display_name: string; bio?: string | null; branch_ids: string[] }[];
 }
 
 export interface PortalWaitlistEntry {

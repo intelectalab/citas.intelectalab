@@ -108,6 +108,7 @@ class TenantSettingController extends Controller
             'session_idle_roles'   => 'sometimes|array',
             'session_idle_roles.*' => 'nullable|integer|min:5|max:1440',
             'mfa_admin' => ['sometimes', 'boolean', fn ($attribute, $value, $fail) => $request->user()->isTenantAdmin() ? null : $fail('Solo el administrador de la empresa puede cambiar el código al entrar.')],
+            'lock_attempts' => ['sometimes', 'integer', 'min:' . \App\Support\AccountSecurity::MIN_LOCK_ATTEMPTS, 'max:' . \App\Support\AccountSecurity::MAX_LOCK_ATTEMPTS, fn ($attribute, $value, $fail) => $request->user()->isTenantAdmin() ? null : $fail('Solo el administrador de la empresa puede cambiar el bloqueo por intentos.')],
             'help_enabled' => ['sometimes', 'boolean', fn ($attribute, $value, $fail) => $request->user()->isTenantAdmin() ? null : $fail('Solo el administrador de la empresa puede encender o apagar la autoayuda.')],
             'customer_groups' => 'sometimes|array',
             'customer_groups.inactive_days'   => 'required_with:customer_groups|integer|min:15|max:730',
@@ -286,8 +287,11 @@ class TenantSettingController extends Controller
               + (array_key_exists('deposit_percent', $validated['booking_misses']) ? ['booking.miss_deposit_percent' => (int) $validated['booking_misses']['deposit_percent']] : []));
         }
 
-        if (array_key_exists('mfa_admin', $validated)) {
-            $settings->rules = array_merge($settings->rules ?? [], ['security.mfa_admin' => (bool) $validated['mfa_admin']]);
+        $security = (array_key_exists('mfa_admin', $validated) ? ['security.mfa_admin' => (bool) $validated['mfa_admin']] : [])
+            + (array_key_exists('lock_attempts', $validated) ? ['security.lock_attempts' => (int) $validated['lock_attempts']] : []);
+
+        if ($security) {
+            $settings->rules = array_merge($settings->rules ?? [], $security);
         }
 
         if (array_key_exists('help_enabled', $validated)) {
@@ -417,7 +421,7 @@ class TenantSettingController extends Controller
         return response()->json($this->payload($fresh));
     }
 
-    private const FACTORY_KEYS = ['booking_rules', 'resources', 'sales_rules', 'inventory_rules', 'loyalty_rules', 'quote_rules', 'commission_rules', 'walkin_rules', 'classes_rules', 'waitlist_rules', 'membership_rules', 'penalty_rules', 'session_idle_minutes', 'help_enabled', 'mfa_admin', 'session_portal_idle_minutes', 'customer_groups', 'booking_misses', 'payment_rules'];
+    private const FACTORY_KEYS = ['booking_rules', 'resources', 'sales_rules', 'inventory_rules', 'loyalty_rules', 'quote_rules', 'commission_rules', 'walkin_rules', 'classes_rules', 'waitlist_rules', 'membership_rules', 'penalty_rules', 'session_idle_minutes', 'help_enabled', 'mfa_admin', 'lock_attempts', 'session_portal_idle_minutes', 'customer_groups', 'booking_misses', 'payment_rules'];
 
     private function factory(Tenant $tenant): array
     {
@@ -496,6 +500,7 @@ class TenantSettingController extends Controller
                 ->map(fn ($role) => ['id' => $role->id, 'name' => $role->name, 'minutes' => ((array) AppointmentFlow::rule($tenant, 'session.idle_by_role'))[$role->id] ?? null])->values(),
             'help_enabled' => (bool) AppointmentFlow::rule($tenant, 'help.enabled'),
             'mfa_admin' => \App\Support\AccountSecurity::adminRule($tenant),
+            'lock_attempts' => \App\Support\AccountSecurity::tenantAttempts($tenant),
             'mfa_ready' => \App\Support\PlatformMail::ready(),
             'session_portal_idle_minutes' => (int) AppointmentFlow::rule($tenant, 'session.portal_idle_minutes'),
             'customer_groups' => $tenant->hasModule('marketing') ? [
@@ -626,6 +631,7 @@ class TenantSettingController extends Controller
                     ->map(fn ($role) => $role->name . ': ' . (((array) AppointmentFlow::rule($tenant, 'session.idle_by_role'))[$role->id] ?? 'como la empresa'))->implode(', '),
                 'session_portal_idle_minutes' => (int) AppointmentFlow::rule($tenant, 'session.portal_idle_minutes'),
                 'mfa_admin'                   => \App\Support\AccountSecurity::adminRule($tenant),
+                'lock_attempts'               => \App\Support\AccountSecurity::tenantAttempts($tenant),
             ],
             'Autoayuda' => [
                 'help_enabled' => (bool) AppointmentFlow::rule($tenant, 'help.enabled'),

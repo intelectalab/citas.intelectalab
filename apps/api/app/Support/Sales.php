@@ -65,8 +65,12 @@ class Sales
         ] + self::discountRules($tenant);
     }
 
-    public static function totals(array $rules, float $gross, float $discount = 0, float $tip = 0): array
+    public static function totals(array $rules, float $gross, float $discount = 0, float $tip = 0, array $lines = []): array
     {
+        if ($lines) {
+            return Taxes::totals($rules, $lines, $discount, $tip);
+        }
+
         $net = max(0, round($gross - $discount, 2));
         $rate = $rules['tax_rate'] / 100;
         $tip = max(0, round($tip, 2));
@@ -79,6 +83,7 @@ class Sales
             'tax'      => $tax,
             'tip'      => $tip,
             'total'    => round(($rules['prices_include_tax'] ? $net : $net + $tax) + $tip, 2),
+            'tax_detail' => null,
         ];
     }
 
@@ -144,7 +149,8 @@ class Sales
     {
         $rules = self::rules($tenant);
         $applied = $couponCode ? Coupons::check($tenant->id, $couponCode, (float) $appointment->price, Currency::of($tenant)) : null;
-        $totals = self::totals($rules, (float) $appointment->price, $applied['discount'] ?? 0);
+        $tax = Taxes::forLine($tenant->id, 'service', $appointment->service_id, (float) $rules['tax_rate']);
+        $totals = self::totals($rules, (float) $appointment->price, $applied['discount'] ?? 0, 0, [['amount' => (float) $appointment->price] + $tax]);
         $id = (string) Str::uuid();
 
         DB::table('sales')->insert([
@@ -166,7 +172,7 @@ class Sales
             'created_by'         => $user?->id,
             'created_at'         => now(),
             'updated_at'         => now(),
-        ] + Currency::column($tenant));
+        ] + Currency::column($tenant) + Taxes::saleColumns($totals));
 
         DB::table('sale_items')->insert([
             'id'              => (string) Str::uuid(),
@@ -181,7 +187,7 @@ class Sales
             'total'           => $appointment->price,
             'professional_id' => $appointment->professional_id,
             'appointment_id'  => $appointment->id,
-        ]);
+        ] + Taxes::itemColumns($tax));
 
         if ($applied) {
             Coupons::redeem($applied['coupon'], $id, $appointment->customer_id, $applied['discount']);
@@ -314,7 +320,7 @@ class Sales
 
         if ($isPaid) {
             Inventory::deductForSale($tenant, $sale, $user, strict: true);
-            Invoicing::issue($tenant, $sale, $doc, $user);
+            Invoicing::issueOnPayment($tenant, $sale, $doc, $user);
             $packages = Packages::issueForSale($tenant, $sale, $user);
             $memberships = Memberships::issueForSale($tenant, $sale, $user);
             $giftCards = Loyalty::issueForSale($tenant, $sale, $user);
@@ -388,6 +394,7 @@ class Sales
             'balance'            => round((float) $sale->balance, 2),
             'tax_rate'           => (float) $sale->tax_rate,
             'prices_include_tax' => (bool) $sale->prices_include_tax,
+            'tax_detail'         => Taxes::decode($sale->tax_detail ?? null),
             'currency'           => $sale->currency ?? Currency::DEFAULT,
             'created_at'         => $iso($sale->created_at),
             'paid_at'            => $iso($sale->paid_at),

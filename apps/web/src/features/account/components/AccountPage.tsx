@@ -6,6 +6,7 @@ import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { apiError } from '@/features/appointments/appointments';
+import PasswordRules, { PASSWORD_WEAK, strongPassword } from '@/features/auth/components/PasswordRules';
 
 type Device = { id: string; label: string; ip: string | null; created_at: string; expires_at: string; current: boolean };
 
@@ -23,14 +24,7 @@ const readDevice = (email?: string) => {
   }
 };
 
-const RULES = [
-  { label: 'Al menos 8 caracteres', test: (value: string) => value.length >= 8 },
-  { label: 'Una mayúscula', test: (value: string) => /[A-Z]/.test(value) },
-  { label: 'Una minúscula', test: (value: string) => /[a-z]/.test(value) },
-  { label: 'Un número', test: (value: string) => /[0-9]/.test(value) },
-];
-
-const strong = (value: string) => RULES.every((rule) => rule.test(value));
+const strong = strongPassword;
 
 type Profile = { name: string; email: string; phone: string | null; company: string | null; role: string; scope: string | null; branch: string | null; code_required: boolean; last_login_at: string | null };
 
@@ -88,7 +82,7 @@ function PasswordCard({ onChanged }: { onChanged: () => void }) {
       return;
     }
     if (!strong(password)) {
-      setError('La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula y un número.');
+      setError(PASSWORD_WEAK);
       return;
     }
     try {
@@ -133,13 +127,7 @@ function PasswordCard({ onChanged }: { onChanged: () => void }) {
           </div>
         </div>
       ))}
-      {password && (
-        <ul className="grid grid-cols-2 gap-1 text-xs" data-password-rules>
-          {RULES.map((rule) => (
-            <li key={rule.label} className={rule.test(password) ? 'text-emerald-700 font-semibold' : 'text-slate-500'}>{rule.test(password) ? '✓' : '·'} {rule.label}</li>
-          ))}
-        </ul>
-      )}
+      <PasswordRules value={password} />
       <div className="flex justify-end">
         <button type="submit" disabled={busy} className="px-5 py-2.5 text-sm font-bold text-white bg-brand hover:bg-brand-hover rounded-xl transition-colors disabled:opacity-70">
           {busy ? 'Guardando…' : 'Cambiar contraseña'}
@@ -203,7 +191,7 @@ function DevicesCard({ email, reload }: { email?: string; reload: number }) {
       <div className="px-6 pt-6 pb-4">
         <h2 className="flex items-center gap-2 text-base font-bold text-brand-ink"><ShieldCheck size={18} className="text-brand-accent" /> Equipos de confianza</h2>
         <p className="text-sm text-slate-500 mt-1">
-          Si al entrar te piden un código por correo y marcas &quot;Confiar en este equipo&quot;, ese equipo no lo vuelve a pedir durante {days} días. Quita los que ya no uses o no reconozcas.
+          Si al entrar te piden un código por correo y marcas &quot;Confiar en este equipo&quot;, ese equipo no lo vuelve a pedir durante {days} {days === 1 ? 'día' : 'días'}. Quita los que ya no uses o no reconozcas.
         </p>
       </div>
       <div className="px-6 space-y-2">

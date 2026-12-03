@@ -275,6 +275,10 @@ class BusinessTypeController extends Controller
 
         if ($request->has('template')) {
             $validated['template'] = $request->input('template') ?: [];
+
+            if ($validated['template'] !== []) {
+                \App\Support\TemplateSchema::assertValid($validated['template']);
+            }
         }
 
         if ($request->has('default_rules')) {

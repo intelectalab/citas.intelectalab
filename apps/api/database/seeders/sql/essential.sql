@@ -72,7 +72,9 @@ INSERT INTO saas_modules (key, name, is_core, sort_order) VALUES
   ('automations', 'Automatizaciones', false, 17),
   ('multi_branch', 'Multisede', false, 18),
   ('reports_adv', 'Analítica avanzada', false, 19),
-  ('api', 'API y webhooks', false, 20)
+  ('api', 'API y webhooks', false, 20),
+  ('surveys', 'Encuestas y reseñas', false, 21),
+  ('ai_assistant', 'Recepcionista con IA', false, 22)
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO saas_plans (
@@ -96,7 +98,7 @@ INSERT INTO saas_plans (
     149.00, 1490.00, 'PEN',
     '{"has_trial": true, "trial_days": 14}'::jsonb,
     '{"auto_renew": true, "default_period": "monthly"}'::jsonb,
-    '{"agenda": ["booking", "resources", "walkin"], "sales": ["pos", "invoicing", "quotes"], "loyalty": ["packages"], "operations": ["records"]}'::jsonb,
+    '{"agenda": ["booking", "resources", "walkin"], "sales": ["pos", "invoicing", "quotes"], "loyalty": ["packages"], "marketing": ["surveys"], "operations": ["records"]}'::jsonb,
     '{"users": 5, "branches": 1, "professionals": 5, "appointments_month": 800, "whatsapp_month": 300}'::jsonb,
     '{"storage_gb": 20, "api_requests_monthly": 0}'::jsonb,
     '{"level": "Estándar", "tickets_monthly": 10}'::jsonb,
@@ -108,7 +110,7 @@ INSERT INTO saas_plans (
     299.00, 2990.00, 'PEN',
     '{"has_trial": true, "trial_days": 14}'::jsonb,
     '{"auto_renew": true, "default_period": "monthly"}'::jsonb,
-    '{"agenda": ["booking", "resources", "classes", "walkin"], "sales": ["pos", "invoicing", "quotes", "commissions"], "loyalty": ["packages", "memberships", "loyalty"], "marketing": ["marketing", "automations"], "operations": ["inventory", "records", "multi_branch"], "platform": ["reports_adv"]}'::jsonb,
+    '{"agenda": ["booking", "resources", "classes", "walkin"], "sales": ["pos", "invoicing", "quotes", "commissions"], "loyalty": ["packages", "memberships", "loyalty"], "marketing": ["marketing", "automations", "surveys"], "operations": ["inventory", "records", "multi_branch"], "platform": ["reports_adv"]}'::jsonb,
     '{"users": 20, "branches": 3, "professionals": 20, "appointments_month": 4000, "whatsapp_month": 2000}'::jsonb,
     '{"storage_gb": 100, "api_requests_monthly": 0}'::jsonb,
     '{"level": "Avanzado", "tickets_monthly": 25}'::jsonb,
@@ -120,7 +122,7 @@ INSERT INTO saas_plans (
     599.00, 5990.00, 'PEN',
     '{"has_trial": true, "trial_days": 14}'::jsonb,
     '{"auto_renew": true, "default_period": "monthly"}'::jsonb,
-    '{"agenda": ["booking", "resources", "classes", "walkin"], "sales": ["pos", "invoicing", "quotes", "commissions"], "loyalty": ["packages", "memberships", "loyalty"], "marketing": ["marketing", "automations"], "operations": ["inventory", "records", "multi_branch"], "platform": ["reports_adv", "api"]}'::jsonb,
+    '{"agenda": ["booking", "resources", "classes", "walkin"], "sales": ["pos", "invoicing", "quotes", "commissions"], "loyalty": ["packages", "memberships", "loyalty"], "marketing": ["marketing", "automations", "surveys", "ai_assistant"], "operations": ["inventory", "records", "multi_branch"], "platform": ["reports_adv", "api"]}'::jsonb,
     '{"users": 100, "branches": 20, "professionals": 100, "appointments_month": 30000, "whatsapp_month": 10000}'::jsonb,
     '{"storage_gb": 500, "api_requests_monthly": 500000}'::jsonb,
     '{"level": "Prioritario", "tickets_monthly": -1}'::jsonb,

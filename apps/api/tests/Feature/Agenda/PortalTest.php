@@ -82,7 +82,7 @@ describe('adelanto', function () {
     it('al pagar el adelanto, la cita queda confirmada y la venta con el saldo por cobrar', function () {
         $token = ($this->reservar)($this->at($this->co->tenant, '10:00'))->assertStatus(202)->json('deposit.token');
 
-        $this->postJson("/api/pay/{$token}/simulate", ['result' => 'approved'])->assertOk()->assertJsonPath('result.status', 'paid');
+        $this->postJson("/api/pay/{$token}/simulate", ['result' => 'approved'])->assertOk()->assertJsonPath('result.status', 'confirming');
 
         $cita = DB::table('appointments')->where('tenant_id', $this->co->tenant->id)->first();
         $venta = DB::table('sales')->where('appointment_id', $cita->id)->first();

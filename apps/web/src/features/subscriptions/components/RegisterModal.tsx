@@ -6,6 +6,7 @@ import { api } from '@/lib/axios';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
 import { usePlatform } from '@/hooks/usePlatform';
+import PasswordRules, { PASSWORD_HINT, PASSWORD_WEAK, strongPassword } from '@/features/auth/components/PasswordRules';
 import { X, ArrowRight, User, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 
 interface Plan {
@@ -208,6 +209,10 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!strongPassword(formData.password)) {
+      setFieldErrors({ password: PASSWORD_WEAK });
+      return;
+    }
     if (!formData.accept_terms) {
       setFieldErrors({ accept_terms: 'Para crear tu cuenta acepta los términos y la política de privacidad.' });
       return;
@@ -254,7 +259,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
       const data = err.response?.data ?? {};
       const errors: Record<string, string[]> = data.errors ?? {};
       const firstErrors: Record<string, string> = Object.fromEntries(Object.entries(errors).map(([field, list]) => [field, list?.[0] ?? '']));
-      const shownHere = ['email', 'turnstile_token', 'accept_terms'];
+      const shownHere = ['email', 'password', 'turnstile_token', 'accept_terms'];
       const other = Object.entries(firstErrors).find(([field]) => !shownHere.includes(field));
       setFieldErrors(firstErrors);
       if (Object.keys(firstErrors).length > 0) {
@@ -515,7 +520,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
                   placeholder="••••••••"
                   className="w-full pl-10 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-hidden focus:border-brand-accent focus:bg-white font-medium"
                   value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                  onChange={(e) => { setFormData({ ...formData, password: e.target.value }); setFieldErrors(({ password: _p, ...others }) => others); }}
                   required
                 />
                 <button
@@ -526,6 +531,8 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              {formData.password ? <PasswordRules value={formData.password} /> : <p className="text-[11px] text-slate-500" data-password-hint>{PASSWORD_HINT}</p>}
+              {fieldErrors.password && <p className="text-[11px] font-semibold text-rose-600" data-password-error>{fieldErrors.password}</p>}
             </div>
 
             <div className="space-y-1" data-register-coupon>

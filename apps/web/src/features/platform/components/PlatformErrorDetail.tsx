@@ -9,13 +9,10 @@ import SectionTitle from '@/app/components/common/SectionTitle';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
-import { SOURCE_LABELS, type ErrorRow } from './PlatformErrors';
+import { SOURCE_LABELS } from './PlatformErrors';
+import type { PanelSchemas } from '@/types/panel';
 
-interface ErrorDetail extends ErrorRow {
-  method: string | null;
-  user_email: string | null;
-  sample: { trace?: string[]; stack?: string; browser?: string; url?: string };
-}
+type ErrorDetail = PanelSchemas['PlatformErrorDetail'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5';
 
@@ -74,6 +71,7 @@ export default function PlatformErrorDetail({ id }: { id: string }) {
               <p className="break-all"><span className="text-slate-500">Archivo:</span> {row.file ? `${row.file}:${row.line ?? ''}` : '—'}</p>
               <p><span className="text-slate-500">Empresa:</span> {row.tenant ?? '—'}</p>
               <p className="break-all"><span className="text-slate-500">Usuario:</span> {row.user_email ?? '—'}</p>
+              {row.sample?.request_id && <p className="break-all"><span className="text-slate-500">Identificador de la solicitud:</span> <span className="font-mono text-xs">{row.sample.request_id}</span></p>}
               {row.sample?.browser && <p className="break-all text-xs text-slate-500">{row.sample.browser}</p>}
             </div>
           </div>

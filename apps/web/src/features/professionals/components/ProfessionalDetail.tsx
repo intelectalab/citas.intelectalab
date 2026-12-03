@@ -19,6 +19,7 @@ import { PagedList } from '@/app/components/common/Pager';
 import { useAppointmentPanels } from '@/features/appointments/components/useAppointmentPanels';
 import { RELEASED, addDays, dateOf, formatDate, formatMinutes, statusStyle, timeOf, todayISO, toMinutes, type Appointment } from '@/features/appointments/appointments';
 import type { Block } from '@/features/blocks/blocks';
+import Can from '@/app/components/common/Can';
 
 interface ProfessionalData {
   id: string;
@@ -243,7 +244,7 @@ export default function ProfessionalDetail() {
               {professional.status?.name ?? 'Activo'}
             </Badge>
             {usesAgenda && (
-              <Link href="/agenda" data-action="open-agenda" className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-brand-accent hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors">
+              <Link href={`/agenda?${new URLSearchParams({ profesional: professional.id, ...(schedule?.schedules[0]?.branch_id ? { sede: schedule.schedules[0].branch_id } : {}) })}`} data-action="open-agenda" className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-brand-accent hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors">
                 <CalendarDays size={13} /> Ver agenda
               </Link>
             )}
@@ -306,7 +307,7 @@ export default function ProfessionalDetail() {
               >
                 <span className="flex items-start justify-between gap-2">
                   <span className="block min-w-0">
-                    <span className="block text-[10px] font-semibold tracking-wider text-slate-400 uppercase">{stat.title}</span>
+                    <span className="block text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{stat.title}</span>
                     <span className="block mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">{stat.value}</span>
                     <span className="block text-xs text-slate-500 mt-0.5 first-letter:uppercase">{stat.note}</span>
                   </span>
@@ -325,7 +326,7 @@ export default function ProfessionalDetail() {
                 {weeklyMinutes > 0 ? `${hoursLabel(weeklyMinutes)} de atención a la semana.` : 'Sin horario definido: la agenda no le ofrece citas.'}
               </p>
             </div>
-            {can('schedules.edit') && (
+            <Can permission="schedules.edit" what="cambiar horarios">
               <button
                 type="button"
                 data-action="edit-schedule"
@@ -334,7 +335,7 @@ export default function ProfessionalDetail() {
               >
                 <Pencil size={13} /> Horario y ausencias
               </button>
-            )}
+            </Can>
           </div>
 
           <ul className="border-t border-slate-100 divide-y divide-slate-100">

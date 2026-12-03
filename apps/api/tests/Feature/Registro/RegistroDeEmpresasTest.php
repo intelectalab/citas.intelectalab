@@ -13,7 +13,7 @@ function registroDatos(array $extra = []): array
     return $extra + [
         'ruc' => '20123456786', 'company_name' => 'Spa Registro ' . Str::upper(Str::random(4)), 'department' => 'Lima',
         'first_name' => 'Lucía', 'last_name' => 'Flores', 'email' => 'lucia.' . Str::lower(Str::random(6)) . '@correo.test',
-        'password' => 'clave-segura-123', 'plan_id' => TestCase::PLAN_PROFESIONAL,
+        'password' => 'Clave-segura-123', 'accept_terms' => true, 'plan_id' => TestCase::PLAN_PROFESIONAL,
         'form_token' => SignupGuard::token(now()->subMinute()),
     ];
 }

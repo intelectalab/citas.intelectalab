@@ -107,8 +107,9 @@ class SupportDesk
             return [null, null];
         }
 
-        $name = Str::uuid() . '.' . strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'png');
-        $path = Storage::disk('local')->putFileAs("support/{$tenantId}/{$ticketId}", $file, $name);
+        Uploads::assertFile($file, 'attachment');
+        $name = Str::uuid() . '.' . Uploads::extension($file, 'png');
+        $path = \App\Support\Files::disk()->putFileAs("support/{$tenantId}/{$ticketId}", $file, $name);
 
         return [$path, mb_substr($file->getClientOriginalName() ?: $name, 0, 150)];
     }
@@ -343,9 +344,9 @@ class SupportDesk
     public static function file(object $ticket, string $messageId)
     {
         $path = DB::table('saas_support_messages')->where('id', $messageId)->where('ticket_id', $ticket->id)->value('attachment_path');
-        abort_unless($path && Storage::disk('local')->exists($path), 404, 'No encontramos la captura.');
+        abort_unless($path && \App\Support\Files::disk()->exists($path), 404, 'No encontramos la captura.');
 
-        return Storage::disk('local')->response($path, null, ['Cache-Control' => 'private, no-store']);
+        return \App\Support\Files::disk()->response($path, null, ['Cache-Control' => 'private, no-store']);
     }
 
     public static function assertConsent(Tenant $tenant, ?string $ticketId): ?object

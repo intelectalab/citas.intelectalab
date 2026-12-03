@@ -5,6 +5,7 @@ import { CheckCircle2, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import Button from '@/app/components/common/Button';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
+import DateField from '@/app/components/common/DateField';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
@@ -268,13 +269,7 @@ export default function PurchaseDrawer({
 
                 <div>
                   <label className={labelClass} htmlFor="purchase-expected">Fecha esperada (opcional)</label>
-                  <input
-                    id="purchase-expected"
-                    type="date"
-                    className={inputClass}
-                    value={expectedAt}
-                    onChange={(e) => setExpectedAt(e.target.value)}
-                  />
+                  <DateField id="purchase-expected" ariaLabel="Fecha esperada" value={expectedAt} onChange={setExpectedAt} clearable />
                 </div>
               </div>
 

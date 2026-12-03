@@ -64,9 +64,9 @@ class PlanChanges
         return $out;
     }
 
-    public static function modulesOff(?SaaSPlan $from, SaaSPlan $to): array
+    public static function modulesOff(?SaaSPlan $from, SaaSPlan $to, ?string $tenantId = null): array
     {
-        $keys = array_values(array_diff($from?->moduleKeys() ?? [], $to->moduleKeys()));
+        $keys = array_values(array_diff($from?->moduleKeys() ?? [], $to->moduleKeys(), $tenantId ? Addons::moduleKeys($tenantId) : []));
 
         if (!$keys) {
             return [];
@@ -91,7 +91,7 @@ class PlanChanges
         $day = fn (?Carbon $value) => $value?->copy()->setTimezone($zone)->format('Y-m-d');
         $exceeded = $tenant ? self::exceeded($tenant, $plan) : [];
         $monthly = $tenant && !$same ? self::monthlyExceeded($tenant, $plan) : [];
-        $modulesOff = self::modulesOff($current, $plan);
+        $modulesOff = self::modulesOff($current, $plan, $subscription->tenant_id);
         $paidPeriod = $state === 'active' && $subscription->status === 'active' && $end && $end->isFuture() && $curMonthly > 0;
 
         $kind = match (true) {
@@ -132,17 +132,15 @@ class PlanChanges
             default                         => null,
         };
 
-        $immediateKinds = ['trial', 'pay', 'free'];
-        $warnings = [];
+        $warnings = $monthly ? self::monthlyWarnings($plan, $monthly, in_array($kind, ['trial', 'pay', 'free'], true)) : [];
 
-        if ($monthly && in_array($kind, $immediateKinds, true)) {
-            $exceeded = array_merge($exceeded, $monthly);
-        } elseif ($monthly && $kind !== 'upgrade') {
-            $warnings = array_map(fn ($row) => "Este mes van {$row['used']} " . self::MONTHLY[$row['key']]['unit'] . " y el plan {$plan->name} incluye {$row['limit']} al mes. Si en tu primer mes con ese plan pasa lo mismo, al llegar al tope " . ($row['key'] === 'whatsapp_month' ? 'los recordatorios salen por correo.' : 'no podrás agendar más citas ese mes.'), $monthly);
+        foreach ($kind === 'same' ? [] : Addons::includedBy($subscription->tenant_id, $plan) as $row) {
+            $warnings[] = "El plan {$plan->name} ya incluye «{$row->name}»: al cambiar, ese complemento se quita solo y deja de cobrarse aparte.";
         }
 
         $blocked = $exceeded && !in_array($kind, ['same'], true);
         $immediate = in_array($kind, ['upgrade', 'yearly_now'], true) && PlanBilling::savedCard($subscription) && Schema::hasColumn('plan_payments', 'intent');
+        $transfer = $kind === 'yearly_now' && !$blocked && !$immediate && $today > 0 && PlanTransfers::enabled() && Schema::hasColumn('plan_payments', 'intent');
 
         return [
             'kind'          => $kind,
@@ -153,15 +151,28 @@ class PlanChanges
             'credit'        => $kind === 'yearly_now' ? ['amount' => $credit, 'days_left' => $daysLeft, 'days_period' => $daysPeriod, 'total' => $today] : null,
             'warnings'      => $warnings,
             'immediate'     => $immediate,
+            'transfer'      => $transfer ? ['amount' => $today, 'intent' => 'yearly_now'] : null,
             'next_charge'   => $price > 0 && $nextDate ? ['amount' => Cancellations::chargeFor($subscription, $plan, $cycle), 'date' => $day($nextDate)] : null,
             'modules_off'   => $modulesOff,
             'exceeded'      => $exceeded,
             'blocked'       => $blocked,
-            'message'       => $kind === 'scheduled' && !$blocked && !$paidPeriod ? "El plan {$plan->name} empieza cuando pagues el próximo periodo." : self::message($kind, $plan, $immediate, $blocked, $exceeded),
+            'message'       => $kind === 'scheduled' && !$blocked && !$paidPeriod ? "El plan {$plan->name} empieza cuando pagues el próximo periodo." : self::message($kind, $plan, $immediate, $blocked, $exceeded, $transfer),
         ];
     }
 
-    private static function message(string $kind, SaaSPlan $plan, bool $immediate, bool $blocked, array $exceeded): string
+    private static function monthlyWarnings(SaaSPlan $plan, array $rows, bool $now): array
+    {
+        return array_map(function ($row) use ($plan, $now) {
+            $unit = self::MONTHLY[$row['key']]['unit'];
+            $top = $row['key'] === 'whatsapp_month' ? 'los recordatorios salen por correo' : 'no podrás agendar más citas';
+
+            return $now
+                ? "Este mes van {$row['used']} {$unit} y el plan {$plan->name} incluye {$row['limit']} al mes. Puedes cambiarte igual: lo que ya pasó no se pierde, pero hasta que empiece el próximo mes {$top}."
+                : "Este mes van {$row['used']} {$unit} y el plan {$plan->name} incluye {$row['limit']} al mes. El conteo vuelve a cero cada mes; si en tu primer mes con ese plan pasa lo mismo, al llegar al tope {$top} ese mes.";
+        }, $rows);
+    }
+
+    private static function message(string $kind, SaaSPlan $plan, bool $immediate, bool $blocked, array $exceeded, bool $transfer = false): string
     {
         if ($blocked) {
             return "Para pasar al plan {$plan->name} primero ajusta lo que usas: " . implode('; ', array_map(fn ($row) => "{$row['label']}: usas {$row['used']} y el plan permite {$row['limit']} ({$row['fix']})", $exceeded)) . '.';
@@ -174,7 +185,9 @@ class PlanChanges
             'free'      => "Tu empresa pasa al plan {$plan->name}, sin costo.",
             'yearly_now' => $immediate
                 ? "Pasas hoy al pago anual del plan {$plan->name}. Descontamos lo que te quedaba del mes ya pagado y tu nuevo año empieza hoy."
-                : "Guarda una tarjeta para pasar hoy al pago anual con el descuento de los días que te quedan; si no, el pago anual empieza en el próximo periodo.",
+                : ($transfer
+                    ? "Puedes pasar hoy al pago anual con el descuento de los días que te quedan: paga por transferencia, Yape o Plin y envía tu comprobante, o guarda una tarjeta. Si solo confirmas, el pago anual empieza en el próximo periodo."
+                    : "Guarda una tarjeta para pasar hoy al pago anual con el descuento de los días que te quedan; si no, el pago anual empieza en el próximo periodo."),
             'upgrade'   => $immediate
                 ? "El plan {$plan->name} empieza hoy. Cobramos a tu tarjeta solo la diferencia por los días que faltan."
                 : "Guarda una tarjeta para pasar hoy al plan {$plan->name} pagando solo la diferencia; si no, empieza en el próximo periodo.",

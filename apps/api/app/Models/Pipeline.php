@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Pipeline extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasFactory, HasUuids;
 
     protected $table = 'pipelines';

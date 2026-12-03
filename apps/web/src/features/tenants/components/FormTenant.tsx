@@ -35,6 +35,8 @@ export interface TenantFormData extends Tenant {
   admin_email: string;
   load_sample?: boolean;
   confirm_duplicates?: boolean;
+  hours?: { days: number[]; opens: string; closes: string };
+  setup?: { cash: boolean; warehouse: boolean; series: boolean; booking: boolean };
 }
 
 interface FormTenantProps {
@@ -66,6 +68,37 @@ const EMPTY_FORM: TenantFormData = {
   admin_email: '',
   load_sample: false,
   confirm_duplicates: false,
+  hours: { days: [1, 2, 3, 4, 5, 6], opens: '09:00', closes: '19:00' },
+  setup: { cash: true, warehouse: true, series: true, booking: true },
+};
+
+const WEEK = [
+  { day: 1, label: 'Lun' }, { day: 2, label: 'Mar' }, { day: 3, label: 'Mié' }, { day: 4, label: 'Jue' },
+  { day: 5, label: 'Vie' }, { day: 6, label: 'Sáb' }, { day: 0, label: 'Dom' },
+];
+
+const SETUP_ITEMS: { key: 'cash' | 'warehouse' | 'series' | 'booking'; label: string; hint: string }[] = [
+  { key: 'cash', label: 'Crear la caja de la sede', hint: 'Para cobrar desde el primer día.' },
+  { key: 'warehouse', label: 'Crear el almacén de la sede', hint: 'Para registrar productos y stock si usa Inventario.' },
+  { key: 'series', label: 'Crear las series de comprobantes', hint: 'Boleta B001, factura F001 y sus notas de crédito BC01 y FC01.' },
+  { key: 'booking', label: 'Dejar encendida la reserva en línea', hint: 'Sus clientes podrán reservar desde su página apenas tenga servicios y horarios.' },
+];
+
+interface CreationPreview {
+  company: { name: string; legal_name: string; tax_id: string };
+  business_type: { name: string | null; services: number; rooms: number; packages: number; memberships: number };
+  plan: { name: string | null; price: string; start: string };
+  branch: { name: string; address: string | null; hours: { days: string[]; opens: string; closes: string } | null };
+  setup: string[];
+  owner: { name: string; email: string };
+  duplicates: string[];
+}
+
+export const rucCheck = (ruc: string) => {
+  if (!/^\d{11}$/.test(ruc)) return false;
+  const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const sum = weights.reduce((total, weight, index) => total + weight * Number(ruc[index]), 0);
+  return (11 - (sum % 11)) % 10 === Number(ruc[10]);
 };
 
 const inputClass =
@@ -81,15 +114,18 @@ export default function FormTenant({
   const [formData, setFormData] = useState<TenantFormData>(EMPTY_FORM);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState<string | null>(null);
   const [businessTypes, setBusinessTypes] = useState<any[]>([]);
   const [plans, setPlans] = useState<any[]>([]);
   const [duplicates, setDuplicates] = useState<string[]>([]);
+  const [preview, setPreview] = useState<CreationPreview | null>(null);
 
   const isEditing = Boolean(initialData);
 
   useEffect(() => {
     setError(null);
     setDuplicates([]);
+    setPreview(null);
 
     if (initialData) {
       setFormData({
@@ -115,7 +151,10 @@ export default function FormTenant({
       .catch(() => setPlans([]));
   }, [isOpen, isEditing]);
 
-  const set = <K extends keyof TenantFormData>(key: K, value: TenantFormData[K]) => setFormData((prev) => ({ ...prev, [key]: value }));
+  const set = <K extends keyof TenantFormData>(key: K, value: TenantFormData[K]) => {
+    setFormData((prev) => ({ ...prev, [key]: value }));
+    if (key !== 'confirm_duplicates') setPreview(null);
+  };
 
   const selectedType = businessTypes.find((type) => type.id === formData.business_type_id);
   const selectedPlan = plans.find((plan) => plan.id === formData.plan_id);
@@ -130,15 +169,28 @@ export default function FormTenant({
       setError(formData.status === 'suspended' ? 'Escribe por qué suspendes la empresa (al menos 5 letras).' : 'Escribe por qué la dejas inactiva (al menos 5 letras).');
       return;
     }
+    if (!isEditing && !preview && /^(10|20)\d{9}$/.test(formData.tax_id) && !rucCheck(formData.tax_id)) {
+      setErrorKey('tax_id');
+      setError('Revisa el RUC: el último número no coincide con los demás. Puede que se haya escrito mal un número.');
+      return;
+    }
     try {
       setLoading(true);
       setError(null);
+      setErrorKey(null);
+      if (!isEditing && !preview) {
+        const res = await api.post('/tenants', { ...formData, preview: true });
+        setPreview(res.data.preview);
+        setDuplicates(res.data.preview?.duplicates ?? []);
+        return;
+      }
       await onSubmit(formData);
     } catch (err: any) {
       if (err.response?.data?.code === 'DUPLICATES') setDuplicates(err.response.data.duplicates ?? []);
       const errors = err.response?.data?.errors;
       const first = errors ? (Object.values(errors)[0] as string[])[0] : null;
-      setError(first || err.response?.data?.message || 'No se pudo guardar el tenant.');
+      setErrorKey(errors ? Object.keys(errors)[0] : null);
+      setError(first || err.response?.data?.message || 'No se pudo guardar la empresa.');
     } finally {
       setLoading(false);
     }
@@ -148,14 +200,14 @@ export default function FormTenant({
     <FormDrawer
       isOpen={isOpen}
       onClose={onClose}
-      title={isEditing ? `Editar tenant: ${initialData?.name ?? ''}` : 'Nuevo Tenant'}
+      title={isEditing ? `Editar empresa: ${initialData?.name ?? ''}` : 'Nueva empresa'}
       subtitle={isEditing ? 'Modifica los datos de la empresa' : 'Registra una empresa lista para operar: rubro, plan, sede y administrador'}
       icon={<Building2 size={20} />}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className={labelClass}>
-            Nombre de la Empresa / Tenant *
+            Nombre de la empresa *
           </label>
           <input
             type="text"
@@ -229,7 +281,7 @@ export default function FormTenant({
                 <span className="block text-sm font-medium text-slate-800">Empezar en periodo de prueba</span>
                 <span className="block text-xs text-slate-400">
                   {formData.start_trial
-                    ? `${trialDays} días de prueba según su plan.`
+                    ? `${trialDays} ${trialDays === 1 ? 'día' : 'días'} de prueba según su plan.`
                     : 'Empieza con la suscripción activa desde hoy.'}
                 </span>
               </span>
@@ -289,6 +341,46 @@ export default function FormTenant({
               </div>
             </div>
 
+            <div data-tenant-hours>
+              <label className={labelClass}>Horario de atención de la sede</label>
+              <div className="flex flex-wrap gap-1.5">
+                {WEEK.map(({ day, label }) => {
+                  const on = formData.hours?.days.includes(day) ?? false;
+                  return (
+                    <button key={day} type="button" aria-pressed={on} data-hours-day={day}
+                      onClick={() => set('hours', { ...(formData.hours ?? EMPTY_FORM.hours!), days: on ? (formData.hours?.days ?? []).filter((d) => d !== day) : [...(formData.hours?.days ?? []), day] })}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${on ? 'bg-brand text-white border-brand' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-2 gap-3 mt-3">
+                <div>
+                  <label className={labelClass}>Abre</label>
+                  <input type="time" aria-label="Hora de apertura" value={formData.hours?.opens ?? '09:00'} onChange={(e) => set('hours', { ...(formData.hours ?? EMPTY_FORM.hours!), opens: e.target.value })} className={inputClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>Cierra</label>
+                  <input type="time" aria-label="Hora de cierre" value={formData.hours?.closes ?? '19:00'} onChange={(e) => set('hours', { ...(formData.hours ?? EMPTY_FORM.hours!), closes: e.target.value })} className={inputClass} />
+                </div>
+              </div>
+              <span className="text-[10px] text-slate-400 mt-1 block">La empresa lo puede cambiar después en Sucursales.</span>
+              {error && errorKey?.startsWith('hours') && <p className="mt-1 text-xs font-medium text-rose-600" data-field-error={errorKey}>{error}</p>}
+            </div>
+
+            <div className="space-y-2" data-tenant-setup>
+              {SETUP_ITEMS.map((item) => (
+                <label key={item.key} className="flex items-start gap-2.5 cursor-pointer">
+                  <input type="checkbox" data-setup={item.key} checked={Boolean(formData.setup?.[item.key])} onChange={(e) => set('setup', { ...(formData.setup ?? EMPTY_FORM.setup!), [item.key]: e.target.checked })} className="mt-0.5 rounded border-slate-300 text-brand-ink focus:ring-brand" />
+                  <span className="text-sm text-slate-700">
+                    {item.label}
+                    <span className="block text-xs text-slate-500">{item.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+
             <p className={sectionClass}>Administrador de la empresa</p>
 
             <div className="grid grid-cols-2 gap-3">
@@ -332,7 +424,7 @@ export default function FormTenant({
 
         <div>
           <label className={labelClass}>
-            Zona Horaria (Timezone) *
+            Zona horaria *
           </label>
           <input
             type="text"
@@ -379,6 +471,42 @@ export default function FormTenant({
           </div>
         )}
 
+        {preview && !isEditing && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-sm" data-tenant-preview>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Así quedará la empresa</p>
+            <div>
+              <p className="font-semibold text-slate-800">{preview.company.name}</p>
+              <p className="text-xs text-slate-500">{preview.company.legal_name} · RUC {preview.company.tax_id}</p>
+            </div>
+            <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-xs">
+              <dt className="text-slate-400">Rubro</dt>
+              <dd className="text-slate-700">
+                {preview.business_type.name}
+                {preview.business_type.services > 0 && ` · ${preview.business_type.services} servicios`}
+                {preview.business_type.rooms > 0 && ` · ${preview.business_type.rooms} salas o equipos`}
+                {preview.business_type.packages > 0 && ` · ${preview.business_type.packages} paquetes`}
+                {preview.business_type.memberships > 0 && ` · ${preview.business_type.memberships} membresías`}
+              </dd>
+              <dt className="text-slate-400">Plan</dt>
+              <dd className="text-slate-700">{preview.plan.name} · {preview.plan.price} · {preview.plan.start}</dd>
+              <dt className="text-slate-400">Sede</dt>
+              <dd className="text-slate-700">{preview.branch.name}{preview.branch.address ? ` · ${preview.branch.address}` : ''}</dd>
+              <dt className="text-slate-400">Horario</dt>
+              <dd className="text-slate-700" data-preview-hours>
+                {preview.branch.hours ? `${preview.branch.hours.days.join(', ')} de ${preview.branch.hours.opens} a ${preview.branch.hours.closes}` : 'Sin horario: la empresa lo pone en Sucursales'}
+              </dd>
+              <dt className="text-slate-400">Administrador</dt>
+              <dd className="text-slate-700">{preview.owner.name} · {preview.owner.email}</dd>
+            </dl>
+            {preview.setup.length > 0 && (
+              <ul className="text-xs text-slate-700 space-y-0.5" data-preview-setup>
+                {preview.setup.map((item) => <li key={item}>✓ {item}</li>)}
+              </ul>
+            )}
+            {preview.duplicates.length === 0 && <p className="text-xs text-emerald-700">No hay otra empresa con este RUC, correo o nombre.</p>}
+          </div>
+        )}
+
         {error && (
           <p className="text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg p-3">{error}</p>
         )}
@@ -386,17 +514,18 @@ export default function FormTenant({
         <div className="pt-6 border-t border-slate-100 flex items-center justify-end gap-3 mt-8">
           <button
             type="button"
-            onClick={onClose}
+            onClick={preview && !isEditing ? () => setPreview(null) : onClose}
             disabled={loading}
+            data-action={preview && !isEditing ? 'back-to-edit' : 'cancel'}
             className="px-4 py-2.5 text-sm font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 transition-colors"
           >
-            Cancelar
+            {preview && !isEditing ? 'Volver a editar' : 'Cancelar'}
           </button>
           <Button
             type="submit"
-            disabled={loading} variant="classic"
+            disabled={loading || Boolean(preview && duplicates.length > 0 && !formData.confirm_duplicates)} variant="classic"
           >
-            {loading ? 'Guardando...' : (isEditing ? 'Guardar Cambios' : 'Crear Tenant')}
+            {loading ? (isEditing || preview ? 'Guardando...' : 'Revisando...') : (isEditing ? 'Guardar cambios' : (preview ? 'Crear empresa' : 'Revisar antes de crear'))}
           </Button>
         </div>
       </form>

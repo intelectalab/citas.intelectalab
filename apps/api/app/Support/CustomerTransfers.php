@@ -40,7 +40,7 @@ class CustomerTransfers
             ->where('tenant_id', $tenantId)
             ->where('branch_id', $branchId)
             ->where('purpose', 'deposit')
-            ->where(fn ($q) => $q->where('status', 'review')
+            ->where(fn ($q) => $q->whereIn('status', ['review', 'confirming'])
                 ->orWhere(fn ($q) => $q->where('status', 'pending')->where('expires_at', '>', now())))
             ->where('held_until', '>', now())
             ->whereNotNull('professional_id')
@@ -259,8 +259,9 @@ class CustomerTransfers
 
             $id = (string) Str::uuid();
             $extension = $match[1] === 'application/pdf' ? 'pdf' : ($match[2] === 'jpeg' ? 'jpg' : $match[2]);
+            Uploads::assertBytes($bytes, $extension, 'voucher');
             $path = "payment-vouchers/{$link->tenant_id}/{$id}.{$extension}";
-            Storage::disk('local')->put($path, $bytes);
+            \App\Support\Files::disk()->put($path, $bytes);
 
             DB::table('payment_vouchers')->insert([
                 'id'               => $id,
@@ -431,8 +432,8 @@ class CustomerTransfers
 
     public static function file(object $row)
     {
-        abort_unless($row->voucher_path && Storage::disk('local')->exists($row->voucher_path), 404, 'No encontramos el comprobante.');
+        abort_unless($row->voucher_path && \App\Support\Files::disk()->exists($row->voucher_path), 404, 'No encontramos el comprobante.');
 
-        return Storage::disk('local')->response($row->voucher_path, null, ['Cache-Control' => 'private, no-store']);
+        return \App\Support\Files::disk()->response($row->voucher_path, null, ['Cache-Control' => 'private, no-store']);
     }
 }

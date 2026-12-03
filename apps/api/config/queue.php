@@ -4,6 +4,8 @@ return [
 
     'default' => env('QUEUE_CONNECTION', 'database'),
 
+    'supervised' => (bool) env('QUEUE_SUPERVISED', false),
+
     'connections' => [
 
         'sync' => [

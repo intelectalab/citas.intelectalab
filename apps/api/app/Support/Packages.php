@@ -73,6 +73,13 @@ class Packages
         return $ready ??= Schema::hasTable('customer_package_events') && Schema::hasColumn('appointments', 'customer_package_id');
     }
 
+    public static function overdraw(Tenant|string|null $tenant): bool
+    {
+        $tenant = is_string($tenant) ? Tenant::find($tenant) : $tenant;
+
+        return $tenant !== null && (bool) AppointmentFlow::rule($tenant, 'packages.allow_overdraw');
+    }
+
     public static function enabled(Tenant $tenant): bool
     {
         return $tenant->hasModule('packages') && self::ready();
@@ -225,7 +232,7 @@ class Packages
             'terms_text'        => self::terms($tenant, $c, $rows, $currency),
             'sold'              => $sold,
             'created_at'        => Carbon::parse($plan->created_at)->toIso8601String(),
-        ] + $c;
+        ] + Taxes::present($plan, (float) Sales::rules($tenant)['tax_rate']) + $c;
     }
 
     public static function expireDue(string $tenantId): void
@@ -273,6 +280,7 @@ class Packages
         $rows = $items->map(function ($i) use ($package, $scheduled) {
             $planned = $scheduled["{$package->id}:{$i->service_id}"] ?? 0;
             $left = max(0, (int) $i->sessions_total - (int) $i->sessions_used);
+            $owed = max(0, (int) $i->sessions_used - (int) $i->sessions_total);
 
             return [
                 'service_id' => $i->service_id,
@@ -281,6 +289,7 @@ class Packages
                 'used'       => (int) $i->sessions_used,
                 'scheduled'  => min($planned, $left),
                 'available'  => max(0, $left - $planned),
+                'owed'       => $owed,
                 'unit_price' => round((float) $i->unit_price, 2),
                 'duration_minutes' => (int) $i->duration_minutes,
             ];
@@ -309,7 +318,8 @@ class Packages
             'sessions_used'      => $used,
             'sessions_scheduled' => array_sum(array_column($rows, 'scheduled')),
             'sessions_available' => array_sum(array_column($rows, 'available')),
-            'pending_value'      => $package->status === 'active' && $total > 0 ? round($price * ($total - $used) / $total, 2) : 0.0,
+            'sessions_owed'      => array_sum(array_column($rows, 'owed')),
+            'pending_value'      => $package->status === 'active' && $total > $used ? round($price * ($total - $used) / $total, 2) : 0.0,
             'refunded_amount'    => round((float) $package->refunded_amount, 2),
             'sale_id'            => $package->sale_id,
             'quote'              => !empty($package->quote_id) ? ['id' => $package->quote_id, 'code' => DB::table('quotes')->where('id', $package->quote_id)->value('code')] : null,
@@ -337,19 +347,25 @@ class Packages
 
         self::expireDue($tenantId);
 
+        $overdraw = self::overdraw($tenantId);
+
         $packages = DB::table('customer_packages')
             ->where('tenant_id', $tenantId)
             ->where('customer_id', $customerId)
-            ->where('status', 'active')
+            ->whereIn('status', $overdraw ? ['active', 'consumed'] : ['active'])
             ->when($at, fn ($q) => $q->where('expires_at', '>=', $at->toIso8601String()))
-            ->whereIn('id', DB::table('customer_package_items')->where('service_id', $serviceId)->whereColumn('sessions_used', '<', 'sessions_total')->select('customer_package_id'))
+            ->whereIn('id', DB::table('customer_package_items')->where('service_id', $serviceId)->when(!$overdraw, fn ($q) => $q->whereColumn('sessions_used', '<', 'sessions_total'))->select('customer_package_id'))
             ->orderBy('expires_at')
             ->get();
 
-        return collect(self::presentMany($packages, false))
-            ->filter(fn (array $p) => collect($p['items'])->contains(fn ($i) => $i['service_id'] === $serviceId && $i['available'] > 0))
-            ->values()
-            ->all();
+        $found = collect(self::presentMany($packages, false));
+        $withBalance = $found->filter(fn (array $p) => collect($p['items'])->contains(fn ($i) => $i['service_id'] === $serviceId && $i['available'] > 0))->values();
+
+        if (!$overdraw) {
+            return $withBalance->all();
+        }
+
+        return $withBalance->merge($found->reject(fn (array $p) => $withBalance->contains('id', $p['id']))->map(fn (array $p) => $p + ['overdraw' => true]))->values()->all();
     }
 
     public static function summary(?object $package): ?array
@@ -406,7 +422,9 @@ class Packages
             self::fail('customer_package_id', "La cita {$code} está " . mb_strtolower(AppointmentFlow::name($tenant, $appointment->status)) . ': no usa sesiones.');
         }
 
-        if ($package->status !== 'active') {
+        $overdraw = self::overdraw($tenant);
+
+        if ($package->status !== 'active' && !($overdraw && $package->status === 'consumed')) {
             self::fail('customer_package_id', "El paquete {$package->code} está " . mb_strtolower(self::STATUS_LABELS[$package->status] ?? $package->status) . '.');
         }
 
@@ -420,7 +438,7 @@ class Packages
             self::fail('customer_package_id', "El paquete {$package->code} no incluye {$appointment->service?->name}.");
         }
 
-        if ($item['available'] <= 0) {
+        if ($item['available'] <= 0 && !$overdraw) {
             self::fail('customer_package_id', "Al paquete {$package->code} no le quedan sesiones libres de {$item['name']}.");
         }
 
@@ -469,7 +487,7 @@ class Packages
     {
         $item = DB::table('customer_package_items')->where('customer_package_id', $package->id)->where('service_id', $serviceId)->lockForUpdate()->first();
 
-        if (!$item || (int) $item->sessions_used >= (int) $item->sessions_total) {
+        if (!$item || ((int) $item->sessions_used >= (int) $item->sessions_total && !self::overdraw($tenant))) {
             return false;
         }
 
@@ -597,7 +615,7 @@ class Packages
 
             $package = DB::table('customer_packages')->where('id', $usage->customer_package_id)->first();
 
-            if ($package && $package->status === 'consumed') {
+            if ($package && $package->status === 'consumed' && DB::table('customer_package_items')->where('customer_package_id', $package->id)->whereColumn('sessions_used', '<', 'sessions_total')->exists()) {
                 DB::table('customer_packages')->where('id', $package->id)->update(['status' => 'active', 'updated_at' => now()]);
             }
 
@@ -616,7 +634,9 @@ class Packages
     {
         $package = self::lock($tenant->id, $packageId);
 
-        if ($package->status !== 'active') {
+        $overdraw = self::overdraw($tenant);
+
+        if ($package->status !== 'active' && !($overdraw && $package->status === 'consumed')) {
             self::fail('service_id', "El paquete {$package->code} está " . mb_strtolower(self::STATUS_LABELS[$package->status] ?? $package->status) . '.');
         }
 
@@ -626,7 +646,7 @@ class Packages
             self::fail('service_id', 'Ese servicio no está en el paquete.');
         }
 
-        if ($item['available'] <= 0) {
+        if ($item['available'] <= 0 && !$overdraw) {
             self::fail('service_id', $item['scheduled'] > 0
                 ? "Las sesiones que quedan de {$item['name']} ya tienen cita: se descuentan solas al atenderlas."
                 : "No quedan sesiones de {$item['name']}.");
@@ -807,7 +827,8 @@ class Packages
 
         $rules = Sales::rules($tenant);
         $price = round((float) $plan->price, 2);
-        $totals = Sales::totals($rules, $price);
+        $lineTax = Taxes::forLine($tenant->id, 'package', $plan->id, (float) $rules['tax_rate']);
+        $totals = Sales::totals($rules, $price, 0, 0, [['amount' => $price] + $lineTax]);
         $tax = $totals['tax'];
         $total = $totals['total'];
         $id = (string) \Illuminate\Support\Str::uuid();
@@ -831,7 +852,7 @@ class Packages
             'created_by'         => null,
             'created_at'         => now(),
             'updated_at'         => now(),
-        ] + Currency::column($tenant));
+        ] + Currency::column($tenant) + Taxes::saleColumns($totals));
 
         DB::table('sale_items')->insert([
             'id'           => (string) \Illuminate\Support\Str::uuid(),
@@ -844,7 +865,7 @@ class Packages
             'unit_price'   => $price,
             'discount'     => 0,
             'total'        => $price,
-        ] + (Schema::hasColumn('sale_items', 'position') ? ['position' => 0] : []) + (Schema::hasColumn('sale_items', 'details') ? ['details' => json_encode(['plan' => self::snapshot($plan)])] : []));
+        ] + Taxes::itemColumns($lineTax) + (Schema::hasColumn('sale_items', 'position') ? ['position' => 0] : []) + (Schema::hasColumn('sale_items', 'details') ? ['details' => json_encode(['plan' => self::snapshot($plan)])] : []));
 
         return DB::table('sales')->where('id', $id)->first();
     }

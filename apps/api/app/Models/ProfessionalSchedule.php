@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Schema;
 
 class ProfessionalSchedule extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasUuids;
 
     protected $table = 'professional_schedules';

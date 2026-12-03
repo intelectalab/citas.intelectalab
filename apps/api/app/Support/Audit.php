@@ -115,12 +115,15 @@ class Audit
         'support.ticket_replied'          => ['Respondió un pedido de ayuda', 'support'],
         'support.ticket_updated'          => ['Cambió un pedido de ayuda', 'support'],
         'platform.support_settings_changed' => ['Cambió las reglas de Soporte', 'platform'],
+        'platform.job_retried'            => ['Reintentó un trabajo en segundo plano', 'platform'],
+        'platform.job_discarded'          => ['Quitó un trabajo en segundo plano', 'platform'],
         'announcement.created'            => ['Publicó un anuncio para las empresas', 'platform'],
         'announcement.updated'            => ['Cambió un anuncio para las empresas', 'platform'],
         'announcement.deleted'            => ['Eliminó un anuncio para las empresas', 'platform'],
         'referral.settings_changed'       => ['Cambió el premio de Recomienda y gana', 'platform'],
         'referral.rewarded'               => ['Recibió el premio por recomendar a otra empresa', 'companies'],
         'plan_coupon.created'             => ['Creó un cupón de planes', 'platform'],
+        'platform.cms_entered'            => ['Entró al gestor de contenidos del sitio', 'platform'],
         'plan_coupon.updated'             => ['Cambió un cupón de planes', 'platform'],
         'plan_coupon.deleted'             => ['Eliminó un cupón de planes', 'platform'],
         'plan_coupon.redeemed'            => ['Usó un cupón en su plan', 'companies'],
@@ -145,7 +148,7 @@ class Audit
     private const FIELDS = [
         'name' => 'Nombre', 'slug' => 'Dirección corta', 'status' => 'Estado', 'timezone' => 'Zona horaria',
         'plan_id' => 'Plan', 'business_type_id' => 'Rubro', 'modules_off' => 'Módulos apagados', 'modules' => 'Módulos',
-        'owner_email' => 'Correo del dueño', 'as_user_id' => 'Entró como', 'expires_at' => 'Hasta', 'ends_at' => 'Vence',
+        'owner_email' => 'Correo del dueño', 'invited' => 'Se le envió invitación', 'trabajo' => 'Trabajo', 'trabajos' => 'Trabajos', 'as_user_id' => 'Entró como', 'expires_at' => 'Hasta', 'ends_at' => 'Vence',
         'amount' => 'Monto', 'invoice_id' => 'Pago', 'reason' => 'Motivo', 'paused_days' => 'Días pausada', 'membership' => 'Membresía', 'membership_grace_days' => 'Días de gracia de las membresías', 'installed' => 'Copió el catálogo inicial',
         'parts' => 'Partes aplicadas', 'business_profile' => 'Copia del rubro', 'price_monthly' => 'Precio mensual',
         'price_yearly' => 'Precio anual', 'currency' => 'Moneda', 'description' => 'Descripción', 'code_internal' => 'Código interno',
@@ -185,6 +188,10 @@ class Audit
         $actor = array_key_exists('actor', $options) ? $options['actor'] : $request->user();
         $tenant = $options['tenant'] ?? null;
         $tenantId = $tenant instanceof Tenant ? $tenant->id : $tenant;
+
+        if (AuditPrivacy::applies($options['entity_type'] ?? null, $actor)) {
+            [$options['before'], $options['after']] = AuditPrivacy::clean($options['before'] ?? null, $options['after'] ?? null);
+        }
 
         $data = [
             'tenant_id'     => $tenantId,

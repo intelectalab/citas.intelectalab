@@ -8,9 +8,26 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Subscription extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasFactory;
 
+    public const RECURRING_FIELDS = ['plan_id', 'billing_cycle', 'pending_plan_id', 'pending_billing_cycle'];
+
     protected $table = 'subscriptions';
+
+    protected static function booted(): void
+    {
+        static::updated(function (Subscription $subscription) {
+            if ($subscription->wasChanged('plan_id')) {
+                \App\Support\Addons::dropIncluded($subscription);
+            }
+
+            if ($subscription->wasChanged(self::RECURRING_FIELDS)) {
+                \Illuminate\Support\Facades\DB::afterCommit(fn () => \App\Support\PlanBilling::syncRecurring($subscription->fresh()));
+            }
+        });
+    }
     protected $keyType = 'string';
     public $incrementing = false;
 

@@ -11,6 +11,14 @@ import { apiError, formatDate } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import { cycleLabel, transferAllowed, type Billing, type TransferAccount } from '../billing';
 
+export interface TransferTarget {
+  plan_id: string;
+  plan_name: string;
+  billing_cycle: 'yearly';
+  amount: number;
+  intent: 'yearly_now';
+}
+
 const inputClass = 'w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none';
 const MAX_VOUCHER = 5 * 1024 * 1024;
 
@@ -31,7 +39,7 @@ function Row({ label, value }: { label: string; value?: string }) {
   );
 }
 
-export default function PayPlanDrawer({ open, billing, activate = false, onClose, onCard, onSent }: { open: boolean; billing: Billing; activate?: boolean; onClose: () => void; onCard: () => void; onSent: (message: string) => void }) {
+export default function PayPlanDrawer({ open, billing, activate = false, target = null, onClose, onCard, onSent }: { open: boolean; billing: Billing; activate?: boolean; target?: TransferTarget | null; onClose: () => void; onCard: () => void; onSent: (message: string) => void }) {
   const [accounts, setAccounts] = useState<TransferAccount[] | null>(null);
   const [reviewText, setReviewText] = useState('');
   const [chosen, setChosen] = useState<TransferAccount | null>(null);
@@ -49,21 +57,21 @@ export default function PayPlanDrawer({ open, billing, activate = false, onClose
     setPaidOn(today());
     setVoucher(null);
     setError('');
-    if (transferAllowed(billing, billing.pending_plan?.billing_cycle ?? billing.billing_cycle)) {
+    if (target || transferAllowed(billing, billing.pending_plan?.billing_cycle ?? billing.billing_cycle)) {
       api.get('/billing/transfer')
         .then((res) => { setAccounts(res.data.accounts); setReviewText(res.data.review_text); })
         .catch((err) => setError(apiError(err, 'No se pudieron cargar las cuentas.')));
     } else {
       setAccounts([]);
     }
-  }, [open, billing]);
+  }, [open, billing, target]);
 
   if (!open) return null;
 
-  const plan = billing.pending_plan ?? (billing.plan ? { name: billing.plan.name, price: billing.charge ?? billing.price, billing_cycle: billing.billing_cycle } : null);
-  const amount = plan?.price ?? billing.charge ?? billing.price;
+  const plan = target ? { name: target.plan_name, price: target.amount, billing_cycle: target.billing_cycle } : billing.pending_plan ?? (billing.plan ? { name: billing.plan.name, price: billing.charge ?? billing.price, billing_cycle: billing.billing_cycle } : null);
+  const amount = target ? target.amount : plan?.price ?? billing.charge ?? billing.price;
   const currency = billing.plan?.currency;
-  const transferBlocked = Boolean(billing.methods?.transfer) && !transferAllowed(billing, plan?.billing_cycle);
+  const transferBlocked = !target && Boolean(billing.methods?.transfer) && !transferAllowed(billing, plan?.billing_cycle);
   const cardTitle = billing.provider === 'mercadopago' ? 'Tarjeta u otros medios con Mercado Pago' : 'Tarjeta de crédito o débito';
   const cardHint = billing.provider === 'mercadopago'
     ? 'Pagas en la página de Mercado Pago y se confirma solo.'
@@ -86,7 +94,7 @@ export default function PayPlanDrawer({ open, billing, activate = false, onClose
     try {
       setBusy(true);
       setError('');
-      const res = await api.post('/billing/transfer', { method_id: chosen.id, operation_number: operation.trim(), paid_on: paidOn, voucher: voucher.data });
+      const res = await api.post('/billing/transfer', { method_id: chosen.id, operation_number: operation.trim(), paid_on: paidOn, voucher: voucher.data, ...(target ? { plan_id: target.plan_id, billing_cycle: target.billing_cycle, intent: target.intent } : {}) });
       onSent(res.data.message);
     } catch (err) {
       setError(apiError(err, 'No se pudo enviar el comprobante.'));
@@ -98,9 +106,14 @@ export default function PayPlanDrawer({ open, billing, activate = false, onClose
   const icon = (type: TransferAccount['type']) => (type === 'bank' ? <Building size={16} /> : <Smartphone size={16} />);
 
   return (
-    <FormDrawer isOpen onClose={onClose} title={activate ? 'Activar tu plan' : 'Pagar tu plan'} subtitle={plan ? `Plan ${plan.name} · ${money(amount, currency)} ${cycleLabel(plan.billing_cycle)}` : undefined} icon={<Wallet size={18} />}>
+    <FormDrawer isOpen onClose={onClose} title={target ? 'Pasar hoy al pago anual' : activate ? 'Activar tu plan' : 'Pagar tu plan'} subtitle={plan ? `Plan ${plan.name} · ${money(amount, currency)} ${cycleLabel(plan.billing_cycle)}` : undefined} icon={<Wallet size={18} />}>
       <div className="space-y-4" data-pay-plan>
-        {billing.next_period && (
+        {target && (
+          <p data-pay-yearly-now className="text-sm text-brand-ink bg-brand-soft/15 border border-brand-soft/50 rounded-xl px-4 py-2.5">
+            Ya descontamos los días que te quedan del mes. Tu año empieza el día que confirmemos tu pago.
+          </p>
+        )}
+        {!target && billing.next_period && (
           <p data-pay-period className="text-sm text-brand-ink bg-brand-soft/15 border border-brand-soft/50 rounded-xl px-4 py-2.5">
             Este pago cubre del <span className="font-bold">{longDay(billing.next_period[0])}</span> al <span className="font-bold">{longDay(billing.next_period[1])}</span>.
           </p>
@@ -109,7 +122,7 @@ export default function PayPlanDrawer({ open, billing, activate = false, onClose
           <>
             <p className="text-sm text-slate-600">Elige cómo vas a pagar.</p>
             <div className="space-y-2" role="radiogroup" aria-label="Cómo vas a pagar">
-              {billing.methods?.card && (
+              {billing.methods?.card && !target && (
                 <OptionCard type="button" role="radio" aria-checked={false} selected={false} data-pay-method="card" onClick={onCard} className="w-full text-left rounded-xl border px-4 py-3">
                   <span className="flex items-center gap-2 text-sm font-bold text-brand-ink"><CreditCard size={16} /> {cardTitle}</span>
                   <span className="block text-xs text-slate-500 mt-0.5">{cardHint}</span>

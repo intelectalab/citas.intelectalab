@@ -305,16 +305,16 @@ export default function ReportsPage() {
     const s = content?.summary as CashSummary;
     const registers = content?.registers ?? [];
     const differences = content?.differences ?? [];
-    const signed = (v: number) => (v > 0 ? `+${money(v)}` : money(v));
+    const signed = (v: number) => (v > 0 ? `+${money(v)}` : v < 0 ? `-${money(Math.abs(v))}` : money(v));
     return (
       <>
         <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4">
-          <Kpi id="cash-sessions" title="Turnos de caja" value={String(s.sessions)} note={`${s.closed} cerrados`} change={change('sessions')} icon={<Receipt size={18} />} color="text-slate-500" />
+          <Kpi id="cash-sessions" title="Turnos de caja" value={String(s.sessions)} note={`${s.closed} ${s.closed === 1 ? 'cerrado' : 'cerrados'}${s.with_difference ? ` · ${s.with_difference} con diferencia` : ''}`} change={change('sessions')} icon={<Receipt size={18} />} color="text-slate-500" />
           <Kpi id="cash-sales" title="Cobrado en caja" value={money(s.sales)} note={s.online ? `Más ${money(s.online)} cobrados en línea` : 'Ventas pagadas con dinero de la caja'} change={change('sales')} icon={<Wallet size={18} />} color="text-emerald-600" />
           <Kpi id="cash-income" title="Otros ingresos" value={money(s.income)} change={change('income')} icon={<ArrowDownToLine size={18} />} color="text-sky-600" />
           <Kpi id="cash-out" title="Gastos y retiros" value={s.expense === null || s.withdrawal === null ? '—' : money(s.expense + s.withdrawal)} note={s.refund ? `Más ${money(s.refund)} devueltos` : undefined} lowerIsBetter icon={<ArrowUpFromLine size={18} />} color="text-rose-700" />
           <Kpi id="cash-short" title="Faltantes" value={money(s.short === null ? null : Math.abs(s.short))} note="Al cerrar, faltó dinero" lowerIsBetter icon={<Scale size={18} />} color="text-amber-600" />
-          <Kpi id="cash-over" title="Sobrantes" value={money(s.over)} note={`${s.with_difference} ${s.with_difference === 1 ? 'cierre' : 'cierres'} con diferencia`} lowerIsBetter icon={<Scale size={18} />} color="text-violet-600" />
+          <Kpi id="cash-over" title="Sobrantes" value={money(s.over)} note="Al cerrar, sobró dinero" lowerIsBetter icon={<Scale size={18} />} color="text-violet-600" />
         </div>
         {!data?.money ? noMoney : (
           <>

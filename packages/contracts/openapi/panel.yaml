@@ -1,0 +1,390 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - API del panel
+  version: 1.0.0
+  description: >
+    Contrato de las respuestas que usa el panel (empresa y consola de la plataforma).
+    Los tipos de TypeScript se generan desde este archivo con npm run contracts en la raíz.
+    Toda respuesta de error trae el objeto error (código, mensaje, detalles e identificador de la solicitud).
+servers:
+  - url: /api
+paths:
+  /admin/errors:
+    get:
+      operationId: listPlatformErrors
+      summary: Errores del sistema
+      parameters:
+        - in: query
+          name: state
+          schema:
+            type: string
+            enum: [open, resolved, all]
+        - in: query
+          name: source
+          schema:
+            type: string
+            enum: [server, web]
+        - in: query
+          name: q
+          description: Texto o identificador de la solicitud
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista de errores agrupados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformErrorList'
+        default:
+          $ref: '#/components/responses/Error'
+  /admin/errors/{error}:
+    get:
+      operationId: showPlatformError
+      summary: Detalle de un error
+      parameters:
+        - in: path
+          name: error
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Detalle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformErrorDetail'
+        default:
+          $ref: '#/components/responses/Error'
+  /admin/queues:
+    get:
+      operationId: listQueues
+      summary: Trabajos en segundo plano
+      responses:
+        '200':
+          description: Colas y trabajos fallidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueOverview'
+        default:
+          $ref: '#/components/responses/Error'
+  /admin/queues/retry-all:
+    post:
+      operationId: retryAllJobs
+      summary: Reintentar todos los trabajos fallidos
+      responses:
+        '200':
+          description: Colas actualizadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueActionResult'
+        default:
+          $ref: '#/components/responses/Error'
+  /admin/queues/{job}/retry:
+    post:
+      operationId: retryJob
+      summary: Reintentar un trabajo fallido
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          description: Colas actualizadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueActionResult'
+        default:
+          $ref: '#/components/responses/Error'
+  /admin/queues/{job}:
+    delete:
+      operationId: discardJob
+      summary: Quitar un trabajo fallido de la lista
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          description: Colas actualizadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueActionResult'
+        default:
+          $ref: '#/components/responses/Error'
+  /announcements:
+    get:
+      operationId: listAnnouncementFeed
+      summary: Novedades de la plataforma para quien entra
+      parameters:
+        - in: query
+          name: all
+          description: Con 1 incluye las que la persona ya cerró
+          schema:
+            type: integer
+            enum: [0, 1]
+      responses:
+        '200':
+          description: Novedades vigentes para la empresa y el usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnouncementFeed'
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  parameters:
+    JobId:
+      in: path
+      name: job
+      required: true
+      schema:
+        type: string
+  responses:
+    Error:
+      description: Error normalizado
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    ErrorCode:
+      type: string
+      enum: [VALIDATION, UNAUTHENTICATED, MFA_REQUIRED, FORBIDDEN, OUT_OF_SCOPE, MODULE_DISABLED, NOT_FOUND, CONFLICT, INVALID_TRANSITION, SLOT_TAKEN, OUTSIDE_SCHEDULE, RULE_VIOLATION, RECORD_REQUIRED, INSUFFICIENT_STOCK, INSUFFICIENT_BALANCE, CASH_CLOSED, IDEMPOTENCY_MISMATCH, PLAN_LIMIT, TENANT_SUSPENDED, RATE_LIMITED, PROVIDER_ERROR, BAD_REQUEST, GONE, TOO_LARGE, SERVER_ERROR, UNAVAILABLE]
+    Error:
+      type: object
+      required: [message, error]
+      properties:
+        message:
+          type: string
+          description: Mensaje en español (igual a error.message)
+        code:
+          type: string
+          description: Código propio de la pantalla cuando lo hay (por ejemplo SESSION_EXPIRED)
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              $ref: '#/components/schemas/ErrorCode'
+            message:
+              type: string
+            reason:
+              type: string
+              description: Código propio cuando no es uno del contrato
+            errors:
+              type: object
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+            rule:
+              type: string
+            request_id:
+              type: string
+    PlatformErrorSource:
+      type: string
+      enum: [server, web]
+    PlatformError:
+      type: object
+      required: [id, source, kind, message, file, line, url, occurrences, first_seen_at, last_seen_at, resolved_at, tenant]
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/PlatformErrorSource'
+        kind:
+          type: string
+          nullable: true
+        message:
+          type: string
+        file:
+          type: string
+          nullable: true
+        line:
+          type: integer
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        occurrences:
+          type: integer
+        first_seen_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        tenant:
+          type: string
+          nullable: true
+    ErrorMonitoringSettings:
+      type: object
+      required: [notify, notify_every_minutes, sentry_enabled, has_sentry_dsn]
+      properties:
+        notify:
+          type: boolean
+        notify_every_minutes:
+          type: integer
+        sentry_enabled:
+          type: boolean
+        has_sentry_dsn:
+          type: boolean
+    PlatformErrorList:
+      type: object
+      required: [items, open, settings]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformError'
+        open:
+          type: integer
+        settings:
+          $ref: '#/components/schemas/ErrorMonitoringSettings'
+    PlatformErrorDetail:
+      allOf:
+        - $ref: '#/components/schemas/PlatformError'
+        - type: object
+          required: [method, user_email, sample]
+          properties:
+            method:
+              type: string
+              nullable: true
+            user_email:
+              type: string
+              nullable: true
+            sample:
+              type: object
+              properties:
+                trace:
+                  type: array
+                  items:
+                    type: string
+                stack:
+                  type: string
+                browser:
+                  type: string
+                url:
+                  type: string
+                request_id:
+                  type: string
+    QueueName:
+      type: string
+      enum: [default, messages, invoices, webhooks, reports]
+    QueueSummary:
+      type: object
+      required: [name, label, pending, retrying, oldest, failed]
+      properties:
+        name:
+          $ref: '#/components/schemas/QueueName'
+        label:
+          type: string
+        pending:
+          type: integer
+        retrying:
+          type: integer
+        oldest:
+          type: string
+          format: date-time
+          nullable: true
+        failed:
+          type: integer
+    FailedJob:
+      type: object
+      required: [id, queue, label, job, error, failed_at]
+      properties:
+        id:
+          type: string
+        queue:
+          type: string
+        label:
+          type: string
+        job:
+          type: string
+        error:
+          type: string
+        failed_at:
+          type: string
+    QueueOverview:
+      type: object
+      required: [supervised, connection, queues, failed]
+      properties:
+        supervised:
+          type: boolean
+        connection:
+          type: string
+        queues:
+          type: array
+          items:
+            $ref: '#/components/schemas/QueueSummary'
+        failed:
+          type: array
+          items:
+            $ref: '#/components/schemas/FailedJob'
+    QueueActionResult:
+      allOf:
+        - $ref: '#/components/schemas/QueueOverview'
+        - type: object
+          required: [message]
+          properties:
+            message:
+              type: string
+    AnnouncementKind:
+      type: string
+      enum: [news, maintenance, important]
+    AnnouncementFeedItem:
+      type: object
+      required: [id, title, body, kind, kind_label, starts_at, ends_at, link_url, link_label, dismissed]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        body:
+          type: string
+        kind:
+          $ref: '#/components/schemas/AnnouncementKind'
+        kind_label:
+          type: string
+        starts_at:
+          type: string
+        ends_at:
+          type: string
+          nullable: true
+        link_url:
+          type: string
+          nullable: true
+        link_label:
+          type: string
+          nullable: true
+        dismissed:
+          type: boolean
+    AnnouncementFeed:
+      type: object
+      required: [ready, items]
+      properties:
+        ready:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnnouncementFeedItem'

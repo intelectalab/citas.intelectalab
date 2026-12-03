@@ -105,7 +105,7 @@ class Memberships
             'status'           => $plan->status,
             'members'          => $members,
             'created_at'       => Carbon::parse($plan->created_at)->toIso8601String(),
-        ];
+        ] + Taxes::present($plan, (float) Sales::rules($tenant)['tax_rate']);
     }
 
     public const ALIVE = ['active', 'grace'];

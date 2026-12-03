@@ -24,5 +24,9 @@ class DemoDataSeeder extends Seeder
         }
 
         $this->call(DemoExtrasSeeder::class);
+
+        foreach (\App\Models\Tenant::all() as $tenant) {
+            \App\Support\CustomerStages::refresh($tenant);
+        }
     }
 }

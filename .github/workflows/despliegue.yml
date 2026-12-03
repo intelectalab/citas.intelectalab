@@ -1,0 +1,217 @@
+name: Despliegue
+
+on:
+  push:
+    branches: [staging]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      destino:
+        description: 'Dónde desplegar'
+        required: true
+        default: staging
+        type: choice
+        options: [staging, produccion]
+      recorridos:
+        description: 'Correr los recorridos contra staging al terminar'
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: despliegue-${{ github.event.inputs.destino || (startsWith(github.ref, 'refs/tags/') && 'produccion' || 'staging') }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  revisar:
+    name: Revisar secretos
+    runs-on: ubuntu-latest
+    outputs:
+      destino: ${{ steps.destino.outputs.destino }}
+      listo: ${{ steps.secretos.outputs.listo }}
+    steps:
+      - id: destino
+        run: |
+          if [ -n "${{ github.event.inputs.destino }}" ]; then
+            echo "destino=${{ github.event.inputs.destino }}" >> "$GITHUB_OUTPUT"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "destino=produccion" >> "$GITHUB_OUTPUT"
+          else
+            echo "destino=staging" >> "$GITHUB_OUTPUT"
+          fi
+
+      - id: secretos
+        env:
+          DESTINO: ${{ steps.destino.outputs.destino }}
+          STAGING_HOST: ${{ secrets.STAGING_SSH_HOST }}
+          STAGING_USER: ${{ secrets.STAGING_SSH_USER }}
+          STAGING_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          STAGING_KNOWN: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+          PROD_HOST: ${{ secrets.PROD_SSH_HOST }}
+          PROD_USER: ${{ secrets.PROD_SSH_USER }}
+          PROD_KEY: ${{ secrets.PROD_SSH_KEY }}
+          PROD_KNOWN: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+          PROD_HABILITADO: ${{ vars.PROD_HABILITADO }}
+        run: |
+          faltan=""
+          if [ "$DESTINO" = "staging" ]; then
+            [ -n "$STAGING_HOST" ] || faltan="$faltan STAGING_SSH_HOST"
+            [ -n "$STAGING_USER" ] || faltan="$faltan STAGING_SSH_USER"
+            [ -n "$STAGING_KEY" ] || faltan="$faltan STAGING_SSH_KEY"
+            [ -n "$STAGING_KNOWN" ] || faltan="$faltan STAGING_SSH_KNOWN_HOSTS"
+          else
+            [ -n "$PROD_HOST" ] || faltan="$faltan PROD_SSH_HOST"
+            [ -n "$PROD_USER" ] || faltan="$faltan PROD_SSH_USER"
+            [ -n "$PROD_KEY" ] || faltan="$faltan PROD_SSH_KEY"
+            [ -n "$PROD_KNOWN" ] || faltan="$faltan PROD_SSH_KNOWN_HOSTS"
+            [ "$PROD_HABILITADO" = "si" ] || faltan="$faltan PROD_HABILITADO(variable=si)"
+          fi
+          if [ -n "$faltan" ]; then
+            echo "listo=no" >> "$GITHUB_OUTPUT"
+            echo "### No se desplegó a $DESTINO" >> "$GITHUB_STEP_SUMMARY"
+            echo "Faltan:$faltan. Ver deploy/staging.md." >> "$GITHUB_STEP_SUMMARY"
+            echo "Faltan:$faltan. No se hace nada."
+          else
+            echo "listo=si" >> "$GITHUB_OUTPUT"
+          fi
+
+  staging:
+    name: Desplegar a staging
+    needs: revisar
+    if: needs.revisar.outputs.destino == 'staging' && needs.revisar.outputs.listo == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Llave SSH
+        env:
+          KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/despliegue && chmod 600 ~/.ssh/despliegue
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+
+      - name: Desplegar
+        env:
+          HOST: ${{ secrets.STAGING_SSH_HOST }}
+          USUARIO: ${{ secrets.STAGING_SSH_USER }}
+          PUERTO: ${{ secrets.STAGING_SSH_PORT || '22' }}
+        run: |
+          ssh -i ~/.ssh/despliegue -p "$PUERTO" -o BatchMode=yes "$USUARIO@$HOST" \
+            "APP_DIR='${{ vars.STAGING_APP_DIR || '/var/www/citas-staging' }}' APP_USER='${{ vars.STAGING_APP_USER || 'citas' }}' DB_NAME='${{ vars.STAGING_DB_NAME || 'citas_staging' }}' WEB_SERVICE='${{ vars.STAGING_WEB_SERVICE || 'citas-web-staging' }}' DEPLOY_REF='${{ github.sha }}' HEALTH_URL='${{ vars.STAGING_URL }}/api/modules' bash -s" < deploy/desplegar.sh
+
+  recorridos-staging:
+    name: Recorridos contra staging
+    needs: [revisar, staging]
+    if: needs.staging.result == 'success' && (github.event_name != 'workflow_dispatch' || github.event.inputs.recorridos == 'true') && vars.STAGING_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Llave SSH
+        env:
+          KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/despliegue && chmod 600 ~/.ssh/despliegue
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+
+      - name: Preparar cuentas de prueba en staging
+        env:
+          HOST: ${{ secrets.STAGING_SSH_HOST }}
+          USUARIO: ${{ secrets.STAGING_SSH_USER }}
+          PUERTO: ${{ secrets.STAGING_SSH_PORT || '22' }}
+        run: |
+          mkdir -p e2e/.cache
+          R='${{ vars.STAGING_APP_DIR || '/var/www/citas-staging' }}'
+          ssh -i ~/.ssh/despliegue -p "$PUERTO" -o BatchMode=yes "$USUARIO@$HOST" \
+            "cd $R/apps/api && sudo -u '${{ vars.STAGING_APP_USER || 'citas' }}' -H env E2E_STAGING=si ${{ vars.STAGING_PHP_BIN || 'php8.4' }} $R/e2e/support/prepare.php" > e2e/.cache/data.json
+
+      - name: Recorridos
+        working-directory: e2e
+        env:
+          CI: 'true'
+          BASE_URL: ${{ vars.STAGING_URL }}
+          BASE_API_URL: ${{ vars.STAGING_API_URL }}
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          node run.mjs --remote
+
+      - name: Informe de Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe-playwright-staging
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
+
+  carga-staging:
+    name: Línea base de carga en staging
+    needs: [revisar, staging]
+    if: needs.staging.result == 'success' && vars.STAGING_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: grafana/setup-k6-action@v1
+      - name: Correr k6
+        env:
+          BASE_URL: ${{ vars.STAGING_URL }}
+          BASE_API_URL: ${{ vars.STAGING_API_URL }}
+          SLUG: ${{ vars.STAGING_CARGA_SLUG || 'bella-aura' }}
+          CARGA_EMAIL: ${{ secrets.STAGING_CARGA_EMAIL }}
+          CARGA_PASSWORD: ${{ secrets.STAGING_CARGA_PASSWORD }}
+        run: k6 run --summary-export=carga/resultado.json carga/k6.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: carga-staging
+          path: carga/resultado.json
+          retention-days: 30
+
+  produccion:
+    name: Desplegar a producción
+    needs: revisar
+    if: needs.revisar.outputs.destino == 'produccion' && needs.revisar.outputs.listo == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: produccion
+      url: ${{ vars.PROD_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Llave SSH
+        env:
+          KEY: ${{ secrets.PROD_SSH_KEY }}
+          KNOWN: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/despliegue && chmod 600 ~/.ssh/despliegue
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+
+      - name: Desplegar
+        env:
+          HOST: ${{ secrets.PROD_SSH_HOST }}
+          USUARIO: ${{ secrets.PROD_SSH_USER }}
+          PUERTO: ${{ secrets.PROD_SSH_PORT || '22' }}
+        run: |
+          ssh -i ~/.ssh/despliegue -p "$PUERTO" -o BatchMode=yes "$USUARIO@$HOST" \
+            "APP_DIR='${{ vars.PROD_APP_DIR || '/var/www/citas' }}' APP_USER='${{ vars.PROD_APP_USER || 'citas' }}' DB_NAME='${{ vars.PROD_DB_NAME || 'citas' }}' WEB_SERVICE='${{ vars.PROD_WEB_SERVICE || 'citas-web' }}' DEPLOY_REF='${{ github.sha }}' HEALTH_URL='${{ vars.PROD_URL }}/api/modules' bash -s" < deploy/desplegar.sh

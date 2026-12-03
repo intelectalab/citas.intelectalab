@@ -264,10 +264,26 @@ class Tenant extends Model
 
     public function dependents(): array
     {
-        return array_merge(
+        $saved = $this->settings?->rules ?? [];
+        $overrides = [];
+
+        foreach (['enabled', 'required'] as $field) {
+            if (array_key_exists("dependents.{$field}", $saved)) {
+                $overrides[$field] = (bool) $saved["dependents.{$field}"];
+            }
+        }
+
+        $result = array_merge(
             ['enabled' => false, 'kind' => null, 'required' => false],
             $this->businessProfile('dependents'),
+            $overrides,
         );
+
+        if (!$result['enabled']) {
+            $result['required'] = false;
+        }
+
+        return $result;
     }
 
     public const TEMPLATE_RULE_ALIASES = [

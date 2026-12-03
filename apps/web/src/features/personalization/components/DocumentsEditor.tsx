@@ -9,7 +9,7 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
-import { resolveColors } from '@/lib/brand';
+import { resolveColors, inkOn } from '@/lib/brand';
 import type { BrandPayload } from '../portalLook';
 
 type Draft = { show_logo: boolean; footer: string; footer_auto: boolean; quote_terms: string; signature_name: string; signature_role: string };
@@ -230,7 +230,7 @@ export default function DocumentsEditor({ onOpenBrand }: { onOpenBrand: () => vo
         <div className="xl:sticky xl:top-4 space-y-2">
           <span className="text-xs font-bold text-slate-600">Vista previa de un presupuesto {dirty ? '(sin guardar)' : ''}</span>
           <div className="rounded-xl border border-slate-200 bg-white shadow-sm text-[9px] text-slate-700 aspect-[210/297] flex flex-col overflow-hidden" data-documents-preview>
-            <div className="px-3 py-2.5 text-white flex items-center gap-2" style={{ backgroundColor: color }}>
+            <div className="px-3 py-2.5 text-white flex items-center gap-2" style={{ backgroundColor: color, color: inkOn(color) }}>
               {logo && <span className="bg-white px-1.5 py-1"><img src={logo} alt="" className="max-h-6 max-w-16 object-contain" data-preview-logo /></span>}
               <span className="flex-1 min-w-0">
                 <span className="block text-[7px] uppercase tracking-widest opacity-80">Presupuesto</span>

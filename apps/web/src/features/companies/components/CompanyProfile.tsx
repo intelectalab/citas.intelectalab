@@ -11,6 +11,7 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 import FormCompany from './FormCompany';
 import CatalogImport from './CatalogImport';
+import DataMigration from './DataMigration';
 import PlanCard from '@/features/billing/components/PlanCard';
 import { type CompanyProfileData } from '../companies';
 
@@ -152,7 +153,7 @@ export default function CompanyProfile() {
           })}
         </div>
 
-        <PlanCard />
+        <PlanCard onChanged={load} />
 
         <section className={`${card} p-6 space-y-4`} data-card="code">
           <SectionTitle><KeyRound size={16} className="text-brand-accent" /> Código de empresa</SectionTitle>
@@ -163,11 +164,13 @@ export default function CompanyProfile() {
             </button>
           </div>
           <p className="text-xs text-slate-500">
-            Tus {vocab.clients.toLowerCase()} lo usan para crear su cuenta y reservar en línea. Tienes {data.totals.customers.toLocaleString('es-PE')} {vocab.clients.toLowerCase()} y {data.totals.services} servicios.
+            Tus {vocab.clients.toLowerCase()} lo usan para crear su cuenta y reservar en línea. Tienes {data.totals.customers.toLocaleString('es-PE')} {vocab.clients.toLowerCase()} y {data.totals.services} {data.totals.services === 1 ? 'servicio' : 'servicios'}.
           </p>
         </section>
 
         {data.can_edit && <CatalogImport />}
+
+        {data.can_edit && <DataMigration />}
 
         <section className={`${card} p-6 space-y-3 xl:col-span-3`} data-card="links">
           <SectionTitle><Settings size={16} className="text-brand-accent" /> Lo demás de tu empresa</SectionTitle>

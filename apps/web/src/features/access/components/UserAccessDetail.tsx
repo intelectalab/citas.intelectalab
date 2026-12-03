@@ -84,7 +84,7 @@ export default function UserAccessDetail() {
     }
   };
 
-  const security = async (action: 'unlock' | 'require_code' | 'default_code') => {
+  const security = async (action: 'unlock' | 'require_code' | 'default_code' | 'reset_code') => {
     if (!detail) return;
 
     try {
@@ -95,7 +95,9 @@ export default function UserAccessDetail() {
       setDetail(res.data);
       setNotice(action === 'unlock'
         ? `${detail.user.name} ya puede volver a entrar.`
-        : action === 'require_code'
+        : action === 'reset_code'
+          ? `Listo: la próxima vez que ${detail.user.name} entre se le pedirá un código nuevo, también en los equipos que había marcado como de confianza.`
+          : action === 'require_code'
           ? `Desde ahora ${detail.user.name} recibirá un código por correo cada vez que entre.`
           : `${detail.user.name} vuelve a lo de su rol: no se le pide código.`);
     } catch (err) {
@@ -254,6 +256,12 @@ export default function UserAccessDetail() {
                   <button type="button" data-action="toggle-code" disabled={busy !== ''} onClick={() => security(user.security?.mfa_mode === 'required' ? 'default_code' : 'require_code')} className="text-xs font-bold text-brand-accent hover:text-brand-ink transition-colors disabled:opacity-50">
                     {user.security.mfa_mode === 'required' ? 'Dejar de pedirle el código' : 'Pedirle siempre el código'}
                   </button>
+                )}
+                {isAdmin && detail.can_edit && (user.security.mfa_active || (user.security.trusted_devices ?? 0) > 0) && (
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100" data-row="reset-code">
+                    <span className="text-xs text-slate-500">{(user.security.trusted_devices ?? 0) > 0 ? `${user.security.trusted_devices === 1 ? 'Un equipo de confianza' : `${user.security.trusted_devices} equipos de confianza`}: ahí no se le pide código.` : 'Sin equipos de confianza.'}</span>
+                    <button type="button" data-action="reset-code" disabled={busy !== ''} onClick={() => security('reset_code')} className="text-xs font-bold text-brand-accent hover:text-brand-ink transition-colors disabled:opacity-50 shrink-0">Reiniciar código</button>
+                  </div>
                 )}
                 {user.security.locked_minutes && (
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">

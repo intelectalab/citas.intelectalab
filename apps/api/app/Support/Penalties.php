@@ -52,6 +52,39 @@ class Penalties
         return in_array($sale->deposit_outcome ?? null, ['refund_due', 'refunded', 'credited'], true) ? 0.0 : PaymentLinks::depositPaid($sale->id);
     }
 
+    public static function keepsDeposit(Tenant $tenant): bool
+    {
+        return (bool) AppointmentFlow::rule($tenant, 'noshow.keep_deposit');
+    }
+
+    public static function noShowDeposit(Tenant $tenant, Appointment $appointment): ?array
+    {
+        if (!in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true) || !PaymentLinks::ready()) {
+            return null;
+        }
+
+        $sale = Sales::ofAppointment($tenant->id, $appointment->id);
+
+        if (!$sale || ($sale->deposit_outcome ?? null) || !in_array($sale->status, ['partial', 'paid'], true)) {
+            return null;
+        }
+
+        $amount = PaymentLinks::depositPaid($sale->id);
+
+        if ($amount <= 0) {
+            return null;
+        }
+
+        $outcome = self::keepsDeposit($tenant) ? 'kept' : ($sale->customer_id && PaymentLinks::onCancel($tenant) === 'credit' ? 'credit' : 'refund');
+
+        return ['amount' => $amount, 'outcome' => $outcome, 'currency' => $appointment->currency ?? Currency::of($tenant)];
+    }
+
+    public static function retainedFor(Tenant $tenant, Appointment $appointment, string $kind): float
+    {
+        return $kind === self::NO_SHOW && !self::keepsDeposit($tenant) ? 0.0 : self::retainedDeposit($tenant, $appointment);
+    }
+
     public static function amount(Tenant $tenant, Appointment $appointment, string $kind): float
     {
         if (!self::enabled($tenant) || $appointment->customer_package_id || !$appointment->customer_id) {
@@ -65,7 +98,7 @@ class Penalties
             return 0.0;
         }
 
-        return max(0, round($price * $percent / 100 - self::retainedDeposit($tenant, $appointment), 2));
+        return max(0, round($price * $percent / 100 - self::retainedFor($tenant, $appointment, $kind), 2));
     }
 
     public static function insideWindow(Tenant $tenant, Appointment $appointment, ?Carbon $now = null): bool
@@ -158,7 +191,7 @@ class Penalties
             'discount'       => 0,
             'total'          => $amount,
             'appointment_id' => $appointment->id,
-            'details'        => json_encode(['penalty' => $kind, 'percent' => $percent, 'deposit_retained' => self::retainedDeposit($tenant, $appointment)]),
+            'details'        => json_encode(['penalty' => $kind, 'percent' => $percent, 'deposit_retained' => self::retainedFor($tenant, $appointment, $kind)]),
         ]);
 
         Audit::log(request(), 'sale.penalty', [

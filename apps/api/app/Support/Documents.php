@@ -107,7 +107,7 @@ class Documents
 
     public static function signaturePath(string $tenantId): ?string
     {
-        foreach (Storage::disk('local')->files("branding/{$tenantId}") as $file) {
+        foreach (\App\Support\Files::disk()->files("branding/{$tenantId}") as $file) {
             if (str_starts_with(basename($file), 'signature.')) {
                 return $file;
             }
@@ -119,10 +119,10 @@ class Documents
     public static function storeSignature(Request $request, Tenant $tenant, UploadedFile $file): void
     {
         while ($path = self::signaturePath($tenant->id)) {
-            Storage::disk('local')->delete($path);
+            \App\Support\Files::disk()->delete($path);
         }
 
-        Storage::disk('local')->putFileAs("branding/{$tenant->id}", $file, 'signature.' . strtolower($file->extension() ?: 'png'));
+        \App\Support\Files::disk()->putFileAs("branding/{$tenant->id}", $file, 'signature.' . strtolower($file->extension() ?: 'png'));
         $stored = self::stored($tenant);
         $stored['signature_version'] = now()->timestamp;
         self::write($tenant, $stored);
@@ -132,7 +132,7 @@ class Documents
     public static function removeSignature(Request $request, Tenant $tenant): void
     {
         while ($path = self::signaturePath($tenant->id)) {
-            Storage::disk('local')->delete($path);
+            \App\Support\Files::disk()->delete($path);
         }
 
         AuditEvent::record($request, 'tenant.signature_removed', $tenant, ['firma' => 'Imagen de firma y sello'], null);
@@ -140,7 +140,7 @@ class Documents
 
     public static function professionalSignaturePath(Professional $professional): ?string
     {
-        foreach (Storage::disk('local')->files("branding/{$professional->tenant_id}/signatures") as $file) {
+        foreach (\App\Support\Files::disk()->files("branding/{$professional->tenant_id}/signatures") as $file) {
             if (str_starts_with(basename($file), $professional->id . '.')) {
                 return $file;
             }
@@ -152,10 +152,10 @@ class Documents
     public static function storeProfessionalSignature(Request $request, Professional $professional, UploadedFile $file): void
     {
         while ($path = self::professionalSignaturePath($professional)) {
-            Storage::disk('local')->delete($path);
+            \App\Support\Files::disk()->delete($path);
         }
 
-        Storage::disk('local')->putFileAs("branding/{$professional->tenant_id}/signatures", $file, $professional->id . '.' . strtolower($file->extension() ?: 'png'));
+        \App\Support\Files::disk()->putFileAs("branding/{$professional->tenant_id}/signatures", $file, $professional->id . '.' . strtolower($file->extension() ?: 'png'));
         $professional->forceFill(['signature_url' => "/professionals/{$professional->id}/signature?v=" . now()->timestamp])->save();
         AuditEvent::record($request, 'professional.signature_changed', $professional->tenant, null, ['profesional' => $professional->display_name]);
     }
@@ -163,7 +163,7 @@ class Documents
     public static function removeProfessionalSignature(Request $request, Professional $professional): void
     {
         while ($path = self::professionalSignaturePath($professional)) {
-            Storage::disk('local')->delete($path);
+            \App\Support\Files::disk()->delete($path);
         }
 
         $professional->forceFill(['signature_url' => null])->save();
@@ -172,11 +172,11 @@ class Documents
 
     public static function dataUri(?string $path): ?string
     {
-        if (!$path || !Storage::disk('local')->exists($path)) {
+        if (!$path || !\App\Support\Files::disk()->exists($path)) {
             return null;
         }
 
-        $absolute = Storage::disk('local')->path($path);
+        $absolute = \App\Support\Files::localPath($path);
         $type = @getimagesize($absolute)['mime'] ?? null;
 
         if ($type === 'image/webp') {
@@ -193,17 +193,19 @@ class Documents
         }
 
         return in_array($type, ['image/png', 'image/jpeg'], true)
-            ? "data:{$type};base64," . base64_encode(Storage::disk('local')->get($path))
+            ? "data:{$type};base64," . base64_encode(\App\Support\Files::disk()->get($path))
             : null;
     }
 
     public static function forPdf(Tenant $tenant): array
     {
         $look = self::present($tenant);
+        $color = Contrast::hex(Branding::primary($tenant) ?? $tenant->businessType?->color ?? Branding::DEFAULTS['primary'], Branding::DEFAULTS['primary']);
 
         return [
             'logo'      => $look['show_logo'] ? self::dataUri(Branding::logoPath($tenant->id, 'light')) : null,
-            'color'     => Branding::primary($tenant) ?? $tenant->businessType?->color ?? Branding::DEFAULTS['primary'],
+            'color'     => $color,
+            'on_color'  => Contrast::on($color),
             'footer'    => $look['footer'],
             'terms'     => $look['quote_terms'],
             'signature' => [

@@ -68,7 +68,7 @@ class ReportController extends Controller
 
         $ownPro = \App\Models\Professional::where('tenant_id', $tenant->id)->where('user_id', $user->id)->value('id');
         $ownOnly = !$user->allows('reports.view') || Access::scopeOf($user) === 'own';
-        abort_if($ownOnly && !$ownPro, 403, 'Tu cuenta no está ligada a un profesional: no hay números propios que mostrar.');
+        \App\Support\Access::outOfScopeIf($ownOnly && !$ownPro, 'Tu cuenta no está ligada a un profesional: no hay números propios que mostrar.');
         abort_if($ownOnly && !$user->allows('reports.own') && !$user->allows('reports.view'), 403);
 
         $available = fn (string $key) => match ($key) {

@@ -222,7 +222,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
     ...(profile.quotes ?? []).map((q) => ({ id: `q-${q.id}`, at: q.created_at, tone: q.status === 'accepted' ? 'bg-emerald-500' : 'bg-amber-500', title: `Presupuesto ${q.code} · ${money(q.total)}`, detail: [q.title, q.status_label].filter(Boolean).join(' · '), href: `/quotes?quote=${q.id}` })),
     ...notes.map((note) => ({ id: `n-${note.id}`, at: note.created_at, tone: 'bg-amber-400', title: `Nota de ${note.author}${note.is_private ? ' (privada)' : ''}`, detail: note.body.length > 90 ? `${note.body.slice(0, 90)}…` : note.body, open: () => setTab('notes') })),
     ...(profile.messages ?? []).map((m) => ({ id: `m-${m.id}`, at: m.created_at, tone: m.status === 'failed' ? 'bg-rose-500' : 'bg-slate-400', title: `${CHANNEL_NAMES[m.channel] ?? m.channel}: ${m.summary}`, detail: m.status_label })),
-    ...(profile.loyalty?.movements ?? []).map((x) => ({ id: `l-${x.id}`, at: x.created_at, tone: x.points > 0 ? 'bg-emerald-500' : 'bg-amber-500', title: `${x.points > 0 ? '+' : ''}${x.points} puntos`, detail: [x.type_label, x.reason, x.sale_code].filter(Boolean).join(' · '), open: () => setTab('loyalty') })),
+    ...(profile.loyalty?.movements ?? []).map((x) => ({ id: `l-${x.id}`, at: x.created_at, tone: x.points > 0 ? 'bg-emerald-500' : 'bg-amber-500', title: `${x.points > 0 ? '+' : ''}${x.points} ${x.points === 1 ? 'punto' : 'puntos'}`, detail: [x.type_label, x.reason, x.sale_code].filter(Boolean).join(' · '), open: () => setTab('loyalty') })),
   ].filter((item) => item.at).sort((a, b) => (a.at < b.at ? 1 : -1));
 
   const activeMemberships = (profile.memberships ?? []).filter((m) => ['active', 'grace', 'paused'].includes(m.status));

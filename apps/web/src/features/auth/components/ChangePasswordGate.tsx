@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Eye, EyeOff, KeyRound, Lock } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
+import PasswordRules, { PASSWORD_HINT, PASSWORD_WEAK, strongPassword } from '@/features/auth/components/PasswordRules';
 
 const inputClass = 'w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 font-medium placeholder-slate-400 focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all';
 
@@ -24,6 +25,10 @@ export default function ChangePasswordGate({ children }: { children: React.React
     e.preventDefault();
     if (password !== confirm) {
       setError('Las dos contraseñas no coinciden.');
+      return;
+    }
+    if (!strongPassword(password)) {
+      setError(PASSWORD_WEAK);
       return;
     }
     try {
@@ -51,7 +56,7 @@ export default function ChangePasswordGate({ children }: { children: React.React
         <div className="space-y-2">
           <span className="w-11 h-11 rounded-2xl bg-brand-soft/20 text-brand-ink flex items-center justify-center"><KeyRound size={20} /></span>
           <h1 className="text-2xl font-black text-brand-ink tracking-tight">Crea tu contraseña</h1>
-          <p className="text-sm text-slate-500">Entraste con una contraseña temporal. Antes de seguir, elige una que solo tú conozcas (al menos 8 caracteres).</p>
+          <p className="text-sm text-slate-500">Entraste con una contraseña temporal. Antes de seguir, elige una que solo tú conozcas. {PASSWORD_HINT}</p>
         </div>
         {error && <p role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs font-medium">{error}</p>}
         {fields.map((field) => (
@@ -66,6 +71,7 @@ export default function ChangePasswordGate({ children }: { children: React.React
             </div>
           </div>
         ))}
+        <PasswordRules value={password} />
         <button type="submit" disabled={busy} className="w-full bg-brand hover:bg-brand-hover text-white font-bold py-3 px-6 rounded-xl text-sm shadow-md transition-all disabled:opacity-70">
           {busy ? 'Guardando...' : 'Guardar y continuar'}
         </button>

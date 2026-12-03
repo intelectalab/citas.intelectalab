@@ -57,10 +57,18 @@ class DataExports
             'after_data'    => ['title' => 'Todos los datos de la empresa', 'format' => 'xlsx', 'scope' => 'all', 'rows' => 0, 'export_id' => $id],
         ]);
 
+        if ($request && Notifier::available()) {
+            $who = trim("{$user->first_name} {$user->last_name}") ?: 'Una persona del equipo';
+
+            foreach (array_diff(Notifier::adminIds($tenant->id), [$user->id]) as $adminId) {
+                Notifier::send($tenant->id, $adminId, 'customers.exported', 'Pidieron todos los datos de la empresa', "{$who} pidió el archivo con todos los datos de la empresa, incluida la lista de clientes.", '/audit', 'data_export', $id, "export-warn:{$id}:{$adminId}");
+            }
+        }
+
         if (config('queue.default') === 'sync' || app()->runningInConsole()) {
             self::run($id);
         } else {
-            dispatch(fn () => self::run($id))->afterResponse();
+            Queues::run(new \App\Jobs\RunDataExportJob($id, $tenant->id), fn () => self::run($id), $tenant->id);
         }
 
         return DB::table('data_exports')->where('id', $id)->first();
@@ -68,7 +76,7 @@ class DataExports
 
     public static function run(string $id): void
     {
-        $row = Rls::bypass(fn () => DB::table('data_exports')->where('id', $id)->first());
+        $row = DB::table('data_exports')->where('id', $id)->first();
 
         if (!$row || !in_array($row->status, ['queued', 'running'], true)) {
             return;
@@ -87,13 +95,13 @@ class DataExports
                 $tenant = Tenant::findOrFail($row->tenant_id);
                 $sheets = DataBackup::sheets($tenant);
                 $path = "exports/{$tenant->id}/{$row->id}.xlsx";
-                Storage::disk('local')->put($path, self::xlsx($sheets));
+                \App\Support\Files::disk()->put($path, self::xlsx($sheets));
                 $rows = array_sum(array_map(fn ($sheet) => count($sheet['rows']), $sheets));
 
                 DB::table('data_exports')->where('id', $row->id)->update([
                     'status'      => 'ready',
                     'file_path'   => $path,
-                    'file_size'   => Storage::disk('local')->size($path),
+                    'file_size'   => \App\Support\Files::disk()->size($path),
                     'rows'        => $rows,
                     'finished_at' => now(),
                     'expires_at'  => now()->addDays(self::DAYS),
@@ -116,19 +124,18 @@ class DataExports
             return ['run' => 0, 'removed' => 0];
         }
 
-        return Rls::bypass(function () {
-            $run = 0;
+        $pending = Rls::bypass(fn () => DB::table('data_exports')->where(fn ($q) => $q->where('status', 'queued')->orWhere(fn ($r) => $r->where('status', 'running')->where('started_at', '<', now()->subMinutes(30))))->where('created_at', '<', now()->subMinute())->get(['id', 'tenant_id']));
 
-            foreach (DB::table('data_exports')->where(fn ($q) => $q->where('status', 'queued')->orWhere(fn ($r) => $r->where('status', 'running')->where('started_at', '<', now()->subMinutes(30))))->where('created_at', '<', now()->subMinute())->pluck('id') as $id) {
-                DB::table('data_exports')->where('id', $id)->update(['status' => 'queued']);
-                self::run($id);
-                $run++;
-            }
+        $run = TenantJobs::forEachTenant($pending, function (object $row) {
+            DB::table('data_exports')->where('id', $row->id)->update(['status' => 'queued']);
+            self::run($row->id);
+        });
 
+        return Rls::bypass(function () use ($run) {
             $removed = 0;
 
             foreach (DB::table('data_exports')->where('status', 'ready')->whereNotNull('file_path')->where('expires_at', '<', now())->get(['id', 'file_path']) as $old) {
-                Storage::disk('local')->delete($old->file_path);
+                \App\Support\Files::disk()->delete($old->file_path);
                 DB::table('data_exports')->where('id', $old->id)->update(['file_path' => null, 'updated_at' => now()]);
                 $removed++;
             }
@@ -173,15 +180,15 @@ class DataExports
 
     public static function download(string $id)
     {
-        $row = Rls::bypass(fn () => DB::table('data_exports')->where('id', $id)->first());
+        $row = DB::table('data_exports')->where('id', $id)->first();
         $where = $row && ($row->kind ?? 'all') === ReportExports::KIND ? 'Reportes' : 'Mi empresa → Plan';
-        abort_unless($row && $row->status === 'ready' && $row->file_path && Storage::disk('local')->exists($row->file_path), 404, "Este enlace ya no sirve. Pide un archivo nuevo en {$where}.");
+        abort_unless($row && $row->status === 'ready' && $row->file_path && \App\Support\Files::disk()->exists($row->file_path), 404, "Este enlace ya no sirve. Pide un archivo nuevo en {$where}.");
         abort_if($row->expires_at && Carbon::parse($row->expires_at)->isPast(), 410, "Este enlace venció. Pide un archivo nuevo en {$where}.");
-        Rls::bypass(fn () => DB::table('data_exports')->where('id', $id)->update(['downloaded_at' => now()]));
-        $company = Rls::bypass(fn () => DB::table('tenants')->where('id', $row->tenant_id)->value('name')) ?? 'empresa';
+        DB::table('data_exports')->where('id', $id)->update(['downloaded_at' => now()]);
+        $company = DB::table('tenants')->where('id', $row->tenant_id)->value('name') ?? 'empresa';
         $name = ($row->kind ?? 'all') === ReportExports::KIND ? ReportExports::fileName($row) : 'Datos de ' . Str::slug($company) . ' ' . Carbon::parse($row->finished_at)->format('Y-m-d') . '.xlsx';
 
-        return Storage::disk('local')->download($row->file_path, $name, [
+        return \App\Support\Files::disk()->download($row->file_path, $name, [
             'Cache-Control' => 'private, no-store',
         ]);
     }

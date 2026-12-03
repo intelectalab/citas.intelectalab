@@ -69,7 +69,7 @@ use App\Http\Controllers\Api\CurrencyController;
 Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:10,1');
 Route::post('/login/verify', [LoginController::class, 'verify'])->middleware('throttle:10,1');
 Route::post('/login/resend', [LoginController::class, 'resend'])->middleware('throttle:5,1');
-Route::post('/password/forgot', [\App\Http\Controllers\Auth\PasswordController::class, 'forgot'])->middleware('throttle:5,1');
+Route::post('/password/forgot', [\App\Http\Controllers\Auth\PasswordController::class, 'forgot'])->middleware('throttle:password-forgot');
 Route::get('/password/reset/{token}', [\App\Http\Controllers\Auth\PasswordController::class, 'show'])->middleware('throttle:20,1');
 Route::post('/password/reset', [\App\Http\Controllers\Auth\PasswordController::class, 'reset'])->middleware('throttle:10,1');
 Route::post('/register-customer', [RegisterCustomerController::class, 'register'])->middleware(['throttle:10,1', 'idempotent']);
@@ -103,8 +103,12 @@ Route::post('/pay/{token}/conversion', [\App\Http\Controllers\Api\BookingConvers
 Route::post('/webhooks/payments/{provider}/{owner?}', [PaymentController::class, 'webhook'])->middleware('throttle:240,1');
 Route::get('/webhooks/whatsapp/{tenant}', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'verify'])->whereUuid('tenant')->middleware('throttle:60,1');
 Route::post('/webhooks/whatsapp/{tenant}', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'receive'])->whereUuid('tenant')->middleware('throttle:600,1');
+Route::post('/webhooks/email/platform/{token}', [\App\Http\Controllers\Api\PlatformMailController::class, 'bounceWebhook'])->middleware('throttle:600,1');
+Route::post('/webhooks/email/{tenant}/{token}', [\App\Http\Controllers\Api\SmsSettingsController::class, 'webhook'])->middleware('throttle:600,1');
 Route::get('/promotions/unsubscribe/{recipient}', [CampaignController::class, 'unsubscribeShow'])->middleware('throttle:60,1');
 Route::post('/promotions/unsubscribe/{recipient}', [CampaignController::class, 'unsubscribe'])->middleware('throttle:20,1');
+Route::get('/promotions/click/{recipient}', [CampaignController::class, 'click'])->whereUuid('recipient')->name('promotions.click')->middleware(['signed:relative', 'throttle:120,1']);
+Route::get('/promotions/open/{recipient}', [CampaignController::class, 'open'])->whereUuid('recipient')->name('promotions.open')->middleware(['signed:relative', 'throttle:240,1']);
 Route::prefix('/public/appointment/{token}')->group(function () {
     Route::get('/', [\App\Http\Controllers\Api\AppointmentLinkController::class, 'show'])->middleware('throttle:public-booking-read');
     Route::post('/confirm', [\App\Http\Controllers\Api\AppointmentLinkController::class, 'linkConfirm'])->middleware('throttle:public-booking-read');
@@ -136,7 +140,7 @@ Route::prefix('docs')->middleware('throttle:60,1')->group(function () {
     Route::get('/openapi.json', [\App\Http\Controllers\Api\ApiDocsController::class, 'json']);
 });
 
-Route::prefix('v1')->middleware([\App\Http\Middleware\AuthenticateApiKey::class, 'idempotent'])->group(function () {
+Route::prefix('v1')->middleware(['throttle:public-api-ip', \App\Http\Middleware\AuthenticateApiKey::class, 'idempotent'])->group(function () {
     Route::get('/services', [\App\Http\Controllers\Api\V1\PublicApiController::class, 'services']);
     Route::get('/branches', [\App\Http\Controllers\Api\V1\PublicApiController::class, 'branches']);
     Route::get('/professionals', [\App\Http\Controllers\Api\V1\PublicApiController::class, 'professionals']);
@@ -166,6 +170,7 @@ Route::prefix('web')->group(function () {
     Route::get('/site', [\App\Http\Controllers\Api\WebController::class, 'site'])->middleware('throttle:240,1,web-site');
     Route::get('/rubros/{slug}', [\App\Http\Controllers\Api\WebController::class, 'businessType'])->where('slug', '[a-z0-9_-]+')->middleware('throttle:240,1,web-businessType');
     Route::get('/posts', [\App\Http\Controllers\Api\WebController::class, 'posts'])->middleware('throttle:240,1,web-posts');
+    Route::get('/cms-export', [\App\Http\Controllers\Api\CmsController::class, 'export'])->middleware('throttle:10,1,cms-export');
     Route::get('/posts/{post}/cover', [\App\Http\Controllers\Api\WebController::class, 'cover'])->middleware('throttle:240,1,web-cover');
     Route::get('/blog/{slug}', [\App\Http\Controllers\Api\WebController::class, 'post'])->where('slug', '[a-z0-9-]+')->middleware('throttle:240,1,web-post');
     Route::get('/sitemap', [\App\Http\Controllers\Api\WebController::class, 'sitemap'])->middleware('throttle:120,1,web-sitemap');
@@ -205,6 +210,7 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::post('/tenants/{tenant}/reactivate', [TenantController::class, 'reactivate']);
         Route::put('/tenants/{tenant}/plan', [TenantController::class, 'changePlan']);
         Route::put('/tenants/{tenant}/business-type', [TenantController::class, 'changeBusinessType']);
+        Route::get('/tenants/{tenant}/business-type/preview', [\App\Http\Controllers\Api\BusinessTypeChangeController::class, 'preview']);
         Route::put('/tenants/{tenant}/modules', [TenantController::class, 'updateModules']);
 
         Route::post('/tenants/{tenant}/subscription/payments', [TenantSubscriptionController::class, 'registerPayment']);
@@ -221,6 +227,9 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::put('/admin/platform-mail', [\App\Http\Controllers\Api\PlatformMailController::class, 'update']);
         Route::delete('/admin/platform-mail', [\App\Http\Controllers\Api\PlatformMailController::class, 'destroy']);
         Route::post('/admin/platform-mail/test', [\App\Http\Controllers\Api\PlatformMailController::class, 'test'])->middleware('throttle:10,1');
+        Route::get('/admin/platform-mail/bounces', [\App\Http\Controllers\Api\PlatformMailController::class, 'bounces']);
+        Route::delete('/admin/platform-mail/bounces/{id}', [\App\Http\Controllers\Api\PlatformMailController::class, 'releaseBounce'])->whereUuid('id');
+        Route::get('/admin/integrations/status', [\App\Http\Controllers\Api\PlatformIntegrationStatusController::class, 'show']);
         Route::get('/admin/integrations', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'show']);
         Route::put('/admin/integrations/ai', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'saveAi']);
         Route::post('/admin/integrations/ai/test', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'testAi'])->middleware('throttle:10,1');
@@ -253,6 +262,7 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::get('/admin/web/leads/{lead}', [\App\Http\Controllers\Api\PlatformWebController::class, 'lead'])->whereUuid('lead');
         Route::put('/admin/web/leads/{lead}/stage', [\App\Http\Controllers\Api\PlatformWebController::class, 'stage'])->whereUuid('lead');
         Route::post('/admin/web/leads/{lead}/notes', [\App\Http\Controllers\Api\PlatformWebController::class, 'note'])->whereUuid('lead');
+        Route::post('/admin/cms/ticket', [\App\Http\Controllers\Api\CmsController::class, 'ticket'])->middleware('throttle:20,1');
         Route::get('/admin/web/settings', [\App\Http\Controllers\Api\PlatformWebController::class, 'settings']);
         Route::put('/admin/web/settings', [\App\Http\Controllers\Api\PlatformWebController::class, 'updateSettings']);
         Route::get('/admin/web/posts', [\App\Http\Controllers\Api\PlatformWebController::class, 'posts']);
@@ -282,6 +292,8 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::get('/admin/billing/whatsapp', [\App\Http\Controllers\Api\PlatformAddonController::class, 'whatsapp']);
         Route::put('/admin/billing/whatsapp', [\App\Http\Controllers\Api\PlatformAddonController::class, 'saveWhatsapp']);
         Route::post('/admin/billing/whatsapp/test', [\App\Http\Controllers\Api\PlatformAddonController::class, 'testWhatsapp'])->middleware('throttle:10,1');
+        Route::post('/admin/billing/whatsapp/templates/sync', [\App\Http\Controllers\Api\PlatformAddonController::class, 'syncWhatsappTemplates'])->middleware('throttle:20,1');
+        Route::post('/admin/billing/whatsapp/templates', [\App\Http\Controllers\Api\PlatformAddonController::class, 'submitWhatsappTemplate'])->middleware('throttle:20,1');
         Route::delete('/admin/billing/whatsapp', [\App\Http\Controllers\Api\PlatformAddonController::class, 'destroyWhatsapp']);
         Route::get('/admin/billing/invoicing', [\App\Http\Controllers\Api\PlanOperationsController::class, 'invoicing']);
         Route::put('/admin/billing/invoicing', [\App\Http\Controllers\Api\PlanOperationsController::class, 'saveInvoicing']);
@@ -291,6 +303,10 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::put('/admin/errors/{error}', [\App\Http\Controllers\Api\PlanOperationsController::class, 'resolveError'])->whereUuid('error');
         Route::get('/admin/errors-settings', [\App\Http\Controllers\Api\PlanOperationsController::class, 'errorSettings']);
         Route::put('/admin/errors-settings', [\App\Http\Controllers\Api\PlanOperationsController::class, 'saveErrorSettings']);
+        Route::get('/admin/queues', [\App\Http\Controllers\Api\QueueMonitorController::class, 'index']);
+        Route::post('/admin/queues/retry-all', [\App\Http\Controllers\Api\QueueMonitorController::class, 'retryAll']);
+        Route::post('/admin/queues/{job}/retry', [\App\Http\Controllers\Api\QueueMonitorController::class, 'retry']);
+        Route::delete('/admin/queues/{job}', [\App\Http\Controllers\Api\QueueMonitorController::class, 'destroy']);
         Route::get('/admin/help-articles', [\App\Http\Controllers\Api\PlanOperationsController::class, 'helpArticles']);
         Route::post('/admin/help-articles', [\App\Http\Controllers\Api\PlanOperationsController::class, 'storeHelpArticle']);
         Route::put('/admin/help-articles/{article}', [\App\Http\Controllers\Api\PlanOperationsController::class, 'updateHelpArticle'])->whereUuid('article');
@@ -310,13 +326,17 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::get('/admin/business-types/{business_type}/tenants', [BusinessTypeController::class, 'tenants']);
         Route::post('/admin/business-types/{business_type}/apply', [BusinessTypeController::class, 'apply']);
         Route::post('/admin/business-types/{business_type}/reset', [BusinessTypeController::class, 'reset']);
+        Route::get('/admin/business-types/{business_type}/versions', [\App\Http\Controllers\Api\BusinessTypeChangeController::class, 'versions']);
+        Route::get('/admin/business-types/{business_type}/versions/{version}', [\App\Http\Controllers\Api\BusinessTypeChangeController::class, 'version']);
+        Route::post('/admin/business-types/{business_type}/versions/{version}/restore', [\App\Http\Controllers\Api\BusinessTypeChangeController::class, 'restore']);
         Route::apiResource('tenant-contacts', TenantContactController::class);
     });
 });
 
-Route::middleware(['auth:sanctum', 'customer', 'idempotent'])->prefix('portal')->group(function () {
+Route::middleware(['auth:sanctum', 'customer', 'throttle:portal', 'idempotent'])->prefix('portal')->group(function () {
     Route::get('/overview', [PortalController::class, 'overview']);
     Route::get('/surveys', [\App\Http\Controllers\Api\PortalSurveyController::class, 'index']);
+    Route::get('/help', [\App\Http\Controllers\Api\PlanOperationsController::class, 'portalHelp']);
     Route::get('/privacy', [PortalController::class, 'privacy']);
     Route::post('/privacy/accept', [PortalController::class, 'acceptPrivacyNow']);
     Route::put('/profile', [PortalController::class, 'updateProfile']);
@@ -373,7 +393,7 @@ Route::prefix('kiosk')->middleware('throttle:60,1')->group(function () {
     Route::post('/{code}/queue', [WalkinController::class, 'kioskRegister'])->middleware('throttle:15,1');
 });
 
-Route::middleware(['auth:sanctum', 'staff', 'plan', 'idempotent'])->group(function () {
+Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempotent'])->group(function () {
     Route::post('/subscriptions/subscribe', [SubscriptionController::class, 'subscribe']);
     Route::put('/account/password', [\App\Http\Controllers\Api\AccountPasswordController::class, 'update'])->middleware('throttle:10,1');
     Route::get('/account/devices', [\App\Http\Controllers\Api\AccountDeviceController::class, 'index']);
@@ -480,13 +500,13 @@ Route::middleware(['auth:sanctum', 'staff', 'plan', 'idempotent'])->group(functi
         Route::put('/automations/{automation}', [AutomationController::class, 'update'])->middleware('perm:automations.edit');
     });
 
-    Route::get('/surveys', [\App\Http\Controllers\Api\SurveyController::class, 'index'])->middleware('perm:surveys.view');
-    Route::get('/surveys/settings', [\App\Http\Controllers\Api\SurveyController::class, 'settings'])->middleware('perm:surveys.view');
-    Route::put('/surveys/settings', [\App\Http\Controllers\Api\SurveyController::class, 'saveSettings'])->middleware('perm:surveys.edit');
-    Route::get('/surveys/{survey}', [\App\Http\Controllers\Api\SurveyController::class, 'show'])->middleware('perm:surveys.view')->whereUuid('survey');
-    Route::put('/surveys/{survey}/recovery', [\App\Http\Controllers\Api\SurveyController::class, 'followUp'])->middleware('perm:surveys.edit')->whereUuid('survey');
-    Route::put('/surveys/{survey}/publish', [\App\Http\Controllers\Api\SurveyController::class, 'publish'])->middleware('perm:surveys.edit')->whereUuid('survey');
-    Route::put('/surveys/{survey}/reply', [\App\Http\Controllers\Api\SurveyController::class, 'reply'])->middleware('perm:surveys.edit')->whereUuid('survey');
+    Route::get('/surveys', [\App\Http\Controllers\Api\SurveyController::class, 'index'])->middleware(['module:surveys', 'perm:surveys.view']);
+    Route::get('/surveys/settings', [\App\Http\Controllers\Api\SurveyController::class, 'settings'])->middleware(['module:surveys', 'perm:surveys.view']);
+    Route::put('/surveys/settings', [\App\Http\Controllers\Api\SurveyController::class, 'saveSettings'])->middleware(['module:surveys', 'perm:surveys.edit']);
+    Route::get('/surveys/{survey}', [\App\Http\Controllers\Api\SurveyController::class, 'show'])->middleware(['module:surveys', 'perm:surveys.view'])->whereUuid('survey');
+    Route::put('/surveys/{survey}/recovery', [\App\Http\Controllers\Api\SurveyController::class, 'followUp'])->middleware(['module:surveys', 'perm:surveys.edit'])->whereUuid('survey');
+    Route::put('/surveys/{survey}/publish', [\App\Http\Controllers\Api\SurveyController::class, 'publish'])->middleware(['module:surveys', 'perm:surveys.edit'])->whereUuid('survey');
+    Route::put('/surveys/{survey}/reply', [\App\Http\Controllers\Api\SurveyController::class, 'reply'])->middleware(['module:surveys', 'perm:surveys.edit'])->whereUuid('survey');
 
     Route::middleware('module:walkin')->group(function () {
         Route::get('/walkins', [WalkinController::class, 'index'])->middleware('perm:walkin.view');
@@ -542,7 +562,7 @@ Route::middleware(['auth:sanctum', 'staff', 'plan', 'idempotent'])->group(functi
         Route::get('/appointments/metrics', [AppointmentController::class, 'metrics'])->middleware('perm:attention.view');
         Route::get('/appointments/customer-notes', [AppointmentController::class, 'customerNotes'])->middleware('perm:agenda.create');
 
-        Route::get('/appointments/customer-duplicates', [AppointmentController::class, 'customerDuplicates'])->middleware('perm:customers.create');
+        Route::match(['get', 'post'], '/appointments/customer-duplicates', [AppointmentController::class, 'customerDuplicates'])->middleware('perm:customers.create');
         Route::post('/appointments/customer-consent', [AppointmentController::class, 'customerConsent'])->middleware('perm:customers.create');
         Route::post('/appointments/{appointment}/waive-penalty', [AppointmentController::class, 'waivePenalty'])->middleware('perm:sales.delete')->whereUuid('appointment');
 
@@ -672,6 +692,12 @@ Route::middleware(['auth:sanctum', 'staff', 'plan', 'idempotent'])->group(functi
     Route::put('/messaging/email', [MessageController::class, 'saveEmail']);
     Route::delete('/messaging/email', [MessageController::class, 'removeEmail']);
     Route::post('/messaging/email/test', [MessageController::class, 'testEmail']);
+    Route::get('/messaging/email/bounces', [\App\Http\Controllers\Api\SmsSettingsController::class, 'bounces']);
+    Route::delete('/messaging/email/bounces/{suppression}', [\App\Http\Controllers\Api\SmsSettingsController::class, 'forgive'])->whereUuid('suppression');
+    Route::get('/integrations/sms', [\App\Http\Controllers\Api\SmsSettingsController::class, 'show']);
+    Route::put('/integrations/sms', [\App\Http\Controllers\Api\SmsSettingsController::class, 'save']);
+    Route::delete('/integrations/sms', [\App\Http\Controllers\Api\SmsSettingsController::class, 'destroy']);
+    Route::post('/integrations/sms/test', [\App\Http\Controllers\Api\SmsSettingsController::class, 'test'])->middleware('throttle:10,1');
     Route::put('/messaging/notices/{kind}', [MessageController::class, 'saveNotice']);
     Route::post('/messaging/notices/{kind}/reset', [MessageController::class, 'resetNotice']);
     Route::put('/messaging/design', [MessageController::class, 'saveDesign']);
@@ -690,13 +716,13 @@ Route::middleware(['auth:sanctum', 'staff', 'plan', 'idempotent'])->group(functi
     Route::post('/whatsapp/conversations/{conversation}/file', [\App\Http\Controllers\Api\WhatsAppController::class, 'sendFile'])->middleware(['perm:messages.reply', 'throttle:30,1'])->whereUuid('conversation');
     Route::get('/whatsapp/messages/{message}/media', [\App\Http\Controllers\Api\WhatsAppController::class, 'media'])->middleware('perm:messages.view')->whereUuid('message');
     Route::get('/messaging/whatsapp/templates', [\App\Http\Controllers\Api\WhatsAppController::class, 'templates'])->middleware('throttle:20,1');
-    Route::put('/messaging/assistant', [\App\Http\Controllers\Api\AssistantController::class, 'save']);
-    Route::delete('/messaging/assistant', [\App\Http\Controllers\Api\AssistantController::class, 'remove']);
-    Route::post('/messaging/assistant/test', [\App\Http\Controllers\Api\AssistantController::class, 'test'])->middleware('throttle:10,1');
+    Route::put('/messaging/assistant', [\App\Http\Controllers\Api\AssistantController::class, 'save'])->middleware('module:ai_assistant');
+    Route::delete('/messaging/assistant', [\App\Http\Controllers\Api\AssistantController::class, 'remove'])->middleware('module:ai_assistant');
+    Route::post('/messaging/assistant/test', [\App\Http\Controllers\Api\AssistantController::class, 'test'])->middleware(['module:ai_assistant', 'throttle:10,1']);
 
     Route::post('/messaging/whatsapp/templates', [\App\Http\Controllers\Api\WhatsAppController::class, 'submitTemplate'])->middleware('throttle:20,1');
-    Route::get('/assistant/board', [\App\Http\Controllers\Api\AssistantDeskController::class, 'board'])->middleware('perm:messages.view');
-    Route::post('/assistant/simulate', [\App\Http\Controllers\Api\AssistantDeskController::class, 'simulate'])->middleware('throttle:30,1');
+    Route::get('/assistant/board', [\App\Http\Controllers\Api\AssistantDeskController::class, 'board'])->middleware(['module:ai_assistant', 'perm:messages.view']);
+    Route::post('/assistant/simulate', [\App\Http\Controllers\Api\AssistantDeskController::class, 'simulate'])->middleware(['module:ai_assistant', 'throttle:30,1']);
     Route::get('/integrations/payment-webhooks', [\App\Http\Controllers\Api\GatewayWebhookController::class, 'index']);
     Route::post('/integrations/payment-webhooks/{webhook}/retry', [\App\Http\Controllers\Api\GatewayWebhookController::class, 'retry'])->whereUuid('webhook')->middleware('throttle:30,1');
 
@@ -738,7 +764,8 @@ Route::middleware(['auth:sanctum', 'staff', 'plan', 'idempotent'])->group(functi
 
     Route::middleware('module:packages')->group(function () {
         Route::get('/packages', [PackageController::class, 'index'])->middleware('perm:packages.view');
-        Route::get('/packages/free-times', [PackageController::class, 'freeTimes'])->middleware('perm:pos.create|agenda.create');
+        Route::put('/packages/rules', [PackageController::class, 'overdrawRule'])->middleware('perm:settings.edit');
+        Route::get('/packages/free-times',[PackageController::class, 'freeTimes'])->middleware('perm:pos.create|agenda.create');
         Route::post('/packages/schedule/preview', [PackageController::class, 'preview'])->middleware('perm:pos.create|agenda.create');
         Route::get('/packages/{package}', [PackageController::class, 'show'])->middleware('perm:packages.view');
         Route::post('/packages/{package}/usages', [PackageController::class, 'use'])->middleware('perm:packages.use');
@@ -791,17 +818,18 @@ Route::middleware(['auth:sanctum', 'staff', 'plan', 'idempotent'])->group(functi
 
     Route::middleware('module:loyalty')->group(function () {
         Route::get('/loyalty', [LoyaltyController::class, 'index'])->middleware('perm:loyalty.view');
-        Route::post('/loyalty/points/adjust', [LoyaltyController::class, 'adjustPoints'])->middleware('perm:loyalty.create|loyalty.edit');
+        Route::post('/loyalty/points/adjust', [LoyaltyController::class, 'adjustPoints'])->middleware('perm:loyalty.edit');
         Route::post('/loyalty/gift-cards', [LoyaltyController::class, 'storeGiftCard'])->middleware('perm:loyalty.create');
         Route::post('/loyalty/gift-cards/{giftCard}/redeem', [LoyaltyController::class, 'redeemGiftCard'])->middleware('perm:loyalty.edit|loyalty.create');
         Route::post('/loyalty/gift-cards/{giftCard}/extend', [LoyaltyController::class, 'extendGiftCard'])->middleware('perm:loyalty.edit');
         Route::post('/loyalty/gift-cards/{giftCard}/cancel', [LoyaltyController::class, 'cancelGiftCard'])->middleware('perm:loyalty.delete');
-        Route::post('/loyalty/referrals', [LoyaltyController::class, 'storeReferral'])->middleware('perm:loyalty.create');
+        Route::post('/loyalty/referrals', [LoyaltyController::class, 'storeReferral'])->middleware('perm:loyalty.edit');
     });
 
     Route::middleware('module:quotes')->group(function () {
         Route::get('/quotes', [QuoteController::class, 'index'])->middleware('perm:quotes.view');
         Route::post('/quotes', [QuoteController::class, 'store'])->middleware('perm:quotes.create');
+        Route::post('/quotes/discount-approval', [PosController::class, 'approveDiscount'])->middleware(['perm:quotes.create|quotes.edit', 'throttle:6,1']);
         Route::get('/quotes/{quote}/pdf', [QuoteController::class, 'pdf'])->middleware('perm:quotes.view');
         Route::put('/quotes/{quote}', [QuoteController::class, 'update'])->middleware('perm:quotes.edit');
         Route::post('/quotes/{quote}/status', [QuoteController::class, 'changeStatus'])->middleware('perm:quotes.edit|quotes.delete');
@@ -829,6 +857,7 @@ Route::middleware(['auth:sanctum', 'staff', 'plan', 'idempotent'])->group(functi
         Route::post('/customers/{customer}/notes', [\App\Http\Controllers\Api\CustomerProfileController::class, 'storeNote'])->middleware('perm:customers.edit|customers.notes');
         Route::delete('/customers/{customer}/notes/{note}', [\App\Http\Controllers\Api\CustomerProfileController::class, 'destroyNote'])->middleware('perm:customers.edit|customers.notes');
         Route::get('/customers/segments', [CustomerController::class, 'segments'])->middleware('perm:customers.view');
+        Route::get('/customers/heard-from', [CustomerController::class, 'heardFrom'])->middleware('perm:customers.view|customers.create|customers.edit');
         Route::get('/customers/{customer}/channels', [MessageController::class, 'channels'])->middleware('perm:messages.create')->whereUuid('customer');
         Route::post('/customers/{customer}/calls', [MessageController::class, 'logCall'])->middleware('perm:messages.create|customers.edit')->whereUuid('customer');
         $guarded('customers', CustomerController::class, 'customers', true);
@@ -846,6 +875,10 @@ Route::middleware(['auth:sanctum', 'staff', 'plan', 'idempotent'])->group(functi
     Route::put('/company', [\App\Http\Controllers\Api\CompanyController::class, 'update'])->middleware('perm:company.edit');
     Route::get('/company/catalog-import', [\App\Http\Controllers\Api\CompanyController::class, 'catalogPreview'])->middleware('perm:company.edit');
     Route::post('/company/catalog-import', [\App\Http\Controllers\Api\CompanyController::class, 'importCatalog'])->middleware(['perm:company.edit', 'throttle:10,1']);
+    Route::get('/data-migration', [\App\Http\Controllers\Api\DataMigrationController::class, 'index'])->middleware('perm:company.edit');
+    Route::get('/data-migration/{kind}/template', [\App\Http\Controllers\Api\DataMigrationController::class, 'template'])->middleware('perm:company.edit')->where('kind', '[a-z]+');
+    Route::post('/data-migration/{kind}/preview', [\App\Http\Controllers\Api\DataMigrationController::class, 'preview'])->middleware(['perm:company.edit', 'throttle:30,1'])->where('kind', '[a-z]+');
+    Route::post('/data-migration/{kind}', [\App\Http\Controllers\Api\DataMigrationController::class, 'store'])->middleware(['perm:company.edit', 'throttle:10,1'])->where('kind', '[a-z]+');
 
     Route::get('/tenant-settings', [TenantSettingController::class, 'show'])->middleware('perm:settings.view');
     Route::get('/audit', [\App\Http\Controllers\Api\AuditController::class, 'tenant'])->middleware('perm:audit.view');
@@ -860,6 +893,9 @@ Route::middleware(['auth:sanctum', 'staff', 'plan', 'idempotent'])->group(functi
         Route::post('/currency/records', [CurrencyController::class, 'apply']);
     });
     Route::put('/tenant-settings', [TenantSettingController::class, 'update'])->middleware('perm:settings.edit');
+    Route::get('/settings/rules', [\App\Http\Controllers\Api\RuleCatalogController::class, 'index'])->middleware('perm:settings.view');
+    Route::put('/settings/rules/{key}', [\App\Http\Controllers\Api\RuleCatalogController::class, 'update'])->middleware('perm:settings.edit')->where('key', '[a-z_]+\.[a-z_]+');
+    Route::post('/settings/rules/{key}/reset', [\App\Http\Controllers\Api\RuleCatalogController::class, 'reset'])->middleware('perm:settings.edit')->where('key', '[a-z_]+\.[a-z_]+');
 
     Route::middleware('module:api')->prefix('integrations/api')->group(function () {
         Route::middleware('perm:integrations.view')->group(function () {

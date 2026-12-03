@@ -31,6 +31,8 @@ export const PROVIDER_LABELS: Record<string, string> = {
   brevo: 'Brevo',
   ses: 'Amazon SES',
   smtp: 'Servidor de correo',
+  twilio: 'Twilio',
+  sns: 'Amazon SNS',
 };
 
 export default function IntegrationLogList({ entries, title = 'Registro de conexiones', showKind = false }: { entries: IntegrationLogEntry[] | undefined; title?: string; showKind?: boolean }) {

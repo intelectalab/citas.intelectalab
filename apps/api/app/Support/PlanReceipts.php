@@ -74,7 +74,7 @@ class PlanReceipts
         $html = '<html><head><meta charset="utf-8"><style>
             body{font-family:"DejaVu Sans",sans-serif;color:#0f172a;font-size:11px;margin:28px}
             .top{border-bottom:3px solid ' . e($accent) . ';padding-bottom:12px;margin-bottom:18px}
-            .brand{font-size:20px;font-weight:bold;color:' . e($accent) . '}
+            .brand{font-size:20px;font-weight:bold;color:' . e(Contrast::readable($accent)) . '}
             h1{font-size:17px;margin:0 0 4px}
             .muted{color:#64748b}
             .amount{font-size:26px;font-weight:bold;margin:14px 0}

@@ -26,6 +26,7 @@ class Channels
         'walkin'       => 'Sin cita',
         'payment_link' => 'Link de pago',
         'package'      => 'Paquete',
+        'import'       => 'Migrada de otro sistema',
     ];
 
     public const SHAREABLE = ['instagram', 'facebook', 'tiktok', 'google', 'whatsapp', 'qr', 'web'];

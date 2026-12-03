@@ -20,7 +20,7 @@ class PublicSurveyController extends Controller
 
         Rls::tenant($survey->tenant_id);
         $tenant = Tenant::with('settings')->find($survey->tenant_id);
-        abort_unless($tenant && $tenant->status === 'active', 404, 'Esta encuesta ya no está disponible.');
+        abort_unless($tenant && $tenant->status === 'active' && $tenant->hasModule('surveys'), 404, 'Esta encuesta ya no está disponible.');
 
         return [$survey, $tenant];
     }

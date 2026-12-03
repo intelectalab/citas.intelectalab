@@ -79,7 +79,95 @@ class Automations
             'subject' => '[Nombre], te esperábamos',
             'body'    => '<p>Hola [Nombre], hoy te esperábamos en [Empresa].</p><p>Si quieres reprogramar tu cita, puedes hacerlo aquí: [Portal]</p>',
         ],
+        'appointment_cancelled' => [
+            'label'   => 'Cita cancelada',
+            'when'    => 'Después de que se cancela su cita y no tiene otra próxima.',
+            'daily'   => false,
+            'time'    => null,
+            'delay'   => 60,
+            'repeat'  => 30,
+            'subject' => '[Nombre], ¿buscamos otro horario?',
+            'body'    => '<p>Hola [Nombre], vimos que se canceló tu cita en [Empresa].</p><p>Cuando quieras, elige otro horario aquí: [Portal]</p>',
+        ],
+        'package_low' => [
+            'label'   => 'Paquete por acabarse',
+            'when'    => 'Cuando a su paquete le quedan pocas sesiones, después de usar una.',
+            'daily'   => false,
+            'time'    => null,
+            'delay'   => 0,
+            'repeat'  => 30,
+            'subject' => '[Nombre], te quedan pocas sesiones',
+            'body'    => '<p>Hola [Nombre], a tu paquete en [Empresa] le quedan pocas sesiones.</p><p>Si quieres seguir, puedes renovarlo en tu próxima visita.</p>',
+        ],
+        'membership_expiring' => [
+            'label'   => 'Membresía por vencer',
+            'when'    => 'Unos días antes de que venza su membresía (si no se renueva sola).',
+            'daily'   => true,
+            'time'    => '09:00',
+            'delay'   => 0,
+            'repeat'  => 30,
+            'subject' => '[Nombre], tu membresía vence pronto',
+            'body'    => '<p>Hola [Nombre], tu membresía en [Empresa] vence pronto.</p><p>Renuévala en tu próxima visita para no perder tus beneficios.</p>',
+        ],
+        'vip' => [
+            'label'   => 'Llegó a cliente VIP',
+            'when'    => 'Cuando una compra lo lleva al monto de cliente VIP de los últimos 12 meses.',
+            'daily'   => false,
+            'time'    => null,
+            'delay'   => 0,
+            'repeat'  => 365,
+            'subject' => '[Nombre], ahora eres cliente VIP',
+            'body'    => '<p>Hola [Nombre], gracias por tu confianza: ahora eres cliente VIP de [Empresa].</p><p>Te esperamos pronto.</p>',
+        ],
     ];
+
+    public const CHANNELS = ['email', 'whatsapp', 'both'];
+
+    public const OUTCOME_SQL = "CASE WHEN m.status IN ('failed', 'not_sent') AND coalesce(m.error, '') NOT LIKE '%Se envió por correo.' THEN 'failed' WHEN m.status = 'queued' AND m.attempts > 0 THEN 'retrying' ELSE l.result END";
+
+    public static function outcome(object $row): array
+    {
+        $status = $row->message_status ?? null;
+        $error = (string) ($row->message_error ?? '');
+        $attempts = (int) ($row->message_attempts ?? 0);
+
+        if (in_array($status, ['failed', 'not_sent'], true) && !str_ends_with($error, 'Se envió por correo.')) {
+            return ['failed', $error !== '' ? $error : $row->reason];
+        }
+
+        if ($status === 'queued' && $attempts > 0) {
+            return ['retrying', 'Intento ' . $attempts . ' de ' . Messaging::MAX_ATTEMPTS . ' con error; se vuelve a intentar sola.' . ($error !== '' ? ' ' . $error : '')];
+        }
+
+        if ($row->result === 'sent' && $error !== '' && str_ends_with($error, 'Se envió por correo.')) {
+            return ['sent', $error];
+        }
+
+        return [$row->result, $row->reason];
+    }
+
+    public const CONDITIONS = [
+        'package_low'         => ['key' => 'remaining', 'default' => 1, 'min' => 1, 'max' => 20],
+        'membership_expiring' => ['key' => 'days', 'default' => 7, 'min' => 1, 'max' => 60],
+    ];
+
+    public static function condition(object $rule, string $key): ?int
+    {
+        $definition = self::CONDITIONS[$key] ?? null;
+
+        if (!$definition) {
+            return null;
+        }
+
+        $conditions = is_string($rule->conditions ?? null) ? (json_decode($rule->conditions, true) ?: []) : (array) ($rule->conditions ?? []);
+
+        return max($definition['min'], min($definition['max'], (int) ($conditions[$definition['key']] ?? $definition['default'])));
+    }
+
+    public static function channelOf(object $rule): string
+    {
+        return in_array($rule->channel ?? 'email', self::CHANNELS, true) ? $rule->channel : 'email';
+    }
 
     public static function ready(): bool
     {
@@ -127,7 +215,7 @@ class Automations
 
         foreach (Tenant::whereIn('id', $tenantIds)->where('status', 'active')->with('settings')->get() as $tenant) {
             try {
-                $sent += self::run($tenant);
+                $sent += Rls::asTenant($tenant->id, fn () => self::run($tenant));
             } catch (\Throwable $e) {
                 report($e);
             }
@@ -138,11 +226,11 @@ class Automations
 
     public static function run(Tenant $tenant, bool $force = false): int
     {
-        if (!self::ready() || !$tenant->hasModule('automations') || !Messaging::emailReady($tenant->id)) {
+        if (!self::ready() || !$tenant->hasModule('automations') || (!Messaging::emailReady($tenant->id) && !WhatsApp::connected($tenant->id))) {
             return 0;
         }
 
-        if (!$force && !Cache::add('automations-run:' . $tenant->id, true, 60)) {
+        if (!$force && !Cache::add(TenantKeys::for($tenant->id, 'automations-run'), true, 60)) {
             return 0;
         }
 
@@ -168,9 +256,11 @@ class Automations
         return DB::table('customers as c')
             ->where('c.tenant_id', $tenant->id)
             ->whereNull('c.deleted_at')
-            ->whereNotNull('c.email')
-            ->whereExists(fn ($q) => $q->select(DB::raw(1))->from('customer_consents as cc')
-                ->whereColumn('cc.customer_id', 'c.id')->where('cc.channel', 'email')->where('cc.granted', true))
+            ->where(fn ($reach) => $reach
+                ->where(fn ($mail) => $mail->whereNotNull('c.email')
+                    ->whereExists(fn ($q) => $q->select(DB::raw(1))->from('customer_consents as cc')
+                        ->whereColumn('cc.customer_id', 'c.id')->where('cc.channel', 'email')->where('cc.granted', true)))
+                ->when(self::channelOf($rule) !== 'email', fn ($q) => $q->orWhereNotNull('c.phone')))
             ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('automation_logs as l')
                 ->whereColumn('l.customer_id', 'c.id')->where('l.tenant_id', $tenant->id)->where('l.result', 'sent')
                 ->where('l.created_at', '>=', $dayStart->toIso8601String()))
@@ -246,6 +336,70 @@ class Automations
                     ->where('h.created_at', '>', $oldest->toIso8601String())
                     ->select('c.id as customer_id', 'a.id as appointment_id');
                 break;
+
+            case 'appointment_cancelled':
+                $query->join('appointments as a', 'a.customer_id', '=', 'c.id')
+                    ->join('appointment_status_history as h', fn ($j) => $j->on('h.appointment_id', '=', 'a.id')->where('h.to_status', '=', AppointmentFlow::CANCELLED))
+                    ->where('a.tenant_id', $tenant->id)
+                    ->where('a.status', AppointmentFlow::CANCELLED)
+                    ->where('h.created_at', '>=', $enabled->toIso8601String())
+                    ->where('h.created_at', '<=', $delay->toIso8601String())
+                    ->where('h.created_at', '>', $oldest->toIso8601String())
+                    ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('appointments as o')->whereColumn('o.customer_id', 'c.id')
+                        ->whereIn('o.status', [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED])->where('o.starts_at', '>', $now->toIso8601String()))
+                    ->select('c.id as customer_id', 'a.id as appointment_id');
+                break;
+
+            case 'package_low':
+                if (!Schema::hasTable('package_usages')) {
+                    return collect();
+                }
+                $left = DB::table('customer_package_items')->groupBy('customer_package_id')
+                    ->selectRaw('customer_package_id, sum(greatest(sessions_total - sessions_used, 0)) AS left_count');
+                $query->join('customer_packages as p', 'p.customer_id', '=', 'c.id')
+                    ->joinSub($left, 'pl', 'pl.customer_package_id', '=', 'p.id')
+                    ->where('p.tenant_id', $tenant->id)
+                    ->where('p.status', 'active')
+                    ->where('pl.left_count', '>', 0)
+                    ->where('pl.left_count', '<=', self::condition($rule, $key))
+                    ->whereExists(fn ($q) => $q->select(DB::raw(1))->from('package_usages as u')->whereColumn('u.customer_package_id', 'p.id')
+                        ->where('u.used_at', '>=', $enabled->toIso8601String())
+                        ->where('u.used_at', '<=', $delay->toIso8601String())
+                        ->where('u.used_at', '>', $oldest->toIso8601String()))
+                    ->select('c.id as customer_id');
+                break;
+
+            case 'membership_expiring':
+                if (!Schema::hasTable('memberships')) {
+                    return collect();
+                }
+                $today = $local->copy()->startOfDay();
+                $query->join('memberships as m', 'm.customer_id', '=', 'c.id')
+                    ->where('m.tenant_id', $tenant->id)
+                    ->where('m.status', 'active')
+                    ->where('m.auto_renew', false)
+                    ->whereBetween('m.ends_at', [$today->toDateString(), $today->copy()->addDays(self::condition($rule, $key))->toDateString()])
+                    ->select('c.id as customer_id');
+                break;
+
+            case 'vip':
+                $paidAt = 'coalesce(x.paid_at, x.created_at)';
+                $spend = DB::table('sales')->where('tenant_id', $tenant->id)
+                    ->whereIn('status', ['paid', 'partial', 'partially_refunded'])
+                    ->whereNotNull('customer_id')
+                    ->whereRaw('coalesce(paid_at, created_at) >= ?', [$now->copy()->subMonths(12)->toIso8601String()])
+                    ->groupBy('customer_id')
+                    ->selectRaw('customer_id, sum(paid) AS spent');
+                $query->joinSub($spend, 's', 's.customer_id', '=', 'c.id')
+                    ->where('s.spent', '>=', max(0.01, (float) AppointmentFlow::rule($tenant, 'crm.vip_spend')))
+                    ->whereExists(fn ($q) => $q->select(DB::raw(1))->from('sales as x')->whereColumn('x.customer_id', 'c.id')
+                        ->where('x.tenant_id', $tenant->id)
+                        ->whereIn('x.status', ['paid', 'partial', 'partially_refunded'])
+                        ->whereRaw("{$paidAt} >= ?", [$enabled->toIso8601String()])
+                        ->whereRaw("{$paidAt} <= ?", [$delay->toIso8601String()])
+                        ->whereRaw("{$paidAt} > ?", [$oldest->toIso8601String()]))
+                    ->select('c.id as customer_id');
+                break;
         }
 
         return $query->limit(self::BATCH)->get()->unique('customer_id')->values();
@@ -276,7 +430,7 @@ class Automations
 
         $body = RichText::append($body, "—\nSi no quieres recibir más promociones de {$vars['Empresa']}, entra aquí: " . Campaigns::unsubscribeUrl($logId));
 
-        $message = Messaging::store($tenant, [
+        $data = [
             'kind'        => 'automation',
             'customer'    => $customer,
             'subject'     => Messaging::render((string) $rule->subject, $vars),
@@ -285,7 +439,19 @@ class Automations
             'entity_id'   => $rule->id,
             'dedupe_key'  => "automation:{$rule->id}:{$customer->id}:" . ($appointmentId ?? now($tenant->zone())->toDateString()),
             'user'        => null,
-        ]);
+        ];
+
+        $channel = self::channelOf($rule);
+        $message = null;
+
+        if ($channel !== 'email' && WhatsApp::ready() && WhatsApp::blocker($tenant, $customer, 'automation') === null) {
+            $message = WhatsApp::store($tenant, $data + ['vars' => $vars, 'fallback' => $channel === 'whatsapp']);
+        }
+
+        if ($channel === 'both' || !$message) {
+            $email = Messaging::store($tenant, $data);
+            $message ??= $email;
+        }
 
         if (!$message) {
             return false;
@@ -338,8 +504,18 @@ class Automations
             ->selectRaw('automation_rule_id, max(created_at) AS at')
             ->pluck('at', 'automation_rule_id');
 
+        $failed = DB::table('automation_logs as l')
+            ->leftJoin('messages as m', 'm.id', '=', 'l.message_id')
+            ->where('l.tenant_id', $tenant->id)
+            ->where('l.created_at', '>=', $monthStart)
+            ->whereRaw('(' . self::OUTCOME_SQL . ") = 'failed'")
+            ->groupBy('l.automation_rule_id')
+            ->selectRaw('l.automation_rule_id, count(*) AS total')
+            ->pluck('total', 'l.automation_rule_id');
+
         return collect(self::rules($tenant))->mapWithKeys(fn ($rule) => [$rule->id => [
             'sent_month'   => (int) ($sent[$rule->id] ?? 0),
+            'failed_month' => (int) ($failed[$rule->id] ?? 0),
             'booked_month' => (int) ($booked[$rule->id] ?? 0),
             'last_sent_at' => isset($last[$rule->id]) ? Carbon::parse($last[$rule->id])->setTimezone($tenant->zone())->format('Y-m-d\TH:i') : null,
         ]])->all();

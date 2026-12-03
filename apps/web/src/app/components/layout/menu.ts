@@ -58,6 +58,7 @@ import {
   Globe,
   Newspaper,
   Bug,
+  Layers3,
   LibraryBig,
 } from 'lucide-react';
 
@@ -104,7 +105,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
     groupIcon: ShieldCheck,
     requireAdmin: true,
     items: [
-      { name: 'Tenants', href: '/admin/tenants', icon: Building2 },
+      { name: 'Empresas', href: '/admin/tenants', icon: Building2 },
       { name: 'Soporte', href: '/admin/support', icon: LifeBuoy },
       { name: 'Salud de las empresas', href: '/admin/health', icon: HeartPulse },
       { name: 'Cobros', href: '/admin/cobros', icon: Wallet, saasAdminOnly: true, badge: 'platform_transfers' },
@@ -121,6 +122,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
       { name: 'Libro de Reclamaciones', href: '/admin/complaints', icon: BookOpenText, saasAdminOnly: true },
       { name: 'Bitácora de la plataforma', href: '/admin/audit', icon: History, saasAdminOnly: true },
       { name: 'Errores del sistema', href: '/admin/errors', icon: Bug, saasAdminOnly: true },
+      { name: 'Trabajos en segundo plano', href: '/admin/queues', icon: Layers3, saasAdminOnly: true },
       { name: 'Artículos de ayuda', href: '/admin/help', icon: LibraryBig, saasAdminOnly: true },
     ]
   },
@@ -203,7 +205,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
     items: [
       { name: 'Campañas', href: '/campaigns', icon: Megaphone, module: 'marketing', perm: 'campaigns.view' },
       { name: 'Automatizaciones', href: '/automations', icon: Workflow, module: 'automations', perm: 'automations.view' },
-      { name: 'Encuestas y reseñas', href: '/surveys', icon: MessageSquareHeart, perm: 'surveys.view' },
+      { name: 'Encuestas y reseñas', href: '/surveys', icon: MessageSquareHeart, module: 'surveys', perm: 'surveys.view' },
       { name: 'Mensajes', href: '/messages', icon: Mail, perm: 'messages.view' },
       { name: 'Cupones', href: '/coupons', icon: TicketPercent, module: 'pos', perm: 'coupons.view' },
     ]
@@ -298,6 +300,7 @@ export function useMenu() {
     : !isSuperAdmin && can('settings.view') ? [
         { name: 'Personalización', href: '/personalization', icon: Palette },
         { name: 'Configuración', href: '/settings', icon: Settings },
+        { name: 'Reglas del negocio', href: '/settings/reglas', icon: ListOrdered },
       ]
     : [];
 

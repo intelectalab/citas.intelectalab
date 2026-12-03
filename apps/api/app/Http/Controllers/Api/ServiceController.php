@@ -170,6 +170,8 @@ class ServiceController extends Controller
             'buffer_before_minutes' => 'nullable|integer|min:0',
             'buffer_after_minutes' => 'nullable|integer|min:0',
             'price' => 'required|numeric|min:0',
+            'tax_mode' => 'sometimes|nullable|in:company,' . implode(',', \App\Support\Taxes::MODES),
+            'tax_rate' => 'nullable|required_if:tax_mode,custom|numeric|min:0|max:100',
             'branch_ids' => 'sometimes|nullable|array',
             'branch_ids.*' => ['uuid', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
             'room_ids' => 'sometimes|nullable|array|max:50',
@@ -203,6 +205,11 @@ class ServiceController extends Controller
         'status_id.exists'   => 'Ese estado no es válido para un servicio.',
         'duration_minutes.min' => 'La duración mínima de un servicio es de 5 minutos.',
         'duration_minutes.max' => 'La duración máxima de un servicio es de 12 horas (720 minutos).',
+        'tax_mode.in'          => 'Elige cómo le toca el IGV: como la empresa, exonerado, inafecto u otra tasa.',
+        'tax_rate.required_if' => 'Escribe la tasa de IGV de este servicio.',
+        'tax_rate.numeric'     => 'Escribe la tasa de IGV como un porcentaje entre 0 y 100.',
+        'tax_rate.min'         => 'Escribe la tasa de IGV como un porcentaje entre 0 y 100.',
+        'tax_rate.max'         => 'Escribe la tasa de IGV como un porcentaje entre 0 y 100.',
     ];
 
     private function normalize(array $data, ?Service $service = null): array
@@ -216,6 +223,10 @@ class ServiceController extends Controller
         if (array_key_exists('code', $data)) {
             $data['code'] = trim((string) $data['code']) ?: null;
         }
+
+        $taxValues = \App\Support\Taxes::values($data);
+        unset($data['tax_mode'], $data['tax_rate']);
+        $data += $taxValues;
 
         if (!\App\Support\CatalogExtras::serviceFields()) {
             unset($data['description'], $data['requires_record']);
@@ -412,6 +423,7 @@ class ServiceController extends Controller
             'buffer_before_minutes' => (int) $service->buffer_before_minutes,
             'buffer_after_minutes'  => (int) $service->buffer_after_minutes,
             'price'                 => (float) $service->price,
+            'tax'                   => \App\Support\Taxes::ready() ? \App\Support\Taxes::label(\App\Support\Taxes::resolve($service->tax_mode, $service->tax_rate, (float) \App\Support\Sales::rules(\App\Models\Tenant::find($service->tenant_id))['tax_rate']), $service->tax_mode === null) : null,
             'status'                => $service->status_id ? Status::where('id', $service->status_id)->value('name') : null,
             'online_booking'        => (bool) $service->online_booking,
             'is_virtual'            => (bool) $service->is_virtual,

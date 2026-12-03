@@ -77,7 +77,7 @@ class PublicBookingController extends PortalController
         $tenant = PublicBooking::tenant($slug);
         abort_unless($tenant && ($path = PublicBooking::coverPath($tenant->id)), 404);
 
-        return response()->file(Storage::disk('local')->path($path), ['Cache-Control' => 'public, max-age=86400']);
+        return \App\Support\Files::serve($path, ['Cache-Control' => 'public, max-age=86400']);
     }
 
     public function publicCatalog(Request $request)
@@ -105,12 +105,7 @@ class PublicBookingController extends PortalController
             'professional_id'  => 'nullable|uuid',
             'starts_at'        => 'required|date_format:' . self::LOCAL_FORMAT,
             'notes'            => 'nullable|string|max:1000',
-            'first_name'       => 'required|string|max:100',
-            'last_name'        => 'required|string|max:100',
-            'type_document_id' => 'nullable|uuid|exists:type_documents,id',
-            'document_number'  => 'required|string|min:6|max:20|regex:/^[A-Za-z0-9-]+$/',
-            'phone'            => 'required|string|min:6|max:30|regex:/^[0-9+\s()-]+$/',
-            'email'            => 'required|email|max:190',
+            ...PublicBooking::guestRules($tenant),
             'dependent_name'   => ($dependents['enabled'] && $dependents['required'] ? 'required' : 'nullable') . '|string|max:150',
             'dependent_species' => 'nullable|string|max:80',
             'accept_privacy'   => 'accepted',
@@ -123,11 +118,12 @@ class PublicBookingController extends PortalController
             'website.max'             => 'No se pudo completar la reserva.',
             'document_number.regex'   => 'Escribe el documento solo con letras y números.',
             'phone.regex'             => 'Escribe el celular solo con números.',
+            ...PublicBooking::GUEST_MESSAGES,
             'dependent_name.required' => 'Indica el nombre de tu ' . mb_strtolower($tenant->vocabulary()['dependent']) . '.',
         ]);
 
         \App\Support\Channels::remember($validated['channel'] ?? null);
-        $cacheKey = "public-booking:{$tenant->id}:{$validated['request_key']}";
+        $cacheKey = \App\Support\TenantKeys::for($tenant->id, 'public-booking', $validated['request_key']);
 
         if ($previous = Cache::get($cacheKey)) {
             return response()->json($previous['body'], $previous['status']);
@@ -154,7 +150,7 @@ class PublicBookingController extends PortalController
 
     private function reserve(Request $request, Tenant $tenant, array $validated): JsonResponse
     {
-        $existing = PublicBooking::findCustomer($tenant, $validated);
+        $existing = PublicBooking::findForBooking($tenant, $validated);
 
         if ($existing) {
             $strikes = OnlineBooking::state($tenant, $existing->id);
@@ -169,6 +165,10 @@ class PublicBookingController extends PortalController
         try {
             $customer = $existing ?? PublicBooking::createCustomer($tenant, $validated);
             $request->setUserResolver(fn () => $customer);
+
+            if ($existing && !$existing->heard_from && ($heard = \App\Support\CustomerSources::clean($tenant, $validated['heard_from'] ?? null))) {
+                $existing->forceFill(['heard_from' => $heard])->save();
+            }
             $note = $existing ? PublicBooking::differences($existing, $validated) : null;
 
             if (!$existing || !self::privacyAccepted($customer->id)) {

@@ -216,6 +216,16 @@ class Invoicing
         }
     }
 
+    public static function autoIssues(Tenant $tenant): bool
+    {
+        return (bool) AppointmentFlow::rule($tenant, 'invoice.auto_issue');
+    }
+
+    public static function issueOnPayment(Tenant $tenant, object $sale, array $doc, ?User $user): ?object
+    {
+        return self::autoIssues($tenant) ? self::issue($tenant, $sale, $doc, $user) : null;
+    }
+
     public static function issue(Tenant $tenant, object $sale, array $doc, ?User $user): object
     {
         $existing = self::ofSale($sale->id);
@@ -379,28 +389,49 @@ class Invoicing
     {
         $total = round((float) $invoice->total, 2);
         $tax = round((float) $invoice->tax, 2);
-        $items = DB::table('sale_items')->where('sale_id', $invoice->sale_id)->orderBy('position')->get(['item_type', 'description', 'quantity', 'total']);
+        $columns = Taxes::itemsReady() ? ['item_type', 'description', 'quantity', 'total', 'tax_kind', 'tax_rate'] : ['item_type', 'description', 'quantity', 'total'];
+        $items = DB::table('sale_items')->where('sale_id', $invoice->sale_id)->orderBy('position')->get($columns);
         $gross = round((float) $items->sum('total'), 2);
         $partial = $invoice->doc_type === self::CREDIT_NOTE && ($invoice->note_type ?? null) === 'disminucion';
+        $saleRate = (float) (DB::table('sales')->where('id', $invoice->sale_id)->value('tax_rate') ?? 18);
+        $kindOf = fn ($item) => $item->tax_kind ?? Taxes::TAXED;
+        $rateOf = fn ($item) => $kindOf($item) === Taxes::TAXED ? (float) ($item->tax_rate ?? $saleRate) : 0.0;
 
         if ($partial || $items->isEmpty() || $gross <= 0) {
+            $kind = $tax > 0 || $items->isEmpty() ? Taxes::TAXED : ($items->every(fn ($item) => $kindOf($item) === 'unaffected') ? 'unaffected' : ($items->contains(fn ($item) => $kindOf($item) === Taxes::TAXED) ? Taxes::TAXED : 'exonerated'));
+
             return [[
                 'unit' => 'ZZ', 'code' => 'AJUSTE', 'quantity' => 1,
                 'description' => $invoice->doc_type === self::CREDIT_NOTE ? 'Devolución: ' . ($invoice->reason ?? 'ajuste') : 'Venta',
                 'total' => $total, 'tax' => $tax, 'taxable' => round($total - $tax, 2),
+                'kind' => $kind, 'rate' => $kind === Taxes::TAXED ? $saleRate : 0.0,
             ]];
         }
 
+        $plain = $items->every(fn ($item) => $kindOf($item) === Taxes::TAXED && abs($rateOf($item) - $saleRate) < 0.001);
         $lines = [];
         $restTotal = $total;
         $restTax = $tax;
         $last = $items->count() - 1;
+        $lastTaxed = null;
 
         foreach ($items->values() as $index => $item) {
             $lineTotal = $index === $last ? $restTotal : round((float) $item->total * $total / $gross, 2);
-            $lineTax = $index === $last ? $restTax : ($total > 0 ? round($lineTotal * $tax / $total, 2) : 0);
             $restTotal = round($restTotal - $lineTotal, 2);
-            $restTax = round($restTax - $lineTax, 2);
+            $kind = $kindOf($item);
+            $rate = $rateOf($item);
+
+            if ($plain) {
+                $lineTax = $index === $last ? $restTax : ($total > 0 ? round($lineTotal * $tax / $total, 2) : 0);
+                $restTax = round($restTax - $lineTax, 2);
+            } else {
+                $lineTax = $kind === Taxes::TAXED && $rate > 0 ? round($lineTotal - $lineTotal / (1 + $rate / 100), 2) : 0.0;
+            }
+
+            if ($kind === Taxes::TAXED) {
+                $lastTaxed = $index;
+            }
+
             $quantity = (float) $item->quantity > 0 ? (float) $item->quantity : 1;
 
             $lines[] = [
@@ -411,7 +442,15 @@ class Invoicing
                 'total'       => $lineTotal,
                 'tax'         => $lineTax,
                 'taxable'     => round($lineTotal - $lineTax, 2),
+                'kind'        => $kind,
+                'rate'        => $rate,
             ];
+        }
+
+        if (!$plain && $lastTaxed !== null) {
+            $diff = round($tax - array_sum(array_column($lines, 'tax')), 2);
+            $lines[$lastTaxed]['tax'] = round($lines[$lastTaxed]['tax'] + $diff, 2);
+            $lines[$lastTaxed]['taxable'] = round($lines[$lastTaxed]['total'] - $lines[$lastTaxed]['tax'], 2);
         }
 
         return $lines;
@@ -632,7 +671,7 @@ class Invoicing
 
         foreach ($pending as $row) {
             if ($tenant = $tenantOf($row->tenant_id)) {
-                self::deliver($tenant, $row->id);
+                Rls::asTenant($tenant->id, fn () => self::deliver($tenant, $row->id));
             }
         }
 
@@ -640,7 +679,7 @@ class Invoicing
 
         foreach ($voids as $row) {
             if ($tenant = $tenantOf($row->tenant_id)) {
-                self::checkVoid($tenant, $row);
+                Rls::asTenant($tenant->id, fn () => self::checkVoid($tenant, $row));
             }
         }
 
@@ -662,7 +701,7 @@ class Invoicing
 
     public static function serveFile(string $id, string $kind)
     {
-        $invoice = Rls::bypass(fn () => DB::table('invoices')->where('id', $id)->first());
+        $invoice = DB::table('invoices')->where('id', $id)->first();
         $source = $invoice && isset(self::FILE_KINDS[$kind]) ? ($invoice->{$kind . '_url'} ?? null) : null;
         abort_unless($source, 404, 'Este archivo ya no está disponible.');
 
@@ -695,7 +734,7 @@ class Invoicing
 
         return match ($invoice->sunat_status) {
             'not_applicable' => 'Interno: no va a SUNAT',
-            'accepted'       => $invoice->simulated ? 'Simulado: no se envió a SUNAT' : 'Aceptado por SUNAT',
+            'accepted'       => $invoice->simulated ? 'Comprobante de prueba (simulado): no se envió a SUNAT' : 'Aceptado por SUNAT',
             'observed'       => 'Aceptado por SUNAT con observaciones',
             'rejected'       => 'Rechazado por SUNAT',
             default          => $invoice->external_id ? 'Esperando respuesta de SUNAT' : 'Pendiente de envío',

@@ -12,6 +12,7 @@ import { dayOf, toISO } from '@/app/components/ui/table/dateFilters';
 import { currentCurrency } from '@/lib/currency';
 import { money, momentOf, type PaymentRow } from '../sales';
 import SaleDetailPanel from './SaleDetailPanel';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 const VIEWS = [
   { id: 'all', label: 'Todos' },
@@ -37,6 +38,7 @@ export interface PaymentsFilter {
 }
 
 export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } = {}) {
+  const vocab = useVocabulary();
   const [payments, setPayments] = useState<PaymentRow[] | null>(null);
   const [methods, setMethods] = useState<{ value: string; label: string }[]>([]);
   const [view, setView] = useState('all');
@@ -118,7 +120,7 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
     { header: 'Medio', value: (p) => p.method_label },
     { header: 'Referencia', value: (p) => p.reference },
     { header: 'Venta', value: (p) => p.sale_code },
-    { header: 'Cliente', value: (p) => p.customer?.name ?? 'Sin cliente' },
+    { header: vocab.client, value: (p) => p.customer?.name ?? `Sin ${vocab.client.toLowerCase()}` },
     { header: 'Sede', value: (p) => p.branch_name },
     { header: 'Caja', value: (p) => p.register },
     { header: 'Monto', type: 'money', total: true, value: (p) => (p.kind === 'refund' ? -Math.abs(p.amount) : p.amount) },
@@ -157,7 +159,7 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
       ) : <span key={`sale-${payment.id}`} className="text-sm text-slate-400">—</span>),
     },
     {
-      header: 'Cliente',
+      header: vocab.client,
       cell: (payment) => (
         <div key={`customer-${payment.id}`}>
           {payment.customer
@@ -215,7 +217,7 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
           { id: 'at', label: 'Fecha', type: 'date', value: (p) => p.at },
           { id: 'amount', label: 'Monto', type: 'number', value: (p) => p.amount },
           { id: 'method', label: 'Medio', value: (p) => p.method_label },
-          { id: 'customer', label: 'Cliente', value: (p) => p.customer?.name },
+          { id: 'customer', label: vocab.client, value: (p) => p.customer?.name },
         ]}
         columns={columns}
         data={rows}

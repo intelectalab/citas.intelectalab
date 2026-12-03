@@ -44,7 +44,7 @@ it('pagar dentro de los 10 minutos confirma la cita aunque el horario esté apar
     $token = ($this->reservar)($this->lucia)->assertStatus(202)->json('deposit.token');
     $this->travelTo(now()->addMinutes(5));
 
-    $this->postJson("/api/pay/{$token}/simulate", ['result' => 'approved'])->assertOk()->assertJsonPath('result.status', 'paid');
+    $this->postJson("/api/pay/{$token}/simulate", ['result' => 'approved'])->assertOk()->assertJsonPath('result.status', 'confirming');
 
     expect(DB::table('appointments')->where('customer_id', $this->lucia->id)->value('status'))->toBe('confirmed');
 });
@@ -66,7 +66,7 @@ it('pasados los 10 minutos, si nadie lo tomó, todavía se puede pagar', functio
     $token = ($this->reservar)($this->lucia)->assertStatus(202)->json('deposit.token');
     $this->travelTo(now()->addMinutes(15));
 
-    $this->postJson("/api/pay/{$token}/simulate", ['result' => 'approved'])->assertOk()->assertJsonPath('result.status', 'paid');
+    $this->postJson("/api/pay/{$token}/simulate", ['result' => 'approved'])->assertOk()->assertJsonPath('result.status', 'confirming');
 });
 
 it('el link de pago dice hasta cuándo está apartado y la agenda lo muestra', function () {

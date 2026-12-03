@@ -82,6 +82,9 @@ class Loyalty
             'gift_card_validity_days' => max(0, (int) AppointmentFlow::rule($tenant, 'loyalty.gift_card_validity_days')),
             'vip_multiplier'          => max(1, min(5, round((float) (AppointmentFlow::rule($tenant, 'loyalty.vip_multiplier') ?? self::VIP_MULTIPLIER), 2))),
             'vip_spend'               => (float) AppointmentFlow::rule($tenant, 'crm.vip_spend'),
+            'tier_gold_from'          => (float) RuleCatalog::value($tenant, 'loyalty.tier_gold_from'),
+            'tier_silver_from'        => (float) RuleCatalog::value($tenant, 'loyalty.tier_silver_from'),
+            'referral_bonus'          => (int) RuleCatalog::value($tenant, 'loyalty.referral_bonus'),
         ];
     }
 
@@ -451,11 +454,20 @@ class Loyalty
         return Campaigns::customers($tenant, ['group' => 'vip'])->where('c.id', $customerId)->exists();
     }
 
+    public static function tiers(array $rules): array
+    {
+        $tiers = self::TIERS;
+        $tiers['gold']['from'] = (float) ($rules['tier_gold_from'] ?? $tiers['gold']['from']);
+        $tiers['silver']['from'] = (float) ($rules['tier_silver_from'] ?? $tiers['silver']['from']);
+
+        return $tiers;
+    }
+
     public static function tierOf(int $earnedPoints, array $rules): array
     {
         $spent = $earnedPoints * $rules['amount_per_point'];
 
-        foreach (self::TIERS as $key => $tier) {
+        foreach (self::tiers($rules) as $key => $tier) {
             if ($spent >= $tier['from']) {
                 return ['key' => $key, 'label' => $tier['label']];
             }

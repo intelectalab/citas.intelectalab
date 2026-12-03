@@ -55,7 +55,7 @@ function Text({ id, label, value, onChange, max, placeholder, area }: { id: stri
   );
 }
 
-export default function SiteContentEditor({ values, set }: { values: ContentValues; set: <K extends keyof ContentValues>(key: K, value: ContentValues[K]) => void }) {
+export default function SiteContentEditor({ values, set, cms = false }: { values: ContentValues; set: <K extends keyof ContentValues>(key: K, value: ContentValues[K]) => void; cms?: boolean }) {
   const [rubros, setRubros] = useState<{ value: string; label: string }[]>([]);
 
   useEffect(() => {
@@ -79,6 +79,7 @@ export default function SiteContentEditor({ values, set }: { values: ContentValu
         <p className="text-xs text-slate-500">El cupón debe existir en Cupones de planes para que se pueda usar al registrarse.</p>
       </section>
 
+      {!cms && (<>
       <section className={card} data-site-content="video">
         <SectionTitle>Videos</SectionTitle>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -166,6 +167,7 @@ export default function SiteContentEditor({ values, set }: { values: ContentValu
         </div>
         <Text id="site-partners-conditions" label="Condiciones" value={values.partners_conditions} onChange={(v) => set('partners_conditions', v)} max={2000} area />
       </section>
+      </>)}
 
       <section className={card} data-site-content="popup">
         <SectionTitle>Ventana para captar contactos</SectionTitle>

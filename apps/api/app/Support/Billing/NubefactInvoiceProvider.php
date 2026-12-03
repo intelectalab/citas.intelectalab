@@ -15,6 +15,8 @@ class NubefactInvoiceProvider implements InvoiceProvider
 
     private const TYPES = ['factura' => 1, 'boleta' => 2, 'nota_credito' => 3];
 
+    private const IGV_TYPES = ['taxed' => 1, 'exonerated' => 8, 'unaffected' => 9];
+
     private const CURRENCIES = ['PEN' => 1, 'USD' => 2, 'EUR' => 3];
 
     private const CUSTOMER_DOCS = ['RUC' => '6', 'L.E / DNI' => '1', 'DNI' => '1', 'CARNET DE EXTRANJERIA' => '4', 'PASAPORTE' => '7'];
@@ -242,6 +244,11 @@ class NubefactInvoiceProvider implements InvoiceProvider
 
         $rate = (float) ($document['tax_rate'] ?? 18);
         $exempt = (float) $document['tax'] <= 0;
+        $kindOf = fn (array $line) => isset($line['kind']) && !($line['kind'] === 'taxed' && (float) ($line['rate'] ?? $rate) <= 0) ? $line['kind'] : ($exempt || (float) ($line['rate'] ?? $rate) <= 0 ? 'exonerated' : 'taxed');
+        $sumOf = fn (string $kind, string $field) => round(array_sum(array_map(fn (array $line) => $kindOf($line) === $kind ? (float) $line[$field] : 0.0, $document['lines'])), 2);
+        $gravada = $sumOf('taxed', 'taxable');
+        $exonerada = $sumOf('exonerated', 'total');
+        $inafecta = $sumOf('unaffected', 'total');
 
         $items = array_map(fn (array $line) => [
             'unidad_de_medida'        => $line['unit'],
@@ -252,7 +259,7 @@ class NubefactInvoiceProvider implements InvoiceProvider
             'precio_unitario'         => round($line['total'] / $line['quantity'], 10),
             'descuento'               => '',
             'subtotal'                => self::money($line['taxable']),
-            'tipo_de_igv'             => $exempt ? 8 : 1,
+            'tipo_de_igv'             => self::IGV_TYPES[$kindOf($line)] ?? 1,
             'igv'                     => self::money($line['tax']),
             'total'                   => self::money($line['total']),
             'anticipo_regularizacion' => false,
@@ -277,13 +284,13 @@ class NubefactInvoiceProvider implements InvoiceProvider
             'fecha_de_vencimiento'              => '',
             'moneda'                            => self::CURRENCIES[$currency],
             'tipo_de_cambio'                    => '',
-            'porcentaje_de_igv'                 => number_format($exempt ? 18 : $rate, 2, '.', ''),
+            'porcentaje_de_igv'                 => number_format($rate > 0 ? $rate : 18, 2, '.', ''),
             'descuento_global'                  => '',
             'total_descuento'                   => '',
             'total_anticipo'                    => '',
-            'total_gravada'                     => $exempt ? '' : self::money((float) $document['taxable']),
-            'total_inafecta'                    => '',
-            'total_exonerada'                   => $exempt ? self::money((float) $document['total']) : '',
+            'total_gravada'                     => $gravada > 0 ? self::money($gravada) : '',
+            'total_inafecta'                    => $inafecta > 0 ? self::money($inafecta) : '',
+            'total_exonerada'                   => $exonerada > 0 ? self::money($exonerada) : '',
             'total_igv'                         => self::money((float) $document['tax']),
             'total_gratuita'                    => '',
             'total_otros_cargos'                => '',

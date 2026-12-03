@@ -455,6 +455,7 @@ class BillingController extends Controller
             'operation_number' => 'required|string|max:60',
             'paid_on'          => 'required|date|before_or_equal:today|after:' . now()->subDays(60)->toDateString(),
             'voucher'          => 'required|string',
+            'intent'           => 'nullable|in:yearly_now',
         ], [
             'method_id.required'        => 'Elige a dónde pagaste.',
             'operation_number.required' => 'Escribe el número de operación que aparece en tu comprobante.',
@@ -524,6 +525,11 @@ class BillingController extends Controller
         $subscription = $this->subscription($request);
         [$addonId, $quantity] = $this->addonChoice($request);
         $result = \App\Support\Addons::contract($subscription, $addonId, $quantity, $request->user());
+
+        if (!empty($result['checkout_url'])) {
+            return response()->json(['message' => $result['message'], 'checkout_url' => $result['checkout_url']]);
+        }
+
         \App\Support\Audit::log($request, 'subscription.addon_added', [
             'tenant' => $subscription->tenant_id, 'entity_type' => 'addon', 'entity_id' => $addonId, 'entity_label' => $result['preview']['addon']['name'],
             'after'  => ['quantity' => $quantity, 'amount' => $result['preview']['today']],

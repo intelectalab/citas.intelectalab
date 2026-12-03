@@ -16,6 +16,7 @@ import { currentCurrency } from '@/lib/currency';
 import { money, momentOf, SALE_BADGES, type SaleRow, type UnbilledAppointment } from '../sales';
 import SaleDetailPanel from './SaleDetailPanel';
 import ChargePanel from './ChargePanel';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 const VIEWS: { id: string; label: string; test: (sale: SaleRow) => boolean }[] = [
   { id: 'all', label: 'Todas', test: () => true },
@@ -39,6 +40,7 @@ export interface SalesFilter {
 const typesOf = (sale: SaleRow) => sale.item_types ?? (sale.unbilled ? ['service'] : []);
 
 export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) {
+  const vocab = useVocabulary();
   const router = useRouter();
   const { can, hasModule } = useAuth();
   const [sales, setSales] = useState<SaleRow[] | null>(null);
@@ -146,7 +148,7 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
   const exportColumns: ExportColumn<SaleRow>[] = [
     { header: 'Venta', value: (s) => (s.unbilled ? `Sin venta (cita ${s.appointment_code ?? ''})` : s.code) },
     { header: 'Fecha', type: 'datetime', value: (s) => s.created_at },
-    { header: 'Cliente', value: (s) => s.customer?.name ?? 'Sin cliente' },
+    { header: vocab.client, value: (s) => s.customer?.name ?? `Sin ${vocab.client.toLowerCase()}` },
     { header: 'Sede', value: (s) => s.branch_name },
     { header: 'Detalle', value: (s) => s.detail },
     { header: 'Cita', value: (s) => s.appointment_code },
@@ -172,7 +174,7 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
       ),
     },
     {
-      header: 'Cliente',
+      header: vocab.client,
       cell: (sale) => (
         <div key={`customer-${sale.id}`}>
           {sale.customer
@@ -254,7 +256,7 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
           { id: 'created_at', label: 'Fecha', type: 'date', value: (s) => s.created_at },
           { id: 'total', label: 'Total', type: 'number', value: (s) => s.total },
           { id: 'balance', label: 'Saldo por cobrar', type: 'number', value: (s) => s.balance },
-          { id: 'customer', label: 'Cliente', value: (s) => s.customer?.name },
+          { id: 'customer', label: vocab.client, value: (s) => s.customer?.name },
           { id: 'status', label: 'Estado', value: (s) => s.status_label },
         ]}
         columns={columns}

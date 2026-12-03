@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CareRecordAddendum extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasUuids;
 
     protected $table = 'care_record_addenda';

@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditEvent;
+use App\Support\EmailBounces;
 use App\Support\PlatformMail;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -64,6 +67,36 @@ class PlatformMailController extends Controller
         }
 
         return response()->json(PlatformMail::test($to) + ['mail' => PlatformMail::present()]);
+    }
+
+    public function bounces()
+    {
+        return response()->json(['ready' => EmailBounces::ready(null), 'url' => EmailBounces::url(null), 'items' => EmailBounces::list(null)]);
+    }
+
+    public function releaseBounce(Request $request, string $id)
+    {
+        abort_unless(EmailBounces::ready(null), 503, 'Falta actualizar la base de datos para guardar los rebotes: ejecuta php artisan migrate.');
+        $email = Str::isUuid($id) ? DB::table('platform_email_suppressions')->where('id', $id)->value('email') : null;
+        abort_unless($email && EmailBounces::release(null, $id), 404, 'Ese correo ya no está en la lista.');
+        AuditEvent::record($request, 'platform.mail_bounce_released', null, ['email' => PlatformMail::mask($email)], []);
+
+        return $this->bounces();
+    }
+
+    public function bounceWebhook(Request $request, string $token)
+    {
+        if (!EmailBounces::valid(null, $token)) {
+            return response()->json(['ok' => false], 404);
+        }
+
+        $payload = json_decode((string) $request->getContent(), true);
+
+        if (!is_array($payload)) {
+            return response()->json(['ok' => false], 400);
+        }
+
+        return response()->json(['ok' => true] + EmailBounces::handle(null, $payload, $request->header('x-amz-sns-message-type')));
     }
 
     public function destroy(Request $request)

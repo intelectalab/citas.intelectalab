@@ -17,7 +17,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('es-PE', { day: 'n
 const timeLeft = (iso: string | null) => {
   if (!iso) return '';
   const days = Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000);
-  return days <= 1 ? 'el enlace vence hoy' : `el enlace sirve ${days} días más`;
+  return days <= 1 ? 'el enlace vence hoy' : `el enlace sirve ${days} ${days === 1 ? 'día' : 'días'} más`;
 };
 
 export function DownloadAllButton({ className = '' }: { className?: string }) {

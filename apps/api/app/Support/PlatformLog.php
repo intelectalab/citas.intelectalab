@@ -21,6 +21,7 @@ class PlatformLog
         'platform.addon_deleted'       => ['Eliminó un complemento de planes', 'companies'],
         'platform.retention_changed'   => ['Cambió el borrado de datos de empresas dadas de baja', 'platform'],
         'platform.whatsapp_changed'    => ['Cambió el WhatsApp de la plataforma', 'platform'],
+        'platform.whatsapp_template_submitted' => ['Envió a revisión una plantilla de WhatsApp de la plataforma', 'platform'],
         'subscription.addon_added'     => ['Contrató un complemento', 'companies'],
         'subscription.addon_removed'   => ['Quitó un complemento desde el próximo cobro', 'companies'],
         'subscription.addon_kept'      => ['Anuló el retiro de un complemento', 'companies'],

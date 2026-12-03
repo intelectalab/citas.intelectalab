@@ -12,6 +12,7 @@ import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 type Voucher = {
   id: string;
@@ -57,6 +58,7 @@ const REASONS = ['No encontramos el abono en la cuenta.', 'El monto no coincide.
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs';
 
 export default function VouchersPage() {
+  const vocab = useVocabulary();
   const { refetchUser } = useAuth();
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('review');
   const [rows, setRows] = useState<Voucher[] | null>(null);
@@ -154,7 +156,7 @@ export default function VouchersPage() {
                 <button type="button" data-voucher-row={row.id} onClick={() => setOpen(row)} className="w-full text-left flex flex-wrap sm:flex-nowrap items-center gap-3 px-5 py-3.5 hover:bg-slate-50">
                   <span className="p-2 rounded-xl bg-brand-soft/20 text-brand-ink shrink-0"><ReceiptText size={16} /></span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-bold text-slate-800 truncate">{row.customer?.name ?? 'Cliente'} · {row.purpose_label}</span>
+                    <span className="block text-sm font-bold text-slate-800 truncate">{row.customer?.name ?? vocab.client} · {row.purpose_label}</span>
                     <span className="block text-xs text-slate-500 truncate">{row.account ?? row.method_label} · operación {row.operation_number} · pagó el {formatDate(row.paid_on, { day: 'numeric', month: 'short' })} · enviado {momentOf(row.sent_at)}{row.branch ? ` · ${row.branch}` : ''}</span>
                   </span>
                   <span className="text-sm font-black text-slate-800 tabular-nums">{money(row.amount, row.currency)}</span>
@@ -167,7 +169,7 @@ export default function VouchersPage() {
       </section>
 
       {open && (
-        <FormDrawer isOpen onClose={() => setOpen(null)} title={open.purpose_label} subtitle={`${money(open.amount, open.currency)} · ${open.customer?.name ?? 'Cliente'}`} icon={<ReceiptText size={18} />}>
+        <FormDrawer isOpen onClose={() => setOpen(null)} title={open.purpose_label} subtitle={`${money(open.amount, open.currency)} · ${open.customer?.name ?? vocab.client}`} icon={<ReceiptText size={18} />}>
           <div className="space-y-4" data-voucher-detail>
             {open.customer && (
               <p className="text-sm text-slate-600">

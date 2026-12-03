@@ -9,6 +9,7 @@ import { Ban, FileText, Loader2, Printer, RefreshCw, Search } from 'lucide-react
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 type Invoice = {
   id: string;
@@ -80,8 +81,9 @@ const isToday = (value: string | null | undefined) => {
 };
 
 export default function InvoicesPage() {
+  const vocab = useVocabulary();
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('all');
-  const [sunatFilter, setSunatFilter] = useState<'' | 'today' | 'accepted' | 'rejected' | 'pending'>('');
+  const [sunatFilter, setSunatFilter] = useState<'' | 'today' | 'accepted' | 'simulated' | 'rejected' | 'pending'>('');
   const [rows, setRows] = useState<Invoice[] | null>(null);
   const [canManage, setCanManage] = useState(false);
   const [canIssue, setCanIssue] = useState(false);
@@ -119,7 +121,8 @@ export default function InvoicesPage() {
       if (tab === 'credit' && row.doc_type !== 'nota_credito') return false;
       if (tab === 'voided' && row.status !== 'voided') return false;
       if (sunatFilter === 'today' && !(row.status === 'issued' && isToday(row.issued_at))) return false;
-      if (sunatFilter === 'accepted' && !(row.status === 'issued' && (row.sunat_status === 'accepted' || row.sunat_status === 'observed'))) return false;
+      if (sunatFilter === 'accepted' && !(row.status === 'issued' && !row.simulated && (row.sunat_status === 'accepted' || row.sunat_status === 'observed'))) return false;
+      if (sunatFilter === 'simulated' && !(row.status === 'issued' && row.simulated)) return false;
       if (sunatFilter === 'rejected' && !(row.status === 'issued' && row.sunat_status === 'rejected')) return false;
       if (sunatFilter === 'pending' && !(row.status === 'issued' && row.sunat_status === 'pending')) return false;
       if (!term) return true;
@@ -132,7 +135,8 @@ export default function InvoicesPage() {
     const issued = (rows ?? []).filter((row) => row.status === 'issued' && row.sunat_status !== 'not_applicable');
     return {
       today: (rows ?? []).filter((row) => row.status === 'issued' && isToday(row.issued_at)).length,
-      accepted: issued.filter((row) => row.sunat_status === 'accepted' || row.sunat_status === 'observed').length,
+      accepted: issued.filter((row) => !row.simulated && (row.sunat_status === 'accepted' || row.sunat_status === 'observed')).length,
+      simulated: issued.filter((row) => row.simulated).length,
       rejected: issued.filter((row) => row.sunat_status === 'rejected').length,
       pending: issued.filter((row) => row.sunat_status === 'pending').length,
     };
@@ -185,7 +189,9 @@ export default function InvoicesPage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-invoice-stats>
           {([
             ['today', 'Emitidos hoy', stats.today, 'text-brand-ink'],
-            ['accepted', 'Aceptados por SUNAT', stats.accepted, 'text-emerald-700'],
+            provider === 'simulated' && stats.accepted === 0
+              ? (['simulated', 'De prueba (sin SUNAT)', stats.simulated, 'text-slate-600'] as const)
+              : (['accepted', 'Aceptados por SUNAT', stats.accepted, 'text-emerald-700'] as const),
             ['rejected', 'Con error', stats.rejected, 'text-rose-700'],
             ['pending', 'En proceso', stats.pending, 'text-amber-700'],
           ] as const).map(([id, label, value, tone]) => (
@@ -226,6 +232,9 @@ export default function InvoicesPage() {
                   <span className="text-sm font-black text-slate-800 tabular-nums">{row.doc_type === 'nota_credito' ? '−' : ''}{money(row.total, row.currency)}</span>
                   {row.status === 'voided'
                     ? <Badge tone="bg-slate-100 text-slate-600" bold className="shrink-0">{row.void_status === 'pending' ? 'Anulando' : 'Anulado'}</Badge>
+                    
+                    : row.simulated
+                    ? <Badge tone="bg-slate-100 text-slate-600" bold className="shrink-0">De prueba</Badge>
                     : <Badge tone={SUNAT[row.sunat_status].tone} bold className="shrink-0">{row.sunat_status === 'pending' ? (row.received ? 'Esperando a SUNAT' : 'Pendiente de envío') : SUNAT[row.sunat_status].label}</Badge>}
                 </button>
               </li>
@@ -239,7 +248,7 @@ export default function InvoicesPage() {
           <div className="space-y-4" data-invoice-detail>
             <dl className="rounded-2xl border border-slate-200 divide-y divide-slate-100 text-sm">
               {([
-                ['Cliente', open.customer_name],
+                [vocab.client, open.customer_name],
                 ['Documento', open.customer_doc_number ? `${open.customer_doc_type ?? ''} ${open.customer_doc_number}`.trim() : null],
                 ['Emitido', momentOf(open.issued_at)],
                 ['Venta', open.sale_code],

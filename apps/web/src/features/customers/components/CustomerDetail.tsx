@@ -8,7 +8,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { CalendarPlus, ClipboardPlus, FileText, ShoppingCart } from 'lucide-react';
 import NewRecordDrawer from '@/features/records/components/NewRecordDrawer';
-import { AlertTriangle, Building2, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ClipboardList, EyeOff, Hash, IdCard, Loader2, Mail, MapPin, PawPrint, Pencil, Phone, Stethoscope, Timer, User, Users } from 'lucide-react';
+import { AlertTriangle, Building2, Megaphone, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ClipboardList, EyeOff, Hash, IdCard, Loader2, Mail, MapPin, PawPrint, Pencil, Phone, Stethoscope, Timer, User, Users } from 'lucide-react';
 import { formatPhone } from '@/lib/phone';
 import CustomerProfilePanel from './CustomerProfilePanel';
 import { api } from '@/lib/axios';
@@ -30,6 +30,7 @@ import { RELEASED, dateOf, formatDate, formatMinutes, statusStyle, timeOf, today
 import { RECORD_STATUS, type CareRecord } from '@/features/records/records';
 import DependentAlert from './DependentAlert';
 import type { CustomerDependent } from './CustomerDependents';
+import Can from '@/app/components/common/Can';
 
 interface CustomerData {
   id: string;
@@ -56,12 +57,13 @@ interface CustomerData {
   alert?: string | null;
   home_branch_id?: string | null;
   preferred_professional_id?: string | null;
+  heard_from?: string | null;
   home_branch?: { id: string; name: string } | null;
   preferred_professional?: { id: string; display_name: string } | null;
 }
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 
 const CLICKABLE = ['completed', 'upcoming', 'missed', 'records'];
 const FOCUS_TITLES: Record<string, string> = { completed: 'Atenciones', upcoming: 'Citas próximas', missed: 'Canceladas y ausencias' };
@@ -213,6 +215,7 @@ export default function CustomerDetail() {
     [<Users key="i" size={14} />, 'Contacto de emergencia', [customer.emergency_contact_name, formatPhone(customer.emergency_contact_phone)].filter(Boolean).join(' · ') || null],
     [<Building2 key="i" size={14} />, 'Sede habitual', customer.home_branch?.name],
     [<Stethoscope key="i" size={14} />, vocab.pro + ' preferido', customer.preferred_professional?.display_name],
+    [<Megaphone key="i" size={14} />, 'Cómo nos conoció', customer.heard_from],
   ];
 
   const stats: { id: string; title: string; value: string; note: string; icon: React.ReactNode; color: string }[] = [
@@ -258,7 +261,7 @@ export default function CustomerDetail() {
                 </p>
               </div>
             </div>
-            {can('customers.edit') && (<button
+            <Can permission="customers.edit" what={`editar ${vocab.clients.toLowerCase()}`}><button
               type="button"
               data-action="edit-customer"
               title={`Editar ${vocab.client.toLowerCase()}`}
@@ -266,7 +269,7 @@ export default function CustomerDetail() {
               className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors shrink-0"
             >
               <Pencil size={16} />
-            </button>)}
+            </button></Can>
           </div>
 
           {(canSchedule || canQuote || canSell) && (
@@ -299,17 +302,17 @@ export default function CustomerDetail() {
             </div>
           )}
 
-          <dl className="space-y-3">
+          <div className="space-y-3">
             {facts.filter(([, , value]) => value).map(([icon, label, value]) => (
               <div key={label} className="flex items-start gap-3">
                 <span className="mt-0.5 text-slate-400 shrink-0">{icon}</span>
-                <div className="min-w-0">
+                <dl className="min-w-0">
                   <dt className={smallLabel}>{label}</dt>
                   <dd className="text-sm font-semibold text-slate-800 break-words">{value}</dd>
-                </div>
+                </dl>
               </div>
             ))}
-          </dl>
+          </div>
 
           {customer.medical_notes && (
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl">
@@ -411,7 +414,7 @@ export default function CustomerDetail() {
             >
               <span className="flex items-start justify-between gap-2">
                 <span className="block min-w-0">
-                  <span className="block text-[10px] font-semibold tracking-wider text-slate-400 uppercase">{stat.title}</span>
+                  <span className="block text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{stat.title}</span>
                   <span className="block mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">{stat.value}</span>
                   <span className="block text-xs text-slate-500 mt-0.5 first-letter:uppercase">{stat.note}</span>
                 </span>
@@ -453,11 +456,11 @@ export default function CustomerDetail() {
                       ))}
                     </div>
                   )}
-                  {can('records.edit') && (
+                  <Can permission="records.edit" what="escribir fichas">
                     <button type="button" data-action="new-record-sheet" onClick={() => setNewSheet(true)} className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-brand-ink bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
                       <ClipboardPlus size={14} className="text-brand-accent" /> Nueva ficha sin cita
                     </button>
-                  )}
+                  </Can>
                 </div>
               )}
             </div>

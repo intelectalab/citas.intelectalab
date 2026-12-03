@@ -14,7 +14,7 @@ import { CustomerLink } from '@/app/components/common/PersonLink';
 import { formatMoney } from '@/lib/currency';
 import { useAppointmentPanels } from '@/features/appointments/components/useAppointmentPanels';
 import RevenueCard, { type RevenueDay } from '@/features/dashboard/RevenueCard';
-import { LowStockCard, MarketingCard, type LowStockItem, type MarketingData } from '@/features/dashboard/SideCards';
+import { AssistantCard, LowStockCard, MarketingCard, type AssistantData, type LowStockItem, type MarketingData } from '@/features/dashboard/SideCards';
 import MyDay, { BlockMyTimeButton, type MyDayData } from '@/features/dashboard/MyDay';
 import {
   ShoppingCart,
@@ -80,6 +80,7 @@ interface DashboardData {
   revenue?: RevenueDay[] | null;
   low_stock?: LowStockItem[];
   marketing?: MarketingData | null;
+  assistant?: AssistantData | null;
   my_day?: MyDayData | null;
   pending: { key: string; count: number; href: string; names?: string[] }[];
   activity: { at: string; from: string | null; to: string; to_name: string; by: string | null; by_customer: boolean; code: string | null; who: string | null; customer_id?: string | null; service: string | null }[];
@@ -158,16 +159,17 @@ export default function HomePage() {
   const client = vocab.client.toLowerCase();
   const clients = vocab.clients.toLowerCase();
 
+  const seesAgenda = can('agenda.view');
   const quickActions = hasTenant
     ? [
-        { label: 'Nueva cita', icon: CalendarDays, href: '/agenda' },
-        { label: `${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client}`, icon: UserPlus, href: '/customers' },
-        hasModule('walkin') ? { label: 'Cola sin cita', icon: ListOrdered, href: '/walkin' }
-          : hasModule('classes') ? { label: 'Clases', icon: CalendarClock, href: '/classes' }
-          : hasModule('records') ? { label: 'Fichas de atención', icon: ClipboardList, href: '/records' }
-          : { label: 'Lista de espera', icon: Hourglass, href: '/waitlist' },
-        own ? { label: 'Controles y seguimiento', icon: Repeat, href: '/recalls' } : { label: 'Bloqueos y ausencias', icon: CalendarOff, href: '/blocks' },
-      ]
+        { label: 'Nueva cita', icon: CalendarDays, href: '/agenda', need: 'agenda.create' },
+        { label: `${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client}`, icon: UserPlus, href: '/customers', need: 'customers.create' },
+        hasModule('walkin') ? { label: 'Cola sin cita', icon: ListOrdered, href: '/walkin', need: 'walkin.view' }
+          : hasModule('classes') ? { label: 'Clases', icon: CalendarClock, href: '/classes', need: 'classes.view' }
+          : hasModule('records') ? { label: 'Fichas de atención', icon: ClipboardList, href: '/records', need: 'records.view' }
+          : { label: 'Lista de espera', icon: Hourglass, href: '/waitlist', need: 'waitlist.view' },
+        own ? { label: 'Controles y seguimiento', icon: Repeat, href: '/recalls', need: 'recalls.view' } : { label: 'Bloqueos y ausencias', icon: CalendarOff, href: '/blocks', need: 'blocks.view' },
+      ].filter((item) => can(item.need))
     : [
         { label: 'Empresas', icon: Building2, href: '/admin/tenants' },
         { label: 'Planes', icon: Ticket, href: '/admin/plans' },
@@ -254,7 +256,7 @@ export default function HomePage() {
                 <Plus className="w-4 h-4 text-brand-soft stroke-[2.5]" />
                 Nueva cita
               </button>
-            ) : (
+            ) : seesAgenda ? (
               <Link
                 href="/agenda"
                 className="bg-brand hover:bg-brand-hover text-white font-bold px-5 py-2.5 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm flex items-center gap-2 text-sm shadow-sm transition-all hover:shadow-md active:scale-95"
@@ -262,7 +264,7 @@ export default function HomePage() {
                 <CalendarIcon className="w-4 h-4 text-brand-soft" />
                 Ver agenda
               </Link>
-            )}
+            ) : null}
 
             {!own && hasModule('pos') && can('pos.view') && (
               <Link
@@ -288,13 +290,15 @@ export default function HomePage() {
 
             {own && data?.my_day?.can_block && <BlockMyTimeButton onSaved={load} />}
 
-            <Link
-              href="/appointments"
-              className="bg-white hover:bg-slate-50 text-brand-ink font-semibold px-4 py-2.5 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm text-sm transition-all border border-slate-200 flex items-center gap-2 shadow-2xs"
-            >
-              Ver citas
-              <ArrowRight className="w-4 h-4 text-brand-accent" />
-            </Link>
+            {seesAgenda && (
+              <Link
+                href="/appointments"
+                className="bg-white hover:bg-slate-50 text-brand-ink font-semibold px-4 py-2.5 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm text-sm transition-all border border-slate-200 flex items-center gap-2 shadow-2xs"
+              >
+                Ver citas
+                <ArrowRight className="w-4 h-4 text-brand-accent" />
+              </Link>
+            )}
           </div>
         )}
       </div>
@@ -315,7 +319,7 @@ export default function HomePage() {
 
       {data && (
         <>
-          {!data.my_day && (
+          {!data.my_day && seesAgenda && (
           <div className="bg-white rounded-tr-[2rem] rounded-bl-[2rem] rounded-tl-md rounded-br-md border border-slate-200/80 shadow-xs p-6" data-card="upcoming">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
               <div className="flex items-center gap-2">
@@ -411,7 +415,7 @@ export default function HomePage() {
                 <div className="mt-6 space-y-1">
                   <div className="text-5xl font-black tracking-tight text-white" data-today-total>{data.today.total}</div>
                   <p className="text-xs text-slate-300 font-medium">
-                    {data.today.completed} atendidas{data.today.released > 0 ? ` · ${data.today.released} canceladas o ausentes` : ''}
+                    {data.today.completed} {data.today.completed === 1 ? 'atendida' : 'atendidas'}{data.today.released > 0 ? ` · ${data.today.released} ${data.today.released === 1 ? 'cancelada' : 'canceladas'} o ausentes` : ''}
                     {change !== null ? ` · el ${weekday} pasado fueron ${data.today.last_week}` : ''}
                   </p>
                 </div>
@@ -428,9 +432,11 @@ export default function HomePage() {
                 <h2 className="text-xs font-bold text-brand-ink uppercase tracking-wider flex items-center gap-2">
                   <Layers className="w-4 h-4 text-brand-accent" /> {own ? 'Tus últimos 30 días' : 'Últimos 30 días'}
                 </h2>
-                <Link href="/attention-times" className="text-xs font-bold text-brand-accent hover:text-brand-ink flex items-center gap-1">
-                  Tiempos de atención <ExternalLink className="w-3 h-3" />
-                </Link>
+                {can('attention.view') && (
+                  <Link href="/attention-times" className="text-xs font-bold text-brand-accent hover:text-brand-ink flex items-center gap-1">
+                    Tiempos de atención <ExternalLink className="w-3 h-3" />
+                  </Link>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 my-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
@@ -474,7 +480,7 @@ export default function HomePage() {
                   <div>
                     <span className="text-3xl font-extrabold text-brand-ink tracking-tight">{data.month.value === null ? '—' : money(data.month.value)}</span>
                     <div className="mt-2 inline-flex items-center gap-1.5 text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg text-[11px] font-semibold">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-500" /> {data.month.attended} citas atendidas
+                      <CheckCircle2 className="w-3 h-3 text-emerald-500" /> {data.month.attended} {data.month.attended === 1 ? 'cita' : 'citas'} atendidas
                     </div>
                   </div>
                 </div>
@@ -499,6 +505,7 @@ export default function HomePage() {
 
       {!hasTenant && currentUser?.is_saas_admin && <PlatformHomeCards />}
 
+      {quickActions.length > 0 && (
       <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-4" data-card="quick">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
@@ -531,9 +538,10 @@ export default function HomePage() {
           })}
         </div>
       </div>
+      )}
 
       {data && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className={`grid grid-cols-1 gap-6 ${seesAgenda ? 'lg:grid-cols-2' : ''}`}>
           <div className="bg-white rounded-tr-[2rem] rounded-bl-[2rem] rounded-tl-md rounded-br-md border border-slate-200/80 shadow-xs p-6 flex flex-col justify-between" data-card="pending">
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -612,6 +620,7 @@ export default function HomePage() {
             </div>
           </div>
 
+          {seesAgenda && (
           <div className="bg-white rounded-tr-[2rem] rounded-bl-[2rem] rounded-tl-md rounded-br-md border border-slate-200/80 shadow-xs p-6 flex flex-col justify-between" data-card="activity">
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -652,12 +661,14 @@ export default function HomePage() {
               Se actualiza sola cada minuto
             </div>
           </div>
+          )}
         </div>
       )}
 
-      {data && ((data.low_stock?.length ?? 0) > 0 || data.marketing) && (
+      {data && ((data.low_stock?.length ?? 0) > 0 || data.marketing || data.assistant) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {data.marketing && <MarketingCard data={data.marketing} />}
+          {data.assistant && <AssistantCard data={data.assistant} />}
           {(data.low_stock?.length ?? 0) > 0 && <LowStockCard items={data.low_stock!} />}
         </div>
       )}

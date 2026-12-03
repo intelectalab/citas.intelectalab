@@ -86,7 +86,7 @@
 
 .filterActionBtnActive {
   background-color: var(--brand-solid, #022340);
-  color: #ffffff;
+  color: var(--brand-on, #ffffff);
   border-color: var(--brand-solid, #022340);
 }
 

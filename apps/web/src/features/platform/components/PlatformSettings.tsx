@@ -11,6 +11,7 @@ import PlatformCurrencies from './PlatformCurrencies';
 import PlatformBilling from './PlatformBilling';
 import PlatformMailCard from './PlatformMailCard';
 import PlatformIntegrationsCard from './PlatformIntegrationsCard';
+import PlatformIntegrationStatus from './PlatformIntegrationStatus';
 import PlatformPayMethods from './PlatformPayMethods';
 
 interface PlatformValues {
@@ -230,6 +231,8 @@ export default function PlatformSettings() {
           {saving ? 'Guardando...' : 'Guardar cambios'}
         </button>
       </div>
+
+      <PlatformIntegrationStatus />
 
       <PlatformMailCard />
       <PlatformIntegrationsCard />

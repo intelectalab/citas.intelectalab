@@ -596,7 +596,7 @@ class PaymentController extends Controller
             $event = $gateway->parse($request);
 
             return $event
-                ? response()->json(PaymentLinks::handle($provider, $event))
+                ? response()->json(PaymentLinks::handle($provider, $event, $owner && Str::isUuid($owner) ? $owner : null))
                 : response()->json(['message' => 'Firma o contenido no válido.'], 400);
         }
 

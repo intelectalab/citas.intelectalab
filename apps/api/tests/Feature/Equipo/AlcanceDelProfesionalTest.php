@@ -21,7 +21,7 @@ it('el profesional ve en Clientes solo a quienes atiende', function () {
 
     $this->as($this->ana->user)->getJson("/api/customers/{$this->suya->id}")->assertOk();
     $this->as($this->ana->user)->getJson("/api/customers/{$this->ajena->id}")->assertNotFound();
-    $this->as($this->ana->user)->putJson("/api/customers/{$this->ajena->id}", ['first_name' => 'Cambiado'])->assertNotFound();
+    $this->as($this->ana->user)->putJson("/api/customers/{$this->ajena->id}", ['first_name' => 'Cambiado'])->assertForbidden();
     $this->as($this->ana->user)->getJson("/api/customers/{$this->ajena->id}/profile")->assertNotFound();
 });
 

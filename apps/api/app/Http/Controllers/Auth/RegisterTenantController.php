@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\PlatformSetting;
+use App\Support\PasswordRule;
 use App\Support\SignupGuard;
 use App\Support\TenantProvisioner;
 use Illuminate\Http\Request;
@@ -54,18 +55,19 @@ class RegisterTenantController extends Controller
                 }
             }],
             'business_type_id' => ['nullable', 'uuid', Rule::exists('business_types', 'id')->where('status', 'active')],
-            'password'        => 'required|string|min:8',
+            'password'        => PasswordRule::rules(100),
             'ref'             => 'nullable|string|max:20',
             'plan_id'         => ['required', 'uuid', Rule::exists('saas_plans', 'id')->where('status', 'active')->where('is_public_catalog', true)],
             'coupon'          => 'nullable|string|max:30',
             'utm'             => 'nullable|array',
             'heard_from'      => ['nullable', Rule::in(array_keys(\App\Support\WebLeads::HEARD_FROM))],
             'sample_data'     => 'nullable|boolean',
-            'accept_terms'    => 'sometimes|accepted',
+            'accept_terms'    => 'required|accepted',
         ], [
             'ruc.regex'             => 'El RUC tiene 11 números y empieza con 10, 15, 17 o 20.',
+            'accept_terms.required' => 'Para crear tu cuenta acepta los términos y la política de privacidad.',
             'accept_terms.accepted' => 'Para crear tu cuenta acepta los términos y la política de privacidad.',
-        ]);
+        ] + PasswordRule::messages('password', 'Escribe una contraseña.'));
 
         $coupon = trim((string) ($validated['coupon'] ?? ''));
 

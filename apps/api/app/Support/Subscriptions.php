@@ -425,6 +425,74 @@ class Subscriptions
             ] : null,
         ];
 
+        $data['banners'] = self::banners($data, $user);
+
         return self::manages($user) ? $data : array_merge($data, ['card' => null, 'charge' => null, 'coupon' => null, 'review' => null, 'rejected' => null]);
+    }
+
+    public static function banners(array $billing, ?User $user): array
+    {
+        $admin = self::manages($user);
+        $day = fn (?string $date) => $date ? Carbon::parse($date)->locale('es')->isoFormat('D [de] MMMM') : '';
+        $clause = fn (string $text) => preg_replace_callback('/^\p{Lu}(?!\p{Lu})/u', fn ($m) => mb_strtolower($m[0]), rtrim(trim($text), '.'));
+        $state = $billing['state'];
+        $overdue = $billing['overdue'] ?? null;
+        $owed = $admin && !empty($overdue['amount']) ? ' de ' . Currency::format((float) $overdue['amount'], $billing['plan']['currency'] ?? null) : '';
+        $online = (bool) ($billing['online'] ?? false);
+        $nudge = $admin ? null : 'Avísale al administrador de tu empresa.';
+        $action = fn (string $label) => $admin && $online ? $label : null;
+        $banners = [];
+
+        if (in_array($state, self::LOCKED_STATES, true)) {
+            $banners[] = [
+                'kind'   => $state,
+                'tone'   => 'danger',
+                'icon'   => 'lock',
+                'text'   => ($billing['reason'] ?? null) === 'canceled'
+                    ? 'Tu plan está cancelado: puedes ver y exportar tus datos. Si pagas el plan, tu empresa vuelve a tener todo.'
+                    : "Solo lectura: el plan{$owed} no está pagado. Puedes ver y exportar, pero no agendar, vender ni cambiar nada. El portal no recibe reservas." . (!empty($overdue['cancel_on']) ? ' Si no se paga antes del ' . $day($overdue['cancel_on']) . ', el plan se cancelará.' : ''),
+                'action' => $action('Pagar mi plan'),
+                'note'   => $nudge,
+            ];
+        } elseif ($state === 'grace') {
+            $left = $overdue['days_to_readonly'] ?? null;
+            $failure = $overdue['last_failure'] ?? null;
+            $when = $left === null ? '' : ($left <= 0 ? ' (hoy es el último día)' : " (faltan {$left} " . ($left === 1 ? 'día' : 'días') . ')');
+            $banners[] = [
+                'kind'   => 'grace',
+                'tone'   => 'warning',
+                'icon'   => $failure ? 'card' : 'alert',
+                'text'   => ($admin ? "Tu plan{$owed} venció el " : 'El plan de tu empresa venció el ') . $day($billing['ends_at'] ?? null) . ($failure ? ' y el cobro no pasó (' . $clause((string) $failure) . ')' : '') . ($admin ? '. Págalo antes del ' : '. Si no se paga antes del ') . $day($overdue['readonly_on'] ?? $billing['grace_ends_at'] ?? null) . ($admin ? "{$when} para que tu empresa no quede en solo lectura." : "{$when}, la empresa quedará en solo lectura."),
+                'action' => $action('Pagar mi plan'),
+                'note'   => $nudge,
+            ];
+        } elseif ($state === 'trial') {
+            $left = $billing['trial_days_left'] ?? null;
+            $authorized = ($billing['card']['status'] ?? null) === 'authorized';
+
+            if ($left !== null && $left <= 7 && !$authorized && (float) ($billing['price'] ?? 0) > 0) {
+                $banners[] = [
+                    'kind'   => 'trial',
+                    'tone'   => 'info',
+                    'icon'   => 'alert',
+                    'text'   => 'Tu prueba gratis termina ' . ($left <= 0 ? 'hoy' : ($left === 1 ? 'mañana' : "en {$left} días")) . '. ' . ($online ? 'Activa tu plan para que tu empresa siga usando el sistema.' : 'Escribe a soporte para activar tu plan.'),
+                    'action' => $action('Activar mi plan'),
+                    'note'   => $nudge,
+                ];
+            }
+        }
+
+        foreach ($billing['notices'] ?? [] as $index => $notice) {
+            $banners[] = [
+                'kind'   => $notice['kind'] . '-' . ($notice['key'] ?? $index),
+                'tone'   => $notice['kind'] === 'usage' ? (($notice['level'] ?? null) === 'full' ? 'danger-soft' : 'warning-soft') : 'neutral',
+                'icon'   => 'alert',
+                'text'   => $notice['text'],
+                'action' => $notice['action'] ?? null,
+                'note'   => null,
+            ];
+        }
+
+        return $banners;
     }
 }

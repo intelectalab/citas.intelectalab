@@ -304,7 +304,7 @@ export default function ApiSettings() {
           <SectionTitle><WebhookIcon className="w-4 h-4 text-brand-accent" /> Webhooks salientes</SectionTitle>
           {canEdit && <Button variant="classic" type="button" data-new-webhook onClick={() => { setEditing(null); setHookOpen(true); }} className="flex items-center gap-1.5"><Plus size={14} /> Nuevo webhook</Button>}
         </div>
-        <p className="text-sm text-slate-600">Avisa al instante a otro sistema cuando pasa algo, por ejemplo una cita nueva o una venta pagada. Cada aviso va firmado; si el otro sistema no responde, se reintenta solo hasta {data.max_attempts} veces, cada vez con más espera.</p>
+        <p className="text-sm text-slate-600">Avisa al instante a otro sistema cuando pasa algo, por ejemplo una cita nueva o una venta pagada. Cada aviso va firmado; si el otro sistema no responde, se reintenta solo hasta {data.max_attempts} {data.max_attempts === 1 ? 'vez' : 'veces'}, cada vez con más espera.</p>
         {notice && <SuccessAlert message={notice} />}
         {error && <ErrorAlert message={error} />}
         <div className="rounded-xl border border-slate-200">

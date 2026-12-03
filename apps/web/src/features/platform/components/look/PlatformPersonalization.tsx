@@ -13,12 +13,13 @@ import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
-import { DEFAULT_BRAND, checkAccent, checkPrimary, initials, paletteFromImage, resolveColors, type LogoPalette } from '@/lib/brand';
+import { DEFAULT_BRAND, checkAccent, checkPrimary, initials, paletteFromImage, resolveColors, textOn, type LogoPalette } from '@/lib/brand';
 import { LOOK_DEFAULTS, PLATFORM_DEFAULTS, usePlatform, type PlatformConfig, type PlatformLook } from '@/hooks/usePlatform';
 import ColorField from '@/features/personalization/components/ColorField';
 import { LOGIN_BACKGROUNDS } from '../../loginPatterns';
 import LivePreview, { type PreviewPage } from './LivePreview';
 import LookCards from './LookCards';
+import CmsLink from '@/features/web/admin/CmsLink';
 
 type Section = 'brand' | 'landing' | 'login' | 'maintenance';
 type FileName = 'logo' | 'logo-dark' | 'landing' | 'login';
@@ -26,6 +27,7 @@ type FileName = 'logo' | 'logo-dark' | 'landing' | 'login';
 interface LookData {
   look: PlatformLook & { maintenance: { message: string | null; starts_at: string | null; ends_at: string | null } };
   product: { product_name: string; accent_color: string };
+  cms_enabled?: boolean;
 }
 
 type BrandDraft = Omit<PlatformLook['brand'], 'logo_url' | 'logo_dark_url'> & { product_name: string; accent_color: string };
@@ -359,7 +361,7 @@ export default function PlatformPersonalization() {
                 )}
 
                 <div className="space-y-5 pt-4 border-t border-slate-100">
-                  <ColorField id="primary" label="Color principal" hint="Botones principales, menú activo y el panel del ingreso." value={colors.primary} original={DEFAULT_BRAND.primary} presets={PRIMARY_PRESETS} check={checkPrimary(colors.primary)} checkText={(r) => `Con texto blanco encima se lee poco (${r.toFixed(1)}:1; lo recomendado es 4.5:1 o más).`} onChange={(v) => setBrand((c) => ({ ...c!, primary: v }))} />
+                  <ColorField id="primary" label="Color principal" hint="Botones principales, menú activo y el panel del ingreso." value={colors.primary} original={DEFAULT_BRAND.primary} presets={PRIMARY_PRESETS} check={checkPrimary(colors.primary)} checkText={(r) => `Con texto blanco encima se lee poco (${r.toFixed(1)}:1; lo recomendado es 4.5:1 o más). Para que se lea, el texto de los botones se pondrá oscuro solo (${textOn(colors.primary).ratio.toFixed(1)}:1).`} suggestText="Si prefieres texto blanco, usa este tono más oscuro:" onChange={(v) => setBrand((c) => ({ ...c!, primary: v }))} />
                   <ColorField id="accent" label="Color de acento" hint="Enlaces, íconos y el título resaltado." value={colors.accent} original={DEFAULT_BRAND.accent} presets={ACCENT_PRESETS} check={checkAccent(colors.accent)} checkText={(r) => `Como texto sobre fondo blanco se lee poco (${r.toFixed(1)}:1; lo recomendado es 4.5:1 o más).`} onChange={(v) => setBrand((c) => ({ ...c!, accent: v }))} />
                   <ColorField id="menu" label="Color del menú de la consola" hint="El fondo del menú lateral de la consola." value={colors.menu} original={DEFAULT_BRAND.menu} presets={MENU_PRESETS} onChange={(v) => setBrand((c) => ({ ...c!, menu: v }))} />
                   <ColorField id="progress" label="Color de avance" hint="Interruptores encendidos y barras de avance, en la consola y en todas las empresas." value={brand.accent_color} original={PLATFORM_DEFAULTS.accent_color} presets={PROGRESS_PRESETS} onChange={(v) => setBrand((c) => ({ ...c!, accent_color: v ?? PLATFORM_DEFAULTS.accent_color }))} />
@@ -372,7 +374,9 @@ export default function PlatformPersonalization() {
               </div>
             )}
 
-            {current === 'landing' && (
+            {current === 'landing' && data.cms_enabled && <CmsLink what="El texto de la portada" />}
+
+            {current === 'landing' && !data.cms_enabled && (
               <div className="space-y-4">
                 {text('landing-tag', 'Etiqueta (arriba del título)', landing.tag, (v) => setLanding((c) => ({ ...c!, tag: v || null })), { max: 60, hint: 'Vacía: no se muestra.' })}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -453,6 +457,7 @@ export default function PlatformPersonalization() {
               </div>
             )}
 
+            {!(current === 'landing' && data.cms_enabled) && (
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
               <button type="button" data-reset-section onClick={() => setResetting(true)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-brand-ink">
                 <RotateCcw size={13} /> Restablecer valores originales
@@ -462,10 +467,11 @@ export default function PlatformPersonalization() {
                 <Button type="button" variant="primary" data-save-section disabled={busy || !dirty} onClick={save}>{busy ? 'Guardando…' : 'Guardar'}</Button>
               </div>
             </div>
+            )}
           </section>
 
           <div className="2xl:sticky 2xl:top-4">
-            <LivePreview pages={PAGES[current]} config={config} dirty={SECTIONS.some((s) => sectionDirty(s.id))} />
+            {!(current === 'landing' && data.cms_enabled) && <LivePreview pages={PAGES[current]} config={config} dirty={SECTIONS.some((s) => sectionDirty(s.id))} />}
           </div>
         </div>
       </div>

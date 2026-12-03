@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Badge from '@/app/components/common/Badge';
 import SectionTitle from '@/app/components/common/SectionTitle';
 import BackLink from '@/app/components/common/BackLink';
+import Can from '@/app/components/common/Can';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { PagedList } from '@/app/components/common/Pager';
 import { useCallback, useEffect, useState } from 'react';
@@ -13,7 +14,6 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
 import { formatUnits } from '@/features/inventory/inventory';
-import { useAuth } from '@/hooks/useAuth';
 import FormProduct from './FormProduct';
 import type { Product, ProductCatalog } from '../products';
 
@@ -31,7 +31,6 @@ const smallLabel = 'text-[11px] font-bold text-slate-400 uppercase tracking-wide
 export default function ProductDetail() {
   const params = useParams();
   const id = String(params?.id ?? '');
-  const { can } = useAuth();
   const [data, setData] = useState<ProductDetailData | null>(null);
   const [catalog, setCatalog] = useState<ProductCatalog | null>(null);
   const [editing, setEditing] = useState(false);
@@ -107,13 +106,13 @@ export default function ProductDetail() {
             ))}
           </dl>
 
-          {can('products.edit') && (
-            <div className="pt-4 border-t border-slate-100">
+          <div className="pt-4 border-t border-slate-100">
+            <Can permission="products.edit" what="editar productos">
               <button type="button" data-action="edit" onClick={openEdit} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors">
                 <Edit2 size={16} /> Editar producto
               </button>
-            </div>
-          )}
+            </Can>
+          </div>
         </section>
 
         <div className="xl:col-span-2 space-y-5">

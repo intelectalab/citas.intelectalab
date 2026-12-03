@@ -93,7 +93,7 @@ class AppointmentController extends Controller
 
         $appointment = Appointment::where('tenant_id', $tenant->id)->with(self::RELATIONS)->findOrFail($id);
 
-        abort_if($own && $appointment->professional_id !== $own, 403, 'Solo puedes gestionar tus propias citas.');
+        \App\Support\Access::outOfScopeIf($own && $appointment->professional_id !== $own, 'Solo puedes gestionar tus propias citas.');
         Access::assertBranch($request->user(), $appointment->branch_id);
 
         return $appointment;
@@ -470,6 +470,7 @@ class AppointmentController extends Controller
         return response()->json($this->present($appointment, $this->tenant($request), true) + [
             'late_cancel_strike' => \App\Support\OnlineBooking::lateCancelPreview($this->tenant($request), $appointment),
             'penalty_preview'    => \App\Support\Penalties::preview($this->tenant($request), $appointment),
+            'no_show_deposit'    => \App\Support\Penalties::noShowDeposit($this->tenant($request), $appointment),
             'penalty'            => \App\Support\Penalties::present(\App\Support\Penalties::find($appointment->tenant_id, $appointment->id)),
             'customer_timing' => AppointmentTiming::summarize(
                 Appointment::where('tenant_id', $appointment->tenant_id)
@@ -496,7 +497,7 @@ class AppointmentController extends Controller
 
         $user = $request->user();
         $seesMoney = $user->allows('sales.view') || $user->allows('customers.view');
-        $money = $seesMoney ? \App\Support\CustomerProfile::money($tenant, $customer->id) : null;
+        $money = $seesMoney ? \App\Support\CustomerProfile::money($tenant, $customer->id, $appointment->id) : null;
 
         $spend = $seesMoney && \App\Support\Sales::ready()
             ? round((float) DB::table('sales')->where('tenant_id', $tenant->id)->where('customer_id', $customer->id)
@@ -543,12 +544,21 @@ class AppointmentController extends Controller
             $age = $years >= 1 ? ($years === 1 ? '1 año' : "{$years} años") : ($months === 1 ? '1 mes' : "{$months} meses");
         }
 
+        $pet = $dependent->kind === 'pet';
+        $sexes = $pet ? ['M' => 'Macho', 'F' => 'Hembra', 'O' => 'Otro'] : ['M' => 'Masculino', 'F' => 'Femenino', 'O' => 'Otro'];
+
         return [
-            'species' => $dependent->species,
-            'breed'   => $dependent->breed,
-            'sex'     => ['M' => 'Macho', 'F' => 'Hembra', 'O' => 'Otro'][$dependent->biological_sex ?? ''] ?? null,
-            'age'     => $age,
-            'kind'    => $dependent->kind,
+            'species'      => $dependent->species,
+            'breed'        => $dependent->breed,
+            'sex'          => $sexes[$dependent->biological_sex ?? ''] ?? null,
+            'age'          => $age,
+            'weight'       => $dependent->weight_kg !== null ? rtrim(rtrim(number_format((float) $dependent->weight_kg, 1, '.', ''), '0'), '.') . ' kg' : null,
+            'kind'         => $dependent->kind,
+            'color'        => $pet ? ($dependent->color ?? null) : null,
+            'sterilized'   => $pet && $dependent->sterilized !== null ? (bool) $dependent->sterilized : null,
+            'microchip'    => $pet ? ($dependent->microchip ?? null) : null,
+            'relationship' => $pet ? null : ($dependent->relationship ?? null),
+            'document'     => $pet ? null : ($dependent->document_number ?? null),
         ];
     }
 
@@ -805,7 +815,7 @@ class AppointmentController extends Controller
             return $this->create($request);
         }
 
-        $cacheKey = 'appointment-store:' . $this->tenant($request)->id . ':' . $request->user()->id . ':' . $key;
+        $cacheKey = \App\Support\TenantKeys::for($this->tenant($request)->id, 'appointment-store', $request->user()->id, $key);
         $repeat = fn (array $previous) => response()->json($previous['body'] + ['repeated' => true], $previous['status']);
 
         if ($previous = Cache::get($cacheKey)) {
@@ -876,7 +886,7 @@ class AppointmentController extends Controller
         Access::assertBranch($user, $branch->id, true);
 
         $own = $this->ownProfessionalId($user);
-        abort_if($own && $professional->id !== $own, 403, 'Solo puedes agendar citas para ti.');
+        \App\Support\Access::outOfScopeIf($own && $professional->id !== $own, 'Solo puedes agendar citas para ti.');
 
         $timezone = AppointmentScheduler::timezone($branch, $tenant);
         $first = Carbon::createFromFormat(self::LOCAL_FORMAT, $validated['starts_at'], $timezone)->startOfMinute();
@@ -1041,7 +1051,7 @@ class AppointmentController extends Controller
         Access::assertBranch($user, $branch->id, true);
 
         $own = $this->ownProfessionalId($user);
-        abort_if($own && $professional->id !== $own, 403, 'Solo puedes agendar citas para ti.');
+        \App\Support\Access::outOfScopeIf($own && $professional->id !== $own, 'Solo puedes agendar citas para ti.');
 
         if ($service->kind === Service::KIND_GROUP) {
             throw ValidationException::withMessages(['service_id' => 'Las clases grupales se reservan desde la clase, por cupos.']);
@@ -1423,7 +1433,7 @@ class AppointmentController extends Controller
             $service = Service::with('status')->findOrFail($appointment->service_id);
 
             $own = $this->ownProfessionalId($user);
-            abort_if($own && $professional->id !== $own, 403, 'Solo puedes agendar citas para ti.');
+            \App\Support\Access::outOfScopeIf($own && $professional->id !== $own, 'Solo puedes agendar citas para ti.');
 
             $timezone = AppointmentScheduler::timezone($branch, $tenant);
             $start = Carbon::createFromFormat(self::LOCAL_FORMAT, $validated['starts_at'], $timezone)->startOfMinute();
@@ -1445,6 +1455,7 @@ class AppointmentController extends Controller
             $this->assertCustomerFree($tenant, $appointment->customer, $start, $end, $appointment->id);
             $auditBefore = $this->auditPlace($appointment);
             $freed = $this->freedSlot($appointment);
+            $priceChange = $branch->id !== $appointment->branch_id ? $this->branchPrice($tenant, $appointment, $service, $branch) : null;
 
             $appointment->update([
                 'starts_at'        => $start,
@@ -1453,9 +1464,9 @@ class AppointmentController extends Controller
                 'branch_id'        => $branch->id,
                 'override_reason'  => $override,
                 'reschedule_count' => $appointment->reschedule_count + 1,
-            ]);
+            ] + ($priceChange && !$priceChange['kept'] ? ['price' => $priceChange['new_price']] : []));
 
-            $detail = 'Reprogramada de ' . $previous->format('d/m/Y H:i') . ' a ' . $start->format('d/m/Y H:i');
+            $detail = 'Reprogramada de ' . $previous->format('d/m/Y H:i') . ' a ' . $start->format('d/m/Y H:i') . ($priceChange ? ' · ' . $priceChange['message'] : '');
             $reason = trim((string) ($validated['reason'] ?? ''));
             $this->log($appointment, $appointment->status, $appointment->status, $user, $reason ? "{$detail} · {$reason}" : $detail);
             $this->auditRescheduled($request, $appointment->fresh(self::RELATIONS), $auditBefore, $reason);
@@ -1466,8 +1477,44 @@ class AppointmentController extends Controller
                 $this->auditAppointment($request, 'appointment.forced', $appointment, ['override_reason' => $override, 'appointment_at' => $start->toIso8601String()]);
             }
 
-            return response()->json($this->present($appointment->fresh(self::RELATIONS), $tenant, true));
+            return response()->json($this->present($appointment->fresh(self::RELATIONS), $tenant, true) + ['price_change' => $priceChange]);
         });
+    }
+
+    protected function branchPrice(Tenant $tenant, Appointment $appointment, Service $service, Branch $branch): ?array
+    {
+        if (\App\Support\Packages::ready() && $appointment->customer_package_id) {
+            return null;
+        }
+
+        $currency = Currency::of($tenant);
+        $old = round((float) $appointment->price, 2);
+        $new = round((float) $service->priceAt($branch->id), 2);
+        if (abs($old - $new) < 0.005) {
+            return null;
+        }
+
+        $sale = \App\Support\Sales::ready() ? \App\Support\Sales::ofAppointment($tenant->id, $appointment->id) : null;
+
+        if ($sale) {
+            $why = (float) ($sale->paid ?? 0) > 0
+                ? 'ya hay un cobro'
+                : "ya tiene la venta {$sale->code} abierta con ese precio";
+
+            return [
+                'kept'      => true,
+                'old_price' => $old,
+                'new_price' => $new,
+                'message'   => 'El precio se mantuvo en ' . Currency::format($old, $currency) . " porque {$why}; en la sede nueva cuesta " . Currency::format($new, $currency) . '.',
+            ];
+        }
+
+        return [
+            'kept'      => false,
+            'old_price' => $old,
+            'new_price' => $new,
+            'message'   => 'El precio cambió de ' . Currency::format($old, $currency) . ' a ' . Currency::format($new, $currency) . ', que es lo que cuesta en la sede nueva.',
+        ];
     }
 
     protected function freedSlot(Appointment $appointment): Appointment
@@ -1544,6 +1591,10 @@ class AppointmentController extends Controller
 
         if ($sale && ($sale->deposit_outcome ?? null) === 'retained') {
             return "El adelanto de esta cita ya quedó retenido por la falta (venta {$sale->code}). No se puede deshacer desde aquí.";
+        }
+
+        if ($sale && in_array($sale->deposit_outcome ?? null, ['credited', 'refund_due', 'refunded'], true)) {
+            return "El adelanto de esta cita ya se devolvió o quedó como saldo a favor por la falta (venta {$sale->code}). No se puede deshacer desde aquí.";
         }
 
         return null;

@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Service extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasFactory;
 
     public const KIND_INDIVIDUAL = 'individual';
@@ -27,6 +29,8 @@ class Service extends Model
         'buffer_before_minutes',
         'buffer_after_minutes',
         'price',
+        'tax_mode',
+        'tax_rate',
         'requires_deposit',
         'deposit_type',
         'deposit_value',

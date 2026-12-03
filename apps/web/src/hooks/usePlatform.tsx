@@ -58,10 +58,10 @@ export interface PlatformConfig {
 export const LOOK_DEFAULTS: PlatformLook = {
   brand: { short_name: null, primary: null, accent: null, menu: null, made_by: null, made_by_url: null, logo_url: null, logo_dark_url: null },
   landing: {
-    tag: 'Plataforma Empresarial SaaS',
-    title: 'Gestiona tu empresa desde una sola plataforma.',
+    tag: 'Citas, clientes y cobros para negocios con cita',
+    title: 'Tu agenda, tus clientes y tu caja en un solo lugar.',
     highlight: null,
-    description: 'Selecciona el plan que necesitas, registra tu empresa y accede de forma inmediata a los módulos habilitados para tu suscripción.',
+    description: 'Para consultorios, clínicas, salones, barberías, spas y todo negocio que trabaja con cita. Elige tu plan, registra tu negocio y empieza a agendar hoy mismo.',
     primary_button: 'Ver planes',
     secondary_button: 'Ya tengo una cuenta',
     plans_title: 'Elige el plan para tu empresa',
@@ -70,10 +70,10 @@ export const LOOK_DEFAULTS: PlatformLook = {
     image_url: null,
   },
   login: {
-    tag: 'ERP Multi-Tenant',
-    title: 'Gestiona tus operaciones en un solo lugar.',
+    tag: 'Para negocios con cita',
+    title: 'Tu negocio con cita, en orden.',
     highlight: null,
-    description: 'Acceso centralizado para finanzas, inventario, clientes y servicios especializados.',
+    description: 'Entra para ver tu agenda del día, atender a tus clientes y cobrar sin papeles.',
     cards: [{ icon: 'shield', title: 'Todo tu negocio conectado', text: 'Mantén el control de tus ventas, sucursales y citas en una sola plataforma.' }],
     background: 'brand',
     panel_side: 'left',
@@ -83,7 +83,7 @@ export const LOOK_DEFAULTS: PlatformLook = {
 };
 
 export const PLATFORM_DEFAULTS: PlatformConfig = {
-  product_name: 'CoreERP',
+  product_name: 'AGENDA360',
   support_email: null,
   accent_color: '#10B981',
   usage_warning_percent: 70,

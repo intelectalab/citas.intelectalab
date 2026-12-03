@@ -35,6 +35,7 @@ export default function NotificationsBell() {
       openDetail(item.entity_id);
     } else if (item.link) {
       router.push(item.link);
+      if (item.link.includes('#')) setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), 0);
     }
   };
 

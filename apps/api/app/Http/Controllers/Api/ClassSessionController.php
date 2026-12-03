@@ -50,7 +50,7 @@ class ClassSessionController extends Controller
         abort_unless($row, 404, 'No encontramos esa clase.');
         Access::assertBranch($request->user(), $row->branch_id);
         $own = $this->own($request->user());
-        abort_if($own && $row->professional_id !== $own, 403, 'Solo puedes ver tus propias clases.');
+        \App\Support\Access::outOfScopeIf($own && $row->professional_id !== $own, 'Solo puedes ver tus propias clases.');
 
         return $row;
     }
@@ -230,7 +230,7 @@ class ClassSessionController extends Controller
         }
 
         $own = $this->own($request->user());
-        abort_if($own && $professional->id !== $own, 403, 'Solo puedes programar tus propias clases.');
+        \App\Support\Access::outOfScopeIf($own && $professional->id !== $own, 'Solo puedes programar tus propias clases.');
 
         if (!empty($data['room_id']) && !DB::table('rooms')->where('tenant_id', $tenant->id)->where('id', $data['room_id'])->where('branch_id', $branch->id)->exists()) {
             throw ValidationException::withMessages(['room_id' => 'Esa sala no es de esta sede.']);

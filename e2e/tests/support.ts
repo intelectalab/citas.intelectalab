@@ -18,9 +18,9 @@ type Data = {
   other: { slug: string; appointment_id: string; customer_id: string };
 };
 
-export const API = process.env.E2E_API || 'http://localhost:8001/api';
+export const API = process.env.E2E_API || process.env.BASE_API_URL || (process.env.BASE_URL ? `${process.env.BASE_URL.replace(/\/+$/, '')}/api` : 'http://localhost:8001/api');
 
-export const data: Data = JSON.parse(readFileSync(new URL('../.cache/data.json', import.meta.url), 'utf8'));
+export const data: Data = JSON.parse(readFileSync(process.env.E2E_DATA || new URL('../.cache/data.json', import.meta.url), 'utf8'));
 
 export function emailOf(who: Who): string {
   if (who === 'customer') return data.customer.email;

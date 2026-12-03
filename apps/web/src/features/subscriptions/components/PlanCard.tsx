@@ -23,7 +23,7 @@ export function planHighlights(plan: PublicPlan): string[] {
   const items = [...Object.values(CORE_MODULE_LABELS)];
 
   if (limits.branches) items.push(limits.branches === 1 ? '1 sede' : `Hasta ${limits.branches} sedes`);
-  if (limits.professionals) items.push(`Hasta ${limits.professionals} profesionales`);
+  if (limits.professionals) items.push(limits.professionals === 1 ? '1 profesional' : `Hasta ${limits.professionals} profesionales`);
   if (limits.appointments_month) items.push(`${limits.appointments_month.toLocaleString('es-PE')} citas al mes`);
 
   const included = new Set(Object.values(plan.modules ?? {}).flat());
@@ -67,7 +67,7 @@ export default function PlanCard({ plan, onSelect, cycle = 'monthly', actionLabe
 
         {plan.trial_config?.has_trial && plan.trial_config.trial_days ? (
           <span className="inline-block px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
-            {plan.trial_config.trial_days} días de prueba gratis
+            {plan.trial_config.trial_days} {plan.trial_config.trial_days === 1 ? 'día' : 'días'} de prueba gratis
           </span>
         ) : null}
 

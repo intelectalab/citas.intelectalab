@@ -187,11 +187,11 @@ class AppointmentScheduler
                 ->where('tenant_id', $this->tenant->id)
                 ->where('professional_id', $professional->id)
                 ->where('purpose', 'deposit')
-                ->where(fn ($q) => $q->where('status', 'review')
+                ->where(fn ($q) => $q->whereIn('status', ['review', 'confirming'])
                     ->orWhere(fn ($q) => $q->where('status', 'pending')->where('expires_at', '>', now())))
                 ->where('held_until', '>', now())
                 ->when(self::$ignoreLink, fn ($q, $id) => $q->where('id', '!=', $id))
-                ->when($this->holdsOwner, fn ($q, $id) => $q->where(fn ($q) => $q->where('status', 'review')->orWhereNull('customer_id')->orWhere('customer_id', '!=', $id)))
+                ->when($this->holdsOwner, fn ($q, $id) => $q->where(fn ($q) => $q->whereIn('status', ['review', 'confirming'])->orWhereNull('customer_id')->orWhere('customer_id', '!=', $id)))
                 ->where('starts_at', '<', $dayEnd->toIso8601String())
                 ->where('ends_at', '>', $dayStart->toIso8601String())
                 ->get(['starts_at', 'ends_at']);
@@ -336,7 +336,7 @@ class AppointmentScheduler
             }
         }
 
-        if (($rooms = $this->roomContext($day, $service)) !== null && RoomBooking::freeIn($rooms, $service, $start, $end) === []) {
+        if (RoomBooking::checks($this->tenant) && ($rooms = $this->roomContext($day, $service)) !== null && RoomBooking::freeIn($rooms, $service, $start, $end) === []) {
             $reasons[] = RoomBooking::reason($rooms);
         }
 

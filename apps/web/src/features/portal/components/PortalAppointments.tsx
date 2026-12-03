@@ -158,7 +158,7 @@ export default function PortalAppointments({ upcoming, past, policies, proWord, 
 
       {policies?.booking_enabled && policies.cancel_allowed && shownUpcoming.length > 0 && (
         <p className="text-xs text-slate-500">
-          Puedes cambiar o cancelar una cita hasta {policies.cancel_window_hours} horas antes. Después, comunícate con la sede.
+          Puedes cambiar o cancelar una cita hasta {policies.cancel_window_hours} {policies.cancel_window_hours === 1 ? 'hora' : 'horas'} antes. Después, comunícate con la sede.
         </p>
       )}
 

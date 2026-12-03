@@ -243,7 +243,7 @@ class WaitlistController extends Controller
     {
         $entry = WaitlistEntry::where('tenant_id', $tenant->id)->with(self::RELATIONS)->findOrFail($id);
 
-        abort_if($own && $entry->professional_id && $entry->professional_id !== $own, 403, 'Esta persona espera a otro profesional.');
+        \App\Support\Access::outOfScopeIf($own && $entry->professional_id && $entry->professional_id !== $own, 'Esta persona espera a otro profesional.');
 
         return $entry;
     }
@@ -289,8 +289,8 @@ class WaitlistController extends Controller
         $professionalId = $validated['professional_id'] ?? null;
 
         if ($own) {
-            abort_if($own === 'none', 403, 'Tu usuario no está vinculado a un profesional.');
-            abort_if($professionalId && $professionalId !== $own, 403, 'Solo puedes anotar personas que te esperan a ti o a cualquiera.');
+            \App\Support\Access::outOfScopeIf($own === 'none', 'Tu usuario no está vinculado a un profesional.');
+            \App\Support\Access::outOfScopeIf($professionalId && $professionalId !== $own, 'Solo puedes anotar personas que te esperan a ti o a cualquiera.');
         }
 
         if ($professionalId) {

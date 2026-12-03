@@ -75,9 +75,9 @@ class WebController extends Controller
         abort_unless(WebPosts::ready(), 404);
         abort_unless(\Illuminate\Support\Str::isUuid($post), 404);
         $path = DB::table('web_posts')->where('id', $post)->value('cover_path');
-        abort_unless($path && Storage::disk('local')->exists($path), 404);
+        abort_unless($path && \App\Support\Files::disk()->exists($path), 404);
 
-        return response()->file(Storage::disk('local')->path($path), ['Cache-Control' => 'public, max-age=86400']);
+        return \App\Support\Files::serve($path, ['Cache-Control' => 'public, max-age=86400']);
     }
 
     public function sitemap()

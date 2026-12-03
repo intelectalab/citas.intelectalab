@@ -65,6 +65,10 @@ describe('Niubiz', function () {
         Http::fake([
             NIUBIZ . '/api.security/v1/security' => Http::response('eyJ.token.niubiz', 201),
             NIUBIZ . '/api.ecommerce/v2/ecommerce/token/session/456879852' => Http::response(['sessionKey' => 'ses-123', 'expirationTime' => 1700000000000]),
+            NIUBIZ . '/api.authorization/v3/retrieve/purchase/456879852/*' => Http::response([
+                'order'   => ['purchaseNumber' => $purchase, 'amount' => 80, 'transactionId' => '993200001'],
+                'dataMap' => ['ACTION_CODE' => '000', 'STATUS' => 'Authorized', 'TRANSACTION_ID' => '993200001'],
+            ]),
             NIUBIZ . '/api.authorization/v3/authorization/ecommerce/456879852' => Http::response([
                 'header'  => ['ecoreTransactionUUID' => 'uuid-1'],
                 'order'   => ['purchaseNumber' => $purchase, 'amount' => 80, 'currency' => 'PEN', 'actionCode' => '000', 'transactionId' => '993200001'],
@@ -177,6 +181,6 @@ describe('Culqi 3DS', function () {
         $this->postJson("/api/pay/{$link->token}/culqi", ['token' => 'tkn_test_1', 'device' => 'dev-1', 'authentication_3ds' => ['eci' => '05', 'xid' => 'x', 'cavv' => 'c', 'protocolVersion' => '2.1.0', 'directoryServerTransactionId' => 'd']])->assertOk();
 
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/charges') && $r->method() === 'POST' && ($r['authentication_3DS']['eci'] ?? null) === '05' && ($r['antifraud_details']['device_finger_print_id'] ?? null) === 'dev-1');
-        expect(DB::table('payment_links')->where('id', $link->id)->value('status'))->toBe('paid');
+        expect(DB::table('payment_links')->where('id', $link->id)->value('status'))->toBe('confirming');
     });
 });

@@ -100,7 +100,7 @@ class CommissionRuleController extends Controller
         $scope = \App\Support\Access::scopeOf($user);
         $self = $pro->user_id === $user->id;
         abort_unless($self || $user->allows('commissions.view'), 403, 'No tienes permiso para ver comisiones.');
-        abort_if($scope === 'own' && !$self, 403, 'Con tu rol solo puedes ver tus propias comisiones.');
+        \App\Support\Access::outOfScopeIf($scope === 'own' && !$self, 'Con tu rol solo puedes ver tus propias comisiones.');
 
         $range = \App\Support\Reports::range($tenant, 'month');
         $production = (new \App\Support\Reports($tenant, null, $range['from'], $range['to']))->production($pro->id);
@@ -278,7 +278,7 @@ class CommissionRuleController extends Controller
         ]);
 
         $own = \App\Support\Access::ownProfessionalId($request->user());
-        abort_if($own !== null && $own !== $data['professional_id'], 403, 'Con tu rol solo puedes ver tus propias comisiones.');
+        \App\Support\Access::outOfScopeIf($own !== null && $own !== $data['professional_id'], 'Con tu rol solo puedes ver tus propias comisiones.');
 
         Commissions::flush();
 

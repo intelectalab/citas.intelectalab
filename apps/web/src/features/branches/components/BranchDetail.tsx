@@ -141,7 +141,7 @@ export default function BranchDetail() {
             <div key={stat.id} data-stat={stat.id} className="bg-white px-4 py-3 rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)]">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">{stat.title}</span>
+                  <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{stat.title}</span>
                   <div className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">{stat.value}</div>
                 </div>
                 <span className={stat.color}>{stat.icon}</span>

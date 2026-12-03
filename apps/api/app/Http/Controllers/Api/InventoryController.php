@@ -1231,7 +1231,7 @@ class InventoryController extends Controller
                 'code'         => $code,
                 'supplier_id'  => $validated['supplier_id'],
                 'warehouse_id' => $warehouse->id,
-                'status'       => $receiveNow ? 'received' : 'ordered',
+                'status'       => $receiveNow ? 'received' : Inventory::sentStatus(),
                 'subtotal'     => $total,
                 'tax'          => 0,
                 'total'        => $total,
@@ -1308,7 +1308,7 @@ class InventoryController extends Controller
 
             abort_unless($po, 404);
 
-            if (!in_array($po->status, ['ordered', 'partial'], true)) {
+            if (!in_array($po->status, [...Inventory::PURCHASE_PENDING, 'partial'], true)) {
                 throw ValidationException::withMessages(['order' => 'Esta orden de compra ya no tiene unidades pendientes por recibir.']);
             }
 
@@ -1439,7 +1439,7 @@ class InventoryController extends Controller
                 ->where('received_quantity', '>', 0)
                 ->exists();
 
-            if ($po->status !== 'ordered' || $alreadyReceived) {
+            if (!in_array($po->status, Inventory::PURCHASE_PENDING, true) || $alreadyReceived) {
                 throw ValidationException::withMessages([
                     'order' => 'Solo se pueden cancelar órdenes de compra que aún no tengan ingresos registrados.',
                 ]);

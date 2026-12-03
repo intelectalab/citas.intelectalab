@@ -7,6 +7,7 @@ import { previewStyle, resolveColors } from '@/lib/brand';
 import { setCurrencies, type CurrencyInfo } from '@/lib/currency';
 import BookingFlow from '@/features/portal/components/BookingFlow';
 import PublicClasses from './PublicClasses';
+import { guestAsk } from '@/features/portal/components/GuestFields';
 import { ReviewsSection, TrackingConsent, type PublicReviews } from './BookingExtras';
 import { channelFromUrl, trackBooking, type Tracking } from '../tracking';
 import { portalError, type PortalCatalog, type PortalOverview, type PortalPolicies } from '@/features/portal/portal';
@@ -230,7 +231,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
             {info.message}
           </section>
         ) : !catalog ? (
-          <p className="flex items-center justify-center gap-2 text-sm text-slate-500 py-8"><Loader2 size={16} className="animate-spin" /> Cargando servicios...</p>
+          <p className="flex items-center justify-center gap-2 text-sm text-slate-600 py-8"><Loader2 size={16} className="animate-spin" /> Cargando servicios...</p>
         ) : (
           <BookingFlow
             key={round}
@@ -259,20 +260,20 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
         )}
 
         {info.open && info.classes && (
-          <PublicClasses slug={slug} documentTypes={info.document_types} privacyHtml={info.privacy?.html ?? null} dependentLabel={info.vocabulary.dependent ?? 'Dependiente'} />
+          <PublicClasses slug={slug} documentTypes={info.document_types} privacyHtml={info.privacy?.html ?? null} dependentLabel={info.vocabulary.dependent ?? 'Dependiente'} matchByPhone={info.policies.dedupe_clients !== false} ask={guestAsk(info.policies)} heardFromOptions={info.policies.heard_from_options ?? []} />
         )}
 
         {info.open && info.page.show_policies && (
           <section className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 space-y-2" data-policies>
             <h2 className="flex items-center gap-2 text-sm font-black text-brand-ink"><ShieldCheck size={16} className="text-brand-accent" /> Antes de reservar</h2>
             <ul className="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
-              <li>Puedes reservar desde {policies.min_lead_minutes >= 60 ? `${Math.round(policies.min_lead_minutes / 60)} ${Math.round(policies.min_lead_minutes / 60) === 1 ? 'hora' : 'horas'}` : `${policies.min_lead_minutes} minutos`} antes y hasta {policies.max_days_ahead} días adelante.</li>
+              <li>Puedes reservar desde {policies.min_lead_minutes >= 60 ? `${Math.round(policies.min_lead_minutes / 60)} ${Math.round(policies.min_lead_minutes / 60) === 1 ? 'hora' : 'horas'}` : `${policies.min_lead_minutes} ${policies.min_lead_minutes === 1 ? 'minuto' : 'minutos'}`} antes y hasta {policies.max_days_ahead} {policies.max_days_ahead === 1 ? 'día' : 'días'} adelante.</li>
               {policies.cancel_allowed
-                ? <li>Puedes cambiar o cancelar tu cita desde el portal hasta {policies.cancel_window_hours} horas antes.</li>
+                ? <li>Puedes cambiar o cancelar tu cita desde el portal hasta {policies.cancel_window_hours} {policies.cancel_window_hours === 1 ? 'hora' : 'horas'} antes.</li>
                 : <li>Para cambiar o cancelar tu cita, comunícate con la sede.</li>}
               {!policies.auto_confirm && <li>Tu cita queda pendiente hasta que se confirme.</li>}
               {policies.miss && policies.miss.action === 'block' && (
-                <li>Si no asistes a {policies.miss.limit === 1 ? 'una cita reservada en línea' : `${policies.miss.limit} citas reservadas en línea`}, no podrás volver a reservar por aquí {policies.miss.block_days > 0 ? `durante ${policies.miss.block_days} días` : 'hasta que la sede lo permita'}.</li>
+                <li>Si no asistes a {policies.miss.limit === 1 ? 'una cita reservada en línea' : `${policies.miss.limit} citas reservadas en línea`}, no podrás volver a reservar por aquí {policies.miss.block_days > 0 ? `durante ${policies.miss.block_days} ${policies.miss.block_days === 1 ? 'día' : 'días'}` : 'hasta que la sede lo permita'}.</li>
               )}
             </ul>
           </section>
@@ -294,7 +295,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
           </section>
         )}
 
-        <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-500 pb-6">
+        <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-600 pb-6">
           <a href="/login" className="font-semibold hover:text-brand-ink">¿Ya tienes cuenta? Entra al portal</a>
           <a href={`/reclamaciones/${info.code}`} className="font-semibold hover:text-brand-ink">Libro de Reclamaciones</a>
         </footer>

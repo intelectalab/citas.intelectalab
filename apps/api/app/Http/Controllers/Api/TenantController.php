@@ -64,7 +64,11 @@ class TenantController extends Controller
             'start_trial'      => 'sometimes|boolean',
             'billing_cycle'    => 'sometimes|in:monthly,yearly',
             'legal_name'       => 'required|string|max:200',
-            'tax_id'           => ['required', 'string', 'regex:/^(10|20)\d{9}$/'],
+            'tax_id'           => ['required', 'string', 'regex:/^(10|20)\d{9}$/', function ($attribute, $value, $fail) {
+                if (is_string($value) && preg_match('/^(10|20)\d{9}$/', $value) && !InventoryController::validRuc($value)) {
+                    $fail('Revisa el RUC: el último número no coincide con los demás. Puede que se haya escrito mal un número.');
+                }
+            }],
             'phone'            => 'nullable|string|max:30',
             'address'          => 'nullable|string|max:255',
             'department'       => 'nullable|string|max:100',
@@ -76,9 +80,10 @@ class TenantController extends Controller
             'payment_method'   => 'nullable|in:card,manual',
             'load_sample'      => 'sometimes|boolean',
             'confirm_duplicates' => 'sometimes|boolean',
-        ], [
+            'preview'          => 'sometimes|boolean',
+        ] +\App\Support\TenantSetup::rules(), [
             'tax_id.regex' => 'El RUC tiene 11 dígitos y empieza con 10 (persona) o 20 (empresa).',
-        ]);
+        ] + \App\Support\TenantSetup::messages());
 
         $duplicates = [];
         $sameTax = DB::table('companies as c')->join('tenants as t', 't.id', '=', 'c.tenant_id')->whereNull('t.deleted_at')->where('c.tax_id', $validated['tax_id'])->value('t.name');
@@ -93,6 +98,10 @@ class TenantController extends Controller
         }
         if ($sameName) {
             $duplicates[] = "Ya hay una empresa llamada «{$sameName}».";
+        }
+
+        if (!empty($validated['preview'])) {
+            return response()->json(['preview' => $this->creationPreview($validated, $duplicates)]);
         }
 
         if ($duplicates && empty($validated['confirm_duplicates'])) {
@@ -123,6 +132,8 @@ class TenantController extends Controller
             'password'         => $password,
         ]);
 
+        $branchId = DB::table('branches')->where('tenant_id', $result['tenant']->id)->orderBy('created_at')->value('id');
+        $setup = $branchId ? \App\Support\TenantSetup::apply($result['tenant'], $branchId, $validated) : [];
         $sample = null;
 
         if (!empty($validated['load_sample']) && \App\Support\SampleData::ready()) {
@@ -150,9 +161,73 @@ class TenantController extends Controller
             'message' => 'Tenant creado correctamente',
             'data' => $result['tenant'],
             'installed' => $result['installed'],
+            'setup'     => $setup,
             'sample'    => $sample,
             'owner' => ['email' => $validated['admin_email'], 'invited' => $invited, 'temporary_password' => $invited ? null : $password],
         ], 201);
+    }
+
+    private function creationPreview(array $validated, array $duplicates): array
+    {
+        $type = \App\Models\BusinessType::find($validated['business_type_id']);
+        $plan = SaaSPlan::find($validated['plan_id']);
+        $template = $type?->template ?? [];
+        $setup = ($validated['setup'] ?? []) + ['cash' => true, 'warehouse' => true, 'series' => true, 'booking' => null];
+        $names = [0 => 'Domingo', 1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado'];
+        $trial = $validated['start_trial'] ?? true;
+        $cycle = $validated['billing_cycle'] ?? 'monthly';
+        $symbol = $plan?->currency_symbol ?? 'S/';
+
+        $hours = null;
+        if (!empty($validated['hours'])) {
+            $days = collect($validated['hours']['days'])->map(fn ($d) => (int) $d)->unique()->sortBy(fn ($d) => $d === 0 ? 7 : $d)->values();
+            $hours = [
+                'days'   => $days->map(fn ($d) => $names[$d])->all(),
+                'opens'  => $validated['hours']['opens'],
+                'closes' => $validated['hours']['closes'],
+            ];
+        }
+
+        $series = $setup['series'] ? array_values(\App\Support\Invoicing::DEFAULT_SERIES) : [];
+
+        return [
+            'company' => [
+                'name'       => trim($validated['name']),
+                'legal_name' => $validated['legal_name'],
+                'tax_id'     => $validated['tax_id'],
+            ],
+            'business_type' => [
+                'name'        => $type?->name,
+                'services'    => collect($template['categories'] ?? [])->sum(fn ($c) => count($c['services'] ?? [])),
+                'rooms'       => count($template['rooms'] ?? []),
+                'packages'    => count($template['packages'] ?? []),
+                'memberships' => count($template['memberships'] ?? []),
+            ],
+            'plan' => [
+                'name'  => $plan?->name,
+                'price' => $symbol . ' ' . number_format((float) ($cycle === 'yearly' ? $plan?->price_yearly : $plan?->price_monthly), 2) . ($cycle === 'yearly' ? ' al año' : ' al mes'),
+                'start' => $trial
+                    ? 'Prueba de ' . (int) ($plan?->trial_config['trial_days'] ?? 14) . ' días'
+                    : 'Activa desde hoy, cobro ' . ($cycle === 'yearly' ? 'anual' : 'mensual'),
+            ],
+            'branch' => [
+                'name'    => $validated['branch_name'],
+                'address' => collect([$validated['address'] ?? null, $validated['district'] ?? null, $validated['department'] ?? null])->filter()->implode(', ') ?: null,
+                'hours'   => $hours,
+            ],
+            'setup' => array_values(array_filter([
+                $setup['cash'] ? 'Caja «' . \App\Support\Cash::DEFAULT_NAME . '»' : null,
+                $setup['warehouse'] ? 'Almacén «Almacén ' . $validated['branch_name'] . '»' : null,
+                $series ? 'Series de comprobantes ' . implode(', ', $series) : null,
+                $setup['booking'] === true ? 'Reserva en línea encendida' : ($setup['booking'] === false ? 'Reserva en línea apagada' : null),
+                !empty($validated['load_sample']) ? 'Datos de ejemplo (clientes, profesionales y citas de muestra)' : null,
+            ])),
+            'owner' => [
+                'name'  => trim($validated['admin_first_name'] . ' ' . $validated['admin_last_name']),
+                'email' => $validated['admin_email'],
+            ],
+            'duplicates' => $duplicates,
+        ];
     }
 
     public function show($id)
@@ -540,6 +615,7 @@ class TenantController extends Controller
             'timezone'          => $tenant->timezone,
             'status'            => $tenant->status,
             'suspension_reason' => $tenant->suspension_reason,
+            'lifecycle'         => \App\Support\TenantStates::of($tenant),
             'created_at'        => $tenant->created_at,
             'business_type'     => $tenant->businessType?->only(['id', 'slug', 'name', 'short_name', 'color']),
             'business_profile_outdated' => $tenant->businessType ? $tenant->outdatedProfileParts() : [],

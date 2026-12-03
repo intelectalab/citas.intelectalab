@@ -73,7 +73,7 @@ export default function FormContact({ isOpen, onClose, onSubmit, initialData }: 
       <form onSubmit={handleSubmit} className="space-y-4">
         
         <Select
-          label="Empresa / Tenant *"
+          label="Empresa *"
           required
           icon={<Building2 size={16} />}
           placeholder="Seleccione la empresa..."

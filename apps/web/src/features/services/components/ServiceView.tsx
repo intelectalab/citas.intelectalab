@@ -5,10 +5,12 @@ import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { formatMoney } from '@/lib/currency';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
-import { categoryColor, taxNote } from '../services';
+import { categoryColor, taxLabel, taxNote } from '../services';
 
 export interface ServiceViewData {
   name: string;
+  tax_mode?: string | null;
+  tax_rate?: number | string | null;
   code?: string | null;
   description?: string | null;
   duration_minutes: number;
@@ -41,7 +43,8 @@ export default function ServiceView({ service, onClose }: { service: ServiceView
     ) : 'Sin categoría'],
     ['Tipo', service.kind === 'group' ? `Clase grupal · cupo ${service.capacity ?? 1}` : 'Individual'],
     ['Duración', `${service.duration_minutes} min${service.buffer_before_minutes || service.buffer_after_minutes ? ` (+${service.buffer_before_minutes} antes / +${service.buffer_after_minutes} después)` : ''}`],
-    ['Precio', `${formatMoney(Number(service.price))} (${taxNote(user?.tenant?.rules)})`],
+    ['Precio', `${formatMoney(Number(service.price))} (${taxNote(user?.tenant?.rules, service)})`],
+    ['IGV', taxLabel(user?.tenant?.rules, service)],
     ['Requiere', service.room_names?.length ? service.room_names.join(', ') : '—'],
     [vocab.pros, service.professional_names?.length ? service.professional_names.join(', ') : '—'],
     ['Sedes', service.branch_names?.length ? service.branch_names.join(', ') : 'Todas las sedes'],

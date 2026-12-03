@@ -82,8 +82,32 @@ class PackageController extends AppointmentController
                 'delete' => $user->allows('packages.delete'),
                 'use'    => $user->allows('packages.use'),
                 'sell'   => $tenant->hasModule('pos') && $user->allows('pos.create'),
+                'rules'  => $user->allows('settings.edit'),
             ],
+            'allow_overdraw' => Packages::overdraw($tenant),
         ]);
+    }
+
+    public function overdrawRule(Request $request)
+    {
+        $tenant = $this->ready($request);
+        $allow = $request->validate(['allow_overdraw' => 'required|boolean'])['allow_overdraw'];
+        $before = Packages::overdraw($tenant);
+        $settings = \App\Models\TenantSetting::firstOrNew(['tenant_id' => $tenant->id]);
+        $settings->rules = array_merge($settings->rules ?? [], ['packages.allow_overdraw' => (bool) $allow]);
+        $settings->save();
+
+        if ($before !== (bool) $allow) {
+            Audit::log($request, 'settings.changed', [
+                'tenant'       => $tenant->id,
+                'entity_type'  => 'settings',
+                'entity_label' => 'packages_rules',
+                'before'       => ['allow_overdraw' => $before],
+                'after'        => ['allow_overdraw' => (bool) $allow],
+            ]);
+        }
+
+        return response()->json(['allow_overdraw' => (bool) $allow]);
     }
 
     public function show(Request $request, string $package)
@@ -181,6 +205,7 @@ class PackageController extends AppointmentController
                 'schedule' => $user->allows('agenda.create') && $row->status === 'active',
             ],
             'today'         => now($timezone)->format('Y-m-d'),
+            'allow_overdraw' => Packages::overdraw($tenant),
         ];
     }
 
@@ -214,7 +239,7 @@ class PackageController extends AppointmentController
             'items.*.service_id' => ['required', 'uuid', 'distinct', Rule::exists('services', 'id')->where('tenant_id', $tenant->id)],
             'items.*.sessions'  => 'required|integer|min:1|max:200',
             'sell_online'       => 'nullable|boolean',
-        ], [
+        ] + \App\Support\Taxes::rules([]), \App\Support\Taxes::messages() + [
             'name.required'          => 'Escribe el nombre del paquete.',
             'price.required'         => 'Escribe el precio del paquete.',
             'price.min'              => 'El precio debe ser mayor que cero.',
@@ -262,7 +287,7 @@ class PackageController extends AppointmentController
             'refund_policy'     => $data['refund_policy'],
             'terms'             => trim((string) ($data['terms'] ?? '')) ?: null,
             'updated_at'        => now(),
-        ];
+        ] + \App\Support\Taxes::values($data, 'package_plans');
 
         if (Packages::onlineReady()) {
             $values['sell_online'] = $data['booking_mode'] === 'free' && !empty($data['sell_online']);
@@ -305,6 +330,7 @@ class PackageController extends AppointmentController
             'validity_days'     => (int) $plan->validity_days,
             'status'            => $plan->status,
             'sell_online'       => isset($plan->sell_online) ? ((bool) $plan->sell_online ? 'Sí' : 'No') : null,
+            'tax'               => property_exists($plan, 'tax_mode') ? (\App\Support\Taxes::LABELS[$plan->tax_mode ?? 'company'] ?? null) . (($plan->tax_mode ?? null) === 'custom' ? ' ' . \App\Support\Taxes::percent((float) $plan->tax_rate) . ' %' : '') : null,
             'booking_mode'      => Packages::MODES[$plan->booking_mode] ?? $plan->booking_mode,
             'frequency'         => $plan->booking_mode === 'scheduled' ? (Packages::FREQUENCIES[$plan->frequency] ?? $plan->frequency) : null,
             'professional_mode' => Packages::PROFESSIONAL_MODES[$plan->professional_mode] ?? $plan->professional_mode,

@@ -16,6 +16,8 @@ export interface MembershipPlan {
   name: string;
   description: string | null;
   price: number;
+  tax_mode?: string | null;
+  tax_rate?: number | null;
   currency: string;
   billing_period: MembershipPeriod;
   period_label: string;

@@ -6,6 +6,7 @@ import { ErrorAlert } from '@/app/components/common/Alert';
 import { CustomerLink } from '@/app/components/common/PersonLink';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useAuth } from '@/hooks/useAuth';
 import { Bot, Eye, Hand, MessageCircle, MessagesSquare } from 'lucide-react';
 import { DataTable, type Column, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
@@ -13,12 +14,15 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import { WHATSAPP_BADGES, type WhatsAppConversation, type WhatsAppStatus } from '../messages';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 type View = 'all' | 'needs_human' | 'unread' | 'open';
 
 export const nameOf = (c: WhatsAppConversation) => c.customer?.name ?? c.contact_name ?? `+${c.phone}`;
 
 export default function WhatsAppInbox() {
+  const { hasModule } = useAuth();
+  const vocab = useVocabulary();
   const [rows, setRows] = useState<WhatsAppConversation[] | null>(null);
   const [status, setStatus] = useState<WhatsAppStatus | null>(null);
   const [canSettings, setCanSettings] = useState(false);
@@ -60,7 +64,7 @@ export default function WhatsAppInbox() {
 
   const columns: Column<WhatsAppConversation>[] = [
     {
-      header: 'Cliente',
+      header: vocab.client,
       cell: (c) => (
         <div key={`who-${c.id}`} className="text-sm">
           <span className="block font-semibold text-slate-700">{c.customer ? <CustomerLink id={c.customer.id}>{c.customer.name}</CustomerLink> : <Link href={`/messages/whatsapp/${c.id}`} className={styles.customerName}>{nameOf(c)}</Link>}</span>
@@ -103,7 +107,7 @@ export default function WhatsAppInbox() {
         <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${WHATSAPP_BADGES[status.state]}`} data-whatsapp-state={status.state}>
           <span className="flex items-center gap-2 text-sm font-semibold"><MessageCircle size={16} /> WhatsApp de tu empresa: {status.label}</span>
           <span className="flex flex-wrap items-center gap-3">
-            <Link href="/messages/assistant" data-open-assistant className="flex items-center gap-1 text-xs font-bold underline underline-offset-2"><Bot size={13} /> Recepcionista con IA</Link>
+            {hasModule('ai_assistant') && <Link href="/messages/assistant" data-open-assistant className="flex items-center gap-1 text-xs font-bold underline underline-offset-2"><Bot size={13} /> Recepcionista con IA</Link>}
             {canSettings && <Link href="/settings#whatsapp" className="text-xs font-bold underline underline-offset-2">Configurar WhatsApp</Link>}
           </span>
         </div>
@@ -115,7 +119,7 @@ export default function WhatsAppInbox() {
         onSearchChange={setSearchTerm}
         sortOptions={[
           { id: 'last', label: 'Más recientes', type: 'date', value: (c) => c.last_message_at },
-          { id: 'name', label: 'Cliente', value: (c) => nameOf(c) },
+          { id: 'name', label: vocab.client, value: (c) => nameOf(c) },
         ]}
         columns={columns}
         data={data}

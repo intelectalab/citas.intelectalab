@@ -47,6 +47,7 @@ export interface AccountSecurityInfo {
   mfa_active: boolean;
   locked_until: string | null;
   locked_minutes: number | null;
+  trusted_devices?: number;
 }
 
 export interface GridAction {

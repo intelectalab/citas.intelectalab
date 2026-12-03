@@ -29,8 +29,9 @@ beforeEach(function () {
 });
 
 describe('corregir una ficha firmada', function () {
-    it('ya no se cambia: se corrige con una nota con autor y fecha, y lo firmado queda igual', function () {
+    it('pasado el plazo ya no se cambia: se corrige con una nota con autor y fecha, y lo firmado queda igual', function () {
         $id = ($this->ficha)(['sign' => true]);
+        DB::table('care_records')->where('id', $id)->update(['locked_at' => now()->subMinute()]);
 
         $this->as($this->doctora->user)
             ->putJson("/api/appointments/{$this->cita}/record", ['data' => ['motivo' => 'Dolor de cabeza y mareos'], 'correction_reason' => 'Faltó anotar los mareos'])

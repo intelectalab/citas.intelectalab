@@ -45,6 +45,12 @@ paths:
       tags: [Catálogo]
       operationId: listServices
       summary: Lista los servicios activos
+      parameters:
+        - name: branch_id
+          in: query
+          required: false
+          description: Sede cuyo precio se devuelve en `price`. Sin ella, `price` es el precio base.
+          schema: { type: string, format: uuid }
       responses:
         '200':
           description: Servicios activos, ordenados por nombre.
@@ -320,6 +326,7 @@ paths:
       parameters:
         - { name: search, in: query, schema: { type: string }, description: 'Busca en nombre, correo, teléfono y documento.' }
         - { name: email, in: query, schema: { type: string, format: email }, description: 'Correo exacto (sin distinguir mayúsculas).' }
+        - { name: heard_from, in: query, schema: { type: string }, description: 'Solo los clientes que nos conocieron por esta opción (por ejemplo, Instagram).' }
         - { $ref: '#/components/parameters/PerPage' }
         - { $ref: '#/components/parameters/Page' }
       responses:
@@ -630,11 +637,28 @@ components:
       properties:
         message: { type: string, description: 'Qué pasó, en palabras sencillas.' }
         code: { type: string, description: 'Código estable para tu programa.' }
+        error: { $ref: '#/components/schemas/ErrorDetail' }
+    ErrorDetail:
+      type: object
+      description: Formato común de error (mismo en toda la API). request_id es el mismo de la cabecera X-Request-Id.
+      required: [code, message]
+      properties:
+        code: { type: string, description: 'Código del error, por ejemplo VALIDATION, NOT_FOUND o RULE_VIOLATION.' }
+        message: { type: string }
+        reason: { type: string, description: 'Código propio cuando no es uno de los generales.' }
+        rule: { type: string, description: 'Regla de negocio que lo impidió.' }
+        request_id: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
     ValidationError:
       type: object
       required: [message, errors]
       properties:
         message: { type: string }
+        error: { $ref: '#/components/schemas/ErrorDetail' }
         errors:
           type: object
           description: Un arreglo de mensajes por cada campo con problemas.
@@ -663,7 +687,17 @@ components:
         name: { type: string }
         category: { type: [string, 'null'] }
         duration_minutes: { type: integer }
-        price: { type: number }
+        price: { type: number, description: 'Precio de la sede pedida en `branch_id`, o el precio base.' }
+        base_price: { type: number, description: 'Precio base del servicio.' }
+        branch_prices:
+          type: array
+          description: Precios distintos por sede.
+          items:
+            type: object
+            required: [branch_id, price]
+            properties:
+              branch_id: { type: string, format: uuid }
+              price: { type: number }
         currency: { type: [string, 'null'], example: PEN }
         kind: { type: [string, 'null'], description: '`individual` o `group` (clase grupal).' }
         is_virtual: { type: boolean, description: 'Se atiende por videollamada.' }
@@ -777,6 +811,7 @@ components:
         phone: { type: [string, 'null'] }
         document_number: { type: [string, 'null'] }
         created_at: { type: [string, 'null'], format: date-time }
+        heard_from: { type: [string, 'null'], description: 'Cómo nos conoció. Una de las opciones que la empresa tiene en Reglas del negocio.', example: Instagram }
     CustomerInput:
       type: object
       required: [first_name, last_name]
@@ -789,6 +824,7 @@ components:
         type_document_id: { type: string, format: uuid }
         birth_date: { type: string, format: date }
         address: { type: string, maxLength: 255 }
+        heard_from: { type: string, maxLength: 60, description: 'Cómo nos conoció. Debe ser una de las opciones de la empresa (de fábrica: Instagram, Facebook, TikTok, Google, Referido, Pasaba por aquí, Otro).' }
     SalePaid:
       type: object
       required: [id, status, total, paid, paid_at]

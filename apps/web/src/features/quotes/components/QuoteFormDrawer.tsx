@@ -16,6 +16,8 @@ import { apiError } from '@/features/appointments/appointments';
 import { cleanAmount, money } from '@/features/sales/sales';
 import CustomerPicker, { type PickedCustomer } from '@/features/customers/components/CustomerPicker';
 import type { QuoteRow, QuotesBoardData } from '../quotes';
+import TeethPicker from './TeethPicker';
+import DiscountApprovalDrawer from '@/features/pos/components/DiscountApprovalDrawer';
 
 interface Props {
   isOpen: boolean;
@@ -57,6 +59,7 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
   const vocab = useVocabulary();
   const { user } = useAuth();
   const usesDependents = Boolean(user?.tenant?.dependents?.enabled);
+  const isDental = Boolean(board.rules.dental_chart);
   const [customer, setCustomer] = useState<PickedCustomer | null>(null);
   const customerId = customer?.id ?? '';
   const [dependentId, setDependentId] = useState('');
@@ -75,10 +78,14 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [approval, setApproval] = useState<{ token: string; name: string } | null>(null);
+  const [approvalOpen, setApprovalOpen] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setError('');
+    setApproval(null);
+    setApprovalOpen(false);
 
     if (editingQuote) {
       setCustomer({ id: editingQuote.customer_id, code: '', first_name: editingQuote.customer_name, last_name: '', phone: editingQuote.customer_phone });
@@ -126,7 +133,7 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
     setCustomer(initialCustomer);
     setDependentId('');
     setBranchId(firstBranch);
-    setProfessionalId(board.professionals[0]?.id ?? '');
+    setProfessionalId(board.professionals.find((p) => !firstBranch || !p.branch_ids?.length || p.branch_ids.includes(firstBranch))?.id ?? '');
     setTitle('');
     setValidUntil(board.rules.validity_days > 0 ? addDaysIso(board.rules.validity_days) : '');
     setNotes('');
@@ -161,13 +168,32 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
   }, [isOpen, usesDependents, customerId]);
 
   const limit = board.discount_limit;
-  const overLimit = limit && !limit.can_exceed
-    ? lines.filter((l) => {
-        const gross = Math.max(0, Number(l.quantity || 0)) * Math.max(0, Number(l.unit_price || 0));
-        const disc = Math.max(0, Number(l.discount || 0));
-        return disc > 0 && gross > 0 && (disc * 100) / gross > limit.max_percent + 0.001;
-      })
-    : [];
+  const lineSign = (type: string, ref: string | null, qty: number, price: number, disc: number) => [type, ref ?? '', qty.toFixed(2), price.toFixed(2), disc.toFixed(2)].join('|');
+  const overLimit = (() => {
+    if (!limit || limit.can_exceed) return [];
+    const saved = new Map<string, number>();
+    for (const item of editingQuote?.items ?? []) {
+      const key = lineSign(item.item_type, item.reference_id, item.quantity, item.unit_price, item.discount);
+      saved.set(key, (saved.get(key) ?? 0) + 1);
+    }
+    return lines.filter((l) => {
+      const gross = Math.max(0, Number(l.quantity || 0)) * Math.max(0, Number(l.unit_price || 0));
+      const disc = Math.min(gross, Math.max(0, Number(l.discount || 0)));
+      const key = lineSign(l.item_type, l.reference_id || null, Number(l.quantity || 0), Number(l.unit_price || 0), disc);
+      const left = saved.get(key) ?? 0;
+      if (left > 0) {
+        saved.set(key, left - 1);
+        return false;
+      }
+      return disc > 0 && gross > 0 && (disc * 100) / gross > limit.max_percent + 0.001;
+    });
+  })();
+
+  const discountReason = !limit || overLimit.length === 0
+    ? ''
+    : limit.max_percent <= 0
+      ? 'Tu empresa no da descuentos sin autorización. No se puede guardar así: pide a alguien con el permiso «Descuento alto» que lo autorice con su correo y contraseña.'
+      : `${overLimit.length === 1 ? 'Una línea tiene' : `${overLimit.length} líneas tienen`} más del ${limit.max_percent} % de descuento, que es tu tope. No se puede guardar así: baja el descuento o pide a alguien con el permiso «Descuento alto» que lo autorice con su correo y contraseña.`;
 
   const totals = useMemo(() => {
     let gross = 0;
@@ -217,6 +243,9 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
       setInstallments([]);
     }
   };
+
+  const attendsAt = (p: QuotesBoardData['professionals'][number], branch: string) => !branch || !p.branch_ids?.length || p.branch_ids.includes(branch);
+  const branchProfessionals = board.professionals.filter((p) => attendsAt(p, branchId) || p.id === professionalId);
 
   const servicePrice = (s: QuotesBoardData['services'][number]) => s.branch_prices?.[branchId] ?? s.price;
 
@@ -277,6 +306,10 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (overLimit.length > 0 && !approval) {
+      setApprovalOpen(true);
+      return;
+    }
     try {
       setSaving(true);
       setError('');
@@ -307,6 +340,7 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
               amount: Number(inst.amount || 0),
             }))
           : [],
+        discount_approval: approval?.token ?? null,
       };
 
       const res = editingQuote
@@ -315,7 +349,8 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
 
       onSaved(res.data, editingQuote ? 'Presupuesto actualizado.' : 'Presupuesto creado.');
       onClose();
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.response?.data?.code === 'DISCOUNT_LIMIT') setApproval(null);
       setError(apiError(err, 'No se pudo guardar el presupuesto.'));
     } finally {
       setSaving(false);
@@ -323,11 +358,12 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
   };
 
   return (
+    <>
     <FormDrawer
       isOpen={isOpen}
       onClose={onClose}
       title={editingQuote ? `Editar presupuesto ${editingQuote.code}` : 'Nuevo presupuesto / plan de tratamiento'}
-      subtitle="Arma las sesiones, servicios, productos y cronograma de pagos para el cliente."
+      subtitle={`Arma las sesiones, servicios, productos y cronograma de pagos para el ${vocab.client.toLowerCase()}.`}
       icon={<FileText size={20} />}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -355,7 +391,7 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
             onChange={(e) => setProfessionalId(String(e.target.value))}
             options={[
               { value: '', label: 'Sin profesional asignado' },
-              ...board.professionals.map((p) => ({ value: p.id, label: p.display_name })),
+              ...branchProfessionals.map((p) => ({ value: p.id, label: p.display_name })),
             ]}
           />
         </div>
@@ -374,7 +410,12 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
             <Select
               label="Sede"
               value={branchId}
-              onChange={(e) => setBranchId(String(e.target.value))}
+              onChange={(e) => {
+                const next = String(e.target.value);
+                setBranchId(next);
+                const current = board.professionals.find((p) => p.id === professionalId);
+                if (current && !attendsAt(current, next)) setProfessionalId('');
+              }}
               options={board.branches.map((b) => ({ value: b.id, label: b.name }))}
             />
           )}
@@ -547,19 +588,28 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
                       className={inputClass}
                     />
                   </div>
+                  {isDental && (
+                    <div className="sm:col-span-2">
+                      <TeethPicker zone={line.zone} onChange={(zone) => updateLine(line.key, { zone })} />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
           ))}
         </div>
 
-        {overLimit.length > 0 && limit && (
-          <p role="alert" data-discount-over className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-            <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-            {limit.max_percent <= 0
-              ? 'Tu empresa no da descuentos sin autorización. Antes de enviarlo, pide a alguien con el permiso «Descuento alto» que revise este presupuesto.'
-              : `Hay ${overLimit.length === 1 ? 'una línea' : `${overLimit.length} líneas`} con más del ${limit.max_percent} % de descuento, que es tu tope. Antes de enviarlo, pide a alguien con el permiso «Descuento alto» que lo revise.`}
-          </p>
+        {overLimit.length > 0 && limit && !approval && (
+          <div role="alert" data-discount-over className="flex flex-wrap items-start justify-between gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">
+            <span className="flex items-start gap-2 flex-1 min-w-[12rem]">
+              <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+              {discountReason}
+            </span>
+            <button type="button" data-ask-approval onClick={() => setApprovalOpen(true)} className="px-3 py-1.5 text-xs font-bold rounded-lg bg-brand text-white hover:bg-brand-hover">Pedir autorización</button>
+          </div>
+        )}
+        {approval && overLimit.length > 0 && (
+          <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2" data-discount-approved>Descuento autorizado por {approval.name}.</p>
         )}
 
         <div className="rounded-xl bg-brand text-white p-4 space-y-1.5 text-sm">
@@ -588,7 +638,7 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
             <div className="flex items-center justify-between gap-3">
               <div>
                 <span className="block text-sm font-bold text-brand-ink">Fraccionar en cuotas de pago</span>
-                <span className="block text-xs text-slate-500">Define las fechas y montos de cada cuota acordada con el cliente.</span>
+                <span className="block text-xs text-slate-500">Define las fechas y montos de cada cuota acordada con el {vocab.client.toLowerCase()}.</span>
               </div>
               <Switch
                 checked={useInstallments}
@@ -678,7 +728,7 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
         {!editingQuote && (
           <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
             <div>
-              <span className="block text-xs font-bold text-slate-800">Marcar como &quot;Enviado al cliente&quot; al guardar</span>
+              <span className="block text-xs font-bold text-slate-800">Marcar como &quot;Enviado al {vocab.client.toLowerCase()}&quot; al guardar</span>
               <span className="block text-[11px] text-slate-500">Si lo dejas apagado, se guardará como borrador.</span>
             </div>
             <Switch checked={sendNow} onChange={setSendNow} label="Marcar como enviado al guardar" />
@@ -690,10 +740,20 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
             Cancelar
           </Button>
           <Button type="submit" variant="primary" disabled={saving || !customerId || !title.trim() || lines.length === 0}>
-            {saving ? 'Guardando...' : editingQuote ? 'Guardar cambios' : 'Crear presupuesto'}
+            {saving ? 'Guardando...' : overLimit.length > 0 && !approval ? 'Pedir autorización' : editingQuote ? 'Guardar cambios' : 'Crear presupuesto'}
           </Button>
         </div>
       </form>
     </FormDrawer>
+
+    <DiscountApprovalDrawer
+      isOpen={isOpen && approvalOpen}
+      reason={discountReason}
+      endpoint="/quotes/discount-approval"
+      note="La autorización sirve para guardar este presupuesto durante unos minutos y queda en el historial y en la auditoría con el nombre de quien autorizó. La contraseña no se guarda."
+      onClose={() => setApprovalOpen(false)}
+      onApproved={(granted) => { setApproval({ token: granted.token, name: granted.name }); setError(''); }}
+    />
+    </>
   );
 }

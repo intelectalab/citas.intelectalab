@@ -12,13 +12,14 @@ interface FloatingProps {
   matchWidth?: boolean;
   className?: string;
   role?: string;
+  id?: string;
 }
 
 const GAP = 4;
 const MARGIN = 8;
 const MIN_BELOW = 240;
 
-export default function Floating({ anchorRef, open, onClose, children, align = 'left', matchWidth = false, className = '', role }: FloatingProps) {
+export default function Floating({ anchorRef, open, onClose, children, align = 'left', matchWidth = false, className = '', role, id }: FloatingProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<React.CSSProperties>({ top: 0, left: 0, visibility: 'hidden' });
 
@@ -84,7 +85,7 @@ export default function Floating({ anchorRef, open, onClose, children, align = '
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
-    <div ref={panelRef} role={role} data-floating style={{ position: 'fixed', zIndex: 1000, transitionProperty: 'none', ...style }} className={className}>
+    <div ref={panelRef} id={id} role={role} data-floating style={{ position: 'fixed', zIndex: 1000, transitionProperty: 'none', ...style }} className={className}>
       {children}
     </div>,
     document.body,

@@ -58,8 +58,10 @@ class AutomationController extends Controller
             'send_time'    => $rule->send_time ? substr((string) $rule->send_time, 0, 5) : $definition['time'],
             'delay_minutes' => (int) $rule->delay_minutes,
             'repeat_days'  => (int) $rule->repeat_days,
+            'channel'      => Automations::channelOf($rule),
+            'condition'    => Automations::condition($rule, $key),
             'enabled_at'   => $rule->enabled_at ? \Illuminate\Support\Carbon::parse($rule->enabled_at)->setTimezone($tenant->zone())->format('Y-m-d\TH:i') : null,
-            'results'      => $results[$rule->id] ?? ['sent_month' => 0, 'booked_month' => 0, 'last_sent_at' => null],
+            'results'      => $results[$rule->id] ?? ['sent_month' => 0, 'failed_month' => 0, 'booked_month' => 0, 'last_sent_at' => null],
         ];
     }
 
@@ -83,6 +85,8 @@ class AutomationController extends Controller
             'coupons'       => array_values($coupons),
             'variables'     => collect(Automations::VARIABLES)->map(fn ($label, $key) => ['token' => "[{$key}]", 'label' => $label])->values(),
             'email'         => $this->emailState($tenant),
+            'whatsapp'      => \App\Support\WhatsApp::connected($tenant->id),
+            'retries'       => Messaging::MAX_ATTEMPTS,
             'inactive_days' => (int) AppointmentFlow::rule($tenant, 'crm.inactive_days'),
             'booked_days'   => Automations::BOOKED_DAYS,
             'history'       => $this->history($tenant),
@@ -90,7 +94,7 @@ class AutomationController extends Controller
         ];
     }
 
-    private const RESULT_LABELS = ['sent' => 'Enviado', 'skipped' => 'No se envió', 'failed' => 'Con error'];
+    private const RESULT_LABELS = ['sent' => 'Enviado', 'skipped' => 'No se envió', 'failed' => 'Con error', 'retrying' => 'Reintentando'];
 
     private function history(Tenant $tenant): array
     {
@@ -104,27 +108,33 @@ class AutomationController extends Controller
             ->where('l.tenant_id', $tenant->id)
             ->orderByDesc('l.created_at')
             ->limit(300)
-            ->get(array_merge(['l.id', 'l.result', 'l.reason', 'l.created_at', 'l.customer_id', 'r.trigger_event', 'c.first_name', 'c.last_name'], $hasMessage ? ['m.status as message_status', 'm.channel as message_channel'] : []))
-            ->map(fn ($row) => [
-                'id'           => $row->id,
-                'automation'   => $labels[$row->trigger_event] ?? $row->trigger_event,
-                'customer'     => $row->customer_id ? ['id' => $row->customer_id, 'name' => \App\Support\Person::name($row)] : null,
-                'result'       => $row->result,
-                'result_label' => ($row->message_status ?? null) === 'simulated' ? 'Simulado' : (self::RESULT_LABELS[$row->result] ?? $row->result),
-                'reason'       => $row->reason,
-                'channel'      => ($row->message_channel ?? null) === 'whatsapp' ? 'WhatsApp' : 'Correo',
-                'at'           => \Illuminate\Support\Carbon::parse($row->created_at)->toIso8601String(),
-            ])
+            ->get(array_merge(['l.id', 'l.result', 'l.reason', 'l.created_at', 'l.customer_id', 'r.trigger_event', 'c.first_name', 'c.last_name'], $hasMessage ? ['m.status as message_status', 'm.channel as message_channel', 'm.error as message_error', 'm.attempts as message_attempts'] : []))
+            ->map(function ($row) use ($labels) {
+                [$result, $reason] = Automations::outcome($row);
+
+                return [
+                    'id'           => $row->id,
+                    'automation'   => $labels[$row->trigger_event] ?? $row->trigger_event,
+                    'customer'     => $row->customer_id ? ['id' => $row->customer_id, 'name' => \App\Support\Person::name($row)] : null,
+                    'result'       => $result,
+                    'result_label' => $result === 'sent' && ($row->message_status ?? null) === 'simulated' ? 'Simulado' : (self::RESULT_LABELS[$result] ?? $result),
+                    'reason'       => $reason,
+                    'channel'      => ($row->message_channel ?? null) === 'whatsapp' ? 'WhatsApp' : 'Correo',
+                    'at'           => \Illuminate\Support\Carbon::parse($row->created_at)->toIso8601String(),
+                ];
+            })
             ->values()
             ->all();
     }
 
     private function monthTotals(Tenant $tenant): array
     {
-        $row = DB::table('automation_logs')
-            ->where('tenant_id', $tenant->id)
-            ->where('created_at', '>=', now($tenant->zone())->startOfMonth()->toIso8601String())
-            ->selectRaw("count(*) FILTER (WHERE result = 'failed') AS failed, count(*) FILTER (WHERE result = 'skipped') AS skipped, count(*) AS runs")
+        $outcome = Automations::OUTCOME_SQL;
+        $row = DB::table('automation_logs as l')
+            ->leftJoin('messages as m', 'm.id', '=', 'l.message_id')
+            ->where('l.tenant_id', $tenant->id)
+            ->where('l.created_at', '>=', now($tenant->zone())->startOfMonth()->toIso8601String())
+            ->selectRaw("count(*) FILTER (WHERE ({$outcome}) = 'failed') AS failed, count(*) FILTER (WHERE l.result = 'skipped') AS skipped, count(*) AS runs")
             ->first();
 
         return ['failed' => (int) $row->failed, 'skipped' => (int) $row->skipped, 'runs' => (int) $row->runs];
@@ -151,6 +161,8 @@ class AutomationController extends Controller
             'send_time'     => ['sometimes', 'nullable', 'date_format:H:i'],
             'delay_minutes' => 'sometimes|integer|min:0|max:43200',
             'repeat_days'   => 'sometimes|integer|min:0|max:3650',
+            'channel'       => ['sometimes', Rule::in(Automations::CHANNELS)],
+            'condition'     => 'sometimes|nullable|integer|min:1|max:60',
         ], [
             'subject.required'          => 'Escribe el asunto del correo.',
             'body.required'             => 'Escribe el mensaje.',
@@ -166,8 +178,21 @@ class AutomationController extends Controller
             throw ValidationException::withMessages(['coupon_id' => 'El mensaje usa el dato [Cupón], pero no elegiste un cupón. Elige uno o quita ese dato del mensaje.']);
         }
 
-        if ($validated['active'] && !$rule->is_active && !Messaging::emailReady($tenant->id)) {
-            throw ValidationException::withMessages(['active' => 'Antes de encender una automatización, configura el correo de tu empresa en Configuración → Correo de tu empresa.']);
+        $channel = $validated['channel'] ?? Automations::channelOf($rule);
+        $canEmail = Messaging::emailReady($tenant->id);
+        $canWhatsApp = \App\Support\WhatsApp::connected($tenant->id);
+
+        if ($validated['active'] && (!$rule->is_active || $channel !== Automations::channelOf($rule)) && match ($channel) { 'email' => !$canEmail, 'whatsapp' => !$canWhatsApp && !$canEmail, default => !$canEmail && !$canWhatsApp }) {
+            throw ValidationException::withMessages(['active' => $channel === 'email'
+                ? 'Antes de encender una automatización, configura el correo de tu empresa en Configuración → Correo de tu empresa.'
+                : 'Antes de encender una automatización por WhatsApp, conecta el WhatsApp de tu empresa (Configuración → Mensajes → WhatsApp) o configura su correo.']);
+        }
+
+        $conditions = is_string($rule->conditions ?? null) ? (json_decode($rule->conditions, true) ?: []) : (array) ($rule->conditions ?? []);
+
+        if (isset(Automations::CONDITIONS[$rule->trigger_event]) && array_key_exists('condition', $validated) && $validated['condition'] !== null) {
+            $definition = Automations::CONDITIONS[$rule->trigger_event];
+            $conditions[$definition['key']] = max($definition['min'], min($definition['max'], (int) $validated['condition']));
         }
 
         $changes = [
@@ -178,6 +203,8 @@ class AutomationController extends Controller
             'send_time'     => $daily ? ($validated['send_time'] ?? $rule->send_time) : null,
             'delay_minutes' => $daily ? 0 : ($validated['delay_minutes'] ?? $rule->delay_minutes),
             'repeat_days'   => $validated['repeat_days'] ?? $rule->repeat_days,
+            'channel'       => $channel,
+            'conditions'    => json_encode((object) $conditions),
             'enabled_at'    => $validated['active'] ? ($rule->is_active ? $rule->enabled_at : now()) : null,
             'updated_by'    => $request->user()->id,
             'updated_at'    => now(),
@@ -213,6 +240,8 @@ class AutomationController extends Controller
             'send_time'     => $rule->send_time ? substr((string) $rule->send_time, 0, 5) : '—',
             'delay_minutes' => (string) (int) $rule->delay_minutes,
             'repeat_days'   => (string) (int) $rule->repeat_days,
+            'channel'       => ['email' => 'Correo', 'whatsapp' => 'WhatsApp', 'both' => 'Correo y WhatsApp'][Automations::channelOf($rule)],
+            'condition'     => (string) (Automations::condition($rule, (string) $rule->trigger_event) ?? '—'),
         ];
     }
 }

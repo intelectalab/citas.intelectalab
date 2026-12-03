@@ -104,7 +104,7 @@ class ReportExports
         if (!$queued || config('queue.default') === 'sync' || app()->runningInConsole()) {
             DataExports::run($id);
         } else {
-            dispatch(fn () => DataExports::run($id))->afterResponse();
+            Queues::run(new \App\Jobs\RunDataExportJob($id, $tenant->id), fn () => DataExports::run($id), $tenant->id);
         }
 
         return ['queued' => $queued, 'export' => self::present(DB::table('data_exports')->where('id', $id)->first())];
@@ -137,13 +137,13 @@ class ReportExports
                 $payload = (new ReportController())->build($user, array_filter($params, fn ($value) => $value !== null));
                 $sheets = self::sheets($tenant, $user, $payload);
                 $path = "exports/{$tenant->id}/{$row->id}.xlsx";
-                Storage::disk('local')->put($path, DataExports::xlsx($sheets));
+                \App\Support\Files::disk()->put($path, DataExports::xlsx($sheets));
                 $rows = array_sum(array_map(fn ($sheet) => count($sheet['rows']), $sheets));
 
                 DB::table('data_exports')->where('id', $row->id)->update([
                     'status'      => 'ready',
                     'file_path'   => $path,
-                    'file_size'   => Storage::disk('local')->size($path),
+                    'file_size'   => \App\Support\Files::disk()->size($path),
                     'rows'        => $rows,
                     'finished_at' => now(),
                     'expires_at'  => now()->addDays(DataExports::DAYS),
@@ -175,7 +175,7 @@ class ReportExports
 
     public static function fileName(object $row): string
     {
-        $company = Rls::bypass(fn () => DB::table('tenants')->where('id', $row->tenant_id)->value('name')) ?? 'empresa';
+        $company = DB::table('tenants')->where('id', $row->tenant_id)->value('name') ?? 'empresa';
         $params = json_decode((string) ($row->params ?? ''), true) ?: [];
 
         return 'Reporte ' . Str::slug(Reports::TABS[$params['tab'] ?? 'sales']['label'] ?? 'reporte') . ' ' . Str::slug($company) . ' ' . Carbon::parse($row->finished_at)->format('Y-m-d') . '.xlsx';

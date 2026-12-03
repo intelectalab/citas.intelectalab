@@ -84,10 +84,12 @@ describe('permiso por acción en la cita', function () {
         $this->cita = $this->book($this->co, $this->clienta, $this->servicio, $this->ana, $this->at($this->co->tenant, '12:00'))->assertCreated()->json('id');
     });
 
-    it('recepción de fábrica tiene las seis acciones', function () {
-        foreach (Access::APPOINTMENT_STEPS as $paso) {
+    it('recepción de fábrica confirma, recibe, marca la falta y cancela, pero no atiende', function () {
+        foreach (['confirm', 'checkin', 'noshow', 'cancel'] as $paso) {
             expect($this->recepcion->allows("agenda.{$paso}"))->toBeTrue();
         }
+
+        expect($this->recepcion->allows('agenda.start'))->toBeFalse()->and($this->recepcion->allows('agenda.complete'))->toBeFalse();
     });
 
     it('sin el permiso de cancelar, no cancela pero sí confirma', function () {

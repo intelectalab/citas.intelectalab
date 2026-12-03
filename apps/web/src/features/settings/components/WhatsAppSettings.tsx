@@ -29,6 +29,7 @@ interface Rules {
   channel: 'email' | 'whatsapp' | 'both';
   consent: 'required' | 'unless_revoked';
   assistant_enabled: boolean;
+  assistant_module?: boolean;
   blocked_words: string;
   assistant_can_book: boolean;
   assistant_handoff_minutes: number;
@@ -411,6 +412,7 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
 
       {status.state !== 'not_ready' && (
         <section className={cardClass} data-card="assistant">
+          {rules.assistant_module !== false ? (<>
           <div className="flex items-start justify-between gap-4">
             <div>
               <SectionTitle><Bot className="w-4 h-4 text-brand-accent" /> Asistente de WhatsApp</SectionTitle>
@@ -451,6 +453,9 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
           </div>
           <p className="text-xs text-slate-400">Últimos 30 días. <Link href="/messages/assistant" className="font-semibold text-brand-ink underline underline-offset-2" data-assistant-board-link>Ver el tablero de la recepcionista y probarla</Link></p>
           {data.assistant.ai && <AssistantAiSettings ai={data.assistant.ai} canSave={canSave} onChange={(ai) => setData({ ...data, assistant: { ...data.assistant, ai, connected: Boolean(ai.own || ai.platform) } })} />}
+          </>) : (
+            <p className="text-sm text-slate-600" data-assistant-module-off>La recepcionista con IA no está encendida para tu empresa: depende de tu plan. Su configuración y sus conversaciones se guardan y vuelven a aparecer cuando se encienda.</p>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-slate-100" data-save-bar="whatsapp-rules">
             {rulesNotice && <span className="text-sm font-medium text-emerald-600">{rulesNotice}</span>}
             {rulesDirty && !rulesNotice && <span className="text-xs text-amber-700" data-unsaved>Tienes cambios sin guardar.</span>}

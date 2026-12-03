@@ -23,7 +23,7 @@ class Campaigns
         'all'            => ['label' => 'Todos los clientes', 'hint' => 'Todos los clientes registrados.'],
         'new'            => ['label' => 'Clientes nuevos', 'hint' => 'Vinieron una sola vez, en los últimos 45 días.'],
         'frequent'       => ['label' => 'Clientes frecuentes', 'hint' => 'Vinieron [visitas] veces o más en los últimos 90 días.'],
-        'vip'            => ['label' => 'Clientes VIP', 'hint' => 'Pagaron [monto] o más en los últimos 12 meses.'],
+        'vip'            => ['label' => 'Clientes VIP', 'hint' => 'Pagaron [monto] o más en los últimos 12 meses, o tienen la etiqueta VIP.'],
         'at_risk'        => ['label' => 'En riesgo de no volver', 'hint' => 'No vienen hace [riesgo] días o más y no tienen una cita próxima.'],
         'inactive'       => ['label' => 'Inactivos', 'hint' => 'No vienen hace [inactivo] días o más y no tienen una cita próxima.'],
         'no_visits'      => ['label' => 'Registrados sin visitas', 'hint' => 'Están registrados pero aún no se atienden.'],
@@ -154,15 +154,28 @@ class Campaigns
 
         return collect(self::GROUPS)->reject(fn ($group, $key) => $key === 'tag' && !CustomerProfile::tagsReady())->map(fn ($group, $key) => [
             'key'   => $key,
-            'label' => $group['label'],
-            'hint'  => strtr($group['hint'], $replace),
+            'label' => self::words($tenant, $group['label']),
+            'hint'  => self::words($tenant, strtr($group['hint'], $replace)),
             'needs' => in_array($key, ['service', 'branch', 'tag'], true) ? $key : null,
         ])->values()->all();
     }
 
+    public static function words(Tenant $tenant, string $text): string
+    {
+        $words = $tenant->vocabulary();
+        $clients = $words['clients'] ?? 'Clientes';
+        $female = ($words['client_gender'] ?? null) === 'f';
+
+        if ($clients === 'Clientes' && !$female) {
+            return $text;
+        }
+
+        return strtr($text, ['Clientes' => $clients, 'clientes' => mb_strtolower($clients)] + ($female ? ['Todos los' => 'Todas las', 'nuevos' => 'nuevas', 'Inactivos' => 'Inactivas', 'Registrados' => 'Registradas', 'registrados' => 'registradas'] : []));
+    }
+
     public static function label(Tenant $tenant, array $segment): string
     {
-        $group = self::GROUPS[$segment['group'] ?? 'all']['label'] ?? 'Todos los clientes';
+        $group = self::words($tenant, self::GROUPS[$segment['group'] ?? 'all']['label'] ?? 'Todos los clientes');
 
         $label = match ($segment['group'] ?? null) {
             'service' => $group . ': ' . (DB::table('services')->where('tenant_id', $tenant->id)->where('id', $segment['service_id'] ?? null)->value('name') ?? '—'),
@@ -208,7 +221,11 @@ class Campaigns
         match ($group) {
             'new'            => $query->where('v.visits', 1)->where('v.last_visit', '>=', $now->copy()->subDays(45)->toIso8601String()),
             'frequent'       => $query->where('v.recent', '>=', max(1, $rules['frequent_visits'])),
-            'vip'            => $query->where('s.spent', '>=', max(0.01, $rules['vip_spend'])),
+            'vip'            => $query->where(fn ($q) => $q->where('s.spent', '>=', max(0.01, $rules['vip_spend']))
+                ->when(CustomerProfile::tagsReady(), fn ($q) => $q->orWhereExists(fn ($t) => $t->select(DB::raw(1))->from('customer_tag_assignments as ta')
+                    ->join('customer_tags as tg', 'tg.id', '=', 'ta.customer_tag_id')
+                    ->whereColumn('ta.customer_id', 'c.id')
+                    ->whereRaw("lower(trim(tg.name)) = 'vip'")))),
             'at_risk'        => $query->where('v.last_visit', '<=', $now->copy()->subDays($rules['at_risk_days'])->toIso8601String())
                 ->where('v.last_visit', '>', $now->copy()->subDays($rules['inactive_days'])->toIso8601String())
                 ->whereNotExists($upcoming),
@@ -375,7 +392,9 @@ class Campaigns
                         $body = RichText::append($body, "Usa el cupón {$coupon->code}" . ($coupon->description ? " ({$coupon->description})" : '') . ' en tu próxima visita.');
                     }
 
+                    $body = self::trackLinks($body, $recipientId);
                     $body = RichText::append($body, "—\nSi no quieres recibir más promociones de {$base['Empresa']}, entra aquí: " . self::unsubscribeUrl($recipientId));
+                    $body = self::openPixel($body, $recipientId);
 
                     $message = Messaging::store($tenant, [
                         'kind'        => 'campaign',
@@ -464,7 +483,7 @@ class Campaigns
             return 0;
         }
 
-        if ($tenantId && !Cache::add('campaigns-due:' . $tenantId, 1, 30)) {
+        if ($tenantId && !Cache::add(TenantKeys::for($tenantId, 'campaigns-due'), 1, 30)) {
             return 0;
         }
 
@@ -481,7 +500,7 @@ class Campaigns
                 $tenant = Tenant::find($campaign->tenant_id);
 
                 if ($tenant && $tenant->hasModule('marketing')) {
-                    self::dispatch($tenant, $campaign);
+                    Rls::asTenant($tenant->id, fn () => self::dispatch($tenant, $campaign));
                 }
             } catch (\Throwable $e) {
                 report($e);
@@ -497,6 +516,73 @@ class Campaigns
         return rtrim((string) config('app.frontend_url'), '/') . '/promociones/baja/' . $recipientId;
     }
 
+    public static function clicksReady(): bool
+    {
+        static $ready = null;
+
+        return $ready ??= Schema::hasColumn('marketing_campaign_recipients', 'clicked_at');
+    }
+
+    public static function clickUrl(string $recipientId, string $target): string
+    {
+        return url(\Illuminate\Support\Facades\URL::signedRoute('promotions.click', ['recipient' => $recipientId, 'to' => $target], null, false));
+    }
+
+    public static function trackLinks(string $html, string $recipientId): string
+    {
+        if (!self::clicksReady()) {
+            return $html;
+        }
+
+        return (string) preg_replace_callback('/(<a\b[^>]*?\bhref=)(["\'])(https?:\/\/[^"\']+)\2/i', function (array $m) use ($recipientId) {
+            $target = html_entity_decode($m[3], ENT_QUOTES | ENT_HTML5);
+
+            return $m[1] . $m[2] . htmlspecialchars(self::clickUrl($recipientId, $target), ENT_QUOTES) . $m[2];
+        }, $html);
+    }
+
+    public static function registerClick(string $recipientId): void
+    {
+        if (!self::clicksReady()) {
+            return;
+        }
+
+        DB::table('marketing_campaign_recipients')->where('id', $recipientId)->update(array_merge([
+            'clicks'     => DB::raw('clicks + 1'),
+            'clicked_at' => DB::raw('coalesce(clicked_at, now())'),
+        ], self::opensReady() ? ['opened_at' => DB::raw('coalesce(opened_at, now())')] : []));
+    }
+
+    public static function opensReady(): bool
+    {
+        static $ready = null;
+
+        return $ready ??= Schema::hasColumn('marketing_campaign_recipients', 'opened_at');
+    }
+
+    public static function openUrl(string $recipientId): string
+    {
+        return url(\Illuminate\Support\Facades\URL::signedRoute('promotions.open', ['recipient' => $recipientId], null, false));
+    }
+
+    public static function openPixel(string $html, string $recipientId): string
+    {
+        if (!self::opensReady()) {
+            return $html;
+        }
+
+        return $html . '<img src="' . htmlspecialchars(self::openUrl($recipientId), ENT_QUOTES) . '" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;">';
+    }
+
+    public static function registerOpen(string $recipientId): void
+    {
+        if (!self::opensReady()) {
+            return;
+        }
+
+        DB::table('marketing_campaign_recipients')->where('id', $recipientId)->whereNull('opened_at')->update(['opened_at' => now()]);
+    }
+
     public static function results(object $campaign): array
     {
         $byChannel = self::whatsappReady();
@@ -509,7 +595,12 @@ class Campaigns
             ->selectRaw("count(*) FILTER (WHERE r.status = 'skipped') AS skipped")
             ->selectRaw("count(*) FILTER (WHERE m.status = 'simulated') AS simulated")
             ->selectRaw("count(*) FILTER (WHERE m.status IN ('delivered', 'read')) AS delivered")
-            ->selectRaw("count(*) FILTER (WHERE m.status = 'read') AS read");
+            ->selectRaw("count(*) FILTER (WHERE m.status = 'read') AS read")
+            ->selectRaw("count(*) FILTER (WHERE m.status IN ('delivered', 'read') OR (m.channel = 'email' AND m.status IN ('sent', 'simulated')" . (Schema::hasTable('email_suppressions') ? " AND NOT EXISTS (SELECT 1 FROM email_suppressions es WHERE es.tenant_id = r.tenant_id AND lower(es.email) = lower(m.to_address) AND es.reason = 'bounce' AND es.updated_at >= m.created_at)" : '') . ')) AS reached')
+            ->selectRaw(self::opensReady()
+                ? "count(*) FILTER (WHERE m.status = 'read' OR r.opened_at IS NOT NULL" . (self::clicksReady() ? ' OR r.clicked_at IS NOT NULL' : '') . ') AS opened'
+                : "count(*) FILTER (WHERE m.status = 'read') AS opened")
+            ->selectRaw(self::clicksReady() ? 'count(*) FILTER (WHERE r.clicked_at IS NOT NULL) AS clicked' : '0 AS clicked');
 
         $rows = $byChannel ? $query->addSelect('r.channel')->groupBy('r.channel')->get()->keyBy('channel') : collect(['email' => $query->first()]);
         $sum = fn (string $key) => (int) $rows->sum(fn ($row) => (int) $row->{$key});
@@ -521,6 +612,9 @@ class Campaigns
             'simulated' => (int) $row->simulated,
             'delivered' => (int) $row->delivered,
             'read'      => (int) $row->read,
+            'reached'   => (int) $row->reached,
+            'opened'    => (int) $row->opened,
+            'clicked'   => (int) $row->clicked,
         ])->all();
 
         $booked = ['customers' => 0, 'appointments' => 0];
@@ -541,10 +635,11 @@ class Campaigns
         }
 
         $revenue = 0.0;
+        $buyers = 0;
 
         if ($campaign->sent_at) {
             $from = Carbon::parse($campaign->sent_at);
-            $revenue = (float) DB::table('sales as s')
+            $paid = DB::table('sales as s')
                 ->whereExists(fn ($q) => $q->select(DB::raw(1))->from('marketing_campaign_recipients as r')
                     ->join('messages as m', 'm.id', '=', 'r.message_id')
                     ->whereColumn('r.customer_id', 's.customer_id')
@@ -554,13 +649,20 @@ class Campaigns
                 ->whereIn('s.status', ['paid', 'partial', 'partially_refunded'])
                 ->whereRaw('coalesce(s.paid_at, s.created_at) >= ?', [$from->toIso8601String()])
                 ->whereRaw('coalesce(s.paid_at, s.created_at) < ?', [$from->copy()->addDays(self::BOOKED_DAYS)->toIso8601String()])
-                ->sum('s.paid');
+                ->selectRaw('coalesce(sum(s.paid), 0) AS total, count(DISTINCT s.customer_id) AS buyers')
+                ->first();
+            $revenue = (float) $paid->total;
+            $buyers = (int) $paid->buyers;
         }
 
         return [
             'delivered'  => $sum('delivered'),
             'read'       => $sum('read'),
+            'reached'    => $sum('reached'),
+            'opened'     => $sum('opened'),
+            'clicked'    => $sum('clicked'),
             'revenue'    => round($revenue, 2),
+            'buyers'     => $buyers,
             'sent'       => $sum('sent'),
             'pending'    => $sum('pending'),
             'failed'     => $sum('failed'),

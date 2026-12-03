@@ -38,11 +38,15 @@ class Assistant
     }
 
     public const AI_PROVIDERS = [
-        'anthropic' => ['label' => 'Claude (Anthropic)', 'class' => \App\Support\Assistant\AnthropicProvider::class, 'model' => 'services.assistant.anthropic_model'],
         'openai'    => ['label' => 'OpenAI', 'class' => \App\Support\Assistant\OpenAiProvider::class, 'model' => 'services.assistant.openai_model'],
+        'anthropic' => ['label' => 'Claude (Anthropic)', 'class' => \App\Support\Assistant\AnthropicProvider::class, 'model' => 'services.assistant.anthropic_model'],
     ];
 
     public const QUOTA_LIMIT = 'assistant_month';
+
+    public const ADDON_CONVERSATIONS = 500;
+
+    public const MODULE = 'ai_assistant';
 
     public static function decode(?object $row): ?array
     {
@@ -102,20 +106,36 @@ class Assistant
         };
     }
 
-    public static function quota(Tenant $tenant): array
+    public static function byAddon(Tenant $tenant): bool
     {
+        $plan = $tenant->activeSubscription?->plan;
+
+        return $plan !== null && !in_array(self::MODULE, $plan->moduleKeys(), true) && in_array(self::MODULE, Addons::moduleKeys($tenant->id), true);
+    }
+
+    public static function quota(Tenant $tenant, ?string $conversationId = null): array
+    {
+        $replies = fn () => DB::table('assistant_logs')->where('tenant_id', $tenant->id)
+            ->where('action', 'reply')->whereIn('provider', array_keys(self::AI_PROVIDERS))
+            ->where('created_at', '>=', MessageQuota::monthStart($tenant)->toIso8601String());
+
+        if (self::byAddon($tenant)) {
+            $used = self::ready() ? $replies()->distinct()->count('conversation_id') : 0;
+            $open = $conversationId !== null && self::ready() && $replies()->where('conversation_id', $conversationId)->exists();
+
+            return ['limit' => self::ADDON_CONVERSATIONS, 'used' => $used, 'reached' => !$open && $used >= self::ADDON_CONVERSATIONS, 'unit' => 'conversations', 'source' => 'addon'];
+        }
+
         $value = $tenant->activeSubscription?->plan?->limits[self::QUOTA_LIMIT] ?? null;
         $limit = is_numeric($value) && (int) $value >= 0 ? (int) $value : null;
-        $used = self::ready() ? DB::table('assistant_logs')->where('tenant_id', $tenant->id)
-            ->where('action', 'reply')->whereIn('provider', array_keys(self::AI_PROVIDERS))
-            ->where('created_at', '>=', MessageQuota::monthStart($tenant)->toIso8601String())->count() : 0;
+        $used = self::ready() ? $replies()->count() : 0;
 
-        return ['limit' => $limit, 'used' => $used, 'reached' => $limit !== null && $used >= $limit];
+        return ['limit' => $limit, 'used' => $used, 'reached' => $limit !== null && $used >= $limit, 'unit' => 'replies', 'source' => 'plan'];
     }
 
     public static function enabled(Tenant $tenant): bool
     {
-        return (bool) AppointmentFlow::rule($tenant, 'assistant.enabled');
+        return $tenant->hasModule(self::MODULE) && (bool) AppointmentFlow::rule($tenant, 'assistant.enabled');
     }
 
     public static function plain(string $text): string
@@ -132,6 +152,10 @@ class Assistant
 
     public static function clinicalWord(Tenant $tenant, string $text): ?string
     {
+        if (!AppointmentFlow::rule($tenant, 'ai.clinical_block')) {
+            return null;
+        }
+
         $plain = self::plain($text);
 
         foreach (self::blockedWords($tenant) as $word) {
@@ -160,9 +184,12 @@ class Assistant
             return 'blocked';
         }
 
-        if (isset(self::AI_PROVIDERS[$provider->key()]) && self::quota($tenant)['reached']) {
-            self::handoff($tenant, $conversation, 'El asistente llegó al tope de respuestas del mes de tu plan: responde una persona.', true);
-            self::log($tenant, $conversation, $inbound, $provider->key(), 'handoff', null, 'Tope del plan alcanzado');
+        if (isset(self::AI_PROVIDERS[$provider->key()]) && ($quota = self::quota($tenant, $conversation->id))['reached']) {
+            $addon = $quota['source'] === 'addon';
+            self::handoff($tenant, $conversation, $addon
+                ? 'El asistente ya atendió las ' . self::ADDON_CONVERSATIONS . ' conversaciones del mes que incluye el complemento: responde una persona.'
+                : 'El asistente llegó al tope de respuestas del mes de tu plan: responde una persona.', true);
+            self::log($tenant, $conversation, $inbound, $provider->key(), 'handoff', null, $addon ? 'Tope del complemento alcanzado' : 'Tope del plan alcanzado');
 
             return 'handoff';
         }

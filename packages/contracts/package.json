@@ -1,0 +1,11 @@
+{
+  "name": "@erpsaas/contracts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Contratos de la API (OpenAPI) y tipos de TypeScript generados para la web",
+  "types": "src/index.ts",
+  "scripts": {
+    "generate": "npm --prefix ../../apps/web run contract:types",
+    "check": "npm --prefix ../../apps/web run contract:check"
+  }
+}

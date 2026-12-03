@@ -41,6 +41,11 @@ class BusinessType extends Model
         'factory',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(fn (BusinessType $type) => \App\Support\BusinessTemplateVersions::record($type));
+    }
+
     public function tenants(): HasMany
     {
         return $this->hasMany(Tenant::class, 'business_type_id');

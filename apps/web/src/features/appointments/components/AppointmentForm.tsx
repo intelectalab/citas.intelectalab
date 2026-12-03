@@ -122,6 +122,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
   const [seriesDates, setSeriesDates] = useState<SeriesDate[] | null>(null);
   const [checkingSeries, setCheckingSeries] = useState(false);
   const [seriesResult, setSeriesResult] = useState<{ created: number; skipped: SeriesDate[]; label: string; first: Appointment } | null>(null);
+  const [priceResult, setPriceResult] = useState<{ message: string; kept: boolean; appointment: Appointment } | null>(null);
   const waitlistOn = user?.tenant?.rules?.['waitlist.enabled'] !== false;
 
   useEffect(() => {
@@ -146,6 +147,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
     setRepeat(REPEAT_OFF);
     setSeriesDates(null);
     setSeriesResult(null);
+    setPriceResult(null);
 
     if (reschedule) {
       setServiceId(reschedule.service?.id ?? '');
@@ -305,6 +307,10 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
             ...force,
           });
 
+      if (reschedule && res.data?.price_change?.message) {
+        setPriceResult({ message: res.data.price_change.message, kept: Boolean(res.data.price_change.kept), appointment: res.data });
+        return;
+      }
       onSaved(res.data);
       onClose();
     } catch (err: any) {
@@ -388,7 +394,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
     <>
     <FormDrawer
       isOpen={isOpen}
-      onClose={customerFormOpen || quickOpen ? () => {} : onClose}
+      onClose={customerFormOpen || quickOpen ? () => {} : priceResult ? () => { onSaved(priceResult.appointment); onClose(); } : onClose}
       title={reschedule ? `Reprogramar cita ${reschedule.code}` : 'Nueva cita'}
       subtitle={reschedule
         ? `${reschedule.customer?.name ?? ''} · ${reschedule.service?.name ?? ''} · ahora: ${formatDateTime(reschedule.starts_at)}`
@@ -730,9 +736,16 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
             />
           )}
 
+          {priceResult && (
+            <div data-price-change role="status" className={`p-3 rounded-lg border text-sm font-semibold ${priceResult.kept ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'}`}>
+              <p>La cita se reprogramó.</p>
+              <p className="font-medium mt-1">{priceResult.message}</p>
+            </div>
+          )}
+
           {seriesResult && (
             <div data-series-result className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
-              <p className="text-sm font-semibold text-amber-800">Se agendaron {seriesResult.created} citas ({seriesResult.label.toLowerCase()}). Estas fechas no se pudieron agendar:</p>
+              <p className="text-sm font-semibold text-amber-800">Se agendaron {seriesResult.created} {seriesResult.created === 1 ? 'cita' : 'citas'} ({seriesResult.label.toLowerCase()}). Estas fechas no se pudieron agendar:</p>
               <ul className="space-y-1">
                 {seriesResult.skipped.map((d) => (
                   <li key={d.date} className="text-xs text-amber-800"><span className="font-semibold">{d.date.split('-').reverse().join('/')}</span> · {d.reason}</li>
@@ -762,7 +775,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
         </form>
 
         <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-white sticky bottom-0 py-3 mt-auto">
-          {!seriesResult && (
+          {!seriesResult && !priceResult && (
           <button
             type="button"
             onClick={onClose}
@@ -771,7 +784,9 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
             Cancelar
           </button>
           )}
-          {seriesResult ? (
+          {priceResult ? (
+            <Button type="button" variant="classic" onClick={() => { onSaved(priceResult.appointment); onClose(); }}>Entendido</Button>
+          ) : seriesResult ? (
             <Button type="button" variant="classic" onClick={() => { onSaved(seriesResult.first); onClose(); }}>Entendido</Button>
           ) : (
           <Button

@@ -104,7 +104,7 @@ it('Mi día trae todas las citas del día con nota, origen y el paso siguiente',
         ->and($citas->pluck('status')->all())->toBe(['completed', 'pending', 'in_progress'])
         ->and($citas[0]['ends_at'])->toEndWith('08:30')
         ->and($citas[0]['advance'])->toBeNull()
-        ->and($citas[1]['advance']['label'])->toBe('Confirmar')
+        ->and($citas[1]['advance'])->toBeNull()
         ->and($citas[2]['advance']['label'])->toBe('Completar')
         ->and($citas[1]['alert'])->toBe('Alérgica al látex')
         ->and($citas[1]['source'])->toBe('En línea')

@@ -16,16 +16,17 @@ const CONTAINER = process.env.E2E_PG_CONTAINER || 'erp_postgres';
 const PHP = process.env.E2E_PHP || 'php';
 
 const args = process.argv.slice(2);
-const mode = args.includes('--up') ? 'up' : args.includes('--down') ? 'down' : args.includes('--reset') ? 'reset' : 'all';
-const playwrightArgs = args.filter((a) => !a.startsWith('--up') && !a.startsWith('--down') && !a.startsWith('--reset') && a !== '--keep');
+const REMOTE = process.env.BASE_URL ? process.env.BASE_URL.replace(/\/+$/, '') : '';
+const mode = args.includes('--remote') || REMOTE ? 'remote' : args.includes('--up') ? 'up' : args.includes('--down') ? 'down' : args.includes('--reset') ? 'reset' : 'all';
+const playwrightArgs = args.filter((a) => !a.startsWith('--up') && !a.startsWith('--down') && !a.startsWith('--reset') && a !== '--remote' && a !== '--keep');
 const keep = args.includes('--keep');
 
-if (!DB.endsWith('_test') || DB === 'erp_saas') {
-  console.error(`La base ${DB} no termina en _test: no se toca.`);
+if ((!DB.endsWith('_test') && !DB.endsWith('_demo')) || DB === 'erp_saas') {
+  console.error(`La base ${DB} no termina en _test ni en _demo: no se toca.`);
   process.exit(1);
 }
 
-if ([3000, 8000].includes(API_PORT) || [3000, 8000].includes(WEB_PORT)) {
+if (!REMOTE && ([3000, 8000].includes(API_PORT) || [3000, 8000].includes(WEB_PORT))) {
   console.error('Los puertos 3000 y 8000 son de otro proyecto: usa otros.');
   process.exit(1);
 }
@@ -149,7 +150,35 @@ function startServers() {
   writeFileSync(join(cache, 'pids.json'), JSON.stringify({ api: apiProc.pid, web: webProc.pid }));
 }
 
+async function remote() {
+  if (!REMOTE) {
+    console.error('Para correr contra staging pon BASE_URL (por ejemplo https://staging.citas.intelectalab.com).');
+    process.exit(1);
+  }
+
+  if (!existsSync(join(cache, 'data.json'))) {
+    console.error('Falta e2e/.cache/data.json: créalo corriendo support/prepare.php en el servidor de staging (ver deploy/staging.md).');
+    process.exit(1);
+  }
+
+  const apiUrl = (process.env.BASE_API_URL || `${REMOTE}/api`).replace(/\/+$/, '');
+  console.log(`Recorridos contra ${REMOTE} (API ${apiUrl})`);
+  await waitFor(`${apiUrl}/modules`, 'La API', 60);
+  const result = spawnSync(process.execPath, [join(here, 'node_modules', '@playwright', 'test', 'cli.js'), 'test', ...playwrightArgs], {
+    cwd: here,
+    stdio: 'inherit',
+    env: { ...process.env, E2E_API: apiUrl, E2E_WEB: REMOTE, E2E_API_DIR: '' },
+  });
+
+  process.exit(result.status ?? 1);
+}
+
 async function main() {
+  if (mode === 'remote') {
+    await remote();
+    return;
+  }
+
   if (mode === 'down') {
     stopServers();
     dropDatabase();

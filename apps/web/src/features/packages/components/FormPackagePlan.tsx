@@ -16,6 +16,8 @@ import { cleanAmount, money } from '@/features/sales/sales';
 import { currencySymbol } from '@/lib/currency';
 import { useAuth } from '@/hooks/useAuth';
 import QuickService from '@/features/services/components/QuickService';
+import TaxModeField from '@/features/services/components/TaxModeField';
+import { companyTaxRate, taxChoiceOf, taxPayload, type TaxChoice } from '@/features/services/services';
 import {
   FREQUENCY_HINTS, LATE_HINTS, MODE_HINTS, PROFESSIONAL_HINTS, REFUND_HINTS, WEEKDAYS, hour12, sessionsLabel, sessionsPerWeek,
   type BookingMode, type CustomDay, type Frequency, type LatePolicy, type PackageOptions, type PackagePlan, type ProfessionalMode, type RefundPolicy,
@@ -81,6 +83,7 @@ export default function FormPackagePlan({ isOpen, onClose, initialData, options,
   const [quickFor, setQuickFor] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [tax, setTax] = useState<TaxChoice>(() => taxChoiceOf(initialData));
 
   useEffect(() => {
     if (!isOpen) return;
@@ -119,6 +122,7 @@ export default function FormPackagePlan({ isOpen, onClose, initialData, options,
       setForm(empty);
       setRows([newRow()]);
     }
+    setTax(taxChoiceOf(initialData));
   }, [isOpen, initialData]);
 
   const set = (changes: Partial<typeof empty>) => setForm((current) => ({ ...current, ...changes }));
@@ -178,6 +182,7 @@ export default function FormPackagePlan({ isOpen, onClose, initialData, options,
       validity_days: Number(form.validityDays || 0),
       status: form.active ? 'active' : 'inactive',
       sell_online: form.bookingMode === 'free' && form.sellOnline,
+      ...taxPayload(tax),
       booking_mode: form.bookingMode,
       frequency: form.frequency,
       custom_days: form.frequency === 'custom' ? form.customDays : [],
@@ -278,6 +283,7 @@ export default function FormPackagePlan({ isOpen, onClose, initialData, options,
               </p>
             )}
             <p className="text-xs text-slate-500">La vigencia cuenta desde el día de la compra.</p>
+            <TaxModeField value={tax} onChange={setTax} companyRate={companyTaxRate(user?.tenant?.rules)} what="este paquete" />
           </section>
 
           <section className={sectionClass}>
@@ -351,7 +357,7 @@ export default function FormPackagePlan({ isOpen, onClose, initialData, options,
                 {tooShort && (
                   <p className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-too-short>
                     <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-                    {sessionsLabel(totalSessions)} con esta frecuencia necesitan unos {daysNeeded} días y el paquete vale {form.validityDays}. Al venderlo, las fechas que pasen del vencimiento no se podrán agendar.
+                    {sessionsLabel(totalSessions)} con esta frecuencia necesitan unos {daysNeeded} {daysNeeded === 1 ? 'día' : 'días'} y el paquete vale {form.validityDays}. Al venderlo, las fechas que pasen del vencimiento no se podrán agendar.
                   </p>
                 )}
               </div>

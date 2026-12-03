@@ -18,6 +18,8 @@ class IntegrationLog
         'invoicing' => 'Facturación',
         'email'     => 'Correo',
         'captcha'   => 'Verificación anti-robots',
+        'sms'       => 'SMS',
+        'storage'   => 'Archivos en la nube',
     ];
 
     public const ACTIONS = [
@@ -30,6 +32,8 @@ class IntegrationLog
         'media'     => 'Archivo',
         'answer'    => 'Respuesta',
         'verify'    => 'Verificación',
+        'bounce'    => 'Rebote de correo',
+        'recurring' => 'Cobro automático',
     ];
 
     private static array $ready = [];
@@ -53,7 +57,7 @@ class IntegrationLog
             'provider'   => mb_substr($provider, 0, 40),
             'action'     => mb_substr($action, 0, 40),
             'ok'         => $ok,
-            'message'    => $message !== null ? mb_substr($message, 0, 500) : null,
+            'message'    => $message !== null ? mb_substr(PersonalData::mask($message), 0, 500) : null,
             'created_at' => now(),
         ];
 

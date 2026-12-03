@@ -296,7 +296,7 @@ export default function PlatformReports({ initialTab }: { initialTab?: string })
           <Kpi id="new" title="Nuevas" value={String(s.new)} change={delta(s.new, d.previous.new)} icon={<UserPlus size={18} />} color="text-sky-600" />
           <Kpi id="conversion" title="De la prueba a pagar" value={s.conversion === null ? '—' : `${s.conversion} %`} note={s.converted + s.ended ? `${s.converted} de ${s.converted + s.ended} pruebas terminadas` : 'Ninguna prueba terminó en el periodo'} change={delta(s.conversion, d.previous.conversion)} icon={<TrendingUp size={18} />} color="text-violet-600" />
           <Kpi id="lost" title="Bajas" value={String(s.lost)} note="Cancelaron su plan en el periodo" change={delta(s.lost, d.previous.lost)} lowerIsBetter icon={<UserMinus size={18} />} color="text-rose-700" />
-          <Kpi id="canceled" title="Canceladas y suspendidas" value={String(s.canceled + s.suspended)} note={`${s.canceled} canceladas · ${s.suspended} suspendidas`} icon={<CircleSlash size={18} />} color="text-slate-500" />
+          <Kpi id="canceled" title="Canceladas y suspendidas" value={String(s.canceled + s.suspended)} note={`${s.canceled} ${s.canceled === 1 ? 'cancelada' : 'canceladas'} · ${s.suspended} suspendidas`} icon={<CircleSlash size={18} />} color="text-slate-500" />
         </div>
         <Section dataKey="new-by-month" title="Empresas nuevas por mes" hint="Los últimos 12 meses hasta el final del periodo.">
           <DayBars points={d.by_month} format={(v) => `${v} ${v === 1 ? 'empresa' : 'empresas'}`} axis={(v) => (Number.isInteger(v) ? String(v) : '')} empty="No se registraron empresas en estos 12 meses." labelOf={monthLabel} titleOf={monthTitle} />
@@ -343,7 +343,7 @@ export default function PlatformReports({ initialTab }: { initialTab?: string })
           <Kpi id="appointments" title="Citas en el periodo" value={String(s.appointments)} note="De todas las empresas, sin las canceladas" change={delta(s.appointments, d.previous.appointments)} icon={<CalendarCheck size={18} />} color="text-sky-600" />
           <Kpi id="average" title="Promedio por empresa" value={String(s.average)} note="Sin contar canceladas ni suspendidas" icon={<Gauge size={18} />} color="text-violet-600" />
           <Kpi id="near" title="Cerca del tope" value={String(s.near)} note={`Usan el ${d.near_limit} % o más de su plan`} icon={<AlertTriangle size={18} />} color="text-amber-600" />
-          <Kpi id="idle" title="Sin movimiento" value={d.login_ready ? String(s.idle) : '—'} note={d.login_ready ? `Nadie entró en ${d.idle_days} días` : 'Falta actualizar la base'} icon={<Moon size={18} />} color="text-rose-700" />
+          <Kpi id="idle" title="Sin movimiento" value={d.login_ready ? String(s.idle) : '—'} note={d.login_ready ? `Nadie entró en ${d.idle_days} ${d.idle_days === 1 ? 'día' : 'días'}` : 'Falta actualizar la base'} icon={<Moon size={18} />} color="text-rose-700" />
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <Section dataKey="near-limit" title="Cerca del tope" hint="Les puedes ofrecer un plan mayor.">
@@ -359,7 +359,7 @@ export default function PlatformReports({ initialTab }: { initialTab?: string })
               ]}
             />
           </Section>
-          <Section dataKey="idle" title="Sin movimiento" hint={`Nadie de la empresa entró en ${d.idle_days} días: pueden darse de baja.`}>
+          <Section dataKey="idle" title="Sin movimiento" hint={`Nadie de la empresa entró en ${d.idle_days} ${d.idle_days === 1 ? 'día' : 'días'}: pueden darse de baja.`}>
             <Table<UsageRow>
               rowKey={(r) => r.id}
               rows={d.login_ready ? idle : []}
@@ -397,7 +397,7 @@ export default function PlatformReports({ initialTab }: { initialTab?: string })
   const renderMetrics = (d: MetricsData) => {
     const s = d.summary;
     const percent = (v: number | null) => (v === null ? '—' : `${v.toLocaleString('es-PE')} %`);
-    const growthText = s.growth_pct === null ? 'Hace 6 meses no había ingreso mensual para comparar' : `${s.growth >= 0 ? 'Subió' : 'Bajó'} ${Math.abs(s.growth_pct)} % en ${d.months} meses`;
+    const growthText = s.growth_pct === null ? 'Hace 6 meses no había ingreso mensual para comparar' : `${s.growth >= 0 ? 'Subió' : 'Bajó'} ${Math.abs(s.growth_pct)} % en ${d.months} ${d.months === 1 ? 'mes' : 'meses'}`;
     return (
       <>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-metrics>
@@ -410,7 +410,7 @@ export default function PlatformReports({ initialTab }: { initialTab?: string })
           <Kpi id="m-ltv" title="Valor de vida estimado" value={money(s.ltv)} note={s.ltv === null ? 'Aún no hay bajas para estimarlo' : 'Lo que deja una empresa en todo el tiempo que se queda: promedio por empresa ÷ bajas por mes'} icon={<Wallet size={18} />} color="text-violet-600" />
           <Kpi id="m-paying" title="Empresas que pagan" value={String(s.paying)} note="Sin contar pruebas ni planes gratis" icon={<CalendarCheck size={18} />} color="text-slate-500" />
         </div>
-        <Section dataKey="mrr-by-month" title={`Ingreso mensual de los últimos ${d.months} meses`} hint="Calculado con los pagos de cada mes: lo que pagaban por mes las empresas con su plan pagado al cierre del mes (el mes en curso, hasta hoy). Un pago anual cuenta como su doceava parte.">
+        <Section dataKey="mrr-by-month" title={`Ingreso mensual de los últimos ${d.months} ${d.months === 1 ? 'mes' : 'meses'}`} hint="Calculado con los pagos de cada mes: lo que pagaban por mes las empresas con su plan pagado al cierre del mes (el mes en curso, hasta hoy). Un pago anual cuenta como su doceava parte.">
           <DayBars points={d.mrr_by_month} format={(v) => money(v)} axis={(v) => formatMoney(v, currency, 0)} empty="Aún no hay pagos de planes." labelOf={monthLabel} titleOf={monthTitle} />
         </Section>
         <div className="grid gap-4 lg:grid-cols-3">

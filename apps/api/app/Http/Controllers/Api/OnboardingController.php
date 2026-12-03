@@ -82,6 +82,10 @@ class OnboardingController extends Controller
             return response()->json(['message' => 'Ya tienes datos de ejemplo cargados. Bórralos primero si quieres cargarlos otra vez.', 'code' => 'ALREADY_LOADED'], 409);
         }
 
+        if (SampleData::hasRealData($tenant)) {
+            return response()->json(['message' => 'Los datos de ejemplo solo se cargan al empezar, cuando la empresa todavía no tiene clientes, citas ni ventas propias.', 'code' => 'HAS_REAL_DATA'], 409);
+        }
+
         try {
             $result = SampleData::create($tenant, $user);
         } catch (\RuntimeException $e) {

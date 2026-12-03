@@ -46,12 +46,14 @@ import PointsAdjustDrawer from './PointsAdjustDrawer';
 import GiftCardDrawer from './GiftCardDrawer';
 import GiftCardActionDrawer from './GiftCardActionDrawer';
 import ReferralDrawer from './ReferralDrawer';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 type Section = 'points' | 'gift_cards';
 type PointsFilter = 'all' | 'with_points' | 'can_redeem' | 'movements' | 'referrals';
 type GiftCardsFilter = 'all' | 'active' | 'expiring' | 'closed' | 'gc_movements';
 
 export default function LoyaltyBoard({ section }: { section: Section }) {
+  const vocab = useVocabulary();
   const { can } = useAuth();
   const settingsHref = '/settings#fidelizacion';
   const [data, setData] = useState<LoyaltyBoardData | null>(null);
@@ -133,7 +135,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
   const summary = data?.summary;
   const vipMultiplier = rules.vip_multiplier ?? 1;
   const rulesText = rules.points_enabled
-    ? `1 punto por cada ${money(rules.amount_per_point, currency)} pagado${vipMultiplier > 1 ? ` (x${vipMultiplier} para clientes VIP)` : ''}. 1 punto = ${money(rules.point_value, currency)} · canje desde ${rules.min_redeem_points} puntos · ${rules.points_validity_days > 0 ? `vencen a los ${rules.points_validity_days} días` : 'no vencen'}. La propina no da puntos y las devoluciones los descuentan.`
+    ? `1 punto por cada ${money(rules.amount_per_point, currency)} pagado${vipMultiplier > 1 ? ` (x${vipMultiplier} para clientes VIP)` : ''}. 1 punto = ${money(rules.point_value, currency)} · canje desde ${rules.min_redeem_points} ${rules.min_redeem_points === 1 ? 'punto' : 'puntos'} · ${rules.points_validity_days > 0 ? `vencen a los ${rules.points_validity_days} ${rules.points_validity_days === 1 ? 'día' : 'días'}` : 'no vencen'}. La propina no da puntos y las devoluciones los descuentan.`
     : 'Los puntos están apagados en las reglas: las compras no suman puntos.';
 
   const filteredReferrals = useMemo(() => {
@@ -219,7 +221,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
 
   const customerColumns: Column<LoyaltyCustomerRow>[] = [
     {
-      header: 'Cliente',
+      header: vocab.client,
       cell: (row) => (
         <div className="flex items-center gap-3">
           <span className="p-2 rounded-lg shrink-0 bg-brand-soft/20 text-brand-ink">
@@ -278,7 +280,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
       className: 'text-right',
       cell: (row) => (
         <div className="flex items-center justify-end gap-1.5">
-          {data?.can.create && (
+          {data?.can.edit && (
             <button
               type="button"
               onClick={() => {
@@ -327,7 +329,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
       cell: (row) => <span className="text-xs text-slate-600">{momentOf(row.created_at)}</span>,
     },
     {
-      header: 'Cliente',
+      header: vocab.client,
       cell: (row) => (
         <div>
           <span className="block font-bold text-slate-800">{row.customer_name}</span>
@@ -437,7 +439,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
             <span className="block text-slate-700 font-medium">{momentOf(row.expires_at)}</span>
             {row.status === 'active' && row.days_left !== null && (
               <span className={`font-semibold ${expiringSoon ? 'text-amber-700' : 'text-slate-400'}`}>
-                {row.days_left === 0 ? 'Vence hoy' : row.days_left > 0 ? `Quedan ${row.days_left} días` : 'Vencida'}
+                {row.days_left === 0 ? 'Vence hoy' : row.days_left > 0 ? `Quedan ${row.days_left} ${row.days_left === 1 ? 'día' : 'días'}` : 'Vencida'}
               </span>
             )}
           </div>
@@ -685,7 +687,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
           </button>
         )}
 
-        {section === 'points' && data?.can.create && (
+        {section === 'points' && data?.can.edit && (
           <button
             type="button"
             onClick={() => setReferralOpen(true)}
@@ -709,10 +711,10 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
         pointsFilter === 'referrals' ? (
           <DataTable<ReferralRow>
             title="Referidos"
-            primaryActionLabel={data?.can.create ? 'Registrar referido' : undefined}
-            onPrimaryAction={data?.can.create ? () => setReferralOpen(true) : undefined}
+            primaryActionLabel={data?.can.edit ? 'Registrar referido' : undefined}
+            onPrimaryAction={data?.can.edit ? () => setReferralOpen(true) : undefined}
             tabs={[
-              { id: 'all', label: 'Clientes', count: pointsStats.totalCustomers },
+              { id: 'all', label: vocab.clients, count: pointsStats.totalCustomers },
               { id: 'with_points', label: 'Con puntos', count: pointsStats.withPointsCount },
               { id: 'can_redeem', label: 'Listos para canjear', count: pointsStats.canRedeemCount },
               { id: 'movements', label: 'Historial de puntos', count: pointsStats.movementsCount },
@@ -743,9 +745,9 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
         ) : pointsFilter === 'movements' ? (
           <DataTable<PointMovementRow>
             title="Historial de puntos"
-            primaryActionLabel={data?.can.create ? 'Movimiento de puntos' : undefined}
+            primaryActionLabel={data?.can.edit ? 'Movimiento de puntos' : undefined}
             onPrimaryAction={
-              data?.can.create
+              data?.can.edit
                 ? () => {
                     setSelectedCustomer(null);
                     setInitialPointType('earn');
@@ -754,7 +756,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
                 : undefined
             }
             tabs={[
-              { id: 'all', label: 'Clientes', count: pointsStats.totalCustomers },
+              { id: 'all', label: vocab.clients, count: pointsStats.totalCustomers },
               { id: 'with_points', label: 'Con puntos', count: pointsStats.withPointsCount },
               { id: 'can_redeem', label: 'Listos para canjear', count: pointsStats.canRedeemCount },
               { id: 'movements', label: 'Historial de puntos', count: pointsStats.movementsCount },
@@ -788,7 +790,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
             sortOptions={[
               { id: 'created_at', label: 'Fecha', type: 'date', value: (m) => m.created_at },
               { id: 'points', label: 'Puntos', type: 'number', value: (m) => m.points },
-              { id: 'customer', label: 'Cliente', value: (m) => m.customer_name },
+              { id: 'customer', label: vocab.client, value: (m) => m.customer_name },
             ]}
             columns={pointMovementColumns}
             data={filteredPointMovements}
@@ -796,7 +798,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
             exportScreen="loyalty_point_movements"
             exportColumns={[
               { header: 'Fecha', type: 'datetime', value: (m) => m.created_at },
-              { header: 'Cliente', value: (m) => m.customer_name },
+              { header: vocab.client, value: (m) => m.customer_name },
               { header: 'Tipo', value: (m) => m.type_label },
               { header: 'Puntos', type: 'number', value: (m) => m.points },
               { header: 'Saldo luego', type: 'number', value: (m) => m.balance_after },
@@ -810,9 +812,9 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
         ) : (
           <DataTable<LoyaltyCustomerRow>
             title="Puntos"
-            primaryActionLabel={data?.can.create ? 'Movimiento de puntos' : undefined}
+            primaryActionLabel={data?.can.edit ? 'Movimiento de puntos' : undefined}
             onPrimaryAction={
-              data?.can.create
+              data?.can.edit
                 ? () => {
                     setSelectedCustomer(null);
                     setInitialPointType('earn');
@@ -821,7 +823,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
                 : undefined
             }
             tabs={[
-              { id: 'all', label: 'Clientes', count: pointsStats.totalCustomers },
+              { id: 'all', label: vocab.clients, count: pointsStats.totalCustomers },
               { id: 'with_points', label: 'Con puntos', count: pointsStats.withPointsCount },
               { id: 'can_redeem', label: 'Listos para canjear', count: pointsStats.canRedeemCount },
               { id: 'movements', label: 'Historial de puntos', count: pointsStats.movementsCount },
@@ -845,7 +847,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
             exportTitle="Puntos_Clientes"
             exportScreen="loyalty_customers"
             exportColumns={[
-              { header: 'Cliente', value: (c) => c.name },
+              { header: vocab.client, value: (c) => c.name },
               { header: 'Documento', value: (c) => c.document_number },
               { header: 'Puntos disponibles', type: 'number', value: (c) => c.points },
               { header: 'Valor canjeable', type: 'money', total: true, value: (c) => c.redeemable_value },

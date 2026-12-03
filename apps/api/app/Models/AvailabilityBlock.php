@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Schema;
 
 class AvailabilityBlock extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasUuids;
 
     public const KIND_VACATION = 'vacation';

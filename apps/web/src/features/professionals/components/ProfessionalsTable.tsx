@@ -13,6 +13,7 @@ import { api } from '@/lib/axios';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { useAuth } from '@/hooks/useAuth';
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
+import Can from '@/app/components/common/Can';
 
 interface Professional {
   id: string;
@@ -434,27 +435,27 @@ export default function ProfessionalsTable() {
           >
             <Eye size={16} />
           </Link>
-          {can('schedules.edit') && (<button
+          <Can permission="schedules.edit" what="cambiar horarios"><button
             onClick={() => setScheduleProfessional(prof)}
             title="Horario y ausencias"
             className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors"
           >
             <CalendarClock size={16} />
-          </button>)}
-          {can('professionals.edit') && (<button 
+          </button></Can>
+          <Can permission="professionals.edit" what={`editar ${vocab.pros.toLowerCase()}`}><button 
             onClick={() => { setEditingProfessional(prof); setShowFormModal(true); }}
             title={`Editar ${proLower}`}
             className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
           >
             <Pencil size={16} />
-          </button>)}
-          {can('professionals.delete') && (<button 
+          </button></Can>
+          <Can permission="professionals.delete" what={`eliminar ${vocab.pros.toLowerCase()}`}><button 
             onClick={() => handleDelete(prof.id)}
             title={`Eliminar ${proLower}`}
             className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
           >
             <Trash2 size={16} />
-          </button>)}
+          </button></Can>
         </div>
       ),
     },
@@ -481,7 +482,7 @@ export default function ProfessionalsTable() {
         <DataTable<Professional>
           title={`Gestión de ${vocab.pros}`}
           primaryActionLabel={`${vocab.pick('pro', 'Nuevo', 'Nueva')} ${vocab.pro}`}
-          onPrimaryAction={!can('professionals.create') ? undefined : () => { if (planBlocked) return; setEditingProfessional(null); setShowFormModal(true); }}
+          onPrimaryAction={() => { if (planBlocked) return; setEditingProfessional(null); setShowFormModal(true); }} primaryPermission="professionals.create"
           primaryActionBlocked={planBlocked || undefined}
           tabs={[{ id: 'all', label: 'Todos', count: safeProfessionals.length }]}
           activeTab={activeTab}

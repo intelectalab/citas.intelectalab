@@ -210,7 +210,7 @@ export default function BusinessTypesTable() {
         const services = categories.reduce((total: number, category: any) => total + (category.services?.length ?? 0), 0);
         return (
           <div key={`tpl-${type.id}`} className="text-xs text-slate-600">
-            {services > 0 ? `${categories.length} categorías · ${services} servicios` : <span className="text-slate-400 italic">Sin catálogo</span>}
+            {services > 0 ? `${categories.length} categorías · ${services} ${services === 1 ? 'servicio' : 'servicios'}` : <span className="text-slate-400 italic">Sin catálogo</span>}
             {type.template?.record_template?.name && (
               <span className="block text-[11px] text-slate-400">{type.template.record_template.name}</span>
             )}

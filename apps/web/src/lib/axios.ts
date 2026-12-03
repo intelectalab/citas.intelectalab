@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { reportFieldErrors } from './formErrorFocus';
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api',
@@ -56,6 +57,9 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use((response) => response, (error) => {
+  if (axios.isAxiosError(error) && error.response?.status === 422 && error.response.data?.errors && typeof window !== 'undefined') {
+    reportFieldErrors(Object.keys(error.response.data.errors));
+  }
   if (axios.isAxiosError(error) && error.response?.data?.debug) {
     const debug = error.response.data.debug as { message?: string; file?: string; line?: number };
     const where = debug.file ? ` (${debug.file}:${debug.line ?? ''})` : '';

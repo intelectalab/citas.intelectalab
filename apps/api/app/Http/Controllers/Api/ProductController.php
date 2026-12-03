@@ -57,6 +57,8 @@ class ProductController extends Controller
             'unit_id'         => $product->unit_id ?? null,
             'unit'            => $unit ? $unit->abbreviation : null,
             'price'           => round((float) $product->price, 2),
+            'tax_mode'        => $product->tax_mode ?? null,
+            'tax_rate'        => isset($product->tax_rate) ? (float) $product->tax_rate : null,
             'cost'            => round((float) ($product->cost ?? 0), 2),
             'min_stock'       => Inventory::qty($product->min_stock ?? 0),
             'track_stock'     => (bool) ($product->track_stock ?? true),
@@ -87,6 +89,7 @@ class ProductController extends Controller
             'min_stock'    => Inventory::qty($product->min_stock ?? 0),
             'track_stock'  => (bool) ($product->track_stock ?? true),
             'is_active'    => $product->status === 'active',
+            'tax'          => \App\Support\Taxes::ready() ? (\App\Support\Taxes::LABELS[$product->tax_mode ?? 'company'] ?? null) . (($product->tax_mode ?? null) === 'custom' ? ' ' . \App\Support\Taxes::percent((float) $product->tax_rate) . ' %' : '') : null,
         ];
     }
 
@@ -169,7 +172,14 @@ class ProductController extends Controller
             'brand_id'    => ['nullable', 'uuid', Rule::exists('product_brands', 'id')->where('tenant_id', $tenantId)],
             'unit_id'     => ['nullable', 'uuid', Rule::exists('units', 'id')->where(fn ($q) => $q->whereNull('tenant_id')->orWhere('tenant_id', $tenantId))],
             'barcode'     => ['nullable', 'string', 'max:60', 'regex:/^[A-Za-z0-9-]+$/', Rule::unique('products', 'barcode')->where('tenant_id', $tenantId)->whereNull('deleted_at')->ignore($ignoreId)],
+            'tax_mode'    => 'sometimes|nullable|in:company,' . implode(',', \App\Support\Taxes::MODES),
+            'tax_rate'    => 'nullable|required_if:tax_mode,custom|numeric|min:0|max:100',
         ], [
+            'tax_mode.in'          => 'Elige cómo le toca el IGV: como la empresa, exonerado, inafecto u otra tasa.',
+            'tax_rate.required_if' => 'Escribe la tasa de IGV de este producto.',
+            'tax_rate.numeric'     => 'Escribe la tasa de IGV como un porcentaje entre 0 y 100.',
+            'tax_rate.min'         => 'Escribe la tasa de IGV como un porcentaje entre 0 y 100.',
+            'tax_rate.max'         => 'Escribe la tasa de IGV como un porcentaje entre 0 y 100.',
             'brand_id.exists' => 'Esa marca ya no existe.',
             'unit_id.exists'  => 'Esa unidad ya no existe.',
             'barcode.unique'  => 'Ya tienes un producto con ese código de barras.',
@@ -200,7 +210,7 @@ class ProductController extends Controller
             'category_id' => $validated['category_id'] ?? null,
             'status'      => $validated['status'] ?? 'active',
             'updated_at'  => now(),
-        ] + ($validated['sku'] ? ['sku' => $validated['sku']] : [])
+        ] + \App\Support\Taxes::values($validated) + ($validated['sku'] ? ['sku' => $validated['sku']] : [])
           + (array_key_exists('cost', $validated) && $validated['cost'] !== null ? ['cost' => round((float) $validated['cost'], 2)] : [])
           + (array_key_exists('min_stock', $validated) && $validated['min_stock'] !== null ? ['min_stock' => round((float) $validated['min_stock'], 4)] : [])
           + (array_key_exists('track_stock', $validated) && $validated['track_stock'] !== null ? ['track_stock' => (bool) $validated['track_stock']] : []);

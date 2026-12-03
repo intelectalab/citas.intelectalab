@@ -164,7 +164,7 @@ export default function InvoicingSettings({ canSave }: { canSave: boolean }) {
             <p className={`text-xs ${data.test.ok ? 'text-emerald-700' : 'text-rose-700'}`} data-invoicing-test>Última prueba ({momentOf(data.test.at)}): {data.test.message}</p>
           )}
           <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-            Al anular un comprobante, dentro de los {data.void_days} días siguientes a su emisión se comunica la baja a SUNAT; después, se emite una nota de crédito por el total. Las devoluciones de una venta con comprobante emiten su nota de crédito.
+            Al anular un comprobante, dentro de los {data.void_days} {data.void_days === 1 ? 'día' : 'días'} siguientes a su emisión se comunica la baja a SUNAT; después, se emite una nota de crédito por el total. Las devoluciones de una venta con comprobante emiten su nota de crédito.
           </p>
         </div>
       ) : (

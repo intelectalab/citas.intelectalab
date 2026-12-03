@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Tenant;
+use App\Support\PasswordRule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -18,12 +19,12 @@ class RegisterCustomerController extends Controller
             'first_name'  => 'required|string|max:100',
             'last_name'   => 'required|string|max:100',
             'email'       => 'required|email|max:190',
-            'password'    => 'required|string|min:8|max:72',
+            'password'    => PasswordRule::rules(72),
             'phone'       => 'nullable|string|max:30',
             'accept_privacy' => 'accepted',
         ], [
             'accept_privacy.accepted' => 'Para crear tu cuenta, acepta la política de privacidad de la empresa.',
-        ]);
+        ] + PasswordRule::messages('password', 'Escribe una contraseña.'));
 
         $tenant = Tenant::with('settings')
             ->where('code', $validated['tenant_code'])

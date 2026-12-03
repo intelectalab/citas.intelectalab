@@ -44,13 +44,13 @@ export default function PlanChangePreview({ planId, cycle, onPreview }: { planId
           <div>
             <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Pagas hoy</span>
             <span className="block text-lg font-black text-brand-ink tabular-nums" data-preview-today>{money(preview.today, currency)}</span>
-            {preview.prorated && preview.immediate && <span className="block text-xs text-slate-500">Por {preview.prorated.days_left} de {preview.prorated.days_period} días</span>}
-            {preview.prorated && !preview.immediate && preview.prorated.amount > 0 && <span className="block text-xs text-slate-500" data-preview-prorated>Con tarjeta guardada pasas hoy por {money(preview.prorated.amount, currency)} ({preview.prorated.days_left} de {preview.prorated.days_period} días)</span>}
+            {preview.prorated && preview.immediate && <span className="block text-xs text-slate-500">Por {preview.prorated.days_left} de {preview.prorated.days_period} {preview.prorated.days_period === 1 ? 'día' : 'días'}</span>}
+            {preview.prorated && !preview.immediate && preview.prorated.amount > 0 && <span className="block text-xs text-slate-500" data-preview-prorated>Con tarjeta guardada pasas hoy por {money(preview.prorated.amount, currency)} ({preview.prorated.days_left} de {preview.prorated.days_period} {preview.prorated.days_period === 1 ? 'día' : 'días'})</span>}
             {preview.credit && preview.credit.amount > 0 && (
               <span className="block text-xs text-emerald-700" data-preview-credit>
                 {preview.immediate
-                  ? `Ya descontamos ${money(preview.credit.amount, currency)} por los ${preview.credit.days_left} días que te quedan del mes.`
-                  : `Con tarjeta guardada pagas hoy ${money(preview.credit.total, currency)}: el año menos ${money(preview.credit.amount, currency)} por los ${preview.credit.days_left} días que te quedan del mes.`}
+                  ? `Ya descontamos ${money(preview.credit.amount, currency)} por los ${preview.credit.days_left} ${preview.credit.days_left === 1 ? 'día' : 'días'} que te quedan del mes.`
+                  : `${preview.transfer ? 'Con tarjeta guardada o por transferencia' : 'Con tarjeta guardada'} pagas hoy ${money(preview.credit.total, currency)}: el año menos ${money(preview.credit.amount, currency)} por los ${preview.credit.days_left} ${preview.credit.days_left === 1 ? 'día' : 'días'} que te quedan del mes.`}
               </span>
             )}
           </div>

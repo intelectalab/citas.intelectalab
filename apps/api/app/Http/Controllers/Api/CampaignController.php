@@ -581,6 +581,30 @@ class CampaignController extends Controller
             ->first(['l.id', 'l.tenant_id', 'l.customer_id', 'c.first_name']);
     }
 
+    public function click(Request $request, string $recipient)
+    {
+        $target = (string) $request->query('to', '');
+        abort_unless(preg_match('#^https?://#i', $target) === 1, 404, 'Este enlace no es válido.');
+
+        if (Campaigns::ready()) {
+            Campaigns::registerClick($recipient);
+        }
+
+        return redirect()->away($target);
+    }
+
+    public function open(string $recipient)
+    {
+        if (Campaigns::ready()) {
+            Campaigns::registerOpen($recipient);
+        }
+
+        return response(base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), 200, [
+            'Content-Type'  => 'image/gif',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
     public function unsubscribeShow(string $recipient)
     {
         $row = $this->recipientForUnsubscribe($recipient);

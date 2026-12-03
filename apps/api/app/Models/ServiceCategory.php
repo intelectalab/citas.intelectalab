@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 class ServiceCategory extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasUuids;
 
     protected $keyType = 'string';

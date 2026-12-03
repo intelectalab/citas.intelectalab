@@ -30,6 +30,18 @@ class SetTenantContext
         'api/plan-payments/',
     ];
 
+    public const CLOSED_WITHOUT_TENANT = [
+        'api/public/booking/{slug}',
+        'api/kiosk/{code}',
+        'api/complaints-book/{code}',
+        'api/signup-info/{code}',
+        'api/branding/{tenant}',
+        'api/webhooks/whatsapp/{tenant}',
+        'api/data-exports/{export}',
+        'api/invoice-files/{invoice}',
+        'api/care-record-files/{recordFile}',
+    ];
+
     public function handle(Request $request, Closure $next): Response
     {
         Rls::platform();
@@ -43,6 +55,10 @@ class SetTenantContext
             $resolved = $this->publicTenant($request, $uri);
         } catch (\Throwable) {
             $resolved = null;
+        }
+
+        if ($resolved === null && $this->closedWithoutTenant($uri)) {
+            abort(404);
         }
 
         if ($resolved !== false) {
@@ -59,6 +75,17 @@ class SetTenantContext
     public function terminate(Request $request, Response $response): void
     {
         Rls::clear();
+    }
+
+    private function closedWithoutTenant(string $uri): bool
+    {
+        foreach (self::CLOSED_WITHOUT_TENANT as $prefix) {
+            if (str_starts_with($uri, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function isSystemRoute(string $uri): bool
@@ -79,7 +106,7 @@ class SetTenantContext
     private function publicTenant(Request $request, string $uri): string|null|false
     {
         $param = fn (string $name) => (string) $request->route($name);
-        $tenantBy = fn (string $column, string $value) => $value === '' ? null : DB::table('tenants')->where($column, $value)->value('id');
+        $tenantBy = fn (string $column, string $value) => $value === '' ? null : DB::table('tenants')->where($column, $value)->whereNull('deleted_at')->value('id');
         $tenantOf = fn (string $table, string $column, ?string $value) => $value === null || $value === '' ? null : DB::table($table)->where($column, $value)->value('tenant_id');
 
         return match (true) {
@@ -88,9 +115,12 @@ class SetTenantContext
             str_starts_with($uri, 'api/complaints-book/{code}'),
             str_starts_with($uri, 'api/signup-info/{code}') => $tenantBy('code', $param('code')),
             str_starts_with($uri, 'api/branding/{tenant}'),
-            str_starts_with($uri, 'api/webhooks/whatsapp/{tenant}') => Str::isUuid($param('tenant')) ? $param('tenant') : null,
+            str_starts_with($uri, 'api/webhooks/whatsapp/{tenant}') => Str::isUuid($param('tenant')) ? $tenantBy('id', $param('tenant')) : null,
             str_starts_with($uri, 'api/pay/{token}') => $tenantOf('payment_links', 'token', $param('token')),
             str_starts_with($uri, 'api/public/appointment/{token}') => $tenantOf('appointments', 'id', AppointmentLinks::idFrom($param('token'))),
+            str_starts_with($uri, 'api/data-exports/{export}') => Str::isUuid($param('export')) ? $tenantOf('data_exports', 'id', $param('export')) : null,
+            str_starts_with($uri, 'api/invoice-files/{invoice}') => Str::isUuid($param('invoice')) ? $tenantOf('invoices', 'id', $param('invoice')) : null,
+            str_starts_with($uri, 'api/care-record-files/{recordFile}') => Str::isUuid($param('recordFile')) ? $tenantOf('care_record_files', 'id', $param('recordFile')) : null,
             str_starts_with($uri, 'api/calendar/{token}') => $tenantOf('calendar_feeds', 'token', $param('token')),
             str_starts_with($uri, 'api/promotions/unsubscribe/{recipient}') => Str::isUuid($param('recipient')) ? $tenantOf('marketing_campaign_recipients', 'id', $param('recipient')) : null,
             str_starts_with($uri, 'api/v1/') => $this->apiKeyTenant($request),

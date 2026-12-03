@@ -181,7 +181,7 @@ class ProfessionalController extends Controller
             return;
         }
 
-        abort(403, 'Este profesional atiende en otra sede. ' . Access::onlyBranch($user));
+        \App\Support\Access::outOfScope('Este profesional atiende en otra sede. ' . Access::onlyBranch($user));
     }
 
     public function store(Request $request)
@@ -193,7 +193,7 @@ class ProfessionalController extends Controller
         }
 
         if ($blocked = $this->planLimitReached($currentUser->tenant)) {
-            return response()->json(['message' => $blocked, 'code' => 'PLAN_LIMIT'], 422);
+            return response()->json(['message' => $blocked, 'code' => 'PLAN_LIMIT'], 402);
         }
 
         $request->merge([
@@ -237,6 +237,7 @@ class ProfessionalController extends Controller
             'password_hash' => \Illuminate\Support\Facades\Hash::make($rawPassword),
             'status' => 'active',
         ]);
+        $user->forceFill(['must_change_password' => true])->saveQuietly();
 
         \App\Support\Access::ensureRoles($currentUser->tenant);
         $roleProfessional = \App\Models\Role::firstOrCreate(
@@ -298,7 +299,7 @@ class ProfessionalController extends Controller
             ->with(['status', 'specialties', 'user', 'schedules', 'services', 'typeDocument'])
             ->findOrFail($id);
 
-        abort_if(Access::scopeOf($currentUser) === 'own' && $professional->user_id !== $currentUser->id, 403, 'Con tu rol solo puedes ver tu propia página.');
+        \App\Support\Access::outOfScopeIf(Access::scopeOf($currentUser) === 'own' && $professional->user_id !== $currentUser->id, 'Con tu rol solo puedes ver tu propia página.');
 
         return response()->json($professional);
     }

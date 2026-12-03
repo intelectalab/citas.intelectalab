@@ -25,5 +25,8 @@ export const formatMoney = (value: number | string | null | undefined, code?: st
   const currency = currencyOf(code);
   const digits = decimals ?? currency.decimals;
 
-  return `${currency.symbol} ${Number(value ?? 0).toLocaleString('es-PE', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+  const amount = Number(value ?? 0);
+  const negative = Number(Math.abs(amount).toFixed(digits)) > 0 && amount < 0;
+
+  return `${negative ? '-' : ''}${currency.symbol} ${Math.abs(amount).toLocaleString('es-PE', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 };

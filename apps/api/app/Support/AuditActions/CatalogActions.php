@@ -60,6 +60,7 @@ class CatalogActions
         'supplies'              => 'Insumos que usa',
         'product_kind'          => 'Uso del producto',
         'cost'                  => 'Costo',
+        'tax'                   => 'IGV',
         'min_stock'             => 'Stock mínimo',
         'track_stock'           => 'Controla stock',
         'stock'                 => 'Stock',

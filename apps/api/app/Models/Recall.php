@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Recall extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasUuids;
 
     public const PENDING = 'pending';

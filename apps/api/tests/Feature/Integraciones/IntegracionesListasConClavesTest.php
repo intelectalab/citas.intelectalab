@@ -476,6 +476,7 @@ describe('vencimiento de la tarjeta del plan', function () {
     });
 
     it('avisa una vez cuando está por vencer y otra cuando venció', function () {
+        $this->travelTo(now('America/Lima')->setDay(15)->setTime(12, 0));
         $sub = Subscriptions::latest($this->co->tenant->id);
         $soon = now('America/Lima');
         DB::table('subscriptions')->where('id', $sub->id)->update(['card_status' => 'authorized', 'card_brand' => 'visa', 'card_last4' => '4242', 'card_exp_month' => (int) $soon->month, 'card_exp_year' => (int) $soon->year]);

@@ -195,8 +195,8 @@ test('5. Portal del cliente: ver y confirmar su próxima cita', async ({ page, r
 test('6. Consola de la plataforma: ver las empresas', async ({ page }) => {
   await login(page, 'platform');
   await page.goto('/admin/tenants');
-  await expect(page.getByRole('heading', { level: 1, name: 'Gestión de Tenants' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Todos los tenants \d+/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Empresas' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Todas las empresas \d+/ })).toBeVisible();
   await page.locator('input[data-table-search]').fill('Bella');
   const row = page.getByRole('row').filter({ hasText: data.tenant.name });
   await expect(row).toBeVisible();

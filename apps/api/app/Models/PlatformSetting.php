@@ -19,7 +19,7 @@ class PlatformSetting extends Model
     protected $casts = ['value' => 'array'];
 
     public const DEFAULTS = [
-        'product_name'          => 'CoreERP',
+        'product_name'          => 'AGENDA360',
         'support_email'         => null,
         'accent_color'          => '#10B981',
         'usage_warning_percent' => 70,

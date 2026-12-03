@@ -128,7 +128,7 @@ class Commissions
         $price = round((float) $item->price, 2);
         $base = self::rules($tenant)['base'] === 'gross'
             ? $price
-            : ($sales['prices_include_tax'] ? self::netOf($price, $sales['tax_rate'], true) : $price);
+            : ($sales['prices_include_tax'] ? self::netOf($price, Taxes::forLine($tenant->id, $kind, $referenceId, (float) $sales['tax_rate'])['rate'], true) : $price);
         $currency = Currency::of($tenant);
         $money = fn (float $v) => Currency::format($v, $currency);
 
@@ -204,6 +204,9 @@ class Commissions
         $lines = (float) $items->sum('total');
         $net = max(0, (float) $sale->total - (float) ($sale->tip ?? 0) - (float) $sale->tax);
         $ratio = $lines > 0 ? $net / $lines : 0;
+        $mixed = Taxes::decode($sale->tax_detail ?? null) !== null;
+        $included = (bool) $sale->prices_include_tax;
+        $charged = $lines > 0 ? max(0, (float) $sale->total - (float) ($sale->tip ?? 0) - ($included ? 0 : (float) $sale->tax)) / $lines : 0;
         $earnedAt = $sale->paid_at ?? $sale->created_at;
         $created = 0;
 
@@ -227,7 +230,11 @@ class Commissions
             }
 
             $quantity = (float) $item->quantity;
-            $base = $rules['base'] === 'gross' ? round((float) $item->unit_price * $quantity, 2) : round((float) $item->total * $ratio, 2);
+            $base = match (true) {
+                $rules['base'] === 'gross' => round((float) $item->unit_price * $quantity, 2),
+                $mixed => self::netOf((float) $item->total * $charged, ($item->tax_kind ?? Taxes::TAXED) === Taxes::TAXED ? (float) ($item->tax_rate ?? $sale->tax_rate) : 0.0, $included),
+                default => round((float) $item->total * $ratio, 2),
+            };
             $amount = self::amount($base, $rule, $quantity);
 
             if ($amount <= 0) {

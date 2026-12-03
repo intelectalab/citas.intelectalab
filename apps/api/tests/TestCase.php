@@ -33,6 +33,7 @@ abstract class TestCase extends BaseTestCase
         \App\Support\ApiKeys::class,
         \App\Support\PlatformWhatsApp::class,
         \App\Support\VideoLinks::class,
+        \App\Support\Taxes::class,
         \App\Support\Access::class,
         \App\Support\Audit::class,
         \App\Support\ClassSessions::class,

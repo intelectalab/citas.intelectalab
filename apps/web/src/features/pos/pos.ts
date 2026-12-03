@@ -128,7 +128,7 @@ export interface CartPreview {
   branch_id: string;
   customer: PickedCustomer | null;
   lines: PreviewLine[];
-  totals: { subtotal: number; discount: number; manual_discount?: number; tip?: number; tax: number; total: number; tax_rate: number; prices_include_tax: boolean; currency: string };
+  totals: { subtotal: number; discount: number; manual_discount?: number; tip?: number; tax: number; total: number; tax_rate: number; prices_include_tax: boolean; currency: string; tax_detail?: import('@/features/sales/sales').TaxDetail | null };
   coupon: AppliedCoupon | null;
   membership?: MembershipSummary | null;
 }

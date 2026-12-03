@@ -38,14 +38,16 @@ const SOCIAL = {
 
 const big = 'w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold rounded-2xl transition-colors';
 
-export default function LinkPageView({ slug }: { slug: string }) {
-  const [data, setData] = useState<LinkData | null>(null);
+export type { LinkData };
+
+export default function LinkPageView({ slug, initial = null }: { slug: string; initial?: LinkData | null }) {
+  const [data, setData] = useState<LinkData | null>(initial);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get<LinkData>(`/public/link/${slug}`)
+    (initial ? Promise.resolve({ data: initial }) : api.get<LinkData>(`/public/link/${slug}`))
       .then((res) => {
-        setData(res.data);
+        if (!initial) setData(res.data);
         try {
           const key = `link_visit_${slug}`;
           if (!sessionStorage.getItem(key)) {
@@ -57,7 +59,7 @@ export default function LinkPageView({ slug }: { slug: string }) {
         }
       })
       .catch((err) => setError(portalError(err, 'No se pudo abrir esta página.')));
-  }, [slug]);
+  }, [slug, initial]);
 
   const style = useMemo(() => (data ? previewStyle(resolveColors({ primary: data.brand.primary, accent: data.brand.accent }), false) : undefined), [data]);
 
@@ -124,7 +126,7 @@ export default function LinkPageView({ slug }: { slug: string }) {
                     <span className="block text-sm font-bold text-slate-800">{promo.name}</span>
                     <span className="block text-xs text-slate-500">
                       {promo.sessions} {promo.sessions === 1 ? 'sesión' : 'sesiones'}
-                      {promo.validity_days ? ` · válido ${promo.validity_days} días` : ''}
+                      {promo.validity_days ? ` · válido ${promo.validity_days} ${promo.validity_days === 1 ? 'día' : 'días'}` : ''}
                       {promo.savings_percent > 0 ? ` · ahorras ${promo.savings_percent} %` : ''}
                     </span>
                   </span>

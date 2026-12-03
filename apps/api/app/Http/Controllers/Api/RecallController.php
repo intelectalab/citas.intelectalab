@@ -229,7 +229,7 @@ class RecallController extends Controller
     {
         $recall = Recall::where('tenant_id', $tenant->id)->with(self::RELATIONS)->findOrFail($id);
 
-        abort_if($own && $recall->professional_id !== $own, 403, 'Este control es de otro profesional.');
+        \App\Support\Access::outOfScopeIf($own && $recall->professional_id !== $own, 'Este control es de otro profesional.');
 
         return $recall;
     }
@@ -267,7 +267,7 @@ class RecallController extends Controller
         }
 
         if ($professionalId) {
-            abort_if($professionalId === 'none', 403, 'Tu usuario no está vinculado a un profesional.');
+            \App\Support\Access::outOfScopeIf($professionalId === 'none', 'Tu usuario no está vinculado a un profesional.');
             Professional::where('tenant_id', $tenant->id)->findOrFail($professionalId);
         }
 

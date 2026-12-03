@@ -5,70 +5,9 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
-const TABLE_BY_PARAM = [
-    'appointment'        => 'appointments',
-    'automation'         => 'automation_rules',
-    'survey'             => 'surveys',
-    'availability_block' => 'availability_blocks',
-    'branch'             => 'branches',
-    'campaign'           => 'marketing_campaigns',
-    'careRecord'         => 'care_records',
-    'recordFile'         => 'care_record_files',
-    'register'           => 'cash_registers',
-    'session'            => 'cash_sessions',
-    'rule'               => 'commission_rules',
-    'complaint'          => 'complaints',
-    'coupon'             => 'coupons',
-    'customer'           => 'customers',
-    'holiday'            => 'holidays',
-    'order'              => 'purchase_orders',
-    'supplier'           => 'suppliers',
-    'transfer'           => 'stock_transfers',
-    'giftCard'           => 'gift_cards',
-    'message'            => 'customer_messages',
-    'notification'       => 'user_notifications',
-    'plan'               => 'package_plans',
-    'package'            => 'customer_packages',
-    'link'               => 'payment_links',
-    'voucher'            => 'payment_vouchers',
-    'sale'               => 'sales',
-    'product'            => 'products',
-    'professional'       => 'professionals',
-    'quote'              => 'quotes',
-    'recall'             => 'recalls',
-    'record_template'    => 'record_templates',
-    'room'               => 'rooms',
-    'service_category'   => 'service_categories',
-    'service'            => 'services',
-    'role'               => 'roles',
-    'user'               => 'users',
-    'entry'              => 'waitlist_entries',
-    'walkin'             => 'walkin_entries',
-    'dependent'          => 'customer_dependents',
-    'tag'                => 'customer_tags',
-    'note'               => 'customer_notes',
-    'specialty'          => 'specialties',
-    'status'             => 'statuses',
-    'item'               => 'quote_items',
-    'invoice'            => 'invoices',
-    'conversation'       => 'whatsapp_conversations',
-    'webhook'            => 'webhook_endpoints',
-    'delivery'           => 'webhook_deliveries',
-    'key'                => 'api_keys',
-    'feed'               => 'calendar_feeds',
-    'ticket'             => 'saas_support_tickets',
-    'class'              => 'class_sessions',
-    'enrollment'         => 'class_enrollments',
-    'membership'         => 'memberships',
-    'refundRequest'      => 'refund_requests',
-];
+const TABLE_BY_PARAM = \App\Support\TenantRecords::TABLE_BY_PARAM;
 
-const TABLE_BY_ROUTE = [
-    'api/billing/invoices/{invoice}/receipt' => ['invoice' => 'subscription_invoices'],
-    'api/billing/transfers/{id}/voucher'     => ['id' => 'plan_payments'],
-    'api/support/tickets/{ticket}/files/{message}' => ['message' => 'saas_support_messages'],
-    'api/membership-plans/{plan}'            => ['plan' => 'membership_plans'],
-];
+const TABLE_BY_ROUTE = \App\Support\TenantRecords::TABLE_BY_ROUTE;
 
 const PLATFORM_PREFIXES = ['api/admin', 'api/tenants', 'api/saas-plans', 'api/tenant-contacts'];
 
@@ -228,7 +167,7 @@ function otherTenantExtras($test, object $co, object $servicio, object $pro, obj
 }
 
 it('ninguna ruta del panel deja ver, cambiar ni borrar registros de otra empresa', function () {
-    $mine = $this->company();
+    $mine = $this->company(['modules_off' => []]);
     $other = $this->company();
 
     $servicio = $this->servicePriced($other->tenant, 50, 'Servicio ajeno');
@@ -297,7 +236,7 @@ it('ninguna ruta del panel deja ver, cambiar ni borrar registros de otra empresa
                 $errors[] = "{$method} {$uri} → {$response->getStatusCode()}";
             }
 
-            if ($response->getStatusCode() < 300) {
+            if ($response->getStatusCode() !== 404) {
                 $leaks[] = "{$method} {$uri} → {$response->getStatusCode()}";
             }
         }
@@ -366,7 +305,7 @@ it('ninguna ruta del portal deja ver, cambiar ni cancelar registros de otra empr
                 $leaks[] = "{$method} {$uri} → {$response->getStatusCode()}";
             }
 
-            if ($values && $response->getStatusCode() < 300) {
+            if ($values && $response->getStatusCode() !== 404) {
                 $leaks[] = "{$method} {$uri} → {$response->getStatusCode()}";
             }
 
@@ -521,7 +460,11 @@ it('la API con clave no deja ver, cambiar ni listar registros de otra empresa', 
             $checked++;
             $body = (string) $response->getContent();
 
-            if (str_contains($uri, '{') || $method !== 'GET' || str_contains($uri, 'availability')) {
+            if (str_contains($uri, '{') && $response->getStatusCode() !== 404) {
+                $leaks[] = "{$method} {$uri} → {$response->getStatusCode()}";
+            }
+
+            if ($method !== 'GET' || str_contains($uri, 'availability')) {
                 if ($response->getStatusCode() < 300 && !str_ends_with($uri, 'customers')) {
                     $leaks[] = "{$method} {$uri} → {$response->getStatusCode()}";
                 }

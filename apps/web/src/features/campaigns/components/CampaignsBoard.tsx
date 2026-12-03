@@ -13,6 +13,7 @@ import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import CampaignForm from './CampaignForm';
 import { CAMPAIGN_BADGES, EMAIL_NOTICE, type Campaign, type CampaignOptions, type CampaignStatus, type SegmentCount } from '../campaigns';
+import Can from '@/app/components/common/Can';
 
 export default function CampaignsBoard() {
   const { can } = useAuth();
@@ -129,9 +130,9 @@ export default function CampaignsBoard() {
           {c.editable && can('campaigns.edit') && (
             <button type="button" title="Cambiar campaña" onClick={() => openCampaign(c)} className="p-1.5 text-slate-400 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors"><Pencil size={16} /></button>
           )}
-          {can('campaigns.create') && (
+          <Can permission="campaigns.create" what="crear campañas">
             <button type="button" title="Duplicar: crear una campaña nueva con lo mismo" data-action="duplicate" data-duplicate={c.name} onClick={() => openCampaign(null, c)} className="p-1.5 text-slate-400 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors"><Copy size={16} /></button>
-          )}
+          </Can>
         </div>
       ),
     },
@@ -205,7 +206,7 @@ export default function CampaignsBoard() {
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
           primaryActionLabel="Nueva campaña"
-          onPrimaryAction={can('campaigns.create') ? () => openCampaign(null) : undefined}
+          onPrimaryAction={() => openCampaign(null)} primaryPermission="campaigns.create"
           dateFilters={[{ id: 'created_at', label: 'Fecha', value: (c) => c.sent_at ?? c.scheduled_at ?? c.created_at }]}
           sortOptions={[
             { id: 'created_at', label: 'Más recientes', type: 'date', value: (c) => c.created_at },

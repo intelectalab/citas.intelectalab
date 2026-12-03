@@ -10,7 +10,32 @@ export const textToHtml = (text: string) => {
   return clean.split('\n\n').map((part) => part.replace(/^\n+|\n+$/g, '')).map((part) => `<p>${escape(part).replace(/\n/g, '<br>')}</p>`).join('');
 };
 
-export const toHtml = (body: string | null | undefined) => (isHtml(body) ? (body ?? '') : textToHtml(body ?? ''));
+const KEEP = new Set(['p', 'br', 'strong', 'b', 'em', 'i', 'u', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'a', 'mark', 'div', 'span']);
+
+const SAFE_HREF = /^(https?:\/\/|mailto:|tel:|\/(?!\/)|#|\[[^\]\s]+\]$)/i;
+
+const quoteAttr = (text: string) => text.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const attribute = (attrs: string, name: string) => {
+  const found = new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(attrs);
+  return found ? (found[2] ?? found[3] ?? found[4] ?? '') : null;
+};
+
+export const sanitizeHtml = (html: string) => html
+  .replace(/<!--[\s\S]*?-->/g, '')
+  .replace(/<(script|style|iframe|object|embed|svg|math|template|noscript|textarea|title|select|button|form)\b[\s\S]*?<\/\1\s*>/gi, '')
+  .replace(/<\/?([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g, (tag: string, rawName: string, attrs: string) => {
+    const name = rawName.toLowerCase();
+    if (!KEEP.has(name)) return '';
+    if (tag.startsWith('</')) return name === 'br' ? '' : `</${name}>`;
+    if (name !== 'a') return `<${name}>`;
+    const href = attribute(attrs, 'href');
+    const title = attribute(attrs, 'title');
+    const safeHref = href !== null && SAFE_HREF.test(href.trim()) ? ` href="${quoteAttr(href.trim())}"` : '';
+    return `<a${safeHref}${title ? ` title="${quoteAttr(title)}"` : ''}>`;
+  });
+
+export const toHtml = (body: string | null | undefined) => (isHtml(body) ? sanitizeHtml(body ?? '') : textToHtml(body ?? ''));
 
 export const htmlToText = (body: string | null | undefined) => {
   if (!isHtml(body)) return body ?? '';

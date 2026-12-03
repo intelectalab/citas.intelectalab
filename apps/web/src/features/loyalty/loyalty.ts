@@ -8,6 +8,9 @@ export interface LoyaltyRules {
   gift_card_validity_days: number;
   vip_multiplier?: number;
   vip_spend?: number;
+  tier_gold_from?: number;
+  tier_silver_from?: number;
+  referral_bonus?: number;
 }
 
 export interface LoyaltyCustomerRow {

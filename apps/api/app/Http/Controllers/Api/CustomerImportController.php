@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\DB;
 
 class CustomerImportController extends Controller
 {
-    public function template()
+    public function template(Request $request)
     {
-        return response()->json(CustomerImport::template());
+        return response()->json(CustomerImport::template($request->user()?->tenant));
     }
 
     private function analyze(Request $request): array
@@ -28,6 +28,8 @@ class CustomerImportController extends Controller
             'file.max'      => 'El archivo pesa más de 5 MB. Divídelo en partes más pequeñas.',
             'file.mimes'    => 'El archivo debe ser un Excel (.xlsx) o un CSV.',
         ]);
+
+        \App\Support\Uploads::assertFile($validated['file'], 'file');
 
         try {
             $rows = CustomerImport::read($validated['file']);
@@ -59,6 +61,10 @@ class CustomerImportController extends Controller
         }
 
         $result = DB::transaction(fn () => CustomerImport::apply($tenant, $analysis));
+        \App\Support\DataMigration::log($tenant, 'customers', $request->file('file')?->getClientOriginalName(), $result + [
+            'skipped'  => $analysis['counts']['skip'],
+            'rejected' => collect($analysis['rows'])->where('action', 'error')->map(fn ($r) => ['row' => $r['row'], 'label' => $r['name'], 'reason' => implode(' ', $r['errors'])])->values()->all(),
+        ], $request->user());
 
         Audit::log($request, 'customer.imported', [
             'tenant'       => $tenant->id,

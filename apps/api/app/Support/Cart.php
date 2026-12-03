@@ -344,6 +344,13 @@ class Cart
         $code = trim((string) ($input['coupon_code'] ?? ''));
         $applied = $code !== '' && $gross > 0 ? Coupons::check($tenant->id, $code, $gross, $currency) : null;
         $rules = Sales::rules($tenant);
+
+        foreach ($lines as &$line) {
+            $line['tax'] = Taxes::forLine($tenant->id, $line['item_type'] ?? null, $line['reference_id'] ?? null, (float) $rules['tax_rate']);
+        }
+        unset($line);
+
+        $taxLines = array_map(fn (array $line) => ['amount' => (float) $line['total']] + $line['tax'], array_values($lines));
         $manual = self::manualDiscount($tenant, $user, $input, $gross, (float) ($applied['discount'] ?? 0), $currency, round($lineDiscount, 2));
         $tip = self::tip($tenant, $input, $gross, $currency);
 
@@ -357,7 +364,7 @@ class Cart
             'membership' => $membership,
             'manual'   => $manual,
             'line_discount' => round($lineDiscount, 2),
-            'totals'   => Sales::totals($rules, $gross, ($applied['discount'] ?? 0) + $manual['amount'], $tip) + [
+            'totals'   => Sales::totals($rules, $gross, ($applied['discount'] ?? 0) + $manual['amount'], $tip, $taxLines) + [
                 'manual_discount'    => $manual['amount'],
                 'tax_rate'           => $rules['tax_rate'],
                 'prices_include_tax' => $rules['prices_include_tax'],
@@ -376,7 +383,7 @@ class Cart
             return null;
         }
 
-        $approval = \Illuminate\Support\Facades\Cache::get('pos-discount-approval:' . $token);
+        $approval = \Illuminate\Support\Facades\Cache::get(TenantKeys::for($tenant->id, 'pos-discount-approval', $token));
 
         return is_array($approval) && ($approval['tenant_id'] ?? null) === $tenant->id ? $approval : null;
     }
@@ -609,7 +616,7 @@ class Cart
                 'prices_include_tax' => $totals['prices_include_tax'],
                 'tip'                => $totals['tip'],
                 'updated_at'         => now(),
-            ] + Currency::column($resolved['currency']) + (Sales::discountReady() ? [
+            ] + Taxes::saleColumns($totals) + Currency::column($resolved['currency']) + (Sales::discountReady() ? [
                 'manual_discount' => $resolved['manual']['amount'],
                 'discount_reason' => $resolved['manual']['reason'],
                 'discount_by'     => $resolved['manual']['amount'] > 0 ? ($resolved['manual']['approved_id'] ?? $user->id) : null,
@@ -665,7 +672,7 @@ class Cart
                 'total'           => $line['total'],
                 'professional_id' => $line['professional_id'],
                 'appointment_id'  => $line['appointment_id'],
-            ] + ($ordered ? ['position' => $position] : []) + ($detailed ? ['details' => self::storedDetails($line)] : []), $resolved['lines'], array_keys($resolved['lines'])));
+            ] + Taxes::itemColumns($line['tax'] ?? Taxes::resolve(null, null, (float) $totals['tax_rate'])) + ($ordered ? ['position' => $position] : []) + ($detailed ? ['details' => self::storedDetails($line)] : []), $resolved['lines'], array_keys($resolved['lines'])));
 
             if ($resolved['applied']) {
                 Coupons::redeem($resolved['applied']['coupon'], $id, $resolved['customer']?->id, $resolved['applied']['discount']);

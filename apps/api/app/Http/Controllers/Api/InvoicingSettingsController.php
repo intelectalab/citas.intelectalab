@@ -263,7 +263,7 @@ class InvoicingSettingsController extends Controller
             foreach ($validated['branches'] as $index => $item) {
                 $branch = DB::table('branches')->where('tenant_id', $tenant->id)->where('id', $item['id'])->first(['id', 'name']);
                 abort_unless($branch, 404);
-                abort_if($limit && $limit !== $branch->id, 403, 'Solo puedes cambiar las series de tu sede.');
+                \App\Support\Access::outOfScopeIf($limit && $limit !== $branch->id, 'Solo puedes cambiar las series de tu sede.');
 
                 $series = self::cleanSeries($item['series'] ?? [], false, "branches.{$index}.series.");
 

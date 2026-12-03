@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useId, useState, useRef } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 import Floating from './Floating';
 
@@ -44,16 +44,57 @@ export default function Select({
   align = 'left',
 }: SelectProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [active, setActive] = useState(-1);
   const triggerRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
 
   const selectedOption = options.find((opt) => opt.value === value);
+  const choices: (string | number)[] = [...(clearable ? [''] : []), ...options.map((opt) => opt.value)];
 
   const handleSelect = (optionValue: string | number) => {
     onChange({ target: { value: optionValue } });
     setIsOpen(false);
+    triggerRef.current?.focus();
   };
 
-  const toggle = () => { if (!disabled) setIsOpen(!isOpen); };
+  const open = () => {
+    setActive(Math.max(0, choices.indexOf(selectedOption ? selectedOption.value : '')));
+    setIsOpen(true);
+  };
+
+  const toggle = () => {
+    if (disabled) return;
+    if (isOpen) setIsOpen(false);
+    else open();
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (disabled) return;
+    const last = choices.length - 1;
+    if (!isOpen) {
+      if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(event.key)) {
+        event.preventDefault();
+        open();
+      }
+      return;
+    }
+    if (event.key === 'ArrowDown') { event.preventDefault(); setActive((i) => Math.min(last, i + 1)); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
+    else if (event.key === 'Home') { event.preventDefault(); setActive(0); }
+    else if (event.key === 'End') { event.preventDefault(); setActive(last); }
+    else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (active >= 0 && active <= last) handleSelect(choices[active]); }
+    else if (event.key === 'Tab') setIsOpen(false);
+  };
+
+  const optionId = (index: number) => `${listId}-${index}`;
+  const keyboard = {
+    tabIndex: disabled ? -1 : 0,
+    onKeyDown,
+    'aria-haspopup': 'listbox' as const,
+    'aria-controls': isOpen ? listId : undefined,
+    'aria-activedescendant': isOpen && active >= 0 ? optionId(active) : undefined,
+    'aria-invalid': error ? true : undefined,
+  };
   const isChip = variant === 'chip';
 
   const menu = (
@@ -64,6 +105,7 @@ export default function Select({
       align={align}
       matchWidth={!isChip}
       role="listbox"
+      id={listId}
       className={`bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden flex flex-col animate-in fade-in duration-150 ${
         isChip ? 'min-w-44 w-max max-w-72' : ''
       }`}
@@ -72,23 +114,26 @@ export default function Select({
       {clearable && (
         <div
           role="option"
+          id={optionId(0)}
           aria-selected={!selectedOption}
           onClick={() => handleSelect('')}
-          className="px-3.5 py-2 text-sm text-slate-400 hover:bg-slate-50 cursor-pointer transition-colors"
+          className={`px-3.5 py-2 text-sm text-slate-500 hover:bg-slate-50 cursor-pointer transition-colors ${active === 0 ? 'bg-slate-100' : ''}`}
         >
           {placeholder}
         </div>
       )}
-      {options.map((opt) => {
+      {options.map((opt, index) => {
         const isSelected = opt.value === value;
+        const position = index + (clearable ? 1 : 0);
         return (
           <div
             key={opt.value}
             role="option"
+            id={optionId(position)}
             aria-selected={isSelected}
             data-option={opt.value}
             onClick={() => handleSelect(opt.value)}
-            className={`px-3.5 py-2 text-sm cursor-pointer transition-colors truncate ${
+            className={`px-3.5 py-2 text-sm cursor-pointer transition-colors truncate ${active === position ? 'ring-1 ring-inset ring-brand/40 ' : ''}${
               isSelected
                 ? 'bg-blue-50 text-brand-ink font-medium'
                 : 'text-slate-700 hover:bg-slate-50'
@@ -111,6 +156,7 @@ export default function Select({
           aria-expanded={isOpen}
           aria-label={ariaLabel ?? label}
           aria-disabled={disabled}
+          {...keyboard}
           onClick={toggle}
           className={`flex items-center gap-1 text-xs leading-5 font-medium rounded-md pl-2 pr-1 select-none transition-colors ${
             disabled ? 'text-slate-400 cursor-not-allowed' : 'text-slate-700 cursor-pointer hover:bg-slate-100'
@@ -139,6 +185,7 @@ export default function Select({
           aria-expanded={isOpen}
           aria-label={ariaLabel ?? label}
           aria-disabled={disabled}
+          {...keyboard}
           onClick={toggle}
           className={`text-sm border rounded-lg py-2.5 flex items-center justify-between transition-all select-none ${
             onAdd ? 'flex-1 min-w-0' : 'w-full'

@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SubscriptionInvoice extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasUuids;
 
     protected $table = 'subscription_invoices';

@@ -55,7 +55,7 @@ export const holidayDueLabel = (days: number): string => {
   if (days < 0) return 'Ya pasó';
   if (days === 0) return 'Hoy';
   if (days === 1) return 'Mañana';
-  if (days < 60) return `En ${days} días`;
+  if (days < 60) return `En ${days} ${days === 1 ? 'día' : 'días'}`;
   return `En ${Math.round(days / 30)} meses`;
 };
 

@@ -79,7 +79,7 @@ export default function PortalShop({ data }: { data: ShopData }) {
               <div className="min-w-0">
                 <span className="block text-sm font-bold text-slate-800">{pkg.name}</span>
                 <span className="block text-xs text-slate-500">{pkg.items.map((i) => `${i.sessions} × ${i.name}`).join(' · ')}</span>
-                <span className="block text-xs text-slate-500">Válido {pkg.validity_days} días desde la compra</span>
+                <span className="block text-xs text-slate-500">Válido {pkg.validity_days} {pkg.validity_days === 1 ? 'día' : 'días'} desde la compra</span>
               </div>
               <div className="text-right shrink-0">
                 <span className="block text-base font-black text-brand-ink tabular-nums">{money(pkg.price, pkg.currency)}</span>

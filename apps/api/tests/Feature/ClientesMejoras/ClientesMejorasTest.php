@@ -150,12 +150,12 @@ describe('notas privadas', function () {
         $this->as($recepcion)->postJson("/api/customers/{$clienta->id}/notes", ['body' => 'Intento', 'is_private' => true])->assertForbidden();
     });
 
-    it('el gerente de sede tiene el permiso de notas privadas e importar', function () {
+    it('el gerente de sede tiene el permiso de notas privadas, pero no importa', function () {
         $gerente = $this->staff($this->co, 'manager', $this->co->branch);
         $this->as($gerente);
 
         expect($gerente->fresh()->allows('customers.notes'))->toBeTrue()
-            ->and($gerente->fresh()->allows('customers.import'))->toBeTrue();
+            ->and($gerente->fresh()->allows('customers.import'))->toBeFalse();
     });
 });
 

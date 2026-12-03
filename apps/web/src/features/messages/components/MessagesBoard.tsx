@@ -5,6 +5,7 @@ import Badge from '@/app/components/common/Badge';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useAuth } from '@/hooks/useAuth';
 import { AlertTriangle, Bot, CalendarClock, Eye, Mail, MailCheck, MessageCircle, RefreshCw, Send } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
@@ -15,6 +16,7 @@ import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import ComposePanel from './ComposePanel';
 import { EMAIL_BADGES, MESSAGE_BADGES, type Message, type MessagesBoard as Board } from '../messages';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 type View = 'all' | 'sent' | 'scheduled' | 'pending' | 'problems';
 
@@ -94,6 +96,8 @@ export function MessageDetail({ message, can, onClose, onChanged, onEdit }: {
 }
 
 export default function MessagesBoard() {
+  const { hasModule } = useAuth();
+  const vocab = useVocabulary();
   const [data, setData] = useState<Board | null>(null);
   const [view, setView] = useState<View>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -172,7 +176,7 @@ export default function MessagesBoard() {
       ),
     },
     {
-      header: 'Cliente',
+      header: vocab.client,
       cell: (m) => (
         <div key={`to-${m.id}`} className="text-sm">
           <span className="block font-semibold text-slate-700">{m.customer ? <CustomerLink id={m.customer.id}>{m.customer.name}</CustomerLink> : m.to_name ?? '—'}</span>
@@ -212,7 +216,7 @@ export default function MessagesBoard() {
     { header: 'Creado', type: 'datetime', value: (m) => m.created_at },
     { header: 'Programado para', type: 'datetime', value: (m) => m.scheduled_at },
     { header: 'Enviado', type: 'datetime', value: (m) => m.sent_at },
-    { header: 'Cliente', value: (m) => m.customer?.name ?? m.to_name },
+    { header: vocab.client, value: (m) => m.customer?.name ?? m.to_name },
     { header: 'Canal', value: (m) => (m.channel === 'whatsapp' ? 'WhatsApp' : 'Correo') },
     { header: 'Correo o celular', value: (m) => m.to },
     { header: 'Asunto', value: (m) => m.subject },
@@ -250,7 +254,7 @@ export default function MessagesBoard() {
 
       <DataTable<Message>
         title="Mensajes"
-        headerActions={<span className="flex flex-wrap gap-2"><Link href="/messages/whatsapp" data-open-whatsapp className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50"><MessageCircle size={15} /> Conversaciones de WhatsApp</Link><Link href="/messages/assistant" data-open-assistant className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50"><Bot size={15} /> Recepcionista con IA</Link></span>}
+        headerActions={<span className="flex flex-wrap gap-2"><Link href="/messages/whatsapp" data-open-whatsapp className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50"><MessageCircle size={15} /> Conversaciones de WhatsApp</Link>{hasModule('ai_assistant') && <Link href="/messages/assistant" data-open-assistant className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50"><Bot size={15} /> Recepcionista con IA</Link>}</span>}
         primaryActionLabel="Nuevo mensaje"
         onPrimaryAction={data?.can.create ? () => { setEditing(null); setComposing(true); setNotice(''); } : undefined}
         searchTerm={searchTerm}
@@ -262,7 +266,7 @@ export default function MessagesBoard() {
         sortOptions={[
           { id: 'created_at', label: 'Más recientes', type: 'date', value: (m) => m.created_at },
           { id: 'scheduled_at', label: 'Fecha programada', type: 'date', value: (m) => m.scheduled_at },
-          { id: 'customer', label: 'Cliente', value: (m) => m.customer?.name ?? m.to_name ?? '' },
+          { id: 'customer', label: vocab.client, value: (m) => m.customer?.name ?? m.to_name ?? '' },
         ]}
         columns={columns}
         data={rows}

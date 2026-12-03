@@ -89,9 +89,12 @@ class Addons
         return round($cycle === 'yearly' ? $monthly * self::YEAR_MONTHS : $monthly, 2);
     }
 
-    public static function total(string $tenantId, string $cycle): float
+    public static function total(string $tenantId, string $cycle, ?SaaSPlan $plan = null): float
     {
+        $included = $plan ? $plan->moduleKeys() : [];
+
         return round(self::active($tenantId)->whereNull('ends_at')
+            ->reject(fn ($row) => $row->module_key && !$row->limit_key && in_array($row->module_key, $included, true))
             ->sum(fn ($row) => self::unitPrice((float) $row->monthly_price, $cycle) * (int) $row->quantity), 2);
     }
 
@@ -121,6 +124,55 @@ class Addons
         return $row && $row->status === 'active' && (!$row->ends_at || Carbon::parse($row->ends_at)->isFuture()) ? (int) $row->quantity : 0;
     }
 
+    public static function included(object $addon, ?SaaSPlan $plan): bool
+    {
+        return $addon->module_key && !$addon->limit_key && $plan && in_array($addon->module_key, $plan->moduleKeys(), true);
+    }
+
+    public static function includedBy(string $tenantId, SaaSPlan $plan): Collection
+    {
+        $keys = $plan->moduleKeys();
+
+        return self::active($tenantId)->filter(fn ($row) => $row->module_key && !$row->limit_key && in_array($row->module_key, $keys, true))->values();
+    }
+
+    public static function dropIncluded(Subscription $subscription): array
+    {
+        $plan = self::ready() ? SaaSPlan::find($subscription->plan_id) : null;
+        $rows = $plan ? self::includedBy($subscription->tenant_id, $plan) : collect();
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $reason = Schema::hasColumn('tenant_addons', 'removed_reason') ? ['removed_reason' => 'included'] : [];
+        Rls::bypass(fn () => DB::table('tenant_addons')->whereIn('id', $rows->pluck('id')->all())
+            ->update(['status' => 'removed', 'removed_at' => now(), 'ends_at' => now(), 'updated_at' => now()] + $reason));
+        Subscriptions::forget($subscription->tenant_id);
+
+        foreach ($rows as $row) {
+            PlanBilling::notify($subscription->tenant_id, 'subscription.addon_included', 'Quitamos un complemento que ya no necesitas', "Tu plan {$plan->name} ya incluye «{$row->name}». Lo quitamos de tu plan y ya no se cobra aparte.", 'addon-included:' . $row->id . ':' . now()->format('YmdHis'));
+        }
+
+        return $rows->pluck('name')->all();
+    }
+
+    public static function dropped(string $tenantId, int $days = 30): Collection
+    {
+        if (!self::ready() || !Schema::hasColumn('tenant_addons', 'removed_reason')) {
+            return collect();
+        }
+
+        return Rls::bypass(fn () => DB::table('tenant_addons as t')
+            ->join('saas_addons as a', 'a.id', '=', 't.addon_id')
+            ->where('t.tenant_id', $tenantId)
+            ->where('t.status', 'removed')
+            ->where('t.removed_reason', 'included')
+            ->where('t.removed_at', '>=', now()->subDays($days))
+            ->orderByDesc('t.removed_at')
+            ->get(['t.addon_id', 't.removed_at', 'a.name']));
+    }
+
     public static function preview(Subscription $subscription, string $addonId, int $quantity): array
     {
         abort_unless(self::ready(), 503, self::NOT_READY);
@@ -134,6 +186,10 @@ class Addons
         $currency = $addon->currency ?: 'PEN';
         $unit = self::unitPrice((float) $addon->monthly_price, $cycle);
         $base = ['addon' => ['id' => $addon->id, 'name' => $addon->name, 'currency' => $currency], 'quantity' => $quantity, 'owned' => $owned, 'today' => 0.0, 'next_charge' => round($unit * $quantity, 2), 'billing_cycle' => $cycle, 'days_left' => null, 'blocked' => false];
+
+        if (!$owned && self::included($addon, SaaSPlan::find($subscription->plan_id))) {
+            return ['kind' => 'blocked', 'blocked' => true, 'message' => "Tu plan ya incluye «{$addon->name}»: no necesitas sumarlo."] + $base;
+        }
 
         if ($owned + $quantity > (int) $addon->max_quantity) {
             return ['kind' => 'blocked', 'blocked' => true, 'message' => "Puedes tener hasta {$addon->max_quantity} de «{$addon->name}». Ya tienes {$owned}."] + $base;
@@ -157,6 +213,16 @@ class Addons
         $today = max(0, round($unit * $quantity * min($daysLeft, $daysPeriod) / $daysPeriod, 2));
         $card = PlanBilling::savedCard($subscription);
 
+        if (!$card && PlanBilling::mpRecurring($subscription) && $today > 0) {
+            return [
+                'kind'      => 'charge',
+                'checkout'  => true,
+                'today'     => $today,
+                'days_left' => $daysLeft,
+                'message'   => 'Te llevamos a Mercado Pago para pagar ' . Currency::format($today, $currency) . " por los {$daysLeft} días que faltan de este periodo. Se suma apenas se confirme el pago; desde el próximo cobro automático se suma " . Currency::format($unit * $quantity, $currency) . '.',
+            ] + $base;
+        }
+
         return [
             'kind'      => 'charge',
             'today'     => $today,
@@ -179,8 +245,14 @@ class Addons
         $addon = self::addon($addonId);
         $result = [];
 
+        if (!empty($preview['checkout'])) {
+            $checkout = PlanBilling::addonCheckout($subscription, $user, $addon, $preview['quantity'], (float) $preview['today']);
+
+            return ['message' => "Te llevamos a Mercado Pago para pagar «{$addon->name}». Se suma apenas se confirme el pago.", 'checkout_url' => $checkout['checkout_url'], 'preview' => $preview];
+        }
+
         if ($preview['kind'] === 'charge' && $preview['today'] > 0) {
-            $result = PlanBilling::chargeCard($subscription, SaaSPlan::findOrFail($subscription->plan_id), $subscription->billing_cycle ?: 'monthly', (float) $preview['today'], 'addon');
+            $result = PlanBilling::chargeCard($subscription, SaaSPlan::findOrFail($subscription->plan_id), $subscription->billing_cycle ?: 'monthly', (float) $preview['today'], 'addon', ['addon_id' => $addon->id, 'quantity' => $preview['quantity'], 'label' => $addon->name, 'user_id' => $user->id]);
 
             if (!$result['ok']) {
                 throw ValidationException::withMessages(['addon_id' => 'El cobro no pasó: ' . rtrim($result['message'], '.') . '. Cambia la tarjeta e inténtalo de nuevo.']);
@@ -189,8 +261,9 @@ class Addons
             self::linkPayment($result['payment_id'] ?? null, $addon->name, $preview['quantity']);
         }
 
-        self::apply($subscription->tenant_id, $addon, $preview['quantity'], $user, $result['payment_id'] ?? null);
+        self::apply($subscription->tenant_id, $addon, $preview['quantity'], $user->id, $result['payment_id'] ?? null);
         Subscriptions::forget($subscription->tenant_id);
+        PlanBilling::syncRecurring($subscription->fresh());
         SaasEvents::record($subscription->tenant_id, null, ['meta' => ['reason' => 'addon']]);
         PlanBilling::notify($subscription->tenant_id, 'subscription.addon', 'Sumaste un complemento', "«{$addon->name}» × {$preview['quantity']} ya está en tu plan.", 'addon:' . $addon->id . ':' . now()->format('YmdHis'));
 
@@ -212,9 +285,28 @@ class Addons
         }
     }
 
-    private static function apply(string $tenantId, object $addon, int $quantity, User $user, ?string $paymentId): void
+    public static function applyPaid(Subscription $subscription, object $payment): void
     {
-        Rls::bypass(function () use ($tenantId, $addon, $quantity, $user, $paymentId) {
+        $meta = is_string($payment->meta ?? null) ? (json_decode($payment->meta, true) ?: []) : (array) ($payment->meta ?? []);
+        $addon = !empty($meta['addon_id']) ? DB::table('saas_addons')->where('id', $meta['addon_id'])->first() : null;
+
+        if (!$addon || (Rls::bypass(fn () => DB::table('tenant_addons')->where('tenant_id', $subscription->tenant_id)->where('plan_payment_id', $payment->id)->exists()))) {
+            return;
+        }
+
+        $quantity = max(1, (int) ($meta['quantity'] ?? 1));
+        $userId = $payment->created_by ?? ($meta['user_id'] ?? null);
+        self::apply($subscription->tenant_id, $addon, $quantity, $userId, $payment->id);
+        self::linkPayment($payment->id, $addon->name, $quantity);
+        Subscriptions::forget($subscription->tenant_id);
+        PlanBilling::syncRecurring($subscription->fresh());
+        SaasEvents::record($subscription->tenant_id, null, ['meta' => ['reason' => 'addon']]);
+        PlanBilling::notify($subscription->tenant_id, 'subscription.addon', 'Sumaste un complemento', "Pagaste " . Currency::format((float) $payment->amount, $payment->currency) . " y «{$addon->name}» × {$quantity} ya está en tu plan.", 'addon-paid:' . $payment->id);
+    }
+
+    private static function apply(string $tenantId, object $addon, int $quantity, ?string $userId, ?string $paymentId): void
+    {
+        Rls::bypass(function () use ($tenantId, $addon, $quantity, $userId, $paymentId) {
             $row = self::current($tenantId, $addon->id);
             $owned = self::owned($row);
 
@@ -224,9 +316,9 @@ class Addons
                 'ends_at'         => null,
                 'removed_at'      => null,
                 'plan_payment_id' => $paymentId ?? $row?->plan_payment_id,
-                'requested_by'    => $user->id,
+                'requested_by'    => $userId,
                 'updated_at'      => now(),
-            ];
+            ] + (Schema::hasColumn('tenant_addons', 'removed_reason') ? ['removed_reason' => null] : []);
 
             if ($row) {
                 DB::table('tenant_addons')->where('id', $row->id)->update($values + ($owned ? [] : ['since' => now(), 'monthly_price' => $addon->monthly_price]));
@@ -276,6 +368,7 @@ class Addons
             : ['ends_at' => $end, 'updated_at' => now()]));
 
         Subscriptions::forget($subscription->tenant_id);
+        PlanBilling::syncRecurring($subscription->fresh());
         SaasEvents::record($subscription->tenant_id, null, ['meta' => ['reason' => 'addon_removed']]);
 
         return [
@@ -294,6 +387,7 @@ class Addons
         abort_unless($row && self::owned($row) > 0 && $row->ends_at, 422, 'Ese complemento no tiene un retiro programado.');
         Rls::bypass(fn () => DB::table('tenant_addons')->where('id', $row->id)->update(['ends_at' => null, 'updated_at' => now()]));
         Subscriptions::forget($subscription->tenant_id);
+        PlanBilling::syncRecurring($subscription->fresh());
         SaasEvents::record($subscription->tenant_id, null, ['meta' => ['reason' => 'addon_kept']]);
 
         return (string) DB::table('saas_addons')->where('id', $addonId)->value('name');
@@ -329,7 +423,7 @@ class Addons
                 'ends_at'   => $row->ends_at ? Carbon::parse($row->ends_at)->setTimezone($zone)->format('Y-m-d') : null,
                 'extra'     => $row->limit_key ? ['label' => self::LIMITS[$row->limit_key] ?? $row->limit_key, 'amount' => (int) $row->limit_amount * (int) $row->quantity] : null,
             ])->values()->all(),
-            'available' => self::catalog()->map(fn ($addon) => [
+            'available' => self::catalog()->reject(fn ($addon) => self::included($addon, $subscription?->plan) && !$mine->firstWhere('addon_id', $addon->id))->map(fn ($addon) => [
                 'id'           => $addon->id,
                 'name'         => $addon->name,
                 'description'  => $addon->description,
@@ -337,6 +431,12 @@ class Addons
                 'currency'     => $addon->currency ?: 'PEN',
                 'max_quantity' => (int) $addon->max_quantity,
                 'owned'        => (int) ($mine->firstWhere('addon_id', $addon->id)->quantity ?? 0),
+            ])->values()->all(),
+            'dropped'       => self::dropped($tenant->id)->map(fn ($row) => [
+                'id'         => $row->addon_id,
+                'name'       => $row->name,
+                'removed_on' => Carbon::parse($row->removed_at)->setTimezone($zone)->format('Y-m-d'),
+                'plan'       => $subscription?->plan?->name,
             ])->values()->all(),
             'billing_cycle' => $cycle,
             'total'         => self::total($tenant->id, $cycle),

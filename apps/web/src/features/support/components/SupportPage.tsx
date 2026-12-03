@@ -187,7 +187,7 @@ export default function SupportPage() {
       <div>
         <h1 className="flex items-center gap-2.5 text-2xl font-black text-brand-ink tracking-tight"><LifeBuoy className="w-6 h-6 text-brand-accent" /> Soporte</h1>
         <p className="text-sm text-slate-500 font-medium">
-          Escríbenos si algo no funciona o tienes una duda. {data?.hours ? `Respondemos en ${data.hours} horas o menos (si es urgente, en ${data.urgent_hours}).` : ''} Te avisamos en la campana y por correo.
+          Escríbenos si algo no funciona o tienes una duda. {data?.hours ? `Respondemos en ${data.hours} ${data.hours === 1 ? 'hora' : 'horas'} o menos (si es urgente, en ${data.urgent_hours}).` : ''} Te avisamos en la campana y por correo.
         </p>
       </div>
 

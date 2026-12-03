@@ -22,6 +22,7 @@ interface Article {
   summary: string | null;
   body: string;
   permission: string | null;
+  roles: string[];
   link: string | null;
   replaces_topic: string | null;
   is_active: boolean;
@@ -29,11 +30,12 @@ interface Article {
   updated_at: string;
 }
 
-const empty = { title: '', category: '', summary: '', body: '', permission: '', link: '', replaces_topic: '', is_active: true, sort_order: 0 };
+const empty = { title: '', category: '', summary: '', body: '', permission: '', roles: [] as string[], link: '', replaces_topic: '', is_active: true, sort_order: 0 };
 
 export default function PlatformHelpArticles() {
   const [rows, setRows] = useState<Article[]>([]);
   const [permissions, setPermissions] = useState<{ value: string; label: string }[]>([]);
+  const [roleOptions, setRoleOptions] = useState<{ value: string; label: string }[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [tab, setTab] = useState('active');
@@ -46,7 +48,7 @@ export default function PlatformHelpArticles() {
 
   const load = useCallback(() => {
     api.get('/admin/help-articles')
-      .then((res) => { setRows(res.data.items); setPermissions(res.data.permissions); setError(''); })
+      .then((res) => { setRows(res.data.items); setPermissions(res.data.permissions); setRoleOptions(res.data.roles ?? []); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los artículos.')));
   }, []);
 
@@ -54,7 +56,7 @@ export default function PlatformHelpArticles() {
 
   const edit = (article: Article | null) => {
     setEditing(article);
-    setForm(article ? { title: article.title, category: article.category, summary: article.summary ?? '', body: article.body, permission: article.permission ?? '', link: article.link ?? '', replaces_topic: article.replaces_topic ?? '', is_active: article.is_active, sort_order: article.sort_order } : empty);
+    setForm(article ? { title: article.title, category: article.category, summary: article.summary ?? '', body: article.body, permission: article.permission ?? '', roles: article.roles ?? [], link: article.link ?? '', replaces_topic: article.replaces_topic ?? '', is_active: article.is_active, sort_order: article.sort_order } : empty);
     setFormError('');
     setOpen(true);
   };
@@ -94,10 +96,12 @@ export default function PlatformHelpArticles() {
   const term = search.trim().toLowerCase();
   const shown = rows.filter(tabs.find((t) => t.id === tab)?.test ?? (() => true)).filter((a) => !term || [a.title, a.category, a.summary].some((v) => (v ?? '').toLowerCase().includes(term)));
   const permissionLabel = (key: string | null) => (key ? permissions.find((p) => p.value === key)?.label ?? key : 'Todo el equipo');
+  const audience = (a: Article) => [a.roles?.length ? a.roles.map((r) => roleOptions.find((o) => o.value === r)?.label ?? r).join(', ') : null, a.permission ? permissionLabel(a.permission) : null].filter(Boolean).join(' · ') || 'Todo el equipo';
+  const toggleRole = (role: string) => setForm((f) => ({ ...f, roles: f.roles.includes(role) ? f.roles.filter((r) => r !== role) : [...f.roles, role] }));
 
   const columns: Column<Article>[] = [
     { header: 'Artículo', cell: (a) => <button type="button" data-article-edit={a.slug} onClick={() => edit(a)} className="block text-left"><span className="block font-bold text-brand-accent hover:text-brand-ink">{a.title}</span><span className="block text-xs text-slate-500">{a.category}{a.link ? ` · abre ${a.link}` : ''}</span></button> },
-    { header: 'Quién lo ve', cell: (a) => <span className="text-sm">{permissionLabel(a.permission)}</span> },
+    { header: 'Quién lo ve', cell: (a) => <span className="text-sm">{audience(a)}</span> },
     { header: 'Reemplaza', cell: (a) => a.replaces_topic ?? '—' },
     { header: 'Estado', cell: (a) => <span className="flex items-center gap-2"><Switch checked={a.is_active} onChange={() => toggle(a)} label={a.is_active ? 'Desactivar' : 'Activar'} /><Badge tone={a.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}>{a.is_active ? 'Activo' : 'Desactivado'}</Badge></span> },
     { header: 'Cambio', cell: (a) => <span className="text-sm">{momentOf(a.updated_at)}</span> },
@@ -134,6 +138,15 @@ export default function PlatformHelpArticles() {
           <div><label className={labelClass} htmlFor="art-summary">Resumen (opcional)</label><input id="art-summary" maxLength={255} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} className={inputClass} /></div>
           <div><label className={labelClass}>Contenido</label><RichTextEditor value={form.body} onChange={(html) => setForm((f) => ({ ...f, body: html }))} minHeight={200} sitePaths /></div>
           <div><label className={labelClass}>Quién lo ve</label><Select ariaLabel="Quién lo ve" value={form.permission} onChange={(e) => setForm({ ...form, permission: String(e.target.value ?? '') })} options={permissions} placeholder="Todo el equipo" /></div>
+          <div data-article-roles>
+            <span className={labelClass}>Solo para estos roles (opcional)</span>
+            <div className="flex flex-wrap gap-2">
+              {roleOptions.map((role) => (
+                <button key={role.value} type="button" aria-pressed={form.roles.includes(role.value)} onClick={() => toggleRole(role.value)} data-article-role={role.value} className={`px-3 py-1.5 text-xs font-bold rounded-full border transition-colors ${form.roles.includes(role.value) ? 'bg-brand text-white border-brand' : 'bg-white text-slate-600 border-slate-200 hover:border-brand-accent'}`}>{role.label}</button>
+              ))}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">Sin roles marcados, lo ve todo el equipo con el permiso elegido. «Cliente (portal)» lo muestra en el portal de los clientes.</p>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label className={labelClass} htmlFor="art-link">Pantalla que abre</label><input id="art-link" maxLength={255} value={form.link} onChange={(e) => setForm({ ...form, link: e.target.value })} className={inputClass} placeholder="/agenda" /></div>
             <div><label className={labelClass} htmlFor="art-replaces">Reemplaza la guía de</label><input id="art-replaces" maxLength={120} value={form.replaces_topic} onChange={(e) => setForm({ ...form, replaces_topic: e.target.value })} className={inputClass} placeholder="/agenda (opcional)" /></div>

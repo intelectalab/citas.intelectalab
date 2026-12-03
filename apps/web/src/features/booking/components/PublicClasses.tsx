@@ -5,7 +5,7 @@ import { CheckCircle2, MapPin, User, Users } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { PagedList } from '@/app/components/common/Pager';
 import Select from '@/app/components/common/Select';
-import GuestFields, { emptyGuest, guestReady, type GuestData } from '@/features/portal/components/GuestFields';
+import GuestFields, { emptyGuest, guestReady, type GuestAsk, type GuestData } from '@/features/portal/components/GuestFields';
 import { portalError } from '@/features/portal/portal';
 import type { PortalClass } from '@/features/portal/components/PortalClasses';
 
@@ -14,6 +14,9 @@ interface PublicClassesProps {
   documentTypes: { id: string; name: string; value: string | null }[];
   privacyHtml: string | null;
   dependentLabel: string;
+  matchByPhone?: boolean;
+  ask?: GuestAsk;
+  heardFromOptions?: string[];
 }
 
 const dayLabel = (date: string) => {
@@ -23,7 +26,7 @@ const dayLabel = (date: string) => {
 
 const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(16)}0000-0000-4000-8000-000000000000`.slice(0, 36));
 
-export default function PublicClasses({ slug, documentTypes, privacyHtml, dependentLabel }: PublicClassesProps) {
+export default function PublicClasses({ slug, documentTypes, privacyHtml, dependentLabel, matchByPhone = true, ask = { email: false, document: false }, heardFromOptions = [] }: PublicClassesProps) {
   const [classes, setClasses] = useState<PortalClass[] | null>(null);
   const [kind, setKind] = useState('');
   const [chosen, setChosen] = useState<PortalClass | null>(null);
@@ -53,7 +56,7 @@ export default function PublicClasses({ slug, documentTypes, privacyHtml, depend
     setError('');
     try {
       setBusy(true);
-      const res = await api.post(`/public/booking/${slug}/classes/${chosen.id}/enroll`, { ...guest, type_document_id: guest.type_document_id || null, request_key: requestKey });
+      const res = await api.post(`/public/booking/${slug}/classes/${chosen.id}/enroll`, { ...guest, marketing: guest.email.trim() !== '' && guest.marketing, type_document_id: guest.type_document_id || null, heard_from: guest.heard_from || null, request_key: requestKey });
       setDone(res.data?.message ?? 'Listo.');
       setChosen(null);
       setGuest(emptyGuest);
@@ -87,11 +90,11 @@ export default function PublicClasses({ slug, documentTypes, privacyHtml, depend
             <span className="block font-bold text-brand-ink">{chosen.title}</span>
             <span className="block text-xs text-slate-600 first-letter:uppercase">{dayLabel(chosen.date)} · {chosen.time}–{chosen.end_time}{chosen.branch ? ` · ${chosen.branch.name}` : ''}</span>
           </div>
-          <GuestFields value={guest} onChange={setGuest} documentTypes={documentTypes} dependents={{ enabled: false, required: false }} dependentLabel={dependentLabel} privacyHtml={privacyHtml} />
+          <GuestFields value={guest} onChange={setGuest} documentTypes={documentTypes} dependents={{ enabled: false, required: false }} dependentLabel={dependentLabel} privacyHtml={privacyHtml} matchByPhone={matchByPhone} ask={ask} heardFromOptions={heardFromOptions} />
           {error && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">{error}</p>}
           <div className="flex justify-end gap-3">
             <button type="button" onClick={() => setChosen(null)} className="px-4 py-2.5 text-sm font-semibold text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50">Volver</button>
-            <button type="submit" data-public-class-submit disabled={busy || !guestReady(guest, false)} className="px-5 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover disabled:opacity-50">
+            <button type="submit" data-public-class-submit disabled={busy || !guestReady(guest, false, ask)} className="px-5 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover disabled:opacity-50">
               {busy ? 'Guardando...' : chosen.free > 0 ? 'Inscribirme' : 'Anotarme en espera'}
             </button>
           </div>

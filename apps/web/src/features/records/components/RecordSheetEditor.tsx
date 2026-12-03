@@ -7,6 +7,8 @@ import Select from '@/app/components/common/Select';
 import { FieldPreview } from '@/features/business-types/components/RecordPreview';
 import { apiError } from '@/features/appointments/appointments';
 import { FIELD_TYPES, NEW_FIELD, type RecordField, type RecordTemplate } from '../records';
+import { useVocabulary } from '@/hooks/useVocabulary';
+import { inkOn } from '@/lib/brand';
 
 interface RecordSheetEditorProps {
   template: RecordTemplate;
@@ -35,6 +37,7 @@ const inlineText =
 const tool = 'p-1 rounded-md text-slate-400 hover:text-brand-ink hover:bg-slate-100 transition-colors disabled:opacity-30 disabled:hover:bg-transparent';
 
 export default function RecordSheetEditor({ template, color, companyName, onSaved, onDirtyChange }: RecordSheetEditorProps) {
+  const vocab = useVocabulary();
   const [draft, setDraft] = useState<Draft>(() => toDraft(template));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -102,7 +105,7 @@ export default function RecordSheetEditor({ template, color, companyName, onSave
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-lg" data-sheet-editor data-dirty={dirty}>
-      <div className="px-6 py-5 text-white rounded-t-2xl" style={{ backgroundColor: color }}>
+      <div className="px-6 py-5 text-white rounded-t-2xl" style={{ backgroundColor: color, color: inkOn(color) }}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest opacity-80">
             <ClipboardList size={14} /> Ficha de atención
@@ -123,7 +126,7 @@ export default function RecordSheetEditor({ template, color, companyName, onSave
       </div>
 
       <div className="grid grid-cols-3 gap-3 px-6 py-4 bg-slate-50 border-b border-slate-200">
-        {['Cliente', 'Servicio', 'Fecha'].map((label) => (
+        {[vocab.client, 'Servicio', 'Fecha'].map((label) => (
           <div key={label}>
             <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
             <span className="block h-5 border-b border-dashed border-slate-300" />

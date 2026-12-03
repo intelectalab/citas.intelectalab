@@ -34,7 +34,7 @@ const inputClass = 'w-full text-sm border border-slate-200 rounded-xl px-3.5 py-
 
 export default function PlatformIntegrationsCard() {
   const [data, setData] = useState<Payload | null>(null);
-  const [ai, setAi] = useState({ provider: 'anthropic', api_key: '', model: '' });
+  const [ai, setAi] = useState({ provider: 'openai', api_key: '', model: '' });
   const [captcha, setCaptcha] = useState({ site_key: '', secret_key: '', places: [] as string[] });
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -42,7 +42,7 @@ export default function PlatformIntegrationsCard() {
 
   const apply = (payload: Payload) => {
     setData(payload);
-    setAi({ provider: payload.ai.own?.provider ?? 'anthropic', api_key: '', model: payload.ai.own?.model ?? '' });
+    setAi({ provider: payload.ai.own?.provider ?? 'openai', api_key: '', model: payload.ai.own?.model ?? '' });
     setCaptcha({ site_key: payload.captcha.source === 'platform' ? payload.captcha.site_key ?? '' : '', secret_key: '', places: payload.captcha.source === 'platform' ? payload.captcha.places : payload.captcha.all_places.map((p) => p.key) });
   };
 

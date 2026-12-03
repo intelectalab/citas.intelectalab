@@ -56,7 +56,7 @@ class SaleController extends AppointmentController
         $sale = Sales::ofAppointment($tenant->id, $appointment->id);
         $applied = !$sale && $couponCode ? Coupons::check($tenant->id, $couponCode, (float) $appointment->price, Currency::of($tenant)) : null;
 
-        return $this->chargeContext($tenant, $sale, $appointment->branch_id, $appointment->customer, $appointment->service?->name, (float) $appointment->price, $applied, $sale ? null : $this->blocked($tenant, $appointment))
+        return $this->chargeContext($tenant, $sale, $appointment->branch_id, $appointment->customer, $appointment->service?->name, (float) $appointment->price, $applied, $sale ? null : $this->blocked($tenant, $appointment), [['amount' => (float) $appointment->price] + \App\Support\Taxes::forLine($tenant->id, 'service', $appointment->service_id, (float) Sales::rules($tenant)['tax_rate'])])
             + ['package' => $this->packageContext($tenant, $appointment, $sale), 'membership' => $sale ? null : $this->membershipContext($tenant, $appointment)];
     }
 
@@ -136,12 +136,12 @@ class SaleController extends AppointmentController
         return response()->json($this->payload($tenant, $appointment->fresh(self::RELATIONS)));
     }
 
-    protected function chargeContext(Tenant $tenant, ?object $sale, string $branchId, ?object $customer, ?string $item, float $gross, ?array $applied, ?string $blocked): array
+    protected function chargeContext(Tenant $tenant, ?object $sale, string $branchId, ?object $customer, ?string $item, float $gross, ?array $applied, ?string $blocked, array $taxLines = []): array
     {
         $rules = Sales::rules($tenant);
         $company = DB::table('companies')->where('tenant_id', $tenant->id)->orderBy('created_at')->first();
         $currency = $sale->currency ?? Currency::of($tenant);
-        $preview = Sales::totals($rules, $gross, $applied['discount'] ?? 0) + ['tax_rate' => $rules['tax_rate'], 'prices_include_tax' => $rules['prices_include_tax'], 'currency' => $currency];
+        $preview = Sales::totals($rules, $gross, $applied['discount'] ?? 0, 0, $taxLines) + ['tax_rate' => $rules['tax_rate'], 'prices_include_tax' => $rules['prices_include_tax'], 'currency' => $currency];
         $due = $sale ? (float) $sale->balance : (float) $preview['total'];
 
         return [
@@ -160,6 +160,7 @@ class SaleController extends AppointmentController
             ],
             'doc_types'        => collect(Invoicing::types($tenant))->map(fn ($type) => ['value' => $type, 'label' => Invoicing::LABELS[$type]])->values(),
             'default_doc_type' => Invoicing::defaultType($tenant),
+            'auto_issue'       => Invoicing::autoIssues($tenant),
             'customer'         => $customer ? [
                 'name'            => \App\Support\Person::name($customer),
                 'document_number' => $customer->document_number,
@@ -241,7 +242,7 @@ class SaleController extends AppointmentController
             'received.numeric' => 'Escribe lo recibido como un número.',
         ]);
 
-        $doc = Invoicing::validated($tenant, $validated) + ['strict' => true];
+        $doc = Invoicing::autoIssues($tenant) ? Invoicing::validated($tenant, $validated) + ['strict' => true] : [];
 
         $result = DB::transaction(function () use ($tenant, $appointment, $validated, $doc, $user) {
             Appointment::where('id', $appointment->id)->lockForUpdate()->first();

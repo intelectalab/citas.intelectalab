@@ -268,7 +268,7 @@ class PlatformWebController extends Controller
 
     public function settings()
     {
-        return response()->json(['values' => WebSite::settings(), 'defaults' => WebSite::defaults(), 'legal_pages' => WebSite::LEGAL]);
+        return response()->json(['values' => WebSite::settings(), 'defaults' => WebSite::defaults(), 'legal_pages' => WebSite::LEGAL, 'cms_enabled' => \App\Support\Cms::enabled()]);
     }
 
     public function updateSettings(Request $request)
@@ -460,7 +460,7 @@ class PlatformWebController extends Controller
         abort_unless($row, 404);
 
         if ($row->cover_path) {
-            Storage::disk('local')->delete($row->cover_path);
+            \App\Support\Files::disk()->delete($row->cover_path);
         }
 
         DB::table('web_posts')->where('id', $post)->delete();
@@ -484,10 +484,10 @@ class PlatformWebController extends Controller
         abort_if($size[0] < 600 || $size[1] < 300, 422, "La portada es muy pequeña ({$size[0]}×{$size[1]} px): usa una de al menos 1200×630 px para que se vea nítida al compartirla.");
 
         if ($row->cover_path) {
-            Storage::disk('local')->delete($row->cover_path);
+            \App\Support\Files::disk()->delete($row->cover_path);
         }
 
-        $path = $file->storeAs('web-posts', $post . '-' . Str::random(6) . '.' . strtolower($file->getClientOriginalExtension() ?: 'jpg'), 'local');
+        $path = $file->storeAs('web-posts', $post . '-' . Str::random(6) . '.' . \App\Support\Uploads::extension($file, 'jpg'), \App\Support\Files::name());
         DB::table('web_posts')->where('id', $post)->update(['cover_path' => $path, 'updated_at' => now()]);
         Audit::log($request, 'web.post_updated', ['entity_type' => 'web_post', 'entity_id' => $post, 'entity_label' => $row->title, 'after' => ['portada' => 'nueva']]);
 
@@ -501,7 +501,7 @@ class PlatformWebController extends Controller
         abort_unless($row, 404);
 
         if ($row->cover_path) {
-            Storage::disk('local')->delete($row->cover_path);
+            \App\Support\Files::disk()->delete($row->cover_path);
         }
 
         DB::table('web_posts')->where('id', $post)->update(['cover_path' => null, 'updated_at' => now()]);

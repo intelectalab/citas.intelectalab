@@ -54,7 +54,7 @@ export const daysBetween = (from: string, to: string) => {
 
 const PX = 1.2;
 
-function withLanes(appointments: Appointment[]) {
+export function withLanes(appointments: Appointment[]) {
   const sorted = [...appointments].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const placed: { appointment: Appointment; lane: number; lanes: number }[] = [];
   let cluster: typeof placed = [];

@@ -83,7 +83,7 @@ export default function QuickCustomer({ isOpen, query, onClose, onChosen, onFull
       return;
     }
     const timer = setTimeout(() => {
-      api.get('/appointments/customer-duplicates', { params: { phone: form.phone || undefined, email: form.email.includes('@') ? form.email : undefined, document_number: form.document_number || undefined } })
+      api.post('/appointments/customer-duplicates', { phone: form.phone || undefined, email: form.email.includes('@') ? form.email : undefined, document_number: form.document_number || undefined })
         .then((res) => { checked.current = key; setDuplicates(res.data?.matches ?? []); })
         .catch(() => setDuplicates([]));
     }, 400);

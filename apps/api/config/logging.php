@@ -24,6 +24,7 @@ return [
 
         'single' => [
             'driver' => 'single',
+            'tap' => [App\Logging\MaskPersonalData::class],
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
@@ -31,6 +32,7 @@ return [
 
         'daily' => [
             'driver' => 'daily',
+            'tap' => [App\Logging\MaskPersonalData::class],
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'days' => env('LOG_DAILY_DAYS', 14),
@@ -60,6 +62,7 @@ return [
 
         'stderr' => [
             'driver' => 'monolog',
+            'tap' => [App\Logging\MaskPersonalData::class],
             'level' => env('LOG_LEVEL', 'debug'),
             'handler' => StreamHandler::class,
             'handler_with' => [
@@ -71,6 +74,7 @@ return [
 
         'syslog' => [
             'driver' => 'syslog',
+            'tap' => [App\Logging\MaskPersonalData::class],
             'level' => env('LOG_LEVEL', 'debug'),
             'facility' => env('LOG_SYSLOG_FACILITY', LOG_USER),
             'replace_placeholders' => true,
@@ -78,6 +82,7 @@ return [
 
         'errorlog' => [
             'driver' => 'errorlog',
+            'tap' => [App\Logging\MaskPersonalData::class],
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
         ],

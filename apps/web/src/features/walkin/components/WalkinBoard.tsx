@@ -16,6 +16,7 @@ import { apiError } from '@/features/appointments/appointments';
 import { LONG_WAIT, WALKIN_STATUS_STYLES, formatWaitLabel, type WalkinContext, type WalkinEntry, type WalkinSummary } from '../walkin';
 import FormWalkin from './FormWalkin';
 import ServeWalkin from './ServeWalkin';
+import Can from '@/app/components/common/Can';
 
 const TODAY_TABS = [
   { id: 'waiting', label: 'En espera' },
@@ -245,7 +246,7 @@ export default function WalkinBoard() {
 
         return (
           <div key={`actions-${e.id}`} className="flex items-center gap-1">
-            {can('walkin.edit') && can('agenda.create') && (
+            <Can permission={can('walkin.edit') ? 'agenda.create' : 'walkin.edit'} what={can('walkin.edit') ? 'agendar citas' : 'atender la cola sin cita'}>
               <button
                 type="button"
                 data-serve={e.id}
@@ -255,17 +256,17 @@ export default function WalkinBoard() {
               >
                 <Play size={14} /> Atender
               </button>
-            )}
-            {can('walkin.edit') && (
+            </Can>
+            <Can permission="walkin.edit" what="cambiar la cola sin cita">
               <button title="Editar" data-edit={e.id} onClick={() => { setEditing(e); setFormOpen(true); }} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
                 <Edit2 size={16} />
               </button>
-            )}
-            {can('walkin.edit') && (
+            </Can>
+            <Can permission="walkin.edit" what="cambiar la cola sin cita">
               <button title="Se retiró" data-remove={e.id} onClick={() => setRemoving(e)} className={`${iconButton} hover:text-red-600 hover:bg-red-50`}>
                 <XCircle size={16} />
               </button>
-            )}
+            </Can>
           </div>
         );
       },
@@ -303,7 +304,7 @@ export default function WalkinBoard() {
             </a>
           ) : undefined}
           primaryActionLabel="Anotar en la cola"
-          onPrimaryAction={can('walkin.create') ? () => { setEditing(null); setFormOpen(true); } : undefined}
+          onPrimaryAction={() => { setEditing(null); setFormOpen(true); }} primaryPermission="walkin.create"
           tabs={tabs}
           activeTab={view}
           onTabChange={(id) => { setView(id); setActiveCard(''); setNotice(''); }}

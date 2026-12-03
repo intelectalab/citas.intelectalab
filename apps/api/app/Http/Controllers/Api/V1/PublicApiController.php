@@ -15,6 +15,7 @@ use App\Models\Tenant;
 use App\Support\ApiKeys;
 use App\Support\AppointmentFlow;
 use App\Support\AppointmentScheduler;
+use App\Support\CustomerSources;
 use App\Support\Search;
 use App\Support\Webhooks;
 use Illuminate\Http\JsonResponse;
@@ -79,6 +80,15 @@ class PublicApiController extends Controller
         $this->need($request, 'services', 'read');
         $tenant = $this->tenant($request);
         $assigned = DB::table('service_professionals')->where('tenant_id', $tenant->id)->get()->groupBy('service_id');
+        $branchId = $request->query('branch_id');
+
+        if ($branchId !== null && (!is_string($branchId) || !Branch::where('tenant_id', $tenant->id)->where('id', $branchId)->exists())) {
+            return response()->json(['message' => 'Esa sede no existe.', 'errors' => ['branch_id' => ['Esa sede no existe.']]], 422);
+        }
+
+        $branchPrices = Service::branchPricesReady()
+            ? DB::table('service_branch_prices')->where('tenant_id', $tenant->id)->get(['service_id', 'branch_id', 'price'])->groupBy('service_id')
+            : collect();
 
         return response()->json(['data' => Service::where('tenant_id', $tenant->id)->with(['status', 'category:id,name'])->orderBy('name')->get()
             ->reject(fn (Service $s) => $s->status?->slug === 'inactive')
@@ -87,7 +97,9 @@ class PublicApiController extends Controller
                 'name'             => $s->name,
                 'category'         => $s->category?->name,
                 'duration_minutes' => (int) $s->duration_minutes,
-                'price'            => round((float) $s->price, 2),
+                'price'            => round((float) ($branchId ? (($branchPrices[$s->id] ?? collect())->firstWhere('branch_id', $branchId)->price ?? $s->price) : $s->price), 2),
+                'base_price'       => round((float) $s->price, 2),
+                'branch_prices'    => ($branchPrices[$s->id] ?? collect())->map(fn ($p) => ['branch_id' => $p->branch_id, 'price' => round((float) $p->price, 2)])->values(),
                 'currency'         => $s->currency ?? null,
                 'kind'             => $s->kind,
                 'is_virtual'       => (bool) $s->is_virtual,
@@ -218,22 +230,23 @@ class PublicApiController extends Controller
         $query = Customer::where('tenant_id', $tenant->id)
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => Search::orContains(Search::orContains(Search::orContains(Search::contains($q, "coalesce(first_name, '') || ' ' || coalesce(last_name, '')", $search), "coalesce(email, '')", $search), "coalesce(phone, '')", $search), "coalesce(document_number, '')", $search)))
             ->when($request->query('email'), fn ($q, $email) => $q->whereRaw('lower(email) = ?', [mb_strtolower((string) $email)]))
+            ->when(CustomerSources::ready() && is_string($request->query('heard_from')) && $request->query('heard_from') !== '', fn ($q) => $q->where('heard_from', $request->query('heard_from')))
             ->orderBy('first_name')->orderBy('last_name');
 
-        return $this->page($request, $query, fn (Customer $c) => Webhooks::customerData($c));
+        return $this->page($request, $query, fn (Customer $c) => $this->customerData($c));
     }
 
     public function showCustomer(Request $request, string $customer)
     {
         $this->need($request, 'customers', 'read');
 
-        return response()->json(['data' => Webhooks::customerData(Customer::where('tenant_id', $this->tenant($request)->id)->findOrFail($customer))]);
+        return response()->json(['data' => $this->customerData(Customer::where('tenant_id', $this->tenant($request)->id)->findOrFail($customer))]);
     }
 
     public function storeCustomer(Request $request)
     {
         $this->need($request, 'customers', 'write');
-        $data = $request->only(['first_name', 'last_name', 'email', 'phone', 'document_number', 'type_document_id', 'birth_date', 'address']);
+        $data = $request->only(['first_name', 'last_name', 'email', 'phone', 'document_number', 'type_document_id', 'birth_date', 'address', 'heard_from']);
 
         $response = $this->forward($request, 'POST', '/api/customers', $data, fn (CustomerController $c, Request $sub) => $c->store($sub), CustomerController::class);
 
@@ -243,6 +256,11 @@ class PublicApiController extends Controller
 
         $id = $response->getData(true)['customer']['id'] ?? null;
 
-        return response()->json(['data' => Webhooks::customerData(Customer::where('tenant_id', $this->tenant($request)->id)->findOrFail($id))], 201);
+        return response()->json(['data' => $this->customerData(Customer::where('tenant_id', $this->tenant($request)->id)->findOrFail($id))], 201);
+    }
+
+    private function customerData(Customer $customer): array
+    {
+        return Webhooks::customerData($customer) + (CustomerSources::ready() ? ['heard_from' => $customer->heard_from] : []);
     }
 }

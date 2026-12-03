@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Support\AccountSecurity;
+use App\Support\PasswordRule;
 use App\Support\PlatformMail;
 use Illuminate\Http\Request;
 
@@ -40,12 +41,8 @@ class PasswordController extends Controller
     {
         $validated = $request->validate([
             'token'    => 'required|string|max:100',
-            'password' => 'required|string|min:8|max:100|confirmed',
-        ], [
-            'password.required'  => 'Escribe tu contraseña nueva.',
-            'password.min'       => 'La contraseña debe tener al menos 8 caracteres.',
-            'password.confirmed' => 'Las dos contraseñas no coinciden.',
-        ]);
+            'password' => PasswordRule::rules(100, true),
+        ], PasswordRule::messages());
 
         $result = AccountSecurity::reset($request, $validated['token'], $validated['password']);
         $account = $result['account'];

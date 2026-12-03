@@ -19,7 +19,7 @@ class SimulatedInvoiceProvider implements InvoiceProvider
         return [
             'status'      => 'accepted',
             'received'    => true,
-            'message'     => 'Simulación: el comprobante no se envió a SUNAT.',
+            'message'     => 'Comprobante de prueba (simulado): no se envió a SUNAT y no tiene validez tributaria.',
             'external_id' => 'SIM-' . ($document['serie'] ?? '') . '-' . ($document['number'] ?? ''),
             'simulated'   => true,
         ];

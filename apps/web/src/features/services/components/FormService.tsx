@@ -11,7 +11,8 @@ import Select from '@/app/components/common/Select';
 import { cleanAmount, money } from '@/features/sales/sales';
 import { apiError } from '@/features/appointments/appointments';
 import { currencySymbol } from '@/lib/currency';
-import { taxNote } from '../services';
+import { companyTaxRate, taxChoiceOf, taxNote, taxPayload, type TaxChoice } from '../services';
+import TaxModeField from './TaxModeField';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import ServiceSuppliesFields, { toLines, validLines, type ServiceSuppliesData, type SupplyLine } from '@/features/inventory/components/ServiceSuppliesFields';
 
@@ -47,6 +48,8 @@ interface Service {
   professional_ids?: string[];
   description?: string | null;
   requires_record?: boolean;
+  tax_mode?: string | null;
+  tax_rate?: number | string | null;
 }
 
 const EMPTY_FORM = {
@@ -101,6 +104,7 @@ export default function FormService({
   const [otherServices, setOtherServices] = useState<{ id: string; name: string }[]>([]);
 
   const [form, setForm] = useState(EMPTY_FORM);
+  const [tax, setTax] = useState<TaxChoice>(() => taxChoiceOf(initialData));
   const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const [allBranches, setAllBranches] = useState(true);
   const [branchIds, setBranchIds] = useState<string[]>([]);
@@ -184,6 +188,7 @@ export default function FormService({
     } else {
       setForm(EMPTY_FORM);
     }
+    setTax(taxChoiceOf(initialData));
     setAllBranches(!(initialData?.branch_ids?.length));
     setBranchIds(initialData?.branch_ids ?? []);
     setSamePrice(!(initialData?.branch_prices?.length));
@@ -294,6 +299,7 @@ export default function FormService({
         recall_days: hasRecall ? form.recall_days : null,
         recall_service_id: hasRecall ? form.recall_service_id || null : null,
         deposit_value: Number(form.deposit_value || 0),
+        ...taxPayload(tax),
         ...(branches.length > 1 ? { branch_ids: allBranches ? [] : branchIds } : {}),
         ...(team.length > 1 ? { professional_ids: allTeam ? [] : teamIds.filter((id) => team.some((p) => p.id === id)) } : {}),
         ...(usesRooms && rooms.length > 0 ? { room_ids: form.kind === 'group' || form.is_virtual ? [] : roomIds.filter((id) => rooms.some((room) => room.id === id && (allBranches || branches.length <= 1 || branchIds.includes(room.branch_id)))) } : {}),
@@ -466,7 +472,7 @@ export default function FormService({
                       {sec.id === 3 && (
                         <div className="space-y-4">
                           <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Precio ({currencySymbol()}, {taxNote(user?.tenant?.rules)}) *</label>
+                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Precio ({currencySymbol()}, {taxNote(user?.tenant?.rules, { tax_mode: tax.mode, tax_rate: tax.rate })}) *</label>
                             <input
                               type="number"
                               step="0.01"
@@ -477,6 +483,8 @@ export default function FormService({
                               className="w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2.5 text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none"
                             />
                           </div>
+
+                          <TaxModeField value={tax} onChange={setTax} companyRate={companyTaxRate(user?.tenant?.rules)} what="este servicio" />
 
                           <div>
                             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Estado *</label>

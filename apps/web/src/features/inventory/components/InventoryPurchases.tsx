@@ -38,7 +38,7 @@ export default function InventoryPurchases() {
     return warehouseFilter ? list.filter((o) => o.warehouse_id === warehouseFilter) : list;
   }, [board?.purchases, warehouseFilter]);
 
-  const isPending = (o: PurchaseOrder) => o.status === 'ordered' || o.status === 'partial';
+  const isPending = (o: PurchaseOrder) => o.status === 'sent' || o.status === 'ordered' || o.status === 'partial';
   const term = search.trim().toLowerCase();
   const rows = all.filter((o) => {
     if (view === 'pending' && !isPending(o)) return false;
@@ -174,7 +174,7 @@ export default function InventoryPurchases() {
               <CheckCircle2 size={13} /> Recibir
             </button>
           )}
-          {can.delete && o.status === 'ordered' && (
+          {can.delete && (o.status === 'sent' || o.status === 'ordered') && (
             <button type="button" title="Cancelar orden" onClick={() => setCancelling(o)} className={`${iconButton} hover:text-red-600 hover:bg-red-50`}>
               <XCircle size={16} />
             </button>

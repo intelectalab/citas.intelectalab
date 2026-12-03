@@ -126,6 +126,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
                         key={item.name}
                         href={item.href}
                         title={isCollapsed ? item.name : undefined}
+                        onClick={() => window.dispatchEvent(new CustomEvent('menu:select', { detail: item.href }))}
                         className={`group flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] font-medium transition-colors ${
                           isCollapsed ? 'justify-center' : ''
                         } ${
@@ -153,7 +154,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
                     onClick={() => toggleGroup(group.id)}
                     data-group={group.id}
                     className={`w-full flex items-center justify-between px-3 pt-4 pb-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer group/title ${
-                      !isGroupOpen && containsActiveChild ? 'text-brand-soft' : 'text-slate-500 hover:text-slate-300'
+                      !isGroupOpen && containsActiveChild ? 'text-brand-soft' : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     <span>{group.groupName}</span>
@@ -184,6 +185,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
                             key={item.name}
                             href={item.href}
                             title={isCollapsed ? item.name : undefined}
+                            onClick={() => window.dispatchEvent(new CustomEvent('menu:select', { detail: item.href }))}
                             className={`group flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] font-medium transition-colors ${
                               isCollapsed ? 'justify-center py-2' : ''
                             } ${
@@ -237,7 +239,9 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
 
         <button
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className={`w-full hidden lg:flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-slate-500 hover:bg-white/5 hover:text-white ${
+          aria-label={isCollapsed ? 'Abrir el menú' : 'Achicar el menú'}
+          title={isCollapsed ? 'Abrir el menú' : 'Achicar el menú'}
+          className={`w-full hidden lg:flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-slate-400 hover:bg-white/5 hover:text-white ${
             isCollapsed ? 'justify-center' : ''
           }`}
         >

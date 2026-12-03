@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 
 class AuditEvent extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasUuids;
 
     protected $table = 'audit_events';

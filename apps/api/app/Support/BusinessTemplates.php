@@ -10,6 +10,8 @@ use Illuminate\Support\Str;
 
 class BusinessTemplates
 {
+    public const CATEGORY_COLORS = ['#3C7DC4', '#0F9D8A', '#7C5CC4', '#D9467A', '#E0812E', '#C9A227', '#4C9A2A', '#64748B'];
+
     public const FACTORY_KEYS = ['template', 'default_rules', 'modules_off', 'vocabulary', 'dependents'];
 
     public const ROOM_KINDS = ['room', 'equipment'];
@@ -124,13 +126,19 @@ class BusinessTemplates
         $factory = self::factoryOf($type);
         abort_if($factory === null, 422, 'Este rubro no tiene una plantilla de fábrica guardada: se creó desde la consola.');
 
-        $type->fill([
-            'template'      => $factory['template'] ?? [],
-            'default_rules' => $factory['default_rules'] ?? [],
-            'modules_off'   => $factory['modules_off'] ?? [],
-            'vocabulary'    => $factory['vocabulary'] ?? [],
-            'dependents'    => $factory['dependents'] ?? [],
-        ])->save();
+        BusinessTemplateVersions::$reason = 'reset';
+
+        try {
+            $type->fill([
+                'template'      => $factory['template'] ?? [],
+                'default_rules' => $factory['default_rules'] ?? [],
+                'modules_off'   => $factory['modules_off'] ?? [],
+                'vocabulary'    => $factory['vocabulary'] ?? [],
+                'dependents'    => $factory['dependents'] ?? [],
+            ])->save();
+        } finally {
+            BusinessTemplateVersions::$reason = null;
+        }
 
         return $type->fresh();
     }
@@ -186,7 +194,7 @@ class BusinessTemplates
 
                         if (!$categoryId) {
                             $categoryId = (string) Str::uuid();
-                            DB::table('service_categories')->insert(['id' => $categoryId, 'tenant_id' => $tenant->id, 'name' => trim((string) $category['name']), 'created_at' => $now, 'updated_at' => $now]);
+                            DB::table('service_categories')->insert(['id' => $categoryId, 'tenant_id' => $tenant->id, 'name' => trim((string) $category['name']), 'created_at' => $now, 'updated_at' => $now] + (CatalogExtras::categoryColor() ? ['color' => self::CATEGORY_COLORS[count($categories) % count(self::CATEGORY_COLORS)]] : []));
                             $categories[$key] = $categoryId;
                             $result['categories']++;
                         }

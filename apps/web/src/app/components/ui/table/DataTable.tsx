@@ -27,6 +27,7 @@ import ExportMenu from './ExportMenu';
 import ScreenJump from './ScreenJump';
 import type { ExportColumn } from './exportTable';
 import { useAuth } from '@/hooks/useAuth';
+import { noPermission } from '@/app/components/common/Can';
 
 export type { ExportColumn } from './exportTable';
 
@@ -90,11 +91,30 @@ export interface MetricCardItem {
   hint?: string;
 }
 
+const SINGULAR_WORDS: Record<string, string> = {
+  automatizaciones: 'automatización',
+  sesiones: 'sesión',
+  acciones: 'acción',
+  ejecuciones: 'ejecución',
+  órdenes: 'orden',
+};
+
+export function singularLabel(label: string): string {
+  return label.split(' ').map((word) => {
+    const lower = word.toLowerCase();
+    if (SINGULAR_WORDS[lower]) return SINGULAR_WORDS[lower];
+    if (/[lnrd]es$/i.test(word)) return word.slice(0, -2);
+    if (/s$/i.test(word)) return word.slice(0, -1);
+    return word;
+  }).join(' ');
+}
+
 interface DataTableProps<T> {
   title: string;
   primaryActionLabel?: string;
   onPrimaryAction?: () => void;
   primaryActionBlocked?: string;
+  primaryPermission?: string;
   headerActions?: ReactNode;
   selectionActions?: (rows: T[], clear: () => void) => ReactNode;
   tabs?: TabOption[];
@@ -137,7 +157,8 @@ export function DataTable<T extends Record<string, any>>({
   title,
   primaryActionLabel = 'Nuevo',
   onPrimaryAction,
-  primaryActionBlocked,
+  primaryActionBlocked: blockedByCaller,
+  primaryPermission,
   headerActions,
   selectionActions,
   tabs = [],
@@ -173,6 +194,7 @@ export function DataTable<T extends Record<string, any>>({
 }: DataTableProps<T>) {
   const showBoard = Boolean(boardView) && view === 'board';
   const { can, user } = useAuth();
+  const primaryActionBlocked = blockedByCaller || (primaryPermission && !can(primaryPermission) ? noPermission(`usar «${primaryActionLabel}»`) : undefined);
   const [selected, setSelected] = useState<Set<string | number>>(new Set());
   const [showFilters, setShowFilters] = useState(initialFiltersOpen);
   const [showSort, setShowSort] = useState(false);
@@ -345,13 +367,13 @@ export function DataTable<T extends Record<string, any>>({
 
           <div className={styles.actionsGroup}>
             {headerActions}
-            <button className={styles.actionBtnSecondary}>
-              <MoreHorizontal size={18} />
+            <button type="button" className={styles.actionBtnSecondary} aria-label="Más opciones">
+              <MoreHorizontal size={18} aria-hidden="true" />
             </button>
             {onPrimaryAction && primaryActionBlocked && (
               <div className={styles.blockedAction} data-primary-blocked>
-                <button type="button" className={`${styles.btnPrimary} ${styles.btnPrimaryBlocked}`} disabled aria-describedby="primary-blocked-reason">
-                  <Lock size={16} className="text-brand-soft" />
+                <button type="button" className={`${styles.btnPrimary} ${styles.btnPrimaryBlocked}`} aria-disabled="true" aria-describedby="primary-blocked-reason" onClick={(e) => e.preventDefault()}>
+                  <Lock size={16} className="text-brand-soft" aria-hidden="true" />
                   {primaryActionLabel}
                 </button>
                 <div id="primary-blocked-reason" role="tooltip" className={styles.blockedReason}>
@@ -415,7 +437,7 @@ export function DataTable<T extends Record<string, any>>({
               >
                 <div className="flex items-center justify-between gap-2 sm:gap-0">
                   <div>
-                    <span className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                    <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
                       {card.title}
                     </span>
                     <div className="mt-0.5 text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900">
@@ -455,12 +477,14 @@ export function DataTable<T extends Record<string, any>>({
 
             {hasFilters && (
               <button
+                type="button"
                 data-toggle="filters"
+                aria-label={activeFilterCount > 0 ? `Filtro (${activeFilterCount} activos)` : "Filtro"}
                 aria-expanded={showFilters}
                 onClick={() => setShowFilters(!showFilters)}
                 className={`${styles.filterActionBtn} ${showFilters ? styles.filterActionBtnActive : ''}`}
               >
-                <SlidersHorizontal size={15} className={showFilters ? 'text-white' : 'text-brand-accent'} />
+                <SlidersHorizontal size={15} className={showFilters ? 'text-[color:var(--brand-on)]' : 'text-brand-accent'} />
                 <span className={styles.btnText}>Filtro</span>
                 {activeFilterCount > 0
                   ? <span className={`${styles.countPill} ${showFilters ? styles.countPillOnDark : ''}`} data-filter-count>{activeFilterCount}</span>
@@ -470,12 +494,14 @@ export function DataTable<T extends Record<string, any>>({
 
             {sortOptions.length > 0 && (
               <button
+                type="button"
                 data-toggle="sort"
+                aria-label={activeSort ? `Orden: ${activeSort.label}` : "Ordenar por"}
                 aria-expanded={showSort}
                 onClick={() => setShowSort(!showSort)}
                 className={`${styles.filterActionBtn} ${showSort ? styles.filterActionBtnActive : ''}`}
               >
-                <ArrowUpDown size={15} className={showSort ? 'text-white' : 'text-brand-accent'} />
+                <ArrowUpDown size={15} className={showSort ? 'text-[color:var(--brand-on)]' : 'text-brand-accent'} />
                 <span className={`${styles.btnText} ${styles.btnTextCollapse}`}>
                   {activeSort ? `Orden: ${activeSort.label}` : 'Ordenar por'}
                 </span>
@@ -493,6 +519,7 @@ export function DataTable<T extends Record<string, any>>({
                     type="button"
                     data-view={id}
                     aria-pressed={view === id}
+                    aria-label={label}
                     onClick={() => onViewChange(id)}
                     className={`${styles.segmentedBtn} ${view === id ? styles.segmentedBtnActive : ''} inline-flex items-center gap-1.5`}
                   >
@@ -695,7 +722,7 @@ export function DataTable<T extends Record<string, any>>({
       <div className={styles.footer}>
         <span className="flex items-center gap-2">
           <span className={styles.counterBadge}>
-            {data.length} {entityLabel}
+            {data.length} {data.length === 1 ? singularLabel(entityLabel) : entityLabel}
           </span>
           {selectedRows.length > 0 && (
             <span className="text-xs text-slate-500" data-selected-count>

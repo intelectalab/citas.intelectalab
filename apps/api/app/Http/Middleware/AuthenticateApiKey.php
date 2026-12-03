@@ -31,7 +31,7 @@ class AuthenticateApiKey
             return $this->fail('Esta clave de API fue revocada y ya no funciona.', 'API_KEY_REVOKED', 401);
         }
 
-        $limiter = 'api-key:' . $key->id;
+        $limiter = \App\Support\TenantKeys::for($key->tenant_id, 'api-key', $key->id);
 
         if (RateLimiter::tooManyAttempts($limiter, ApiKeys::PER_MINUTE)) {
             return $this->fail('Se hicieron demasiadas solicitudes con esta clave. Espera un minuto y vuelve a intentar.', 'TOO_MANY_REQUESTS', 429)

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { portalError } from '../portal';
+import PasswordRules, { PASSWORD_HINT, PASSWORD_WEAK, strongPassword } from '@/features/auth/components/PasswordRules';
 
 interface PortalPasswordProps {
   forced?: boolean;
@@ -28,6 +29,11 @@ export default function PortalPassword({ forced = false, onDone, onCancel }: Por
 
     if (password !== confirmation) {
       setError('Las dos contraseñas no coinciden.');
+      return;
+    }
+
+    if (!strongPassword(password)) {
+      setError(PASSWORD_WEAK);
       return;
     }
 
@@ -65,7 +71,7 @@ export default function PortalPassword({ forced = false, onDone, onCancel }: Por
         <div>
           <label className={labelClass} htmlFor="portal-new-password">Nueva contraseña</label>
           <input id="portal-new-password" type="password" required minLength={8} autoComplete="new-password" className={inputClass} value={password} onChange={(e) => setPassword(e.target.value)} />
-          <p className="text-xs text-slate-500 mt-1">Al menos 8 caracteres.</p>
+          {password ? <div className="mt-1"><PasswordRules value={password} /></div> : <p className="text-xs text-slate-500 mt-1">{PASSWORD_HINT}</p>}
         </div>
         <div>
           <label className={labelClass} htmlFor="portal-confirm-password">Repítela</label>

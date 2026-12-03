@@ -1,5 +1,6 @@
 'use client';
 
+import TaxRows from './TaxRows';
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
@@ -16,6 +17,7 @@ import ChargePanel from './ChargePanel';
 import { cleanAmount, money, momentOf, SALE_BADGES, SALE_STAGES, SUNAT_LABELS, type RefundRequest, type SaleDetail, type SalePayment, type SaleRefund } from '../sales';
 import { useAuth } from '@/hooks/useAuth';
 import { outcomeOf } from '@/features/messages/messages';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 interface SaleDetailPanelProps {
   saleId: string | null;
@@ -41,6 +43,7 @@ const chip = (active: boolean) =>
   }`;
 
 export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDetailPanelProps) {
+  const vocab = useVocabulary();
   const { can } = useAuth();
   const [sale, setSale] = useState<SaleDetail | null>(null);
   const [error, setError] = useState('');
@@ -150,6 +153,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
   const refunded = sale?.refunded ?? 0;
   const canCharge = can('sales.create') && Boolean(sale && !sale.deposit_outcome && (sale.status === 'pending' || sale.status === 'partial'));
   const canEdit = can('pos.view') && Boolean(sale?.can_edit);
+  const canIssue = can('sales.create') && Boolean(sale && sale.status === 'paid' && !sale.invoice);
   const codes = (sale?.appointments?.length ? sale.appointments : sale?.appointment ? [sale.appointment] : []).map((a) => a.code).filter(Boolean);
   const partialRefund = Boolean(sale && Number(amount || 0) > 0 && Number(amount || 0) < sale.refund_available - 0.001);
   const cashClosed = Boolean(sale && action === 'refund' && method === 'cash' && sale.cash_sessions.length === 0);
@@ -170,7 +174,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
             <div>
               <span className="block text-3xl font-black text-brand-ink tabular-nums">{money(sale.total, sale?.currency)}</span>
               <span className="block text-sm text-slate-600 mt-1">
-                {sale.customer ? <CustomerLink id={sale.customer.id} className="font-semibold text-slate-800">{sale.customer.name}</CustomerLink> : 'Sin cliente'}
+                {sale.customer ? <CustomerLink id={sale.customer.id} className="font-semibold text-slate-800">{sale.customer.name}</CustomerLink> : `Sin ${vocab.client.toLowerCase()}`}
                 {codes.length ? ` · ${codes.length === 1 ? 'cita' : 'citas'} ${codes.join(', ')}` : ''}
               </span>
             </div>
@@ -221,11 +225,16 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
           <ErrorAlert message={error} />
           <SuccessAlert message={notice} />
 
-          {(canCharge || canEdit || sale.can_manage) && (
+          {(canCharge || canIssue || canEdit || sale.can_manage) && (
             <section className="flex flex-wrap gap-2" data-actions>
               {canCharge && (
                 <button type="button" data-action="charge" onClick={() => setCharging(true)} className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-brand text-white rounded-lg hover:bg-brand-hover shadow-sm transition-colors">
                   <Wallet size={15} /> Cobrar {money(sale.balance, sale?.currency)}
+                </button>
+              )}
+              {canIssue && (
+                <button type="button" data-action="issue-invoice" onClick={() => setCharging(true)} className={ghostButton}>
+                  <Receipt size={15} /> Emitir comprobante
                 </button>
               )}
               {canEdit && (
@@ -420,8 +429,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
                 </div>
               )}
               <div className="pt-2 mt-2 border-t border-dashed border-slate-200 space-y-1 text-slate-500">
-                <div className="flex justify-between"><span>Op. gravada</span><span className="tabular-nums">{money(sale.total - (sale.tip ?? 0) - sale.tax, sale?.currency)}</span></div>
-                <div className="flex justify-between"><span>IGV {sale.tax_rate}%{sale.prices_include_tax ? ' (incluido en el precio)' : ''}</span><span className="tabular-nums">{money(sale.tax, sale?.currency)}</span></div>
+                <TaxRows total={sale.total} tip={sale.tip ?? 0} tax={sale.tax} taxRate={sale.tax_rate} included={sale.prices_include_tax} detail={sale.tax_detail} currency={sale?.currency} />
                 {(sale.tip ?? 0) > 0 && <div className="flex justify-between" data-sale-tip><span>Propina</span><span className="tabular-nums">{money(sale.tip ?? 0, sale?.currency)}</span></div>}
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-slate-200">
@@ -462,7 +470,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
                 {sale.commissions.map((c) => (
                   <li key={c.id} className="flex items-start justify-between gap-3 px-5 py-3">
                     <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-slate-800">{c.professional ?? 'Profesional'}</span>
+                      <span className="block text-sm font-semibold text-slate-800">{c.professional ?? vocab.pro}</span>
                       <span className="block text-xs text-slate-500">{c.description} · {c.percent > 0 ? `${c.percent} % de ${money(c.base, sale?.currency)}` : ''}{c.fixed > 0 ? `${c.percent > 0 ? ' + ' : ''}${money(c.fixed, sale?.currency)} fijo` : ''} · {c.status_label}{c.source_label !== 'Venta' ? ` · ${c.source_label}` : ''}</span>
                     </span>
                     <span className={`text-sm font-bold tabular-nums ${c.amount < 0 ? 'text-rose-700' : 'text-slate-800'}`}>{money(c.amount, sale?.currency)}</span>
@@ -481,7 +489,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
               <div className="px-5 py-3 text-sm text-slate-600">
                 <span className="block">A nombre de <span className="font-semibold text-slate-800">{sale.invoice.customer_name ?? 'Cliente varios'}</span>{sale.invoice.customer_doc_number ? ` · ${sale.invoice.customer_doc_number}` : ''}</span>
                 <span className="block text-xs text-slate-500 mt-0.5">
-                  {momentOf(sale.invoice.issued_at)} · {sale.invoice.simulated ? 'Simulación: no se envió a SUNAT' : SUNAT_LABELS[sale.invoice.sunat_status]}
+                  {momentOf(sale.invoice.issued_at)} · {sale.invoice.simulated ? 'Comprobante de prueba (simulado): no se envió a SUNAT' : SUNAT_LABELS[sale.invoice.sunat_status]}
                 </span>
               </div>
             </section>

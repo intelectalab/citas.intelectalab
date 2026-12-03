@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const WEB = process.env.E2E_WEB || 'http://localhost:3005';
+const WEB = process.env.E2E_WEB || process.env.BASE_URL || 'http://localhost:3005';
 
 export default defineConfig({
   testDir: './tests',

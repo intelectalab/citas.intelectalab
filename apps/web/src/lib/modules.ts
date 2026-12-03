@@ -60,6 +60,8 @@ export const MODULE_GROUPS: ModuleGroup[] = [
     items: [
       { key: 'marketing', label: 'Campañas', hint: 'Enviar correos de promoción a un grupo de clientes' },
       { key: 'automations', label: 'Automatizaciones', hint: 'Mensajes que salen solos, por ejemplo en el cumpleaños o cuando un cliente deja de venir' },
+      { key: 'surveys', label: 'Encuestas y reseñas', hint: 'Preguntar al cliente cómo le fue después de cada atención y mostrar las mejores reseñas' },
+      { key: 'ai_assistant', label: 'Recepcionista con IA', hint: 'Contesta por WhatsApp, agenda, confirma y reprograma citas sola, y pasa a una persona cuando hace falta' },
     ],
   },
   {

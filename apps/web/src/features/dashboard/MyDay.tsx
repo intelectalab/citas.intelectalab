@@ -204,7 +204,7 @@ export default function MyDay({ data, onOpen, onChanged }: { data: MyDayData; on
           <ul className="grid grid-cols-3 gap-2">
             {data.next_days.map((d) => (
               <li key={d.day} data-next-day={d.day}>
-                <Link href="/agenda" className="block bg-slate-50 hover:bg-brand-soft/10 rounded-xl border border-slate-200/60 px-2 py-2.5 text-center transition-colors">
+                <Link href={`/agenda?fecha=${d.day.slice(0, 10)}`} className="block bg-slate-50 hover:bg-brand-soft/10 rounded-xl border border-slate-200/60 px-2 py-2.5 text-center transition-colors">
                   <span className="block text-[10px] text-slate-500 font-semibold uppercase">{formatDate(d.day, { weekday: 'short', day: 'numeric' })}</span>
                   <span className="block text-xl font-extrabold text-brand-ink">{d.count}</span>
                   <span className="block text-[10px] text-slate-400">{d.count === 1 ? 'cita' : 'citas'}</span>

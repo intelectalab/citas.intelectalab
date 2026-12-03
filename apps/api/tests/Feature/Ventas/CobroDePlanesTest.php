@@ -452,7 +452,7 @@ describe('transferencia solo en el plan anual', function () {
     beforeEach(function () {
         PlanTransfers::save(['enabled' => true, 'review_text' => '1 día hábil', 'accounts' => [['id' => 'bcp', 'type' => 'bank', 'bank' => 'BCP', 'holder' => 'Plataforma', 'account_number' => '123', 'currency' => 'PEN']]]);
         $this->co = $this->company();
-        $this->voucher = 'data:image/png;base64,' . base64_encode('imagen');
+        $this->voucher = 'data:image/png;base64,' . base64_encode("\x89PNG\r\n\x1a\n" . 'imagen');
     });
 
     it('rechaza la transferencia de un plan mensual', function () {
@@ -483,7 +483,11 @@ describe('Culqi para los links de pago de cada empresa', function () {
         expect($vista['culqi']['public_key'])->toBe('pk_test_empresa')
             ->and($vista['culqi']['amount'])->toBe(11800);
 
-        $this->postJson("/api/pay/{$link->token}/culqi", ['token' => 'tkn_test_cliente'])->assertOk()->assertJsonPath('result.status', 'paid');
+        $this->postJson("/api/pay/{$link->token}/culqi", ['token' => 'tkn_test_cliente'])->assertOk()->assertJsonPath('result.status', 'confirming');
+        expect($this->sale($this->venta['id'])->status)->not->toBe('paid');
+
+        $this->estado['cargos']['chr_test_1'] = ['object' => 'charge', 'id' => 'chr_test_1', 'amount' => 11800, 'outcome' => ['type' => 'venta_exitosa']];
+        $this->postJson("/api/webhooks/payments/culqi/{$this->co->tenant->id}", ['data' => json_encode(['id' => 'chr_test_1'])])->assertOk()->assertJsonPath('status', 'paid');
 
         expect($this->sale($this->venta['id'])->status)->toBe('paid')
             ->and(DB::table('payments')->where('sale_id', $this->venta['id'])->value('external_reference'))->toBe('chr_test_1')

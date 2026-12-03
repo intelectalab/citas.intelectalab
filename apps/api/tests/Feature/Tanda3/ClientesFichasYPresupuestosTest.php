@@ -159,7 +159,7 @@ it('abre, llena y firma una ficha sin cita, y otra empresa no la ve', function (
 
     $clave = $plantilla['fields'][0]['key'];
     $this->as($this->co->owner)->putJson("/api/record-sheets/{$id}", ['data' => [], 'sign' => true])->assertStatus(422);
-    $this->as($this->co->owner)->putJson("/api/record-sheets/{$id}", ['data' => [$clave => '12 kg'], 'sign' => true])->assertOk()->assertJsonPath('status', 'locked');
+    $this->as($this->co->owner)->putJson("/api/record-sheets/{$id}", ['data' => [$clave => '12 kg'], 'sign' => true])->assertOk()->assertJsonPath('status', 'signed');
 
     expect(DB::table('audit_events')->where('action', 'record.created_without_appointment')->where('entity_id', $id)->exists())->toBeTrue();
 

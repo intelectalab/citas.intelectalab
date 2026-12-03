@@ -42,7 +42,7 @@ class Surveys
 
     public static function enabled(Tenant $tenant): bool
     {
-        return self::ready() && (bool) AppointmentFlow::rule($tenant, 'surveys.enabled');
+        return self::ready() && $tenant->hasModule('surveys') && (bool) AppointmentFlow::rule($tenant, 'surveys.enabled');
     }
 
     public static function config(Tenant $tenant): array
@@ -157,7 +157,7 @@ class Surveys
                     continue;
                 }
 
-                $sent += self::deliver($tenant, $survey) ? 1 : 0;
+                $sent += Rls::asTenant($tenant->id, fn () => self::deliver($tenant, $survey)) ? 1 : 0;
             } catch (\Throwable $e) {
                 report($e);
             }
@@ -407,7 +407,7 @@ class Surveys
 
     public static function publicReviews(Tenant $tenant, int $limit = 6): ?array
     {
-        if (!self::ready() || !(bool) AppointmentFlow::rule($tenant, 'surveys.publish_reviews')) {
+        if (!self::ready() || !$tenant->hasModule('surveys') || !(bool) AppointmentFlow::rule($tenant, 'surveys.publish_reviews')) {
             return null;
         }
 

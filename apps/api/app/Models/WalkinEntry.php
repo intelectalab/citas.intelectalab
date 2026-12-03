@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class WalkinEntry extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasUuids;
 
     public const WAITING = 'waiting';

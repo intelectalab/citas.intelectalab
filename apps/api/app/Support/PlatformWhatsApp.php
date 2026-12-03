@@ -5,10 +5,12 @@ namespace App\Support;
 use App\Models\User;
 use App\Support\WhatsApp\SendFailed;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class PlatformWhatsApp
 {
@@ -110,6 +112,13 @@ class PlatformWhatsApp
         $sent = 0;
         $error = null;
 
+        if ($template !== '' && ($blocked = self::templateBlocker($template, (string) ($config['language'] ?? 'es')))) {
+            IntegrationLog::write(null, 'whatsapp', $provider->key(), 'send', false, $blocked);
+            PlatformLog::system('subscription.overdue_whatsapp', $tenantId, ['tipo' => self::KINDS[$kind] ?? $kind, 'enviados' => 0, 'resultado' => $blocked]);
+
+            return 0;
+        }
+
         foreach ($phones as $phone) {
             try {
                 $template !== ''
@@ -136,6 +145,9 @@ class PlatformWhatsApp
         $token = trim((string) ($values['token'] ?? '')) ?: (($old['provider'] ?? null) === $values['provider'] ? ($old['token'] ?? null) : null);
         $settings = [
             'phone_number_id' => trim((string) ($values['phone_number_id'] ?? '')) ?: null,
+            'business_account_id' => trim((string) ($values['business_account_id'] ?? '')) ?: null,
+            'catalog'         => ($old['provider'] ?? null) === $values['provider'] ? ($old['catalog'] ?? []) : [],
+            'catalog_synced_at' => ($old['provider'] ?? null) === $values['provider'] ? ($old['catalog_synced_at'] ?? null) : null,
             'language'        => trim((string) ($values['language'] ?? '')) ?: 'es',
             'templates'       => collect(array_keys(self::KINDS))->mapWithKeys(fn ($kind) => [$kind => trim((string) ($values['templates'][$kind] ?? '')) ?: null])->all(),
             'active'          => (bool) ($values['active'] ?? true),
@@ -192,6 +204,14 @@ class PlatformWhatsApp
             'saved'           => (bool) $config,
             'provider'        => $config['provider'] ?? null,
             'phone_number_id' => $config['phone_number_id'] ?? null,
+            'business_account_id' => $config['business_account_id'] ?? null,
+            'meta_templates'  => [
+                'ready'      => (bool) $config,
+                'verifiable' => $config ? self::verifiable($config) : false,
+                'catalog'    => self::catalog(),
+                'synced_at'  => !empty($config['catalog_synced_at']) ? Carbon::parse($config['catalog_synced_at'])->toIso8601String() : null,
+                'categories' => collect(WhatsAppTemplates::CATEGORIES)->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values()->all(),
+            ],
             'language'        => $config['language'] ?? 'es',
             'templates'       => $config['templates'] ?? array_fill_keys(array_keys(self::KINDS), null),
             'active'          => (bool) ($config['active'] ?? true),
@@ -200,5 +220,165 @@ class PlatformWhatsApp
             'providers'       => collect(self::PROVIDERS)->except(app()->isProduction() ? ['simulated'] : [])->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values()->all(),
             'kinds'           => collect(self::KINDS)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values()->all(),
         ];
+    }
+
+    public static function verifiable(array $config): bool
+    {
+        if (WhatsApp::simulated($config)) {
+            return false;
+        }
+
+        return $config['provider'] === '360dialog' || ($config['provider'] === 'cloud' && !empty($config['business_account_id']));
+    }
+
+    public static function catalog(): array
+    {
+        $config = self::config();
+        $order = fn (?string $status) => ['APPROVED' => 0, 'PENDING' => 1, 'REJECTED' => 2][$status ?? ''] ?? 3;
+
+        return collect($config['catalog'] ?? [])
+            ->map(fn ($row) => $row + ['id' => $row['name'] . '|' . $row['language'], 'status_label' => WhatsAppTemplates::STATUS_LABELS[$row['status'] ?? 'UNKNOWN'] ?? ($row['status'] ?? ''), 'submitted_at' => null, 'synced_at' => null])
+            ->sortBy(fn ($row) => $order($row['status'] ?? null) . '|' . $row['name'])
+            ->values()->all();
+    }
+
+    private static function storeCatalog(array $catalog, bool $synced): void
+    {
+        $row = self::row();
+
+        if (!$row) {
+            return;
+        }
+
+        $settings = is_string($row->settings) ? (json_decode($row->settings, true) ?: []) : (array) $row->settings;
+        $settings['catalog'] = array_values($catalog);
+
+        if ($synced) {
+            $settings['catalog_synced_at'] = now()->toIso8601String();
+        }
+
+        DB::table('platform_integrations')->where('id', $row->id)->update(['settings' => json_encode($settings), 'updated_at' => now()]);
+        self::forget();
+    }
+
+    public static function syncTemplates(): array
+    {
+        $config = self::config();
+
+        if (!$config) {
+            return ['ok' => false, 'message' => 'Primero guarda los datos de WhatsApp de la plataforma.', 'count' => 0];
+        }
+
+        $provider = WhatsApp::provider($config);
+        Cache::put('platform-wa-templates-sync', now()->toIso8601String(), now()->addMinutes(WhatsAppTemplates::RETRY_MINUTES));
+        $result = $provider->templates($config);
+
+        if (!$result['ok'] || empty($result['listed'])) {
+            $message = $result['ok'] ? 'WhatsApp respondió, pero sin la lista de plantillas. Vuelve a intentarlo en unos minutos.' : $result['message'];
+            IntegrationLog::write(null, 'whatsapp', $provider->key(), 'templates', false, $message);
+
+            return ['ok' => false, 'message' => $message, 'count' => 0];
+        }
+
+        $previous = collect($config['catalog'] ?? [])->keyBy(fn ($row) => $row['name'] . '|' . $row['language']);
+        $seen = [];
+        $catalog = [];
+
+        foreach ($result['templates'] as $template) {
+            $language = mb_substr($template['language'] ?: 'es', 0, 10);
+            $name = mb_substr($template['name'], 0, 120);
+            $seen[] = "{$name}|{$language}";
+            $catalog[] = [
+                'name'     => $name,
+                'language' => $language,
+                'status'   => WhatsAppTemplates::normalizeStatus($template['status'] ?? null),
+                'category' => $template['category'] ?? null,
+                'body'     => (string) ($template['body'] ?? ''),
+                'params'   => (int) ($template['params'] ?? 0),
+                'reason'   => !empty($template['reason']) && strtoupper((string) $template['reason']) !== 'NONE' ? mb_substr((string) $template['reason'], 0, 500) : null,
+            ];
+        }
+
+        foreach ($previous as $key => $row) {
+            if (!in_array($key, $seen, true)) {
+                $catalog[] = ['status' => 'DELETED'] + $row;
+            }
+        }
+
+        self::storeCatalog($catalog, true);
+        IntegrationLog::write(null, 'whatsapp', $provider->key(), 'templates', true, count($result['templates']) . ' plantillas de la plataforma leídas y guardadas.');
+
+        return ['ok' => true, 'message' => null, 'count' => count($result['templates'])];
+    }
+
+    public static function submitTemplate(array $data): array
+    {
+        $config = self::config();
+
+        if (!$config) {
+            throw ValidationException::withMessages(['name' => 'Primero guarda los datos de WhatsApp de la plataforma.']);
+        }
+
+        $built = WhatsAppTemplates::payload($data);
+        $name = $data['name'];
+        $language = $built['payload']['language'];
+        $catalog = collect($config['catalog'] ?? []);
+        $existing = $catalog->first(fn ($row) => $row['name'] === $name && $row['language'] === $language);
+
+        if ($existing && !in_array($existing['status'], ['DELETED', 'REJECTED'], true)) {
+            throw ValidationException::withMessages(['name' => 'Ya hay una plantilla con ese nombre e idioma (' . mb_strtolower(WhatsAppTemplates::STATUS_LABELS[$existing['status']] ?? $existing['status']) . '). Usa otro nombre.']);
+        }
+
+        $provider = WhatsApp::provider($config);
+        $result = WhatsApp::simulated($config)
+            ? ['ok' => true, 'id' => 'sim-' . Str::lower(Str::random(10)), 'status' => 'APPROVED', 'message' => null]
+            : $provider->createTemplate($config, $built['payload']);
+
+        IntegrationLog::write(null, 'whatsapp', $provider->key(), 'templates', $result['ok'], $result['ok'] ? "Plantilla «{$name}» de la plataforma enviada a revisión." : $result['message']);
+
+        if (!$result['ok']) {
+            throw ValidationException::withMessages(['name' => $result['message']]);
+        }
+
+        $row = [
+            'name'     => $name,
+            'language' => $language,
+            'status'   => WhatsAppTemplates::normalizeStatus($result['status'] ?? 'PENDING'),
+            'category' => $data['category'],
+            'body'     => $built['body'],
+            'params'   => $built['params'],
+            'reason'   => null,
+        ];
+
+        self::storeCatalog($catalog->reject(fn ($r) => $r['name'] === $name && $r['language'] === $language)->push($row)->values()->all(), false);
+
+        return $row + ['status_label' => WhatsAppTemplates::STATUS_LABELS[$row['status']] ?? $row['status']];
+    }
+
+    public static function templateBlocker(string $name, string $language): ?string
+    {
+        $config = self::config();
+
+        if (!$config || !self::verifiable($config)) {
+            return null;
+        }
+
+        $language = $language ?: 'es';
+        $find = fn () => collect(self::config()['catalog'] ?? [])->first(fn ($row) => $row['name'] === $name && $row['language'] === $language);
+        $found = $find();
+        $stale = empty($config['catalog_synced_at']) || Carbon::parse($config['catalog_synced_at'])->lt(now()->subMinutes(WhatsAppTemplates::STALE_MINUTES));
+
+        if ((!$found || $stale) && !Cache::has('platform-wa-templates-sync')) {
+            self::syncTemplates();
+            $found = $find();
+        }
+
+        if (!$found) {
+            return "La plantilla «{$name}» no está en la cuenta de WhatsApp de la plataforma: no se envió. El aviso salió por correo.";
+        }
+
+        return ($found['status'] ?? null) === 'APPROVED'
+            ? null
+            : "La plantilla «{$name}» no está aprobada por Meta (" . mb_strtolower(WhatsAppTemplates::STATUS_LABELS[$found['status']] ?? $found['status']) . '): no se envió. El aviso salió por correo.';
     }
 }

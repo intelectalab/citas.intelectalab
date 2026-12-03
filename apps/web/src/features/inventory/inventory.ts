@@ -134,7 +134,7 @@ export interface PurchaseOrder {
   warehouse_id: string;
   branch_id: string;
   branch_name: string;
-  status: 'draft' | 'ordered' | 'partial' | 'received' | 'cancelled';
+  status: 'draft' | 'sent' | 'ordered' | 'partial' | 'received' | 'cancelled';
   status_label: string;
   subtotal: number;
   tax: number;
@@ -190,6 +190,7 @@ export const TRANSFER_TONES: Record<StockTransfer['status'], string> = {
 
 export const PURCHASE_TONES: Record<PurchaseOrder['status'], string> = {
   draft: 'bg-slate-100 text-slate-600',
+  sent: 'bg-amber-50 text-amber-700',
   ordered: 'bg-amber-50 text-amber-700',
   partial: 'bg-blue-50 text-blue-700',
   received: 'bg-emerald-50 text-emerald-700',

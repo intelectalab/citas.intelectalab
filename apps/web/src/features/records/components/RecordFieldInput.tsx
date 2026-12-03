@@ -23,6 +23,11 @@ const chip = (active: boolean, disabled?: boolean) =>
 export default function RecordFieldInput({ field, value, onChange, disabled = false }: RecordFieldInputProps) {
   const label = field.label;
 
+  if (disabled && (field.type === 'textarea' || field.type === 'number' || !field.type || field.type === 'text')) {
+    const shown = value === null || value === undefined || value === '' ? '' : String(value);
+    return <p className="text-sm text-slate-800 whitespace-pre-wrap break-words" aria-label={label} data-readonly-text>{shown || '—'}</p>;
+  }
+
   switch (field.type) {
     case 'textarea':
       return (
@@ -133,6 +138,9 @@ export default function RecordFieldInput({ field, value, onChange, disabled = fa
       );
 
     case 'date':
+      if (disabled) {
+        return <p className="text-sm text-slate-800" data-readonly-date>{value ? formatDate(String(value).slice(0, 10), { day: 'numeric', month: 'long', year: 'numeric' }) : '—'}</p>;
+      }
       return (
         <DateField
           ariaLabel={label}
@@ -146,6 +154,14 @@ export default function RecordFieldInput({ field, value, onChange, disabled = fa
     case 'next_control': {
       const date = (value as { date?: string } | null)?.date ?? '';
       const suggested = field.days ? addDays(todayISO(), Number(field.days)) : null;
+      if (disabled) {
+        return (
+          <p className="flex items-center gap-1.5 text-sm text-slate-800" data-readonly-next-control>
+            <CalendarClock size={14} className="text-slate-400 shrink-0" />
+            {date ? formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Sin próximo control'}
+          </p>
+        );
+      }
       return (
         <div className="flex flex-wrap items-center gap-2">
           <DateField
@@ -161,7 +177,7 @@ export default function RecordFieldInput({ field, value, onChange, disabled = fa
               onClick={() => onChange({ date: suggested })}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-700 hover:bg-amber-100 transition-colors"
             >
-              <CalendarClock size={13} /> Sugerido: en {field.days} días
+              <CalendarClock size={13} /> Sugerido: en {field.days} {field.days === 1 ? 'día' : 'días'}
             </button>
           )}
           {date && <span className="text-xs text-slate-500">{formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>}

@@ -220,6 +220,50 @@ class PlanOperationsController extends Controller
         return response()->json($this->presentErrorSettings());
     }
 
+    public const HELP_ROLES = [
+        'owner'        => 'Administrador',
+        'manager'      => 'Gerente de sede',
+        'reception'    => 'Recepción',
+        'cashier'      => 'Caja',
+        'professional' => 'Profesional',
+        'marketing'    => 'Marketing',
+        'warehouse'    => 'Almacén',
+        'customer'     => 'Cliente (portal)',
+    ];
+
+    private static function rolesOf(object $row): array
+    {
+        $roles = isset($row->roles) ? json_decode((string) $row->roles, true) : null;
+
+        return is_array($roles) ? array_values($roles) : [];
+    }
+
+    private static function encodeRoles(array $values): array
+    {
+        if (array_key_exists('roles', $values)) {
+            $values['roles'] = Schema::hasColumn('help_articles', 'roles') ? (empty($values['roles']) ? null : json_encode(array_values(array_unique($values['roles'])))) : null;
+
+            if (!Schema::hasColumn('help_articles', 'roles')) {
+                unset($values['roles']);
+            }
+        }
+
+        return $values;
+    }
+
+    public function portalHelp()
+    {
+        if (!$this->helpReady() || !Schema::hasColumn('help_articles', 'roles')) {
+            return response()->json(['items' => []]);
+        }
+
+        return response()->json([
+            'items' => DB::table('help_articles')->where('is_active', true)->whereRaw("roles @> '[\"customer\"]'::jsonb")
+                ->orderBy('sort_order')->orderBy('title')->get()
+                ->map(fn ($row) => ['id' => $row->id, 'title' => $row->title, 'summary' => $row->summary, 'body' => $row->body])->values(),
+        ]);
+    }
+
     private function helpReady(): bool
     {
         return Schema::hasTable('help_articles');
@@ -237,6 +281,8 @@ class PlanOperationsController extends Controller
             'replaces_topic' => 'nullable|string|max:120',
             'is_active'      => 'boolean',
             'sort_order'     => 'nullable|integer|min:0|max:9999',
+            'roles'          => 'nullable|array',
+            'roles.*'        => [Rule::in(array_keys(self::HELP_ROLES))],
         ];
     }
 
@@ -265,6 +311,7 @@ class PlanOperationsController extends Controller
             'replaces_topic' => $row->replaces_topic,
             'is_active'      => (bool) $row->is_active,
             'sort_order'     => (int) $row->sort_order,
+            'roles'          => self::rolesOf($row),
             'updated_at'     => $row->updated_at,
         ];
     }
@@ -275,6 +322,7 @@ class PlanOperationsController extends Controller
 
         return response()->json([
             'items'       => DB::table('help_articles')->orderBy('category')->orderBy('sort_order')->orderBy('title')->get()->map(fn ($row) => $this->presentArticle($row))->values(),
+            'roles'       => collect(self::HELP_ROLES)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
             'permissions' => collect(Access::CATALOG)->flatMap(fn ($definition, $key) => collect($definition['actions'])->map(fn ($label, $action) => ['value' => "{$key}.{$action}", 'label' => "{$definition['label']}: {$label}"])->values())->values(),
         ]);
     }
@@ -284,6 +332,7 @@ class PlanOperationsController extends Controller
         abort_unless($this->helpReady(), 503, self::HELP_NOT_READY);
         $values = $request->validate($this->articleRules(), $this->articleMessages());
         $values['body'] = \App\Support\RichText::normalize($values['body']);
+        $values = self::encodeRoles($values);
         $slug = Str::slug($values['title']) ?: 'articulo';
         $values['slug'] = DB::table('help_articles')->where('slug', $slug)->exists() ? $slug . '-' . Str::lower(Str::random(4)) : $slug;
         $id = (string) Str::uuid();
@@ -305,7 +354,7 @@ class PlanOperationsController extends Controller
             $values['body'] = \App\Support\RichText::normalize($values['body']);
         }
 
-        DB::table('help_articles')->where('id', $article)->update($values + ['updated_at' => now()]);
+        DB::table('help_articles')->where('id', $article)->update(self::encodeRoles($values) + ['updated_at' => now()]);
         Audit::log($request, array_key_exists('is_active', $values) && count($values) === 1 ? ($values['is_active'] ? 'platform.help_article_enabled' : 'platform.help_article_disabled') : 'platform.help_article_updated', ['entity_type' => 'help_article', 'entity_id' => $article, 'entity_label' => $values['title'] ?? $row->title]);
 
         return response()->json($this->presentArticle(DB::table('help_articles')->where('id', $article)->first()));
@@ -319,6 +368,8 @@ class PlanOperationsController extends Controller
 
         $user = $request->user();
         $rows = DB::table('help_articles')->get();
+        $mine = $user->roles()->pluck('slug')->all();
+        $rows = $rows->filter(fn ($row) => !self::rolesOf($row) || array_intersect(self::rolesOf($row), $mine));
 
         return response()->json([
             'ready'  => true,

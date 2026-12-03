@@ -110,6 +110,14 @@ export default function TenantsTable() {
     fetchTenants();
   }, []);
 
+  useEffect(() => {
+    const reselect = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === '/admin/tenants') fetchTenants(searchTerm, filters);
+    };
+    window.addEventListener('menu:select', reselect);
+    return () => window.removeEventListener('menu:select', reselect);
+  });
+
   const handleSearchChange = (val: string) => {
     setSearchTerm(val);
     fetchTenants(val, filters);
@@ -128,7 +136,7 @@ export default function TenantsTable() {
 
   const metricCards: MetricCardItem[] = [
     {
-      title: 'Tenants activos',
+      title: 'Empresas activas',
       value: totalActiveTenants,
       icon: <CheckCircle size={18} />,
       iconColorClass: 'text-emerald-500',
@@ -136,7 +144,7 @@ export default function TenantsTable() {
       borderColorClass: filters.status === 'active' ? 'border-emerald-500 ring-2 ring-emerald-100 shadow-sm' : 'hover:border-emerald-300',
     },
     {
-      title: 'Tenants suspendidos o inactivos',
+      title: 'Empresas suspendidas o inactivas',
       value: totalInactiveTenants,
       icon: <XCircle size={18} />,
       iconColorClass: 'text-slate-400',
@@ -218,7 +226,7 @@ export default function TenantsTable() {
 
   const columns: Column<Tenant>[] = [
     {
-      header: 'Nombre del Tenant',
+      header: 'Nombre de la empresa',
       cell: (tenant) => (
         <div key={`name-${tenant.id}`} className={styles.customerCell}>
           <div className={styles.avatar}>
@@ -361,12 +369,12 @@ export default function TenantsTable() {
   return (
     <div className="space-y-6 mb-8">
       <DataTable<Tenant>
-        title="Gestión de Tenants"
-        primaryActionLabel={canManage ? 'Nuevo Tenant' : undefined}
+        title="Empresas"
+        primaryActionLabel={canManage ? 'Nueva empresa' : undefined}
         onPrimaryAction={canManage ? openCreateModal : undefined}
         metricCards={metricCards}
         tabs={[
-          { id: 'all', label: 'Todos los tenants', count: safeTenants.length },
+          { id: 'all', label: 'Todas las empresas', count: safeTenants.length },
         ]}
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -391,7 +399,7 @@ export default function TenantsTable() {
         exportScreen="admin-tenants"
         exportColumns={exportColumns}
         getItemKey={(tenant) => tenant.id}
-        entityLabel="tenants registrados"
+        entityLabel="empresas registradas"
       />
 
       <FormTenant

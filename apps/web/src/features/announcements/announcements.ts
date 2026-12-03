@@ -1,4 +1,6 @@
-export type AnnouncementKind = 'news' | 'maintenance' | 'important';
+import type { PanelSchemas } from '@/types/panel';
+
+export type AnnouncementKind = PanelSchemas['AnnouncementKind'];
 
 export interface Announcement {
   id: string;
@@ -20,18 +22,8 @@ export interface Announcement {
   dismissals: number;
 }
 
-export interface FeedItem {
-  id: string;
-  title: string;
-  body: string;
-  kind: AnnouncementKind;
-  kind_label: string;
-  starts_at: string;
-  ends_at: string | null;
-  link_url?: string | null;
-  link_label?: string | null;
-  dismissed?: boolean;
-}
+export type FeedItem = PanelSchemas['AnnouncementFeedItem'];
+export type AnnouncementFeed = PanelSchemas['AnnouncementFeed'];
 
 export const KIND_TONE: Record<AnnouncementKind, string> = {
   news: 'bg-sky-50 text-sky-700',

@@ -42,12 +42,12 @@ beforeEach(function () {
     $this->correos = fn () => DB::table('messages')->where('tenant_id', $this->co->tenant->id)->where('kind', 'automation');
 });
 
-it('cada empresa tiene sus cinco automatizaciones apagadas de fábrica', function () {
+it('cada empresa tiene sus nueve automatizaciones apagadas de fábrica', function () {
     $reglas = ($this->reglas)();
 
-    expect($reglas->keys()->sort()->values()->all())->toBe(['birthday', 'first_visit', 'inactive', 'loyal', 'no_show'])
+    expect($reglas->keys()->sort()->values()->all())->toBe(['appointment_cancelled', 'birthday', 'first_visit', 'inactive', 'loyal', 'membership_expiring', 'no_show', 'package_low', 'vip'])
         ->and($reglas->every(fn ($r) => $r['active'] === false))->toBeTrue()
-        ->and(DB::table('automation_rules')->where('tenant_id', $this->co->tenant->id)->count())->toBe(5);
+        ->and(DB::table('automation_rules')->where('tenant_id', $this->co->tenant->id)->count())->toBe(9);
 });
 
 it('no deja encender sin el correo de la empresa configurado', function () {

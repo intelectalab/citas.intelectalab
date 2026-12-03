@@ -38,7 +38,7 @@ export const dueLabel = (days: number): string => {
   if (days === 1) return 'Mañana';
   if (days === -1) return 'Venció ayer';
   if (days < 0) return `Venció hace ${-days} días`;
-  if (days < 30) return `En ${days} días`;
+  if (days < 30) return `En ${days} ${days === 1 ? 'día' : 'días'}`;
   const weeks = Math.round(days / 7);
   return weeks < 9 ? `En ${weeks} semanas` : `En ${Math.round(days / 30)} meses`;
 };

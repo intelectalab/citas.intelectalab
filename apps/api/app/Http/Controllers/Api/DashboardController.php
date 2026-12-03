@@ -58,7 +58,7 @@ class DashboardController extends Controller
         $upcoming = $today->filter(fn (Appointment $a) => in_array($a->status, self::OPEN, true) && $a->ends_at->gte($now))->take(8)->values();
         $branches = $own ? collect() : $active->groupBy('branch_id')->map(fn ($group) => ['name' => $group->first()->branch?->name, 'count' => $group->count()])->sortByDesc('count')->values();
 
-        $monthAgo = $dayStart->copy()->subDays(30);
+        $monthAgo = $dayStart->copy()->subDays(29);
         $currency = Currency::of($tenant);
         $value = Currency::ready() ? "coalesce(sum(price) filter (where appointments.currency = '{$currency}'), 0) as value" : 'coalesce(sum(price), 0) as value';
         $byStatus = $between($appointments(), $monthAgo, $now)->select('appointments.status', DB::raw('count(*) as total'), DB::raw($value))->groupBy('status')->get()->keyBy('status');
@@ -123,6 +123,10 @@ class DashboardController extends Controller
             ];
         }
 
+        $agenda = $user->allows('agenda.view');
+        $needs = ['to_confirm' => 'agenda.view', 'unclosed' => 'agenda.view', 'blocked' => 'agenda.view', 'recalls' => 'recalls.view', 'waitlist' => 'waitlist.view', 'draft_records' => 'records.view'];
+        $pending = array_values(array_filter($pending, fn (array $item) => !isset($needs[$item['key']]) || $user->allows($needs[$item['key']])));
+
         $pending = array_merge($pending, \App\Support\HomeBoard::attention($tenant, $user, $own, $limit, $now));
 
         $activity = AppointmentStatusHistory::where('tenant_id', $tenant->id)
@@ -137,6 +141,7 @@ class DashboardController extends Controller
 
         return response()->json([
             'scope' => $own ? 'own' : 'company',
+            'agenda' => $agenda,
             'money' => $money,
             'today' => [
                 'total'        => $active->count(),
@@ -149,7 +154,7 @@ class DashboardController extends Controller
                 'released'     => $today->whereIn('status', AppointmentFlow::RELEASED)->count(),
                 'occupancy'    => $scheduled > 0 ? min(100, (int) round($booked * 100 / $scheduled)) : null,
                 'branches'     => $branches,
-                'upcoming'     => $upcoming->map(fn (Appointment $a) => [
+                'upcoming'     => ($agenda ? $upcoming : collect())->map(fn (Appointment $a) => [
                     'id'           => $a->id,
                     'starts_at'    => $local($a->starts_at),
                     'who'          => $who($a),
@@ -177,9 +182,10 @@ class DashboardController extends Controller
             'revenue'   => $revenue['days'] ?? null,
             'low_stock' => $stockList,
             'marketing' => $own ? null : \App\Support\HomeBoard::marketing($tenant, $user),
+            'assistant' => $own ? null : \App\Support\HomeBoard::assistant($tenant, $user),
             'my_day'    => $own ? \App\Support\HomeBoard::myDay($tenant, $user, $own, $limit, $now) : null,
             'pending'  => $pending,
-            'activity' => $activity->map(fn (AppointmentStatusHistory $event) => [
+            'activity' => ($agenda ? $activity : collect())->map(fn (AppointmentStatusHistory $event) => [
                 'at'      => $local($event->created_at),
                 'from'    => $event->from_status,
                 'to'      => $event->to_status,

@@ -162,7 +162,7 @@ export default function PlatformOverdue({ onChanged }: { onChanged?: () => void 
                 ['Tarjeta', open.card ? `${open.card}${open.saved_card ? '' : ' (la cobra Mercado Pago)'}` : 'Sin tarjeta guardada'],
                 ['Queda en solo lectura', longDay(open.readonly_on)],
                 ['Se cancela', longDay(open.cancel_on)],
-                ['Prórroga dada', open.extra_days ? `${open.extra_days} días` : null],
+                ['Prórroga dada', open.extra_days ? `${open.extra_days} ${open.extra_days === 1 ? 'día' : 'días'}` : null],
                 ['Último rechazo', open.last_failure],
               ] as [string, string | null][]).filter(([, value]) => value).map(([label, value]) => (
                 <div key={label} className="flex items-center justify-between gap-3 px-4 py-2.5">

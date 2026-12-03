@@ -24,6 +24,7 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { money, momentOf, SALE_BADGES } from '@/features/sales/sales';
 import { TEETH_ROWS } from '@/features/records/records';
+import { markedTeeth, teethByLine as linesWithTeeth } from '../teeth';
 import { useAuth } from '@/hooks/useAuth';
 
 const STEPS = ['Borrador', 'Enviado', 'Aprobado', 'En tratamiento', 'Terminado'];
@@ -36,10 +37,6 @@ const stepOf = (quote: { status: string; sessions_total: number; sessions_used: 
   if (quote.sessions_used > 0) return 3;
   return 2;
 };
-
-const ALL_TEETH = new Set(TEETH_ROWS.flat());
-
-const teethOf = (zone: string | null): string[] => (zone ?? '').match(/\d{2}/g)?.filter((tooth) => ALL_TEETH.has(tooth)) ?? [];
 
 const dayOf = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '') : '—';
@@ -60,6 +57,7 @@ interface Props {
   onCancelAccepted: (quote: QuoteRow) => void;
   onUpdated: (data: QuotesBoardData, notice: string) => void;
   onSchedule?: (quote: QuoteRow, serviceId: string | null) => void;
+  dentalChart?: boolean;
 }
 
 const sectionTitle = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
@@ -74,10 +72,12 @@ export default function QuoteDetailDrawer({
   onCancelAccepted,
   onUpdated,
   onSchedule,
+  dentalChart = false,
 }: Props) {
-  const { user, can: allowed, hasModule } = useAuth();
+  const { can: allowed, hasModule } = useAuth();
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [pickedTooth, setPickedTooth] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [manual, setManual] = useState<{ itemId: string; note: string } | null>(null);
   const [rejecting, setRejecting] = useState<string | null>(null);
@@ -169,9 +169,8 @@ export default function QuoteDetailDrawer({
   const step = stepOf(quote);
   const nextItem = quote.items.find((item) => item.item_type === 'service' && item.sessions_total > item.sessions_used) ?? quote.items.find((item) => item.sessions_total > item.sessions_used) ?? null;
   const canSchedule = Boolean(onSchedule) && quote.status === 'accepted' && nextItem !== null && hasModule('agenda') && allowed('agenda.create');
-  const teethByLine = user?.tenant?.business_type !== 'dental' ? [] : quote.items.map((item) => ({ item, teeth: teethOf(item.zone) })).filter((line) => line.teeth.length > 0);
-  const marked = new Map<string, string[]>();
-  teethByLine.forEach(({ item, teeth }) => teeth.forEach((tooth) => marked.set(tooth, [...(marked.get(tooth) ?? []), item.description])));
+  const teethByLine = dentalChart ? linesWithTeeth(quote.items) : [];
+  const marked = markedTeeth(teethByLine);
 
   return (
     <FormDrawer
@@ -239,7 +238,7 @@ export default function QuoteDetailDrawer({
             <div className="space-y-1.5 pt-2 border-t border-slate-200/70">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-brand-ink">
-                  Avance clínico: {quote.sessions_used} de {quote.sessions_total} sesiones realizadas
+                  Avance clínico: {quote.sessions_used} de {quote.sessions_total} {quote.sessions_total === 1 ? 'sesión' : 'sesiones'} realizadas
                 </span>
                 <span className="font-black text-brand-accent">{quote.progress_percent}%</span>
               </div>
@@ -472,25 +471,33 @@ export default function QuoteDetailDrawer({
             <div>
               <div className="max-w-md mx-auto space-y-2">
                 {TEETH_ROWS.map((row, rowIndex) => (
-                  <div key={rowIndex} className="flex gap-0.5 sm:gap-1">
+                  <div key={rowIndex} className="grid grid-cols-8 gap-1 sm:flex sm:gap-1">
                     {row.map((tooth, index) => {
                       const lines = marked.get(tooth);
                       return (
-                        <span
+                        <button
+                          type="button"
                           key={tooth}
                           data-tooth={tooth}
                           data-marked={lines ? 'yes' : 'no'}
-                          title={lines ? `Pieza ${tooth}: ${lines.join(', ')}` : `Pieza ${tooth}`}
-                          className={`flex-1 min-w-0 h-8 rounded-md border text-[9px] sm:text-[10px] font-bold flex items-center justify-center ${index === 8 ? 'ml-1.5' : ''} ${lines ? 'bg-brand text-white border-brand' : 'bg-white border-slate-200 text-slate-400'}`}
+                          aria-pressed={pickedTooth === tooth}
+                          aria-label={`Pieza ${tooth}`}
+                          onClick={() => setPickedTooth(pickedTooth === tooth ? null : tooth)}
+                          className={`flex-1 min-w-0 h-9 sm:h-8 rounded-md border text-[11px] sm:text-[10px] font-bold flex items-center justify-center ${index === 8 ? 'sm:ml-1.5' : ''} ${lines ? 'bg-brand text-white border-brand' : 'bg-white border-slate-200 text-slate-400'} ${pickedTooth === tooth ? 'ring-2 ring-offset-1 ring-slate-800' : ''}`}
                         >
                           {tooth}
-                        </span>
+                        </button>
                       );
                     })}
                   </div>
                 ))}
               </div>
             </div>
+            {pickedTooth && (
+              <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700" data-picked-tooth>
+                Pieza {pickedTooth}: {marked.get(pickedTooth)?.join(', ') ?? 'no entra en este tratamiento.'}
+              </p>
+            )}
             <ul className="space-y-1 text-xs text-slate-600">
               {teethByLine.map(({ item, teeth }) => (
                 <li key={item.id}><span className="font-semibold text-slate-800">{item.description}:</span> piezas {teeth.join(', ')}</li>

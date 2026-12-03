@@ -210,7 +210,7 @@ export default function FunnelPage() {
   ];
 
   const metricCards: MetricCardItem[] = extras ? [
-    { title: `Pruebas que vencen en ${extras.days} días`, value: extras.expiring.length, icon: <Hourglass size={18} />, iconColorClass: 'text-amber-600', onClick: () => document.getElementById('funnel-call-today')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+    { title: `Pruebas que vencen en ${extras.days} ${extras.days === 1 ? 'día' : 'días'}`, value: extras.expiring.length, icon: <Hourglass size={18} />, iconColorClass: 'text-amber-600', onClick: () => document.getElementById('funnel-call-today')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
     { title: 'Llegaron por el chat', value: extras.chatbot, icon: <MessageCircle size={18} />, iconColorClass: 'text-sky-600', hint: 'En las fechas elegidas', onClick: () => { setOnly(only === 'chatbot' ? '' : 'chatbot'); setTab('all'); }, borderColorClass: only === 'chatbot' ? 'border-sky-500 ring-2 ring-sky-100 shadow-sm' : 'hover:border-sky-300' },
     { title: 'Llegaron con cupón', value: extras.coupon, icon: <TicketPercent size={18} />, iconColorClass: 'text-emerald-600', hint: 'En las fechas elegidas', onClick: () => { setOnly(only === 'coupon' ? '' : 'coupon'); setTab('all'); }, borderColorClass: only === 'coupon' ? 'border-emerald-500 ring-2 ring-emerald-100 shadow-sm' : 'hover:border-emerald-300' },
   ] : [];
@@ -271,7 +271,7 @@ export default function FunnelPage() {
       {extras && (
         <div id="funnel-call-today" className={`${card} p-5 space-y-3`} data-funnel-expiring>
           <SectionTitle><Phone size={16} className="text-brand-accent" /> Llamar hoy: pruebas por vencer</SectionTitle>
-          <p className="text-xs text-slate-500">Empresas en prueba gratis que terminan en los próximos {extras.days} días y aún no guardaron tarjeta. Una llamada a tiempo ayuda a que se queden.</p>
+          <p className="text-xs text-slate-500">Empresas en prueba gratis que terminan en los próximos {extras.days} {extras.days === 1 ? 'día' : 'días'} y aún no guardaron tarjeta. Una llamada a tiempo ayuda a que se queden.</p>
           {extras.expiring.length === 0 ? <p className="text-sm text-slate-500">Ninguna prueba vence en estos días.</p> : (
             <ul className="divide-y divide-slate-100">
               {extras.expiring.map((row) => (

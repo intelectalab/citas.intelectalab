@@ -21,6 +21,8 @@ class Messaging
 
     public const NOT_CONFIGURED = 'No enviado: tu empresa aún no configura su correo (Configuración → Correo).';
 
+    public const NO_MARKETING_CONSENT = 'No enviado: el cliente ya no acepta recibir promociones por correo.';
+
     public const MAX_ATTEMPTS = 3;
 
     public const STATUS_LABELS = [
@@ -393,12 +395,17 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         [$status, $error] = match (true) {
             $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) => ['not_sent', 'No enviado: el cliente no tiene un correo registrado.'],
             !self::emailReady($tenant->id) => ['not_sent', self::NOT_CONFIGURED],
+            EmailBounces::suppressed($tenant->id, $email) => ['not_sent', EmailBounces::NOT_SENT],
             $scheduled && Carbon::parse($scheduled)->isFuture() => ['scheduled', null],
             default => ['queued', null],
         };
 
         if ($data['dedupe_key'] && DB::table('messages')->where('tenant_id', $tenant->id)->where('dedupe_key', $data['dedupe_key'])->exists()) {
             return null;
+        }
+
+        if ($status === 'not_sent' && ($sms = Sms::fallback($tenant, $data))) {
+            return $sms;
         }
 
         $id = (string) Str::uuid();
@@ -442,7 +449,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         }
 
         $attributes->set('messaging_kick', $pending + [$tenantId => true]);
-        app()->terminating(fn () => Rls::within($tenantId, true, fn () => self::process($tenantId)));
+        Queues::run(new \App\Jobs\ProcessMessagesJob($tenantId), fn () => self::process($tenantId), $tenantId);
     }
 
     public static function due(?string $tenantId = null)
@@ -469,17 +476,30 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
                 continue;
             }
 
-            $result = self::deliver($message);
+            $result = Rls::asTenant($message->tenant_id, fn () => self::deliver($message));
             $done[$result]++;
         }
 
         return $done;
     }
 
+    public static function marketingAllowed(object $message): bool
+    {
+        if (!$message->customer_id || !Schema::hasTable('customer_consents')) {
+            return true;
+        }
+
+        return (bool) DB::table('customer_consents')->where('tenant_id', $message->tenant_id)->where('customer_id', $message->customer_id)->where('channel', 'email')->value('granted');
+    }
+
     private static function deliver(object $message): string
     {
         if ($message->channel === 'whatsapp') {
             return WhatsApp::deliver($message);
+        }
+
+        if ($message->channel === 'sms') {
+            return Sms::deliver($message);
         }
 
         $config = self::emailConfig($message->tenant_id);
@@ -491,6 +511,12 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         }
 
         $capTenant = $message->kind === 'campaign' ? Tenant::find($message->tenant_id) : null;
+
+        if ($message->kind === 'campaign' && !self::marketingAllowed($message)) {
+            DB::table('messages')->where('id', $message->id)->update(['status' => 'not_sent', 'error' => self::NO_MARKETING_CONSENT, 'updated_at' => now()]);
+
+            return 'not_sent';
+        }
 
         if ($capTenant && MessageQuota::reached($capTenant, 'campaign_email')) {
             DB::table('messages')->where('id', $message->id)->update(['status' => 'not_sent', 'error' => MessageQuota::stopReason($capTenant, 'campaign_email'), 'updated_at' => now()]);
@@ -560,7 +586,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             $mail->to($to, $toName)->from($config['from_address'], $config['from_name'] ?? null)->subject($subject);
 
             if ($logo) {
-                $mail->html(str_replace(EmailDesign::LOGO_PLACEHOLDER, $mail->embed(Storage::disk('local')->path($logo)), $html));
+                $mail->html(str_replace(EmailDesign::LOGO_PLACEHOLDER, $mail->embed(\App\Support\Files::localPath($logo)), $html));
             }
 
             $mail->text(RichText::toText($body));
@@ -743,7 +769,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             return self::queue($tenant, 'receipt', $customer, [
                 'Detalle'     => $lines->map(fn ($l) => '• ' . ((float) $l->quantity > 1 ? (int) $l->quantity . ' × ' : '') . $l->description . ': ' . Currency::format((float) $l->total, $currency))->implode("\n"),
                 'Monto'       => Currency::format((float) $sale->total, $currency),
-                'Comprobante' => $invoice ? sprintf('%s-%08d', $invoice->serie, $invoice->number) : $sale->code,
+                'Comprobante' => $invoice ? sprintf('%s-%08d', $invoice->serie, $invoice->number) . ($invoice->simulated ? ' (comprobante de prueba: no se envió a SUNAT y no tiene validez tributaria)' : '') : $sale->code,
             ], [
                 'branch_id'   => $sale->branch_id,
                 'entity_type' => 'sale',
@@ -868,7 +894,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             return ['sent' => false, 'message' => 'Se marcó como avisado, pero el mensaje no salió: ' . lcfirst(preg_replace('/^No enviado:\s*/u', '', (string) ($message->error ?: 'no se pudo enviar.')))];
         }
 
-        $channel = ($message->channel ?? 'email') === 'whatsapp' ? 'por WhatsApp' : 'por correo';
+        $channel = match ($message->channel ?? 'email') { 'whatsapp' => 'por WhatsApp', 'sms' => 'por SMS', default => 'por correo' };
 
         return ['sent' => true, 'channel' => $message->channel ?? 'email', 'message' => "Se le envió el aviso {$channel}."];
     }
@@ -925,7 +951,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
     public static function generate(Tenant $tenant, bool $force = false): void
     {
         try {
-            if (!self::ready() || (!self::emailReady($tenant->id) && !(WhatsApp::connected($tenant->id) && WhatsApp::channel($tenant) !== 'email')) || (!$force && !Cache::add('messaging-generate:' . $tenant->id, 1, 300))) {
+            if (!self::ready() || (!self::emailReady($tenant->id) && !(WhatsApp::connected($tenant->id) && WhatsApp::channel($tenant) !== 'email') && !Sms::connected($tenant->id)) || (!$force && !Cache::add(TenantKeys::for($tenant->id, 'messaging-generate'), 1, 300))) {
                 return;
             }
 

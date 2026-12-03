@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class UserNotification extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasUuids;
 
     protected $table = 'user_notifications';

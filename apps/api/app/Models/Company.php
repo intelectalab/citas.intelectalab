@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Company extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasFactory;
 
     protected $keyType = 'string';

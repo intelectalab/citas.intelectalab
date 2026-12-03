@@ -59,6 +59,28 @@ export const lightenUntil = (hex: string, against: string, ratio: number): strin
   return color;
 };
 
+export const INK_DARK = '#0F172A';
+
+export const onColor = (background: string): string =>
+  contrast(background, '#FFFFFF') >= contrast(background, INK_DARK) ? '#FFFFFF' : INK_DARK;
+
+export const inkOn = (background: string | null | undefined): string => (isHex(background) ? onColor(background) : '#FFFFFF');
+
+export interface TextOnColor {
+  color: string;
+  ratio: number;
+  whiteRatio: number;
+  auto: boolean;
+  ok: boolean;
+}
+
+export const textOn = (background: string, min = 4.5): TextOnColor => {
+  const color = onColor(background);
+  const whiteRatio = contrast(background, '#FFFFFF');
+  const ratio = contrast(background, color);
+  return { color, ratio, whiteRatio, auto: color !== '#FFFFFF', ok: ratio >= min };
+};
+
 export const PRIMARY_MIN = 4.5;
 export const ACCENT_MIN = 4.5;
 
@@ -96,7 +118,11 @@ const DEFAULT_DARK = {
   '--brand-link': '#84D0D9',
   '--brand-dark-tint': '#84D0D91F',
   '--brand-dark-border': '#5AA0D0',
+  '--brand-on': '#FFFFFF',
+  '--brand-solid-soft': '#84D0D9',
 };
+
+export const softOn = (background: string, soft: string): string => (contrast(soft, background) >= 3 ? soft : onColor(background));
 
 export const sameColors = (a: BrandColors, b: BrandColors) =>
   a.primary.toUpperCase() === b.primary.toUpperCase() && a.accent.toUpperCase() === b.accent.toUpperCase() && a.menu.toUpperCase() === b.menu.toUpperCase();
@@ -112,32 +138,42 @@ export const tokens = (colors: BrandColors, force = false) => {
         '--brand-solid': '#022340',
         '--brand-solid-hover': '#03315A',
         '--brand-ink': '#022340',
-        '--brand-link': '#3F768C',
+        '--brand-link': '#3B7086',
         '--brand-accent-solid': '#3F768C',
         '--brand-soft': '#84D0D9',
+        '--brand-solid-soft': '#84D0D9',
         '--brand-menu': '#0B192C',
+        '--brand-on': '#FFFFFF',
+        '--brand-accent-on': '#FFFFFF',
       },
       dark: DEFAULT_DARK,
     };
   }
 
+  const soft = mix(accent, '#FFFFFF', 0.45);
+
   return {
     light: {
+      '--brand-solid-soft': softOn(primary, soft),
       '--brand-solid': primary,
       '--brand-solid-hover': mix(primary, '#FFFFFF', 0.12),
       '--brand-ink': darkenUntil(primary, '#FFFFFF', 7),
-      '--brand-link': accent,
+      '--brand-link': darkenUntil(accent, '#F2F2F2', 4.6),
       '--brand-accent-solid': accent,
-      '--brand-soft': mix(accent, '#FFFFFF', 0.45),
+      '--brand-soft': soft,
       '--brand-menu': menu,
+      '--brand-on': onColor(primary),
+      '--brand-accent-on': onColor(accent),
     },
     dark: {
+      '--brand-solid-soft': softOn(darkSolid, soft),
       '--brand-solid': darkSolid,
       '--brand-solid-hover': mix(darkSolid, '#FFFFFF', 0.12),
       '--brand-ink': mix(primary, '#FFFFFF', 0.86),
       '--brand-link': lightenUntil(accent, DARK_BG, 4.5),
       '--brand-dark-tint': `${mix(accent, '#FFFFFF', 0.45)}1F`,
       '--brand-dark-border': lightenUntil(primary, DARK_BG, 3),
+      '--brand-on': onColor(darkSolid),
     },
   };
 };

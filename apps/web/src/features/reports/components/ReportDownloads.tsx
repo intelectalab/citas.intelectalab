@@ -86,8 +86,37 @@ export function ReportDownloadButton({ busy, onClick }: { busy: boolean; onClick
   );
 }
 
+const USER_MOVES = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+
+export const followDownloads = (every = 150, limit = 40) => {
+  if (window.location.hash !== '#descargas') return () => undefined;
+  let tries = 0;
+  const stop = () => {
+    clearInterval(timer);
+    USER_MOVES.forEach((name) => window.removeEventListener(name, stop, true));
+  };
+  const timer = setInterval(() => {
+    tries += 1;
+    const section = document.getElementById('descargas');
+    if (section && Math.abs(section.getBoundingClientRect().top) > 1) section.scrollIntoView({ block: 'start' });
+    if (tries >= limit) stop();
+  }, every);
+  USER_MOVES.forEach((name) => window.addEventListener(name, stop, true));
+  return stop;
+};
+
 export function ReportDownloads({ items }: { items: ReportDownload[] }) {
-  if (items.length === 0) return null;
+  const hasItems = items.length > 0;
+
+  useEffect(() => {
+    if (!hasItems) return;
+    let stop = followDownloads();
+    const onHash = () => { stop(); stop = followDownloads(); };
+    window.addEventListener('hashchange', onHash);
+    return () => { stop(); window.removeEventListener('hashchange', onHash); };
+  }, [hasItems]);
+
+  if (!hasItems) return null;
 
   return (
     <section id="descargas" data-report-downloads className={`${cardClass} p-5 sm:p-6 space-y-3`}>

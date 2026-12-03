@@ -8,6 +8,7 @@ use App\Models\Branch;
 use App\Models\Tenant;
 use App\Support\Access;
 use App\Support\Audit;
+use App\Support\AuditEntities;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -25,6 +26,8 @@ class AuditController extends Controller
             'from'      => 'nullable|date',
             'to'        => 'nullable|date',
             'actor_id'  => 'nullable|uuid',
+            'entity'    => 'nullable|string|max:60',
+            'action'    => 'nullable|string|max:80',
             'limit'     => 'nullable|integer|min:1|max:' . self::MAX_ROWS,
         ]);
 
@@ -52,6 +55,16 @@ class AuditController extends Controller
             $query->where('actor_user_id', $validated['actor_id']);
         }
 
+        $facets = (clone $query)->reorder()->select('entity_type', 'action')->distinct()->limit(500)->get();
+
+        if (!empty($validated['entity'])) {
+            $validated['entity'] === 'none' ? $query->whereNull('entity_type') : $query->where('entity_type', $validated['entity']);
+        }
+
+        if (!empty($validated['action'])) {
+            $query->where('action', $validated['action']);
+        }
+
         $events = $query->limit($limit + 1)->get();
         $rows = Audit::present($events->take($limit));
         $branches = Branch::where('tenant_id', $user->tenant_id)->pluck('name', 'id');
@@ -59,10 +72,14 @@ class AuditController extends Controller
         foreach ($rows as $index => $row) {
             $branchId = $events[$index]->branch_id ?? null;
             $rows[$index]['branch'] = $branchId ? ['id' => $branchId, 'name' => $branches[$branchId] ?? 'Sede'] : null;
+            $rows[$index]['entity_type'] = $events[$index]->entity_type;
+            $rows[$index]['entity_type_label'] = AuditEntities::label($events[$index]->entity_type);
         }
 
         return response()->json([
             'events'    => $rows,
+            'entities'  => $facets->map(fn ($f) => $f->entity_type ?? 'none')->unique()->map(fn ($type) => ['value' => $type, 'label' => AuditEntities::label($type === 'none' ? null : $type)])->sortBy('label')->values(),
+            'actions'   => $facets->pluck('action')->unique()->map(fn ($action) => ['value' => $action, 'label' => Audit::describe($action)[0]])->sortBy('label')->values(),
             'truncated' => $events->count() > $limit,
             'ready'     => Audit::hasColumn('actor_type'),
             'scope'     => $scope === 'own' ? 'own' : ($branch !== null ? 'branch' : 'tenant'),

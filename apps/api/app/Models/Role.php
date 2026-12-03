@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Role extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasFactory, HasUuids;
 
     protected $keyType = 'string';

@@ -54,6 +54,11 @@ class PortalController extends AppointmentController
             'waitlist_enabled'   => \App\Support\Waitlist::enabled($tenant),
             'late_fee_percent'   => \App\Support\Penalties::enabled($tenant) ? \App\Support\Penalties::rules($tenant)['late_cancel_percent'] : 0,
             'noshow_fee_percent' => \App\Support\Penalties::enabled($tenant) ? \App\Support\Penalties::rules($tenant)['no_show_percent'] : 0,
+            'noshow_keep_deposit' => \App\Support\Penalties::keepsDeposit($tenant),
+            'dedupe_clients'     => (bool) $rule('booking.dedupe_clients'),
+            'ask_email'          => (bool) \App\Support\RuleCatalog::value($tenant, 'booking.ask_email'),
+            'ask_document'       => (bool) \App\Support\RuleCatalog::value($tenant, 'booking.ask_document'),
+            'heard_from_options' => \App\Support\CustomerSources::ready() ? \App\Support\CustomerSources::options($tenant) : [],
             'cancel_reason_required' => (bool) $rule('cancel.require_reason'),
         ];
     }
@@ -129,7 +134,7 @@ class PortalController extends AppointmentController
         $this->assertBookingEnabled($tenant);
 
         $assigned = DB::table('service_professionals')->where('tenant_id', $tenant->id)->get()->groupBy('service_id');
-        $worksAt = ProfessionalSchedule::where('tenant_id', $tenant->id)->get()->groupBy('professional_id');
+        $worksAt = \App\Support\PublicBooking::scheduledProfessionals($tenant);
         $depositRule = (bool) AppointmentFlow::rule($tenant, 'booking.require_deposit') && \App\Support\PaymentLinks::ready();
         $customer = $request->user() instanceof Customer ? $request->user() : null;
         $packaged = $customer && \App\Support\Packages::linkable($tenant)
@@ -167,7 +172,7 @@ class PortalController extends AppointmentController
                     'deposit_amounts'  => (object) collect($s->branchPrices())->map(fn ($price, $branchId) => $depositAt($s, (string) $branchId))->all(),
                     'deposit_label'    => $depositRule && $s->requires_deposit ? \App\Support\PaymentLinks::depositLabel($s) : null,
                     'deposit_for_misses' => $strike && !($depositRule && $s->requires_deposit && \App\Support\PaymentLinks::depositAmount($s) > 0),
-                    'professional_ids' => ($assigned[$s->id] ?? collect())->pluck('professional_id')->values(),
+                    'professional_ids' => ($assigned[$s->id] ?? collect())->pluck('professional_id')->filter(fn ($id) => $worksAt->has($id))->values(),
                 ])->values(),
             'professionals' => Professional::where('tenant_id', $tenant->id)
                 ->whereIn('id', $worksAt->keys())
@@ -179,6 +184,7 @@ class PortalController extends AppointmentController
                 ->map(fn (Professional $p) => [
                     'id'           => $p->id,
                     'display_name' => $p->display_name,
+                    'bio'          => $p->bio ? mb_substr(trim((string) $p->bio), 0, 200) : null,
                     'branch_ids'   => ($worksAt[$p->id] ?? collect())->pluck('branch_id')->unique()->values(),
                 ])->values(),
         ]);
@@ -743,13 +749,10 @@ class PortalController extends AppointmentController
 
         $validated = $request->validate([
             'current_password' => 'required|string',
-            'password'         => 'required|string|min:8|max:72|confirmed',
+            'password'         => \App\Support\PasswordRule::rules(72, true),
         ], [
             'current_password.required' => 'Escribe tu contraseña actual.',
-            'password.required'         => 'Escribe tu nueva contraseña.',
-            'password.min'              => 'La nueva contraseña debe tener al menos 8 caracteres.',
-            'password.confirmed'        => 'Las dos contraseñas no coinciden.',
-        ]);
+        ] + \App\Support\PasswordRule::messages());
 
         if (!Hash::check($validated['current_password'], $customer->password_hash)) {
             throw ValidationException::withMessages(['current_password' => 'Tu contraseña actual no es correcta.']);
@@ -948,6 +951,7 @@ class PortalController extends AppointmentController
                     ['customer_id' => $customer->id, 'channel' => 'sms'],
                     ['tenant_id' => $tenant->id, 'granted' => $granted, 'source' => 'portal', 'granted_at' => $granted ? now() : ($current->granted_at ?? null), 'revoked_at' => $granted ? null : now(), 'updated_at' => now()],
                 );
+                \App\Support\CustomerProfile::recordConsent($tenant->id, $customer->id, 'sms', $granted, 'portal');
                 \App\Support\Audit::log($request, 'customer.updated', [
                     'tenant'       => $tenant->id,
                     'entity_type'  => 'customer',
@@ -994,6 +998,7 @@ class PortalController extends AppointmentController
             ['customer_id' => $customerId, 'channel' => 'data_processing'],
             ['tenant_id' => $tenantId, 'granted' => true, 'source' => $source, 'granted_at' => now(), 'revoked_at' => null, 'updated_at' => now()],
         );
+        \App\Support\CustomerProfile::recordConsent($tenantId, $customerId, 'data_processing', true, $source);
     }
 
     public function privacy(Request $request)
@@ -1240,6 +1245,7 @@ class PortalController extends AppointmentController
             'cancel_reason'    => $full['cancel_reason'],
             'confirm_by'       => $appointment->status === AppointmentFlow::PENDING ? $full['confirm_by'] : null,
             'confirmation_overdue' => $full['confirmation_overdue'],
+            'source'           => $appointment->source,
             'is_upcoming'      => $appointment->starts_at->isFuture() && in_array($appointment->status, [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED], true),
             'is_virtual'       => (bool) $appointment->service?->is_virtual,
             'video_url'        => in_array($appointment->status, [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED, AppointmentFlow::CHECKED_IN, AppointmentFlow::IN_PROGRESS], true) ? \App\Support\VideoLinks::for($appointment) : null,

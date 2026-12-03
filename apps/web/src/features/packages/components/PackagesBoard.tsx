@@ -14,23 +14,28 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import FormPackagePlan from './FormPackagePlan';
+import Switch from '@/app/components/common/Switch';
 import { STATUS_BADGES, daysLeftLabel, sessionsLabel, shortDate, type CustomerPackage, type PackagePlan, type PackagesBoardData } from '../packages';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 type Tab = 'sold' | 'plans';
 type View = 'all' | 'active' | 'pending' | 'expiring';
 
 const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors';
 
-export function UsageBar({ pkg }: { pkg: Pick<CustomerPackage, 'sessions_total' | 'sessions_used' | 'sessions_scheduled'> }) {
+export function UsageBar({ pkg }: { pkg: Pick<CustomerPackage, 'sessions_total' | 'sessions_used' | 'sessions_scheduled' | 'sessions_owed'> }) {
   const total = Math.max(1, pkg.sessions_total);
+  const owed = Math.max(pkg.sessions_owed ?? 0, pkg.sessions_used - pkg.sessions_total);
+  const used = Math.min(pkg.sessions_used, pkg.sessions_total);
   return (
     <div className="min-w-[10rem]" data-usage>
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="font-semibold text-slate-700">{pkg.sessions_used} de {pkg.sessions_total} usadas</span>
+        <span className="font-semibold text-slate-700">{used} de {pkg.sessions_total} usadas</span>
         {pkg.sessions_scheduled > 0 && <span className="text-brand-accent font-medium">{pkg.sessions_scheduled} con cita</span>}
+        {owed > 0 && <span className="text-amber-700 font-semibold" data-owed>{owed === 1 ? '1 sesión sin saldo' : `${owed} sesiones sin saldo`}</span>}
       </div>
       <div className="mt-1 h-2 rounded-full bg-slate-100 overflow-hidden flex">
-        <span className="h-full bg-brand" style={{ width: `${(pkg.sessions_used / total) * 100}%` }} />
+        <span className="h-full bg-brand" style={{ width: `${(used / total) * 100}%` }} />
         <span className="h-full bg-brand-soft" style={{ width: `${(pkg.sessions_scheduled / total) * 100}%` }} />
       </div>
     </div>
@@ -38,6 +43,7 @@ export function UsageBar({ pkg }: { pkg: Pick<CustomerPackage, 'sessions_total' 
 }
 
 export default function PackagesBoard() {
+  const vocab = useVocabulary();
   const router = useRouter();
   const [data, setData] = useState<PackagesBoardData | null>(null);
   const [tab, setTab] = useState<Tab>('sold');
@@ -50,6 +56,20 @@ export default function PackagesBoard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  const changeOverdraw = async (allow: boolean) => {
+    setBusy(true);
+    try {
+      const res = await api.put('/packages/rules', { allow_overdraw: allow });
+      setData((current) => current ? { ...current, allow_overdraw: res.data.allow_overdraw } : current);
+      setNotice(res.data.allow_overdraw ? 'Listo: los paquetes se pueden usar aunque ya no tengan sesiones.' : 'Listo: cuando un paquete se acaba, el servicio se cobra normalmente.');
+      setError('');
+    } catch (e) {
+      setError(apiError(e, 'No se pudo guardar el cambio.'));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const load = useCallback(() => {
     api.get('/packages')
@@ -123,10 +143,10 @@ export default function PackagesBoard() {
     { header: 'Código', value: (p) => p.code },
     { header: 'Paquete', value: (p) => p.name },
     { header: 'Cómo se agenda', value: (p) => (p.conditions.booking_mode === 'scheduled' ? 'Con fechas acordadas' : 'Libre') },
-    { header: 'Cliente', value: (p) => p.customer?.name },
+    { header: vocab.client, value: (p) => p.customer?.name },
     { header: 'Sesiones', type: 'number', value: (p) => p.sessions_total },
     { header: 'Usadas', type: 'number', value: (p) => p.sessions_used },
-    { header: 'Quedan', type: 'number', value: (p) => p.sessions_total - p.sessions_used },
+    { header: 'Quedan', type: 'number', value: (p) => Math.max(0, p.sessions_total - p.sessions_used) },
     { header: 'Comprado', type: 'date', value: (p) => p.purchased_at },
     { header: 'Vence', type: 'date', value: (p) => p.expires_at },
     { header: 'Precio', type: 'money', total: true, value: (p) => p.price },
@@ -162,7 +182,7 @@ export default function PackagesBoard() {
       ),
     },
     {
-      header: 'Cliente',
+      header: vocab.client,
       cell: (p) => <span key={`customer-${p.id}`} className="text-sm font-semibold text-slate-700">{p.customer ? <CustomerLink id={p.customer.id}>{p.customer.name}</CustomerLink> : '—'}</span>,
     },
     { header: 'Uso', cell: (p) => <UsageBar key={`usage-${p.id}`} pkg={p} /> },
@@ -217,7 +237,7 @@ export default function PackagesBoard() {
       header: 'Ahorro',
       cell: (p) => <span key={`save-${p.id}`} className={`text-sm tabular-nums ${p.savings > 0 ? 'text-emerald-700 font-semibold' : 'text-slate-400'}`}>{p.savings > 0 ? `${money(p.savings, p.currency)} (${p.savings_percent} %)` : '—'}</span>,
     },
-    { header: 'Vigencia', cell: (p) => <span key={`days-${p.id}`} className="text-sm text-slate-700">{p.validity_days} días · {sessionsLabel(p.sessions)}</span> },
+    { header: 'Vigencia', cell: (p) => <span key={`days-${p.id}`} className="text-sm text-slate-700">{p.validity_days} {p.validity_days === 1 ? 'día' : 'días'} · {sessionsLabel(p.sessions)}</span> },
     { header: 'Vendidos', cell: (p) => <span key={`sold-${p.id}`} className="text-sm text-slate-700 tabular-nums">{p.sold}</span> },
     {
       header: 'Estado',
@@ -246,6 +266,20 @@ export default function PackagesBoard() {
       <ErrorAlert message={error} />
       <SuccessAlert message={notice} />
 
+      {data && tab === 'sold' && (
+        <div className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-4 py-3" data-overdraw-rule>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-slate-800">Permitir usar el paquete sin sesiones</p>
+            <p className="text-xs text-slate-500">{data.allow_overdraw
+              ? 'Encendido: si el cliente ya usó todas sus sesiones, igual se descuenta del paquete y queda anotado como sesión sin saldo.'
+              : 'Apagado: cuando el paquete se acaba, el servicio se cobra normalmente.'}</p>
+          </div>
+          {data.can.rules && (
+            <Switch checked={Boolean(data.allow_overdraw)} disabled={busy} label="Permitir usar el paquete sin sesiones" onChange={changeOverdraw} />
+          )}
+        </div>
+      )}
+
       {tab === 'sold' ? (
         <DataTable<CustomerPackage>
           title="Paquetes"
@@ -264,7 +298,7 @@ export default function PackagesBoard() {
             { id: 'purchased_at', label: 'Fecha de compra', type: 'date', value: (p) => p.purchased_at },
             { id: 'expires_at', label: 'Vencimiento', type: 'date', value: (p) => p.expires_at },
             { id: 'left', label: 'Sesiones por usar', type: 'number', value: (p) => p.sessions_total - p.sessions_used },
-            { id: 'customer', label: 'Cliente', value: (p) => p.customer?.name ?? '' },
+            { id: 'customer', label: vocab.client, value: (p) => p.customer?.name ?? '' },
           ]}
           columns={soldColumns}
           data={soldRows}

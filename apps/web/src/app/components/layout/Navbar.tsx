@@ -92,7 +92,7 @@ export default function Navbar({ onOpenMenu }: { onOpenMenu?: () => void }) {
             </div>
             <span className="hidden sm:block text-left leading-tight">
               <span className="block text-sm font-semibold text-gray-700">{userName}</span>
-              {context && <span className="block text-[11px] text-slate-400">{context}</span>}
+              {context && <span className="block text-[11px] text-slate-500">{context}</span>}
             </span>
             <ChevronDown size={14} className={`text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
           </button>

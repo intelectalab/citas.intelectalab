@@ -21,7 +21,7 @@ interface FormBlockProps {
   initialData: Block | null;
   options: BlockOptions | null;
   onSaved: () => void;
-  preset?: { date?: string; time?: string; professional_id?: string; branch_id?: string; room_id?: string } | null;
+  preset?: { date?: string; time?: string; professional_id?: string; branch_id?: string; room_id?: string; scope?: 'room' } | null;
 }
 
 const ALL_BRANCHES = 'all';
@@ -83,13 +83,14 @@ export default function FormBlock({ isOpen, onClose, initialData, options, onSav
 
     const start = preset?.time && preset.time < '23:00' ? preset.time : '09:00';
     const end = `${String(Math.min(23, Number(start.slice(0, 2)) + 1)).padStart(2, '0')}:${start.slice(3, 5)}`;
+    const asRoom = Boolean(preset?.room_id || (preset?.scope === 'room' && canBlockRoom));
     setForm({
       ...emptyForm(),
-      ...(preset?.room_id ? { scope: 'room' as const, kind: 'room' as BlockKind } : {}),
+      ...(asRoom ? { scope: 'room' as const, kind: 'room' as BlockKind } : {}),
       professional_id: preset?.professional_id ?? (professionals.length === 1 ? professionals[0].id : ''),
       room_id: preset?.room_id ?? '',
       branch_id: preset?.branch_id ?? (branches.length === 1 ? branches[0].id : ''),
-      ...(preset?.date ? { startDate: preset.date, endDate: preset.date, allDay: !preset.time, startTime: start, endTime: end, ...(preset.room_id ? {} : { kind: 'other' as BlockKind }) } : {}),
+      ...(preset?.date ? { startDate: preset.date, endDate: preset.date, allDay: !preset.time, startTime: start, endTime: end, ...(asRoom ? {} : { kind: 'other' as BlockKind }) } : {}),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialData]);

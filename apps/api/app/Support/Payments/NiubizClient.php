@@ -153,6 +153,36 @@ class NiubizClient
         ]);
     }
 
+    public function query(string $purchaseNumber): array
+    {
+        $token = $this->accessToken();
+
+        if (!$token['ok']) {
+            return ['ok' => false, 'status' => $token['status'] ?? 0, 'data' => null, 'message' => $token['message']];
+        }
+
+        try {
+            $response = Http::withHeaders(['Authorization' => $token['token']])->acceptJson()->timeout(30)
+                ->get($this->base() . '/api.authorization/v3/retrieve/purchase/' . rawurlencode($this->merchantId) . '/' . rawurlencode($purchaseNumber));
+        } catch (ConnectionException $e) {
+            return self::unreachable($e);
+        }
+
+        $data = $response->json();
+        $data = is_array($data) ? $data : null;
+
+        if (is_array($data) && array_is_list($data)) {
+            $data = collect($data)->first(fn ($row) => is_array($row) && (($row['dataMap']['STATUS'] ?? $row['data']['STATUS'] ?? null) === 'Authorized')) ?? ($data[0] ?? null);
+        }
+
+        return [
+            'ok'      => $response->successful() && is_array($data),
+            'status'  => $response->status(),
+            'data'    => $data,
+            'message' => $response->successful() ? null : self::errorMessage($response->status(), $data ?? []),
+        ];
+    }
+
     public static function approved(array $result): bool
     {
         $map = $result['data']['dataMap'] ?? [];

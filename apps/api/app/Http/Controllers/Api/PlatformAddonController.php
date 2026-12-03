@@ -154,6 +154,7 @@ class PlatformAddonController extends Controller
             'provider'        => ['required', Rule::in(array_keys(PlatformWhatsApp::PROVIDERS))],
             'token'           => 'nullable|string|max:600',
             'phone_number_id' => 'nullable|string|max:40',
+            'business_account_id' => 'nullable|string|max:40',
             'language'        => ['nullable', 'string', 'max:10', 'regex:/^[a-z]{2}(_[A-Z]{2})?$/'],
             'templates'       => 'nullable|array',
             'templates.*'     => ['nullable', 'string', 'max:80', 'regex:/^[a-z0-9_]+$/'],
@@ -179,6 +180,30 @@ class PlatformAddonController extends Controller
         Audit::log($request, 'platform.whatsapp_changed', ['before' => ['text' => $old ? (PlatformWhatsApp::PROVIDERS[$old['provider']] ?? $old['provider']) : 'Sin configurar'], 'after' => ['text' => PlatformWhatsApp::PROVIDERS[$values['provider']], 'enabled' => $present['enabled']]]);
 
         return response()->json($present);
+    }
+
+    public function syncWhatsappTemplates(Request $request)
+    {
+        $result = PlatformWhatsApp::syncTemplates();
+
+        return response()->json($result + ['whatsapp' => PlatformWhatsApp::present()], $result['ok'] ? 200 : 422);
+    }
+
+    public function submitWhatsappTemplate(Request $request)
+    {
+        $data = $request->validate([
+            'name'       => ['required', 'string', 'max:120', 'regex:/^[a-z0-9_]+$/'],
+            'language'   => ['nullable', 'string', 'max:10', 'regex:/^[a-z]{2}(_[A-Z]{2})?$/'],
+            'category'   => ['required', Rule::in(array_keys(\App\Support\WhatsAppTemplates::CATEGORIES))],
+            'body'       => 'required|string|max:1024',
+            'examples'   => 'nullable|array|max:10',
+            'examples.*' => 'nullable|string|max:200',
+        ], ['name.regex' => 'El nombre va en minúsculas, con números o guiones bajos, sin espacios (por ejemplo, plan_vencido).']);
+
+        $template = PlatformWhatsApp::submitTemplate($data);
+        Audit::log($request, 'platform.whatsapp_template_submitted', ['after' => ['text' => $template['name'] . ' (' . $template['status_label'] . ')']]);
+
+        return response()->json(['template' => $template, 'catalog' => PlatformWhatsApp::catalog(), 'message' => $template['status'] === 'APPROVED' ? "La plantilla «{$template['name']}» quedó aprobada." : "Enviamos la plantilla «{$template['name']}» a revisión. Meta suele responder en minutos u horas.", 'whatsapp' => PlatformWhatsApp::present()]);
     }
 
     public function testWhatsapp()

@@ -59,7 +59,7 @@ export default function SitePlanCard({ plan, previous, cycle, onSelect, index, b
           <span className={`text-xs font-semibold ${popular ? 'text-white/60' : 'text-slate-400'}`}>{yearly ? '/ año' : '/ mes'}</span>
         </div>
         <p className={`text-[11px] mt-1 min-h-4 whitespace-nowrap ${popular ? 'text-white/70' : 'text-slate-500'}`}>
-          {yearly ? <>Equivale a {symbol} {money(Math.round(plan.price_yearly / 12))} al mes{saving > 0 && <span className={`font-bold ${popular ? 'text-brand-soft' : 'text-emerald-700'}`} data-plan-saving> · ahorras {symbol} {money(saving)}</span>}</> : trial ? `${trial} días gratis, sin tarjeta` : 'Pago mes a mes'}
+          {yearly ? <>Equivale a {symbol} {money(Math.round(plan.price_yearly / 12))} al mes{saving > 0 && <span className={`font-bold ${popular ? 'text-brand-soft' : 'text-emerald-700'}`} data-plan-saving> · ahorras {symbol} {money(saving)}</span>}</> : trial ? `${trial} ${trial === 1 ? 'día' : 'días'} gratis, sin tarjeta` : 'Pago mes a mes'}
         </p>
       </div>
 

@@ -142,7 +142,7 @@ export default function ExportMenu<T>({ title, screen, columns, filtered, select
 
   return (
     <>
-      <button ref={buttonRef} type="button" className={styles.exportBtn} data-export-toggle aria-expanded={open} onClick={toggle}>
+      <button ref={buttonRef} type="button" className={styles.exportBtn} data-export-toggle aria-label="Exportar" aria-expanded={open} onClick={toggle}>
         <Download size={14} />
         <span className={`${styles.btnText} ${styles.btnTextCollapse}`}>Exportar</span>
       </button>

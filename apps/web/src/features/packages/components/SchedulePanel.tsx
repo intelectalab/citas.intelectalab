@@ -16,6 +16,7 @@ import {
   FREQUENCY_HINTS, WEEKDAYS, dayLabel, hour12, sessionsLabel,
   type CheckedSlot, type CustomDay, type Frequency, type FreeTimes, type ProfessionalMode, type ScheduleDetails, type SchedulePreview, type SlotInput,
 } from '../packages';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 export interface ScheduleSource {
   kind: 'plan' | 'package';
@@ -54,6 +55,7 @@ const tomorrow = () => {
 };
 
 export default function SchedulePanel({ isOpen, onClose, source, branchId, customerId, initial, confirmLabel, onConfirm }: SchedulePanelProps) {
+  const vocab = useVocabulary();
   const [professionalId, setProfessionalId] = useState('');
   const [frequency, setFrequency] = useState<Frequency>('weekly');
   const [customDays, setCustomDays] = useState<CustomDay[]>([]);
@@ -207,7 +209,7 @@ export default function SchedulePanel({ isOpen, onClose, source, branchId, custo
           <section className="space-y-3 rounded-2xl border border-slate-200 p-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Select
-                label={chosenMode ? 'Profesional *' : 'Profesional'}
+                label={chosenMode ? `${vocab.pro} *` : vocab.pro}
                 placeholder={chosenMode ? 'Elige quién atiende' : 'El que esté libre'}
                 value={professionalId}
                 clearable={!chosenMode}

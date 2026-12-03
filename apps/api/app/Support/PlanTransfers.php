@@ -175,12 +175,25 @@ class PlanTransfers
         }
 
         abort_unless(Subscriptions::price($plan, $cycle) > 0, 422, 'Este plan no tiene costo.');
-        $amount = Cancellations::chargeFor($subscription, $plan, $cycle);
+        $intent = ($values['intent'] ?? null) === 'yearly_now' ? 'yearly_now' : null;
+
+        if ($intent) {
+            $preview = PlanChanges::preview($subscription, $plan, 'yearly');
+
+            if (empty($preview['transfer'])) {
+                throw ValidationException::withMessages(['method_id' => 'Ya no se puede pasar hoy al pago anual con el descuento de los días que te quedan. Revisa el cambio en «Cambiar plan».']);
+            }
+
+            $amount = (float) $preview['transfer']['amount'];
+        } else {
+            $amount = Cancellations::chargeFor($subscription, $plan, $cycle);
+        }
 
         $id = (string) Str::uuid();
         $extension = $match[1] === 'application/pdf' ? 'pdf' : ($match[2] === 'jpeg' ? 'jpg' : $match[2]);
+        Uploads::assertBytes($bytes, $extension, 'voucher');
         $path = "plan-vouchers/{$subscription->tenant_id}/{$id}.{$extension}";
-        Storage::disk('local')->put($path, $bytes);
+        \App\Support\Files::disk()->put($path, $bytes);
 
         DB::table('plan_payments')->insert([
             'id'               => $id,
@@ -201,7 +214,7 @@ class PlanTransfers
             'created_by'       => $user->id,
             'created_at'       => now(),
             'updated_at'       => now(),
-        ]);
+        ] + ($intent ? ['intent' => $intent] : []));
 
         return DB::table('plan_payments')->where('id', $id)->first();
     }
@@ -213,15 +226,17 @@ class PlanTransfers
         abort_unless($row->status === 'review', 422, 'Este comprobante ya fue revisado.');
 
         $subscription = Subscription::findOrFail($row->subscription_id);
-        $invoice = Subscriptions::recordPayment($subscription, [
-            'plan_id'       => $row->plan_id,
-            'billing_cycle' => $row->billing_cycle,
-            'amount'        => (float) $row->amount,
-            'reason'        => 'transfer',
-            'reference'     => $row->operation_number,
-            'paid_at'       => Carbon::parse($row->paid_on)->endOfDay()->min(now()),
-            'notes'         => "Transferencia a {$row->method_label}",
-        ]);
+        $invoice = ($row->intent ?? null) === 'yearly_now'
+            ? Subscriptions::recordYearlyNow($subscription->load('plan'), SaaSPlan::findOrFail($row->plan_id), (float) $row->amount, ['reference' => $row->operation_number])
+            : Subscriptions::recordPayment($subscription, [
+                'plan_id'       => $row->plan_id,
+                'billing_cycle' => $row->billing_cycle,
+                'amount'        => (float) $row->amount,
+                'reason'        => 'transfer',
+                'reference'     => $row->operation_number,
+                'paid_at'       => Carbon::parse($row->paid_on)->endOfDay()->min(now()),
+                'notes'         => "Transferencia a {$row->method_label}",
+            ]);
 
         DB::table('plan_payments')->where('id', $row->id)->update([
             'status' => 'paid', 'paid_at' => now(), 'invoice_id' => $invoice->id, 'reviewed_by' => $reviewer->id, 'reviewed_at' => now(), 'message' => null, 'updated_at' => now(),
@@ -285,16 +300,17 @@ class PlanTransfers
             'reviewer'         => $reviewer ? trim("{$reviewer->first_name} {$reviewer->last_name}") : null,
             'tenant'           => $tenant ? ['id' => $tenant->id, 'name' => $tenant->name] : null,
             'voucher_type'     => $row->voucher_path && str_ends_with($row->voucher_path, '.pdf') ? 'pdf' : 'image',
+            'yearly_now'       => ($row->intent ?? null) === 'yearly_now' ? true : null,
             'period'           => $row->status === 'review' && ($subscription = \App\Models\Subscription::find($row->subscription_id))
-                ? array_map(fn ($date) => $date->setTimezone(\App\Models\Tenant::find($row->tenant_id)?->zone() ?? config('app.timezone'))->format('Y-m-d'), Subscriptions::periodFor($subscription, $row->billing_cycle, $row->paid_on ? Carbon::parse($row->paid_on)->endOfDay()->min(now()) : now()))
+                ? array_map(fn ($date) => $date->setTimezone(\App\Models\Tenant::find($row->tenant_id)?->zone() ?? config('app.timezone'))->format('Y-m-d'), ($row->intent ?? null) === 'yearly_now' ? [now(), now()->addYear()] : Subscriptions::periodFor($subscription, $row->billing_cycle, $row->paid_on ? Carbon::parse($row->paid_on)->endOfDay()->min(now()) : now()))
                 : null,
         ], fn ($value) => $value !== null);
     }
 
     public static function voucher(object $row)
     {
-        abort_unless($row->voucher_path && Storage::disk('local')->exists($row->voucher_path), 404, 'No encontramos el comprobante.');
+        abort_unless($row->voucher_path && \App\Support\Files::disk()->exists($row->voucher_path), 404, 'No encontramos el comprobante.');
 
-        return Storage::disk('local')->response($row->voucher_path, null, ['Cache-Control' => 'private, no-store']);
+        return \App\Support\Files::disk()->response($row->voucher_path, null, ['Cache-Control' => 'private, no-store']);
     }
 }

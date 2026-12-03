@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ExternalLink, Megaphone, Package, Zap } from 'lucide-react';
+import { Bot, ExternalLink, Megaphone, Package, Zap } from 'lucide-react';
 
 export interface LowStockItem {
   id: string;
@@ -14,6 +14,13 @@ export interface LowStockItem {
 export interface MarketingData {
   campaigns: { id: string; name: string; channel: string; status: string; status_label: string; recipients: number }[] | null;
   automations: { id: string; name: string; sent: number }[] | null;
+}
+
+export interface AssistantData {
+  enabled: boolean;
+  conversations: number;
+  booked: number;
+  handoff: number;
 }
 
 const cardClass = 'bg-white rounded-tr-[2rem] rounded-bl-[2rem] rounded-tl-md rounded-br-md border border-slate-200/80 shadow-xs p-6';
@@ -112,6 +119,35 @@ export function MarketingCard({ data }: { data: MarketingData }) {
           <p className="mt-3 text-[11px] text-slate-400">Envíos de los últimos 30 días.</p>
         </div>
       )}
+    </div>
+  );
+}
+
+export function AssistantCard({ data }: { data: AssistantData }) {
+  const items = [
+    { key: 'conversations', label: 'Conversaciones', value: data.conversations },
+    { key: 'booked', label: 'Citas logradas', value: data.booked },
+    { key: 'handoff', label: 'Pasadas a una persona', value: data.handoff },
+  ];
+  return (
+    <div className={cardClass} data-card="assistant">
+      <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
+        <h3 className="font-bold text-brand-ink text-sm flex items-center gap-2">
+          <Bot className="w-4 h-4 text-brand-accent" /> Recepcionista con IA
+        </h3>
+        <Link href="/messages/assistant" className="text-xs font-bold text-brand-accent hover:text-brand-ink flex items-center gap-1">
+          Ver tablero <ExternalLink className="w-3 h-3" />
+        </Link>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {items.map((item) => (
+          <div key={item.key} className="p-3 bg-slate-50 rounded-xl border border-slate-200/60" data-assistant-kpi={item.key}>
+            <p className="text-lg font-black text-brand-ink">{number(item.value)}</p>
+            <p className="text-[11px] text-slate-500 leading-tight">{item.label}</p>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-[11px] text-slate-400">{data.enabled ? 'Últimos 30 días.' : 'Está apagada en Configuración → WhatsApp y asistente. Últimos 30 días.'}</p>
     </div>
   );
 }

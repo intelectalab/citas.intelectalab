@@ -13,7 +13,7 @@ class PortalSurveyController extends Controller
     {
         $customer = $request->user();
 
-        if (!Surveys::ready()) {
+        if (!Surveys::ready() || !$customer->tenant?->hasModule('surveys')) {
             return response()->json(['surveys' => []]);
         }
 

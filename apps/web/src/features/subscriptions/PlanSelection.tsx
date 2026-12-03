@@ -215,7 +215,7 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
                       </li>
                       <li className="flex items-center gap-2">
                         <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                        <span>Hasta {plan.max_users} usuarios</span>
+                        <span>{plan.max_users === 1 ? '1 usuario' : `Hasta ${plan.max_users} usuarios`}</span>
                       </li>
                       <li className="flex items-center gap-2">
                         <Check className="w-4 h-4 text-emerald-500 shrink-0" />

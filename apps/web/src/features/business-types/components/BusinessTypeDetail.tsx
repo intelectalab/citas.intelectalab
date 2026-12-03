@@ -12,6 +12,7 @@ import { CORE_MODULE_LABELS, MODULE_GROUPS, OPTIONAL_MODULE_KEYS } from '@/lib/m
 import { RULE_GROUPS } from '@/lib/rules';
 import FormBusinessType, { type BusinessType } from './FormBusinessType';
 import BusinessTypeTenants from './BusinessTypeTenants';
+import BusinessTypeVersions from './BusinessTypeVersions';
 import RecordPreview from './RecordPreview';
 import { parseTemplate, type TemplateService } from './TemplateEditor';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
@@ -46,7 +47,7 @@ function ServiceFlags({ service }: { service: TemplateService }) {
     service.requires_deposit && { icon: <HandCoins size={12} />, label: 'Exige adelanto' },
     service.is_virtual && { icon: <Video size={12} />, label: 'Videollamada' },
     service.uses_record && { icon: <FileText size={12} />, label: 'Con ficha' },
-    service.kind === 'group' && { icon: <Users size={12} />, label: `Clase · ${service.capacity} cupos` },
+    service.kind === 'group' && { icon: <Users size={12} />, label: `Clase · ${service.capacity} ${service.capacity === 1 ? 'cupo' : 'cupos'}` },
   ].filter(Boolean) as { icon: React.ReactNode; label: string }[];
 
   return (
@@ -315,7 +316,7 @@ export default function BusinessTypeDetail() {
             <SectionTitle
               icon={<FolderOpen size={16} />}
               title="Catálogo inicial"
-              aside={<span className="text-xs font-medium text-slate-400">{template.categories.length} categorías · {totalServices} servicios</span>}
+              aside={<span className="text-xs font-medium text-slate-400">{template.categories.length} categorías · {totalServices} {totalServices === 1 ? 'servicio' : 'servicios'}</span>}
             />
             <p className="text-xs text-slate-500">Lo que recibe una empresa al registrarse con este rubro. Después lo ajusta a su manera.</p>
 
@@ -327,7 +328,7 @@ export default function BusinessTypeDetail() {
               <div key={category.name} className="rounded-xl border border-slate-200 overflow-hidden">
                 <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50/85 border-b border-slate-200">
                   <span className="text-sm font-bold text-slate-800">{category.name}</span>
-                  <span className="text-[11px] font-medium text-slate-400">{category.services.length} servicios</span>
+                  <span className="text-[11px] font-medium text-slate-400">{category.services.length} {category.services.length === 1 ? 'servicio' : 'servicios'}</span>
                 </div>
                 <ul className="divide-y divide-slate-100">
                   {category.services.map((service) => (
@@ -340,7 +341,7 @@ export default function BusinessTypeDetail() {
                         <ServiceFlags service={service} />
                         {service.recall?.label && (
                           <span className="flex items-center gap-1.5 text-[11px] text-amber-700">
-                            <CalendarClock size={12} /> Control: {service.recall.label} en {service.recall.days} días
+                            <CalendarClock size={12} /> Control: {service.recall.label} en {service.recall.days} {service.recall.days === 1 ? 'día' : 'días'}
                           </span>
                         )}
                       </div>
@@ -369,6 +370,7 @@ export default function BusinessTypeDetail() {
               <p className="text-xs text-slate-400">Las empresas de este rubro empiezan sin una ficha que llenar al atender.</p>
             </div>
           )}
+          <BusinessTypeVersions typeId={type.id} refreshKey={version} onRestored={(message) => { load(); setNotice(message); setVersion((v) => v + 1); }} />
         </div>
       </div>
 

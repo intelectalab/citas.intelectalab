@@ -23,7 +23,7 @@ it('guarda la alerta de la mascota sin espacios de más y la deja en el historia
         ->assertOk()->assertJsonPath('alert', null);
 
     $cambio = DB::table('audit_events')->where('entity_id', $toby['id'])->where('action', 'customer_dependent.updated')->first();
-    expect($cambio)->not->toBeNull()->and($cambio->before_data)->toContain('Muerde');
+    expect($cambio)->not->toBeNull()->and($cambio->before_data)->toContain('Dato personal oculto')->and($cambio->before_data)->not->toContain('Muerde');
 });
 
 it('no acepta una alerta de más de 160 letras', function () {

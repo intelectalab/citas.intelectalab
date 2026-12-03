@@ -12,6 +12,8 @@ use Laravel\Sanctum\HasApiTokens;
 
 class Customer extends Authenticatable
 {
+    use Concerns\BelongsToTenant;
+
     use HasApiTokens, HasFactory, HasUuids, SoftDeletes;
 
     protected $table = 'customers';
@@ -42,6 +44,7 @@ class Customer extends Authenticatable
         'home_branch_id',
         'preferred_professional_id',
         'alert',
+        'heard_from',
     ];
 
     protected $hidden = [
@@ -57,7 +60,7 @@ class Customer extends Authenticatable
         $professionalId = \App\Support\Access::ownProfessionalId($user);
 
         if ($professionalId === null) {
-            return $query;
+            return self::branchVisibility($query, $user);
         }
 
         if ($professionalId === 'none') {
@@ -71,6 +74,32 @@ class Customer extends Authenticatable
             if (\App\Support\CustomerProfile::fieldsReady()) {
                 $q->orWhere('customers.preferred_professional_id', $professionalId);
             }
+        });
+    }
+
+    public static function branchLimitFor(User $user): ?string
+    {
+        $branch = \App\Support\Access::ownBranchLimit($user);
+
+        if ($branch === null || !$user->tenant || (bool) \App\Support\RuleCatalog::value($user->tenant, 'crm.branch_staff_all_customers')) {
+            return null;
+        }
+
+        return \App\Support\CustomerProfile::fieldsReady() ? $branch : null;
+    }
+
+    private static function branchVisibility($query, User $user)
+    {
+        $branch = self::branchLimitFor($user);
+
+        if ($branch === null) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($branch) {
+            $q->whereNull('customers.home_branch_id')
+                ->orWhere('customers.home_branch_id', $branch)
+                ->orWhereExists(fn ($s) => $s->selectRaw('1')->from('appointments as vb')->whereColumn('vb.customer_id', 'customers.id')->where('vb.branch_id', $branch));
         });
     }
 

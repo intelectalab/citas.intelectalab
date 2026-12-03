@@ -137,7 +137,7 @@ export default function MembershipDetail() {
 
           {data.status === 'grace' && (
             <p className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800" data-grace-note>
-              Ya venció, pero sigue dando sus beneficios hasta el {shortDate(data.grace_until)} ({data.grace_days} días de gracia). Si la renueva ahora, el nuevo periodo sigue justo después de su vencimiento, no desde hoy.
+              Ya venció, pero sigue dando sus beneficios hasta el {shortDate(data.grace_until)} ({data.grace_days} {data.grace_days === 1 ? 'día' : 'días'} de gracia). Si la renueva ahora, el nuevo periodo sigue justo después de su vencimiento, no desde hoy.
             </p>
           )}
           {data.status === 'paused' && (

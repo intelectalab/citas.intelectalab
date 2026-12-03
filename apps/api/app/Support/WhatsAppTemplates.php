@@ -135,7 +135,7 @@ class WhatsAppTemplates
 
     private static function syncKey(string $tenantId): string
     {
-        return "wa-templates-sync:{$tenantId}";
+        return TenantKeys::for($tenantId, 'wa-templates-sync');
     }
 
     public static function lastSync(string $tenantId): ?Carbon
@@ -236,6 +236,44 @@ class WhatsAppTemplates
         preg_match_all('/\{\{\s*(\d+)\s*\}\}/', $body, $matches);
 
         return $matches[1] ? max(array_map('intval', $matches[1])) : 0;
+    }
+
+    public static function payload(array $data): array
+    {
+        $body = trim((string) $data['body']);
+        $params = self::placeholders($body);
+        preg_match_all('/\{\{\s*(\d+)\s*\}\}/', $body, $found);
+        $numbers = array_values(array_unique(array_map('intval', $found[1])));
+        sort($numbers);
+
+        if ($numbers && $numbers !== range(1, $params)) {
+            throw ValidationException::withMessages(['body' => 'Los datos van numerados en orden y sin saltos: {{1}}, {{2}}, {{3}}…']);
+        }
+
+        if ($params > 0 && preg_match('/^\s*\{\{\s*\d+\s*\}\}|\{\{\s*\d+\s*\}\}\s*$/', $body)) {
+            throw ValidationException::withMessages(['body' => 'Meta no acepta que el texto empiece o termine con un dato ({{1}}): agrega una palabra antes o después.']);
+        }
+
+        $examples = array_values(array_map(fn ($v) => trim((string) $v), (array) ($data['examples'] ?? [])));
+
+        if ($params > 0 && (count($examples) < $params || in_array('', array_slice($examples, 0, $params), true))) {
+            throw ValidationException::withMessages(['examples' => 'Escribe un ejemplo para cada dato: Meta los pide para revisar la plantilla.']);
+        }
+
+        return [
+            'body'    => $body,
+            'params'  => $params,
+            'payload' => [
+                'name'       => $data['name'],
+                'language'   => ($data['language'] ?? null) ?: 'es',
+                'category'   => $data['category'],
+                'components' => [array_filter([
+                    'type'    => 'BODY',
+                    'text'    => $body,
+                    'example' => $params > 0 ? ['body_text' => [array_slice($examples, 0, $params)]] : null,
+                ])],
+            ],
+        ];
     }
 
     public static function submit(Tenant $tenant, array $data, ?User $user): object

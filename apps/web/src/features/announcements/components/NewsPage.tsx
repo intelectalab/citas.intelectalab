@@ -7,7 +7,7 @@ import Badge from '@/app/components/common/Badge';
 import RichTextView from '@/app/components/common/RichTextView';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { apiError } from '@/features/appointments/appointments';
-import { KIND_TONE, type FeedItem } from '../announcements';
+import { KIND_TONE, type AnnouncementFeed, type FeedItem } from '../announcements';
 import { AnnouncementLink } from './AnnouncementsBar';
 
 const ICON = { news: Megaphone, maintenance: Wrench, important: AlertTriangle };
@@ -20,7 +20,7 @@ export default function NewsPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get<{ items: FeedItem[] }>('/announcements', { params: { all: 1 } })
+    api.get<AnnouncementFeed>('/announcements', { params: { all: 1 } })
       .then((res) => setItems(res.data.items ?? []))
       .catch((err) => { setItems([]); setError(apiError(err, 'No se pudieron cargar las novedades.')); });
   }, []);

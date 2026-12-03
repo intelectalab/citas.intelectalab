@@ -146,7 +146,7 @@ export default function AppointmentLinkPage({ token }: { token: string }) {
               {a.is_upcoming && !a.can_cancel && (
                 <p className="text-xs text-slate-500">
                   {data.cancel_allowed
-                    ? `Ya no se puede cancelar en línea (faltan menos de ${data.cancel_window_hours} horas). Comunícate con la sede${data.contact?.phone ? ` al ${data.contact.phone}` : ''}.`
+                    ? `Ya no se puede cancelar en línea (faltan menos de ${data.cancel_window_hours} ${data.cancel_window_hours === 1 ? 'hora' : 'horas'}). Comunícate con la sede${data.contact?.phone ? ` al ${data.contact.phone}` : ''}.`
                     : `Para cambiar o cancelar, comunícate con la sede${data.contact?.phone ? ` al ${data.contact.phone}` : ''}.`}
                 </p>
               )}

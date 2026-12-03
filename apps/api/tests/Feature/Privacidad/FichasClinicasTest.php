@@ -52,13 +52,29 @@ it('las notas agregadas a una ficha firmada también se guardan cifradas', funct
         ->and(CareRecordAddendum::where('care_record_id', $id)->value('note'))->toBe('Mario refiere mejoría');
 });
 
-it('una ficha firmada queda cerrada al instante y no se anota corrección', function () {
+it('una ficha firmada se puede corregir durante el plazo de la regla y después queda cerrada', function () {
     $id = ($this->escribirFicha)('Revisión', true);
 
-    $this->as($this->doctora->user)->putJson("/api/appointments/{$this->cita}/record", ['data' => ['motivo' => 'Revisión']])->assertStatus(422);
+    expect(CareRecord::find($id)->currentStatus())->toBe(CareRecord::SIGNED)
+        ->and(CareRecord::find($id)->locked_at->diffInHours(now(), true))->toBeGreaterThan(23);
 
-    expect(CareRecord::find($id)->currentStatus())->toBe(CareRecord::LOCKED)
-        ->and(DB::table('audit_events')->where('entity_id', $id)->where('action', 'record.corrected')->count())->toBe(0);
+    $this->as($this->doctora->user)->putJson("/api/appointments/{$this->cita}/record", ['data' => ['motivo' => 'Revisión corregida'], 'correction_reason' => 'Faltaba un dato'])->assertOk();
+
+    expect(CareRecord::find($id)->data)->toBe(['motivo' => 'Revisión corregida'])
+        ->and(DB::table('audit_events')->where('entity_id', $id)->where('action', 'record.corrected')->count())->toBe(1);
+
+    DB::table('care_records')->where('id', $id)->update(['locked_at' => now()->subMinute()]);
+
+    $this->as($this->doctora->user)->putJson("/api/appointments/{$this->cita}/record", ['data' => ['motivo' => 'Otra vez']])->assertStatus(422);
+    expect(CareRecord::find($id)->currentStatus())->toBe(CareRecord::LOCKED);
+});
+
+it('con la regla en 0 horas la ficha queda cerrada al firmar', function () {
+    $this->setRules($this->co->tenant, ['records.lock_hours' => 0]);
+    $id = ($this->escribirFicha)('Revisión', true);
+
+    $this->as($this->doctora->user)->putJson("/api/appointments/{$this->cita}/record", ['data' => ['motivo' => 'Cambio']])->assertStatus(422);
+    expect(CareRecord::find($id)->currentStatus())->toBe(CareRecord::LOCKED);
 });
 
 it('una ficha antigua guardada sin cifrar se sigue leyendo', function () {

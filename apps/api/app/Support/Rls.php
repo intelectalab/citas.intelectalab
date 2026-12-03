@@ -85,6 +85,12 @@ final class Rls
         return ['tenant' => self::$tenant, 'bypass' => self::$bypass];
     }
 
+    public static function restore(array $state): void
+    {
+        $tenant = $state['tenant'] ?? null;
+        self::set(is_string($tenant) && Str::isUuid($tenant) ? $tenant : null, (bool) ($state['bypass'] ?? false));
+    }
+
     public static function apply(?Connection $connection = null): void
     {
         if (!self::$touched) {

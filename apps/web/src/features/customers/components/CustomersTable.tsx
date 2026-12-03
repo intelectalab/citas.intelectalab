@@ -26,6 +26,7 @@ import { formatPhone } from '@/lib/phone';
 import { formatMoney } from '@/lib/currency';
 import { dateOf, formatDate, timeOf } from '@/features/appointments/appointments';
 import { SEGMENT_TONES, daysSince, segmentLabel, type CustomerInsights, type SegmentCount } from '../insights';
+import Can from '@/app/components/common/Can';
 
 const VIEW_KEY = 'customers.view';
 
@@ -48,6 +49,7 @@ interface Customer {
   phone?: string;
   document_number?: string;
   district?: string;
+  heard_from?: string | null;
   dependents?: { id: string; name: string; species?: string | null }[];
   online_booking?: OnlineBookingState | null;
   pipeline_stage_id?: string | null;
@@ -72,11 +74,12 @@ export default function CustomersTable() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [filters, setFilters] = useState<Record<string, any>>({ biological_sex: '', tag_id: '', home_branch_id: '' });
+  const [filters, setFilters] = useState<Record<string, any>>({ biological_sex: '', tag_id: '', home_branch_id: '', heard_from: '' });
   const [segments, setSegments] = useState<{ total: number; segments: SegmentCount[] } | null>(null);
   const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const currency = user?.tenant?.currency?.code;
   const [tags, setTags] = useState<CustomerTag[]>([]);
+  const [heardFrom, setHeardFrom] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
   const [managingTags, setManagingTags] = useState(false);
   const [writingTo, setWritingTo] = useState<PickedCustomer | null>(null);
@@ -126,6 +129,7 @@ export default function CustomersTable() {
     setView(savedView());
     loadBoard();
     api.get('/customer-tags').then((res) => setTags(res.data.tags ?? [])).catch(() => setTags([]));
+    api.get('/customers/heard-from').then((res) => setHeardFrom(res.data?.ready ? res.data.options ?? [] : [])).catch(() => setHeardFrom([]));
     api.get('/branches').then((res) => setBranches((Array.isArray(res.data) ? res.data : res.data?.data ?? []).map((b: { id: string; name: string }) => ({ id: b.id, name: b.name })))).catch(() => setBranches([]));
     loadSegments();
   }, []);
@@ -174,6 +178,12 @@ export default function CustomersTable() {
       label: 'Sede habitual',
       type: 'select' as const,
       options: branches.map((b) => ({ label: b.name, value: b.id })),
+    }] : []),
+    ...(heardFrom.length > 0 ? [{
+      id: 'heard_from',
+      label: 'Cómo nos conoció',
+      type: 'select' as const,
+      options: heardFrom.map((o) => ({ label: o, value: o })),
     }] : []),
     ...(tags.length > 0 ? [{
       id: 'tag_id',
@@ -293,6 +303,7 @@ export default function CustomersTable() {
     ...(safeCustomers.some((c) => c.insights?.spend_12m != null) ? [{ header: 'Gasto de 12 meses', type: 'money' as const, value: (c: Customer) => c.insights?.spend_12m ?? 0 }] : []),
     ...(safeCustomers.some((c) => c.insights?.points != null) ? [{ header: 'Puntos', type: 'number' as const, value: (c: Customer) => c.insights?.points ?? 0 }] : []),
     { header: 'Origen', value: (c) => c.insights?.origin_label ?? '' },
+    ...(heardFrom.length > 0 ? [{ header: 'Cómo nos conoció', value: (c: Customer) => c.heard_from ?? '' }] : []),
     { header: 'Registrado', type: 'date', value: (c) => c.created_at },
   ];
 
@@ -457,20 +468,20 @@ export default function CustomersTable() {
           >
             <Eye size={16} />
           </Link>
-          {can('customers.edit') && (<button 
+          <Can permission="customers.edit" what={`editar ${vocab.clients.toLowerCase()}`}><button 
             onClick={() => { setEditingCustomer(pat); setShowFormModal(true); }}
             title={`Editar ${clientLower}`}
             className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
           >
             <Pencil size={16} />
-          </button>)}
-          {can('customers.delete') && (<button 
+          </button></Can>
+          <Can permission="customers.delete" what={`eliminar ${vocab.clients.toLowerCase()}`}><button 
             onClick={() => handleDelete(pat.id)}
             title={`Eliminar ${clientLower}`}
             className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
           >
             <Trash2 size={16} />
-          </button>)}
+          </button></Can>
         </div>
       ),
     },
@@ -489,7 +500,7 @@ export default function CustomersTable() {
         <DataTable<Customer>
           title={`Gestión de ${vocab.clients}`}
           primaryActionLabel={`${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client}`}
-          onPrimaryAction={can('customers.create') ? () => { setEditingCustomer(null); setShowFormModal(true); } : undefined}
+          onPrimaryAction={() => { setEditingCustomer(null); setShowFormModal(true); }} primaryPermission="customers.create"
           tabs={[
             { id: 'all', label: `${vocab.pick('client', 'Todos los', 'Todas las')} ${vocab.clients.toLowerCase()}`, count: segments?.total ?? safeCustomers.length },
             ...(segments?.segments ?? []).map((seg) => ({ id: seg.key, label: segmentLabel(seg.key, vocab.pick), count: seg.count })),
@@ -525,20 +536,20 @@ export default function CustomersTable() {
           getItemKey={(p) => p.id}
           entityLabel={`${vocab.clients.toLowerCase()} ${vocab.pick('client', 'registrados', 'registradas')}`}
           metricCards={metricCards}
-          headerActions={(can('customers.import') || can('customers.edit')) ? (
+          headerActions={(
             <div className="flex flex-wrap items-center gap-2">
-              {can('customers.edit') && (
+              <Can permission="customers.edit" what={`editar ${vocab.clients.toLowerCase()}`}>
                 <button type="button" data-action="manage-tags" onClick={() => setManagingTags(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-brand-ink hover:bg-slate-50">
                   <Tag size={16} /> Etiquetas
                 </button>
-              )}
-              {can('customers.import') && (
+              </Can>
+              <Can permission="customers.import" what={`importar ${vocab.clients.toLowerCase()}`}>
                 <button type="button" data-action="import-customers" onClick={() => setImporting(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-brand-ink hover:bg-slate-50">
                   <FileSpreadsheet size={16} /> Importar
                 </button>
-              )}
+              </Can>
             </div>
-          ) : undefined}
+          )}
           view={view}
           onViewChange={changeView}
           boardView={(rows) => (

@@ -5,7 +5,7 @@ import { Megaphone, Wrench, AlertTriangle, X } from 'lucide-react';
 import { api } from '@/lib/axios';
 import RichTextView from '@/app/components/common/RichTextView';
 import { useAuth } from '@/hooks/useAuth';
-import { KIND_CARD, type FeedItem } from '../announcements';
+import { KIND_CARD, type AnnouncementFeed, type FeedItem } from '../announcements';
 import Link from 'next/link';
 
 export function AnnouncementLink({ item }: { item: FeedItem }) {
@@ -26,7 +26,7 @@ export default function AnnouncementsBar() {
 
   useEffect(() => {
     if (!isStaff) return;
-    api.get<{ items: FeedItem[] }>('/announcements').then((res) => setItems(res.data.items ?? [])).catch(() => setItems([]));
+    api.get<AnnouncementFeed>('/announcements').then((res) => setItems(res.data.items ?? [])).catch(() => setItems([]));
   }, [isStaff]);
 
   const dismiss = async (id: string) => {

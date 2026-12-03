@@ -17,6 +17,7 @@ import { apiError, formatDate, formatDateTime, type AppointmentContext } from '@
 import FormWaitlist from './FormWaitlist';
 import { WAITLIST_STATUS_STYLES, dateRangeLabel, timeRangeLabel, waitingLabel, type WaitlistEntry, type WaitlistSlotDay, type WaitlistStatus } from '../waitlist';
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
+import Can from '@/app/components/common/Can';
 
 const VIEWS = [
   { id: 'open', label: 'En espera' },
@@ -254,7 +255,7 @@ export default function WaitlistTable() {
           <span className="block text-sm font-semibold text-slate-800">{dateRangeLabel(e)}</span>
           <span className="block text-xs text-slate-500">{timeRangeLabel(e)}</span>
           {view === 'open' && e.days_left !== null && e.days_left <= 3 && (
-            <span className="block text-xs font-semibold text-rose-700">{e.days_left === 0 ? 'Hoy es su último día' : `Le quedan ${e.days_left} días`}</span>
+            <span className="block text-xs font-semibold text-rose-700">{e.days_left === 0 ? 'Hoy es su último día' : `Le quedan ${e.days_left} ${e.days_left === 1 ? 'día' : 'días'}`}</span>
           )}
         </div>
       ),
@@ -299,7 +300,7 @@ export default function WaitlistTable() {
 
         return (
           <div key={`actions-${e.id}`} className="flex items-center gap-1">
-            {can('agenda.create') && (<button
+            <Can permission="agenda.create" what="agendar citas"><button
               type="button"
               data-find={e.id}
               disabled={busy}
@@ -307,8 +308,8 @@ export default function WaitlistTable() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-brand text-white rounded-lg hover:bg-brand-hover transition-colors disabled:opacity-50 whitespace-nowrap"
             >
               <CalendarSearch size={14} /> Buscar horario
-            </button>)}
-            {can('waitlist.edit') && (<button
+            </button></Can>
+            <Can permission="waitlist.edit" what="cambiar la lista de espera"><button
               data-notify={e.id}
               aria-pressed={e.status === 'notified'}
               title={e.status === 'notified' ? 'Ya se le avisó. Clic para quitar la marca' : 'Avisarle por correo o WhatsApp del primer horario libre que le sirve'}
@@ -317,13 +318,13 @@ export default function WaitlistTable() {
               className={`${iconButton} ${e.status === 'notified' ? 'text-sky-600 bg-sky-50' : 'hover:text-sky-600 hover:bg-sky-50'}`}
             >
               <PhoneCall size={16} />
-            </button>)}
-            {can('waitlist.edit') && (<button title="Editar" onClick={() => { setEditing(e); setFormOpen(true); }} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
+            </button></Can>
+            <Can permission="waitlist.edit" what="cambiar la lista de espera"><button title="Editar" onClick={() => { setEditing(e); setFormOpen(true); }} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
               <Edit2 size={16} />
-            </button>)}
-            {can('waitlist.edit') && (<button data-remove={e.id} title="Retirar de la lista" onClick={() => setRemoving(e)} className={`${iconButton} hover:text-red-600 hover:bg-red-50`}>
+            </button></Can>
+            <Can permission="waitlist.edit" what="cambiar la lista de espera"><button data-remove={e.id} title="Retirar de la lista" onClick={() => setRemoving(e)} className={`${iconButton} hover:text-red-600 hover:bg-red-50`}>
               <XCircle size={16} />
-            </button>)}
+            </button></Can>
           </div>
         );
       },
@@ -344,7 +345,7 @@ export default function WaitlistTable() {
         <DataTable<WaitlistEntry>
           title="Lista de espera"
           primaryActionLabel="Anotar en la lista"
-          onPrimaryAction={can('waitlist.create') ? () => { setEditing(null); setFormOpen(true); } : undefined}
+          onPrimaryAction={() => { setEditing(null); setFormOpen(true); }} primaryPermission="waitlist.create"
           tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === view ? entries.length : undefined }))}
           activeTab={view}
           onTabChange={(id) => { setView(id); setActiveCard(''); }}

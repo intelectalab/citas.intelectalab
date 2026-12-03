@@ -174,7 +174,7 @@ it('la orden de compra se recibe por partes, actualiza stock y costo, y solo se 
     $orden = DB::table('purchase_orders')->where('tenant_id', $this->co->tenant->id)->first();
     $linea = DB::table('purchase_order_items')->where('purchase_order_id', $orden->id)->first();
 
-    expect($orden->status)->toBe('ordered')->and(money($orden->total))->toBe(75.0)->and(($this->stock)($p->id, $w))->toBe(0.0);
+    expect($orden->status)->toBe('sent')->and(money($orden->total))->toBe(75.0)->and(($this->stock)($p->id, $w))->toBe(0.0);
 
     $this->as($this->co->owner)->postJson("/api/inventory/purchases/{$orden->id}/receive", ['items' => [['id' => $linea->id, 'receive_quantity' => 4]]])->assertOk();
     expect(DB::table('purchase_orders')->where('id', $orden->id)->value('status'))->toBe('partial')
@@ -187,7 +187,7 @@ it('la orden de compra se recibe por partes, actualiza stock y costo, y solo se 
     expect(DB::table('purchase_orders')->where('id', $orden->id)->value('status'))->toBe('received');
 
     $this->as($this->co->owner)->postJson('/api/inventory/purchases', ['supplier_id' => $prov, 'warehouse_id' => $w, 'items' => [['product_id' => $p->id, 'quantity' => 1, 'unit_cost' => 1]]])->assertCreated();
-    $otra = DB::table('purchase_orders')->where('tenant_id', $this->co->tenant->id)->where('status', 'ordered')->value('id');
+    $otra = DB::table('purchase_orders')->where('tenant_id', $this->co->tenant->id)->where('status', 'sent')->value('id');
     $this->as($this->co->owner)->postJson("/api/inventory/purchases/{$otra}/cancel")->assertOk();
     expect(DB::table('purchase_orders')->where('id', $otra)->value('status'))->toBe('cancelled');
 });
@@ -227,7 +227,7 @@ it('los insumos del servicio se descuentan al terminar la cita', function () {
         ->and(($this->stock)($p->id, $w))->toBe(3.5);
 });
 
-it('respeta permisos: profesional no entra, recepción ingresa pero no cuenta ni cancela', function () {
+it('respeta permisos: profesional no entra, recepción ve el stock pero no lo mueve', function () {
     $p = ($this->producto)();
     $w = ($this->almacen)();
     $recep = $this->staff($this->co, 'reception');
@@ -235,9 +235,9 @@ it('respeta permisos: profesional no entra, recepción ingresa pero no cuenta ni
 
     $this->as($pro->user)->getJson('/api/inventory')->assertForbidden();
     $this->as($recep)->getJson('/api/inventory')->assertOk();
-    ($this->mover)(['mode' => 'entry', 'warehouse_id' => $w, 'product_id' => $p->id, 'quantity' => 2], $recep)->assertCreated();
+    ($this->mover)(['mode' => 'entry', 'warehouse_id' => $w, 'product_id' => $p->id, 'quantity' => 2], $recep)->assertForbidden();
     ($this->mover)(['mode' => 'count', 'warehouse_id' => $w, 'product_id' => $p->id, 'quantity' => 0], $recep)->assertForbidden();
-    expect(($this->stock)($p->id, $w))->toBe(2.0);
+    expect(($this->stock)($p->id, $w))->toBe(0.0);
 });
 
 it('recepción de una sede no mueve stock de otra sede', function () {

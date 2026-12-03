@@ -23,6 +23,16 @@ class PublicBooking
         return self::$professionalsFlag ??= Schema::hasColumn('professionals', 'online_booking');
     }
 
+    public static function scheduledProfessionals(Tenant $tenant): \Illuminate\Support\Collection
+    {
+        $today = now($tenant->zone())->toDateString();
+
+        return \App\Models\ProfessionalSchedule::where('tenant_id', $tenant->id)
+            ->when(\App\Models\ProfessionalSchedule::periodsReady(), fn ($q) => $q->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', $today)))
+            ->get(['professional_id', 'branch_id'])
+            ->groupBy('professional_id');
+    }
+
     public static function pageReady(): bool
     {
         return Schema::hasColumn('tenant_settings', 'booking_page');
@@ -89,7 +99,7 @@ class PublicBooking
 
     public static function coverPath(string $tenantId): ?string
     {
-        foreach (Storage::disk('local')->files("branding/{$tenantId}") as $file) {
+        foreach (\App\Support\Files::disk()->files("branding/{$tenantId}") as $file) {
             if (str_starts_with(basename($file), 'booking-cover.')) {
                 return $file;
             }
@@ -102,14 +112,14 @@ class PublicBooking
     {
         self::removeCover($tenant, false);
         $extension = strtolower($file->extension() ?: 'jpg');
-        Storage::disk('local')->putFileAs("branding/{$tenant->id}", $file, "booking-cover.{$extension}");
+        \App\Support\Files::disk()->putFileAs("branding/{$tenant->id}", $file, "booking-cover.{$extension}");
         self::bumpCover($tenant);
     }
 
     public static function removeCover(Tenant $tenant, bool $bump = true): void
     {
         if ($path = self::coverPath($tenant->id)) {
-            Storage::disk('local')->delete($path);
+            \App\Support\Files::disk()->delete($path);
         }
 
         if ($bump) {
@@ -130,6 +140,41 @@ class PublicBooking
     public static function digits(?string $value): string
     {
         return preg_replace('/\D+/', '', (string) $value) ?? '';
+    }
+
+    public const GUEST_MESSAGES = [
+        'first_name.required'      => 'Escribe tu nombre.',
+        'phone.required'           => 'Escribe tu celular.',
+        'email.required'           => 'Escribe tu correo.',
+        'email.email'              => 'Escribe un correo válido, por ejemplo nombre@correo.com.',
+        'document_number.required' => 'Escribe tu número de documento.',
+        'document_number.min'      => 'El documento debe tener al menos 6 caracteres.',
+        'heard_from.in'            => 'Elige una de las opciones de la lista.',
+    ];
+
+    public static function guestRules(Tenant $tenant): array
+    {
+        $askEmail = (bool) RuleCatalog::value($tenant, 'booking.ask_email');
+        $askDocument = (bool) RuleCatalog::value($tenant, 'booking.ask_document');
+
+        return [
+            'first_name'       => 'required|string|max:100',
+            'last_name'        => 'nullable|string|max:100',
+            'type_document_id' => 'nullable|uuid|exists:type_documents,id',
+            'document_number'  => ($askDocument ? 'required' : 'nullable') . '|string|min:6|max:20|regex:/^[A-Za-z0-9-]+$/',
+            'phone'            => 'required|string|min:6|max:30|regex:/^[0-9+\s()-]+$/',
+            'email'            => ($askEmail ? 'required' : 'nullable') . '|email|max:190',
+            'heard_from'       => ['nullable', 'string', 'max:60', \Illuminate\Validation\Rule::in(CustomerSources::options($tenant))],
+        ];
+    }
+
+    public static function findForBooking(Tenant $tenant, array $data): ?Customer
+    {
+        if (!(bool) AppointmentFlow::rule($tenant, 'booking.dedupe_clients')) {
+            unset($data['phone']);
+        }
+
+        return self::findCustomer($tenant, $data);
     }
 
     public static function findCustomer(Tenant $tenant, array $data): ?Customer
@@ -168,6 +213,7 @@ class PublicBooking
         $document = trim((string) ($data['document_number'] ?? ''));
         $email = mb_strtolower(trim((string) ($data['email'] ?? '')));
         $name = trim(($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? ''));
+        $current = trim((string) ($data['last_name'] ?? '')) === '' ? (string) $customer->first_name : Person::name($customer);
 
         if ($phone !== '' && substr(self::digits($customer->phone), -9) !== substr($phone, -9)) {
             $notes[] = "el celular {$data['phone']}";
@@ -181,7 +227,7 @@ class PublicBooking
             $notes[] = "el correo {$email}";
         }
 
-        if ($name !== '' && mb_strtolower(Person::name($customer)) !== mb_strtolower($name)) {
+        if ($name !== '' && mb_strtolower(trim($current)) !== mb_strtolower($name)) {
             $notes[] = "el nombre {$name}";
         }
 
@@ -194,12 +240,12 @@ class PublicBooking
             'tenant_id'        => $tenant->id,
             'code'             => Customer::nextCode($tenant->id),
             'first_name'       => trim($data['first_name']),
-            'last_name'        => trim($data['last_name']),
+            'last_name'        => trim((string) ($data['last_name'] ?? '')),
             'type_document_id' => $data['type_document_id'] ?? null,
             'document_number'  => trim((string) ($data['document_number'] ?? '')) ?: null,
             'phone'            => Phones::normalize($data['phone'] ?? null, Phones::prefixFor($tenant)) ?? (trim((string) ($data['phone'] ?? '')) ?: null),
             'email'            => trim((string) ($data['email'] ?? '')) ?: null,
-        ]);
+        ] + (CustomerSources::ready() ? ['heard_from' => CustomerSources::clean($tenant, $data['heard_from'] ?? null)] : []));
 
         $customer->syncPortalPassword();
 

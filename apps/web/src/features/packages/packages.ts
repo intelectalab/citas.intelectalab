@@ -40,6 +40,8 @@ export interface PackagePlan extends Conditions {
   currency: string;
   status: 'active' | 'inactive';
   sell_online?: boolean;
+  tax_mode?: string | null;
+  tax_rate?: number | null;
   items: PlanItem[];
   sessions: number;
   normal_total: number;
@@ -58,6 +60,7 @@ export interface PackageItem {
   used: number;
   scheduled: number;
   available: number;
+  owed?: number;
   unit_price: number;
   duration_minutes: number;
 }
@@ -79,6 +82,7 @@ export interface CustomerPackage {
   sessions_used: number;
   sessions_scheduled: number;
   sessions_available: number;
+  sessions_owed?: number;
   pending_value: number;
   refunded_amount: number;
   sale_id: string | null;
@@ -108,7 +112,8 @@ export interface PackagesBoardData {
   packages: CustomerPackage[];
   plans: PackagePlan[];
   options: PackageOptions;
-  can: { create: boolean; edit: boolean; delete: boolean; use: boolean; sell: boolean };
+  can: { create: boolean; edit: boolean; delete: boolean; use: boolean; sell: boolean; rules?: boolean };
+  allow_overdraw?: boolean;
 }
 
 export interface PackageUsage {
@@ -169,6 +174,7 @@ export interface PackageDetailData extends Omit<CustomerPackage, 'customer'> {
   refund_methods: Option[];
   cash_sessions: { id: string; register_name: string }[];
   can: { edit: boolean; delete: boolean; use: boolean; schedule: boolean };
+  allow_overdraw?: boolean;
   today: string;
   result?: { created?: { code: string }[]; failed?: { date: string; time: string | null; message: string }[]; cancelled_appointments?: string[]; refunded?: number };
 }
@@ -244,10 +250,10 @@ export const sessionsLabel = (count: number): string => (count === 1 ? '1 sesió
 
 export const daysLeftLabel = (pkg: Pick<CustomerPackage, 'status' | 'days_left' | 'expires_at'>): string => {
   if (pkg.status === 'expired') return `Venció el ${shortDate(pkg.expires_at)}`;
-  if (pkg.status !== 'active') return `Valía hasta el ${shortDate(pkg.expires_at)}`;
+  if (pkg.status !== 'active') return `${new Date(pkg.expires_at) < new Date() ? 'Valía' : 'Válido'} hasta el ${shortDate(pkg.expires_at)}`;
   if (pkg.days_left <= 0) return 'Vence hoy';
   if (pkg.days_left === 1) return 'Vence mañana';
-  return `Vence en ${pkg.days_left} días`;
+  return `Vence en ${pkg.days_left} ${pkg.days_left === 1 ? 'día' : 'días'}`;
 };
 
 export const FREQUENCY_HINTS: Record<Frequency, string> = {
@@ -259,7 +265,7 @@ export const FREQUENCY_HINTS: Record<Frequency, string> = {
 };
 
 export const MODE_HINTS: Record<BookingMode, string> = {
-  free: 'Ej. 5 manicures: el cliente reserva cada una cuando quiere',
+  free: 'Ej. 5 sesiones: el cliente reserva cada una cuando quiere',
   scheduled: 'Ej. 10 terapias martes y jueves: se agendan todas al venderlo',
 };
 

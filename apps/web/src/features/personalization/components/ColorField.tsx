@@ -13,11 +13,12 @@ interface ColorFieldProps {
   presets: string[];
   check?: ColorCheck | null;
   checkText?: (ratio: number) => string;
+  suggestText?: string;
   disabled?: boolean;
   onChange: (value: string | null) => void;
 }
 
-export default function ColorField({ id, label, hint, value, original, presets, check, checkText, disabled, onChange }: ColorFieldProps) {
+export default function ColorField({ id, label, hint, value, original, presets, check, checkText, suggestText = 'Te sugerimos este tono un poco más oscuro:', disabled, onChange }: ColorFieldProps) {
   const [text, setText] = useState(value);
 
   useEffect(() => { setText(value); }, [value]);
@@ -77,7 +78,7 @@ export default function ColorField({ id, label, hint, value, original, presets, 
       </div>
       {check && !check.ok && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800" data-contrast-warning={id}>
-          <span className="flex-1 min-w-48">{checkText ? checkText(check.ratio) : `Se lee poco (${check.ratio.toFixed(1)}:1).`} Te sugerimos este tono un poco más oscuro:</span>
+          <span className="flex-1 min-w-48">{checkText ? checkText(check.ratio) : `Se lee poco (${check.ratio.toFixed(1)}:1).`} {suggestText}</span>
           <span className="w-5 h-5 rounded-full border border-black/10" style={{ backgroundColor: check.suggestion }} />
           <span className="font-mono">{check.suggestion}</span>
           {!disabled && (

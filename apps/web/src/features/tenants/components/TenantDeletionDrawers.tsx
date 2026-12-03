@@ -96,12 +96,12 @@ export function DeleteTenantDrawer({ isOpen, onClose, tenant, days = 90, onSubmi
       isOpen={isOpen}
       onClose={onClose}
       title={`Borrar ${tenant.name}`}
-      subtitle={`Se borra a los ${days} días`}
+      subtitle={`Se borra a los ${days} ${days === 1 ? 'día' : 'días'}`}
       icon={<Trash2 size={18} />}
       intro={(
         <>
           <p>La empresa queda desactivada desde ahora: nadie de su equipo ni sus clientes pueden entrar y su plan se cancela.</p>
-          <p>Sus datos se guardan {days} días. Pasado ese plazo se borran los datos personales de sus clientes y de su equipo; quedan solo los montos y comprobantes que la ley obliga a guardar.</p>
+          <p>Sus datos se guardan {days} {days === 1 ? 'día' : 'días'}. Pasado ese plazo se borran los datos personales de sus clientes y de su equipo; quedan solo los montos y comprobantes que la ley obliga a guardar.</p>
           <p>Mientras no se cumpla el plazo puedes anular el borrado desde su página.</p>
         </>
       )}

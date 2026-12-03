@@ -169,7 +169,7 @@ export default function ContactsTable() {
     return (
         <div>
             <DataTable<TenantContact>
-                title="Contactos del Tenant"
+                title="Contactos de la empresa"
                 primaryActionLabel="Nuevo Contacto"
                 onPrimaryAction={openCreateModal}
                 tabs={[

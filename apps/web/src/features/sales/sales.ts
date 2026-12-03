@@ -51,6 +51,7 @@ export interface Sale {
   balance: number;
   tax_rate: number;
   prices_include_tax: boolean;
+  tax_detail?: TaxDetail | null;
   created_at: string;
   paid_at: string | null;
   items: { id: string; description: string; quantity: number; unit_price: number; discount: number; total: number }[];
@@ -110,9 +111,15 @@ export interface Coupon {
   created_at: string;
 }
 
+export interface TaxDetail {
+  exonerated: number;
+  unaffected: number;
+  rates: { rate: number; base: number; tax: number }[];
+}
+
 export interface ChargeContext {
   sale: Sale | null;
-  preview: { subtotal: number; discount: number; tax: number; total: number; tax_rate: number; prices_include_tax: boolean; currency?: string };
+  preview: { subtotal: number; discount: number; tax: number; total: number; tax_rate: number; prices_include_tax: boolean; currency?: string; tax_detail?: TaxDetail | null };
   coupon?: AppliedCoupon | null;
   blocked: string | null;
   item: string | null;
@@ -120,6 +127,7 @@ export interface ChargeContext {
   partial_payments: boolean;
   cash: { required: boolean; sessions: { id: string; register_name: string }[] };
   doc_types: { value: string; label: string }[];
+  auto_issue?: boolean;
   default_doc_type: string;
   customer: { name: string; document_number: string | null } | null;
   issuer: { name: string; tax_id: string | null; address: string | null };
@@ -130,7 +138,7 @@ export interface ChargeContext {
   packages?: { id: string; code: string; name: string; created: { code: string; starts_at: string }[]; failed: { date: string; time: string | null; message: string }[] }[];
   memberships?: { id: string; code: string; name: string; renewed: boolean; replaced?: string | null; ends_at: string }[];
   gift_cards?: { code: string; amount: number; recipient_name: string | null; expires_at: string | null }[];
-  next_visit?: { suggested_days?: number | null; suggested_date?: string | null; customer_id: string; service_id: string; service_name: string; professional_id: string | null; branch_id: string; dependent_id: string | null } | null;
+  next_visit?: { suggested_from?: 'service' | 'history' | null; suggested_days?: number | null; suggested_date?: string | null; customer_id: string; service_id: string; service_name: string; professional_id: string | null; branch_id: string; dependent_id: string | null } | null;
   membership?: { code: string; name: string; included: boolean; percent: number; pos_url: string } | null;
   package?: {
     current: { id: string; code: string; name: string; status: string; consumed: boolean; usage_label: string | null; late_policy: string } | null;
@@ -412,4 +420,13 @@ export const SALE_BADGES: Record<Sale['status'], string> = {
   void: 'bg-slate-100 text-slate-500',
   partially_refunded: 'bg-violet-50 text-violet-600',
   refunded: 'bg-rose-50 text-rose-700',
+};
+
+export const nextVisitHint = (visit: { suggested_from?: 'service' | 'history' | null; suggested_days?: number | null; suggested_date?: string | null }): string => {
+  if (!visit.suggested_date || !visit.suggested_days) return '';
+  const day = new Date(`${visit.suggested_date}T12:00:00`).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' });
+  const span = `${visit.suggested_days} ${visit.suggested_days === 1 ? 'día' : 'días'}`;
+  return visit.suggested_from === 'history'
+    ? ` Suele volver cada ${span}: lo ideal sería el ${day}.`
+    : ` Lo ideal es que vuelva el ${day} (en ${span}).`;
 };

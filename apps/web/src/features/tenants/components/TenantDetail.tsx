@@ -22,6 +22,7 @@ import MemberAccessDrawer, { type TenantMember } from './MemberAccessDrawer';
 import ImpersonateDrawer from '@/features/support/components/ImpersonateDrawer';
 import { CancelDeletionDrawer, CancelSubscriptionDrawer, DeleteTenantDrawer, MarkPastDueDrawer, ReactivatePlanDrawer } from './TenantDeletionDrawers';
 import ReceiptButton from '@/features/billing/components/ReceiptButton';
+import BusinessTypeChangePreview from './BusinessTypeChangePreview';
 import { BILLING_STATES, PAYMENT_KINDS, PAYMENT_STATUS, cardLabel, type Billing, type PlanPayment } from '@/features/billing/billing';
 
 interface TenantModule {
@@ -42,6 +43,7 @@ interface TenantDetailData {
   timezone: string;
   status: string;
   suspension_reason: string | null;
+  lifecycle?: { key: string; label: string; read_only: boolean; detail: string | null };
   created_at: string;
   business_type: { id: string; slug: string; name: string; short_name: string; color: string | null } | null;
   business_profile_outdated?: string[];
@@ -187,6 +189,7 @@ export default function TenantDetail() {
   const [reactivateReason, setReactivateReason] = useState('');
   const [businessTypeId, setBusinessTypeId] = useState('');
   const [installTemplate, setInstallTemplate] = useState(false);
+  const [typePreview, setTypePreview] = useState(false);
   const [planId, setPlanId] = useState('');
   const [payment, setPayment] = useState({ billing_cycle: 'monthly', amount: '', reference: '' });
   const [extendDate, setExtendDate] = useState('');
@@ -243,7 +246,7 @@ export default function TenantDetail() {
     return (
       <div className="max-w-2xl mx-auto pt-10 text-center space-y-3">
         <p className="text-sm text-slate-500 font-medium">{notice?.text}</p>
-        <Link href="/admin/tenants" className="inline-block text-xs font-bold text-brand-accent hover:text-brand-ink">Volver a Tenants</Link>
+        <Link href="/admin/tenants" className="inline-block text-xs font-bold text-brand-accent hover:text-brand-ink">Volver a Empresas</Link>
       </div>
     );
   }
@@ -299,7 +302,7 @@ export default function TenantDetail() {
           href="/admin/tenants"
           className="inline-flex items-center gap-2 pl-2.5 pr-3.5 py-2 rounded-xl bg-white border border-slate-200 font-bold text-brand-ink hover:bg-slate-50 hover:border-slate-300 shadow-xs transition-colors"
         >
-          <ArrowLeft size={16} /> Tenants
+          <ArrowLeft size={16} /> Empresas
         </Link>
         <span className="text-slate-300">/</span>
         <span className="font-semibold text-slate-500 truncate">{detail.name}</span>
@@ -337,6 +340,7 @@ export default function TenantDetail() {
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-2xl font-black text-brand-ink tracking-tight">{detail.name}</h1>
                   <span className={`px-2.5 py-0.5 text-xs rounded-full font-semibold ${status.className}`}>{status.label}</span>
+                  {detail.lifecycle && detail.lifecycle.key !== 'active' && detail.lifecycle.key !== 'suspended' && <span className="px-2.5 py-0.5 text-xs rounded-full font-semibold bg-amber-50 text-amber-700" data-tenant-lifecycle={detail.lifecycle.key}>{detail.lifecycle.label}{detail.lifecycle.read_only ? ' · solo lectura' : ''}</span>}
                 </div>
                 <p className="text-xs text-slate-400 font-mono">slug: {detail.slug}</p>
                 {detail.company && (
@@ -420,7 +424,7 @@ export default function TenantDetail() {
                   <span className="block font-bold">
                     {subscription.ends_at ? formatDate(subscription.ends_at) : 'Sin vencimiento'}
                     {daysLeft !== null && subscription.is_current && (
-                      <span className={`ml-1 font-semibold ${daysLeft <= 7 ? 'text-amber-300' : 'text-white/70'}`}>· en {daysLeft} días</span>
+                      <span className={`ml-1 font-semibold ${daysLeft <= 7 ? 'text-amber-300' : 'text-white/70'}`}>· en {daysLeft} {daysLeft === 1 ? 'día' : 'días'}</span>
                     )}
                   </span>
                 </div>
@@ -742,10 +746,7 @@ export default function TenantDetail() {
                 <button
                   type="button"
                   disabled={busy || !businessTypeId || businessTypeId === detail.business_type?.id}
-                  onClick={() => run(
-                    () => api.put(`/tenants/${detail.id}/business-type`, { business_type_id: businessTypeId, install_template: installTemplate }),
-                    'Rubro actualizado.'
-                  )}
+                  onClick={() => setTypePreview(true)}
                   className={`${primaryButton} shrink-0`}
                 >
                   Cambiar
@@ -755,6 +756,15 @@ export default function TenantDetail() {
                 <input type="checkbox" checked={installTemplate} onChange={(e) => setInstallTemplate(e.target.checked)} className="mt-0.5 rounded border-slate-300 text-brand-ink focus:ring-brand" />
                 Copiar el catálogo inicial del rubro nuevo (solo si aún no tiene servicios)
               </label>
+              <BusinessTypeChangePreview
+                tenantId={detail.id}
+                businessTypeId={businessTypeId}
+                installTemplate={installTemplate}
+                open={typePreview}
+                busy={busy}
+                onClose={() => setTypePreview(false)}
+                onConfirm={() => { setTypePreview(false); run(() => api.put(`/tenants/${detail.id}/business-type`, { business_type_id: businessTypeId, install_template: installTemplate }), 'Rubro actualizado.'); }}
+              />
               <p className="text-[11px] text-slate-400">Cambian sus nombres y sus reglas, y sus módulos vuelven a empezar como los del rubro nuevo (los que ese rubro deja apagados quedan apagados). Sus servicios y fichas no se tocan.</p>
             </div>
           ) : (
@@ -808,7 +818,7 @@ export default function TenantDetail() {
           <CardTitle
             icon={<Users size={16} />}
             title={`Personal (${detail.users.length})`}
-            aside={<span className="text-xs font-medium text-slate-400">{detail.customer_accounts} cuentas de clientes en su portal</span>}
+            aside={<span className="text-xs font-medium text-slate-400">{detail.customer_accounts} {detail.customer_accounts === 1 ? 'cuenta' : 'cuentas'} de clientes en su portal</span>}
           />
           {detail.users.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">

@@ -12,28 +12,11 @@ import { DataTable, type Column } from '@/app/components/ui/table/DataTable';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
+import type { PanelSchemas } from '@/types/panel';
 
-export interface ErrorRow {
-  id: string;
-  source: 'server' | 'web';
-  kind: string | null;
-  message: string;
-  file: string | null;
-  line: number | null;
-  url: string | null;
-  occurrences: number;
-  first_seen_at: string;
-  last_seen_at: string;
-  resolved_at: string | null;
-  tenant: string | null;
-}
+export type ErrorRow = PanelSchemas['PlatformError'];
 
-interface ErrorSettings {
-  notify: boolean;
-  notify_every_minutes: number;
-  sentry_enabled: boolean;
-  has_sentry_dsn: boolean;
-}
+type ErrorSettings = PanelSchemas['ErrorMonitoringSettings'];
 
 export const SOURCE_LABELS: Record<ErrorRow['source'], string> = { server: 'Servidor', web: 'Web' };
 
@@ -117,7 +100,7 @@ export default function PlatformErrors() {
       <ErrorAlert message={error} />
       {settings && (
         <p className="text-xs text-slate-500">
-          {settings.notify ? `Te avisamos por correo cuando aparece un error (como máximo cada ${settings.notify_every_minutes} minutos por error).` : 'Los avisos por correo están apagados.'}{' '}
+          {settings.notify ? `Te avisamos por correo cuando aparece un error (como máximo cada ${settings.notify_every_minutes} ${settings.notify_every_minutes === 1 ? 'minuto' : 'minutos'} por error).` : 'Los avisos por correo están apagados.'}{' '}
           {settings.sentry_enabled ? 'También se envían a Sentry.' : 'No se envían a Sentry.'}
         </p>
       )}

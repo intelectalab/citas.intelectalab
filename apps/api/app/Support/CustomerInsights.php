@@ -358,7 +358,7 @@ class CustomerInsights
             'rules'              => array_intersect_key($rules, array_flip(['points_enabled', 'amount_per_point', 'point_value', 'min_redeem_points', 'points_validity_days', 'gift_cards_enabled', 'gift_card_validity_days'])),
             'movements'          => $movements,
             'gift_cards'         => $giftCards,
-            'can_adjust'         => $rules['points_enabled'] && ($user->allows('loyalty.create') || $user->allows('loyalty.edit')),
+            'can_adjust'         => $rules['points_enabled'] && $user->allows('loyalty.edit'),
         ];
     }
 

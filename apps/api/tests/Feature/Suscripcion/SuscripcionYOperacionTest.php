@@ -338,8 +338,9 @@ describe('artículos de ayuda y blog', function () {
         $admin = susPlatform();
         $co = $this->company();
         $recepcion = $this->staff($co, 'reception');
+        DB::table('help_articles')->delete();
 
-        $general = $this->as($admin)->postJson('/api/admin/help-articles', ['title' => 'Cómo reprogramar una cita', 'category' => 'Agenda', 'body' => '<p>Arrastra la cita.</p>', 'link' => '/agenda'])->assertCreated()->json();
+        $general =$this->as($admin)->postJson('/api/admin/help-articles', ['title' => 'Cómo reprogramar una cita', 'category' => 'Agenda', 'body' => '<p>Arrastra la cita.</p>', 'link' => '/agenda'])->assertCreated()->json();
         $this->as($admin)->postJson('/api/admin/help-articles', ['title' => 'Cambiar los permisos', 'category' => 'Configuración', 'body' => '<p>Ve a Usuarios.</p>', 'permission' => 'users.edit', 'replaces_topic' => 'usuarios-permisos'])->assertCreated();
 
         $seen = $this->as($recepcion)->getJson('/api/help/articles')->assertOk()->json();

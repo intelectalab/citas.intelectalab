@@ -1,5 +1,6 @@
 'use client';
 
+import TaxRows from './TaxRows';
 import Button from '@/app/components/common/Button';
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
@@ -14,6 +15,7 @@ import { PagedList } from '@/app/components/common/Pager';
 import { apiError } from '@/features/appointments/appointments';
 import { cleanAmount, money, momentOf, SALE_BADGES, SUNAT_LABELS, type ChargeContext, type SalePayment } from '../sales';
 import { outcomeOf } from '@/features/messages/messages';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 interface ChargePanelProps {
   appointmentId: string | null;
@@ -54,6 +56,7 @@ const chip = (active: boolean) =>
 const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
 export default function ChargePanel({ appointmentId, saleId = null, initialAmount, appointmentCode, onClose, onChanged }: ChargePanelProps) {
+  const vocab = useVocabulary();
   const base = appointmentId ? `/appointments/${appointmentId}` : saleId ? `/sales/${saleId}` : null;
   const contextUrl = appointmentId ? `${base}/sale` : `${base}/charge`;
   const payUrl = appointmentId ? `${base}/charge` : `${base}/pay`;
@@ -67,6 +70,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
   const [amount, setAmount] = useState('');
   const [received, setReceived] = useState('');
   const [reference, setReference] = useState('');
+  const [referenceMissing, setReferenceMissing] = useState(false);
   const [sessionId, setSessionId] = useState('');
   const [docType, setDocType] = useState('');
   const [ruc, setRuc] = useState('');
@@ -130,6 +134,10 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
   const needsReference = isGiftCard || (context?.methods.find((m) => m.value === method)?.needs_reference ?? false);
   const allowPartial = Boolean(context?.partial_payments || isGiftCard || isPoints || isCredit);
   const cashClosed = Boolean(context && isCash && context.cash.required && context.cash.sessions.length === 0);
+
+  useEffect(() => {
+    if (context && isCredit && creditBalance <= 0) setMethod('cash');
+  }, [context, isCredit, creditBalance]);
   const amountNumber = Number(amount || 0);
   const pointsNeeded = isPoints && pointsInfo && pointsInfo.point_value > 0 ? Math.ceil(amountNumber / pointsInfo.point_value) : 0;
   const change = isCash && received ? Math.max(0, Number(received) - amountNumber) : 0;
@@ -283,6 +291,15 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!base || !context) return;
+    if (!isLink && !(amountNumber > 0)) {
+      setError('Escribe el monto a cobrar.');
+      return;
+    }
+    if (!isLink && needsReference && !reference.trim()) {
+      setReferenceMissing(true);
+      setError(isGiftCard ? 'Escribe el código de la gift card.' : 'Escribe el n.º de operación del pago.');
+      return;
+    }
 
     try {
       setSaving(true);
@@ -358,7 +375,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
       ) : (
         <p className="text-xs text-slate-500">
           {docType === 'boleta'
-            ? `A nombre de ${context.customer?.name ?? 'el cliente'}${context.customer?.document_number ? ` · documento ${context.customer.document_number}` : ' · sin documento registrado'}.`
+            ? (context.customer ? `A nombre de ${context.customer.name}${context.customer.document_number ? ` · documento ${context.customer.document_number}` : ' · sin documento registrado'}.` : 'Sin cliente: la boleta sale a nombre de «Cliente varios».')
             : 'Comprobante interno de tu empresa: no se envía a SUNAT.'}
         </p>
       )}
@@ -407,11 +424,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
                 </div>
               )}
               <div className="pt-2 mt-2 border-t border-dashed border-slate-200 space-y-1 text-slate-500">
-                <div className="flex justify-between"><span>Op. gravada</span><span className="tabular-nums">{money(totals.total - (sale?.tip ?? 0) - totals.tax, context?.sale?.currency ?? context?.preview.currency)}</span></div>
-                <div className="flex justify-between">
-                  <span>IGV {totals.tax_rate}%{totals.prices_include_tax ? ' (incluido en el precio)' : ''}</span>
-                  <span className="tabular-nums" data-tax>{money(totals.tax, context?.sale?.currency ?? context?.preview.currency)}</span>
-                </div>
+                <TaxRows total={totals.total} tip={sale?.tip ?? 0} tax={totals.tax} taxRate={totals.tax_rate} included={totals.prices_include_tax} detail={totals.tax_detail} currency={context?.sale?.currency ?? context?.preview.currency} />
                 {(sale?.tip ?? 0) > 0 && <div className="flex justify-between" data-charge-tip><span>Propina</span><span className="tabular-nums">{money(sale?.tip ?? 0, context?.sale?.currency ?? context?.preview.currency)}</span></div>}
               </div>
 
@@ -478,7 +491,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
                 <div key={pkg.id} className="flex items-center justify-between gap-3 rounded-xl bg-white border border-emerald-100 px-3.5 py-2.5">
                   <div className="min-w-0">
                     <span className="block text-sm font-semibold text-slate-800">{pkg.name}</span>
-                    <span className="block text-xs text-slate-500">{pkg.code} · quedan {pkg.sessions_available} sin fecha de {pkg.sessions_total} · vence en {pkg.days_left} días</span>
+                    <span className="block text-xs text-slate-500">{pkg.code} · quedan {pkg.sessions_available} sin fecha de {pkg.sessions_total} · vence en {pkg.days_left} {pkg.days_left === 1 ? 'día' : 'días'}</span>
                   </div>
                   {context.package!.can_use && (
                     <button type="button" data-package-use={pkg.code} disabled={saving} onClick={() => applyPackage(pkg.id)} className="shrink-0 px-3.5 py-2 text-xs font-bold bg-brand text-white rounded-lg hover:bg-brand-hover transition-colors disabled:opacity-50">
@@ -503,7 +516,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
           {context.blocked && !sale && <p data-blocked className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">{context.blocked}</p>}
 
           {canPay && !context.blocked && (
-            <form onSubmit={handleSubmit} className="space-y-5" data-pay-form>
+            <form onSubmit={handleSubmit} noValidate className="space-y-5" data-pay-form>
               <div>
                 <span className={labelClass}>Medio de pago</span>
                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Medio de pago">
@@ -678,7 +691,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
 
               {isCredit && (
                 <p data-credit-note className="rounded-xl border border-brand-soft bg-brand-soft/10 p-3.5 text-xs text-slate-700">
-                  El cliente tiene <strong className="text-brand-ink">{money(creditBalance, context?.sale?.currency ?? context?.preview.currency)}</strong> de saldo a favor, de adelantos de citas que canceló a tiempo. Si no cubre el total, cobra el resto con otro medio.
+                  {vocab.pick('client', 'El', 'La')} {vocab.client.toLowerCase()} tiene <strong className="text-brand-ink">{money(creditBalance, context?.sale?.currency ?? context?.preview.currency)}</strong> de saldo a favor. Si no cubre el total, cobra el resto con otro medio.
                 </p>
               )}
 
@@ -689,7 +702,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
                     <span>{pointsInfo.balance} pts disponibles ({money(pointsInfo.redeemable_value, context?.sale?.currency ?? context?.preview.currency)})</span>
                   </div>
                   <p className="text-slate-600">
-                    Se descontarán <strong className="text-brand-ink">{pointsNeeded} puntos</strong> ({money(pointsInfo.point_value, context?.sale?.currency ?? context?.preview.currency)} por punto). Si no cubre el total, podrás cobrar el resto con otro medio.
+                    Se descontarán <strong className="text-brand-ink">{pointsNeeded} {pointsNeeded === 1 ? 'punto' : 'puntos'}</strong> ({money(pointsInfo.point_value, context?.sale?.currency ?? context?.preview.currency)} por punto). Si no cubre el total, podrás cobrar el resto con otro medio.
                   </p>
                 </div>
               )}
@@ -707,7 +720,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
                     onChange={(e) => setAmount(cleanAmount(e.target.value))}
                   />
                   <p className="text-xs text-slate-500 mt-1.5">
-                    {allowPartial ? `Saldo: ${money(balance, context?.sale?.currency ?? context?.preview.currency)}. Puedes cobrar una parte.` : 'Tu empresa cobra el total de una vez.'}
+                    {allowPartial ? `Falta cobrar: ${money(balance, context?.sale?.currency ?? context?.preview.currency)}. Puedes cobrar una parte.` : 'Tu empresa cobra el total de una vez.'}
                   </p>
                 </div>
 
@@ -725,7 +738,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
                       <span className="text-xs text-slate-500">Quedan {Math.max(0, (pointsInfo?.balance ?? 0) - pointsNeeded)} pts</span>
                     </div>
                   </div>
-                ) : (
+                ) : needsReference ? (
                   <div>
                     <label className={labelClass} htmlFor="charge-reference">{isGiftCard ? 'Código de gift card *' : 'N.º de operación *'}</label>
                     <input
@@ -735,10 +748,11 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
                       placeholder={isGiftCard ? 'Ej. GC-ABCD12' : method === 'card' ? 'Voucher del POS' : 'Código de la operación'}
                       className={`${inputClass} ${isGiftCard ? 'uppercase font-mono' : ''}`}
                       value={reference}
-                      onChange={(e) => setReference(isGiftCard ? e.target.value.toUpperCase().replace(/\s/g, '') : e.target.value)}
+                      aria-invalid={referenceMissing || undefined}
+                      onChange={(e) => { setReferenceMissing(false); setReference(isGiftCard ? e.target.value.toUpperCase().replace(/\s/g, '') : e.target.value); }}
                     />
                   </div>
-                )}
+                ) : null}
               </div>}
 
               {!isLink && isCash && context.cash.sessions.length > 1 && (
@@ -784,7 +798,9 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
                 </div>
               )}
 
-              {isLink ? null : completes ? docFields : (
+              {isLink ? null : completes && context?.auto_issue === false ? (
+                <p className="text-xs text-slate-500" data-no-auto-issue>Tu empresa emite el comprobante aparte: después de cobrar, usa «Emitir comprobante».</p>
+              ) : completes ? docFields : (
                 <p className="text-xs text-slate-500">El comprobante se emite con el pago que completa el total.</p>
               )}
 
@@ -840,7 +856,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
 
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
                   <div>
-                    <dt className={sectionTitle}>Cliente</dt>
+                    <dt className={sectionTitle}>{vocab.client}</dt>
                     <dd className="font-semibold text-slate-800">{invoice.customer_name ?? 'Cliente varios'}</dd>
                   </div>
                   <div>
@@ -858,11 +874,11 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
                 </dl>
 
                 <div className={`flex items-start gap-2 rounded-lg px-3 py-2 text-xs ${
-                  invoice.sunat_status === 'rejected' ? 'bg-rose-50 text-rose-700' : invoice.sunat_status === 'pending' || invoice.sunat_status === 'observed' ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'
+                  invoice.simulated ? 'bg-slate-100 text-slate-600' : invoice.sunat_status === 'rejected' ? 'bg-rose-50 text-rose-700' : invoice.sunat_status === 'pending' || invoice.sunat_status === 'observed' ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'
                 }`} data-sunat={invoice.sunat_status}>
                   <BadgeCheck size={15} className="shrink-0 mt-0.5" />
                   <span>
-                    <span className="block font-semibold">{invoice.simulated ? 'Simulación' : SUNAT_LABELS[invoice.sunat_status]}</span>
+                    <span className="block font-semibold">{invoice.simulated ? 'Comprobante de prueba (simulado)' : SUNAT_LABELS[invoice.sunat_status]}</span>
                     {invoice.simulated
                       ? 'Este comprobante no se envió a SUNAT: tu empresa aún no conecta su proveedor de facturación electrónica.'
                       : invoice.sunat_message}

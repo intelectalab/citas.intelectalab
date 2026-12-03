@@ -153,16 +153,19 @@ describe('profesional', function () {
             ->and($ids)->not->toContain($otraCita);
     });
 
-    it('solo agenda para sí misma', function () {
+    it('de fábrica no agenda, y con el permiso solo agenda para sí misma', function () {
         $carmen = $this->professional($this->co, 'Carmen Díaz', 0, $this->sedeA);
+        $this->book($this->co, $this->otra, $this->servicio, $this->anaA, $this->at($this->co->tenant, '15:00'), ['as' => $this->anaA->user])->assertForbidden();
+        DB::table('user_permissions')->insert(['tenant_id' => $this->co->tenant->id, 'user_id' => $this->anaA->user->id, 'permission_id' => App\Support\Access::permissionIds()['agenda.create'], 'granted' => true, 'created_at' => now()]);
+        $this->anaA->user->accessCache = null;
 
         $this->book($this->co, $this->otra, $this->servicio, $carmen, $this->at($this->co->tenant, '15:00'), ['as' => $this->anaA->user])->assertForbidden();
         $this->book($this->co, $this->otra, $this->servicio, $this->anaA, $this->at($this->co->tenant, '15:00'), ['as' => $this->anaA->user])->assertCreated();
     });
 
     it('no cambia la fase de una cita ajena', function () {
-        $this->as($this->anaA->user)->postJson("/api/appointments/{$this->citaB['id']}/status", ['status' => 'confirmed'])->assertForbidden();
-        $this->as($this->anaA->user)->postJson("/api/appointments/{$this->citaA['id']}/status", ['status' => 'confirmed'])->assertOk();
+        $this->as($this->anaA->user)->postJson("/api/appointments/{$this->citaB['id']}/status", ['status' => 'checked_in'])->assertForbidden();
+        $this->as($this->anaA->user)->postJson("/api/appointments/{$this->citaA['id']}/status", ['status' => 'checked_in'])->assertOk();
     });
 
     it('no entra a la caja ni a la lista de ventas', function () {

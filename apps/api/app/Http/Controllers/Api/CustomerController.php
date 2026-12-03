@@ -67,7 +67,7 @@ class CustomerController extends Controller
         ] : []);
     }
 
-    private function extraRules(Request $request): array
+    private function extraRules(Request $request, ?string $currentHeard = null): array
     {
         if (!\App\Support\CustomerProfile::fieldsReady()) {
             return [];
@@ -79,13 +79,14 @@ class CustomerController extends Controller
             'home_branch_id'            => ['nullable', 'uuid', \Illuminate\Validation\Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
             'preferred_professional_id' => ['nullable', 'uuid', \Illuminate\Validation\Rule::exists('professionals', 'id')->where('tenant_id', $tenantId)],
             'alert'                     => 'nullable|string|max:160',
-        ];
+        ] + (\App\Support\CustomerSources::ready() ? ['heard_from' => ['nullable', 'string', 'max:60', \Illuminate\Validation\Rule::in(array_filter([...\App\Support\CustomerSources::options($request->user()->tenant), $currentHeard]))]] : []);
     }
 
     private const EXTRA_MESSAGES = [
         'home_branch_id.exists'            => 'Esa sede no es de tu empresa.',
         'preferred_professional_id.exists' => 'Ese profesional no es de tu empresa.',
         'alert.max'                        => 'La alerta debe ser corta: hasta 160 letras.',
+        'heard_from.in'                    => 'Elige una de las opciones de «Cómo nos conoció».',
     ];
 
     private function normalizePhones(Request $request, array $validated): array
@@ -164,7 +165,11 @@ class CustomerController extends Controller
 
     public function index(Request $request)
     {
-        $pick = $request->boolean('pick') && mb_strlen(trim((string) $request->input('search'))) >= 2 && \App\Support\Access::ownProfessionalId($request->user()) !== null;
+        $pick = $request->boolean('pick') && mb_strlen(trim((string) $request->input('search'))) >= 2 && (\App\Support\Access::ownProfessionalId($request->user()) !== null || Customer::branchLimitFor($request->user()) !== null);
+        if (!$pick && $request->user()->tenant) {
+            \App\Support\CustomerStages::refreshStale($request->user()->tenant);
+        }
+
         $query = ($pick ? Customer::where('tenant_id', $request->user()->tenant_id) : $this->tenantQuery($request))->with($this->relations($request));
 
         if ($search = $request->input('search')) {
@@ -194,6 +199,10 @@ class CustomerController extends Controller
 
         if (!$pick && $tenant && ($segment = $request->input('segment')) && in_array($segment, \App\Support\CustomerInsights::segmentKeys($request->user()), true)) {
             $query->whereIn('customers.id', \App\Support\CustomerInsights::segmentIds($tenant, $segment));
+        }
+
+        if (!$pick && ($heard = $request->input('heard_from')) && is_string($heard) && \App\Support\CustomerSources::ready()) {
+            $query->where('customers.heard_from', $heard);
         }
 
         if (!$pick && ($branchId = $request->input('home_branch_id')) && \Illuminate\Support\Str::isUuid($branchId) && \App\Support\CustomerProfile::fieldsReady()) {
@@ -242,6 +251,14 @@ class CustomerController extends Controller
         }
 
         return response()->json($customers);
+    }
+
+    public function heardFrom(Request $request)
+    {
+        $tenant = $request->user()->tenant;
+        abort_unless($tenant, 403);
+
+        return response()->json(['ready' => \App\Support\CustomerSources::ready(), 'options' => \App\Support\CustomerSources::options($tenant)]);
     }
 
     public function segments(Request $request)
@@ -406,7 +423,7 @@ class CustomerController extends Controller
             'department' => 'nullable|string|max:100',
             'postal_code' => 'nullable|string|max:20',
             'medical_notes' => 'nullable|string',
-        ] + $this->extraRules($request), self::EXTRA_MESSAGES);
+        ] + $this->extraRules($request, $customer->heard_from), self::EXTRA_MESSAGES);
 
         if (array_key_exists('document_number', $validated)) {
             $this->assertUniqueDocument($request, $validated['document_number'], $customer->id);

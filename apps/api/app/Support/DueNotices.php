@@ -19,7 +19,7 @@ class DueNotices
 
     public static function run(Tenant $tenant, bool $force = false): void
     {
-        if (!$force && !Cache::add("due-notices:{$tenant->id}", 1, 3600)) {
+        if (!$force && !Cache::add(TenantKeys::for($tenant->id, 'due-notices'), 1, 3600)) {
             return;
         }
 

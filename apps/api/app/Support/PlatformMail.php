@@ -83,12 +83,18 @@ class PlatformMail
             . '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0">'
             . '<div style="height:6px;background:' . e($color) . ';font-size:0;line-height:0">&nbsp;</div>'
             . '<div style="padding:24px 28px 0;font-size:17px;font-weight:bold;color:#0f172a">' . $name . '</div>'
-            . '<div style="padding:20px 28px 10px;font-size:15px;line-height:1.6">' . RichText::email($body, $color) . '</div>'
+            . '<div style="padding:20px 28px 10px;font-size:15px;line-height:1.6">' . RichText::email($body, Contrast::readable($color)) . '</div>'
             . '</div></body></html>';
     }
 
     public static function send(string $to, string $subject, string $body, ?Tenant $tenant = null, ?array $config = null): void
     {
+        if (EmailBounces::suppressed(null, $to)) {
+            IntegrationLog::write(null, 'email', (string) (($config ?? self::config())['service'] ?? 'smtp'), 'send', false, 'No se envió «' . mb_substr($subject, 0, 80) . '» a ' . self::mask($to) . ': un correo anterior rebotó o fue marcado como spam.');
+
+            return;
+        }
+
         $config ??= self::config();
         $html = self::render($body, $tenant);
 
@@ -111,6 +117,12 @@ class PlatformMail
     public static function trySend(string $to, string $subject, string $body, ?Tenant $tenant = null): bool
     {
         if (self::$outbox === null && !self::ready()) {
+            return false;
+        }
+
+        if (EmailBounces::suppressed(null, $to)) {
+            self::send($to, $subject, $body, $tenant);
+
             return false;
         }
 
@@ -174,6 +186,10 @@ class PlatformMail
 
     public static function test(string $to): array
     {
+        if (EmailBounces::suppressed(null, $to)) {
+            return ['ok' => false, 'message' => "No se envió: un correo anterior a {$to} rebotó o fue marcado como spam. Quítalo de «Correos que rebotan» para volver a escribirle."];
+        }
+
         $ok = true;
 
         try {
@@ -238,6 +254,7 @@ class PlatformMail
             'test_ok'      => (bool) ($config['test_ok'] ?? false),
             'test_message' => $config['test_message'] ?? null,
             'failed_at'    => !($config['test_ok'] ?? false) ? ($config['failed_at'] ?? null) : null,
+            'bounces'      => ['ready' => EmailBounces::ready(null), 'url' => EmailBounces::url(null)],
         ];
     }
 }

@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Professional extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasFactory;
 
     protected $table = 'professionals';

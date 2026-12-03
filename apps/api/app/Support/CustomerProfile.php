@@ -36,7 +36,7 @@ class CustomerProfile
         return Schema::hasTable('customer_tags') && Schema::hasTable('customer_tag_assignments');
     }
 
-    public static function money(Tenant $tenant, string $customerId): array
+    public static function money(Tenant $tenant, string $customerId, ?string $exceptAppointmentId = null): array
     {
         if (!Schema::hasTable('sales')) {
             return ['spent' => 0.0, 'balance' => 0.0, 'purchases' => 0];
@@ -45,6 +45,7 @@ class CustomerProfile
         $row = DB::table('sales')
             ->where('tenant_id', $tenant->id)
             ->where('customer_id', $customerId)
+            ->when($exceptAppointmentId, fn ($q) => $q->where(fn ($w) => $w->whereNull('appointment_id')->orWhere('appointment_id', '<>', $exceptAppointmentId)))
             ->selectRaw("coalesce(sum(paid) FILTER (WHERE status IN ('paid', 'partial', 'partially_refunded')), 0) AS spent")
             ->selectRaw("coalesce(sum(balance) FILTER (WHERE status IN ('pending', 'partial')), 0) AS balance")
             ->selectRaw("count(*) FILTER (WHERE status NOT IN ('void')) AS purchases")

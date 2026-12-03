@@ -163,7 +163,7 @@ class AvailabilityBlockController extends Controller
     private function roomValidated(Request $request, Tenant $tenant, ?string $own, bool $full = true): array
     {
         abort_unless($this->roomsOn($tenant), 403, 'Tu empresa no tiene encendido el módulo de salas y equipos.');
-        abort_if($own !== null, 403, 'Solo el personal administrativo puede bloquear una sala o un equipo.');
+        \App\Support\Access::outOfScopeIf($own !== null, 'Solo el personal administrativo puede bloquear una sala o un equipo.');
 
         $validated = $request->validate([
             'room_id'   => 'required|uuid',
@@ -459,7 +459,7 @@ class AvailabilityBlockController extends Controller
         }
 
         $mine = $professionalId ? Access::worksAt($professionalId, $limit) : $branchId === $limit;
-        abort_unless($mine, 403, Access::otherBranch($request->user()));
+        \App\Support\Access::outOfScopeIf(!$mine, Access::otherBranch($request->user()));
     }
 
     private function find(Tenant $tenant, string $id, ?string $own, bool $manage = true): AvailabilityBlock
@@ -469,7 +469,7 @@ class AvailabilityBlockController extends Controller
             ->findOrFail($id);
 
         if ($own && $block->professional_id !== $own) {
-            abort_if($manage || $block->professional_id, 403, 'Solo puedes cambiar tus propias ausencias.');
+            \App\Support\Access::outOfScopeIf($manage || $block->professional_id, 'Solo puedes cambiar tus propias ausencias.');
         }
 
         return $block;
@@ -497,10 +497,10 @@ class AvailabilityBlockController extends Controller
 
         if ($professionalId) {
             Professional::where('tenant_id', $tenant->id)->findOrFail($professionalId);
-            abort_if($own && $professionalId !== $own, 403, 'Solo puedes registrar tus propias ausencias.');
+            \App\Support\Access::outOfScopeIf($own && $professionalId !== $own, 'Solo puedes registrar tus propias ausencias.');
         } else {
             Branch::where('tenant_id', $tenant->id)->findOrFail($branchId);
-            abort_if($own !== null, 403, 'Solo el personal administrativo puede cerrar una sede.');
+            \App\Support\Access::outOfScopeIf($own !== null, 'Solo el personal administrativo puede cerrar una sede.');
         }
 
         $this->assertBranch($request, $professionalId, $branchId);

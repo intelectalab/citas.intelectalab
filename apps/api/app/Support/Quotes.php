@@ -72,6 +72,29 @@ class Quotes
         ];
     }
 
+    public static function dentalChart(Tenant $tenant): bool
+    {
+        if ($tenant->businessType?->slug === 'dental') {
+            return true;
+        }
+
+        return $tenant->hasModule('records')
+            && DB::table('record_templates')
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'active')
+                ->whereRaw("fields @> '[{\"type\":\"odontogram\"}]'::jsonb")
+                ->exists();
+    }
+
+    public static function teethIn(?string $zone): array
+    {
+        preg_match_all('/(?<!\d)([1-4][1-8])(?!\d)/', (string) $zone, $found);
+
+        $order = array_merge(range(18, 11), range(21, 28), range(48, 41), range(31, 38));
+
+        return array_values(array_map('strval', array_intersect($order, array_map('intval', $found[1]))));
+    }
+
     public static function nextCode(string $tenantId): string
     {
         return Codes::next($tenantId, 'quote');
@@ -248,6 +271,13 @@ class Quotes
         $salesRules = Sales::rules($tenant);
         $saleId = (string) Str::uuid();
         $total = round((float) $quote->total, 2);
+        $items = DB::table('quote_items')
+            ->where('tenant_id', $tenant->id)
+            ->where('quote_id', $quote->id)
+            ->orderBy('sort_order')
+            ->get();
+        $itemTaxes = $items->map(fn ($item) => Taxes::forLine($tenant->id, $item->item_type, $item->reference_id, (float) $salesRules['tax_rate']))->all();
+        $taxTotals = Taxes::totals($salesRules, $items->values()->map(fn ($item, $i) => ['amount' => round((float) $item->total, 2)] + $itemTaxes[$i])->all());
 
         DB::table('sales')->insert([
             'id'                 => $saleId,
@@ -268,13 +298,7 @@ class Quotes
             'created_by'         => $user?->id,
             'created_at'         => now(),
             'updated_at'         => now(),
-        ] + Currency::column($tenant));
-
-        $items = DB::table('quote_items')
-            ->where('tenant_id', $tenant->id)
-            ->where('quote_id', $quote->id)
-            ->orderBy('sort_order')
-            ->get();
+        ] + Currency::column($tenant) + Taxes::saleColumns($taxTotals));
 
         $hasPosition = Schema::hasColumn('sale_items', 'position');
 
@@ -296,7 +320,7 @@ class Quotes
                 'total'           => round((float) $item->total, 2),
                 'professional_id' => $quote->professional_id,
                 'appointment_id'  => null,
-            ];
+            ] + Taxes::itemColumns($itemTaxes[$idx]);
 
             if ($hasPosition) {
                 $row['position'] = $idx;
@@ -701,9 +725,11 @@ class Quotes
         }
 
         $gross = round((float) $sale->subtotal, 2);
-        $rate = (float) $sale->tax_rate / 100;
-        $net = $sale->prices_include_tax ? $final : round($final / (1 + $rate), 2);
-        $totals = Sales::totals(['tax_rate' => (float) $sale->tax_rate, 'prices_include_tax' => (bool) $sale->prices_include_tax], $gross, max(0, round($gross - $net, 2)));
+        $rules = ['tax_rate' => (float) $sale->tax_rate, 'prices_include_tax' => (bool) $sale->prices_include_tax];
+        $lines = self::saleTaxLines($sale, (float) $sale->tax_rate);
+        $full = $lines ? Taxes::totals($rules, $lines)['total'] : round($gross * ($rules['prices_include_tax'] ? 1 : 1 + $rules['tax_rate'] / 100), 2);
+        $net = $sale->prices_include_tax ? $final : ($full > 0 ? round($final * $gross / $full, 2) : 0.0);
+        $totals = Sales::totals($rules, $gross, max(0, round($gross - $net, 2)), 0, $lines);
         $balance = max(0, round($final - $paid, 2));
         $isPaid = $balance <= 0.001;
 
@@ -712,6 +738,7 @@ class Quotes
             'tax'        => $totals['tax'],
             'total'      => $final,
             'balance'    => $balance,
+        ] + Taxes::saleColumns($totals) + [
             'status'     => $isPaid ? 'paid' : ($paid > 0 ? 'partial' : 'pending'),
             'paid_at'    => $isPaid ? now() : null,
             'updated_at' => now(),
@@ -720,7 +747,7 @@ class Quotes
         $sale = DB::table('sales')->where('id', $sale->id)->first();
 
         if ($isPaid) {
-            Invoicing::issue($tenant, $sale, Invoicing::validated($tenant, ['doc_type' => Invoicing::FACTURA === Invoicing::defaultType($tenant) ? Invoicing::types($tenant)[0] : Invoicing::defaultType($tenant)]), $user);
+            Invoicing::issueOnPayment($tenant, $sale, Invoicing::validated($tenant, ['doc_type' => Invoicing::FACTURA === Invoicing::defaultType($tenant) ? Invoicing::types($tenant)[0] : Invoicing::defaultType($tenant)]), $user);
             Inventory::deductForSale($tenant, $sale, $user);
             Loyalty::earnForSale($tenant, $sale, $user);
             Commissions::forSale($tenant, $sale);
@@ -728,6 +755,19 @@ class Quotes
         }
 
         return $sale;
+    }
+
+    private static function saleTaxLines(object $sale, float $companyRate): array
+    {
+        $items = DB::table('sale_items')->where('sale_id', $sale->id)->get();
+
+        if ($items->isEmpty()) {
+            return [];
+        }
+
+        return $items->map(fn ($item) => Taxes::itemsReady() && $item->tax_kind
+            ? ['amount' => round((float) $item->total, 2), 'kind' => $item->tax_kind, 'rate' => (float) $item->tax_rate]
+            : Taxes::lineFor($sale->tenant_id, (array) $item, $companyRate))->values()->all();
     }
 
     public static function ensurePermissions(): void
@@ -783,7 +823,9 @@ class Quotes
         $salesRules = Sales::rules($tenant);
         $zone = $tenant->zone();
 
-        $items = DB::table('quote_items')->where('tenant_id', $tenant->id)->where('quote_id', $q->id)->orderBy('sort_order')->get()
+        $rows = DB::table('quote_items')->where('tenant_id', $tenant->id)->where('quote_id', $q->id)->orderBy('sort_order')->get();
+        $detail = Taxes::totals($salesRules, $rows->map(fn ($item) => ['amount' => round((float) $item->total, 2)] + Taxes::forLine($tenant->id, $item->item_type, $item->reference_id, (float) $salesRules['tax_rate']))->all())['tax_detail'];
+        $items = $rows
             ->map(function ($item) use ($money) {
                 $meta = is_string($item->metadata) ? (json_decode($item->metadata, true) ?: []) : (array) ($item->metadata ?? []);
 
@@ -820,7 +862,9 @@ class Quotes
                 'subtotal'     => $money($q->subtotal),
                 'discount'     => (float) $q->discount > 0 ? $money($q->discount) : null,
                 'tax'          => (float) $q->tax > 0 ? $money($q->tax) : null,
-                'tax_label'    => 'IGV ' . rtrim(rtrim(number_format((float) $salesRules['tax_rate'], 2, '.', ''), '0'), '.') . '%' . ($salesRules['prices_include_tax'] ? ' (incluido)' : ''),
+                'tax_label'    => 'IGV ' . ($detail && count($detail['rates']) > 1 ? '' : Taxes::percent((float) ($detail['rates'][0]['rate'] ?? $salesRules['tax_rate'])) . '%') . ($salesRules['prices_include_tax'] ? ' (incluido)' : ''),
+                'exonerated'   => $detail && $detail['exonerated'] > 0 ? $money($detail['exonerated']) : null,
+                'unaffected'   => $detail && $detail['unaffected'] > 0 ? $money($detail['unaffected']) : null,
                 'total'        => $money($q->total),
             ],
             'items'        => $items,

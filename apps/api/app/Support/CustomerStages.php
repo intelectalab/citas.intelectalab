@@ -201,7 +201,7 @@ class CustomerStages
 
     public static function refreshStale(Tenant $tenant): void
     {
-        if (self::automatic() && Cache::add('customer-stages:' . $tenant->id . ':' . now($tenant->zone())->toDateString(), true, now()->addDay())) {
+        if (self::automatic() && Cache::add(TenantKeys::for($tenant->id, 'customer-stages', now($tenant->zone())->toDateString()), true, now()->addDay())) {
             self::refresh($tenant);
         }
     }

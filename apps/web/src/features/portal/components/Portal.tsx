@@ -17,6 +17,7 @@ import PortalPassword from './PortalPassword';
 import PortalPackages, { type PortalPackage } from './PortalPackages';
 import PortalMemberships, { type PortalMembership } from './PortalMemberships';
 import PortalSurveys from './PortalSurveys';
+import PortalHelp from './PortalHelp';
 import PortalBenefits, { BenefitsSummary, hasBenefits, type PortalBenefitsData } from './PortalBenefits';
 import PortalDependents from './PortalDependents';
 import PortalProfileExtra from './PortalProfileExtra';
@@ -26,6 +27,7 @@ import PortalShop, { type ShopData } from './PortalShop';
 import PortalPrivacy, { PortalContact } from './PortalPrivacy';
 import { portalError, type PortalAppointment, type PortalCatalog, type PortalOverview, type PortalWaitlistEntry } from '../portal';
 import { money, momentOf, type PaymentLink } from '@/features/sales/sales';
+import { inkOn } from '@/lib/brand';
 
 type Tab = 'home' | 'book' | 'appointments' | 'classes' | 'packages' | 'memberships' | 'benefits' | 'quotes' | 'profile' | 'privacy';
 
@@ -142,7 +144,7 @@ export default function Portal() {
   const lateWarning = (appointment: PortalAppointment) => {
     const hours = overview?.policies?.cancel_window_hours ?? 24;
     const late = (new Date(appointment.starts_at).getTime() - Date.now()) / 3600000 < hours;
-    return late && overview?.policies?.late_cancel_counts && appointment.source === 'online' ? ` Faltan menos de ${hours} horas: cancelar ahora cuenta como una falta.` : '';
+    return late && overview?.policies?.late_cancel_counts && appointment.source === 'online' ? ` Faltan menos de ${hours} ${hours === 1 ? 'hora' : 'horas'}: cancelar ahora cuenta como una falta.` : '';
   };
 
   const depositWarning = (appointment: PortalAppointment) => {
@@ -150,7 +152,7 @@ export default function Portal() {
       const hours = overview?.policies?.cancel_window_hours ?? 24;
       const onTime = (new Date(appointment.starts_at).getTime() - Date.now()) / 3600000 >= hours;
       return appointment.package.late_policy === 'lose' && !onTime
-        ? ` Faltan menos de ${hours} horas: la sesión de tu paquete ${appointment.package.name} se pierde.`
+        ? ` Faltan menos de ${hours} ${hours === 1 ? 'hora' : 'horas'}: la sesión de tu paquete ${appointment.package.name} se pierde.`
         : ` La sesión vuelve a tu paquete ${appointment.package.name}.`;
     }
     const deposit = appointment.deposit;
@@ -158,7 +160,7 @@ export default function Portal() {
     const hoursLeft = (new Date(appointment.starts_at).getTime() - Date.now()) / 3600000;
     return hoursLeft >= deposit.refund_hours
       ? (deposit.on_cancel === 'refund' ? ` Se te devolverá el adelanto de ${money(deposit.amount, deposit.currency)}.` : ` El adelanto de ${money(deposit.amount, deposit.currency)} quedará como saldo a favor para tu próxima compra o cita.`)
-      : ` Faltan menos de ${deposit.refund_hours} horas para tu cita: el adelanto de ${money(deposit.amount, deposit.currency)} no se devuelve.`;
+      : ` Faltan menos de ${deposit.refund_hours} ${deposit.refund_hours === 1 ? 'hora' : 'horas'} para tu cita: el adelanto de ${money(deposit.amount, deposit.currency)} no se devuelve.`;
   };
 
   const dropPayLink = async (link: PaymentLink) => {
@@ -184,7 +186,7 @@ export default function Portal() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3">
         <Loader2 className="w-8 h-8 text-brand-accent animate-spin" />
-        <p className="text-sm font-medium text-slate-500">Cargando tu portal...</p>
+        <p className="text-sm font-medium text-slate-600">Cargando tu portal...</p>
       </div>
     );
   }
@@ -244,7 +246,7 @@ export default function Portal() {
 
   const savePhone = () => act(() => api.put('/portal/profile', { phone }), 'Actualizamos tu celular.').then(() => setEditingPhone(false));
 
-  const cardActions = { busy, onConfirm: confirm, onReschedule: startReschedule, onCancel: setCancelling, onMiss: policies?.confirm_on_miss, arriveMinutes: policies?.arrive_minutes, windowHours: policies?.booking_enabled ? policies?.cancel_window_hours : undefined, contactPhone: contact?.phone ?? contact?.branches?.[0]?.phone ?? null };
+  const cardActions = { busy, onConfirm: confirm, onReschedule: startReschedule, onCancel: setCancelling, onMiss: policies?.confirm_on_miss, arriveMinutes: policies?.arrive_minutes, windowHours: policies?.booking_enabled ? policies?.cancel_window_hours : undefined, contactPhone: contact?.phone ?? contact?.branches?.[0]?.phone ?? null, policies };
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     { id: 'home', label: 'Inicio', icon: <Home size={16} /> },
@@ -266,7 +268,7 @@ export default function Portal() {
             {tenant?.branding?.logo_url ? (
               <img src={tenant.branding.logo_url} alt={tenant.name} className="h-10 max-w-36 object-contain shrink-0" data-portal-logo />
             ) : (
-              <span className="min-w-10 h-10 px-1.5 rounded-2xl flex items-center justify-center text-white text-xs font-black shrink-0" style={{ backgroundColor: tenant?.color ?? '#022340' }}>
+              <span className="min-w-10 h-10 px-1.5 rounded-2xl flex items-center justify-center text-white text-xs font-black shrink-0" style={{ backgroundColor: tenant?.color ?? '#022340', color: inkOn(tenant?.color ?? '#022340') }}>
                 {tenant?.branding?.short_name ?? <Building2 className="w-5 h-5" />}
               </span>
             )}
@@ -423,6 +425,7 @@ export default function Portal() {
 
             {contact && <PortalContact contact={contact} />}
 
+            <PortalHelp />
           </>
         )}
 

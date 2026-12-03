@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class TenantSetting extends Model
 {
+    use Concerns\BelongsToTenant;
+
     protected $table = 'tenant_settings';
 
     protected $primaryKey = 'tenant_id';

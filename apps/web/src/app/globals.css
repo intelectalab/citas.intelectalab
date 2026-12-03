@@ -39,10 +39,12 @@ body {
   --brand-ink: #022340;
   --brand-solid: #022340;
   --brand-solid-hover: #03315a;
-  --brand-link: #3f768c;
+  --brand-link: #3b7086;
   --brand-soft: #84d0d9;
   --brand-menu: #0b192c;
   --brand-accent-solid: #3f768c;
+  --brand-on: #ffffff;
+  --brand-accent-on: #ffffff;
   --ring-track: #ffffff;
   --chart-3: #6d4aa8;
   --chart-4: #c77a1e;
@@ -116,6 +118,13 @@ html[data-theme='dark'] body {
 :is(html[data-theme='dark'] .theme-scope, .theme-scope.force-dark) [class~='bg-brand/10'] { background-color: var(--brand-dark-tint); }
 :is(html[data-theme='dark'] .theme-scope, .theme-scope.force-dark) [class~='border-brand'],
 :is(html[data-theme='dark'] .theme-scope, .theme-scope.force-dark) [class~='focus:border-brand']:focus { border-color: var(--brand-dark-border); }
+
+[class~='bg-brand'][class~='text-white'],
+:is(html[data-theme='dark'] .theme-scope, .theme-scope.force-dark) [class~='bg-brand'][class~='text-white'] { color: var(--brand-on); }
+[class~='bg-brand-accent'][class~='text-white'],
+:is(html[data-theme='dark'] .theme-scope, .theme-scope.force-dark) [class~='bg-brand-accent'][class~='text-white'] { color: var(--brand-accent-on); }
+
+:focus-visible { outline: 2px solid var(--brand-link); outline-offset: 2px; }
 
 .app-menu[data-menu-tone='light'],
 .menu-preview[data-menu-tone='light'] {
@@ -193,3 +202,18 @@ html .menu-preview[data-menu-tone='light'] .text-white { color: #0f172a; }
   .motion-ready [data-reveal]:not([data-shown]) .site-step-line { transform: scaleX(0); }
 }
 @media (prefers-reduced-motion: reduce) { .site-now { transition: none; } }
+
+@media (max-width: 640px) {
+  :is(button, a, [role='button']):is(.p-1, .p-1\.5, .p-2, .p-2\.5):has(> svg):not(.hidden),
+  :is(button, a)[data-page]:not(.hidden),
+  button[aria-label='Cerrar']:not(.hidden),
+  [data-locked] > :is(button, a):has(> svg):not(.hidden) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  a:is(.p-1, .p-1\.5, .p-2, .p-2\.5):has(> svg):not(.hidden):not(.block):not([class*='flex']):not([class*='grid']) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}

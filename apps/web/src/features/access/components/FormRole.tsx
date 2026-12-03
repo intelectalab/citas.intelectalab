@@ -17,11 +17,12 @@ interface FormRoleProps {
   initialData: Pick<RoleOption, 'id' | 'name' | 'description'> | null;
   roles: RoleOption[];
   onSaved: (id: string) => void;
+  copyFrom?: Pick<RoleOption, 'id' | 'name'> | null;
 }
 
 const labelClass = 'block text-xs font-semibold text-slate-600 mb-1.5';
 
-export default function FormRole({ isOpen, onClose, initialData, roles, onSaved }: FormRoleProps) {
+export default function FormRole({ isOpen, onClose, initialData, roles, onSaved, copyFrom: copySource = null }: FormRoleProps) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [copyFrom, setCopyFrom] = useState('');
@@ -32,10 +33,10 @@ export default function FormRole({ isOpen, onClose, initialData, roles, onSaved 
     if (!isOpen) return;
 
     setError('');
-    setName(initialData?.name ?? '');
+    setName(initialData?.name ?? (copySource ? `${copySource.name} (copia)` : ''));
     setDescription(initialData?.description ?? '');
-    setCopyFrom('');
-  }, [isOpen, initialData]);
+    setCopyFrom(copySource?.id ?? '');
+  }, [isOpen, initialData, copySource]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,7 +65,7 @@ export default function FormRole({ isOpen, onClose, initialData, roles, onSaved 
     <FormDrawer
       isOpen={isOpen}
       onClose={onClose}
-      title={initialData ? `Editar rol: ${initialData.name}` : 'Nuevo rol'}
+      title={initialData ? `Editar rol: ${initialData.name}` : copySource ? `Copiar el rol ${copySource.name}` : 'Nuevo rol'}
       subtitle={initialData ? 'Su nombre y para qué es' : 'Un rol propio de tu empresa, con los permisos que tú elijas'}
       icon={<ShieldCheck size={20} />}
     >
@@ -89,7 +90,7 @@ export default function FormRole({ isOpen, onClose, initialData, roles, onSaved 
                 clearable
                 value={copyFrom}
                 onChange={(e) => setCopyFrom(String(e.target.value))}
-                options={roles.map((role) => ({ label: role.name, value: role.id }))}
+                options={(copySource && !roles.some((role) => role.id === copySource.id) ? [copySource, ...roles] : roles).map((role) => ({ label: role.name, value: role.id }))}
               />
               <p className="text-xs text-slate-500 mt-1.5">
                 Por ejemplo, copia Recepción y luego apágale lo que no deba hacer. Después de crearlo se abre su página para encender y apagar cada permiso.

@@ -128,7 +128,7 @@ export default function ComplaintBook({ code }: { code?: string }) {
             <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0" />
             <div>
               <h2 className="text-lg font-black text-brand-ink">Recibimos tu {done.kind_label.toLowerCase()}</h2>
-              <p className="text-sm text-slate-600">Tu código es <strong className="text-slate-900" data-complaint-code>{done.code}</strong>. Te enviamos una copia a {done.consumer.email}. Te responderemos a ese correo hasta el <strong>{longDate(done.due_on)}</strong> ({book.days} días hábiles).</p>
+              <p className="text-sm text-slate-600">Tu código es <strong className="text-slate-900" data-complaint-code>{done.code}</strong>. Te enviamos una copia a {done.consumer.email}. Te responderemos a ese correo hasta el <strong>{longDate(done.due_on)}</strong> ({book.days} {book.days === 1 ? 'día' : 'días'} hábiles).</p>
             </div>
           </div>
           <dl className="rounded-2xl border border-slate-200 divide-y divide-slate-100 text-sm">
@@ -160,7 +160,7 @@ export default function ComplaintBook({ code }: { code?: string }) {
     <Page home={!code}>
       {header}
       <p className="text-sm text-slate-600 px-1">
-        {code ? `Si eres ${vocab.client.toLowerCase()} de ${issuer?.name} y algo no salió bien, déjalo aquí.` : 'Si algo no salió bien con el servicio de la plataforma, déjalo aquí.'} Es el Libro de Reclamaciones virtual que pide el Código de Protección y Defensa del Consumidor. Respondemos en un máximo de {book.days} días hábiles.
+        {code ? `Si eres ${vocab.client.toLowerCase()} de ${issuer?.name} y algo no salió bien, déjalo aquí.` : 'Si algo no salió bien con el servicio de la plataforma, déjalo aquí.'} Es el Libro de Reclamaciones virtual que pide el Código de Protección y Defensa del Consumidor. Respondemos en un máximo de {book.days} {book.days === 1 ? 'día' : 'días'} hábiles.
       </p>
 
       <form onSubmit={submit} className="space-y-4" data-complaint-form noValidate>

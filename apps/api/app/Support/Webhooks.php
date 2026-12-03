@@ -177,7 +177,7 @@ class Webhooks
         }
 
         $attributes->set('webhooks_kick', $pending + [$tenantId => true]);
-        app()->terminating(fn () => Rls::within($tenantId, true, fn () => self::process($tenantId)));
+        Queues::run(new \App\Jobs\ProcessWebhooksJob($tenantId), fn () => self::process($tenantId), $tenantId);
     }
 
     public static function process(?string $tenantId = null, int $limit = 50): array
@@ -195,7 +195,7 @@ class Webhooks
             ->orderBy('created_at')->limit($limit)->get();
 
         foreach ($due as $delivery) {
-            $ok = self::deliver($delivery);
+            $ok = Rls::asTenant($delivery->tenant_id, fn () => self::deliver($delivery));
 
             if ($ok !== null) {
                 $done[$ok ? 'sent' : 'failed']++;
@@ -223,6 +223,12 @@ class Webhooks
             return false;
         }
 
+        if ($problem = self::urlProblem((string) $endpoint->url)) {
+            DB::table('webhook_deliveries')->where('id', $delivery->id)->update(['status' => 'failed', 'error' => mb_substr($problem, 0, 500), 'next_attempt_at' => null, 'updated_at' => now()]);
+
+            return false;
+        }
+
         $body = is_string($delivery->payload) ? $delivery->payload : json_encode($delivery->payload);
         $timestamp = now()->timestamp;
         $started = microtime(true);
@@ -231,7 +237,7 @@ class Webhooks
         $error = null;
 
         try {
-            $result = Http::timeout(10)->connectTimeout(5)->withoutRedirecting()
+            $result = Http::timeout(10)->connectTimeout(5)->withoutRedirecting()->withOptions(SafeUrl::pinned((string) $endpoint->url))
                 ->withHeaders([
                     'User-Agent'          => 'Agenda-Webhooks/1.0',
                     'X-Webhook-Event'     => $delivery->event,
@@ -296,31 +302,7 @@ class Webhooks
 
     public static function urlProblem(string $url): ?string
     {
-        $parts = parse_url($url);
-        $scheme = strtolower($parts['scheme'] ?? '');
-        $host = strtolower($parts['host'] ?? '');
-
-        if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
-            return 'Escribe una dirección completa, que empiece con https://';
-        }
-
-        if (!app()->isProduction()) {
-            return null;
-        }
-
-        if ($scheme !== 'https') {
-            return 'La dirección debe empezar con https:// para que los datos viajen protegidos.';
-        }
-
-        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
-
-        foreach ($ips as $ip) {
-            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-                return 'Esa dirección es de una red interna: usa la dirección pública del sistema que recibirá los avisos.';
-            }
-        }
-
-        return $host === 'localhost' ? 'Esa dirección es de una red interna: usa la dirección pública del sistema que recibirá los avisos.' : null;
+        return SafeUrl::problem($url);
     }
 
     public static function presentEndpoint(object $endpoint, array $stats = []): array

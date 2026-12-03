@@ -19,12 +19,13 @@ import PlanChangePreview from './PlanChangePreview';
 import BillingDetailsDrawer from './BillingDetailsDrawer';
 import PlanAddons from './PlanAddons';
 import { CulqiClosed, openCulqi } from '../culqi';
+import type { TransferTarget } from './PayPlanDrawer';
 import { BILLING_STATES, INVOICE_REASONS, PAYMENT_KINDS, PAYMENT_STATUS, cardLabel, cycleLabel, providerLabel, asClause, transferAllowed, type BillingPayload, type CulqiAction, type PlanPreview } from '../billing';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const shortDate = (date: string | null | undefined) => (date ? formatDate(date, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 
-export default function PlanCard() {
+export default function PlanCard({ onChanged }: { onChanged?: () => void } = {}) {
   const { refetchUser } = useAuth();
   const [data, setData] = useState<BillingPayload | null>(null);
   const [error, setError] = useState('');
@@ -32,6 +33,7 @@ export default function PlanCard() {
   const [busy, setBusy] = useState('');
   const [panel, setPanel] = useState<'' | 'plans' | 'history' | 'pay' | 'coupon' | 'details'>('');
   const [preview, setPreview] = useState<PlanPreview | null>(null);
+  const [yearlyTransfer, setYearlyTransfer] = useState<TransferTarget | null>(null);
   const [couponCode, setCouponCode] = useState('');
   const [couponError, setCouponError] = useState('');
   const [choice, setChoice] = useState<{ plan: string; cycle: 'monthly' | 'yearly' }>({ plan: '', cycle: 'monthly' });
@@ -60,7 +62,7 @@ export default function PlanCard() {
       const last = payload.history[0];
       const charged = back === 'tarjeta' && last?.kind === 'charge';
       setNotice(last?.status === 'paid'
-        ? charged ? 'Listo: guardamos tu tarjeta y cobramos el plan. Tu plan quedó al día.' : back === 'tarjeta' ? 'Listo: tu tarjeta quedó guardada.' : 'Listo: recibimos tu pago y tu plan quedó activo.'
+        ? charged ? 'Listo: guardamos tu tarjeta y cobramos el plan. Tu plan quedó al día.' : back === 'complemento' ? 'Listo: recibimos tu pago y el complemento ya está en tu plan.' : back === 'tarjeta' ? 'Listo: tu tarjeta quedó guardada.' : 'Listo: recibimos tu pago y tu plan quedó activo.'
         : last?.status === 'failed'
           ? ''
           : 'La pasarela aún no nos confirma. Si ya pagaste, en unos minutos se verá aquí.');
@@ -182,7 +184,7 @@ export default function PlanCard() {
     switch (billing.state) {
       case 'trial': {
         const left = billing.trial_days_left;
-        const days = left === null || left === undefined ? '' : left <= 1 ? ' (último día)' : ` (quedan ${left} días)`;
+        const days = left === null || left === undefined ? '' : left <= 1 ? ' (último día)' : ` (quedan ${left} ${left === 1 ? 'día' : 'días'})`;
         if (!paid) return `Prueba gratis hasta el ${shortDate(billing.ends_at)}${days}.`;
         return `Prueba gratis hasta el ${shortDate(billing.ends_at)}${days}. ${authorized ? `Ese día se cobran ${price} a tu tarjeta.` : `Para seguir después, activa tu plan de ${price}: no se cobra nada hasta que lo actives.`}`;
       }
@@ -367,7 +369,7 @@ export default function PlanCard() {
       </FormDrawer>
 
       {billing.can_pay && billing.online && billing.addons && billing.reason !== 'canceled' && (
-        <PlanAddons info={billing.addons} onDone={async (res) => { if (typeof res.message === 'string') setNotice(res.message); if (res.billing) setData(res as unknown as BillingPayload); else await load(); await refetchUser(); }} />
+        <PlanAddons info={billing.addons} onDone={async (res) => { if (typeof res.message === 'string') setNotice(res.message); if (res.billing) setData(res as unknown as BillingPayload); else await load(); await refetchUser(); onChanged?.(); }} />
       )}
 
       {billing.can_pay && billing.cancellation && (
@@ -381,10 +383,11 @@ export default function PlanCard() {
       <PayPlanDrawer
         open={panel === 'pay'}
         billing={billing}
-        activate={billing.state === 'trial'}
-        onClose={() => setPanel('')}
+        activate={billing.state === 'trial' && !yearlyTransfer}
+        target={yearlyTransfer}
+        onClose={() => { setPanel(''); setYearlyTransfer(null); }}
         onCard={() => { setPanel(''); if (billing.state === 'trial') go('activate', '/billing/activate'); else go('pay', '/billing/pay'); }}
-        onSent={async (message) => { setPanel(''); setNotice(message); await load(); await refetchUser(); }}
+        onSent={async (message) => { setPanel(''); setYearlyTransfer(null); setNotice(message); await load(); await refetchUser(); }}
       />
 
       <FormDrawer isOpen={panel === 'plans'} onClose={() => setPanel('')} title="Cambiar plan" subtitle="Elige el plan y cada cuánto pagarlo" icon={<Repeat size={18} />}>
@@ -421,8 +424,13 @@ export default function PlanCard() {
           {!preview && <p className="text-xs text-slate-500">{plansHint}</p>}
           <ErrorAlert message={error} />
           <button type="button" data-plan-confirm disabled={busy !== '' || !choice.plan || Boolean(preview?.blocked) || preview?.kind === 'same'} onClick={() => go('plan', '/billing/plan', { plan_id: choice.plan, billing_cycle: choice.cycle })} className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50">
-            {busy === 'plan' ? <Loader2 size={15} className="animate-spin" /> : null} {(preview?.kind === 'upgrade' || preview?.kind === 'yearly_now') && preview.immediate && preview.today > 0 ? `Pagar ${money(preview.today, preview.plan.currency)} y cambiar hoy` : 'Confirmar plan'}
+            {busy === 'plan' ? <Loader2 size={15} className="animate-spin" /> : null} {(preview?.kind === 'upgrade' || preview?.kind === 'yearly_now') && preview.immediate && preview.today > 0 ? `Pagar ${money(preview.today, preview.plan.currency)} y cambiar hoy` : preview?.transfer ? 'Confirmar para el próximo periodo' : 'Confirmar plan'}
           </button>
+          {preview?.transfer && !preview.blocked && !billing.review && (
+            <button type="button" data-plan-transfer disabled={busy !== ''} onClick={() => { setYearlyTransfer({ plan_id: preview.plan.id, plan_name: preview.plan.name, billing_cycle: 'yearly', amount: preview.transfer!.amount, intent: 'yearly_now' }); setPanel('pay'); }} className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold border border-brand text-brand-ink bg-white rounded-xl hover:bg-brand-soft/20 transition-colors disabled:opacity-50">
+              Pagar {money(preview.transfer.amount, preview.plan.currency)} por transferencia y cambiar hoy
+            </button>
+          )}
         </div>
       </FormDrawer>
 

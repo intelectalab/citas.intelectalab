@@ -1,5 +1,6 @@
 'use client';
 
+import TaxRows from '@/features/sales/components/TaxRows';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -12,6 +13,7 @@ import { sessionsLabel, type ScheduleDetails } from '@/features/packages/package
 import { includedLeftText, shortDate } from '@/features/memberships/memberships';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
+import { useVocabulary } from '@/hooks/useVocabulary';
 import Select from '@/app/components/common/Select';
 import { Pager, usePaged } from '@/app/components/common/Pager';
 import { CustomerLink, ProfessionalLink } from '@/app/components/common/PersonLink';
@@ -19,7 +21,7 @@ import { AppModal } from '@/app/components/ui/modals/AppModal';
 import CustomerPicker, { type PickedCustomer } from '@/features/customers/components/CustomerPicker';
 import { apiError } from '@/features/appointments/appointments';
 import ChargePanel from '@/features/sales/components/ChargePanel';
-import { money, momentOf, type ChargeContext } from '@/features/sales/sales';
+import { money, momentOf, nextVisitHint, type ChargeContext } from '@/features/sales/sales';
 import { emptyCart, whenOf, type Cart, type CartItem, type CartPreview, type LoadedCart, type PendingAppointment, type PendingSale, type PosBoard } from '../pos';
 import WalkInPanel, { type BookedWalkIn } from './WalkInPanel';
 
@@ -40,12 +42,6 @@ const nextVisitUrl = (visit: NextVisit) => `/agenda?${new URLSearchParams({
   ...(visit.dependent_id ? { dependiente: visit.dependent_id } : {}),
   ...(visit.suggested_date ? { fecha: visit.suggested_date } : {}),
 }).toString()}`;
-
-const suggestedText = (visit: NextVisit) => {
-  if (!visit.suggested_date || !visit.suggested_days) return '';
-  const day = new Date(`${visit.suggested_date}T12:00:00`).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' });
-  return ` Lo ideal es que vuelva el ${day} (en ${visit.suggested_days} días).`;
-};
 
 type PendingEntry = { kind: 'sale'; sale: PendingSale } | { kind: 'appointment'; appointment: PendingAppointment };
 
@@ -103,6 +99,7 @@ const LINE_DISCOUNT_TYPES = ['service', 'product', 'appointment'];
 
 export default function PointOfSale() {
   const { hasModule } = useAuth();
+  const vocab = useVocabulary();
   const commissionsOn = hasModule('commissions');
   const [board, setBoard] = useState<PosBoard | null>(null);
   const [branchId, setBranchId] = useState<string>('');
@@ -130,6 +127,7 @@ export default function PointOfSale() {
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [limitError, setLimitError] = useState('');
   const restored = useRef(false);
+  const previewSeq = useRef(0);
   const wantedAppointment = useRef<string | null>(null);
   const wantedRenewal = useRef<string | null>(null);
 
@@ -252,6 +250,7 @@ export default function PointOfSale() {
     }
 
     setPreviewing(true);
+    const seq = ++previewSeq.current;
     const timer = setTimeout(() => {
       api.post('/pos/preview', {
         branch_id: branchId,
@@ -264,6 +263,7 @@ export default function PointOfSale() {
         items: cart.items.map(toLine),
       })
         .then((res) => {
+          if (seq !== previewSeq.current) return;
           const data: CartPreview = res.data;
           setPreview(data);
           setPreviewError('');
@@ -271,16 +271,18 @@ export default function PointOfSale() {
           if (!cart.customer && data.customer) setCart((current) => ({ ...current, customer: data.customer }));
         })
         .catch((err) => {
+          if (seq !== previewSeq.current) return;
           const errors = err?.response?.data?.errors ?? {};
           if (errors.coupon_code && cart.coupon) {
             setCouponError(errors.coupon_code[0]);
             setCart((current) => ({ ...current, coupon: '' }));
             return;
           }
+          setPreview(null);
           setLimitError(errors.manual_discount && /tope|autorizaci/i.test(String(errors.manual_discount[0])) ? String(errors.manual_discount[0]) : '');
           setPreviewError(apiError(err, 'No se pudo calcular el total.'));
         })
-        .finally(() => setPreviewing(false));
+        .finally(() => { if (seq === previewSeq.current) setPreviewing(false); });
     }, 250);
 
     return () => clearTimeout(timer);
@@ -559,7 +561,7 @@ export default function PointOfSale() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-brand-ink">Punto de venta</h1>
-          <p className="text-sm text-slate-500 mt-1">Cobra citas, servicios y productos en una sola venta, o déjala por cobrar.</p>
+          <p className="text-sm text-slate-600 mt-1">Cobra citas, servicios y productos en una sola venta, o déjala por cobrar.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {board && board.branches.length > 1 && (
@@ -589,7 +591,7 @@ export default function PointOfSale() {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-soft bg-brand-soft/10 px-4 py-3" data-next-visit>
           <span className="flex items-center gap-2 text-sm text-brand-ink">
             <CalendarPlus size={16} className="text-brand-accent shrink-0" />
-            <span>¿Quiere volver? Agenda su próxima cita de <strong>{nextVisit.service_name}</strong> sin volver a buscar sus datos.{suggestedText(nextVisit)}</span>
+            <span>¿Quiere volver? Agenda su próxima cita de <strong>{nextVisit.service_name}</strong> sin volver a buscar sus datos.{nextVisitHint(nextVisit)}</span>
           </span>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => setNextVisit(null)} className="px-3 py-2 text-sm font-medium text-slate-600 rounded-lg hover:bg-white transition-colors">Ahora no</button>
@@ -699,7 +701,7 @@ export default function PointOfSale() {
               <p className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-services-hint>
                 <Sparkles size={14} className="shrink-0 mt-0.5" />
                 <span>
-                  Lo que vendes aquí no ocupa la agenda. Si alguien va a atender al cliente (por ejemplo, un corte para quien llegó sin reserva),
+                  Lo que vendes aquí no ocupa la agenda. Si alguien va a atender a la persona{board?.services?.[0] ? ` (por ejemplo, ${board.services[0].name.toLowerCase()} para quien llegó sin reserva)` : ' que llegó sin reserva'},
                   {can?.walk_in
                     ? <> usa <button type="button" onClick={() => setWalkInOpen(true)} className="font-bold underline underline-offset-2">Agendar para ahora</button> para que quede en la agenda y en los tiempos de atención.</>
                     : ' pide a recepción que lo agende para ahora: así queda en la agenda y luego lo cobras desde "Por cobrar".'}
@@ -795,7 +797,7 @@ export default function PointOfSale() {
                       <span className="text-xs text-slate-500">{plan.items.map((i) => `${i.sessions} × ${i.name}`).join(' · ')}</span>
                       <span className="flex items-center gap-1 text-xs text-slate-500">
                         {plan.booking_mode === 'scheduled' && <CalendarClock size={12} className="text-brand-accent" />}
-                        {plan.schedule_label} · vale {plan.validity_days} días
+                        {plan.schedule_label} · vale {plan.validity_days} {plan.validity_days === 1 ? 'día' : 'días'}
                       </span>
                       <div className="flex items-center justify-between gap-2 mt-auto">
                         <span>
@@ -920,9 +922,9 @@ export default function PointOfSale() {
             onChange={(customer) => setCart((current) => ({ ...current, customer }))}
             required={false}
             locked={hasAppointment || !!cart.editBlocked}
-            lockedHint={hasAppointment ? 'Es el cliente de la cita' : undefined}
+            lockedHint={hasAppointment ? `Es ${vocab.pick('client', 'el', 'la')} ${vocab.client.toLowerCase()} de la cita` : undefined}
           />
-          {!cart.customer && <p className="-mt-3 text-xs text-slate-400">Opcional: sin cliente, la boleta sale a nombre de &quot;Cliente varios&quot;.</p>}
+          {!cart.customer && <p className="-mt-3 text-xs text-slate-500">Opcional: sin {vocab.client.toLowerCase()}, la boleta sale a nombre de &quot;Cliente varios&quot;.</p>}
           <CustomerSummaryChip customerId={cart.customer?.id} />
 
           {preview?.membership && cart.customer && (
@@ -935,8 +937,8 @@ export default function PointOfSale() {
 
           <div className="space-y-2" data-cart-lines>
             {cart.items.length === 0 ? (
-              <p className="text-sm text-slate-400 border border-dashed border-slate-200 rounded-xl px-4 py-6 text-center">
-                Agrega lo que el cliente va a pagar: una cita de &quot;Por cobrar&quot;, un servicio o un producto.
+              <p className="text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl px-4 py-6 text-center">
+                Agrega lo que {vocab.pick('client', 'el', 'la')} {vocab.client.toLowerCase()} va a pagar: una cita de &quot;Por cobrar&quot;, un servicio o un producto.
               </p>
             ) : lines.map(({ item, index, line }) => (
               <div key={`${item.type}-${item.id}-${index}`} className="rounded-xl border border-slate-200 px-3.5 py-3 space-y-2" data-cart-line={line?.description ?? item.label}>
@@ -1153,8 +1155,7 @@ export default function PointOfSale() {
               )}
               {totals && (
                 <>
-                  <div className="flex justify-between text-slate-500"><span>Op. gravada</span><span className="tabular-nums">{money(totals.total - (totals.tip ?? 0) - totals.tax, totals.currency)}</span></div>
-                  <div className="flex justify-between text-slate-500"><span>IGV {totals.tax_rate}%{totals.prices_include_tax ? ' (incluido en el precio)' : ''}</span><span className="tabular-nums">{money(totals.tax, totals.currency)}</span></div>
+                  <TaxRows rowClass="flex justify-between text-slate-500" total={totals.total} tip={totals.tip ?? 0} tax={totals.tax} taxRate={totals.tax_rate} included={totals.prices_include_tax} detail={totals.tax_detail} currency={totals.currency} />
                   {(totals.tip ?? 0) > 0 && (
                     <div className="flex justify-between text-slate-500" data-cart-tip-total><span>Propina</span><span className="tabular-nums">{money(totals.tip ?? 0, totals.currency)}</span></div>
                   )}

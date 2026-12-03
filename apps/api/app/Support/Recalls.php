@@ -34,7 +34,7 @@ class Recalls
     {
         $service = $appointment->service;
 
-        if (!$service?->recall_label || !$service->recall_days) {
+        if (!AppointmentFlow::rule($tenant, 'recalls.enabled') || !$service?->recall_label || !$service->recall_days) {
             return;
         }
 

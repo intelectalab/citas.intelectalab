@@ -58,14 +58,36 @@ class SampleData
             ? DB::table('sample_records')->where('tenant_id', $tenant->id)->selectRaw('table_name, count(*) as total')->groupBy('table_name')->pluck('total', 'table_name')->all()
             : [];
 
+        $loaded = array_sum($counts) > 0;
+        $real = self::hasRealData($tenant);
+
         return [
             'ready'         => self::ready(),
-            'loaded'        => array_sum($counts) > 0,
+            'loaded'        => $loaded,
+            'real_data'     => $real,
+            'available'     => self::ready() && !$loaded && !$real,
             'customers'     => (int) ($counts['customers'] ?? 0),
             'professionals' => (int) ($counts['professionals'] ?? 0),
             'appointments'  => (int) ($counts['appointments'] ?? 0),
             'dependents'    => (int) ($counts['customer_dependents'] ?? 0),
         ];
+    }
+
+    public static function hasRealData(Tenant $tenant): bool
+    {
+        foreach (['customers', 'appointments'] as $table) {
+            $query = DB::table($table)->where($table . '.tenant_id', $tenant->id);
+
+            if (self::ready()) {
+                $query->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('sample_records as sr')->where('sr.table_name', $table)->whereColumn('sr.record_id', "{$table}.id"));
+            }
+
+            if ($query->exists()) {
+                return true;
+            }
+        }
+
+        return Schema::hasTable('sales') && DB::table('sales')->where('tenant_id', $tenant->id)->exists();
     }
 
     public static function create(Tenant $tenant, User $user): array

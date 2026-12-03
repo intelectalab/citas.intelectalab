@@ -58,6 +58,9 @@ jobs:
       - name: Dependencias
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      - name: Dependencias sin fallas de seguridad conocidas
+        run: composer audit --locked --abandoned=ignore
+
       - name: Preparar entorno
         run: |
           cp .env.example .env
@@ -66,6 +69,15 @@ jobs:
 
       - name: Análisis estático (PHPStan)
         run: composer analyse
+
+      - name: Aislamiento entre empresas (reglas del código)
+        run: php vendor/bin/pest tests/Feature/Seguridad/AislamientoReglasDelCodigoTest.php
+
+      - name: Migraciones desde cero, vuelta atrás y de nuevo
+        run: |
+          php artisan migrate:fresh --force --seed
+          php artisan migrate:rollback --step=10 --force
+          php artisan migrate --force
 
       - name: Correr pruebas
         run: php vendor/bin/pest
@@ -88,8 +100,17 @@ jobs:
       - name: Dependencias
         run: npm ci
 
+      - name: Dependencias sin fallas de seguridad altas ni críticas
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Tipos del contrato de la API al día
         run: npm run contract:check
 
       - name: Revisar tipos
         run: npx tsc --noEmit -p .
+
+      - name: Pruebas de la web
+        run: npm test
+
+      - name: Construir la web
+        run: npm run build

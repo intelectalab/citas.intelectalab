@@ -206,7 +206,7 @@ export default function GlobalSearch() {
         onKeyDown={onInputKey}
         className="bg-transparent border-none outline-none text-sm w-full text-gray-700 placeholder-gray-400"
       />
-      <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-md border border-slate-200 bg-white text-[10px] font-semibold text-slate-400 shrink-0">Ctrl K</kbd>
+      <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-md border border-slate-200 bg-white text-[10px] font-semibold text-slate-500 shrink-0">Ctrl K</kbd>
     </div>
   );
 

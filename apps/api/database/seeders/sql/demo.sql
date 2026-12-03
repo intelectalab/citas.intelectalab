@@ -1323,4 +1323,14 @@ BEGIN
 END
 $packages$;
 
+DO $colors$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'service_categories' AND column_name = 'color') THEN
+    UPDATE service_categories sc SET color = (ARRAY['#3C7DC4', '#0F9D8A', '#7C5CC4', '#D9467A', '#E0812E', '#C9A227', '#4C9A2A', '#64748B'])[((n.pos - 1) % 8) + 1]
+    FROM (SELECT id, row_number() OVER (PARTITION BY tenant_id ORDER BY created_at, name) AS pos FROM service_categories) n
+    WHERE n.id = sc.id AND sc.color IS NULL;
+  END IF;
+END
+$colors$;
+
 COMMIT;

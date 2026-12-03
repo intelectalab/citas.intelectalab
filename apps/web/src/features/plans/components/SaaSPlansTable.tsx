@@ -315,7 +315,7 @@ export default function SaaSPlansTable() {
         <div key={`trial-${plan.id}`}>
           {plan.trial_config?.has_trial ? (
             <span className="px-2.5 py-1 text-xs font-medium bg-blue-50 text-blue-700 rounded-full">
-              {plan.trial_config.trial_days} días
+              {plan.trial_config.trial_days} {plan.trial_config.trial_days === 1 ? 'día' : 'días'}
             </span>
           ) : (
             <span className="px-2.5 py-1 text-xs font-medium bg-slate-100 text-slate-500 rounded-full">

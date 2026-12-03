@@ -80,6 +80,7 @@ describe('programar', function () {
     });
 
     it('repite la clase cada semana y salta las fechas que chocan', function () {
+        DB::table('holidays')->where('tenant_id', $this->co->tenant->id)->delete();
         $clienta = $this->customer($this->co->tenant);
         $tercera = $this->workday($this->co->tenant)->addWeeks(2)->format('Y-m-d');
         $this->book($this->co, $clienta, $this->corte, $this->ana, "{$tercera}T18:00")->assertCreated();
@@ -343,11 +344,12 @@ describe('configuración', function () {
 });
 
 describe('permisos y módulo', function () {
-    it('recepción programa e inscribe; caja no entra a las clases', function () {
+    it('recepción inscribe pero no programa; caja no entra a las clases', function () {
         $recepcion = $this->staff($this->co, 'reception');
         $caja = $this->staff($this->co, 'cashier');
 
-        $clase = ($this->programar)([], $recepcion)->assertCreated()->json('class');
+        ($this->programar)([], $recepcion)->assertForbidden();
+        $clase = ($this->programar)([], $this->staff($this->co, 'manager'))->assertCreated()->json('class');
         ($this->inscribir)($clase, $this->customer($this->co->tenant), $recepcion)->assertCreated();
 
         $this->as($caja)->getJson('/api/classes')->assertForbidden();

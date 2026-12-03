@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Branch extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasFactory;
 
     protected $keyType = 'string';

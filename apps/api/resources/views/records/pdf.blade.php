@@ -13,11 +13,11 @@
     <style>
         @page { margin: 28px 34px 46px; }
         body { font-family: 'DejaVu Sans', sans-serif; font-size: 10.5px; color: #1f2937; }
-        .header { background: {{ $color }}; color: #ffffff; padding: 14px 18px; }
+        .header { background: {{ $color }}; color: {{ $document['on_color'] }}; padding: 14px 18px; }
         .header .kicker { font-size: 8px; letter-spacing: 1.5px; text-transform: uppercase; opacity: .85; }
         .header h1 { font-size: 17px; margin: 3px 0 2px; }
         .header .company { font-size: 10px; opacity: .9; }
-        .badge { float: right; border: 1px solid #ffffff; padding: 3px 8px; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; }
+        .badge { float: right; border: 1px solid {{ $document['on_color'] }}; padding: 3px 8px; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; }
         table.meta { width: 100%; border-collapse: collapse; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
         table.meta td { width: 33%; padding: 8px 18px; vertical-align: top; }
         .label { font-size: 7.5px; font-weight: bold; text-transform: uppercase; letter-spacing: .8px; color: #94a3b8; }

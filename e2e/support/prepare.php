@@ -12,8 +12,10 @@ $app->make(Kernel::class)->bootstrap();
 
 $database = (string) config('database.connections.' . config('database.default') . '.database');
 
-if (!str_ends_with($database, '_test') || $database === 'erp_saas') {
-    fwrite(STDERR, "La base {$database} no termina en _test.\n");
+$allowed = str_ends_with($database, '_test') || str_ends_with($database, '_demo') || (str_ends_with($database, '_staging') && getenv('E2E_STAGING') === 'si');
+
+if (!$allowed || $database === 'erp_saas') {
+    fwrite(STDERR, "La base {$database} no termina en _test, _demo ni _staging (con E2E_STAGING=si).\n");
     exit(1);
 }
 
@@ -91,10 +93,41 @@ $journeys = [
     'dental' => $journey('clinica-dentalplus', 'admin@dentalplus.pe', 'Control de ortodoncia', 1),
     'vet'    => $journey('veterinaria-huellitas', 'admin@huellitas.pe', 'Vacunación', 1, true),
     'barber' => $journey('barberia-don-filo', 'admin@donfilo.pe', 'Corte clásico', 3),
+    'salon'  => $journey('bella-aura', 'admin@bellaaura.pe', 'Corte de dama', 4),
+    'classes' => $journey('estudio-prana', 'admin@prana.pe', 'Yoga', 1),
 ];
+
+if ($journeys['salon']) {
+    $salonId = $journeys['salon']['tenant']['id'];
+    $setRules($salonId, ['surveys.enabled' => true, 'surveys.delay_hours' => 0, 'surveys.publish_reviews' => true, 'surveys.valid_days' => 7]);
+    $emailSimulated($salonId);
+    $surveyed = $journeys['salon']['customers'][3] ?? null;
+
+    if ($surveyed) {
+        DB::table('customer_consents')->updateOrInsert(
+            ['tenant_id' => $salonId, 'customer_id' => $surveyed['id'], 'channel' => 'email'],
+            ['granted' => true, 'granted_at' => now()],
+        );
+    }
+}
+
+if ($journeys['classes']) {
+    $journeys['classes']['professional'] = DB::table('professionals')->where('tenant_id', $journeys['classes']['tenant']['id'])->orderBy('created_at')->first(['id', 'display_name']);
+}
 
 if ($journeys['clinic']) {
     $setRules($journeys['clinic']['tenant']['id'], ['records.require_on_complete' => true, 'cash.review_over' => 2]);
+
+    $clinicTenant = \App\Models\Tenant::find($journeys['clinic']['tenant']['id']);
+    $clinicSubscription = $clinicTenant->activeSubscription;
+
+    if ($clinicSubscription && !$clinicTenant->hasModule('ai_assistant')) {
+        $withAssistant = \App\Models\SaaSPlan::all()->first(fn ($plan) => in_array('ai_assistant', $plan->moduleKeys(), true));
+
+        if ($withAssistant) {
+            DB::table('subscriptions')->where('id', $clinicSubscription->id)->update(['plan_id' => $withAssistant->id]);
+        }
+    }
 }
 
 if ($journeys['barber']) {
@@ -139,8 +172,13 @@ if ($journeys['barber']) {
         $service = DB::table('services')->where('id', $journeys['barber']['service']->id)->first();
         $professionals = DB::table('professionals')->where('tenant_id', $barberId)->pluck('id');
         $journeys['barber']['no_show_appointment'] = null;
+        $journeys['barber']['no_show_appointments'] = [];
 
-        foreach ([3, 4, 5, 6, 26, 27, 28] as $hoursAgo) {
+        foreach ([3, 4, 5, 6, 26, 27, 28, 29, 30] as $hoursAgo) {
+            if (count($journeys['barber']['no_show_appointments']) >= 2) {
+                break;
+            }
+
             foreach ($professionals as $professionalId) {
                 $start = now()->subHours($hoursAgo)->startOfHour();
 
@@ -151,8 +189,9 @@ if ($journeys['barber']) {
                         'professional_id' => $professionalId, 'starts_at' => $start, 'ends_at' => $start->copy()->addMinutes((int) $service->duration_minutes ?: 30),
                         'status' => 'confirmed', 'source' => 'staff', 'price' => $service->price, 'confirmed_at' => now()->subDays(2), 'created_by' => DB::table('users')->where('email', $journeys['barber']['owner']['email'])->value('id'),
                     ]);
-                    $journeys['barber']['no_show_appointment'] = $created->id;
-                    break 2;
+                    $journeys['barber']['no_show_appointment'] ??= $created->id;
+                    $journeys['barber']['no_show_appointments'][] = $created->id;
+                    break;
                 } catch (\Illuminate\Database\QueryException) {
                     continue;
                 }

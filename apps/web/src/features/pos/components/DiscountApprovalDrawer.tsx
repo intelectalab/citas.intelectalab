@@ -14,9 +14,11 @@ interface Props {
   reason: string;
   onClose: () => void;
   onApproved: (approval: { token: string; name: string; minutes: number }) => void;
+  endpoint?: string;
+  note?: string;
 }
 
-export default function DiscountApprovalDrawer({ isOpen, reason, onClose, onApproved }: Props) {
+export default function DiscountApprovalDrawer({ isOpen, reason, onClose, onApproved, endpoint = '/pos/discount-approval', note = 'La autorización sirve para esta venta durante unos minutos y queda en la auditoría con el nombre de quien autorizó. La contraseña no se guarda.' }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
@@ -34,7 +36,7 @@ export default function DiscountApprovalDrawer({ isOpen, reason, onClose, onAppr
     try {
       setSaving(true);
       setError('');
-      const res = await api.post('/pos/discount-approval', { email: email.trim(), password });
+      const res = await api.post(endpoint, { email: email.trim(), password });
       setPassword('');
       onApproved(res.data);
       onClose();
@@ -65,7 +67,7 @@ export default function DiscountApprovalDrawer({ isOpen, reason, onClose, onAppr
           <label className={labelClass} htmlFor="approval-password">Su contraseña *</label>
           <input id="approval-password" type="password" required maxLength={200} autoComplete="new-password" className={inputClass} value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
-        <p className="text-xs text-slate-500">La autorización sirve para esta venta durante unos minutos y queda en la auditoría con el nombre de quien autorizó. La contraseña no se guarda.</p>
+        <p className="text-xs text-slate-500">{note}</p>
 
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
           <Button type="button" variant="secondary" onClick={onClose}>Cancelar</Button>

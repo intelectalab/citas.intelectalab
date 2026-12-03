@@ -7,7 +7,8 @@ import SiteMotion from './SiteMotion';
 import SitePromoBar from './SitePromoBar';
 import SiteMobileBar from './SiteMobileBar';
 import SitePopup from './SitePopup';
-import { getSite, siteUrl } from '../web';
+import { siteUrl } from '../web';
+import { getSite } from '@/features/web/site';
 
 export async function baseMetadata(): Promise<Metadata> {
   const { site } = await getSite();

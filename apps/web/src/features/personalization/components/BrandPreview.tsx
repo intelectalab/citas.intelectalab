@@ -1,7 +1,7 @@
 'use client';
 
 import { CalendarDays, Home, Receipt, Users } from 'lucide-react';
-import { isLight, previewStyle, type BrandColors } from '@/lib/brand';
+import { isLight, onColor, previewStyle, type BrandColors } from '@/lib/brand';
 
 interface BrandPreviewProps {
   colors: BrandColors;
@@ -89,7 +89,7 @@ export default function BrandPreview({ colors, dark, logo, logoDark, mark, tenan
               <span className="block text-[10px] font-bold text-slate-400">Tus correos</span>
               {logo ? <img src={logo} alt={tenantName} className="h-6 max-w-28 object-contain" /> : <span className="text-xs font-bold text-slate-700">{tenantName}</span>}
               <span className="block text-[11px] text-slate-600">Te recordamos tu cita del martes.</span>
-              <span className="inline-block px-3 py-1 rounded-lg text-white text-[11px] font-bold" style={{ backgroundColor: colors.primary }}>Ver mi cita</span>
+              <span className="inline-block px-3 py-1 rounded-lg text-[11px] font-bold" style={{ backgroundColor: colors.primary, color: onColor(colors.primary) }}>Ver mi cita</span>
             </div>
           </div>
         </div>

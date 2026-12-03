@@ -109,10 +109,10 @@ class TeamOverviewController extends Controller
         $pro = Professional::where('tenant_id', $tenant->id)->findOrFail($professional);
         $self = $pro->user_id === $user->id;
 
-        abort_if(Access::scopeOf($user) === 'own' && !$self, 403, 'Con tu rol solo puedes ver tu propia página.');
+        \App\Support\Access::outOfScopeIf(Access::scopeOf($user) === 'own' && !$self, 'Con tu rol solo puedes ver tu propia página.');
 
         if (($limit = Access::branchLimit($user)) && !$self && DB::table('professional_schedules')->where('professional_id', $pro->id)->exists() && !Access::worksAt($pro->id, $limit)) {
-            abort(403, 'Este profesional atiende en otra sede. ' . Access::onlyBranch($user));
+            \App\Support\Access::outOfScope('Este profesional atiende en otra sede. ' . Access::onlyBranch($user));
         }
 
         $zone = str_replace("'", '', $tenant->zone());

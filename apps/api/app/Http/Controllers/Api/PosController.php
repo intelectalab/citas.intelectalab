@@ -227,7 +227,7 @@ class PosController extends SaleController
 
         $token = \Illuminate\Support\Str::random(40);
         $name = \App\Support\Person::name($approver) ?: $approver->email;
-        \Illuminate\Support\Facades\Cache::put('pos-discount-approval:' . $token, ['tenant_id' => $tenant->id, 'user_id' => $approver->id, 'name' => $name, 'for' => $request->user()->id], now()->addMinutes(Cart::APPROVAL_MINUTES));
+        \Illuminate\Support\Facades\Cache::put(\App\Support\TenantKeys::for($tenant->id, 'pos-discount-approval', $token), ['tenant_id' => $tenant->id, 'user_id' => $approver->id, 'name' => $name, 'for' => $request->user()->id], now()->addMinutes(Cart::APPROVAL_MINUTES));
 
         \App\Support\Audit::log($request, 'sale.discount_authorized', [
             'tenant'       => $tenant->id,
@@ -324,8 +324,15 @@ class PosController extends SaleController
         $days = Schema::hasColumn('services', 'recall_days')
             ? (int) DB::table('services')->where('tenant_id', $tenant->id)->where('id', $line->reference_id)->value('recall_days')
             : 0;
+        $from = $days > 0 ? 'service' : null;
+
+        if ($days <= 0) {
+            $days = $this->usualReturnDays($tenant, $sale->customer_id, $line->reference_id, $line->customer_dependent_id);
+            $from = $days > 0 ? 'history' : null;
+        }
 
         return [
+            'suggested_from'  => $from,
             'suggested_days'  => $days > 0 ? $days : null,
             'suggested_date'  => $days > 0 ? now($tenant->zone())->addDays($days)->format('Y-m-d') : null,
             'customer_id'     => $sale->customer_id,
@@ -335,6 +342,36 @@ class PosController extends SaleController
             'branch_id'       => $sale->branch_id,
             'dependent_id'    => $line->customer_dependent_id,
         ];
+    }
+
+    private function usualReturnDays(Tenant $tenant, string $customerId, string $serviceId, ?string $dependentId): int
+    {
+        $zone = $tenant->zone();
+        $days = DB::table('appointments')
+            ->where('tenant_id', $tenant->id)
+            ->where('customer_id', $customerId)
+            ->where('service_id', $serviceId)
+            ->where('status', 'completed')
+            ->when($dependentId, fn ($q) => $q->where('customer_dependent_id', $dependentId))
+            ->orderByDesc('starts_at')
+            ->limit(6)
+            ->pluck('starts_at')
+            ->map(fn ($at) => \Illuminate\Support\Carbon::parse($at)->setTimezone($zone)->format('Y-m-d'))
+            ->unique()
+            ->values();
+
+        if ($days->count() < 2) {
+            return 0;
+        }
+
+        $gaps = [];
+        for ($i = 0; $i < $days->count() - 1; $i++) {
+            $gaps[] = (int) abs(\Illuminate\Support\Carbon::parse($days[$i + 1])->diffInDays(\Illuminate\Support\Carbon::parse($days[$i])));
+        }
+
+        $average = (int) round(array_sum($gaps) / count($gaps));
+
+        return $average >= 1 && $average <= 3650 ? $average : 0;
     }
 
     public function chargeShow(Request $request, string $sale)
@@ -373,7 +410,7 @@ class PosController extends SaleController
         ]);
 
         Access::assertBranch($user, $row->branch_id, true);
-        $doc = Invoicing::validated($tenant, $validated) + ['strict' => true];
+        $doc = Invoicing::autoIssues($tenant) ? Invoicing::validated($tenant, $validated) + ['strict' => true] : [];
         $result = DB::transaction(fn () => Sales::pay($tenant, $row->id, $validated, $doc, $user));
 
         return response()->json($this->saleContext($tenant, $result['sale']) + ['change' => $result['change'], 'duplicate' => $result['duplicate'], 'packages' => $result['packages'] ?? [], 'memberships' => $result['memberships'] ?? [], 'gift_cards' => $result['gift_cards'] ?? []]);

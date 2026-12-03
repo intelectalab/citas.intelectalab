@@ -38,7 +38,9 @@ export default function PlanAddons({ info, onDone }: Props) {
     return () => { alive = false; };
   }, [open, choice, quantity]);
 
-  if (!info.mine.length && !info.available.length) return null;
+  const dropped = info.dropped ?? [];
+
+  if (!info.mine.length && !info.available.length && !dropped.length) return null;
 
   const start = () => {
     const first = info.available.find((addon) => addon.owned < addon.max_quantity);
@@ -54,6 +56,10 @@ export default function PlanAddons({ info, onDone }: Props) {
       setBusy(key);
       setError('');
       const res = await call();
+      if (typeof res.data.checkout_url === 'string') {
+        window.location.href = res.data.checkout_url;
+        return;
+      }
       setOpen(false);
       setConfirming('');
       await onDone(res.data);
@@ -111,6 +117,12 @@ export default function PlanAddons({ info, onDone }: Props) {
         </ul>
       )}
 
+      {dropped.map((addon) => (
+        <p key={addon.id} data-addon-dropped={addon.id} className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+          El {longDate(addon.removed_on)} quitamos «{addon.name}» porque tu plan{addon.plan ? ` ${addon.plan}` : ''} ya lo incluye. Desde ese día ya no se cobra aparte.
+        </p>
+      ))}
+
       {!open && <ErrorAlert message={error} />}
 
       <FormDrawer isOpen={open} onClose={() => setOpen(false)} title="Sumar complemento" subtitle="Se suma a tu plan y a tu cobro" icon={<PackagePlus size={18} />}>
@@ -145,7 +157,7 @@ export default function PlanAddons({ info, onDone }: Props) {
           <ErrorAlert message={error} />
           <button type="button" data-addon-confirm-add disabled={busy !== '' || !choice || !preview || preview.blocked || preview.addon.id !== choice} onClick={() => run('add', () => api.post('/billing/addons', { addon_id: choice, quantity }))} className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50">
             {busy === 'add' && <Loader2 size={15} className="animate-spin" />}
-            {preview && preview.today > 0 ? `Pagar ${money(preview.today, preview.addon.currency)} y sumar` : 'Sumar a mi plan'}
+            {preview && preview.today > 0 ? (preview.checkout ? `Pagar ${money(preview.today, preview.addon.currency)} en Mercado Pago` : `Pagar ${money(preview.today, preview.addon.currency)} y sumar`) : 'Sumar a mi plan'}
           </button>
         </div>
       </FormDrawer>

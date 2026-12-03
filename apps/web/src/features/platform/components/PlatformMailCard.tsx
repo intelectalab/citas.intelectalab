@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import Switch from '@/app/components/common/Switch';
+import EmailBouncesPanel from '@/features/settings/components/EmailBouncesPanel';
 
 interface PlatformMailData {
   transport?: 'smtp' | 'api';
@@ -279,6 +280,8 @@ export default function PlatformMailCard() {
           {!data.ready && <p className="px-4 py-2.5 text-xs text-amber-800 bg-amber-50 rounded-b-2xl">Aunque estén encendidos, no se pide código mientras el correo no esté funcionando.</p>}
         </div>
       )}
+
+      {data.configured && <EmailBouncesPanel canSave endpoint="/admin/platform-mail/bounces" platform />}
 
       <SuccessAlert message={notice} />
       <ErrorAlert message={error} />

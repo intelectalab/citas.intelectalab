@@ -36,11 +36,28 @@ class Inventory
 
     public const PURCHASE_STATUS_LABELS = [
         'draft'     => 'Borrador',
-        'ordered'   => 'Pendiente de recibir',
+        'sent'      => 'Enviada, por recibir',
+        'ordered'   => 'Enviada, por recibir',
         'partial'   => 'Recepción parcial',
         'received'  => 'Recibida',
-        'cancelled' => 'Cancelada',
+        'cancelled' => 'Anulada',
     ];
+
+    public const PURCHASE_PENDING = ['sent', 'ordered'];
+
+    private static ?string $sentStatus = null;
+
+    public static function sentStatus(): string
+    {
+        if (self::$sentStatus !== null) {
+            return self::$sentStatus;
+        }
+
+        $definition = (string) DB::table('pg_constraint')->where('conname', 'purchase_orders_status_check')->selectRaw('pg_get_constraintdef(oid) as def')->value('def');
+        $status = str_contains($definition, "'sent'") || $definition === '' ? 'sent' : 'ordered';
+
+        return $status === 'sent' ? self::$sentStatus = $status : $status;
+    }
 
     public const COST_METHODS = [
         'last'    => 'Último costo de compra',

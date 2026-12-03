@@ -17,6 +17,7 @@ import { apiError } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
 import CampaignForm from './CampaignForm';
 import { CAMPAIGN_BADGES, EMAIL_NOTICE, RECIPIENT_BADGES, type CampaignDetail as Detail, type CampaignOptions, type Recipient } from '../campaigns';
+import Can from '@/app/components/common/Can';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const smallLabel = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
@@ -105,15 +106,18 @@ export default function CampaignDetail() {
     { id: 'pending', title: 'Por enviar', value: r?.pending ?? 0, note: 'saliendo ahora', icon: <Send size={18} />, color: 'text-sky-600' },
     { id: 'failed', title: 'Con error', value: r?.failed ?? 0, note: 'reintentar en Mensajes', icon: <AlertTriangle size={18} />, color: 'text-rose-600' },
     { id: 'skipped', title: 'No se enviaron', value: r?.skipped ?? 0, note: 'sin permiso o sin correo', icon: <Ban size={18} />, color: 'text-slate-500' },
-    { id: 'booked', title: 'Agendaron después', value: r?.booked.customers ?? 0, note: `${r?.booked.appointments ?? 0} citas en ${data.booked_days} días`, icon: <CalendarCheck size={18} />, color: 'text-brand-accent' },
-    { id: 'revenue', title: 'Ingresos', value: money(r?.revenue ?? 0), note: `lo que pagaron en ${data.booked_days} días`, icon: <Ticket size={18} />, color: 'text-brand-accent' },
+    { id: 'booked', title: 'Agendaron después', value: r?.booked.customers ?? 0, note: `${r?.booked.appointments ?? 0} citas en ${data.booked_days} ${data.booked_days === 1 ? 'día' : 'días'}`, icon: <CalendarCheck size={18} />, color: 'text-brand-accent' },
+    { id: 'revenue', title: 'Ingresos', value: money(r?.revenue ?? 0), note: `lo que pagaron en ${data.booked_days} ${data.booked_days === 1 ? 'día' : 'días'}`, icon: <Ticket size={18} />, color: 'text-brand-accent' },
   ];
 
   const funnel = r ? [
     { label: 'Le llegaría', value: (data.stats.eligible ?? r.sent + r.pending + r.failed) },
     { label: simulated ? 'Simulados' : 'Enviados', value: r.sent },
-    ...(withWhatsApp ? [{ label: 'Entregados', value: r.delivered ?? 0 }, { label: 'Leídos', value: r.read ?? 0 }] : []),
+    { label: 'Entregados', value: r.reached ?? r.delivered ?? 0 },
+    { label: withEmail ? 'Abrieron' : 'Leyeron', value: r.opened ?? r.read ?? 0 },
+    ...(withEmail ? [{ label: 'Tocaron un enlace', value: r.clicked ?? 0 }] : []),
     { label: 'Agendaron', value: r.booked.customers },
+    { label: 'Compraron', value: r.buyers ?? 0 },
   ] : [];
   const funnelTop = Math.max(1, ...funnel.map((f) => f.value));
 
@@ -157,11 +161,11 @@ export default function CampaignDetail() {
                   <Pencil size={16} /> Cambiar campaña
                 </button>
               )}
-              {can('campaigns.create') && (
+              <Can permission="campaigns.create" what="crear campañas">
                 <button type="button" data-action="duplicate" onClick={() => openForm('duplicate')} className={`${actionButton} ${data.editable && can('campaigns.edit') ? 'text-brand-ink border border-slate-200 hover:bg-slate-50' : 'bg-brand text-white hover:bg-brand-hover'}`}>
                   <Copy size={16} /> Duplicar
                 </button>
-              )}
+              </Can>
               {data.editable && can('campaigns.edit') && (
                 <button type="button" data-action="cancel" disabled={busy} onClick={() => setConfirmCancel(true)} className={`${actionButton} text-rose-700 hover:bg-rose-50`}>
                   <Ban size={16} /> Cancelar envío
@@ -214,7 +218,16 @@ export default function CampaignDetail() {
                   </li>
                 ))}
               </ul>
-              <p className="text-xs text-slate-500">Agendaron e ingresos cuentan a quienes recibieron la campaña y reservaron o pagaron en los {data.booked_days} días siguientes. Los clics en los enlaces todavía no se cuentan.</p>
+              <p className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 text-sm" data-funnel-step="Ingresos">
+                <span className="text-slate-600">Ingresos de quienes compraron</span>
+                <span className="font-extrabold tabular-nums text-brand-ink">{money(r.revenue ?? 0)}</span>
+              </p>
+              <p className="text-xs text-slate-500">
+                «Entregados» son los que llegaron: en WhatsApp lo confirma WhatsApp; en correo, los que salieron y no rebotaron.
+                {withEmail && ' «Abrieron» cuenta los correos abiertos con las imágenes activadas y a quienes tocaron un enlace; algunos programas de correo no avisan, así que puede ser algo más.'}
+                {withWhatsApp && ' En WhatsApp, «Leyeron» son los que marcaron como leídos.'}
+                {` Agendaron, compraron e ingresos cuentan a quienes recibieron la campaña y reservaron o pagaron en los ${data.booked_days} ${data.booked_days === 1 ? 'día' : 'días'} siguientes.`}
+              </p>
             </section>
           )}
 
@@ -244,7 +257,7 @@ export default function CampaignDetail() {
             <section className={`${card} overflow-hidden flex flex-col`} data-card="booked">
               <div className="px-5 pt-5 pb-3">
                 <SectionTitle><CalendarCheck className="w-4 h-4 text-brand-accent" /> Agendaron después</SectionTitle>
-                <p className="text-xs text-slate-500 mt-1">Citas que agendaron quienes recibieron el correo, en los {data.booked_days} días siguientes. Puede que algunas las hubieran agendado igual.</p>
+                <p className="text-xs text-slate-500 mt-1">Citas que agendaron quienes recibieron el correo, en los {data.booked_days} {data.booked_days === 1 ? 'día' : 'días'} siguientes. Puede que algunas las hubieran agendado igual.</p>
               </div>
               <PagedList
                 items={data.booked_list}

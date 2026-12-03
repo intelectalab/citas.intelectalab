@@ -14,11 +14,11 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class GatewayWebhooks
 {
-    public const PROVIDERS = ['culqi', 'mercadopago', 'izipay'];
+    public const PROVIDERS = ['culqi', 'mercadopago', 'izipay', 'simulated'];
 
     public const MAX_ATTEMPTS = 5;
 
-    public const PROVIDER_LABELS = ['culqi' => 'Culqi', 'mercadopago' => 'Mercado Pago', 'izipay' => 'Izipay'];
+    public const PROVIDER_LABELS = ['culqi' => 'Culqi', 'mercadopago' => 'Mercado Pago', 'izipay' => 'Izipay', 'simulated' => 'Simulación'];
 
     public const STATUS_LABELS = [
         'received'  => 'Recibido',
@@ -67,6 +67,7 @@ class GatewayWebhooks
 
                 return trim(($answer['orderDetails']['orderId'] ?? '') . ':' . ($answer['transactions'][0]['uuid'] ?? '') . ':' . ($answer['orderStatus'] ?? ''), ':');
             })(),
+            'simulated' => (string) ($body['event_id'] ?? ''),
             default => '',
         };
 
@@ -78,6 +79,7 @@ class GatewayWebhooks
         $value = match ($provider) {
             'culqi'       => (string) (CulqiClient::eventObject((array) $request->all())['id'] ?? ''),
             'mercadopago' => MercadoPagoClient::dataId($request),
+            'simulated'   => (string) ($request->input('reference') ?? ''),
             default       => '',
         };
 
@@ -90,6 +92,7 @@ class GatewayWebhooks
             'culqi'       => (string) ($request->input('type') ?? ''),
             'mercadopago' => trim(MercadoPagoClient::topic($request) . ' ' . (string) ($request->input('action') ?? '')),
             'izipay'      => (string) ($request->input('kr-answer-type') ?? 'IPN'),
+            'simulated'   => (string) ($request->input('type') ?? ''),
             default       => '',
         };
 

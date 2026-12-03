@@ -2,6 +2,7 @@
 
 import { CalendarClock, ClipboardList, PenLine } from 'lucide-react';
 import type { TemplateField, TemplateRecord } from './TemplateEditor';
+import { inkOn } from '@/lib/brand';
 
 interface RecordPreviewProps {
   record: TemplateRecord;
@@ -79,7 +80,7 @@ export function FieldPreview({ field }: { field: TemplateField }) {
           </div>
           {field.days ? (
             <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-100 text-[11px] font-semibold text-amber-700 shrink-0">
-              Sugerido: en {field.days} días
+              Sugerido: en {field.days} {field.days === 1 ? 'día' : 'días'}
             </span>
           ) : null}
         </div>
@@ -99,7 +100,7 @@ export function FieldPreview({ field }: { field: TemplateField }) {
 export default function RecordPreview({ record, color, businessTypeName }: RecordPreviewProps) {
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
-      <div className="px-6 py-5 text-white" style={{ backgroundColor: color }}>
+      <div className="px-6 py-5 text-white" style={{ backgroundColor: color, color: inkOn(color) }}>
         <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest opacity-80">
           <ClipboardList size={14} /> Ficha de atención
         </div>

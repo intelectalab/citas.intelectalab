@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class PlatformAuditLog extends Model
 {
+    use Concerns\BelongsToTenant;
+
     protected $table = 'platform_audit_logs';
 
     protected $keyType = 'string';

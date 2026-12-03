@@ -5,6 +5,7 @@ import Badge from '@/app/components/common/Badge';
 import SectionTitle from '@/app/components/common/SectionTitle';
 import TransferSettings from './TransferSettings';
 import InvoicingSettings from './InvoicingSettings';
+import SmsSettings from './SmsSettings';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useRef, useState } from 'react';
@@ -491,12 +492,14 @@ export default function IntegrationsSettings({ canSave, onDirtyChange }: { canSa
         </div>
       </div>
 
+      <SmsSettings canSave={canSave} />
+
       <div className="space-y-3 pt-4 border-t border-slate-100">
         <div>
           <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">QR de tu negocio</span>
           <p className="text-xs text-slate-500 mt-1">Sube la imagen del QR de tu Yape o Plin: al cobrar con ese medio, el panel lo muestra para que el cliente lo escanee. Luego se anota el número de operación, como siempre.</p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
           <QrCard method="yape" label="Yape" qr={data.qr.yape} canSave={canSave} onSaved={(qr) => setData({ ...data, qr })} />
           <QrCard method="plin" label="Plin" qr={data.qr.plin} canSave={canSave} onSaved={(qr) => setData({ ...data, qr })} />
         </div>
@@ -507,7 +510,7 @@ export default function IntegrationsSettings({ canSave, onDirtyChange }: { canSa
       <TransferSettings canSave={canSave} hasQr={{ yape: Boolean(data.qr.yape), plin: Boolean(data.qr.plin) }} />
 
       <div className="pt-4 border-t border-slate-100 space-y-2" data-payment-events>
-        <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Avisos recibidos de la pasarela</span>
+        <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Pagos e intentos de pago en línea</span>
         <div className="rounded-xl border border-slate-200 overflow-hidden flex flex-col">
           <PagedList<PaymentEvent>
             items={data.events}

@@ -163,7 +163,7 @@ export async function webGet<T>(path: string): Promise<T | null> {
 }
 
 const EMPTY_SITE: SitePayload = {
-  product_name: 'CoreERP',
+  product_name: 'AGENDA360',
   allow_signup: true,
   url: null,
   phone: null,
@@ -184,7 +184,7 @@ const EMPTY_SITE: SitePayload = {
   brand: null,
 };
 
-export async function getSite(): Promise<SiteData> {
+export async function getSiteBase(): Promise<SiteData> {
   const data = await webGet<SiteData>('/web/site');
   return data ?? { site: EMPTY_SITE, plans: [], business_types: [], posts: [] };
 }

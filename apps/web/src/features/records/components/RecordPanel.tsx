@@ -497,7 +497,12 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
                       {requireConsent && <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-50 text-rose-700">Obligatorio</span>}
                     </div>
                     <p className="text-sm text-slate-600 leading-relaxed">{consentText}</p>
-                    <label className={`flex items-center gap-2 text-sm font-semibold text-slate-700 ${editable ? 'cursor-pointer' : ''}`}>
+                    {!editable ? (
+                      <p className={`text-sm font-semibold ${consent ? 'text-emerald-700' : 'text-slate-500'}`} data-readonly-consent>
+                        {consent ? `${context.appointment.customer ?? `${vocab.pick('client', 'El', 'La')} ${vocab.client.toLowerCase()}`} aceptó.` : 'No se marcó la aceptación.'}
+                      </p>
+                    ) : (
+                    <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={consent}
@@ -507,6 +512,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
                       />
                       {context.appointment.customer ?? `${vocab.pick('client', 'El', 'La')} ${vocab.client.toLowerCase()}`} acepta
                     </label>
+                    )}
                     {errors.consent && <p role="alert" className="text-xs font-medium text-red-600">{errors.consent}</p>}
                   </section>
                 )}

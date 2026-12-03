@@ -1,0 +1,21 @@
+{
+  "name": "erp-saas",
+  "private": true,
+  "description": "ErpSaas: API (Laravel) y web (Next.js) en un solo repositorio",
+  "scripts": {
+    "setup": "npm --prefix apps/web install && cd apps/api && composer install",
+    "docker": "docker compose up -d",
+    "docker:down": "docker compose stop",
+    "dev": "npx --yes concurrently@9.1.2 -n api,web,colas,tareas -c blue,magenta,yellow,green \"npm:dev:api\" \"npm:dev:web\" \"npm:dev:queue\" \"npm:dev:schedule\"",
+    "dev:api": "cd apps/api && php artisan serve",
+    "dev:web": "npm --prefix apps/web run dev",
+    "dev:queue": "cd apps/api && php artisan queue:work --queue=messages,invoices,webhooks,reports,default --tries=5 --backoff=30,120,600,1800",
+    "dev:schedule": "cd apps/api && php artisan schedule:work",
+    "migrate": "cd apps/api && php artisan migrate",
+    "test": "npm run test:api && npm run test:web",
+    "test:api": "cd apps/api && php vendor/bin/pest",
+    "test:web": "cd apps/web && npx tsc --noEmit",
+    "contracts": "npm --prefix apps/web run contract:types",
+    "contracts:check": "npm --prefix apps/web run contract:check"
+  }
+}

@@ -17,6 +17,7 @@ import {
   isLight,
   paletteFromImage,
   resolveColors,
+  textOn,
   type BrandColors,
   type LogoPalette,
   type TenantBranding,
@@ -197,6 +198,7 @@ export default function BrandEditor() {
   const mark = draft.short_name.trim().toUpperCase() || initials(data.tenant.name);
   const primaryCheck = checkPrimary(colors.primary);
   const accentCheck = checkAccent(colors.accent);
+  const primaryText = textOn(colors.primary);
   const hasCustom = Boolean(draft.primary || draft.accent || draft.menu);
 
   const logoSlot = (variant: Variant, title: string, hint: string) => {
@@ -308,7 +310,8 @@ export default function BrandEditor() {
               original={DEFAULT_BRAND.primary}
               presets={PRIMARY_PRESETS}
               check={primaryCheck}
-              checkText={(ratio) => `Con texto blanco encima se lee poco (${ratio.toFixed(1)}:1; lo recomendado es 4.5:1 o más).`}
+              checkText={(ratio) => `Con texto blanco encima se lee poco (${ratio.toFixed(1)}:1; lo recomendado es 4.5:1 o más). Para que se lea, el texto de tus botones se pondrá ${primaryText.auto ? 'oscuro' : 'blanco'} solo (${primaryText.ratio.toFixed(1)}:1).`}
+              suggestText="Si prefieres texto blanco, usa este tono más oscuro:"
               disabled={!canEdit}
               onChange={(value) => setDraft((current) => ({ ...current, primary: value }))}
             />

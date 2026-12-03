@@ -229,6 +229,12 @@ parameters:
 			path: app/Http/Controllers/Api/AppointmentController.php
 
 		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$weight_kg\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/AppointmentController.php
+
+		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:currentStatus\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -409,9 +415,15 @@ parameters:
 			path: app/Http/Controllers/Api/AssistantController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
 			identifier: property.notFound
 			count: 1
+			path: app/Http/Controllers/Api/AssistantDeskController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
 			path: app/Http/Controllers/Api/AssistantDeskController.php
 
 		-
@@ -429,6 +441,12 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$tenant of static method App\\Support\\AssistantDesk\:\:simulate\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/AssistantDeskController.php
+
+		-
+			message: '#^Relation ''status'' is not found in App\\Models\\Service model\.$#'
+			identifier: larastan.relationExistence
 			count: 1
 			path: app/Http/Controllers/Api/AssistantDeskController.php
 
@@ -1141,6 +1159,12 @@ parameters:
 			path: app/Http/Controllers/Api/CustomerController.php
 
 		-
+			message: '#^Parameter \#1 \$tenant of static method App\\Support\\CustomerStages\:\:refreshStale\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/CustomerController.php
+
+		-
 			message: '#^Parameter \#1 \$tenant of static method App\\Support\\CustomerStages\:\:release\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
 			count: 1
@@ -1220,6 +1244,12 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$tenant of static method App\\Support\\CustomerImport\:\:apply\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/CustomerImportController.php
+
+		-
+			message: '#^Parameter \#1 \$tenant of static method App\\Support\\DataMigration\:\:log\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/CustomerImportController.php
@@ -1364,6 +1394,12 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$tenant of static method App\\Support\\Currency\:\:of\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/DashboardController.php
+
+		-
+			message: '#^Parameter \#1 \$tenant of static method App\\Support\\HomeBoard\:\:assistant\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/DashboardController.php
@@ -2191,6 +2227,12 @@ parameters:
 			path: app/Http/Controllers/Api/PortalShopController.php
 
 		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:hasModule\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Api/PortalSurveyController.php
+
+		-
 			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
 			identifier: property.notFound
 			count: 1
@@ -2573,6 +2615,12 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/RoomController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\RuleCatalogController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/RuleCatalogController.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
@@ -3597,7 +3645,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$rules\.$#'
 			identifier: property.notFound
-			count: 2
+			count: 3
 			path: app/Models/Tenant.php
 
 		-
@@ -3651,7 +3699,7 @@ parameters:
 		-
 			message: '#^Using nullsafe property access "\?\-\>rules" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
-			count: 1
+			count: 2
 			path: app/Models/Tenant.php
 
 		-
@@ -3911,6 +3959,18 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Support/BusinessTemplates.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$modules_off\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Support/BusinessTypeChange.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Support/BusinessTypeChange.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$address\.$#'
@@ -4865,6 +4925,12 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Support/Rls.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$rules\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Support/RuleCatalog.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$currency\.$#'

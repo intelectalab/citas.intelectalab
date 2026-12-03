@@ -113,14 +113,15 @@ it('al devolver la venta se quitan los puntos que había ganado', function () {
         ->and(DB::table('loyalty_transactions')->where('sale_id', $venta['id'])->where('type', 'reversal')->value('points'))->toBe(-10);
 });
 
-it('el profesional no ve fidelización y recepción sí puede sumar puntos', function () {
+it('el profesional no ve fidelización y recepción ve los puntos pero no los suma a mano', function () {
     $pro = $this->professional($this->co);
     $this->as($pro->user)->getJson('/api/loyalty')->assertForbidden();
     ($this->ajustar)([], $pro->user)->assertForbidden();
 
     $recep = $this->staff($this->co, 'reception');
     $this->as($recep)->getJson('/api/loyalty')->assertOk();
-    ($this->ajustar)([], $recep)->assertOk();
+    ($this->ajustar)([], $recep)->assertForbidden();
+    ($this->ajustar)([], $this->staff($this->co, 'manager'))->assertOk();
 });
 
 it('no se dan puntos a clientas de otra empresa ni aparecen en la lista', function () {

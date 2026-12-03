@@ -100,7 +100,7 @@ class EmailDesign
             . '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0">'
             . '<div style="height:6px;background:' . $color . ';font-size:0;line-height:0">&nbsp;</div>'
             . $header
-            . '<div style="padding:20px 28px 10px;font-size:15px;line-height:1.6">' . RichText::email($body, $color) . '</div>'
+            . '<div style="padding:20px 28px 10px;font-size:15px;line-height:1.6">' . RichText::email($body, Contrast::readable($color)) . '</div>'
             . ($footer !== '' ? '<div style="padding:14px 28px 22px;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.5;color:#64748b">' . nl2br(e($footer), false) . '</div>' : '')
             . '</div></body></html>';
     }

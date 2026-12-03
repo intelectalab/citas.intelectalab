@@ -26,9 +26,19 @@ export interface BillingNotice {
   action: string | null;
 }
 
+export interface BillingBannerItem {
+  kind: string;
+  tone: 'danger' | 'warning' | 'info' | 'danger-soft' | 'warning-soft' | 'neutral';
+  icon: 'lock' | 'card' | 'alert';
+  text: string;
+  action: string | null;
+  note: string | null;
+}
+
 export interface PlanAddonsInfo {
   mine: { id: string; name: string; quantity: number; price: number; currency: string; ends_at: string | null; extra: { label: string; amount: number } | null }[];
   available: { id: string; name: string; description: string | null; price: number; currency: string; max_quantity: number; owned: number }[];
+  dropped?: { id: string; name: string; removed_on: string; plan: string | null }[];
   billing_cycle: 'monthly' | 'yearly';
   total: number;
 }
@@ -42,12 +52,14 @@ export interface AddonPreview {
   next_charge: number;
   days_left: number | null;
   blocked: boolean;
+  checkout?: boolean;
   message: string;
 }
 
 export interface Billing {
   addons?: PlanAddonsInfo | null;
   notices?: BillingNotice[];
+  banners?: BillingBannerItem[];
   state: BillingState;
   reason?: string | null;
   free: boolean;
@@ -186,6 +198,7 @@ export interface PlanPreview {
   credit?: { amount: number; days_left: number; days_period: number; total: number } | null;
   warnings?: string[];
   immediate: boolean;
+  transfer?: { amount: number; intent: 'yearly_now' } | null;
   next_charge: { amount: number; date: string | null } | null;
   modules_off: { key: string; name: string }[];
   exceeded: { key: string; label: string; used: number; limit: number; fix: string }[];

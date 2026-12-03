@@ -79,10 +79,11 @@ class CustomerCredit
         return ['balance' => round(array_sum(array_column($items, 'balance')), 2), 'items' => $items];
     }
 
-    public static function fromDeposit(Tenant $tenant, object $sale, Appointment $appointment, float $deposit): void
+    public static function fromDeposit(Tenant $tenant, object $sale, Appointment $appointment, float $deposit, string $why = 'canceló a tiempo'): void
     {
         $rules = Sales::rules($tenant);
-        $totals = Sales::totals($rules, $deposit);
+        $tax = Taxes::forLine($tenant->id, 'deposit', $appointment->service_id, (float) $rules['tax_rate']);
+        $totals = Sales::totals($rules, $deposit, 0, 0, [['amount' => $deposit] + $tax]);
         $appointment->loadMissing('service');
 
         DB::table('coupon_redemptions')->where('sale_id', $sale->id)->get()->each(function ($redemption) {
@@ -97,14 +98,14 @@ class CustomerCredit
             'sale_id'         => $sale->id,
             'item_type'       => 'deposit',
             'reference_id'    => $appointment->service_id,
-            'description'     => mb_substr('Saldo a favor: adelanto de ' . ($appointment->service instanceof Service ? $appointment->service->name : 'servicio') . " (cita {$appointment->code}, canceló a tiempo)", 0, 255),
+            'description'     => mb_substr('Saldo a favor: adelanto de ' . ($appointment->service instanceof Service ? $appointment->service->name : 'servicio') . " (cita {$appointment->code}, {$why})", 0, 255),
             'quantity'        => 1,
             'unit_price'      => $deposit,
             'discount'        => 0,
             'total'           => $deposit,
             'professional_id' => $appointment->professional_id,
             'appointment_id'  => $appointment->id,
-        ]);
+        ] + Taxes::itemColumns($tax));
 
         DB::table('sales')->where('id', $sale->id)->update([
             'subtotal'        => $totals['subtotal'],
@@ -117,7 +118,7 @@ class CustomerCredit
             'paid_at'         => now(),
             'deposit_outcome' => 'credited',
             'updated_at'      => now(),
-        ]);
+        ] + Taxes::saleColumns($totals));
 
         $id = (string) Str::uuid();
         $code = self::nextCode($tenant->id);

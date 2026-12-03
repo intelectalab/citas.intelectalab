@@ -313,7 +313,7 @@ class PlanInvoices
         }
 
         if ($invoice->simulated) {
-            return 'Simulado: no se envió a SUNAT';
+            return 'Comprobante de prueba (simulado): no se envió a SUNAT';
         }
 
         return match ($invoice->sunat_status) {

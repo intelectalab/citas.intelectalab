@@ -218,7 +218,7 @@ class MembershipController extends Controller
             'items'            => 'nullable|array|max:20',
             'items.*.service_id' => 'required|uuid',
             'items.*.sessions'   => 'required|integer|min:1|max:99',
-        ], [
+        ] + \App\Support\Taxes::rules([]), \App\Support\Taxes::messages() + [
             'name.required'           => 'Escribe el nombre del plan.',
             'price.required'          => 'Escribe el precio.',
             'price.min'               => 'El precio debe ser mayor que cero.',
@@ -266,7 +266,7 @@ class MembershipController extends Controller
                 'sessions_included' => (int) $items->sum('sessions'),
                 'status'           => $data['status'] ?? 'active',
                 'currency'         => Currency::of($tenant),
-            ],
+            ] + \App\Support\Taxes::values($data, 'membership_plans'),
             'items' => $items->values()->all(),
         ];
     }

@@ -82,7 +82,9 @@ class Currency
     {
         $currency = self::present($code);
 
-        return $currency['symbol'] . ' ' . number_format($amount, $currency['decimals']);
+        $negative = $amount < 0 && round(abs($amount), $currency['decimals']) > 0;
+
+        return ($negative ? '-' : '') . $currency['symbol'] . ' ' . number_format(abs($amount), $currency['decimals']);
     }
 
     public static function blockers(Tenant $tenant): array

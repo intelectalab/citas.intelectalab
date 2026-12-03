@@ -33,6 +33,7 @@ import QuoteDetailDrawer from './QuoteDetailDrawer';
 import QuoteCancelDrawer from './QuoteCancelDrawer';
 import type { PickedCustomer } from '@/features/customers/components/CustomerPicker';
 import { useAppointmentPanels } from '@/features/appointments/components/useAppointmentPanels';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 type QuotesFilter = 'all' | 'pending' | 'accepted' | 'in_progress' | 'overdue' | 'closed';
 
@@ -42,6 +43,7 @@ const inProgress = (q: QuoteRow) => q.status === 'accepted' && q.sessions_total 
 const hasOverdue = (q: QuoteRow) => q.overdue_installments > 0;
 
 export default function QuotesBoard() {
+  const vocab = useVocabulary();
   const { can } = useAuth();
   const [data, setData] = useState<QuotesBoardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -170,7 +172,7 @@ export default function QuotesBoard() {
       ),
     },
     {
-      header: 'Cliente',
+      header: vocab.client,
       cell: (row) => (
         <div>
           <span className="block font-bold text-slate-800">{row.customer_name}</span>
@@ -182,7 +184,7 @@ export default function QuotesBoard() {
       ),
     },
     {
-      header: 'Profesional',
+      header: vocab.pro,
       cell: (row) => <span className="text-xs font-semibold text-slate-700 whitespace-nowrap">{row.professional_name ?? '—'}</span>,
     },
     {
@@ -365,7 +367,7 @@ export default function QuotesBoard() {
           ...((data?.professionals.length ?? 0) > 0
             ? [{
                 id: 'professional_id',
-                label: 'Profesional',
+                label: vocab.pro,
                 type: 'select' as const,
                 options: (data?.professionals ?? []).map((p) => ({ value: p.id, label: p.display_name })),
               }]
@@ -378,7 +380,7 @@ export default function QuotesBoard() {
           { id: 'created_at', label: 'Fecha de registro', type: 'date', value: (q) => q.created_at },
           { id: 'total', label: 'Monto total', type: 'number', value: (q) => q.total },
           { id: 'progress', label: 'Avance de sesiones', type: 'number', value: (q) => q.progress_percent },
-          { id: 'customer', label: 'Cliente', value: (q) => q.customer_name },
+          { id: 'customer', label: vocab.client, value: (q) => q.customer_name },
         ]}
         columns={columns}
         data={filteredQuotes}
@@ -387,9 +389,9 @@ export default function QuotesBoard() {
         exportColumns={[
           { header: 'Código', value: (q) => q.code },
           { header: 'Título', value: (q) => q.title },
-          { header: 'Cliente', value: (q) => q.customer_name },
+          { header: vocab.client, value: (q) => q.customer_name },
           { header: 'Dependiente', value: (q) => q.dependent_name },
-          { header: 'Profesional', value: (q) => q.professional_name },
+          { header: vocab.pro, value: (q) => q.professional_name },
           { header: 'Estado', value: (q) => q.status_label },
           { header: 'Plan de tratamiento', value: (q) => q.plan?.code ?? null },
           { header: 'Sesiones realizadas', type: 'number', value: (q) => q.sessions_used },
@@ -418,6 +420,7 @@ export default function QuotesBoard() {
         quote={selectedQuote}
         currency={currency}
         can={data?.can ?? { create: false, edit: false, delete: false, charge: false }}
+        dentalChart={Boolean(data?.rules.dental_chart)}
         onClose={() => setSelectedQuoteId(null)}
         onEdit={(q) => { setSelectedQuoteId(null); setEditingQuote(q); setFormOpen(true); }}
         onOpenCharge={(saleId, amount) => { setSelectedQuoteId(null); setCharging({ saleId, amount }); }}

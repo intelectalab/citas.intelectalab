@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CustomerDependent extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasUuids, SoftDeletes;
 
     protected $table = 'customer_dependents';

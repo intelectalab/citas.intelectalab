@@ -16,7 +16,11 @@ class AssistantDeskController extends Controller
         abort_unless($tenant, 403);
         $days = (int) ($request->validate(['days' => ['nullable', Rule::in([7, 30, 90])]])['days'] ?? 30);
 
+        $example = \App\Models\Service::where('tenant_id', $tenant->id)->with('status')->orderBy('name')->get()
+            ->first(fn (\App\Models\Service $s) => $s->status?->slug !== 'inactive')?->name;
+
         return response()->json(AssistantDesk::board($tenant, $days) + [
+            'example_service' => $example,
             'can' => [
                 'simulate' => $request->user()->allows('settings.view'),
                 'settings' => $request->user()->allows('settings.edit'),

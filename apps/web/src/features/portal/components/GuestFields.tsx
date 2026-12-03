@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
 import { labelClass } from '@/app/components/ui/forms/styles';
+import { sanitizeHtml } from '@/lib/richText';
 
 export interface GuestData {
   first_name: string;
@@ -12,6 +13,7 @@ export interface GuestData {
   document_number: string;
   phone: string;
   email: string;
+  heard_from: string;
   dependent_name: string;
   dependent_species: string;
   accept_privacy: boolean;
@@ -26,6 +28,7 @@ export const emptyGuest: GuestData = {
   document_number: '',
   phone: '',
   email: '',
+  heard_from: '',
   dependent_name: '',
   dependent_species: '',
   accept_privacy: false,
@@ -35,12 +38,21 @@ export const emptyGuest: GuestData = {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export const guestReady = (data: GuestData, dependentRequired: boolean) =>
+export interface GuestAsk {
+  email: boolean;
+  document: boolean;
+}
+
+export const guestAsk = (policies?: { ask_email?: boolean; ask_document?: boolean } | null): GuestAsk => ({
+  email: Boolean(policies?.ask_email),
+  document: Boolean(policies?.ask_document),
+});
+
+export const guestReady = (data: GuestData, dependentRequired: boolean, ask: GuestAsk = { email: false, document: false }) =>
   data.first_name.trim() !== '' &&
-  data.last_name.trim() !== '' &&
-  data.document_number.trim().length >= 6 &&
+  (ask.document ? data.document_number.trim().length >= 6 : data.document_number.trim() === '' || data.document_number.trim().length >= 6) &&
   data.phone.replace(/\D/g, '').length >= 6 &&
-  EMAIL.test(data.email.trim()) &&
+  (ask.email ? EMAIL.test(data.email.trim()) : data.email.trim() === '' || EMAIL.test(data.email.trim())) &&
   (!dependentRequired || data.dependent_name.trim() !== '') &&
   data.accept_privacy;
 
@@ -56,9 +68,12 @@ interface GuestFieldsProps {
   dependents: { enabled: boolean; required: boolean };
   dependentLabel: string;
   privacyHtml: string | null;
+  matchByPhone?: boolean;
+  ask?: GuestAsk;
+  heardFromOptions?: string[];
 }
 
-export default function GuestFields({ value, onChange, documentTypes, dependents, dependentLabel, privacyHtml }: GuestFieldsProps) {
+export default function GuestFields({ value, onChange, documentTypes, dependents, dependentLabel, privacyHtml, matchByPhone = true, ask = { email: false, document: false }, heardFromOptions = [] }: GuestFieldsProps) {
   const [showPrivacy, setShowPrivacy] = useState(false);
   const set = (patch: Partial<GuestData>) => onChange({ ...value, ...patch });
   const term = dependentLabel.toLowerCase();
@@ -71,7 +86,7 @@ export default function GuestFields({ value, onChange, documentTypes, dependents
           <input type="text" name="first_name" autoComplete="given-name" maxLength={100} className={inputClass} value={value.first_name} onChange={(e) => set({ first_name: e.target.value })} />
         </label>
         <label className="block">
-          <span className={labelClass}>Apellidos</span>
+          <span className={labelClass}>Apellidos (opcional)</span>
           <input type="text" name="last_name" autoComplete="family-name" maxLength={100} className={inputClass} value={value.last_name} onChange={(e) => set({ last_name: e.target.value })} />
         </label>
       </div>
@@ -87,7 +102,7 @@ export default function GuestFields({ value, onChange, documentTypes, dependents
           />
         )}
         <label className="block">
-          <span className={labelClass}>Número de documento</span>
+          <span className={labelClass}>Número de documento{ask.document ? '' : ' (opcional)'}</span>
           <input type="text" name="document_number" inputMode="text" maxLength={20} className={inputClass} value={value.document_number} onChange={(e) => set({ document_number: e.target.value.replace(/[^A-Za-z0-9-]/g, '') })} />
         </label>
       </div>
@@ -98,10 +113,22 @@ export default function GuestFields({ value, onChange, documentTypes, dependents
           <input type="tel" name="phone" autoComplete="tel" maxLength={30} className={inputClass} value={value.phone} onChange={(e) => set({ phone: e.target.value.replace(/[^0-9+\s()-]/g, '') })} />
         </label>
         <label className="block">
-          <span className={labelClass}>Correo</span>
+          <span className={labelClass}>Correo{ask.email ? '' : ' (opcional)'}</span>
           <input type="email" name="email" autoComplete="email" maxLength={190} className={inputClass} value={value.email} onChange={(e) => set({ email: e.target.value })} />
         </label>
       </div>
+
+      {heardFromOptions.length > 0 && (
+        <div data-guest-heard-from>
+          <Select
+            label="¿Cómo nos conociste? (opcional)"
+            placeholder="Elige una opción"
+            value={value.heard_from}
+            onChange={(e) => set({ heard_from: String(e.target.value) })}
+            options={heardFromOptions.map((option) => ({ value: option, label: option }))}
+          />
+        </div>
+      )}
 
       {dependents.enabled && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-guest-dependent>
@@ -127,7 +154,7 @@ export default function GuestFields({ value, onChange, documentTypes, dependents
         onChange={(e) => set({ website: e.target.value })}
       />
 
-      <p className="text-xs text-slate-500">Si ya te atendiste antes, usa el mismo documento o celular: tu cita se suma a tu historial.</p>
+      <p className="text-xs text-slate-500">{matchByPhone ? 'Si ya te atendiste antes, usa el mismo celular: tu cita se suma a tu historial.' : 'Si ya te atendiste antes, escribe tu documento: tu cita se suma a tu historial.'}</p>
 
       <div className="flex items-start gap-2.5 text-sm text-slate-700" data-field="accept_privacy">
         <Switch checked={value.accept_privacy} onChange={(checked) => set({ accept_privacy: checked })} label="Acepto la política de privacidad" />
@@ -143,13 +170,15 @@ export default function GuestFields({ value, onChange, documentTypes, dependents
       </div>
 
       {showPrivacy && privacyHtml && (
-        <div className="max-h-56 overflow-y-auto text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 rich-text" data-privacy-text dangerouslySetInnerHTML={{ __html: privacyHtml }} />
+        <div className="max-h-56 overflow-y-auto text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 rich-text" data-privacy-text dangerouslySetInnerHTML={{ __html: sanitizeHtml(privacyHtml) }} />
       )}
 
+      {value.email.trim() !== '' && (
       <div className="flex items-start gap-2.5 text-sm text-slate-700" data-field="marketing">
         <Switch checked={value.marketing} onChange={(checked) => set({ marketing: checked })} label="Recibir promociones por correo" />
         <span>Quiero recibir promociones por correo (opcional).</span>
       </div>
+      )}
     </div>
   );
 }

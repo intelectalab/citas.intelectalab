@@ -22,11 +22,11 @@ it('envía un enlace al correo y con él se crea la contraseña nueva', function
 
     $this->getJson("/api/password/reset/{$enlace}")->assertOk()->assertJsonPath('account', 'staff');
 
-    $this->postJson('/api/password/reset', ['token' => $enlace, 'password' => 'otra-clave-456', 'password_confirmation' => 'otra-clave-456'])
+    $this->postJson('/api/password/reset', ['token' => $enlace, 'password' => 'Otra-clave-456', 'password_confirmation' => 'Otra-clave-456'])
         ->assertOk()->assertJsonPath('email', $this->email);
 
     segEntrar($this->email)->assertStatus(401);
-    segEntrar($this->email, 'otra-clave-456')->assertOk()->assertJsonStructure(['access_token']);
+    segEntrar($this->email, 'Otra-clave-456')->assertOk()->assertJsonStructure(['access_token']);
 });
 
 it('responde lo mismo aunque el correo no tenga cuenta', function () {
@@ -36,12 +36,12 @@ it('responde lo mismo aunque el correo no tenga cuenta', function () {
 
 it('el enlace sirve una sola vez', function () {
     $enlace = segPedirEnlace($this->email);
-    $datos = ['token' => $enlace, 'password' => 'otra-clave-456', 'password_confirmation' => 'otra-clave-456'];
+    $datos = ['token' => $enlace, 'password' => 'Otra-clave-456', 'password_confirmation' => 'Otra-clave-456'];
 
     $this->postJson('/api/password/reset', $datos)->assertOk();
 
     $this->getJson("/api/password/reset/{$enlace}")->assertNotFound();
-    $this->postJson('/api/password/reset', ['password' => 'tercera-clave-789', 'password_confirmation' => 'tercera-clave-789'] + $datos)->assertStatus(422);
+    $this->postJson('/api/password/reset', ['password' => 'Tercera-clave-789', 'password_confirmation' => 'Tercera-clave-789'] + $datos)->assertStatus(422);
 });
 
 it('el enlace vence a los 60 minutos', function () {
@@ -50,7 +50,7 @@ it('el enlace vence a los 60 minutos', function () {
     $this->travel(61)->minutes();
 
     $this->getJson("/api/password/reset/{$enlace}")->assertNotFound();
-    $this->postJson('/api/password/reset', ['token' => $enlace, 'password' => 'otra-clave-456', 'password_confirmation' => 'otra-clave-456'])->assertStatus(422);
+    $this->postJson('/api/password/reset', ['token' => $enlace, 'password' => 'Otra-clave-456', 'password_confirmation' => 'Otra-clave-456'])->assertStatus(422);
     segEntrar($this->email)->assertOk();
 });
 
@@ -73,9 +73,9 @@ it('cambiar la contraseña así desbloquea la cuenta y cierra las sesiones abier
 
     $this->travel(2)->minutes();
     $enlace = segPedirEnlace($this->email);
-    $this->postJson('/api/password/reset', ['token' => $enlace, 'password' => 'otra-clave-456', 'password_confirmation' => 'otra-clave-456'])->assertOk();
+    $this->postJson('/api/password/reset', ['token' => $enlace, 'password' => 'Otra-clave-456', 'password_confirmation' => 'Otra-clave-456'])->assertOk();
 
-    segEntrar($this->email, 'otra-clave-456')->assertOk();
+    segEntrar($this->email, 'Otra-clave-456')->assertOk();
     segCon($sesion, 'GET', '/api/user')->assertUnauthorized();
 });
 

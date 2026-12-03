@@ -70,7 +70,7 @@ describe('link de pago simulado', function () {
         $link = $this->as($this->co->owner)->postJson("/api/sales/{$this->venta['id']}/links")->assertCreated()->json();
         $link = (array) DB::table('payment_links')->where('id', $link['id'])->first();
 
-        $this->postJson("/api/pay/{$link['token']}/simulate", ['result' => 'approved'])->assertOk()->assertJsonPath('result.status', 'paid');
+        $this->postJson("/api/pay/{$link['token']}/simulate", ['result' => 'approved'])->assertOk()->assertJsonPath('result.status', 'confirming');
 
         expect($this->sale($this->venta['id'])->status)->toBe('paid')
             ->and(DB::table('invoices')->where('sale_id', $this->venta['id'])->count())->toBe(1)

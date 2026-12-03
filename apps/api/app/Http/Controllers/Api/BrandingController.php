@@ -139,7 +139,7 @@ class BrandingController extends Controller
         $path = Documents::signaturePath($tenant->id);
         abort_unless($path, 404);
 
-        return response()->file(Storage::disk('local')->path($path), ['Cache-Control' => 'private, no-store']);
+        return \App\Support\Files::serve($path, ['Cache-Control' => 'private, no-store']);
     }
 
     public function signupInfo(string $code)
@@ -222,6 +222,6 @@ class BrandingController extends Controller
         $path = Branding::logoPath($tenant, $variant);
         abort_unless($path, 404);
 
-        return response()->file(Storage::disk('local')->path($path), ['Cache-Control' => 'public, max-age=86400']);
+        return \App\Support\Files::serve($path, ['Cache-Control' => 'public, max-age=86400']);
     }
 }

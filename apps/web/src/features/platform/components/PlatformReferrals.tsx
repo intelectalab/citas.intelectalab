@@ -120,8 +120,8 @@ export default function PlatformReferrals() {
           </div>
           <p className="text-xs text-slate-500">
             {form.kind === 'discount'
-              ? `Se descuenta el ${form.percent} % del siguiente cobro mensual. Si la empresa paga por año, está en prueba o ya tiene otro descuento, recibe ${form.days} días gratis en su lugar.`
-              : `Se suman ${form.days} días a la fecha en que vence su plan (o su prueba).`}
+              ? `Se descuenta el ${form.percent} % del siguiente cobro mensual. Si la empresa paga por año, está en prueba o ya tiene otro descuento, recibe ${form.days} ${form.days === 1 ? 'día' : 'días'} gratis en su lugar.`
+              : `Se suman ${form.days} ${form.days === 1 ? 'día' : 'días'} a la fecha en que vence su plan (o su prueba).`}
           </p>
           <p className="text-sm font-bold text-brand-ink pt-2">Para la empresa recomendada</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

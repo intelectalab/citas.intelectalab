@@ -148,7 +148,7 @@ export default function CustomerRecordActions({ customer, onChanged }: Props) {
                 <p className="text-xs text-slate-500">{[preview.duplicate.document_number, preview.duplicate.phone, preview.duplicate.email].filter(Boolean).join(' · ') || 'Sin documento ni contacto'}</p>
               </div>
               <p className="text-sm text-slate-700">
-                Pasan a la ficha de {name}: {preview.counts.appointments} citas, {preview.counts.sales} ventas, {preview.counts.packages} paquetes, {preview.counts.records} fichas de atención y {preview.counts.quotes} presupuestos.
+                Pasan a la ficha de {name}: {preview.counts.appointments} {preview.counts.appointments === 1 ? 'cita' : 'citas'}, {preview.counts.sales} {preview.counts.sales === 1 ? 'venta' : 'ventas'}, {preview.counts.packages} paquetes, {preview.counts.records} fichas de atención y {preview.counts.quotes} presupuestos.
               </p>
               {preview.fills.length > 0 && (
                 <p className="text-sm text-slate-700">Se completan los datos que le faltan a esta ficha: {preview.fills.map((field) => FIELD_LABELS[field] ?? field).join(', ')}.</p>

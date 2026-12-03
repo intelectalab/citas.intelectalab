@@ -15,6 +15,8 @@ import { cleanAmount } from '@/features/sales/sales';
 import { currencySymbol } from '@/lib/currency';
 import { useAuth } from '@/hooks/useAuth';
 import type { Product, ProductCatalog } from '../products';
+import TaxModeField from '@/features/services/components/TaxModeField';
+import { companyTaxRate, taxChoiceOf, taxPayload, type TaxChoice } from '@/features/services/services';
 
 interface FormProductProps {
   isOpen: boolean;
@@ -47,7 +49,8 @@ const KIND_HINTS: Record<Product['kind'], string> = {
 };
 
 export default function FormProduct({ isOpen, onClose, initialData, catalog, onSaved }: FormProductProps) {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
+  const [tax, setTax] = useState<TaxChoice>(() => taxChoiceOf(initialData));
   const [form, setForm] = useState(empty);
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [newCategory, setNewCategory] = useState<string | null>(null);
@@ -64,6 +67,7 @@ export default function FormProduct({ isOpen, onClose, initialData, catalog, onS
     setCategories(catalog?.categories ?? []);
     setBrands(catalog?.brands ?? []);
     setNewBrand(null);
+    setTax(taxChoiceOf(initialData));
     setForm(initialData ? {
       name: initialData.name,
       sku: initialData.sku,
@@ -131,6 +135,7 @@ export default function FormProduct({ isOpen, onClose, initialData, catalog, onS
       kind: form.kind,
       category_id: form.categoryId || null,
       status: form.active ? 'active' : 'inactive',
+      ...taxPayload(tax),
     };
 
     try {
@@ -178,6 +183,8 @@ export default function FormProduct({ isOpen, onClose, initialData, catalog, onS
             </div>
           </div>
           <p className="-mt-3 text-xs text-slate-500">El precio es el que paga el cliente, con IGV incluido si así lo configuró tu empresa. Sin código, se pone uno solo (P-0001).</p>
+
+          <TaxModeField value={tax} onChange={setTax} companyRate={companyTaxRate(user?.tenant?.rules)} what="este producto" />
 
           <div>
             <span className={labelClass}>¿Para qué es?</span>

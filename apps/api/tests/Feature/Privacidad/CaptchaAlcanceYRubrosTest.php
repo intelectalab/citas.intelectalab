@@ -67,6 +67,7 @@ describe('El profesional solo toca a sus clientes', function () {
         $this->servicio = $this->servicePriced($this->co->tenant, 80, 'Consulta');
         DB::table('services')->where('id', $this->servicio->id)->update(['duration_minutes' => 30]);
         $this->ana = $this->professional($this->co, 'Ana Torres');
+        DB::table('user_permissions')->insert(['tenant_id' => $this->co->tenant->id, 'user_id' => $this->ana->user->id, 'permission_id' => App\Support\Access::permissionIds()['customers.edit'], 'granted' => true, 'created_at' => now()]);
         $this->luis = $this->professional($this->co, 'Luis Rojas');
         $this->suya = $this->customer($this->co->tenant, 'Suya', 'De Ana');
         $this->ajena = $this->customer($this->co->tenant, 'Ajena', 'De Luis');

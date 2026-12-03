@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Status extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasFactory;
 
     protected $table = 'statuses';

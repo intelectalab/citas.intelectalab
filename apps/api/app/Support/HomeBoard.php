@@ -241,6 +241,23 @@ class HomeBoard
         ];
     }
 
+    public static function assistant(Tenant $tenant, User $user): ?array
+    {
+        if (!$tenant->hasModule(Assistant::MODULE) || !$user->allows('messages.view') || !Assistant::ready()) {
+            return null;
+        }
+
+        $board = AssistantDesk::board($tenant, 30);
+        $kpi = fn (string $key) => (int) (collect($board['kpis'])->firstWhere('key', $key)['value'] ?? 0);
+
+        return [
+            'enabled'       => $board['enabled'],
+            'conversations' => $kpi('conversations'),
+            'booked'        => $kpi('booked'),
+            'handoff'       => $kpi('handoff'),
+        ];
+    }
+
     public static function myDay(Tenant $tenant, User $user, string $own, ?string $limit, Carbon $now): ?array
     {
         $professional = Professional::where('tenant_id', $tenant->id)->where('id', $own)->first();

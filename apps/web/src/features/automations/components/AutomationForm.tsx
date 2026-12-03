@@ -12,7 +12,7 @@ import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import MessageFields from '@/features/messages/components/MessageFields';
-import { REPEAT_OPTIONS, type Automation, type AutomationsPayload } from '../automations';
+import { CHANNEL_OPTIONS, REPEAT_OPTIONS, type Automation, type AutomationChannel, type AutomationsPayload } from '../automations';
 
 const COUPON_TOKEN = '[Cupón]';
 
@@ -32,6 +32,8 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
   const [delayValue, setDelayValue] = useState('1');
   const [delayUnit, setDelayUnit] = useState<'hours' | 'days'>('days');
   const [repeatDays, setRepeatDays] = useState(0);
+  const [channel, setChannel] = useState<AutomationChannel>('email');
+  const [condition, setCondition] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -47,6 +49,8 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
     setDelayUnit(inDays ? 'days' : 'hours');
     setDelayValue(String(inDays ? automation.delay_minutes / 1440 : Math.max(0, Math.round(automation.delay_minutes / 60))));
     setRepeatDays(automation.repeat_days);
+    setChannel(automation.channel ?? 'email');
+    setCondition(automation.condition ? String(automation.condition) : '');
   }, [automation]);
 
   if (!automation) return null;
@@ -54,7 +58,7 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
   const coupon = options?.coupons.find((c) => c.id === couponId) ?? null;
   const orphanCoupon = !couponId && (body.includes(COUPON_TOKEN) || subject.includes(COUPON_TOKEN));
   const variables = (options?.variables ?? []).filter((v) => v.token !== COUPON_TOKEN || couponId);
-  const repeatOptions = REPEAT_OPTIONS.some((o) => o.value === repeatDays) ? REPEAT_OPTIONS : [...REPEAT_OPTIONS, { value: repeatDays, label: `Como máximo una vez cada ${repeatDays} días` }];
+  const repeatOptions = REPEAT_OPTIONS.some((o) => o.value === repeatDays) ? REPEAT_OPTIONS : [...REPEAT_OPTIONS, { value: repeatDays, label: `Como máximo una vez cada ${repeatDays} ${repeatDays === 1 ? 'día' : 'días'}` }];
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,6 +72,8 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
         body,
         coupon_id: couponId || null,
         repeat_days: repeatDays,
+        channel,
+        ...(automation.condition != null && condition ? { condition: Number(condition) } : {}),
         ...(automation.daily ? { send_time: sendTime } : { delay_minutes: delay }),
       });
       onSaved(res.data);
@@ -115,8 +121,27 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
               <Select ariaLabel="Cuántas veces" clearable={false} value={repeatDays} onChange={(e) => setRepeatDays(Number(e.target.value))} options={repeatOptions} />
             </div>
           </div>
+          <div data-channel-field>
+            <span className={labelClass}>Por dónde sale</span>
+            <Select ariaLabel="Por dónde sale" clearable={false} value={channel} onChange={(e) => setChannel(String(e.target.value) as AutomationChannel)} options={CHANNEL_OPTIONS} />
+            {channel !== 'email' && !options?.whatsapp && (
+              <p className="mt-1 text-xs text-amber-700">Tu empresa aún no conecta WhatsApp: mientras tanto sale por correo. Se conecta en Configuración → Mensajes → WhatsApp.</p>
+            )}
+            {channel !== 'email' && options?.whatsapp && (
+              <p className="mt-1 text-xs text-slate-500">Por WhatsApp solo les llega a quienes lo aceptaron. Si pasaron más de 24 horas desde que el cliente escribió, hace falta la plantilla aprobada «automation» en Configuración → Mensajes → WhatsApp.</p>
+            )}
+            <p className="mt-1 text-xs text-slate-500">Si un envío falla, se vuelve a intentar {options?.retries ?? 3} veces, cada vez esperando un poco más.</p>
+          </div>
+
+          {automation.condition != null && (
+            <div data-condition-field>
+              <span className={labelClass}>{automation.key === 'package_low' ? 'Avisar cuando le queden (sesiones)' : 'Avisar con estos días de anticipación'}</span>
+              <input aria-label="Condición" inputMode="numeric" className={`${inputClass} w-24`} value={condition} onChange={(e) => setCondition(e.target.value.replace(/\D/g, '').slice(0, 2))} />
+            </div>
+          )}
+
           {automation.key === 'inactive' && options && (
-            <p className="text-xs text-slate-500 -mt-2">Sale cuando cumple {options.inactive_days} días sin venir. Ese número se cambia en Configuración → Grupos de clientes.</p>
+            <p className="text-xs text-slate-500 -mt-2">Sale cuando cumple {options.inactive_days} {options.inactive_days === 1 ? 'día' : 'días'} sin venir. Ese número se cambia en Configuración → Grupos de clientes.</p>
           )}
 
           <div data-coupon-field>
@@ -140,7 +165,7 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
             </p>
           )}
 
-          <p className="text-xs text-slate-500">Solo les llega a quienes aceptaron recibir promociones por correo. Cada cliente recibe como máximo una automatización por día.</p>
+          <p className="text-xs text-slate-500">Por correo solo les llega a quienes aceptaron recibir promociones. Cada cliente recibe como máximo una automatización por día.</p>
 
           <ErrorAlert message={error} />
         </form>

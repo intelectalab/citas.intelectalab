@@ -13,11 +13,13 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import { useAuth } from '@/hooks/useAuth';
+import { taxBadge } from '@/features/services/services';
 import MovementDrawer from '@/features/inventory/components/MovementDrawer';
 import { formatUnits, type InventoryProduct } from '@/features/inventory/inventory';
 import { useInventoryBoard } from '@/features/inventory/useInventoryBoard';
 import FormProduct from './FormProduct';
 import type { Product, ProductCatalog } from '../products';
+import Can from '@/app/components/common/Can';
 
 const VIEWS = [
   { id: 'all', label: 'Todos' },
@@ -291,6 +293,7 @@ export default function ProductsTable() {
       cell: (product) => (
         <span key={`price-${product.id}`} className="text-sm font-semibold text-slate-800 tabular-nums">
           {money(product.price, product.currency)}
+          {taxBadge(product) && <span className="ml-1 text-[11px] font-medium text-amber-700" data-tax-badge>{taxBadge(product)}</span>}
           {withStock && (product.cost ?? 0) > 0 && <span className="block text-xs font-normal text-slate-400">Costo {money(product.cost ?? 0, product.currency)}</span>}
         </span>
       ),
@@ -358,16 +361,16 @@ export default function ProductsTable() {
               <History size={16} />
             </Link>
           )}
-          {can('products.edit') && (
+          <Can permission="products.edit" what="editar productos">
             <button title={`Editar ${product.name}`} onClick={() => open(product)} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
               <Edit2 size={16} />
             </button>
-          )}
-          {can('products.delete') && (
+          </Can>
+          <Can permission="products.delete" what="eliminar productos">
             <button data-delete={product.name} title={`Eliminar ${product.name}`} onClick={() => { clearMessages(); setDeleting(product); }} className={`${iconButton} hover:text-red-600 hover:bg-red-50`}>
               <Trash2 size={16} />
             </button>
-          )}
+          </Can>
         </div>
       ),
     },
@@ -396,7 +399,7 @@ export default function ProductsTable() {
       <DataTable<Product>
         title={withStock ? 'Productos y stock' : 'Productos'}
         primaryActionLabel="Nuevo producto"
-        onPrimaryAction={can('products.create') ? () => open(null) : undefined}
+        onPrimaryAction={() => open(null)} primaryPermission="products.create"
         tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === 'all' ? all.length : all.filter((p) => p.status === v.id).length }))}
         activeTab={view}
         onTabChange={setView}

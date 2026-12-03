@@ -292,7 +292,7 @@ describe('recomienda y gana', function () {
         $this->postJson('/api/register-tenant', [
             'ruc' => '20123456786', 'company_name' => 'Spa Referido', 'department' => 'Lima',
             'first_name' => 'Ana', 'last_name' => 'Ruiz', 'email' => 'ana.ruiz.' . Str::lower(Str::random(4)) . '@correo.test',
-            'password' => 'clave-segura-123', 'plan_id' => self::PLAN_ESENCIAL, 'ref' => $code,
+            'password' => 'Clave-segura-123', 'accept_terms' => true, 'plan_id' => self::PLAN_ESENCIAL, 'ref' => $code,
             'form_token' => \App\Support\SignupGuard::token(now()->subMinute()),
         ])->assertCreated();
 

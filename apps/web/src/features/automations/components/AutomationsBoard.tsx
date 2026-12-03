@@ -14,11 +14,13 @@ import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import { EMAIL_NOTICE } from '@/features/campaigns/campaigns';
 import AutomationForm from './AutomationForm';
-import { RUN_BADGES, repeatLabel, timingLabel, type Automation, type AutomationRun, type AutomationsPayload } from '../automations';
+import { RUN_BADGES, channelLabel, repeatLabel, timingLabel, type Automation, type AutomationRun, type AutomationsPayload } from '../automations';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 const iconButton = 'p-1.5 text-slate-400 rounded-lg transition-colors disabled:opacity-50';
 
 export default function AutomationsBoard() {
+  const vocab = useVocabulary();
   const { can } = useAuth();
   const [data, setData] = useState<AutomationsPayload | null>(null);
   const [editing, setEditing] = useState<Automation | null>(null);
@@ -68,7 +70,7 @@ export default function AutomationsBoard() {
       borderColorClass: onlyActive ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'hover:border-emerald-300',
       onClick: () => setOnlyActive((current) => !current),
     },
-    { title: 'Correos este mes', value: sentMonth, icon: <MailCheck size={18} />, iconColorClass: 'text-sky-600', borderColorClass: '' },
+    { title: 'Enviados este mes', value: sentMonth, icon: <MailCheck size={18} />, iconColorClass: 'text-sky-600', borderColorClass: '' },
     { title: 'Agendaron después', value: bookedMonth, icon: <CalendarCheck size={18} />, iconColorClass: 'text-brand-accent', borderColorClass: '' },
     { title: 'Con error este mes', value: data?.month?.failed ?? 0, icon: <AlertTriangle size={18} />, iconColorClass: 'text-rose-600', borderColorClass: '', onClick: () => { setTab('history'); setHistoryFilters({ result: 'failed', automation: '' }); } },
     { title: 'Ejecuciones este mes', value: data?.month?.runs ?? 0, icon: <History size={18} />, iconColorClass: 'text-violet-600', borderColorClass: tab === 'history' ? 'border-violet-500 ring-2 ring-violet-500/20' : '', onClick: () => setTab(tab === 'history' ? 'list' : 'history') },
@@ -84,7 +86,7 @@ export default function AutomationsBoard() {
   const historyColumns: Column<AutomationRun>[] = [
     { header: 'Fecha', cell: (h) => <span key={`at-${h.id}`} className="text-xs text-slate-600">{momentOf(h.at)}</span> },
     { header: 'Automatización', cell: (h) => <span key={`a-${h.id}`} className="text-sm font-semibold text-slate-800">{h.automation}</span> },
-    { header: 'Cliente', cell: (h) => <span key={`c-${h.id}`} className="text-sm">{h.customer ? <CustomerLink id={h.customer.id}>{h.customer.name}</CustomerLink> : '—'}</span> },
+    { header: vocab.client, cell: (h) => <span key={`c-${h.id}`} className="text-sm">{h.customer ? <CustomerLink id={h.customer.id}>{h.customer.name}</CustomerLink> : '—'}</span> },
     { header: 'Canal', cell: (h) => <span key={`ch-${h.id}`} className="text-sm text-slate-700">{h.channel}</span> },
     {
       header: 'Resultado',
@@ -129,7 +131,8 @@ export default function AutomationsBoard() {
       header: 'Este mes',
       cell: (a) => (
         <div key={`results-${a.id}`} className="text-sm whitespace-nowrap">
-          <span className="block text-slate-700">{a.results.sent_month} {a.results.sent_month === 1 ? 'correo' : 'correos'}</span>
+          <span className="block text-slate-700">{a.results.sent_month} {a.results.sent_month === 1 ? 'enviado' : 'enviados'} · {channelLabel(a.channel)}</span>
+          {(a.results.failed_month ?? 0) > 0 && <span className="block text-xs text-rose-600">{a.results.failed_month} con error</span>}
           <span className="block text-xs text-slate-500">{a.results.booked_month} agendaron después</span>
           {a.results.last_sent_at && <span className="block text-xs text-slate-400">Último: {momentOf(a.results.last_sent_at)}</span>}
         </div>
@@ -166,7 +169,8 @@ export default function AutomationsBoard() {
     { header: 'Estado', value: (a) => (a.active ? 'Encendida' : 'Apagada') },
     { header: 'Asunto', value: (a) => a.subject },
     { header: 'Cupón', value: (a) => a.coupon_code ?? '' },
-    { header: 'Correos este mes', type: 'number', value: (a) => a.results.sent_month },
+    { header: 'Canal', value: (a) => channelLabel(a.channel) },
+    { header: 'Enviados este mes', type: 'number', value: (a) => a.results.sent_month },
     { header: 'Agendaron después', type: 'number', value: (a) => a.results.booked_month },
   ];
 
@@ -191,7 +195,7 @@ export default function AutomationsBoard() {
           searchTerm={historySearch}
           onSearchChange={setHistorySearch}
           filterConfigs={[
-            { id: 'result', label: 'Resultado', type: 'select', options: [{ value: 'sent', label: 'Enviado' }, { value: 'failed', label: 'Con error' }, { value: 'skipped', label: 'No se envió' }] },
+            { id: 'result', label: 'Resultado', type: 'select', options: [{ value: 'sent', label: 'Enviado' }, { value: 'failed', label: 'Con error' }, { value: 'retrying', label: 'Reintentando' }, { value: 'skipped', label: 'No se envió' }] },
             { id: 'automation', label: 'Automatización', type: 'select', options: [...new Set(history.map((h) => h.automation))].map((name) => ({ value: name, label: name })) },
           ]}
           filterValues={historyFilters}
@@ -207,7 +211,7 @@ export default function AutomationsBoard() {
           exportColumns={[
             { header: 'Fecha', type: 'datetime', value: (h) => h.at },
             { header: 'Automatización', value: (h) => h.automation },
-            { header: 'Cliente', value: (h) => h.customer?.name ?? '' },
+            { header: vocab.client, value: (h) => h.customer?.name ?? '' },
             { header: 'Canal', value: (h) => h.channel },
             { header: 'Resultado', value: (h) => h.result_label },
             { header: 'Motivo', value: (h) => h.reason ?? '' },
@@ -231,7 +235,7 @@ export default function AutomationsBoard() {
       )}
 
       <p className="text-sm text-slate-500 px-1">
-        Son correos que salen solos. Vienen apagadas con un texto de ejemplo: revísalo con el lápiz y enciéndelas. Les llegan solo a quienes aceptaron recibir promociones, y cada cliente recibe como máximo una por día. &quot;Agendaron después&quot; cuenta a quienes reservaron una cita en los {data?.booked_days ?? 7} días siguientes al correo.
+        Son avisos que salen solos, por correo o WhatsApp (lo eliges en cada una). Vienen apagadas con un texto de ejemplo: revísalo con el lápiz y enciéndelas. Les llegan solo a quienes aceptaron recibir promociones, y cada cliente recibe como máximo una por día. &quot;Agendaron después&quot; cuenta a quienes reservaron una cita en los {data?.booked_days ?? 7} días siguientes al aviso.
       </p>
 
       <AutomationForm

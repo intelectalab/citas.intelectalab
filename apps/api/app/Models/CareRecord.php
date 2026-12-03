@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CareRecord extends Model
 {
+    use Concerns\BelongsToTenant;
+
     use HasUuids;
 
     public const DRAFT = 'draft';
@@ -56,7 +58,7 @@ class CareRecord extends Model
 
     public function currentStatus(): string
     {
-        if ($this->status === self::SIGNED) {
+        if ($this->status === self::SIGNED && (!$this->locked_at || $this->locked_at->lte(now()))) {
             return self::LOCKED;
         }
 

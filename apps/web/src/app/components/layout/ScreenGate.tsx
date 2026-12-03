@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ShieldAlert } from 'lucide-react';
+import { Lock, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { MODULE_LABELS } from '@/lib/modules';
 
-const SCREENS: { path: string; perm: string; exact?: boolean }[] = [
+const SCREENS: { path: string; perm: string; exact?: boolean; module?: string }[] = [
   { path: '/agenda', perm: 'agenda.view' },
   { path: '/appointments', perm: 'agenda.view' },
   { path: '/walkin', perm: 'walkin.view' },
@@ -28,10 +29,11 @@ const SCREENS: { path: string; perm: string; exact?: boolean }[] = [
   { path: '/coupons', perm: 'coupons.view' },
   { path: '/products', perm: 'products.view' },
   { path: '/packages', perm: 'packages.view' },
+  { path: '/messages/assistant', perm: 'messages.view', module: 'ai_assistant' },
   { path: '/messages', perm: 'messages.view' },
   { path: '/campaigns', perm: 'campaigns.view' },
   { path: '/automations', perm: 'automations.view' },
-  { path: '/surveys', perm: 'surveys.view' },
+  { path: '/surveys', perm: 'surveys.view', module: 'surveys' },
   { path: '/reports', perm: 'reports.view|reports.own' },
   { path: '/branches', perm: 'branches.view' },
   { path: '/companies', perm: 'company.view' },
@@ -48,10 +50,29 @@ const SCREENS: { path: string; perm: string; exact?: boolean }[] = [
 
 export default function ScreenGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, loading, can } = useAuth();
+  const { user, loading, can, hasModule } = useAuth();
 
   const screen = SCREENS.find((s) => pathname === s.path || (!s.exact && pathname.startsWith(`${s.path}/`)));
   const isStaffOfTenant = Boolean(user?.tenant) && !user?.is_saas_admin && !user?.is_saas_support;
+
+  const moduleOff = Boolean(screen?.module) && !loading && isStaffOfTenant && !hasModule(screen!.module!);
+
+  if (moduleOff) {
+    return (
+      <div className="max-w-2xl mx-auto pt-10 font-sans" data-screen-module-off={screen!.module}>
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-8 flex items-start gap-4">
+          <span className="p-3 bg-brand-soft/20 text-brand-ink rounded-2xl shrink-0"><Lock size={24} /></span>
+          <div className="space-y-2">
+            <h1 className="text-xl font-black text-brand-ink tracking-tight">{MODULE_LABELS[screen!.module!] ?? 'Este módulo'} no está encendido para tu empresa</h1>
+            <p className="text-sm text-slate-600">Depende de tu plan o de lo que tu empresa tiene encendido. Lo que ya se guardó no se borra: vuelve a aparecer cuando se encienda.</p>
+            <Link href="/home" className="inline-flex items-center gap-2 pt-2 text-sm font-bold text-brand-accent hover:text-brand-ink transition-colors">
+              Volver al inicio
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!screen || loading || !isStaffOfTenant || !user?.permissions || can(screen.perm)) {
     return <>{children}</>;

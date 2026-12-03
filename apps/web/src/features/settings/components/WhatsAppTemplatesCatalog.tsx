@@ -51,10 +51,11 @@ const countParams = (body: string) => {
   return found.length ? Math.max(...found) : 0;
 };
 
-export default function WhatsAppTemplatesCatalog({ info, canSave, simulated, onChange }: {
+export default function WhatsAppTemplatesCatalog({ info, canSave, simulated, onChange, endpoint = '/messaging/whatsapp/templates' }: {
   info: MetaTemplatesInfo;
   canSave: boolean;
   simulated: boolean;
+  endpoint?: string;
   onChange: (catalog: CatalogTemplate[], notice: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -70,7 +71,7 @@ export default function WhatsAppTemplatesCatalog({ info, canSave, simulated, onC
     try {
       setBusy(true);
       setError('');
-      const res = await api.post('/messaging/whatsapp/templates', { ...form, examples: form.examples.slice(0, params) });
+      const res = await api.post(endpoint, { ...form, examples: form.examples.slice(0, params) });
       onChange(res.data.catalog, res.data.message);
       setOpen(false);
       setForm(EMPTY);
@@ -100,7 +101,7 @@ export default function WhatsAppTemplatesCatalog({ info, canSave, simulated, onC
       <div className="rounded-xl border border-slate-200 overflow-hidden">
         <PagedList
           items={info.catalog}
-          empty="Aún no hay plantillas guardadas. Pulsa “Traer las plantillas aprobadas” o envía una a revisión."
+          empty={simulated ? 'Aún no hay plantillas guardadas. Envía una a revisión para probar.' : 'Aún no hay plantillas guardadas. Tráelas de Meta con el botón de arriba o envía una a revisión.'}
           renderRow={(t) => (
             <li key={t.id} className="px-4 py-3 space-y-1" data-catalog-template={t.name}>
               <div className="flex flex-wrap items-center gap-2">

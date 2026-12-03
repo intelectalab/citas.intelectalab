@@ -7,8 +7,15 @@ FECHA=$(date +%F_%H%M)
 echo "== 1. Copia de la base"
 mkdir -p /var/backups/citas
 sudo -u postgres pg_dump -F c citas > /var/backups/citas/citas_$FECHA.dump
-ls -t /var/backups/citas/*.dump | tail -n +15 | xargs -r rm -f
+ls -t /var/backups/citas/citas_2*.dump | tail -n +15 | xargs -r rm -f
 echo "Guardada en /var/backups/citas/citas_$FECHA.dump"
+if sudo -u postgres psql -lqt | cut -d'|' -f1 | grep -qw citas_cms; then
+  sudo -u postgres pg_dump -F c citas_cms > /var/backups/citas/citas_cms_$FECHA.dump
+  ls -t /var/backups/citas/citas_cms_*.dump | tail -n +15 | xargs -r rm -f
+  [ -d $R/apps/web/media ] && tar -czf /var/backups/citas/media_$FECHA.tar.gz -C $R/apps/web media
+  ls -t /var/backups/citas/media_*.tar.gz 2>/dev/null | tail -n +15 | xargs -r rm -f
+  echo "Gestor de contenidos guardado en /var/backups/citas/citas_cms_$FECHA.dump"
+fi
 
 echo "== 2. Código nuevo"
 cd $R

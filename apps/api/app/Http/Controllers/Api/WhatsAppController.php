@@ -136,7 +136,8 @@ class WhatsAppController extends Controller
         return [
             'channel'           => WhatsApp::channel($tenant),
             'consent'           => \App\Support\AppointmentFlow::rule($tenant, 'whatsapp.consent') === 'unless_revoked' ? 'unless_revoked' : 'required',
-            'assistant_enabled' => Assistant::enabled($tenant),
+            'assistant_enabled' => (bool) \App\Support\AppointmentFlow::rule($tenant, 'assistant.enabled'),
+            'assistant_module'  => $tenant->hasModule(Assistant::MODULE),
             'blocked_words'     => (string) \App\Support\AppointmentFlow::rule($tenant, 'assistant.blocked_words'),
             'assistant_can_book' => (bool) \App\Support\AppointmentFlow::rule($tenant, 'assistant.can_book'),
             'assistant_handoff_minutes' => Assistant::handoffMinutes($tenant),
@@ -483,8 +484,9 @@ class WhatsAppController extends Controller
         ]);
 
         $file = $data['file'];
+        \App\Support\Uploads::assertFile($file, 'file');
         $mime = (string) $file->getMimeType();
-        $path = $file->storeAs("whatsapp/{$tenant->id}", Str::uuid() . '.' . ($mime === 'application/pdf' ? 'pdf' : ($mime === 'image/png' ? 'png' : 'jpg')), 'local');
+        $path = $file->storeAs("whatsapp/{$tenant->id}", Str::uuid() . '.' . ($mime === 'application/pdf' ? 'pdf' : ($mime === 'image/png' ? 'png' : 'jpg')), \App\Support\Files::name());
 
         WhatsApp::sendFile($tenant, $row, $path, $mime, $file->getClientOriginalName() ?: basename($path), $data['caption'] ?? null, $request->user());
 
@@ -504,10 +506,10 @@ class WhatsAppController extends Controller
         $tenant = $this->tenant($request);
         abort_unless(WhatsApp::mediaReady(), 404);
         $row = DB::table('whatsapp_messages')->where('tenant_id', $tenant->id)->where('id', $message)->first();
-        abort_unless($row && $row->media_path && \Illuminate\Support\Facades\Storage::disk('local')->exists($row->media_path), 404, 'Este archivo ya no está disponible.');
+        abort_unless($row && $row->media_path && \App\Support\Files::disk()->exists($row->media_path), 404, 'Este archivo ya no está disponible.');
         $conversation = $this->find($tenant, $row->conversation_id);
 
-        return response()->file(\Illuminate\Support\Facades\Storage::disk('local')->path($row->media_path), [
+        return \App\Support\Files::serve($row->media_path, [
             'Content-Type'        => $row->media_mime ?: 'application/octet-stream',
             'Content-Disposition' => 'inline; filename="' . addslashes($row->media_name ?: basename($row->media_path)) . '"',
             'X-Conversation'      => $conversation->id,

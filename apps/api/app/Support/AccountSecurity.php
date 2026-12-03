@@ -19,6 +19,12 @@ class AccountSecurity
 
     public const LOCK_MINUTES = 15;
 
+    public const LOCK_MINUTES_CAP = 240;
+
+    public const MIN_LOCK_ATTEMPTS = 3;
+
+    public const MAX_LOCK_ATTEMPTS = 10;
+
     public const CODE_MINUTES = 10;
 
     public const CODE_ATTEMPTS = 5;
@@ -67,6 +73,41 @@ class AccountSecurity
         return max(1, (int) ceil(now()->diffInSeconds(Carbon::parse($account->locked_until)) / 60));
     }
 
+    public static function tenantAttempts(Tenant $tenant): int
+    {
+        return max(self::MIN_LOCK_ATTEMPTS, min(self::MAX_LOCK_ATTEMPTS, (int) ($tenant->rules()['security.lock_attempts'] ?? self::MAX_ATTEMPTS)));
+    }
+
+    public static function maxAttempts(User|Customer $account): int
+    {
+        $tenant = $account->tenant_id ? self::tenantOf($account) : null;
+
+        return $tenant ? self::tenantAttempts($tenant) : self::MAX_ATTEMPTS;
+    }
+
+    public static function lockMinutesFor(User|Customer $account): int
+    {
+        $recent = Schema::hasTable('audit_events') ? (int) Rls::bypass(fn () => DB::table('audit_events')
+            ->where('action', 'auth.locked')
+            ->where('entity_type', self::type($account))
+            ->where('entity_id', $account->id)
+            ->where('created_at', '>', now()->subDay())
+            ->count()) : 0;
+
+        return min(self::LOCK_MINUTES_CAP, self::LOCK_MINUTES * (2 ** min($recent, 5)));
+    }
+
+    public static function minutesText(int $minutes): string
+    {
+        if ($minutes < 60) {
+            return "{$minutes} minutos";
+        }
+
+        $hours = intdiv($minutes, 60);
+
+        return $hours === 1 ? '1 hora' : "{$hours} horas";
+    }
+
     public static function failed(Request $request, User|Customer $account): void
     {
         if (!self::ready() || self::lockedMinutes($account)) {
@@ -75,27 +116,31 @@ class AccountSecurity
 
         $count = (int) $account->failed_logins + 1;
         $values = ['failed_logins' => $count];
+        $max = self::maxAttempts($account);
+        $minutes = $count >= $max ? self::lockMinutesFor($account) : 0;
 
-        if ($count >= self::MAX_ATTEMPTS) {
-            $values = ['failed_logins' => 0, 'locked_until' => now()->addMinutes(self::LOCK_MINUTES)];
+        if ($count >= $max) {
+            $values = ['failed_logins' => 0, 'locked_until' => now()->addMinutes($minutes)];
         }
 
         $account->forceFill($values)->saveQuietly();
 
-        if ($count >= self::MAX_ATTEMPTS) {
+        if ($count >= $max) {
             Audit::log($request, 'auth.locked', [
                 'actor'        => $account,
                 'tenant'       => $account->tenant_id,
                 'impersonator' => null,
                 'entity_type'  => self::type($account),
                 'entity_id'    => $account->id,
+                'after'        => ['attempts' => $max, 'minutes' => $minutes],
             ]);
 
             $tenant = self::tenantOf($account);
+            $time = self::minutesText($minutes);
             PlatformMail::trySend(
                 $account->email,
-                'Bloqueamos tu cuenta por ' . self::LOCK_MINUTES . ' minutos',
-                '<p>Hola ' . e($account->first_name) . ':</p><p>Alguien escribió mal la contraseña de tu cuenta ' . self::MAX_ATTEMPTS . ' veces seguidas' . ($tenant ? ' en <strong>' . e($tenant->name) . '</strong>' : '') . '. Por seguridad la bloqueamos ' . self::LOCK_MINUTES . ' minutos.</p><p>Si fuiste tú, espera y vuelve a intentarlo, o usa "¿Olvidaste tu contraseña?". Si no fuiste tú, cambia tu contraseña cuando vuelvas a entrar.</p>',
+                'Bloqueamos tu cuenta por ' . $time,
+                '<p>Hola ' . e($account->first_name) . ':</p><p>Alguien escribió mal la contraseña de tu cuenta ' . $max . ' veces seguidas' . ($tenant ? ' en <strong>' . e($tenant->name) . '</strong>' : '') . '. Por seguridad la bloqueamos ' . $time . '.' . ($minutes > self::LOCK_MINUTES ? ' Es más tiempo que la vez anterior porque se repitió en el mismo día.' : '') . '</p><p>Si fuiste tú, espera y vuelve a intentarlo, o usa "¿Olvidaste tu contraseña?". Si no fuiste tú, cambia tu contraseña cuando vuelvas a entrar.</p>',
                 $tenant,
             );
         }
@@ -360,6 +405,20 @@ class AccountSecurity
         return $system ? "{$browser} en {$system}" : $browser;
     }
 
+    public static function trustedCount(User|Customer $account): int
+    {
+        return self::ready() ? DB::table('account_tokens')->where('kind', 'trusted_device')->where('account_type', self::type($account))->where('account_id', $account->id)->where('expires_at', '>', now())->count() : 0;
+    }
+
+    public static function resetSecondFactor(User|Customer $account): int
+    {
+        $devices = self::trustedCount($account);
+        self::forgetDevices($account);
+        DB::table('account_tokens')->where('kind', 'login_code')->where('account_type', self::type($account))->where('account_id', $account->id)->whereNull('used_at')->update(['used_at' => now()]);
+
+        return $devices;
+    }
+
     public static function forgetDevices(User|Customer $account): void
     {
         DB::table('account_tokens')->where('kind', 'trusted_device')->where('account_type', self::type($account))->where('account_id', $account->id)->delete();
@@ -541,6 +600,7 @@ class AccountSecurity
             'mfa_active'    => self::ready() && $account instanceof User && $account->mfa_mode !== 'off' && ($account->mfa_mode === 'required' || $tenantRequired),
             'locked_until'  => self::lockedMinutes($account) ? Carbon::parse($account->locked_until)->toIso8601String() : null,
             'locked_minutes' => self::lockedMinutes($account),
+            'trusted_devices' => self::trustedCount($account),
         ];
     }
 }

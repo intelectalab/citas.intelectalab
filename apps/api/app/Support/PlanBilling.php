@@ -148,6 +148,14 @@ class PlanBilling
             unset($values['intent']);
         }
 
+        if (array_key_exists('meta', $values)) {
+            if (Schema::hasColumn('plan_payments', 'meta')) {
+                $values['meta'] = $values['meta'] === null ? null : json_encode($values['meta']);
+            } else {
+                unset($values['meta']);
+            }
+        }
+
         DB::table('plan_payments')->insert($values + [
             'id'              => $id,
             'tenant_id'       => $subscription->tenant_id,
@@ -495,7 +503,7 @@ class PlanBilling
         return self::chargeCard($subscription, $plan, $cycle, $amount, $reason);
     }
 
-    public static function chargeCard(Subscription $subscription, SaaSPlan $plan, string $cycle, float $amount, string $reason): array
+    public static function chargeCard(Subscription $subscription, SaaSPlan $plan, string $cycle, float $amount, string $reason, ?array $meta = null): array
     {
         if (!self::savedCard($subscription)) {
             return ['ok' => false, 'skipped' => true, 'message' => 'No hay una tarjeta guardada para cobrar.'];
@@ -511,7 +519,9 @@ class PlanBilling
             'currency'      => substr($plan->currency ?? 'PEN', 0, 3),
             'provider'      => $provider,
             'intent'        => $reason,
+            'meta'          => $meta,
         ]);
+        $row->label = $meta['label'] ?? null;
 
         if ($provider === 'simulated') {
             if (!PaymentLinks::simulationAllowed()) {
@@ -561,7 +571,7 @@ class PlanBilling
         self::failRow($row, $message);
 
         if ($notify) {
-            self::failed($subscription, (float) $row->amount, $row->currency, "charge-failed:{$row->id}", $message);
+            self::failed($subscription, (float) $row->amount, $row->currency, "charge-failed:{$row->id}", $message, $row->label ?? null);
         }
 
         return ['ok' => false, 'payment_id' => $row->id, 'message' => $message];
@@ -685,6 +695,10 @@ class PlanBilling
             $invoice = Addons::invoice($subscription->fresh('plan'), $row, $reference);
             DB::table('plan_payments')->where('id', $row->id)->update(['status' => 'paid', 'paid_at' => now(), 'invoice_id' => $invoice->id, 'message' => null, 'updated_at' => now()]);
 
+            if ($row->kind === 'link' || $row->status === 'failed') {
+                Addons::applyPaid($subscription->fresh('plan'), DB::table('plan_payments')->where('id', $row->id)->first());
+            }
+
             return;
         }
 
@@ -748,6 +762,77 @@ class PlanBilling
 
         $subscription->update(['card_status' => $subscription->card_status ? 'cancelled' : null, 'external_subscription_id' => null]);
         Subscriptions::forget($subscription->tenant_id);
+    }
+
+    public static function mpRecurring(Subscription $subscription): bool
+    {
+        return Subscriptions::ready() && $subscription->external_provider === 'mercadopago' && $subscription->card_status === 'authorized'
+            && !empty($subscription->external_subscription_id) && self::connected('mercadopago');
+    }
+
+    public static function syncRecurring(Subscription $subscription): ?float
+    {
+        if (!self::mpRecurring($subscription)) {
+            return null;
+        }
+
+        $plan = SaaSPlan::find($subscription->pending_plan_id ?? $subscription->plan_id);
+        $cycle = $subscription->pending_billing_cycle ?? $subscription->billing_cycle;
+        $amount = $plan ? Cancellations::chargeFor($subscription, $plan, $cycle) : 0.0;
+
+        if ($amount <= 0) {
+            return null;
+        }
+
+        try {
+            $result = self::mpClient()->call('put', '/preapproval/' . rawurlencode($subscription->external_subscription_id), [
+                'auto_recurring' => ['transaction_amount' => $amount, 'currency_id' => substr($plan->currency ?? 'PEN', 0, 3)],
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+            $result = ['ok' => false, 'message' => $e->getMessage()];
+        }
+
+        IntegrationLog::write(null, 'payments', 'mercadopago', 'recurring', (bool) $result['ok'], $result['ok']
+            ? 'El cobro automático del plan quedó en ' . Currency::format($amount, $plan->currency ?? 'PEN') . ' (plan y complementos).'
+            : 'No se pudo cambiar el monto del cobro automático: ' . ($result['message'] ?? 'Mercado Pago no respondió.'));
+
+        return $result['ok'] ? $amount : null;
+    }
+
+    public static function addonCheckout(Subscription $subscription, User $user, object $addon, int $quantity, float $amount): array
+    {
+        $plan = SaaSPlan::findOrFail($subscription->plan_id);
+        $cycle = $subscription->billing_cycle ?: 'monthly';
+
+        DB::table('plan_payments')->where('subscription_id', $subscription->id)->where('kind', 'link')->where('intent', 'addon')->where('status', 'pending')
+            ->update(['status' => 'cancelled', 'message' => 'Lo reemplazó un pago nuevo.', 'updated_at' => now()]);
+
+        $row = self::insert($subscription, [
+            'plan_id'       => $plan->id,
+            'billing_cycle' => $cycle,
+            'kind'          => 'link',
+            'amount'        => $amount,
+            'currency'      => substr($plan->currency ?? 'PEN', 0, 3),
+            'provider'      => 'mercadopago',
+            'created_by'    => $user->id,
+            'intent'        => 'addon',
+            'meta'          => ['addon_id' => $addon->id, 'quantity' => $quantity, 'label' => $addon->name],
+        ]);
+
+        $order = self::mpProvider()->order([
+            'amount'      => $amount,
+            'currency'    => $row->currency,
+            'reference'   => 'plan:' . $row->id,
+            'description' => mb_substr("Complemento {$addon->name} × {$quantity} · " . Tenant::find($subscription->tenant_id)?->name, 0, 250),
+            'email'       => $user->email,
+            'return_url'  => self::url('/companies?tab=plan&plan=complemento'),
+            'idempotency' => 'plan:' . $row->id,
+        ]);
+
+        DB::table('plan_payments')->where('id', $row->id)->update(['external_id' => $order['external_id'], 'checkout_url' => $order['checkout_url'], 'updated_at' => now()]);
+
+        return ['checkout_url' => $order['checkout_url'], 'payment_id' => $row->id];
     }
 
     public static function sync(Subscription $subscription): void
@@ -837,7 +922,7 @@ class PlanBilling
         $planId = $subscription->pending_plan_id ?? $subscription->plan_id;
         $cycle = $subscription->pending_billing_cycle ?? $subscription->billing_cycle;
         $plan = SaaSPlan::find($planId);
-        $amount = (float) ($charge['transaction_amount'] ?? Subscriptions::price($plan, $cycle));
+        $amount = (float) ($charge['transaction_amount'] ?? Cancellations::chargeFor($subscription, $plan, $cycle));
 
         if ($paymentStatus === 'approved') {
             $row = $existing ?? self::insert($subscription, [
@@ -859,8 +944,20 @@ class PlanBilling
         }
     }
 
-    private static function failed(Subscription $subscription, float $amount, string $currency, string $key, string $reason): void
+    private static function failed(Subscription $subscription, float $amount, string $currency, string $key, string $reason, ?string $label = null): void
     {
+        if ($label !== null) {
+            self::notify(
+                $subscription->tenant_id,
+                'subscription.charge_failed',
+                "No se pudo cobrar el complemento «{$label}»",
+                'No se pudo cobrar ' . Currency::format($amount, $currency) . " del complemento «{$label}» a tu tarjeta: " . rtrim($reason, '.') . '. El complemento no se sumó y tu plan sigue igual. Cambia la tarjeta e inténtalo otra vez desde Tu plan → Complementos.',
+                $key,
+            );
+
+            return;
+        }
+
         $subscription->update(['last_charge_failed_at' => now()]);
         Subscriptions::forget($subscription->tenant_id);
         $readOnly = Subscriptions::state($subscription->tenant_id)['grace_ends_at'];
@@ -926,18 +1023,30 @@ class PlanBilling
         }
 
         $paymentId = (string) ($result['data']['metadata']['plan_payment'] ?? '');
-        $row = DB::table('plan_payments')->where('provider', 'culqi')->whereIn('kind', ['link', 'charge'])->where('status', 'pending')
-            ->where(fn ($q) => $q->where('external_id', $chargeId)->when(Str::isUuid($paymentId), fn ($c) => $c->orWhere('id', $paymentId)))
-            ->first();
 
-        if (!$row) {
-            return ['status' => 'ignored'];
-        }
+        return DB::transaction(function () use ($chargeId, $paymentId) {
+            $row = DB::table('plan_payments')->where('provider', 'culqi')->whereIn('kind', ['link', 'charge'])
+                ->where(fn ($q) => $q->where('external_id', $chargeId)->when(Str::isUuid($paymentId), fn ($c) => $c->orWhere('id', $paymentId)))
+                ->lockForUpdate()
+                ->first();
 
-        DB::table('plan_payments')->where('id', $row->id)->update(['external_id' => $chargeId, 'updated_at' => now()]);
-        self::paid(Subscription::findOrFail($row->subscription_id), DB::table('plan_payments')->where('id', $row->id)->first(), 'culqi:' . $chargeId);
+            if (!$row || !in_array($row->status, ['pending', 'failed'], true)) {
+                return ['status' => $row && $row->status === 'paid' ? 'already_paid' : 'ignored'];
+            }
 
-        return ['status' => 'processed'];
+            $reconciled = $row->status === 'failed';
+            DB::table('plan_payments')->where('id', $row->id)->update(['external_id' => $chargeId, 'updated_at' => now()]);
+            $subscription = Subscription::findOrFail($row->subscription_id);
+            self::paid($subscription, DB::table('plan_payments')->where('id', $row->id)->first(), 'culqi:' . $chargeId);
+
+            if ($reconciled) {
+                $subscription->update(['last_charge_failed_at' => null]);
+                Subscriptions::forget($subscription->tenant_id);
+                IntegrationLog::write(null, 'payments', 'culqi', 'webhook', true, 'Culqi avisó que un cobro del plan que había quedado sin respuesta sí pasó: se registró como pagado.');
+            }
+
+            return ['status' => $reconciled ? 'reconciled' : 'processed'];
+        });
     }
 
     private static function mpWebhook(Request $request): array

@@ -129,7 +129,33 @@ class NiubizPaymentProvider implements PaymentProvider
 
     public function status(string $externalId): ?array
     {
-        return null;
+        if (!preg_match('/^\d{1,12}$/', $externalId)) {
+            return null;
+        }
+
+        $result = $this->client()->query($externalId);
+
+        if (!$result['ok']) {
+            return null;
+        }
+
+        $map = $result['data']['dataMap'] ?? $result['data']['data'] ?? [];
+        $transaction = $map['TRANSACTION_ID'] ?? $result['data']['order']['transactionId'] ?? null;
+
+        if (!NiubizClient::approved(['ok' => true, 'data' => ['dataMap' => $map]]) || !$transaction) {
+            return null;
+        }
+
+        IntegrationLog::write($this->tenantId, 'payments', 'niubiz', 'status', true, 'Niubiz confirmó el pago al consultar su estado.');
+
+        return [
+            'event_id'    => 'niubiz:' . $transaction,
+            'type'        => 'payment.approved',
+            'reference'   => $externalId,
+            'external_id' => (string) $transaction,
+            'amount'      => (float) ($result['data']['order']['amount'] ?? $map['AMOUNT'] ?? 0) ?: null,
+            'payload'     => ['action_code' => $map['ACTION_CODE'] ?? null, 'status' => $map['STATUS'] ?? null, 'query' => true],
+        ];
     }
 
     public function refund(object $payment, float $amount): array

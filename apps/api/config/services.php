@@ -44,6 +44,15 @@ return [
         'brevo_url' => env('BREVO_API_URL', 'https://api.brevo.com'),
     ],
 
+    'google_reserve' => [
+        'partner' => env('GOOGLE_RESERVE_PARTNER'),
+    ],
+
+    'sms' => [
+        'twilio_url' => env('TWILIO_API_URL', 'https://api.twilio.com'),
+        'sns_url' => env('SNS_API_URL', ''),
+    ],
+
     'turnstile' => [
         'site_key' => env('TURNSTILE_SITE_KEY'),
         'secret_key' => env('TURNSTILE_SECRET_KEY'),
@@ -56,6 +65,14 @@ return [
         'per_minute_ip' => (int) env('SIGNUP_PER_MINUTE_IP', 5),
         'per_hour_ip' => (int) env('SIGNUP_PER_HOUR_IP', 20),
         'per_hour_email' => (int) env('SIGNUP_PER_HOUR_EMAIL', 5),
+    ],
+
+    'cms' => [
+        'secret' => env('CMS_SSO_SECRET'),
+    ],
+
+    'sentry' => [
+        'dsn' => env('SENTRY_DSN'),
     ],
 
 ];

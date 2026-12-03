@@ -66,7 +66,7 @@
 
 .btnPrimary {
   background-color: var(--brand-solid, #022340);
-  color: #ffffff;
+  color: var(--brand-on, #ffffff);
   font-weight: 700;
   padding: 0.5rem 1.25rem;
   font-size: 0.875rem;
@@ -107,7 +107,7 @@
   padding: 0.75rem 0.875rem;
   font-size: 0.8125rem;
   line-height: 1.35;
-  color: #ffffff;
+  color: var(--brand-on, #ffffff);
   background-color: var(--brand-solid, #022340);
   border-radius: 0.75rem;
   box-shadow: 0 10px 25px -5px rgba(2, 35, 64, 0.35);
@@ -294,14 +294,14 @@
 
 .filterActionBtnActive {
   background-color: var(--brand-solid, #022340);
-  color: #ffffff;
+  color: var(--brand-on, #ffffff);
   border-color: var(--brand-ink, #022340);
 }
 
 .filterActionBtnActive:hover {
   background-color: var(--brand-solid-hover, #115a9b);
   border-color: var(--brand-link, #3f768c);
-  color: #ffffff;
+  color: var(--brand-on, #ffffff);
 }
 
 
@@ -449,7 +449,7 @@
 .segmentedBtnActive,
 .segmentedBtnActive:hover {
   background-color: var(--brand-solid, #022340);
-  color: #ffffff;
+  color: var(--brand-on, #ffffff);
 }
 
 .countPill {
@@ -590,7 +590,7 @@
   font-weight: 700;
   font-size: 0.75rem;
   background-color: var(--brand-solid, #022340);
-  color: var(--brand-soft, #84d0d9);
+  color: var(--brand-solid-soft, var(--brand-soft, #84d0d9));
 }
 
 .customerName {
@@ -946,3 +946,26 @@
 .badgeSql { background-color: #db2777; }
 .badgeOportunidad { background-color: #d97706; }
 .badgeCliente { background-color: #9333ea; }
+@media (max-width: 640px) {
+  .pageBtn {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .actionBtnSecondary,
+  .filterActionBtn,
+  .exportBtn,
+  .viewToggleBtn,
+  .segmentedBtn,
+  .closeDrawerBtn,
+  .advancedFiltersBtn {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .thCheckbox input[type='checkbox'],
+  .td input[type='checkbox'] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}

@@ -67,7 +67,7 @@ class CareRecordController extends Controller
             ->findOrFail($id);
 
         $own = $this->ownProfessionalId($request->user());
-        abort_if($own && $appointment->professional_id !== $own, 403, 'Solo puedes ver las fichas de tus propias citas.');
+        \App\Support\Access::outOfScopeIf($own && $appointment->professional_id !== $own, 'Solo puedes ver las fichas de tus propias citas.');
         Access::assertBranch($request->user(), $appointment->branch_id);
 
         return $appointment;
@@ -485,7 +485,7 @@ class CareRecordController extends Controller
                 $record->status = CareRecord::SIGNED;
                 $record->signed_at = now();
                 $record->signed_by = $user->id;
-                $record->locked_at = now();
+                $record->locked_at = now()->addHours(max(0, (int) AppointmentFlow::rule(\App\Models\Tenant::findOrFail($record->tenant_id), 'records.lock_hours')));
             }
 
             $record->save();
@@ -631,7 +631,8 @@ class CareRecordController extends Controller
         }
 
         $upload = $request->file('file');
-        $path = $upload->store("care-records/{$tenant->id}/{$record->id}", 'local');
+        \App\Support\Uploads::assertFile($upload, 'file');
+        $path = $upload->store("care-records/{$tenant->id}/{$record->id}", \App\Support\Files::name());
 
         CareRecordFile::create([
             'tenant_id'      => $tenant->id,
@@ -664,10 +665,10 @@ class CareRecordController extends Controller
 
     public function downloadFile(string $recordFile)
     {
-        $file = \App\Support\Rls::bypass(fn () => CareRecordFile::whereNull('deleted_at')->find($recordFile));
-        abort_unless($file && Storage::disk('local')->exists($file->path), 404, 'Este archivo ya no está disponible.');
+        $file = CareRecordFile::whereNull('deleted_at')->find($recordFile);
+        abort_unless($file && \App\Support\Files::disk()->exists($file->path), 404, 'Este archivo ya no está disponible.');
 
-        return Storage::disk('local')->download($file->path, $file->file_name, ['Cache-Control' => 'private, no-store']);
+        return \App\Support\Files::disk()->download($file->path, $file->file_name, ['Cache-Control' => 'private, no-store']);
     }
 
     public function deleteFile(Request $request, string $careRecord, string $recordFile)
@@ -785,7 +786,7 @@ class CareRecordController extends Controller
         }
 
         $own = $this->ownProfessionalId($user);
-        abort_if($own === 'none', 403, 'Tu cuenta no está ligada a un profesional: no puede abrir fichas.');
+        \App\Support\Access::outOfScopeIf($own === 'none', 'Tu cuenta no está ligada a un profesional: no puede abrir fichas.');
         $professionalId = $own ?: Professional::where('tenant_id', $tenant->id)->where('user_id', $user->id)->value('id');
 
         $record = new CareRecord([
@@ -923,7 +924,7 @@ class CareRecordController extends Controller
                 $record->status = CareRecord::SIGNED;
                 $record->signed_at = now();
                 $record->signed_by = $user->id;
-                $record->locked_at = now();
+                $record->locked_at = now()->addHours(max(0, (int) AppointmentFlow::rule(\App\Models\Tenant::findOrFail($record->tenant_id), 'records.lock_hours')));
             }
 
             $record->save();
@@ -979,7 +980,7 @@ class CareRecordController extends Controller
         $record = CareRecord::where('tenant_id', $this->tenant($request)->id)->with(self::RELATIONS)->findOrFail($id);
 
         $own = $this->ownProfessionalId($request->user());
-        abort_if($own && $record->professional_id !== $own, 403, 'Solo puedes ver las fichas de tus propias citas.');
+        \App\Support\Access::outOfScopeIf($own && $record->professional_id !== $own, 'Solo puedes ver las fichas de tus propias citas.');
         Access::assertBranch($request->user(), $record->branch_id);
 
         return $record;

@@ -12,9 +12,10 @@ import { CulqiClosed, openCulqi, runCulqi3ds, type CulqiCheckoutConfig } from '@
 import TransferPanel, { type TransferOptions } from './TransferPanel';
 import { TrackingConsent } from '@/features/booking/components/BookingExtras';
 import { loadTrackers, purchaseAlreadySent, readConsent, trackDepositPurchase, type DepositConversion } from '@/features/booking/tracking';
+import { inkOn } from '@/lib/brand';
 
 interface PublicLink {
-  status: 'pending' | 'review' | 'paid' | 'expired' | 'cancelled' | 'failed';
+  status: 'pending' | 'confirming' | 'review' | 'paid' | 'expired' | 'cancelled' | 'failed';
   status_label: string;
   purpose: 'sale' | 'deposit';
   online_package?: boolean;
@@ -88,6 +89,17 @@ export default function PayPage() {
     }, 6000);
     return () => clearInterval(timer);
   }, [checking, link, load]);
+
+  useEffect(() => {
+    if (!link || link.status !== 'confirming') return;
+    let rounds = 0;
+    const timer = setInterval(() => {
+      rounds += 1;
+      if (rounds > 40) { clearInterval(timer); return; }
+      load(true);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [link, load]);
 
   const payWithCulqi = async (culqi: CulqiCheckoutConfig) => {
     let token: string;
@@ -203,7 +215,7 @@ export default function PayPage() {
         <header className="flex items-center gap-3">
           {link.company.logo
             ? <img src={link.company.logo} alt="" className="w-11 h-11 rounded-xl object-cover" />
-            : <span className="w-11 h-11 rounded-xl flex items-center justify-center text-white font-black" style={{ background: accent }}>{link.company.name.slice(0, 1)}</span>}
+            : <span className="w-11 h-11 rounded-xl flex items-center justify-center text-white font-black" style={{ background: accent, color: inkOn(accent) }}>{link.company.name.slice(0, 1)}</span>}
           <div>
             <span className="block text-base font-black text-brand-ink">{link.company.name}</span>
             <span className="block text-xs text-slate-500">{isDeposit ? 'Adelanto para reservar tu cita' : 'Link de pago'}</span>
@@ -288,7 +300,7 @@ export default function PayPage() {
                   <p className="text-sm text-slate-600">Pídele a la empresa otra forma de pago.</p>
                 ) : link.simulated ? (
                   <div className="space-y-2" data-simulate>
-                    <button type="button" data-simulate-result="approved" disabled={busy !== ''} onClick={() => simulate('approved')} className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white rounded-xl shadow-sm transition-colors disabled:opacity-50" style={{ background: accent }}>
+                    <button type="button" data-simulate-result="approved" disabled={busy !== ''} onClick={() => simulate('approved')} className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white rounded-xl shadow-sm transition-colors disabled:opacity-50" style={{ background: accent, color: inkOn(accent) }}>
                       {busy === 'approved' ? <Loader2 size={16} className="animate-spin" /> : <CreditCard size={16} />} Simular pago aprobado
                     </button>
                     <button type="button" data-simulate-result="rejected" disabled={busy !== ''} onClick={() => simulate('rejected')} className="w-full px-5 py-3 text-sm font-semibold text-slate-700 border border-slate-200 bg-white rounded-xl hover:bg-slate-50 transition-colors disabled:opacity-50">
@@ -301,7 +313,7 @@ export default function PayPage() {
                   </p>
                 ) : (
                   <div className="space-y-2" data-pay-gateway>
-                    <button type="button" data-pay-start disabled={starting} onClick={startPayment} className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white rounded-xl shadow-sm transition-colors disabled:opacity-50" style={{ background: accent }}>
+                    <button type="button" data-pay-start disabled={starting} onClick={startPayment} className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white rounded-xl shadow-sm transition-colors disabled:opacity-50" style={{ background: accent, color: inkOn(accent) }}>
                       {starting ? <Loader2 size={16} className="animate-spin" /> : <CreditCard size={16} />} Pagar con {link.provider}
                     </button>
                     <p className="text-xs text-slate-500 text-center">{link.culqi ? `Escribes tu tarjeta en el formulario seguro de ${link.provider}, aquí mismo.` : `Pagas en la página segura de ${link.provider} y vuelves aquí.`} Los datos de tu tarjeta no pasan por {link.company.name}.</p>
@@ -309,6 +321,18 @@ export default function PayPage() {
                   </div>
                 )}
               </>
+            )}
+
+            {link.status === 'confirming' && (
+              <div className="text-center space-y-2" data-pay-confirming>
+                <span className="w-14 h-14 mx-auto rounded-full bg-sky-50 text-sky-600 flex items-center justify-center"><Loader2 size={28} className="animate-spin" /></span>
+                <h1 className="text-lg font-black text-brand-ink">Recibimos tu pago</h1>
+                <p className="text-sm text-slate-600">
+                  Falta el aviso de {link.simulated ? 'la pasarela de prueba' : link.provider} que lo confirma. Suele tardar unos segundos: no pagues otra vez.
+                  {isDeposit ? ' Tu horario queda apartado mientras tanto.' : ''}
+                </p>
+                <button type="button" data-pay-confirming-refresh onClick={() => load(true)} className="text-xs font-bold text-brand-accent hover:text-brand-ink">Revisar otra vez</button>
+              </div>
             )}
 
             {link.status === 'review' && (
@@ -353,13 +377,13 @@ export default function PayPage() {
 
             {error && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">{error}</p>}
 
-            {link.online_package && !['pending', 'review'].includes(link.status) && (
+            {link.online_package && !['pending', 'confirming', 'review'].includes(link.status) && (
               <Link href="/portal" data-back-portal className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover transition-colors">
                 <CalendarCheck size={16} /> Volver a mi portal
               </Link>
             )}
 
-            {isDeposit && !['pending', 'review'].includes(link.status) && (
+            {isDeposit && !['pending', 'confirming', 'review'].includes(link.status) && (
               <Link href="/portal" data-back-portal className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover transition-colors">
                 <CalendarCheck size={16} /> {link.status === 'paid' ? 'Ver mis citas' : 'Elegir otro horario'}
               </Link>

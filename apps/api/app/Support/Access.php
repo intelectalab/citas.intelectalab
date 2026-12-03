@@ -189,8 +189,8 @@ class Access
         ]],
         'loyalty' => ['label' => 'Puntos y gift cards', 'module' => 'loyalty', 'actions' => [
             'view'   => 'Ver los puntos acumulados por {clients} y las tarjetas de regalo (gift cards)',
-            'create' => 'Emitir tarjetas de regalo y registrar puntos por compras o referidos',
-            'edit'   => 'Ajustar puntos, descontar saldo o ampliar el vencimiento de una gift card',
+            'create' => 'Vender o emitir tarjetas de regalo y cobrar con ellas',
+            'edit'   => 'Sumar o quitar puntos a mano, registrar referidos con su bono, descontar saldo o ampliar el vencimiento de una gift card',
             'delete' => 'Anular tarjetas de regalo vigentes',
         ]],
         'messages' => ['label' => 'Mensajes a clientes', 'module' => null, 'actions' => [
@@ -208,7 +208,7 @@ class Access
             'view' => 'Ver las automatizaciones y sus resultados',
             'edit' => 'Encender o apagar automatizaciones y cambiar su texto, cupón y horario',
         ]],
-        'surveys' => ['label' => 'Encuestas y reseñas', 'module' => null, 'actions' => [
+        'surveys' => ['label' => 'Encuestas y reseñas', 'module' => 'surveys', 'actions' => [
             'view' => 'Ver las encuestas de satisfacción, sus notas y comentarios, y las reseñas',
             'edit' => 'Registrar el contacto con un cliente insatisfecho, publicar u ocultar reseñas, responderlas y cambiar cómo se envían las encuestas',
         ]],
@@ -284,7 +284,7 @@ class Access
         'inventory'        => ['section' => 'inventory', 'screens' => ['Kárdex', 'Traslados', 'Compras'], 'short' => ['view' => 'Ver', 'create' => 'Mover, comprar y trasladar', 'edit' => 'Contar, recibir y ajustar', 'delete' => 'Cancelar y eliminar']],
         'memberships'      => ['section' => 'loyalty', 'screens' => ['Membresías'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar', 'delete' => 'Quitar del catálogo']],
         'packages'         => ['section' => 'loyalty', 'screens' => ['Paquetes'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar y dar más días', 'delete' => 'Anular y devolver']],
-        'loyalty'          => ['section' => 'loyalty', 'screens' => ['Puntos', 'Gift cards'], 'short' => ['view' => 'Ver', 'create' => 'Emitir y acreditar', 'edit' => 'Ajustar y canjear', 'delete' => 'Anular']],
+        'loyalty'          => ['section' => 'loyalty', 'screens' => ['Puntos', 'Gift cards'], 'short' => ['view' => 'Ver', 'create' => 'Emitir gift cards', 'edit' => 'Ajustar puntos', 'delete' => 'Anular']],
         'campaigns'        => ['section' => 'marketing', 'screens' => ['Campañas'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar o cancelar']],
         'automations'      => ['section' => 'marketing', 'screens' => ['Automatizaciones'], 'short' => ['view' => 'Ver', 'edit' => 'Encender y cambiar']],
         'surveys'          => ['section' => 'marketing', 'screens' => ['Encuestas y reseñas'], 'short' => ['view' => 'Ver', 'edit' => 'Gestionar y publicar']],
@@ -316,59 +316,78 @@ class Access
         ],
         'manager' => [
             'name' => 'Gerente de sede',
-            'description' => 'Lleva el día a día de una sede: agenda, equipo, ventas, caja y su personal.',
+            'description' => 'Lleva el día a día de una sede: agenda, equipo, ventas, devoluciones, caja y stock. Ve la auditoría de su sede. No cambia los servicios, los usuarios ni las campañas.',
             'scope' => 'branch',
             'permissions' => [
-                'agenda' => ['view', 'create', 'edit', ...self::APPOINTMENT_STEPS, 'override'], 'walkin' => ['view', 'create', 'edit'], 'classes' => ['view', 'create', 'edit', 'cancel'],'waitlist' => self::EVERYTHING, 'recalls' => self::EVERYTHING,
+                'agenda' => ['view', 'create', 'edit', ...self::APPOINTMENT_STEPS, 'override'], 'walkin' => ['view', 'create', 'edit'], 'classes' => ['view', 'create', 'edit', 'cancel'], 'waitlist' => self::EVERYTHING, 'recalls' => self::EVERYTHING,
                 'blocks' => self::EVERYTHING, 'holidays' => self::EVERYTHING, 'attention' => ['view'],
-                'customers' => ['view', 'create', 'edit', 'delete', 'forgive', 'notes', 'import', 'export'], 'records' => ['view', 'all'], 'record_templates' => self::EVERYTHING,
-                'services' => self::EVERYTHING, 'professionals' => self::EVERYTHING, 'schedules' => ['view', 'edit'], 'rooms' => self::EVERYTHING,
+                'customers' => ['view', 'create', 'edit', 'delete', 'forgive', 'notes', 'export'], 'records' => ['view', 'all'],
+                'services' => ['view'], 'professionals' => self::EVERYTHING, 'schedules' => ['view', 'edit'], 'rooms' => self::EVERYTHING,
                 'quotes' => self::EVERYTHING, 'pos' => ['view', 'create', 'edit', 'discount'], 'products' => self::EVERYTHING, 'inventory' => self::EVERYTHING,
-                'sales' => [...self::EVERYTHING, 'approve'], 'payments' => ['view', 'review'], 'cash' => [...self::EVERYTHING, 'others', 'approve'], 'coupons' => self::EVERYTHING,
+                'sales' => [...self::EVERYTHING, 'approve'], 'payments' => ['view', 'review'], 'cash' => [...self::EVERYTHING, 'others', 'approve'], 'coupons' => ['view'],
                 'packages' => ['view', 'create', 'edit', 'delete', 'use'], 'memberships' => self::EVERYTHING, 'loyalty' => self::EVERYTHING, 'messages' => ['view', 'create', 'edit', 'reply'],
-                'campaigns' => ['view', 'create', 'edit'], 'automations' => ['view'], 'surveys' => ['view', 'edit'], 'reports' => ['view', 'money'], 'commissions' => ['view', 'approve'],
-                'branches' => ['view'], 'complaints' => ['view'],
-                'users' => ['view', 'create', 'edit'],
+                'campaigns' => ['view'], 'automations' => ['view'], 'surveys' => ['view', 'edit'], 'reports' => ['view', 'money'], 'commissions' => ['view', 'approve'],
+                'branches' => ['view'], 'complaints' => ['view'], 'audit' => ['view'],
                 'data' => ['export'],
             ],
         ],
         'reception' => [
             'name' => 'Recepción',
-            'description' => 'Agenda, recibe y cobra a quien llega. No elimina ni devuelve dinero.',
+            'description' => 'Agenda, recibe y cobra a quien llega. No da las citas por atendidas, no mueve stock, no ajusta puntos ni devuelve dinero.',
             'scope' => 'branch',
             'permissions' => [
-                'agenda' => ['view', 'create', 'edit', ...self::APPOINTMENT_STEPS], 'walkin' => ['view', 'create', 'edit'], 'classes' => ['view', 'create', 'edit', 'cancel'],'waitlist' => ['view', 'create', 'edit'], 'recalls' => ['view', 'create', 'edit'],
-                'blocks' => ['view'], 'holidays' => ['view'],
+                'agenda' => ['view', 'create', 'edit', 'confirm', 'checkin', 'noshow', 'cancel'], 'walkin' => ['view', 'create', 'edit'], 'classes' => ['view', 'edit'], 'waitlist' => ['view', 'create', 'edit'], 'recalls' => ['view', 'create', 'edit'],
+                'blocks' => self::EVERYTHING, 'holidays' => ['view'],
                 'customers' => ['view', 'create', 'edit'],
                 'services' => ['view'], 'professionals' => ['view'], 'schedules' => ['view'], 'rooms' => ['view'],
-                'quotes' => ['view', 'create', 'edit'], 'pos' => ['view', 'create', 'edit'], 'products' => ['view'], 'inventory' => ['view', 'create'],
+                'quotes' => ['view', 'create', 'edit'], 'pos' => ['view', 'create', 'edit'], 'products' => ['view'], 'inventory' => ['view'],
                 'sales' => ['view', 'create'], 'payments' => ['view'], 'cash' => ['view', 'edit'], 'coupons' => ['view'],
-                'packages' => ['view', 'use'], 'memberships' => ['view'], 'loyalty' => ['view', 'create', 'edit'], 'messages' => ['view', 'create', 'edit', 'reply'],
+                'packages' => ['view', 'use'], 'memberships' => ['view'], 'loyalty' => ['view', 'create'], 'messages' => ['view', 'create', 'edit', 'reply'],
                 'surveys' => ['view'],
             ],
         ],
         'cashier' => [
             'name' => 'Caja',
-            'description' => 'Cobra y lleva la caja. Ve la agenda y los clientes sin cambiarlos.',
+            'description' => 'Cobra, devuelve y lleva la caja. Ve la agenda y el stock, y registra clientes nuevos.',
             'scope' => 'branch',
             'permissions' => [
-                'agenda' => ['view'], 'customers' => ['view'],
-                'quotes' => ['view'], 'pos' => ['view', 'create', 'edit'], 'products' => ['view'],
-                'sales' => ['view', 'create'], 'payments' => ['view', 'review'], 'cash' => ['view', 'edit'], 'coupons' => ['view'],
+                'agenda' => ['view'], 'customers' => ['view', 'create'],
+                'quotes' => ['view'], 'pos' => ['view', 'create', 'edit'], 'products' => ['view'], 'inventory' => ['view'],
+                'sales' => ['view', 'create', 'delete'], 'payments' => ['view', 'review'], 'cash' => ['view', 'edit'], 'coupons' => ['view'],
                 'packages' => ['view'], 'memberships' => ['view'], 'loyalty' => ['view', 'create'], 'messages' => ['view'],
             ],
         ],
         'professional' => [
             'name' => 'Profesional',
-            'description' => 'Atiende sus propias citas y llena sus fichas. Solo ve lo suyo.',
+            'description' => 'Atiende sus propias citas y llena sus fichas. Solo ve lo suyo. No agenda, no cancela ni cobra.',
             'scope' => 'own',
             'permissions' => [
-                'agenda' => ['view', 'create', 'edit', ...self::APPOINTMENT_STEPS], 'walkin' => ['view', 'create', 'edit'], 'classes' => ['view', 'create', 'edit', 'cancel'],'waitlist' => ['view', 'create', 'edit'], 'recalls' => ['view', 'create', 'edit'],
+                'agenda' => ['view', 'edit', 'checkin', 'start', 'complete', 'noshow'], 'walkin' => ['view', 'edit'], 'classes' => ['view', 'edit'], 'recalls' => ['view', 'create', 'edit'],
                 'blocks' => self::EVERYTHING, 'holidays' => ['view'], 'attention' => ['view'],
-                'customers' => ['view', 'create', 'edit'], 'records' => ['view', 'edit'],
+                'customers' => ['view'], 'records' => ['view', 'edit'],
                 'services' => ['view'], 'rooms' => ['view'],
-                'quotes' => ['view', 'create', 'edit'], 'sales' => ['create'],
+                'quotes' => ['view', 'create', 'edit'],
                 'reports' => ['own'], 'commissions' => ['view'],
+            ],
+        ],
+        'marketing' => [
+            'name' => 'Marketing',
+            'description' => 'Campañas, mensajes, cupones, encuestas, automatizaciones y el catálogo de paquetes y membresías. Ve a los clientes y los reportes sin tocar la caja.',
+            'scope' => 'tenant',
+            'permissions' => [
+                'customers' => ['view', 'edit', 'export'], 'services' => ['view'],
+                'loyalty' => ['view'], 'memberships' => self::EVERYTHING, 'packages' => ['view', 'create', 'edit'], 'coupons' => self::EVERYTHING,
+                'campaigns' => ['view', 'create', 'edit'], 'messages' => ['view', 'create', 'edit'], 'automations' => ['view', 'edit'], 'surveys' => ['view', 'edit'],
+                'reports' => ['view'], 'data' => ['export'],
+            ],
+        ],
+        'warehouse' => [
+            'name' => 'Almacén',
+            'description' => 'Lleva los productos y el stock: compras, traslados, conteos y ajustes. No ve la agenda ni la caja.',
+            'scope' => 'tenant',
+            'permissions' => [
+                'services' => ['view'], 'products' => self::EVERYTHING, 'inventory' => self::EVERYTHING,
+                'reports' => ['view'], 'data' => ['export'],
             ],
         ],
     ];
@@ -474,7 +493,19 @@ class Access
             return;
         }
 
-        abort(403, self::otherBranch($user, $branchId === null));
+        self::outOfScope(self::otherBranch($user, $branchId === null));
+    }
+
+    public static function outOfScope(string $message): never
+    {
+        throw new \App\Exceptions\OutOfScopeException($message);
+    }
+
+    public static function outOfScopeIf(mixed $condition, string $message): void
+    {
+        if ($condition) {
+            self::outOfScope($message);
+        }
     }
 
     public static function professionalsAt(string $branchId)
@@ -680,8 +711,10 @@ class Access
                     continue;
                 }
 
+                $taken = !$role->exists && Role::where('tenant_id', $tenant->id)->whereRaw('lower(name) = ?', [Str::lower($definition['name'])])->exists();
+
                 $role->fill([
-                    'name'                  => $definition['name'],
+                    'name'                  => $taken ? $definition['name'] . ' (de fábrica)' : $definition['name'],
                     'description'           => $definition['description'],
                     'is_system'             => true,
                     'permissions_seeded_at' => now(),

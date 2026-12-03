@@ -110,6 +110,7 @@ export default function SiteExtras({ site }: { site: SitePayload }) {
       body: JSON.stringify({ ...pageOf(pathname), utm_source: utm.source ?? null, referrer: referrer || null }),
       keepalive: true,
     }).catch(() => {});
+    if (postSlug) fetch('/cms/leido', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: postSlug }), keepalive: true }).catch(() => {});
     const w = window as unknown as Record<string, any>;
     if (pathname.startsWith('/precios') && typeof w.gtag === 'function') w.gtag('event', 'view_pricing');
   }, [pathname]);

@@ -26,18 +26,32 @@ class CustomerImport
         'department'      => ['label' => 'Departamento', 'example' => 'Lima', 'aliases' => ['departamento', 'region']],
         'medical_notes'   => ['label' => 'Observaciones', 'example' => '', 'aliases' => ['observaciones', 'notas', 'antecedentes']],
         'alert'           => ['label' => 'Alerta', 'example' => '', 'aliases' => ['alerta', 'aviso']],
+        'heard_from'      => ['label' => 'Cómo nos conoció', 'example' => 'Instagram', 'aliases' => ['como nos conocio', 'como nos conociste', 'como nos conocieron', 'origen', 'canal', 'fuente']],
     ];
 
-    public static function template(): array
+    public static function columns(): array
     {
+        return CustomerSources::ready() ? self::COLUMNS : array_diff_key(self::COLUMNS, ['heard_from' => true]);
+    }
+
+    public static function template(?Tenant $tenant = null): array
+    {
+        $sources = CustomerSources::ready() ? CustomerSources::options($tenant) : [];
+        $columns = self::columns();
+
+        if (isset($columns['heard_from'])) {
+            $columns['heard_from']['example'] = $sources[0] ?? '';
+        }
+
         return [
-            'columns' => collect(self::COLUMNS)->map(fn ($c) => ['header' => $c['label'] . (!empty($c['required']) ? ' *' : ''), 'example' => $c['example']])->values()->all(),
-            'notes'   => [
+            'columns' => collect($columns)->map(fn ($c) => ['header' => $c['label'] . (!empty($c['required']) ? ' *' : ''), 'example' => $c['example']])->values()->all(),
+            'notes'   => array_values(array_filter([
                 'Los campos con * son obligatorios.',
                 'El celular se guarda con el código del país; puedes escribirlo con o sin él.',
                 'La fecha de nacimiento va como día/mes/año.',
                 'En Sexo escribe Masculino o Femenino.',
-            ],
+                $sources ? 'En Cómo nos conoció escribe una de estas opciones o déjalo vacío: ' . implode(', ', $sources) . '.' : null,
+            ])),
         ];
     }
 
@@ -184,7 +198,7 @@ class CustomerImport
         foreach ($header as $index => $title) {
             $plain = self::plain((string) $title);
 
-            foreach (self::COLUMNS as $key => $column) {
+            foreach (self::columns() as $key => $column) {
                 if (!isset($map[$key]) && ($plain === self::plain($column['label']) || in_array($plain, $column['aliases'], true))) {
                     $map[$key] = $index;
                     break;
@@ -249,6 +263,7 @@ class CustomerImport
         $types = DB::table('type_documents')->get(['id', 'name', 'value']);
         $defaultType = $types->first()?->id;
         $hasExtra = CustomerProfile::fieldsReady();
+        $sources = isset($map['heard_from']) ? CustomerSources::options($tenant) : [];
         $seenDocs = [];
         $seenPhones = [];
         $result = [];
@@ -265,6 +280,15 @@ class CustomerImport
 
             if ($hasExtra) {
                 $data['alert'] = $get('alert') ? mb_substr($get('alert'), 0, 160) : null;
+            }
+
+            if ($heardText = $get('heard_from')) {
+                $heard = collect($sources)->first(fn ($option) => self::plain((string) $option) === self::plain($heardText));
+                if ($heard !== null) {
+                    $data['heard_from'] = $heard;
+                } else {
+                    $errors[] = "«{$heardText}» no está entre las opciones de Cómo nos conoció: " . implode(', ', $sources) . '.';
+                }
             }
 
             if (!$data['first_name']) {
@@ -381,7 +405,7 @@ class CustomerImport
         return [
             'rows'    => $result,
             'columns' => array_values(array_map(fn ($key) => self::COLUMNS[$key]['label'], array_keys($map))),
-            'missing_columns' => array_values(array_map(fn ($key) => self::COLUMNS[$key]['label'], array_diff(array_keys(self::COLUMNS), array_keys($map)))),
+            'missing_columns' => array_values(array_map(fn ($key) => self::COLUMNS[$key]['label'], array_diff(array_keys(self::columns()), array_keys($map)))),
             'counts'  => ['create' => $counts['create'] ?? 0, 'update' => $counts['update'] ?? 0, 'skip' => $counts['skip'] ?? 0, 'error' => $counts['error'] ?? 0],
         ];
     }

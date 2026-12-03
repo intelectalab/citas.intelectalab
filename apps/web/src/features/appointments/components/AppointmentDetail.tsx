@@ -5,7 +5,7 @@ import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, BellRing, Boxes, CalendarCheck, CalendarClock, CalendarX, Check, ChevronRight, ClipboardList, MoreHorizontal, Timer, Undo2, UserRound, UserX, Wallet } from 'lucide-react';
+import { AlertTriangle, BellRing, Boxes, CalendarCheck, CalendarClock, CalendarX, Check, ChevronRight, ClipboardList, MoreHorizontal, PawPrint, Timer, Undo2, UserRound, UserX, Wallet } from 'lucide-react';
 import Floating from '@/app/components/common/Floating';
 import Select from '@/app/components/common/Select';
 import { api } from '@/lib/axios';
@@ -13,7 +13,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Stopwatch from './Stopwatch';
-import { actionLabel, apiError, dateOf, formatDate, formatDateTime, formatMinutes, statusStyle, timeOf, type Appointment } from '../appointments';
+import { actionLabel, apiError, dateOf, dependentLines, formatDate, formatDateTime, formatMinutes, statusStyle, timeOf, type Appointment } from '../appointments';
 import { CustomerLink, ProfessionalLink } from '@/app/components/common/PersonLink';
 import ChargePanel from '@/features/sales/components/ChargePanel';
 import DependentAlert from '@/features/customers/components/DependentAlert';
@@ -277,13 +277,21 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
       : null],
     ['Celular', appointment.customer?.phone],
     [vocab.dependent, appointment.dependent
-      ? <span data-dependent-detail>
-          {appointment.dependent.name}
+      ? <span data-dependent-detail className="flex items-start gap-2">
           {(() => {
-            const d = appointment.dependent_detail;
-            const parts = d ? [d.species, d.breed, d.sex, d.age].filter(Boolean) : [appointment.dependent.species].filter(Boolean);
-            return parts.length ? <span className="block text-xs font-medium text-slate-500">{parts.join(' · ')}</span> : null;
+            const Icon = appointment.dependent_detail?.kind === 'pet' ? PawPrint : UserRound;
+            return <span className="mt-0.5 p-1 rounded-md bg-slate-100 text-slate-500 shrink-0"><Icon size={13} /></span>;
           })()}
+          <span className="min-w-0">
+            {appointment.dependent.name}
+            {(() => {
+              const { main, extra } = dependentLines(appointment.dependent_detail, appointment.dependent.species);
+              return <>
+                {main && <span className="block text-xs font-medium text-slate-500">{main}</span>}
+                {extra && <span className="block text-xs text-slate-400" data-dependent-extra>{extra}</span>}
+              </>;
+            })()}
+          </span>
         </span>
       : null],
     ['Servicio', appointment.service?.name],
@@ -400,7 +408,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                 )}
                 {p.no_shows >= 2 && (
                   <p data-no-show-warning className="text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
-                    No asistió a {p.no_shows} citas.{blockAfter && p.no_shows >= blockAfter ? ' Al reservar en línea se le pide adelanto.' : ''}
+                    No asistió a {p.no_shows} {p.no_shows === 1 ? 'cita' : 'citas'}.{blockAfter && p.no_shows >= blockAfter ? ' Al reservar en línea se le pide adelanto.' : ''}
                   </p>
                 )}
                 {(p.balance ?? 0) > 0 && (
@@ -553,11 +561,11 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                         <input type="checkbox" checked={byCustomer} onChange={(e) => setByCustomer(e.target.checked)} className="mt-0.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500" />
                         <span className="text-sm text-slate-800">Lo pidió {vocab.pick('client', 'el', 'la')} {vocab.client.toLowerCase()}</span>
                       </label>
-                      <p className="text-xs text-slate-500">Reservó en línea y faltan menos de {strike.window_hours} horas: si la cancelación es a pedido suyo, cuenta como una falta.</p>
+                      <p className="text-xs text-slate-500">Reservó en línea y faltan menos de {strike.window_hours} {strike.window_hours === 1 ? 'hora' : 'horas'}: si la cancelación es a pedido suyo, cuenta como una falta.</p>
                       {byCustomer && (
                         <p className="text-xs font-semibold text-rose-700" data-late-cancel-warning>
                           {strike.would_block
-                            ? `Avísale: con esta, ${name} queda con ${count} faltas y no podrá reservar en línea ${strike.block_days > 0 ? `durante ${strike.block_days} días` : 'hasta que se lo permitas desde su ficha'}.`
+                            ? `Avísale: con esta, ${name} queda con ${count} faltas y no podrá reservar en línea ${strike.block_days > 0 ? `durante ${strike.block_days} ${strike.block_days === 1 ? 'día' : 'días'}` : 'hasta que se lo permitas desde su ficha'}.`
                             : `Avísale: con esta, ${name} queda con ${count} ${strike.limit || strike.misses > 1 ? 'faltas' : 'falta'} por reservas en línea.`}
                         </p>
                       )}
@@ -570,7 +578,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                       <input type="checkbox" checked={byCustomer} onChange={(e) => setByCustomer(e.target.checked)} className="mt-0.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500" />
                       <span className="text-sm text-slate-800">Lo pidió {vocab.pick('client', 'el', 'la')} {vocab.client.toLowerCase()}</span>
                     </label>
-                    <p className="text-xs text-slate-500">Faltan menos de {appointment.penalty_preview.window_hours} horas: si la cancelación es a pedido suyo, se genera una penalidad.</p>
+                    <p className="text-xs text-slate-500">Faltan menos de {appointment.penalty_preview.window_hours} {appointment.penalty_preview.window_hours === 1 ? 'hora' : 'horas'}: si la cancelación es a pedido suyo, se genera una penalidad.</p>
                   </div>
                 )}
                 {(appointment.series?.following ?? 0) > 0 && (
@@ -624,6 +632,15 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                   </p>
                 ) : (
                   <p className="text-xs text-slate-500" data-no-show-free>No se genera ninguna penalidad.</p>
+                )}
+                {appointment.no_show_deposit && (
+                  <p className="text-xs text-slate-600" data-no-show-deposit={appointment.no_show_deposit.outcome}>
+                    {appointment.no_show_deposit.outcome === 'kept'
+                      ? `El adelanto de ${money(appointment.no_show_deposit.amount, appointment.no_show_deposit.currency)} queda para tu empresa.`
+                      : appointment.no_show_deposit.outcome === 'credit'
+                        ? `El adelanto de ${money(appointment.no_show_deposit.amount, appointment.no_show_deposit.currency)} queda como saldo a favor ${vocab.pick('client', 'del', 'de la')} ${vocab.client.toLowerCase()}.`
+                        : `El adelanto de ${money(appointment.no_show_deposit.amount, appointment.no_show_deposit.currency)} queda por devolver ${vocab.pick('client', 'al', 'a la')} ${vocab.client.toLowerCase()}.`}
+                  </p>
                 )}
                 <p className="text-xs text-slate-500">Si te equivocas, puedes deshacerlo desde «Más acciones».</p>
                 <div className="flex flex-wrap justify-end gap-2">

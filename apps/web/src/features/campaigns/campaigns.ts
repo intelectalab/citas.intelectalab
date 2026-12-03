@@ -14,11 +14,18 @@ export interface ChannelResults {
   simulated: number;
   delivered: number;
   read: number;
+  reached?: number;
+  opened?: number;
+  clicked?: number;
 }
 
 export interface CampaignResults {
   delivered?: number;
   read?: number;
+  reached?: number;
+  opened?: number;
+  clicked?: number;
+  buyers?: number;
   revenue?: number;
   sent: number;
   pending: number;

@@ -225,7 +225,7 @@ class LoyaltyController extends Controller
             'gift_card_movements' => $giftCardMovements,
             'summary'             => $this->summary($tenant, $rules, $latestBalances),
             'referrals'           => $this->referrals($tenant),
-            'tiers'               => collect(Loyalty::TIERS)->map(fn ($tier, $key) => ['key' => $key, 'label' => $tier['label'], 'from' => $tier['from']])->values(),
+            'tiers'               => collect(Loyalty::tiers($rules))->map(fn ($tier, $key) => ['key' => $key, 'label' => $tier['label'], 'from' => $tier['from']])->values(),
         ]);
     }
 

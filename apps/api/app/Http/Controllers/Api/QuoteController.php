@@ -51,21 +51,7 @@ class QuoteController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        $customers = DB::table('customers')
-            ->where('tenant_id', $tenant->id)
-            ->whereNull('deleted_at')
-            ->orderBy('first_name')
-            ->orderBy('last_name')
-            ->limit(600)
-            ->get(['id', 'first_name', 'last_name', 'document_number', 'phone', 'email'])
-            ->map(fn ($c) => [
-                'id'              => $c->id,
-                'name'            => Person::name($c),
-                'document_number' => $c->document_number,
-                'phone'           => $c->phone,
-                'email'           => $c->email,
-            ])
-            ->values();
+        $worksAt = DB::table('professional_schedules')->where('tenant_id', $tenant->id)->get(['professional_id', 'branch_id'])->groupBy('professional_id');
 
         $professionals = Professional::where('tenant_id', $tenant->id)
             ->with('status')
@@ -75,6 +61,7 @@ class QuoteController extends Controller
             ->map(fn (Professional $p) => [
                 'id'           => $p->id,
                 'display_name' => $p->display_name,
+                'branch_ids'   => ($worksAt[$p->id] ?? collect())->pluck('branch_id')->unique()->values(),
             ])
             ->values();
 
@@ -225,6 +212,7 @@ class QuoteController extends Controller
                     'sessions_total'  => (int) $item->sessions_total,
                     'sessions_used'   => (int) $item->sessions_used,
                     'zone'            => $meta['zone'] ?? null,
+                    'teeth'           => Quotes::teethIn($meta['zone'] ?? null),
                     'phase'           => $meta['phase'] ?? null,
                     'notes'           => $meta['notes'] ?? null,
                 ];
@@ -317,7 +305,7 @@ class QuoteController extends Controller
 
         return response()->json([
             'currency'         => Currency::of($tenant),
-            'rules'            => $rules + ['cancel_policy_label' => Quotes::CANCEL_POLICIES[$rules['cancel_policy']]],
+            'rules'            => $rules + ['cancel_policy_label' => Quotes::CANCEL_POLICIES[$rules['cancel_policy']], 'dental_chart' => Quotes::dentalChart($tenant)],
             'tax'              => [
                 'rate'     => $salesRules['tax_rate'],
                 'included' => $salesRules['prices_include_tax'],
@@ -330,7 +318,6 @@ class QuoteController extends Controller
             ],
             'discount_limit'   => ['max_percent' => Sales::discountRules($tenant)['max_discount'], 'can_exceed' => $user->allows('pos.discount')],
             'branches'         => $branches,
-            'customers'        => $customers,
             'professionals'    => $professionals,
             'services'         => $services,
             'products'         => $products,
@@ -374,6 +361,86 @@ class QuoteController extends Controller
         return $validated;
     }
 
+    private function discountApproval(Tenant $tenant, $user, array $validated, ?string $quoteId = null): ?array
+    {
+        $limit = Sales::discountRules($tenant)['max_discount'];
+        $over = 0;
+        $top = 0.0;
+        $sign = fn ($type, $ref, $qty, $price, $discount) => implode('|', [$type, $ref ?: '', number_format((float) $qty, 2, '.', ''), number_format((float) $price, 2, '.', ''), number_format((float) $discount, 2, '.', '')]);
+        $saved = $quoteId
+            ? DB::table('quote_items')->where('tenant_id', $tenant->id)->where('quote_id', $quoteId)->get()
+                ->map(fn ($i) => $sign($i->item_type, $i->reference_id, $i->quantity, $i->unit_price, $i->discount))->countBy()->all()
+            : [];
+
+        foreach ($validated['items'] as $item) {
+            $gross = round((float) $item['quantity'] * (float) $item['unit_price'], 2);
+            $discount = min($gross, round((float) ($item['discount'] ?? 0), 2));
+            $key = $sign($item['item_type'], $item['reference_id'] ?? null, $item['quantity'], $item['unit_price'], $discount);
+
+            if (($saved[$key] ?? 0) > 0) {
+                $saved[$key]--;
+                continue;
+            }
+
+            if ($discount > 0 && $gross > 0 && $discount * 100 / $gross > $limit + 0.001) {
+                $over++;
+                $top = max($top, $discount * 100 / $gross);
+            }
+        }
+
+        if ($over === 0 || $user->allows('pos.discount')) {
+            return null;
+        }
+
+        $approval = Cart::approval($tenant, $validated['discount_approval'] ?? null);
+
+        if ($approval) {
+            return $approval;
+        }
+
+        $percent = fn (float $value) => rtrim(rtrim(number_format($value, 1), '0'), '.');
+        $message = $limit <= 0
+            ? 'Tu empresa no permite descuentos sin autorización. Pide a alguien con el permiso «Descuento alto» que lo autorice con su correo y contraseña.'
+            : ($over === 1 ? 'Una línea tiene' : "{$over} líneas tienen") . ' más del ' . $percent($limit) . ' % de descuento (hasta ' . $percent($top) . ' %), que es tu tope. Para guardarlo, pide a alguien con el permiso «Descuento alto» que lo autorice con su correo y contraseña.';
+
+        throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
+            'message' => $message,
+            'code'    => 'DISCOUNT_LIMIT',
+            'errors'  => ['discount_approval' => [$message]],
+        ], 422));
+    }
+
+    private function noteApproval(Tenant $tenant, $user, string $quoteId, ?array $approval, string $status): void
+    {
+        if (!$approval) {
+            return;
+        }
+
+        DB::table('quote_status_history')->insert([
+            'id'            => (string) Str::uuid(),
+            'tenant_id'     => $tenant->id,
+            'quote_id'      => $quoteId,
+            'from_status'   => $status,
+            'to_status'     => $status,
+            'actor_user_id' => $user->id,
+            'note'          => 'Descuento sobre el tope autorizado por ' . $approval['name'] . '.',
+            'created_at'    => now()->addSecond(),
+        ]);
+    }
+
+    private function assertProfessionalAtBranch(string $tenantId, ?string $professionalId, ?string $branchId): void
+    {
+        if (!$professionalId || !$branchId) {
+            return;
+        }
+
+        $branches = DB::table('professional_schedules')->where('tenant_id', $tenantId)->where('professional_id', $professionalId)->distinct()->pluck('branch_id');
+
+        if ($branches->isNotEmpty() && !$branches->contains($branchId)) {
+            throw ValidationException::withMessages(['professional_id' => 'Ese profesional no atiende en la sede elegida. Elige otro profesional u otra sede.']);
+        }
+    }
+
     private function validateQuoteFields(Request $request): array
     {
         return $request->validate([
@@ -400,6 +467,7 @@ class QuoteController extends Controller
             'installments'                => 'nullable|array|max:36',
             'installments.*.due_date'     => 'required_with:installments|date_format:Y-m-d',
             'installments.*.amount'       => 'required_with:installments|numeric|min:0.01|max:9999999',
+            'discount_approval'           => 'nullable|string|max:64',
         ], [
             'customer_id.required'         => 'Elige al cliente o paciente.',
             'customer_id.exists'           => 'Ese cliente no existe en tu empresa.',
@@ -418,6 +486,7 @@ class QuoteController extends Controller
         $salesRules = Sales::rules($tenant);
         $gross = 0.0;
         $totalDiscount = 0.0;
+        $taxLines = [];
 
         DB::table('quote_items')->where('tenant_id', $tenant->id)->where('quote_id', $quoteId)->delete();
 
@@ -430,6 +499,7 @@ class QuoteController extends Controller
 
             $gross = round($gross + $lineGross, 2);
             $totalDiscount = round($totalDiscount + $lineDiscount, 2);
+            $taxLines[] = ['amount' => $lineTotal] + \App\Support\Taxes::forLine($tenant->id, $item['item_type'], $item['reference_id'] ?? null, (float) $salesRules['tax_rate']);
 
             $sessionsTotal = isset($item['sessions_total'])
                 ? (int) $item['sessions_total']
@@ -466,7 +536,7 @@ class QuoteController extends Controller
             ]);
         }
 
-        $totals = Sales::totals($salesRules, $gross, $totalDiscount);
+        $totals = ['subtotal' => $gross, 'discount' => $totalDiscount] + Sales::totals($salesRules, round($gross - $totalDiscount, 2), 0, 0, $taxLines);
 
         if (!empty($validated['installments']) && !AppointmentFlow::rule($tenant, 'quotes.allow_installments')) {
             throw ValidationException::withMessages(['installments' => 'Tu empresa no usa cuotas en los presupuestos: actívalas en Configuración o deja el presupuesto en un solo pago.']);
@@ -518,9 +588,12 @@ class QuoteController extends Controller
         $validUntil = $validated['valid_until']
             ?? ($rules['validity_days'] > 0 ? now()->addDays($rules['validity_days'])->toDateString() : null);
 
-        $initialStatus = $validated['status'] ?? 'draft';
+        $this->assertProfessionalAtBranch($tenant->id, $validated['professional_id'] ?? null, $validated['branch_id'] ?? $user->branch_id);
 
-        $createdId = DB::transaction(function () use ($tenant, $user, $validated, $validUntil, $initialStatus) {
+        $initialStatus = $validated['status'] ?? 'draft';
+        $approval = $this->discountApproval($tenant, $user, $validated);
+
+        $createdId = DB::transaction(function () use ($tenant, $user, $validated, $validUntil, $initialStatus, $approval) {
             $quoteId = (string) Str::uuid();
             $code = Quotes::nextCode($tenant->id);
 
@@ -566,6 +639,8 @@ class QuoteController extends Controller
                 'created_at'    => now(),
             ]);
 
+            $this->noteApproval($tenant, $user, $quoteId, $approval, $initialStatus);
+
             return $quoteId;
         });
 
@@ -581,8 +656,9 @@ class QuoteController extends Controller
         $tenant = $this->tenant($request);
         $user = $request->user();
         $validated = $this->validateQuotePayload($request, $quote);
+        $approval = $this->discountApproval($tenant, $user, $validated, DB::table('quotes')->where('tenant_id', $tenant->id)->where('id', $quote)->value('id'));
 
-        DB::transaction(function () use ($tenant, $user, $quote, $validated) {
+        DB::transaction(function () use ($tenant, $user, $quote, $validated, $approval) {
             $row = DB::table('quotes')
                 ->where('tenant_id', $tenant->id)
                 ->where('id', $quote)
@@ -597,6 +673,8 @@ class QuoteController extends Controller
                     'title' => 'Solo se pueden modificar las líneas de un presupuesto en borrador o enviado.',
                 ]);
             }
+
+            $this->assertProfessionalAtBranch($tenant->id, $validated['professional_id'] ?? null, $validated['branch_id'] ?? $row->branch_id);
 
             $totals = $this->persistItemsAndInstallments($tenant, $row->id, $validated);
 
@@ -614,6 +692,8 @@ class QuoteController extends Controller
                 'notes'           => isset($validated['notes']) && trim($validated['notes']) !== '' ? trim($validated['notes']) : null,
                 'updated_at'      => now(),
             ]);
+
+            $this->noteApproval($tenant, $user, $row->id, $approval, $row->status);
         });
 
         return $this->index($request);

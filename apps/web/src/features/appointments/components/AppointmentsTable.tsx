@@ -17,6 +17,7 @@ import { formatMoney } from '@/lib/currency';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { apiError } from '../appointments';
+import Can from '@/app/components/common/Can';
 
 const PERIODS: { id: string; label: string; range: () => { from: string; to: string } }[] = [
   { id: 'today', label: 'Hoy', range: () => ({ from: todayISO(), to: todayISO() }) },
@@ -300,7 +301,7 @@ export default function AppointmentsTable() {
       <SuccessAlert message={notice} />
       {cut > 0 && (
         <p data-rows-cut className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-          Se muestran las primeras {cut} citas del periodo. Para ver las demás, elige un periodo más corto, un profesional o busca por cliente o código.
+          Se muestran las primeras {cut} {cut === 1 ? 'cita' : 'citas'} del periodo. Para ver las demás, elige un periodo más corto, un profesional o busca por cliente o código.
         </p>
       )}
       <div className="flex items-center gap-0.5 p-0.5 w-fit bg-white border border-slate-200 rounded-lg" role="radiogroup" aria-label="Cómo ver las citas" data-appointments-view>
@@ -323,9 +324,9 @@ export default function AppointmentsTable() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-2xl font-black text-brand-ink tracking-tight">Tablero del día</h1>
-            {can('agenda.create') && (
+            <Can permission="agenda.create" what="agendar citas">
               <button type="button" onClick={() => openNew()} className="px-4 py-2 text-sm font-bold bg-brand text-white rounded-lg hover:bg-brand-hover shadow-sm transition-colors">Nueva cita</button>
-            )}
+            </Can>
           </div>
           <DayBoard onOpen={openDetail} paused={isOpen} version={boardVersion} />
         </div>
@@ -334,7 +335,7 @@ export default function AppointmentsTable() {
         <DataTable<Appointment>
           title="Citas"
           primaryActionLabel="Nueva cita"
-          onPrimaryAction={can('agenda.create') ? () => openNew() : undefined}
+          onPrimaryAction={() => openNew()} primaryPermission="agenda.create"
           tabs={PERIODS.map((p) => ({ id: p.id, label: p.label, count: p.id === period ? appointments.length : undefined }))}
           activeTab={dateRange ? '' : period}
           onTabChange={(id) => { setPeriod(id); setActiveCard(''); }}

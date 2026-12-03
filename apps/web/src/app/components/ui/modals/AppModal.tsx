@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useId, useRef } from 'react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { AlertTriangle, Info } from 'lucide-react';
 
 interface AppModalProps {
@@ -28,13 +29,17 @@ export const AppModal: React.FC<AppModalProps> = ({
   isLoading = false,
   maxWidth = 'max-w-md'
 }) => {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useFocusTrap(boxRef, isOpen, isLoading ? undefined : onClose);
+
   if (!isOpen) return null;
 
   const isDanger = variant === 'danger';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fadeIn">
-      <div className={`bg-white rounded-2xl p-6 ${maxWidth} w-full shadow-2xl border border-slate-100 transform transition-all`}>
+      <div ref={boxRef} role={isDanger ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`focus:outline-none bg-white rounded-2xl p-6 ${maxWidth} w-full shadow-2xl border border-slate-100 transform transition-all`}>
         
         <div className="flex items-start gap-4">
           <div className={`p-2.5 rounded-xl shrink-0 ${
@@ -44,7 +49,7 @@ export const AppModal: React.FC<AppModalProps> = ({
           </div>
 
           <div className="flex-1">
-            <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
+            <h3 id={titleId} className="text-lg font-semibold text-slate-900">{title}</h3>
             {typeof message === 'string' ? (
               <p className="text-sm text-slate-500 mt-1.5 leading-relaxed whitespace-pre-line">
                 {message}

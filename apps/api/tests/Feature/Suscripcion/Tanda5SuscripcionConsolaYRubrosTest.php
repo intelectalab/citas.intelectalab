@@ -88,7 +88,7 @@ describe('suscripción: avisos, planes y pago anual', function () {
         expect((float) $row['discount'])->toBe($credit)->and($row['status_label'])->not->toBeEmpty();
     });
 
-    it('bajar de plan en la prueba no deja si este mes ya pasó las citas del plan nuevo', function () {
+    it('bajar de plan en la prueba avisa, sin frenar, si este mes ya pasó las citas del plan nuevo', function () {
         $co = $this->company(['plan' => self::PLAN_ESENCIAL, 'trial' => true]);
         DB::table('saas_plans')->where('id', '44444444-4444-4444-4444-444444444444')->update(['limits' => json_encode(['users' => 2, 'branches' => 1, 'professionals' => 1, 'appointments_month' => 0, 'whatsapp_month' => 100])]);
         $customer = $this->customer($co->tenant);
@@ -101,8 +101,9 @@ describe('suscripción: avisos, planes y pago anual', function () {
 
         $preview = $this->as($co->owner)->postJson('/api/billing/plan/preview', ['plan_id' => '44444444-4444-4444-4444-444444444444', 'billing_cycle' => 'monthly'])->assertOk()->json();
 
-        expect($preview['blocked'])->toBeTrue()
-            ->and(collect($preview['exceeded'])->pluck('key')->all())->toContain('appointments_month');
+        expect($preview['blocked'])->toBeFalse()
+            ->and(collect($preview['exceeded'])->pluck('key')->all())->not->toContain('appointments_month')
+            ->and(implode(' ', $preview['warnings']))->toContain('citas');
     });
 });
 
@@ -210,7 +211,7 @@ describe('consola', function () {
 
     it('crear una empresa valida el RUC, avisa de duplicados y puede cargar datos de ejemplo', function () {
         $existing = $this->company();
-        DB::table('companies')->where('tenant_id', $existing->tenant->id)->update(['tax_id' => '20111111111']);
+        DB::table('companies')->where('tenant_id', $existing->tenant->id)->update(['tax_id' => '20111111112']);
         $admin = t5Admin();
         $base = [
             'name' => 'Salón Nuevo T5', 'timezone' => 'America/Lima', 'status' => 'active',
@@ -220,9 +221,9 @@ describe('consola', function () {
         ];
 
         $this->as($admin)->postJson('/api/tenants', $base + ['tax_id' => '30111111111'])->assertStatus(422)->assertJsonValidationErrors('tax_id');
-        $this->as($admin)->postJson('/api/tenants', $base + ['tax_id' => '20111111111'])->assertStatus(409)->assertJsonPath('code', 'DUPLICATES');
+        $this->as($admin)->postJson('/api/tenants', $base + ['tax_id' => '20111111112'])->assertStatus(409)->assertJsonPath('code', 'DUPLICATES');
 
-        $res = $this->as($admin)->postJson('/api/tenants', $base + ['tax_id' => '20111111111', 'confirm_duplicates' => true, 'load_sample' => true])->assertCreated()->json();
+        $res = $this->as($admin)->postJson('/api/tenants', $base + ['tax_id' => '20111111112', 'confirm_duplicates' => true, 'load_sample' => true])->assertCreated()->json();
         $tenantId = $res['data']['id'];
 
         expect($res['sample']['customers'])->toBe(6)

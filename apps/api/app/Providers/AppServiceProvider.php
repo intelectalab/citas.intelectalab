@@ -25,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Database\Events\TransactionRolledBack::class, fn ($event) => \App\Support\Rls::apply($event->connection));
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandStarting::class, fn () => \App\Support\Rls::commandStarted());
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandFinished::class, fn () => \App\Support\Rls::commandFinished());
+        \App\Support\TenantJobs::register();
 
         $tooMany = fn (string $message) => fn () => response()->json(['message' => $message, 'code' => 'TOO_MANY_REQUESTS'], 429);
 
@@ -47,6 +48,33 @@ class AppServiceProvider extends ServiceProvider
                 ? Limit::perHour(max(1, (int) config('services.signup.per_hour_email', 5)))
                     ->by('signup-email|' . mb_strtolower(trim($request->input('email'))))
                     ->response($tooMany('Hubo muchos intentos de registro con este correo. Espera una hora o escríbenos para ayudarte.'))
+                : null,
+        ]));
+
+        RateLimiter::for('account', fn (Request $request) => Limit::perMinute(max(60, (int) config('security.rate.account_per_minute', 600)))
+            ->by('account|' . ($request->user()?->getAuthIdentifier() ?? $request->ip()))
+            ->response($tooMany('Se hicieron demasiadas solicitudes seguidas desde tu cuenta. Espera un minuto y vuelve a intentar.')));
+
+        RateLimiter::for('portal', fn (Request $request) => [
+            Limit::perMinute(max(30, (int) config('security.rate.portal_per_minute', 240)))
+                ->by('portal|' . ($request->user()?->getAuthIdentifier() ?? $request->ip()))
+                ->response($tooMany('Estás haciendo muchas consultas seguidas. Espera un minuto y vuelve a intentar.')),
+            Limit::perMinute(max(60, (int) config('security.rate.portal_per_minute', 240) * 2))
+                ->by('portal-ip|' . $request->ip())
+                ->response($tooMany('Estás haciendo muchas consultas seguidas. Espera un minuto y vuelve a intentar.')),
+        ]);
+
+        RateLimiter::for('public-api-ip', fn (Request $request) => Limit::perMinute(max(60, (int) config('security.rate.public_api_ip_per_minute', 300)))
+            ->by('public-api-ip|' . $request->ip())
+            ->response($tooMany('Se hicieron demasiadas solicitudes desde esta conexión. Espera un minuto y vuelve a intentar.')));
+
+        RateLimiter::for('password-forgot', fn (Request $request) => array_filter([
+            Limit::perMinute(5)->by('forgot-ip|' . $request->ip())
+                ->response($tooMany('Pediste varios enlaces seguidos. Espera un minuto y vuelve a intentar.')),
+            is_string($request->input('email')) && trim($request->input('email')) !== ''
+                ? Limit::perHour(max(1, (int) config('security.rate.forgot_per_hour_email', 5)))
+                    ->by('forgot-email|' . hash('sha256', mb_strtolower(trim($request->input('email')))))
+                    ->response($tooMany('Ya pediste varios enlaces para este correo. Espera una hora o revisa tu bandeja de entrada y la carpeta de spam.'))
                 : null,
         ]));
     }

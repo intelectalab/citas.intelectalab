@@ -33,6 +33,7 @@ class PaymentLinks
 
     public const STATUS_LABELS = [
         'pending'   => 'Esperando pago',
+        'confirming' => 'Pago recibido: por confirmar',
         'review'    => 'Comprobante en revisión',
         'paid'      => 'Pagado',
         'expired'   => 'Vencido',
@@ -41,6 +42,12 @@ class PaymentLinks
     ];
 
     public const GATEWAY_METHODS = ['link', 'deposit'];
+
+    public const WEBHOOK_PROVIDERS = ['culqi', 'mercadopago', 'izipay', 'simulated'];
+
+    public const CONFIRM_GRACE_MINUTES = 30;
+
+    public const CONFIRMING_MESSAGE = 'Recibimos tu pago. Falta el aviso de la pasarela que lo confirma: en unos segundos verás tu pago confirmado.';
 
     public const SLOT_TAKEN = 'Ese horario se acaba de ocupar. Elige otro.';
 
@@ -223,7 +230,7 @@ class PaymentLinks
             ->where('notes', Packages::ONLINE_NOTE)
             ->where('status', 'pending')
             ->where('paid', 0)
-            ->whereNotExists(fn ($q) => $q->from('payment_links')->whereColumn('payment_links.sale_id', 'sales.id')->whereIn('payment_links.status', ['pending', 'review']))
+            ->whereNotExists(fn ($q) => $q->from('payment_links')->whereColumn('payment_links.sale_id', 'sales.id')->whereIn('payment_links.status', ['pending', 'confirming', 'review']))
             ->get();
 
         foreach ($sales as $sale) {
@@ -365,7 +372,7 @@ class PaymentLinks
 
     public static function cancel(object $link, string $reason): void
     {
-        DB::table('payment_links')->where('id', $link->id)->where('status', 'pending')
+        DB::table('payment_links')->where('id', $link->id)->whereIn('status', ['pending', 'confirming'])
             ->update(['status' => 'cancelled', 'cancel_reason' => mb_substr($reason, 0, 255), 'updated_at' => now()]);
     }
 
@@ -375,7 +382,7 @@ class PaymentLinks
             return;
         }
 
-        DB::table('payment_links')->where('sale_id', $saleId)->where('status', 'pending')
+        DB::table('payment_links')->where('sale_id', $saleId)->whereIn('status', ['pending', 'confirming'])
             ->update(['status' => 'cancelled', 'cancel_reason' => mb_substr($reason, 0, 255), 'updated_at' => now()]);
     }
 
@@ -537,9 +544,17 @@ class PaymentLinks
         abort_unless($provider instanceof \App\Support\Payments\NiubizPaymentProvider, 422, self::NOT_CONNECTED);
 
         $event = $provider->authorize($link, $transactionToken);
-        $result = self::handle('niubiz', $event, $link->tenant_id);
 
-        return $event['type'] === 'payment.approved' ? $result : ['status' => 'rejected', 'message' => $event['message'] ?? $result['message']];
+        if ($event['type'] !== 'payment.approved') {
+            $result = self::handle('niubiz', $event, $link->tenant_id);
+
+            return ['status' => 'rejected', 'message' => $event['message'] ?? $result['message']];
+        }
+
+        $result = self::markConfirming($link, 'niubiz', $event);
+        $confirmed = self::check(DB::table('payment_links')->where('id', $link->id)->first(), true, true);
+
+        return $confirmed ?? $result;
     }
 
     public static function payWithCulqi(string $token, string $culqiToken, ?string $email, ?array $authentication = null, ?string $device = null): array
@@ -595,7 +610,7 @@ class PaymentLinks
         if ($event['type'] === 'payment.approved') {
             DB::table('payment_links')->where('id', $link->id)->update(['external_id' => $event['external_id'], 'updated_at' => now()]);
 
-            return self::handle('culqi', $event);
+            return self::markConfirming(DB::table('payment_links')->where('id', $link->id)->first(), 'culqi', $event);
         }
 
         self::handle('culqi', $event);
@@ -671,9 +686,9 @@ class PaymentLinks
         }
     }
 
-    public static function check(object $link, bool $force = false): ?array
+    public static function check(object $link, bool $force = false, bool $reconcile = false): ?array
     {
-        if (!in_array($link->status, ['pending', 'expired', 'cancelled'], true) || !$link->external_id || $link->provider === 'simulated') {
+        if (!in_array($link->status, ['pending', 'confirming', 'expired', 'cancelled'], true) || !$link->external_id || $link->provider === 'simulated') {
             return null;
         }
 
@@ -696,7 +711,46 @@ class PaymentLinks
             return null;
         }
 
+        if ($event['type'] === 'payment.approved' && !$reconcile && in_array($link->provider, self::WEBHOOK_PROVIDERS, true)) {
+            return $link->status === 'pending' ? self::markConfirming($link, $link->provider, $event) : null;
+        }
+
         return self::handle($link->provider, $event);
+    }
+
+    public static function confirmReady(): bool
+    {
+        static $ready = null;
+
+        return $ready ??= self::ready() && Schema::hasColumn('payment_links', 'confirming_at');
+    }
+
+    public static function waitsForNotice(string $provider): bool
+    {
+        return in_array($provider, self::WEBHOOK_PROVIDERS, true);
+    }
+
+    public static function markConfirming(object $link, string $provider, array $event): array
+    {
+        if (!self::confirmReady()) {
+            return self::handle($provider, $event, $link->tenant_id);
+        }
+
+        $values = ['status' => 'confirming', 'updated_at' => now(), 'confirming_at' => now(), 'gateway_reference' => mb_substr((string) ($event['external_id'] ?? $event['reference'] ?? ''), 0, 120) ?: null];
+
+        if ($link->purpose === 'deposit' && self::holdReady()) {
+            $values['held_until'] = now()->addDay();
+        }
+
+        $changed = DB::table('payment_links')->where('id', $link->id)->where('status', 'pending')->update($values);
+
+        if ($changed) {
+            self::log($link, $provider, ['event_id' => $event['event_id'] . ':recibido', 'type' => 'payment.received', 'payload' => $event['payload'] ?? []], 'processed', self::waitsForNotice($provider)
+                ? 'La pasarela aceptó el cobro: falta su aviso para confirmarlo.'
+                : 'La pasarela aceptó el cobro: se confirma consultando su estado.');
+        }
+
+        return ['status' => 'confirming', 'message' => self::CONFIRMING_MESSAGE];
     }
 
     public static function checkPending(): int
@@ -708,7 +762,7 @@ class PaymentLinks
         $count = 0;
 
         DB::table('payment_links')
-            ->whereIn('status', ['pending', 'expired', 'cancelled'])
+            ->whereIn('status', ['pending', 'confirming', 'expired', 'cancelled'])
             ->where('provider', '!=', 'simulated')
             ->whereNotNull('external_id')
             ->where('created_at', '>', now()->subDays(3))
@@ -716,7 +770,10 @@ class PaymentLinks
             ->limit(200)
             ->get()
             ->each(function ($link) use (&$count) {
-                if (self::check($link, true)) {
+                $reconcile = !self::waitsForNotice($link->provider)
+                    || ($link->status === 'confirming' && Carbon::parse($link->confirming_at ?? $link->updated_at)->lt(now()->subMinutes(self::CONFIRM_GRACE_MINUTES)));
+
+                if (Rls::asTenant($link->tenant_id, fn () => self::check($link, true, $reconcile))) {
                     $count++;
                 }
             });
@@ -729,13 +786,79 @@ class PaymentLinks
         $link = DB::table('payment_links')->where('token', $token)->first();
         abort_unless($link && $link->provider === 'simulated' && self::simulationAllowed(), 404);
 
-        return self::handle('simulated', [
+        $event = [
             'event_id'  => 'evt_' . Str::lower(Str::random(16)),
             'type'      => $result === 'approved' ? 'payment.approved' : 'payment.rejected',
             'reference' => $link->external_id ?? $link->token,
             'amount'    => (float) $link->amount,
             'payload'   => ['simulated' => true, 'result' => $result],
+        ];
+
+        if ($result !== 'approved') {
+            return self::handle('simulated', $event);
+        }
+
+        $answer = self::markConfirming($link, 'simulated', $event);
+
+        if ($answer['status'] === 'confirming') {
+            $tenantId = $link->tenant_id;
+            app()->terminating(fn () => self::sendSimulatedNotice($tenantId, $event));
+        }
+
+        return $answer;
+    }
+
+    public static function sendSimulatedNotice(string $tenantId, array $event): array
+    {
+        $body = json_encode([
+            'event_id'  => $event['event_id'],
+            'type'      => $event['type'],
+            'reference' => $event['reference'],
+            'amount'    => $event['amount'],
+            'simulated' => true,
         ]);
+
+        $request = \Illuminate\Http\Request::create('/api/webhooks/payments/simulated/' . $tenantId, 'POST', [], [], [], [
+            'CONTENT_TYPE'     => 'application/json',
+            'HTTP_X_SIGNATURE' => SimulatedPaymentProvider::sign($body),
+        ], $body);
+
+        $controller = app(\App\Http\Controllers\Api\PaymentController::class);
+
+        try {
+            $response = Rls::asTenant($tenantId, fn () => $controller->webhook($request, 'simulated', $tenantId));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ['status' => 'failed'];
+        }
+
+        return $response instanceof \Illuminate\Http\JsonResponse ? (array) $response->getData(true) : ['status' => 'processed'];
+    }
+
+    public static function checkConfirming(): int
+    {
+        if (!self::confirmReady()) {
+            return 0;
+        }
+
+        $count = 0;
+
+        DB::table('payment_links')
+            ->where('status', 'confirming')
+            ->where('provider', '!=', 'simulated')
+            ->whereNotNull('external_id')
+            ->where(fn ($q) => $q->whereNotIn('provider', self::WEBHOOK_PROVIDERS)->orWhere('confirming_at', '<', now()->subMinutes(self::CONFIRM_GRACE_MINUTES)))
+            ->orderBy('confirming_at')
+            ->limit(100)
+            ->get()
+            ->each(function ($link) use (&$count) {
+                if (Rls::asTenant($link->tenant_id, fn () => self::check($link, true, true))) {
+                    $count++;
+                }
+            });
+
+        return $count;
     }
 
     private static function log(?object $link, string $provider, array $event, string $status, ?string $message): void
@@ -780,6 +903,10 @@ class PaymentLinks
             }
 
             if ($event['type'] === 'payment.rejected') {
+                if ($link->status === 'confirming') {
+                    DB::table('payment_links')->where('id', $link->id)->update(['status' => 'pending', 'updated_at' => now()] + ($link->purpose === 'deposit' && self::holdReady() ? ['held_until' => self::holdUntil($link->expires_at)] : []));
+                }
+
                 self::log($link, $provider, $event, 'processed', 'Pago rechazado: el cliente puede intentarlo de nuevo.');
 
                 return ['status' => 'rejected', 'message' => 'El pago fue rechazado. Puedes intentarlo con otra tarjeta u otro medio.'];
@@ -799,7 +926,7 @@ class PaymentLinks
 
             $tenant = Tenant::with(['settings', 'activeSubscription.plan'])->find($link->tenant_id);
 
-            if ($link->status !== 'pending') {
+            if (!in_array($link->status, ['pending', 'confirming'], true)) {
                 return self::refundUnexpected($tenant, $link, $provider, $event, $link->status === 'paid'
                     ? 'Este link ya estaba pagado'
                     : 'Este link ya no estaba vigente (' . mb_strtolower(self::STATUS_LABELS[$link->status] ?? $link->status) . ')');
@@ -906,7 +1033,7 @@ class PaymentLinks
         $sale = DB::table('sales')->where('id', $sale->id)->first();
 
         if ($isPaid) {
-            Invoicing::issue($tenant, $sale, Invoicing::validated($tenant, ['doc_type' => Invoicing::FACTURA === Invoicing::defaultType($tenant) ? Invoicing::types($tenant)[0] : Invoicing::defaultType($tenant)]), null);
+            Invoicing::issueOnPayment($tenant, $sale, Invoicing::validated($tenant, ['doc_type' => Invoicing::FACTURA === Invoicing::defaultType($tenant) ? Invoicing::types($tenant)[0] : Invoicing::defaultType($tenant)]), null);
             Packages::issueForSale($tenant, $sale, null);
             Memberships::issueForSale($tenant, $sale, null);
             Loyalty::issueForSale($tenant, $sale, null);
@@ -1056,10 +1183,11 @@ class PaymentLinks
             }
 
             $hours = max(0, (int) AppointmentFlow::rule($tenant, 'booking.deposit_refund_hours'));
-            $onTime = $to === AppointmentFlow::CANCELLED && now()->lte($appointment->starts_at->copy()->subHours($hours));
+            $noShowReturns = $to === AppointmentFlow::NO_SHOW && !(bool) AppointmentFlow::rule($tenant, 'noshow.keep_deposit');
+            $onTime = $noShowReturns || ($to === AppointmentFlow::CANCELLED && now()->lte($appointment->starts_at->copy()->subHours($hours)));
 
             if ($onTime && $sale->customer_id && self::onCancel($tenant) === 'credit') {
-                CustomerCredit::fromDeposit($tenant, $sale, $appointment, $deposit);
+                CustomerCredit::fromDeposit($tenant, $sale, $appointment, $deposit, $noShowReturns ? 'no asistió' : 'canceló a tiempo');
 
                 return;
             }
@@ -1075,7 +1203,7 @@ class PaymentLinks
                         $userId,
                         'payment.deposit_refund_due',
                         'Adelanto por devolver',
-                        "{$who} canceló a tiempo la cita {$appointment->code}. Devuélvele " . Currency::format($deposit, $sale->currency ?? null) . " desde la venta {$sale->code}.",
+                        "{$who} " . ($noShowReturns ? 'no asistió a' : 'canceló a tiempo') . " la cita {$appointment->code}. Devuélvele " . Currency::format($deposit, $sale->currency ?? null) . " desde la venta {$sale->code}.",
                         '/sales',
                         'sale',
                         $sale->id,
@@ -1100,7 +1228,8 @@ class PaymentLinks
     private static function retain(Tenant $tenant, object $sale, Appointment $appointment, float $deposit, string $to): void
     {
         $rules = Sales::rules($tenant);
-        $totals = Sales::totals($rules, $deposit);
+        $tax = Taxes::forLine($tenant->id, 'deposit', $appointment->service_id, (float) $rules['tax_rate']);
+        $totals = Sales::totals($rules, $deposit, 0, 0, [['amount' => $deposit] + $tax]);
         $why = $to === AppointmentFlow::NO_SHOW ? 'no asistió' : 'canceló tarde';
         $appointment->loadMissing('service');
 
@@ -1123,7 +1252,7 @@ class PaymentLinks
             'total'           => $deposit,
             'professional_id' => $appointment->professional_id,
             'appointment_id'  => $appointment->id,
-        ]);
+        ] + Taxes::itemColumns($tax));
 
         DB::table('sales')->where('id', $sale->id)->update([
             'subtotal'        => $totals['subtotal'],
@@ -1136,10 +1265,10 @@ class PaymentLinks
             'paid_at'         => now(),
             'deposit_outcome' => 'retained',
             'updated_at'      => now(),
-        ]);
+        ] + Taxes::saleColumns($totals));
 
         $sale = DB::table('sales')->where('id', $sale->id)->first();
-        Invoicing::issue($tenant, $sale, Invoicing::validated($tenant, ['doc_type' => Invoicing::FACTURA === Invoicing::defaultType($tenant) ? Invoicing::types($tenant)[0] : Invoicing::defaultType($tenant)]), null);
+        Invoicing::issueOnPayment($tenant, $sale, Invoicing::validated($tenant, ['doc_type' => Invoicing::FACTURA === Invoicing::defaultType($tenant) ? Invoicing::types($tenant)[0] : Invoicing::defaultType($tenant)]), null);
         Webhooks::salePaid($tenant->id, $sale);
     }
 

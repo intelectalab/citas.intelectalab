@@ -23,7 +23,7 @@ function rev7Signup($test, string $ruc)
     return $test->postJson('/api/register-tenant', [
         'ruc' => $ruc, 'company_name' => 'Spa Rev7 ' . Str::upper(Str::random(4)), 'department' => 'Lima',
         'first_name' => 'Rosa', 'last_name' => 'Quispe', 'email' => 'rosa.rev7.' . Str::lower(Str::random(6)) . '@correo.test',
-        'password' => 'clave-segura-123', 'plan_id' => TestCase::PLAN_PROFESIONAL,
+        'password' => 'Clave-segura-123', 'accept_terms' => true, 'plan_id' => TestCase::PLAN_PROFESIONAL,
         'form_token' => SignupGuard::token(now()->subMinute()),
     ]);
 }

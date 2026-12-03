@@ -6,7 +6,7 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Eye, KeyRound, Pencil, ShieldCheck, SlidersHorizontal, Trash2, UserCheck, UserX, Users } from 'lucide-react';
+import { AlertTriangle, Copy, Eye, KeyRound, Pencil, ShieldCheck, SlidersHorizontal, Trash2, UserCheck, UserX, Users } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
@@ -42,6 +42,7 @@ export default function UsersRolesBoard() {
   const [userFormOpen, setUserFormOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<StaffUser | null>(null);
   const [roleFormOpen, setRoleFormOpen] = useState(false);
+  const [copyingRole, setCopyingRole] = useState<{ id: string; name: string } | null>(null);
   const [credentials, setCredentials] = useState<(NewCredentials & { title: string }) | null>(null);
   const [resetting, setResetting] = useState<StaffUser | null>(null);
   const [deletingRole, setDeletingRole] = useState<RoleRow | null>(null);
@@ -140,7 +141,7 @@ export default function UsersRolesBoard() {
 
   const userCards: MetricCardItem[] = [
     ...(usage && usage.limit !== null ? [{
-      title: `Cuentas de ${usage.limit} del plan${limitReached ? ': tope alcanzado' : ''}`,
+      title: `Cuentas de ${usage.limit} del plan, sin el dueño${limitReached ? ': tope alcanzado' : ''}`,
       value: usage.used,
       icon: <Users size={18} />,
       iconColorClass: limitReached ? 'text-amber-500' : 'text-slate-500',
@@ -334,6 +335,11 @@ export default function UsersRolesBoard() {
           <Link href={`/users/roles/${role.id}`} title={`Ver los permisos de ${role.name}`} className={`${iconButton} hover:text-indigo-600 hover:bg-indigo-50`}>
             <Eye size={16} />
           </Link>
+          {can.create && (
+            <button data-copy-role={role.name} title={`Copiar ${role.name} para crear un rol propio`} onClick={() => { setError(''); setNotice(''); setCopyingRole({ id: role.id, name: role.name }); }} className={`${iconButton} hover:text-brand-accent hover:bg-slate-50`}>
+              <Copy size={16} />
+            </button>
+          )}
           {can.delete && !role.is_system && (
             <button data-delete-role={role.name} title={`Eliminar ${role.name}`} onClick={() => { setError(''); setNotice(''); setDeletingRole(role); }} className={`${iconButton} hover:text-red-600 hover:bg-red-50`}>
               <Trash2 size={16} />
@@ -443,7 +449,7 @@ export default function UsersRolesBoard() {
         {tab === 'users' && myBranch && <span className="block mb-1 font-semibold text-slate-600" data-my-branch>Ves al personal de tu sede, {myBranch.name}. Lo que registres queda en esa sede.</span>}
         {tab === 'users'
           ? 'Cada persona tiene un rol, y el rol decide qué puede hacer. Toca su nombre para ver, pantalla por pantalla, a qué puede acceder, y para apagarle o encenderle algo solo a ella. Quienes atienden citas se registran desde la pantalla de profesionales.'
-          : 'Toca un rol para ver y cambiar lo que permite: el cambio rige al instante para todas las personas que lo tienen. Con "Nuevo rol" creas uno propio, por ejemplo copiando Recepción y apagándole lo que no deba hacer.'}
+          : 'Toca un rol para ver lo que permite. Los de fábrica no se cambian; para ajustar uno, cópialo y cambia la copia: el cambio rige al instante para todas las personas que la tienen.'}
       </p>
 
       <FormUser
@@ -461,6 +467,15 @@ export default function UsersRolesBoard() {
         onClose={() => setRoleFormOpen(false)}
         initialData={null}
         roles={roleOptions}
+        onSaved={(id) => router.push(`/users/roles/${id}`)}
+      />
+
+      <FormRole
+        isOpen={copyingRole !== null}
+        onClose={() => setCopyingRole(null)}
+        initialData={null}
+        roles={roleOptions}
+        copyFrom={copyingRole}
         onSaved={(id) => router.push(`/users/roles/${id}`)}
       />
 

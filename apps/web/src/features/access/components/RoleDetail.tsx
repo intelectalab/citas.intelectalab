@@ -4,7 +4,7 @@ import BackLink from '@/app/components/common/BackLink';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { LayoutList, Loader2, Lock, Pencil, RotateCcw, ShieldCheck, Sparkles, Trash2, Users } from 'lucide-react';
+import { Copy, LayoutList, Loader2, Lock, Pencil, RotateCcw, ShieldCheck, Sparkles, Trash2, Users } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { PagedList } from '@/app/components/common/Pager';
@@ -30,6 +30,8 @@ interface Detail {
   can_edit: boolean;
   can_delete: boolean;
   can_restore: boolean;
+  can_copy?: boolean;
+  modified?: boolean;
   grid: GridModule[];
   users: RolePerson[];
   scope_ready?: boolean;
@@ -52,6 +54,7 @@ export default function RoleDetail() {
   const [assign, setAssign] = useState<Record<string, string>>({});
   const [focus, setFocus] = useState('');
   const [editing, setEditing] = useState(false);
+  const [copying, setCopying] = useState<{ id: string; name: string } | null>(null);
   const [confirm, setConfirm] = useState<'restore' | 'delete' | null>(null);
 
   const load = useCallback(() => {
@@ -197,6 +200,13 @@ export default function RoleDetail() {
 
             {role.description && <p className="text-sm text-slate-600">{role.description}</p>}
 
+            {role.is_system && !role.locked && (
+              <p className="text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2" data-note="system-role">
+                Los roles de fábrica no se cambian, así siempre sabes qué hace cada uno. Para ajustarlo, cópialo y cambia la copia.
+                {detail.modified && ' Este tiene cambios hechos antes de esta regla: se respetan, y puedes volverlo a como nació.'}
+              </p>
+            )}
+
             <div className="space-y-2 pt-1" data-card="scope">
               <span className="block text-[11px] font-bold text-slate-400">Qué ve quien tiene este rol</span>
               <div className="grid gap-2" role="radiogroup" aria-label="Qué ve">
@@ -259,8 +269,13 @@ export default function RoleDetail() {
               )}
             </div>
 
-            {(detail.can_restore || detail.can_delete) && (
+            {(detail.can_restore || detail.can_delete || detail.can_copy) && (
               <div className="flex flex-wrap gap-2 pt-1">
+                {detail.can_copy && (
+                  <button type="button" data-action="copy-role" onClick={() => { setError(''); setNotice(''); setCopying({ id: role.id, name: role.name }); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-brand-accent border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors">
+                    <Copy size={13} /> Copiar
+                  </button>
+                )}
                 {detail.can_restore && (
                   <button type="button" data-action="restore-role" onClick={() => { setError(''); setNotice(''); setConfirm('restore'); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-brand-accent border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors">
                     <RotateCcw size={13} /> Volver a como nació
@@ -331,7 +346,9 @@ export default function RoleDetail() {
               <p className="text-xs text-slate-500 font-medium mt-1 max-w-3xl">
                 {role.locked
                   ? 'El Administrador puede todo y no se le quitan permisos: así la empresa nunca se queda sin alguien que pueda arreglar las cosas.'
-                  : `Cada interruptor vale para todas las personas con este rol, al instante. Para cambiarle algo a una sola persona, entra a su página. Toca el nombre de una pantalla para leer qué permite cada uno.`}
+                  : role.is_system
+                    ? 'Así viene de fábrica. Para cambiarle algo a una sola persona, entra a su página; para otro conjunto de permisos, copia este rol.'
+                    : `Cada interruptor vale para todas las personas con este rol, al instante. Para cambiarle algo a una sola persona, entra a su página. Toca el nombre de una pantalla para leer qué permite cada uno.`}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -358,6 +375,15 @@ export default function RoleDetail() {
         initialData={role}
         roles={[]}
         onSaved={() => { setNotice('Los cambios se guardaron.'); load(); }}
+      />
+
+      <FormRole
+        isOpen={copying !== null}
+        onClose={() => setCopying(null)}
+        initialData={null}
+        roles={[]}
+        copyFrom={copying}
+        onSaved={(id) => router.push(`/users/roles/${id}`)}
       />
 
       <AppModal

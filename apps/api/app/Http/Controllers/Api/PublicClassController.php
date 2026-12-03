@@ -60,12 +60,7 @@ class PublicClassController extends Controller
         abort_unless($row, 404, 'Esa clase ya no está disponible en línea.');
 
         $validated = $request->validate([
-            'first_name'       => 'required|string|max:100',
-            'last_name'        => 'required|string|max:100',
-            'type_document_id' => 'nullable|uuid|exists:type_documents,id',
-            'document_number'  => 'required|string|min:6|max:20|regex:/^[A-Za-z0-9-]+$/',
-            'phone'            => 'required|string|min:6|max:30|regex:/^[0-9+\s()-]+$/',
-            'email'            => 'required|email|max:190',
+            ...PublicBooking::guestRules($tenant),
             'accept_privacy'   => 'accepted',
             'request_key'      => 'required|uuid',
             'website'          => 'nullable|string|max:0',
@@ -74,15 +69,16 @@ class PublicClassController extends Controller
             'website.max'             => 'No se pudo completar la inscripción.',
             'document_number.regex'   => 'Escribe el documento solo con letras y números.',
             'phone.regex'             => 'Escribe el celular solo con números.',
+            ...PublicBooking::GUEST_MESSAGES,
         ]);
 
-        $cacheKey = "public-class:{$tenant->id}:{$validated['request_key']}";
+        $cacheKey = \App\Support\TenantKeys::for($tenant->id, 'public-class', $validated['request_key']);
 
         if ($previous = Cache::get($cacheKey)) {
             return response()->json($previous, 201);
         }
 
-        $existing = PublicBooking::findCustomer($tenant, $validated);
+        $existing = PublicBooking::findForBooking($tenant, $validated);
 
         if ($existing) {
             $strikes = OnlineBooking::state($tenant, $existing->id);

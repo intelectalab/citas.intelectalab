@@ -371,6 +371,10 @@ class MessageController extends Controller
                 throw ValidationException::withMessages(['password' => 'Pega la clave (API key) del servicio de correo.']);
             }
 
+            if (!$api && app()->isProduction() && !\App\Support\SafeUrl::publicHost((string) $validated['host'])) {
+                throw ValidationException::withMessages(['host' => 'Ese servidor de correo es de una red interna: usa el servidor SMTP público que te da tu proveedor de correo.']);
+            }
+
             $settings = [
                 'transport'    => $api ? 'api' : 'smtp',
                 'service'      => $api ? $validated['service'] : null,

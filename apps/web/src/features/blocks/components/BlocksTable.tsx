@@ -15,7 +15,7 @@ import FormBlock from './FormBlock';
 import HolidaysTable from './HolidaysTable';
 import { KIND_STYLES, STATE_LABELS, durationLabel, isAllDay, rangeLabel, type Block, type BlockOptions } from '../blocks';
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
-import { useAuth } from '@/hooks/useAuth';
+import Can from '@/app/components/common/Can';
 
 const PERIODS = [
   { id: 'current', label: 'Vigentes y próximos' },
@@ -35,7 +35,6 @@ const CARDS: { id: string; title: string; match: (b: Block) => boolean; icon: Re
 const normalize = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export default function BlocksTable() {
-  const { can } = useAuth();
   const vocab = useVocabulary();
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [options, setOptions] = useState<BlockOptions | null>(null);
@@ -249,21 +248,21 @@ export default function BlocksTable() {
       header: 'Acciones',
       cell: (b) => b.can_manage ? (
         <div key={`actions-${b.id}`} className="flex items-center gap-1">
-          {can('blocks.edit') && (<button
+          <Can permission="blocks.edit" what="editar bloqueos"><button
             onClick={() => { setEditing(b); setFormOpen(true); }}
             title="Editar"
             className="p-1.5 text-slate-400 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors"
           >
             <Edit2 size={16} />
-          </button>)}
-          {can('blocks.delete') && (<button
+          </button></Can>
+          <Can permission="blocks.delete" what="eliminar bloqueos"><button
             data-delete={b.id}
             onClick={() => { setDeleteError(''); setDeleting(b); }}
             title="Eliminar"
             className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
           >
             <Trash2 size={16} />
-          </button>)}
+          </button></Can>
         </div>
       ) : (
         <span key={`actions-${b.id}`} className="text-sm text-slate-300">—</span>
@@ -285,7 +284,7 @@ export default function BlocksTable() {
         <DataTable<Block>
           title="Bloqueos y ausencias"
           primaryActionLabel="Nuevo bloqueo"
-          onPrimaryAction={can('blocks.create') ? () => { setEditing(null); setFormOpen(true); } : undefined}
+          onPrimaryAction={() => { setEditing(null); setFormOpen(true); }} primaryPermission="blocks.create"
           tabs={tabs}
           activeTab={period}
           onTabChange={changeTab}

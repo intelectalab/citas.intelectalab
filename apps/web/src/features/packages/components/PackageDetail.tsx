@@ -21,6 +21,7 @@ import { cleanAmount, money, momentOf } from '@/features/sales/sales';
 import SchedulePanel from './SchedulePanel';
 import { UsageBar } from './PackagesBoard';
 import { STATUS_BADGES, dayLabel, daysLeftLabel, hour12, sessionsLabel, shortDate, type PackageDetailData, type ScheduleDetails } from '../packages';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const smallLabel = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
@@ -38,6 +39,7 @@ const LATE_TEXT: Record<string, string> = {
 type Drawer = 'use' | 'extend' | 'cancel' | null;
 
 export default function PackageDetail() {
+  const vocab = useVocabulary();
   const params = useParams();
   const id = String(params?.id ?? '');
   const [data, setData] = useState<PackageDetailData | null>(null);
@@ -85,7 +87,7 @@ export default function PackageDetail() {
     setReason('');
     setNote('');
     setDays('30');
-    if (which === 'use') setServiceId(data?.items.find((i) => i.available > 0)?.service_id ?? '');
+    if (which === 'use') setServiceId((data?.items.find((i) => i.available > 0) ?? (data?.allow_overdraw ? data.items[0] : undefined))?.service_id ?? '');
     if (which === 'cancel' && data?.refund) {
       setRefund(data.refund.amount > 0 && !data.refund.blocked);
       setAmount(data.refund.amount.toFixed(2));
@@ -143,17 +145,17 @@ export default function PackageDetail() {
   const refundInfo = data.refund;
 
   const facts: [React.ReactNode, string, React.ReactNode][] = [
-    [<User key="u" size={15} />, 'Cliente', data.customer ? <CustomerLink id={data.customer.id}>{data.customer.name}</CustomerLink> : '—'],
+    [<User key="u" size={15} />, vocab.client, data.customer ? <CustomerLink id={data.customer.id}>{data.customer.name}</CustomerLink> : '—'],
     [<Wallet key="w" size={15} />, 'Precio', money(data.price, data.currency)],
     [<Receipt key="r" size={15} />, 'Venta', data.sale ? `${data.sale.code} · ${data.sale.status_label}` : 'Sin venta registrada'],
     [<Clock key="c" size={15} />, 'Comprado', shortDate(data.purchased_at)],
-    [<Hourglass key="h" size={15} />, 'Vigencia', `${daysLeftLabel(data)} (${shortDate(data.expires_at)})`],
+    [<Hourglass key="h" size={15} />, 'Vigencia', data.status === 'active' ? `${daysLeftLabel(data)} (${shortDate(data.expires_at)})` : daysLeftLabel(data)],
     [<Store key="s" size={15} />, 'Vendido en', data.branch?.name ?? '—'],
     ...(data.professional ? [[<User key="p" size={15} />, 'Lo atiende', <ProfessionalLink key="pl" id={data.professional.id}>{data.professional.name}</ProfessionalLink>] as [React.ReactNode, string, React.ReactNode]] : []),
   ];
 
   const stats = [
-    { id: 'used', title: 'Usadas', value: data.sessions_used, note: `de ${data.sessions_total}`, icon: <CheckCircle2 size={18} />, color: 'text-brand-ink' },
+    { id: 'used', title: 'Usadas', value: Math.min(data.sessions_used, data.sessions_total), note: data.sessions_used > data.sessions_total ? `de ${data.sessions_total} · ${sessionsLabel(data.sessions_used - data.sessions_total)} sin saldo` : `de ${data.sessions_total}`, icon: <CheckCircle2 size={18} />, color: 'text-brand-ink' },
     { id: 'scheduled', title: 'Con cita', value: data.sessions_scheduled, note: 'agendadas', icon: <CalendarClock size={18} />, color: 'text-brand-accent' },
     { id: 'available', title: 'Sin fecha', value: data.sessions_available, note: 'por agendar', icon: <Layers size={18} />, color: 'text-emerald-600' },
     { id: 'pending', title: 'Por atender', value: money(data.pending_value, data.currency), note: 'ya cobrado', icon: <Wallet size={18} />, color: 'text-violet-600' },
@@ -202,7 +204,7 @@ export default function PackageDetail() {
                 <CalendarPlus size={16} /> Agendar sesiones ({single!.available} sin fecha)
               </button>
             )}
-            {data.can.use && data.status === 'active' && data.sessions_available > 0 && (
+            {data.can.use && ((data.status === 'active' && data.sessions_available > 0) || (Boolean(data.allow_overdraw) && ['active', 'consumed'].includes(data.status))) && (
               <button type="button" data-action="use" onClick={() => open('use')} className={`${actionButton} border border-slate-200 text-slate-700 hover:bg-slate-50`}>
                 <CheckCircle2 size={16} /> Registrar uso sin cita
               </button>
@@ -336,11 +338,11 @@ export default function PackageDetail() {
       </div>
 
       <FormDrawer isOpen={drawer === 'use'} onClose={() => setDrawer(null)} title="Registrar uso sin cita" subtitle={`${data.code} · ${data.customer?.name ?? ''}`} icon={<CheckCircle2 size={20} />}>
-        <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); submit(`/packages/${id}/usages`, { service_id: serviceId, note }, (fresh) => `Se descontó una sesión. Quedan ${sessionsLabel(fresh.sessions_total - fresh.sessions_used)}.`); }} data-use-form>
+        <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); submit(`/packages/${id}/usages`, { service_id: serviceId, note }, (fresh) => fresh.sessions_used > fresh.sessions_total ? `Se descontó una sesión sin saldo: ya usó ${sessionsLabel(fresh.sessions_used - fresh.sessions_total)} más de las que compró.` : `Se descontó una sesión. Quedan ${sessionsLabel(fresh.sessions_total - fresh.sessions_used)}.`); }} data-use-form>
           <p className="text-sm text-slate-600">Úsalo solo cuando la sesión no tuvo cita, por ejemplo en una campaña. Las sesiones con cita se descuentan solas al atenderlas.</p>
           {data.items.length > 1 && (
             <Select label="Servicio *" value={serviceId} clearable={false} onChange={(e) => setServiceId(String(e.target.value))}
-              options={data.items.filter((i) => i.available > 0).map((i) => ({ value: i.service_id, label: `${i.name} (${i.available} sin fecha)` }))} />
+              options={data.items.filter((i) => i.available > 0 || data.allow_overdraw).map((i) => ({ value: i.service_id, label: i.available > 0 ? `${i.name} (${i.available} sin fecha)` : `${i.name} (sin saldo)` }))} />
           )}
           <div>
             <label className={labelClass} htmlFor="use-note">Por qué se registra a mano *</label>

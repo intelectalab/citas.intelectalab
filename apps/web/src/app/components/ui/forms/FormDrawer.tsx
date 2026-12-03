@@ -1,7 +1,8 @@
 'use client';
 
 import { X } from 'lucide-react';
-import React, { useEffect } from 'react';
+import React, { useId, useRef } from 'react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface FormDrawerProps {
   isOpen: boolean;
@@ -14,13 +15,9 @@ interface FormDrawerProps {
 }
 
 export default function FormDrawer({ isOpen, onClose, title, subtitle, icon, children, maxWidth = 'max-w-xl' }: FormDrawerProps) {
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (isOpen) window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useFocusTrap(panelRef, isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -32,7 +29,7 @@ export default function FormDrawer({ isOpen, onClose, title, subtitle, icon, chi
       />
 
       <div className="absolute inset-y-0 right-0 max-w-full flex">
-        <div className={`w-screen ${maxWidth} bg-white shadow-2xl border-l border-slate-200 flex flex-col transform transition-transform duration-300 ease-in-out`}>
+        <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`w-screen ${maxWidth} focus:outline-none bg-white shadow-2xl border-l border-slate-200 flex flex-col transform transition-transform duration-300 ease-in-out`}>
           
           <div className="flex items-center justify-between gap-3 sm:gap-0 px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-100 bg-slate-50/85">
             <div className="flex items-center gap-3">
@@ -42,11 +39,13 @@ export default function FormDrawer({ isOpen, onClose, title, subtitle, icon, chi
                 </div>
               )}
               <div>
-                <h3 className="text-base font-bold text-slate-900">{title}</h3>
+                <h3 id={titleId} className="text-base font-bold text-slate-900">{title}</h3>
                 {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
               </div>
             </div>
-            <button 
+            <button
+              type="button"
+              aria-label="Cerrar"
               onClick={onClose}
               className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
             >

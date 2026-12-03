@@ -8,6 +8,8 @@ export interface Product {
   unit_id?: string | null;
   unit?: string | null;
   price: number;
+  tax_mode?: string | null;
+  tax_rate?: number | null;
   cost?: number;
   min_stock?: number;
   track_stock?: boolean;
