@@ -48,6 +48,7 @@ class Tools
                     'service_id'      => ['type' => 'string', 'description' => 'Identificador del servicio (de ver_servicios).'],
                     'branch_id'       => ['type' => 'string', 'description' => 'Identificador de la sede (de ver_sedes).'],
                     'date'            => ['type' => 'string', 'description' => 'Fecha en formato AAAA-MM-DD.'],
+                    'from'            => ['type' => 'string', 'description' => 'Opcional: desde qué hora, en formato HH:MM. Úsala si el cliente pide una hora o una parte del día (en la tarde = 14:00).'],
                     'professional_id' => ['type' => 'string', 'description' => 'Opcional: identificador del profesional.'],
                 ],
                 'required' => ['service_id', 'branch_id', 'date'],
@@ -218,7 +219,8 @@ class Tools
             : null;
 
         $groups = (new AppointmentScheduler($this->tenant, true))->slots($service, $branch, $date, $professional, null);
-        $times = collect($groups)->flatMap(fn (array $g) => $g['slots'])->unique()->sort()->values();
+        $from = preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) ($input['from'] ?? '')) ? (string) $input['from'] : null;
+        $times = collect($groups)->flatMap(fn (array $g) => $g['slots'])->unique()->sort()->filter(fn ($t) => $from === null || substr((string) $t, 0, 5) >= $from)->values();
 
         return [
             'ok'      => true,

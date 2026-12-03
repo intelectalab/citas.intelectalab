@@ -68,6 +68,25 @@ describe('conversaciones de prueba con Claude', function () {
         Http::assertSent(fn ($r) => $r->hasHeader('x-api-key', 'sk-ant-prueba') && $r->hasHeader('anthropic-version', '2023-06-01'));
     });
 
+    it('al pedir una hora, busca desde esa hora y no devuelve las de antes', function () {
+        ($this->ai)();
+        $test = $this;
+        $calls = [];
+        Http::fake([CLAUDE => function (HttpRequest $request) use ($test, &$calls) {
+            $calls[] = $request->data();
+
+            return count($calls) === 1
+                ? ($test->claude)([['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'buscar_horarios', 'input' => ['service_id' => $test->servicio->id, 'branch_id' => $test->co->branch->id, 'date' => $test->dia, 'from' => '11:00']]], 'tool_use')
+                : ($test->claude)([['type' => 'text', 'text' => 'Tengo libre a las 11:00. ¿Te la reservo?']]);
+        }]);
+
+        ($this->inbound)('¿Tienen a las 11?');
+
+        $result = json_decode($calls[1]['messages'][2]['content'][0]['content'], true);
+        expect($result['ok'])->toBeTrue()->and($result['horas'])->not->toBeEmpty()
+            ->and(collect($result['horas'])->every(fn ($h) => $h >= '11:00'))->toBeTrue();
+    });
+
     it('reserva cuando el cliente confirma y deja la acción en la auditoría como hecha por el asistente', function () {
         ($this->ai)();
         $test = $this;
