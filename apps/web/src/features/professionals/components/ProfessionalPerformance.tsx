@@ -65,7 +65,7 @@ export default function ProfessionalPerformance({ professionalId, color }: { pro
         <SectionTitle><ListChecks className="w-4 h-4 text-brand-accent" /> Servicios realizados</SectionTitle>
         <p className="text-xs text-slate-500 font-medium mt-1 mb-4">Atenciones completadas en los últimos 30 días.</p>
         {data.services.length === 0 ? (
-          <p className="text-sm text-slate-400">Ninguna todavía.</p>
+          <p className="text-sm text-slate-500">Ninguna todavía.</p>
         ) : (
           <ul className="space-y-2.5">
             {data.services.map((s) => (

@@ -181,7 +181,7 @@ export default function PlanDetail() {
                   </span>
                   {plan.code_internal && <span className="px-2 py-0.5 text-[11px] font-mono font-semibold bg-slate-100 text-slate-600 rounded">{plan.code_internal}</span>}
                 </div>
-                <p className="text-xs text-slate-400 font-mono">slug: {plan.slug}</p>
+                <p className="text-xs text-slate-500 font-mono">slug: {plan.slug}</p>
                 {plan.description && <p className="text-sm text-slate-600 max-w-2xl">{plan.description}</p>}
               </div>
             </div>

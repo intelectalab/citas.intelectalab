@@ -179,7 +179,7 @@ export default function BusinessTypesTable() {
             <Link href={`/admin/business-types/${type.id}`} className={`${styles.customerName} hover:text-brand-accent hover:underline`}>
               {type.name}
             </Link>
-            <span className="block text-xs text-slate-400 font-mono">slug: {type.slug}</span>
+            <span className="block text-xs text-slate-500 font-mono">slug: {type.slug}</span>
           </div>
         </div>
       ),

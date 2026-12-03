@@ -7,6 +7,7 @@ import { ErrorAlert } from '@/app/components/common/Alert';
 import { UserLink } from '@/app/components/common/PersonLink';
 import { PagedList } from '@/app/components/common/Pager';
 import { api } from '@/lib/axios';
+import { darkenUntil } from '@/lib/brand';
 import { apiError, dateOf, formatDate, timeOf } from '@/features/appointments/appointments';
 import { AUTO_STAGE, STAGE_SOURCE, stageOf, type BoardInfo, type StageChange } from '../board';
 
@@ -16,7 +17,9 @@ interface StageData extends BoardInfo {
   changes: StageChange[];
 }
 
-const smallLabel = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+
+const readableOnWhite = (color: string) => (/^#[0-9a-f]{6}$/i.test(color) ? darkenUntil(color, '#FFFFFF', 4.6) : color);
 
 const when = (local: string) => `${formatDate(dateOf(local), { day: 'numeric', month: 'short', year: 'numeric' })}, ${timeOf(local)}`;
 
@@ -55,7 +58,7 @@ export default function CustomerStage({ customerId, refreshKey, onChanged }: { c
 
       {stage && (
         <div className="rounded-xl border border-slate-200 px-3 py-2.5" style={{ borderLeft: `4px solid ${stage.color}` }} data-current-stage={stage.name}>
-          <span className="block text-sm font-bold" style={{ color: stage.color }}>{stage.name}</span>
+          <span className="block text-sm font-bold" style={{ color: readableOnWhite(stage.color) }}>{stage.name}</span>
           {stage.description && <span className="block text-xs text-slate-500">{stage.description}</span>}
           <span className="block text-xs text-slate-500 mt-1">
             {data?.changes[0]

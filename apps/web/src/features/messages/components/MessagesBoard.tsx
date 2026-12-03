@@ -62,9 +62,9 @@ export function MessageDetail({ message, can, onClose, onChanged, onEdit }: {
           {message.error && <p className={`text-sm rounded-lg px-3 py-2 border ${message.status === 'cancelled' ? 'text-slate-600 bg-slate-50 border-slate-200' : 'text-amber-800 bg-amber-50 border-amber-200'}`}>{message.error}</p>}
 
           <dl className="grid grid-cols-1 gap-2 text-sm">
-            <div><dt className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Para</dt><dd className="font-semibold text-slate-800">{message.customer ? <CustomerLink id={message.customer.id}>{message.customer.name}</CustomerLink> : message.to_name ?? '—'} {message.to && <span className="font-normal text-slate-500">· {message.to}</span>}</dd></div>
-            <div><dt className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Por qué</dt><dd className="font-semibold text-slate-800">{message.kind_label}{message.by ? ` · lo escribió ${message.by}` : ''}</dd></div>
-            {message.attempts > 1 && <div><dt className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Intentos</dt><dd className="font-semibold text-slate-800">{message.attempts}</dd></div>}
+            <div><dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Para</dt><dd className="font-semibold text-slate-800">{message.customer ? <CustomerLink id={message.customer.id}>{message.customer.name}</CustomerLink> : message.to_name ?? '—'} {message.to && <span className="font-normal text-slate-500">· {message.to}</span>}</dd></div>
+            <div><dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Por qué</dt><dd className="font-semibold text-slate-800">{message.kind_label}{message.by ? ` · lo escribió ${message.by}` : ''}</dd></div>
+            {message.attempts > 1 && <div><dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Intentos</dt><dd className="font-semibold text-slate-800">{message.attempts}</dd></div>}
           </dl>
 
           <div className="rounded-2xl border border-slate-200 overflow-hidden">

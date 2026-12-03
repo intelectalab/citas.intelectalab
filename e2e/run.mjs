@@ -75,6 +75,8 @@ function killPort(port, pattern) {
 
   const ps = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '${pattern}' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
   run('powershell', ['-NoProfile', '-Command', ps], { quiet: true, allowFail: true });
+  const byPort = `Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | ForEach-Object { try { Stop-Process -Id $_.OwningProcess -Force -ErrorAction Stop } catch {} }`;
+  run('powershell', ['-NoProfile', '-Command', byPort], { quiet: true, allowFail: true });
 }
 
 function stopServers() {

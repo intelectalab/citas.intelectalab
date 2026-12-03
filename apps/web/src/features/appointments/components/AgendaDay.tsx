@@ -792,7 +792,7 @@ export default function AgendaDay() {
               <div className="flex">
                 <div className="w-11 sm:w-16 shrink-0 relative" style={{ height }}>
                   {hours.map((minutes) => (
-                    <span key={minutes} className="absolute right-1.5 sm:right-2 -translate-y-1/2 text-[11px] font-medium text-slate-400" style={{ top: top(minutes) || 8 }}>
+                    <span key={minutes} className="absolute right-1.5 sm:right-2 -translate-y-1/2 text-[11px] font-medium text-slate-500" style={{ top: top(minutes) || 8 }}>
                       {fromMinutes(minutes)}
                     </span>
                   ))}
@@ -926,7 +926,7 @@ export default function AgendaDay() {
                             </span>
                           )}
                           {blockHeight >= 56 && (
-                            <span className="block text-[11px] leading-tight truncate opacity-75">{appointment.status_name}</span>
+                            <span className="block text-[11px] leading-tight truncate opacity-90">{appointment.status_name}</span>
                           )}
                           {blockHeight >= 36 && MARKS.some((mark) => mark.test(appointment)) && (
                             <span className="flex flex-wrap gap-1 mt-0.5" data-marks>

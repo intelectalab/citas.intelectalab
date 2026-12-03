@@ -231,7 +231,7 @@ export default function PayPage() {
 
         <section className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
           <div className="px-6 py-5 border-b border-slate-100">
-            <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">{isDeposit ? 'Adelanto' : 'Total a pagar'}</span>
+            <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isDeposit ? 'Adelanto' : 'Total a pagar'}</span>
             <span className="block text-4xl font-black text-brand-ink tabular-nums" data-pay-amount>{money(link.amount, link.currency)}</span>
             <span className="block text-sm text-slate-600 mt-1">{link.description}</span>
           </div>
@@ -247,7 +247,7 @@ export default function PayPage() {
                 ['Pagas en la sede', link.booking.price !== null ? money(Math.max(0, link.booking.price - link.amount), link.currency) : null],
               ] as [string, string | null][]).filter(([, value]) => value).map(([label, value]) => (
                 <div key={label}>
-                  <dt className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{label}</dt>
+                  <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{label}</dt>
                   <dd className="font-semibold text-slate-800 first-letter:uppercase">{value}</dd>
                 </div>
               ))}

@@ -18,7 +18,7 @@ import { ROOM_KINDS, TIMEZONES, WEEK, addressLabel, rangesLabel, todayLabel, typ
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 
 export default function BranchDetail() {
   const params = useParams<{ id: string }>();

@@ -68,7 +68,7 @@ export default function PlanPaySimulator() {
         </p>
         <section className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 space-y-4">
           <div>
-            <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">{isCard ? (view.intent === 'activate' ? 'Guardar tarjeta y activar el plan' : 'Guardar tarjeta para el cobro automático') : 'Pago del plan'}</span>
+            <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isCard ? (view.intent === 'activate' ? 'Guardar tarjeta y activar el plan' : 'Guardar tarjeta para el cobro automático') : 'Pago del plan'}</span>
             <span className="block text-3xl font-black text-brand-ink tabular-nums">{money(view.amount, view.currency)}</span>
             <span className="block text-sm text-slate-600 mt-1">Plan {view.plan} {cycleLabel(view.billing_cycle)} · {view.company}</span>
           </div>

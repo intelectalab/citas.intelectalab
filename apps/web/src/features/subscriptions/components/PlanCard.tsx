@@ -72,7 +72,7 @@ export default function PlanCard({ plan, onSelect, cycle = 'monthly', actionLabe
         ) : null}
 
         <div className="border-t border-slate-200/60 pt-4 space-y-2">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
             Incluye
           </span>
           <ul className="text-xs text-slate-600 space-y-2 font-medium" data-plan-includes>

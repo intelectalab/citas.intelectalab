@@ -156,7 +156,7 @@ export default function BusinessTypeDetail() {
                   {type.status === 'active' ? 'Activo' : 'Inactivo'}
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-mono">slug: {type.slug} · nombre corto: {type.short_name}</p>
+              <p className="text-xs text-slate-500 font-mono">slug: {type.slug} · nombre corto: {type.short_name}</p>
               {type.description && <p className="text-sm text-slate-600 max-w-2xl pt-1">{type.description}</p>}
             </div>
           </div>

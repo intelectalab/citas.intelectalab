@@ -20,7 +20,7 @@ import { money, momentOf } from '@/features/sales/sales';
 import { STATUS_BADGES, daysLeftLabel, shortDate, type MembershipDetailData } from '../memberships';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 const actionButton = 'flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold rounded-xl transition-colors disabled:opacity-50';
 
 const EVENT_LABELS: Record<string, string> = {

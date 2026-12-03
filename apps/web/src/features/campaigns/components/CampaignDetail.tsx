@@ -20,7 +20,7 @@ import { CAMPAIGN_BADGES, EMAIL_NOTICE, RECIPIENT_BADGES, type CampaignDetail as
 import Can from '@/app/components/common/Can';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 const actionButton = 'flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold rounded-xl transition-colors disabled:opacity-50';
 
 type Filter = 'all' | 'sent' | 'pending' | 'failed' | 'skipped';
@@ -193,7 +193,7 @@ export default function CampaignDetail() {
                 <div key={stat.id} data-stat={stat.id} className={`${stat.id === 'booked' ? 'col-span-2 2xl:col-span-1 ' : ''}bg-white px-4 py-3 rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)]`}>
                   <span className="flex items-start justify-between gap-2">
                     <span className="block min-w-0">
-                      <span className="block text-[10px] font-semibold tracking-wider text-slate-400 uppercase">{stat.title}</span>
+                      <span className="block text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{stat.title}</span>
                       <span className="block mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">{stat.value}</span>
                       <span className="block text-xs text-slate-500 mt-0.5 leading-snug">{stat.note}</span>
                     </span>

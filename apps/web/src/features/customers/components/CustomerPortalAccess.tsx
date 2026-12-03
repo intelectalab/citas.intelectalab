@@ -67,7 +67,7 @@ export default function CustomerPortalAccess({ customer, clientWord, onChanged }
   return (
     <div className="pt-4 border-t border-slate-100 space-y-3" data-card="portal-access" data-access={access}>
       <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+        <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
           <KeyRound size={13} /> Acceso al portal
         </span>
         <Badge tone={STATES[access].badge} nowrap>{STATES[access].label}</Badge>

@@ -901,7 +901,7 @@ export default function TenantSettings() {
             ['Código de empresa', data.tenant.code],
           ].map(([label, value]) => (
             <div key={label}>
-              <dt className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{label}</dt>
+              <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{label}</dt>
               <dd className="font-semibold text-slate-800">{value}</dd>
             </div>
           ))}
@@ -949,7 +949,7 @@ export default function TenantSettings() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t border-slate-100">
             {core.length > 0 && (
               <div className="space-y-2" data-core-modules>
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Siempre activos</span>
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Siempre activos</span>
                 <p className="text-xs text-slate-500">Son la base del sistema y vienen en todos los planes: no se apagan.</p>
                 <ul className="flex flex-wrap gap-1.5">
                   {core.map((module) => (
@@ -962,7 +962,7 @@ export default function TenantSettings() {
             )}
             {unavailable.length > 0 && (
             <div className="space-y-2">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">No disponibles para tu empresa</span>
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">No disponibles para tu empresa</span>
               <ul className="space-y-1.5">
                 {unavailable.map((module) => (
                   <li key={module.key} className="flex items-center justify-between gap-2 text-sm text-slate-400">

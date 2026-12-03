@@ -326,7 +326,7 @@ export default function RoleDetail() {
               >
                 <span className="flex items-start justify-between gap-2">
                   <span className="block min-w-0">
-                    <span className="block text-[11px] font-semibold text-slate-400">{stat.title}</span>
+                    <span className="block text-[11px] font-semibold text-slate-500">{stat.title}</span>
                     <span className="block mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900" data-stat-value>{stat.value}</span>
                     <span className="block text-xs text-slate-500 mt-0.5">{stat.note}</span>
                   </span>

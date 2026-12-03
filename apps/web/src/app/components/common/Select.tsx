@@ -205,7 +205,7 @@ export default function Select({
             </span>
           )}
 
-          <span className={`truncate ${!selectedOption ? 'text-slate-400' : disabled ? 'text-slate-500' : 'text-slate-800'}`}>
+          <span className={`truncate ${!selectedOption ? 'text-slate-500' : disabled ? 'text-slate-500' : 'text-slate-800'}`}>
             {selectedOption ? selectedOption.label : placeholder}
           </span>
 

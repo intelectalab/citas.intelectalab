@@ -185,7 +185,7 @@
 
 .tabText {
   font-weight: 600;
-  color: var(--color-slate-500, #64748b);
+  color: var(--color-slate-600, #475569);
 }
 
 .tabTextActive {

@@ -408,7 +408,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
               : service?.needs_deposit ? 'Pendiente de pago' : null],
           ] as [string, string | null | undefined][]).filter(([, value]) => value).map(([label, value]) => (
             <div key={label} className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
-              <dt className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{label}</dt>
+              <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{label}</dt>
               <dd className="text-sm font-semibold text-slate-800">{value}</dd>
             </div>
           ))}
@@ -485,7 +485,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
     <section className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden" data-booking-step={step}>
       <header className="px-5 sm:px-6 pt-5 pb-4 border-b border-slate-100 space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
             {isReschedule ? `Cambiar cita ${reschedule!.code}` : 'Reservar cita'} · Paso {stepIndex + 1} de {steps.length}
           </span>
           {!guest && (
@@ -730,7 +730,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
               <div className="space-y-3" data-times>
                 {groups.filter(([, list]) => list.length > 0).map(([label, list]) => (
                   <div key={label}>
-                    <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">{label}</span>
+                    <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">{label}</span>
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                       {list.map((slot) => (
                         <button
@@ -833,7 +833,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
                 ['Precio', service ? money(priceHere) : reschedule ? money(reschedule.price) : null, null],
               ] as [string, string | null | undefined, Step | null][]).filter(([, value]) => value).map(([label, value, target]) => (
                 <div key={label} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <dt className="text-xs font-bold text-slate-400 uppercase tracking-wider">{label}</dt>
+                  <dt className="text-xs font-bold text-slate-500 uppercase tracking-wider">{label}</dt>
                   <dd className="flex items-center gap-3 text-sm font-semibold text-slate-800 text-right first-letter:uppercase">
                     <span>{value}</span>
                     {target && steps.includes(target) && target !== 'review' && (

@@ -225,7 +225,7 @@ export default function SaaSPlansTable() {
             <Link href={`/admin/plans/${plan.id}`} className={`${styles.customerName} hover:text-brand-accent hover:underline`}>
               {plan.name}
             </Link>
-            <span className="block text-xs text-slate-400 font-mono">slug: {plan.slug}</span>
+            <span className="block text-xs text-slate-500 font-mono">slug: {plan.slug}</span>
           </div>
         </div>
       ),

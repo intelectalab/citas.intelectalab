@@ -279,7 +279,7 @@ export default function ProductsTable() {
             <Link href={`/products/${product.id}`} data-edit={product.name} className={`${styles.customerName} hover:text-brand-accent hover:underline transition-colors text-left`}>
               {product.name}
             </Link>
-            <span className="block text-xs text-slate-400 font-mono">{product.sku}{product.brand ? <span className="font-sans"> · {product.brand}</span> : null}</span>
+            <span className="block text-xs text-slate-500 font-mono">{product.sku}{product.brand ? <span className="font-sans"> · {product.brand}</span> : null}</span>
           </div>
         </div>
       ),

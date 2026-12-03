@@ -329,7 +329,7 @@ export default function CustomersTable() {
                 {`${pat.first_name} ${pat.last_name}`}
               </Link>
             </div>
-            <span className="block text-xs text-slate-400 font-mono">
+            <span className="block text-xs text-slate-500 font-mono">
               {pat.email ? pat.email : 'Sin correo electrónico'}
             </span>
             {(pat.tags?.length ?? 0) > 0 && (
@@ -382,7 +382,7 @@ export default function CustomersTable() {
             <Phone size={12} className="text-slate-400" />
             <span>{formatPhone(pat.phone) || 'Sin teléfono'}</span>
           </div>
-          <div className="flex items-center gap-1.5 text-slate-400">
+          <div className="flex items-center gap-1.5 text-slate-500">
             <MapPin size={12} />
             <span>{pat.district || 'Sin distrito'}</span>
           </div>

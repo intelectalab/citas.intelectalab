@@ -247,7 +247,7 @@ export default function CommissionsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider border-y border-slate-100 bg-slate-50">
+                <tr className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider border-y border-slate-100 bg-slate-50">
                   <th className="px-6 py-2.5">{vocab.pro}</th>
                   <th className="px-4 py-2.5 text-right">Por aprobar</th>
                   <th className="px-4 py-2.5 text-right">Aprobada</th>

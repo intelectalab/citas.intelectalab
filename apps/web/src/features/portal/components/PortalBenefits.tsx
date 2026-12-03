@@ -91,9 +91,9 @@ export function BenefitsSummary({ data, currency, onOpen }: { data: PortalBenefi
         <div className="grid grid-cols-2 gap-2.5">
           {tiles.map((t) => (
             <div key={t.label} className="rounded-2xl bg-brand-soft/15 border border-brand-soft/60 px-3.5 py-2.5 min-w-0">
-              <span className="block text-[11px] text-slate-500 truncate">{t.label}</span>
+              <span className="block text-[11px] text-slate-600 truncate">{t.label}</span>
               <span className="block text-base font-black text-brand-ink tabular-nums">{t.value}</span>
-              {t.hint && <span className="block text-[11px] text-slate-500 truncate">{t.hint}</span>}
+              {t.hint && <span className="block text-[11px] text-slate-600 truncate">{t.hint}</span>}
             </div>
           ))}
         </div>

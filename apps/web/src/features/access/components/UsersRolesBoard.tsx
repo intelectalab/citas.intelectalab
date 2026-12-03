@@ -213,7 +213,7 @@ export default function UsersRolesBoard() {
               {user.is_owner && <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-brand-soft/25 text-brand-ink">Dueño</span>}
               {user.is_self && <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-slate-100 text-slate-600">Tú</span>}
             </span>
-            <span className="block text-xs text-slate-400 font-mono">{user.email}</span>
+            <span className="block text-xs text-slate-500 font-mono">{user.email}</span>
           </div>
         </div>
       ),

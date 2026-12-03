@@ -329,7 +329,7 @@ export default function Portal() {
           <>
             <div className="space-y-1">
               <h1 className="text-2xl sm:text-3xl font-black text-brand-ink tracking-tight">Hola, {overview.customer.first_name}</h1>
-              <p className="text-sm text-slate-500 font-medium">
+              <p className="text-sm text-slate-600 font-medium">
                 {next ? 'Esta es tu próxima cita.' : 'No tienes citas próximas.'}
               </p>
             </div>
@@ -511,19 +511,19 @@ export default function Portal() {
               <p className="text-xs text-slate-500 -mt-1.5">{texts?.profile_note || `Para corregir tu nombre, tu correo o tu documento, comunícate con ${tenant?.name}.`}</p>
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                 <div>
-                  <dt className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Nombre</dt>
+                  <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Nombre</dt>
                   <dd className="font-semibold text-slate-800">{overview.customer.first_name} {overview.customer.last_name}</dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Código</dt>
+                  <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Código</dt>
                   <dd className="font-semibold text-slate-800 font-mono">{overview.customer.code}</dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Correo con el que ingresas</dt>
+                  <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Correo con el que ingresas</dt>
                   <dd className="flex items-center gap-1.5 font-semibold text-slate-800 break-all"><Mail size={14} className="text-slate-400 shrink-0" /> {overview.customer.email || 'Sin registrar'}</dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Celular</dt>
+                  <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Celular</dt>
                   {editingPhone ? (
                     <dd className="flex items-center gap-2 mt-1">
                       <input
@@ -549,7 +549,7 @@ export default function Portal() {
                   <p className="text-xs text-slate-500 mt-1">Lo usamos para avisarte de tus citas.</p>
                 </div>
                 <div className="sm:col-span-2" data-row="password">
-                  <dt className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Contraseña</dt>
+                  <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Contraseña</dt>
                   {editingPassword ? (
                     <dd className="mt-1">
                       <PortalPassword
@@ -567,7 +567,7 @@ export default function Portal() {
                   )}
                 </div>
                 <div className="sm:col-span-2" data-row="privacy">
-                  <dt className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Política de privacidad</dt>
+                  <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Política de privacidad</dt>
                   <dd className="flex flex-wrap items-center gap-3 font-semibold text-slate-800">
                     <span>{overview.privacy_accepted_at ? `La aceptaste el ${new Date(overview.privacy_accepted_at).toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Aún no la aceptas'}</span>
                     <button type="button" data-action="open-privacy" onClick={() => openTab('privacy')} className="text-xs font-bold text-brand-accent hover:text-brand-ink">
@@ -586,7 +586,7 @@ export default function Portal() {
 
               {overview.dependents.enabled && (
                 <div className="pt-3 border-t border-slate-100 space-y-2">
-                  <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider"><PawPrint size={13} /> {vocab.dependents}</span>
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider"><PawPrint size={13} /> {vocab.dependents}</span>
                   <PortalDependents
                     key={overview.dependents.items.length}
                     canBook={canBook}
@@ -607,7 +607,7 @@ export default function Portal() {
         )}
 
         {overview && !mustChangePassword && (
-          <footer className="pt-4 text-center text-xs text-slate-400" data-portal-footer>
+          <footer className="pt-4 text-center text-xs text-slate-600" data-portal-footer>
             {tenant?.name} ·{' '}
             <button type="button" data-action="footer-privacy" onClick={() => openTab('privacy')} className="underline hover:text-brand-ink">Política de privacidad</button>
             {(tenant as any)?.complaints_code && (

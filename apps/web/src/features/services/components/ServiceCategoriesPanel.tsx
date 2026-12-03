@@ -85,7 +85,7 @@ export default function ServiceCategoriesPanel({ isOpen, onClose, canCreate, can
         <SuccessAlert message={notice} />
 
         {rows.length === 0 ? (
-          <p className="text-sm text-slate-400">Aún no hay categorías.</p>
+          <p className="text-sm text-slate-500">Aún no hay categorías.</p>
         ) : (
           <ul className="border border-slate-200 rounded-xl divide-y divide-slate-100">
             {rows.map((row) => (

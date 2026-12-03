@@ -117,7 +117,7 @@ export default function AppointmentLinkPage({ token }: { token: string }) {
 
         <section className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tu cita {a.code}</span>
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Tu cita {a.code}</span>
             <span className="text-xs font-bold text-brand-ink bg-brand-soft/20 rounded-full px-2.5 py-1" data-status={a.status}>{statusText[a.status] ?? a.status_name}</span>
           </div>
           <div className="space-y-2">

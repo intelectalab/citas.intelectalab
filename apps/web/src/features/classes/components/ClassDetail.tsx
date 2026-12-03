@@ -22,7 +22,7 @@ import FormClass from './FormClass';
 import { ENROLLMENT_BADGES, STATE_BADGES, classDate, shortClassDate, spotsLabel, type ClassDetailData, type ClassEnrollment } from '../classes';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 const actionButton = 'flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold rounded-xl transition-colors disabled:opacity-50';
 const rowButton = 'px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors disabled:opacity-50';
 

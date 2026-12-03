@@ -327,7 +327,7 @@ export default function CustomerDetail() {
             <div className="pt-4 border-t border-slate-100 space-y-2" data-card="dependents">
               <span className={`flex items-center gap-1.5 ${smallLabel}`}><PawPrint size={13} /> {vocab.dependents}</span>
               {(customer.dependents?.length ?? 0) === 0 ? (
-                <p className="text-sm text-slate-400">Sin registrar.</p>
+                <p className="text-sm text-slate-500">Sin registrar.</p>
               ) : (
                 <div className="space-y-2" data-dependent-cards>
                   {(dependentCards.length > 0 ? dependentCards : customer.dependents!).map((dependent) => {

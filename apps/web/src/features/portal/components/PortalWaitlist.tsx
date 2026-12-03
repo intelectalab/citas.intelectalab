@@ -127,7 +127,7 @@ export default function PortalWaitlist({ entries, proWord, onChanged }: PortalWa
                       <span className="block text-sm font-semibold text-slate-700 first-letter:uppercase">{formatDate(day.date, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
                       {day.groups.map((group) => (
                         <div key={group.professional.id} className="space-y-1">
-                          {!entry.professional && <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">{group.professional.display_name}</span>}
+                          {!entry.professional && <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">{group.professional.display_name}</span>}
                           <div className="flex flex-wrap gap-1.5">
                             {group.slots.slice(0, 12).map((slot) => (
                               <button

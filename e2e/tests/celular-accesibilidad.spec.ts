@@ -165,7 +165,8 @@ test('Accesibilidad: sin fallas graves en las pantallas principales', async ({ p
       current = item.who;
     }
     await page.goto(item.route(), { waitUntil: 'load' });
-    await page.waitForTimeout(2000);
+    await page.waitForLoadState('networkidle').catch(() => {});
+    await page.waitForTimeout(1500);
     const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     report.push({
       screen: item.name,

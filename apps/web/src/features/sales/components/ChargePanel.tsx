@@ -26,7 +26,7 @@ interface ChargePanelProps {
   onChanged?: (context: ChargeContext) => void;
 }
 
-const sectionTitle = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const sectionTitle = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 
 const METHOD_ICONS: Record<string, React.ReactNode> = {
   cash: <Banknote size={16} />,

@@ -236,7 +236,7 @@ export default function TenantsTable() {
             <Link href={`/admin/tenants/${tenant.id}`} className={`${styles.customerName} hover:text-brand-accent hover:underline`}>
               {tenant.name}
             </Link>
-            <span className="block text-xs text-slate-400 font-mono">
+            <span className="block text-xs text-slate-500 font-mono">
               slug: {tenant.slug}
             </span>
           </div>

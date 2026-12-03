@@ -461,7 +461,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
             </div>
 
             {blocks.length === 0 ? (
-              <p className="text-sm text-slate-400">No tiene ausencias próximas.</p>
+              <p className="text-sm text-slate-500">No tiene ausencias próximas.</p>
             ) : (
               <ul className="border border-slate-200 rounded-xl divide-y divide-slate-100">
                 {blocks.map((block) => (

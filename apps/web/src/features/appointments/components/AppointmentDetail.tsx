@@ -34,7 +34,7 @@ const OTHER = '__other__';
 
 const waiveReasons = (client: string) => ['Primera vez', 'Causa justificada (salud, emergencia)', `${client} frecuente`, 'Error de la empresa'];
 
-const sectionTitle = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const sectionTitle = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 
 export default function AppointmentDetail({ appointmentId, onClose, onChanged, onReschedule, onOpenRecord, reloadKey = 0 }: AppointmentDetailProps) {
   const { user, hasModule, can } = useAuth();
@@ -385,18 +385,18 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                 )}
                 <dl className="grid grid-cols-3 gap-2" data-customer-stats>
                   <div className="rounded-lg bg-slate-50 border border-slate-100 px-2.5 py-2">
-                    <dt className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Visitas</dt>
+                    <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Visitas</dt>
                     <dd className="text-sm font-extrabold text-slate-800">{p.visits}</dd>
                   </div>
                   {p.spend_12m !== null && (
                     <div className="rounded-lg bg-slate-50 border border-slate-100 px-2.5 py-2">
-                      <dt className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Gastó en 12 meses</dt>
+                      <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Gastó en 12 meses</dt>
                       <dd className="text-sm font-extrabold text-slate-800">{money(p.spend_12m, appointment.currency)}</dd>
                     </div>
                   )}
                   {p.points !== null && (
                     <div className="rounded-lg bg-slate-50 border border-slate-100 px-2.5 py-2">
-                      <dt className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Puntos</dt>
+                      <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Puntos</dt>
                       <dd className="text-sm font-extrabold text-slate-800">{p.points}</dd>
                     </div>
                   )}

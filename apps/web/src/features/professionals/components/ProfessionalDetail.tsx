@@ -55,7 +55,7 @@ const WEEK: { weekday: number; label: string }[] = [
 const WINDOW_DAYS = 30;
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 
 const CLICKABLE = ['today', 'upcoming', 'completed', 'missed'];
 const FOCUS_TITLES: Record<string, string> = { today: 'Citas de hoy', upcoming: 'Citas próximas', completed: 'Atenciones', missed: 'Canceladas y ausencias' };
@@ -265,7 +265,7 @@ export default function ProfessionalDetail() {
           <div className="pt-4 border-t border-slate-100 space-y-2" data-card="specialties">
             <span className={`flex items-center gap-1.5 ${smallLabel}`}><Award size={13} /> Especialidades</span>
             {(professional.specialties?.length ?? 0) === 0 ? (
-              <p className="text-sm text-slate-400">Sin registrar.</p>
+              <p className="text-sm text-slate-500">Sin registrar.</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {professional.specialties!.map((specialty) => (

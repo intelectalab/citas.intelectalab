@@ -201,7 +201,7 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
                   </div>
 
                   <div className="space-y-3 pt-4 border-t border-slate-100">
-                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
                       Incluye
                     </span>
                     <ul className="space-y-2.5 text-xs text-slate-600">

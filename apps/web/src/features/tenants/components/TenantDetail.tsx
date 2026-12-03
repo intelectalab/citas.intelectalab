@@ -342,7 +342,7 @@ export default function TenantDetail() {
                   <span className={`px-2.5 py-0.5 text-xs rounded-full font-semibold ${status.className}`}>{status.label}</span>
                   {detail.lifecycle && detail.lifecycle.key !== 'active' && detail.lifecycle.key !== 'suspended' && <span className="px-2.5 py-0.5 text-xs rounded-full font-semibold bg-amber-50 text-amber-700" data-tenant-lifecycle={detail.lifecycle.key}>{detail.lifecycle.label}{detail.lifecycle.read_only ? ' · solo lectura' : ''}</span>}
                 </div>
-                <p className="text-xs text-slate-400 font-mono">slug: {detail.slug}</p>
+                <p className="text-xs text-slate-500 font-mono">slug: {detail.slug}</p>
                 {detail.company && (
                   <p className="text-sm text-slate-600">
                     <span className="font-semibold">{detail.company.legal_name || detail.company.trade_name}</span>

@@ -6,7 +6,8 @@ use Illuminate\Support\Facades\DB;
 
 describe('reglas del kit con su nombre', function () {
     it('el catálogo tiene las 80 reglas del kit con sus claves, más las propias', function () {
-        $kit = json_decode(file_get_contents(base_path('../../Correcciones/AGENDA360_entrega_programadores_v1.4/AGENDA360_kit_desarrollo_v1.4/database/catalogos/reglas.json')) ?: '[]', true);
+        $file = base_path('../../Correcciones/AGENDA360_entrega_programadores_v1.4/AGENDA360_kit_desarrollo_v1.4/database/catalogos/reglas.json');
+        $kit = is_file($file) ? (json_decode((string) file_get_contents($file), true) ?: []) : [];
 
         if ($kit === []) {
             expect(RuleCatalog::RULES)->toHaveCount(80 + count(RuleCatalog::OWN));

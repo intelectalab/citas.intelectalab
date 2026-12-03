@@ -12,7 +12,7 @@ import { PagedList } from '@/app/components/common/Pager';
 import { apiError } from '@/features/appointments/appointments';
 import { cleanAmount, money, momentOf, type CashMovement, type CashRegister, type CashSession } from '@/features/sales/sales';
 
-const sectionTitle = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const sectionTitle = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 const cancelButton = 'px-4 py-2.5 text-sm font-semibold text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors';
 const primaryButton = 'px-5 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50';
 const errorClass = 'text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2';

@@ -16,6 +16,8 @@
     "test:api": "cd apps/api && php vendor/bin/pest",
     "test:web": "cd apps/web && npx tsc --noEmit",
     "contracts": "npm --prefix apps/web run contract:types",
-    "contracts:check": "npm --prefix apps/web run contract:check"
+    "contracts:check": "npm --prefix apps/web run contract:check",
+    "como-github": "node scripts/como-github.mjs",
+    "como-github:rapido": "node scripts/como-github.mjs --sin-navegador"
   }
 }

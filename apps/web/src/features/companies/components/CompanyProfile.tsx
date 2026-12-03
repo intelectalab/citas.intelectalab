@@ -16,7 +16,7 @@ import PlanCard from '@/features/billing/components/PlanCard';
 import { type CompanyProfileData } from '../companies';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 
 const shortDate = (date: string) => formatDate(date, { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -129,7 +129,7 @@ export default function CompanyProfile() {
               <>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">{meta?.title ?? item.key}</span>
+                    <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{meta?.title ?? item.key}</span>
                     <div className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">
                       {item.used.toLocaleString('es-PE')}
                       {item.limit !== null && <span className="text-sm font-semibold text-slate-400"> de {item.limit.toLocaleString('es-PE')}</span>}

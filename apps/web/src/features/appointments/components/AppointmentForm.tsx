@@ -597,12 +597,12 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
               <p data-slot-taken className="mb-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{slotTaken}</p>
             )}
             {!serviceId ? (
-              <p className="text-sm text-slate-400">Elige un servicio para ver los horarios libres.</p>
+              <p className="text-sm text-slate-500">Elige un servicio para ver los horarios libres.</p>
             ) : loadingSlots ? (
-              <p className="text-sm text-slate-400">Buscando horarios...</p>
+              <p className="text-sm text-slate-500">Buscando horarios...</p>
             ) : !hasSlots ? (
               <div className="space-y-2" data-no-slots>
-                <p className="text-sm text-slate-400">No hay horarios libres ese día.{nextDays.length === 0 ? ' Prueba con otra fecha.' : ''}</p>
+                <p className="text-sm text-slate-500">No hay horarios libres ese día.{nextDays.length === 0 ? ' Prueba con otra fecha.' : ''}</p>
                 {nextDays.length > 0 && (
                   <div data-next-days>
                     <span className="block text-xs font-semibold text-slate-600 mb-1.5">Próximos días con horarios libres</span>

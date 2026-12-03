@@ -248,7 +248,7 @@ export default function RecallsTable() {
       cell: (r) => (
         <div key={`origin-${r.id}`}>
           <span className="block text-sm text-slate-700">{ORIGIN_LABELS[r.origin]}</span>
-          {r.source_code && <span className="block text-xs text-slate-400 font-mono">Cita {r.source_code}</span>}
+          {r.source_code && <span className="block text-xs text-slate-500 font-mono">Cita {r.source_code}</span>}
         </div>
       ),
     },

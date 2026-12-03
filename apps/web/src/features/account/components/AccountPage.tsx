@@ -55,7 +55,7 @@ function ProfileCard() {
       <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
         {rows.filter(([, value]) => value !== null && value !== '').map(([label, value]) => (
           <div key={label} className="min-w-0">
-            <dt className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{label}</dt>
+            <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{label}</dt>
             <dd className="text-sm font-semibold text-slate-800 break-words">{value}</dd>
           </div>
         ))}

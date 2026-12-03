@@ -206,7 +206,7 @@ export function AgendaWeek({ data, days, appointments, professionalId, colors, i
         <div className="flex">
           <div className="w-14 shrink-0 relative" style={{ height }}>
             {hours.map((minutes) => (
-              <span key={minutes} className="absolute right-2 -translate-y-1/2 text-[11px] font-medium text-slate-400" style={{ top: top(minutes) || 8 }}>{fromMinutes(minutes)}</span>
+              <span key={minutes} className="absolute right-2 -translate-y-1/2 text-[11px] font-medium text-slate-500" style={{ top: top(minutes) || 8 }}>{fromMinutes(minutes)}</span>
             ))}
           </div>
 
@@ -301,7 +301,7 @@ export function AgendaWeek({ data, days, appointments, professionalId, colors, i
                         )}
                       </span>
                       {blockHeight >= 34 && <span className="block text-[10px] leading-tight truncate opacity-90">{appointment.service?.name}</span>}
-                      {blockHeight >= 48 && !professionalId && <span className="block text-[10px] leading-tight truncate opacity-75">{appointment.professional?.display_name}</span>}
+                      {blockHeight >= 48 && !professionalId && <span className="block text-[10px] leading-tight truncate opacity-90">{appointment.professional?.display_name}</span>}
                     </button>
                   );
                 })}

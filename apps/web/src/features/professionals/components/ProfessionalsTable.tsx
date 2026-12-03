@@ -327,7 +327,7 @@ export default function ProfessionalsTable() {
           </div>
           <div>
             <ProfessionalLink id={prof.id} className={styles.customerName}>{prof.display_name}</ProfessionalLink>
-            <span className="block text-xs text-slate-400 font-mono">
+            <span className="block text-xs text-slate-500 font-mono">
               {prof.user?.email ? prof.user.email : 'Sin usuario vinculado'}
             </span>
             {overview[prof.id]?.vacation && (

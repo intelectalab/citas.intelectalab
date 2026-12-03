@@ -179,7 +179,7 @@ export default function FormRecordTemplate({ isOpen, onClose, initialData, servi
             </div>
 
             {services.length === 0 ? (
-              <p className="text-sm text-slate-400">Aún no tienes servicios.</p>
+              <p className="text-sm text-slate-500">Aún no tienes servicios.</p>
             ) : (
               <div className="border border-slate-200 rounded-xl divide-y divide-slate-100" data-services>
                 {services.map((service) => {

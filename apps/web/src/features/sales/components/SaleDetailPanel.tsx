@@ -25,7 +25,7 @@ interface SaleDetailPanelProps {
   onChanged?: () => void;
 }
 
-const sectionTitle = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const sectionTitle = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 const cardHead = 'px-5 py-3 bg-slate-50/80 border-b border-slate-100';
 const ghostButton = 'flex items-center gap-1.5 px-4 py-2 text-sm font-medium border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50';
 
@@ -363,7 +363,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
           {(sale.refund_requests ?? []).length > 0 && (
             <section className="rounded-2xl border border-slate-200 overflow-hidden" data-refund-requests>
               <div className="px-5 py-3 bg-slate-50/80 border-b border-slate-100">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Devoluciones pedidas</span>
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Devoluciones pedidas</span>
               </div>
               <ul className="divide-y divide-slate-100">
                 {(sale.refund_requests ?? []).map((request) => (

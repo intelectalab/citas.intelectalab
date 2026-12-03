@@ -330,7 +330,7 @@ export default function CashBoard() {
               <Badge tone="bg-sky-50 text-sky-700" bold>Siempre abierta</Badge>
             </div>
             <div>
-              <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Cobrado hoy en línea</span>
+              <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Cobrado hoy en línea</span>
               <span className="block text-3xl font-black tabular-nums text-brand-ink" data-online-net>{money(online.net, data?.online?.currency)}</span>
               <span className="block text-xs text-slate-500 mt-1">
                 {online.count} {online.count === 1 ? 'pago' : 'pagos'} con link o adelanto{online.refunded ? ` · ${money(online.refunded, data?.online?.currency)} devueltos` : ''}. No se suma al efectivo de los turnos.

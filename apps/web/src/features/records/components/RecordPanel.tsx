@@ -21,12 +21,12 @@ interface RecordPanelProps {
   onChanged?: () => void;
 }
 
-const sectionTitle = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const sectionTitle = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 
 function ReadOnlyFields({ fields, data }: { fields: RecordField[]; data: RecordData }) {
   const filled = fields.filter((field) => !isEmptyValue(data[field.key]));
 
-  if (filled.length === 0) return <p className="text-sm text-slate-400">Sin datos.</p>;
+  if (filled.length === 0) return <p className="text-sm text-slate-500">Sin datos.</p>;
 
   return (
     <div className="space-y-3">
@@ -475,7 +475,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
                 )}
 
                 <section className="space-y-4" data-record-fields>
-                  {fields.length === 0 && <p className="text-sm text-slate-400">Esta ficha no tiene campos.</p>}
+                  {fields.length === 0 && <p className="text-sm text-slate-500">Esta ficha no tiene campos.</p>}
 
                   {fields.map((field, index) => (
                     <div key={field.key} className="space-y-1.5" data-field={field.key}>

@@ -402,7 +402,7 @@ export default function ReportsPage() {
                 rows={moved}
                 empty="Aún no sale ningún producto en este periodo."
                 columns={[
-                  { header: 'Producto', cell: (r) => (<span><span className="font-semibold text-slate-800">{r.name}</span><span className="block text-xs text-slate-400 font-mono">{r.sku}</span></span>) },
+                  { header: 'Producto', cell: (r) => (<span><span className="font-semibold text-slate-800">{r.name}</span><span className="block text-xs text-slate-500 font-mono">{r.sku}</span></span>) },
                   { header: 'Vendidos', align: 'right', cell: (r) => qty(r.sold) },
                   { header: 'Usados', align: 'right', cell: (r) => qty(r.used) },
                   ...(data?.money ? [{ header: 'Costo', align: 'right' as const, cell: (r: MovedProduct) => money(r.value) }] : []),
@@ -422,7 +422,7 @@ export default function ReportsPage() {
             rows={low}
             empty="Ningún producto está por debajo de su mínimo."
             columns={[
-              { header: 'Producto', cell: (r) => (<span><span className="font-semibold text-slate-800">{r.name}</span><span className="block text-xs text-slate-400 font-mono">{r.sku}</span></span>) },
+              { header: 'Producto', cell: (r) => (<span><span className="font-semibold text-slate-800">{r.name}</span><span className="block text-xs text-slate-500 font-mono">{r.sku}</span></span>) },
               { header: 'Stock', align: 'right', cell: (r) => <span className={r.quantity <= 0 ? 'text-rose-700 font-semibold' : 'text-amber-700 font-semibold'}>{qty(r.quantity)}</span> },
               { header: 'Mínimo', align: 'right', cell: (r) => qty(r.min_stock) },
             ]}

@@ -17,7 +17,7 @@ import { percentText, type CommissionRule, type RulePreview, type RulesPayload, 
 import FormCommissionRule from './FormCommissionRule';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden';
-const th = 'text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider border-y border-slate-100 bg-slate-50';
+const th = 'text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider border-y border-slate-100 bg-slate-50';
 
 function SectionHead({ number, title, hint, action }: { number?: number; title: string; hint: string; action?: React.ReactNode }) {
   return (

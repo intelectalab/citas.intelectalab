@@ -103,7 +103,7 @@ export default function InventoryKardex() {
       cell: (m) => (
         <div key={`mp-${m.id}`}>
           <span className="block text-sm font-bold text-brand-ink">{m.product_name}</span>
-          <span className="block text-xs text-slate-400 font-mono">{m.product_sku}</span>
+          <span className="block text-xs text-slate-500 font-mono">{m.product_sku}</span>
         </div>
       ),
     },

@@ -108,7 +108,7 @@ interface Profile {
 }
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider';
+const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 const CHANNELS: Record<string, string> = { email: 'Correo', whatsapp: 'WhatsApp', sms: 'SMS', marketing: 'Promociones', data_processing: 'Uso de sus datos' };
 const when = (local: string) => `${formatDate(dateOf(local), { day: 'numeric', month: 'short', year: 'numeric' })}, ${timeOf(local)}`;
 
@@ -251,7 +251,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
             {metrics.map((m) => (
               <div key={m.id} data-metric={m.id} className="px-4 py-3 rounded-xl border border-slate-100 bg-slate-50/50 flex items-start justify-between gap-2">
                 <span className="min-w-0">
-                  <span className="block text-[10px] font-semibold tracking-wider text-slate-400 uppercase">{m.title}</span>
+                  <span className="block text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{m.title}</span>
                   <span className="block mt-0.5 text-xl font-extrabold tracking-tight text-slate-900">{m.value}</span>
                   <span className="block text-xs text-slate-500 mt-0.5">{m.note}</span>
                 </span>
@@ -264,7 +264,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
         <div className="space-y-2" data-segments>
           <span className={smallLabel}>Grupos de campañas en los que está</span>
           {profile.segments.length === 0 ? (
-            <p className="text-sm text-slate-400">Por ahora no está en ninguno.</p>
+            <p className="text-sm text-slate-500">Por ahora no está en ninguno.</p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {profile.segments.map((s) => (
@@ -334,7 +334,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
                 ['Origen', profile.preferences.origin],
               ] as [string, string | null][]).map(([label, value]) => (
                 <div key={label} className="min-w-0">
-                  <dt className="text-[11px] font-semibold text-slate-400">{label}</dt>
+                  <dt className="text-[11px] font-semibold text-slate-500">{label}</dt>
                   <dd className="font-semibold text-slate-800 truncate" title={value ?? undefined}>{value ?? '—'}</dd>
                 </div>
               ))}
@@ -346,7 +346,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
               <div className="space-y-2" data-pending-recalls>
                 <span className={`flex items-center gap-1.5 ${smallLabel}`}><Clock3 size={12} /> Controles pendientes</span>
                 {profile.recalls.length === 0 ? (
-                  <p className="text-sm text-slate-400">No tiene controles por venir.</p>
+                  <p className="text-sm text-slate-500">No tiene controles por venir.</p>
                 ) : (
                   <ul className="space-y-1.5">
                     {profile.recalls.slice(0, 4).map((recall) => (
