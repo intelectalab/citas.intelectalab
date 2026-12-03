@@ -37,7 +37,7 @@ Queda así:
 |---|---|
 | Web | http://localhost:3000 |
 | API | http://localhost:8000/api |
-| Correo de pruebas (Mailpit) | http://localhost:8025 |
+| Correo de pruebas (Mailpit) | http://localhost:8026 |
 | Archivos (consola de MinIO) | http://localhost:9001 (usuario `erpsaas`, clave `erpsaas-local-123`) |
 
 ## Servicios de Docker
@@ -45,9 +45,9 @@ Queda así:
 `docker-compose.yml` trae:
 
 - **postgres** (puerto 5432): base `erp_saas`, usuario `postgres`, clave `postgrespassword`. Las extensiones `pgcrypto`, `citext` y `btree_gist` las instala `php artisan migrate`.
-- **redis** (puerto 6379).
-- **mailpit** (SMTP en 1025, pantalla en 8025): atrapa todos los correos; ninguno sale a internet.
-- **minio** (API S3 en 9000, consola en 9001) y **minio-bucket**, que crea el balde `erp-saas` la primera vez.
+- **redis** (puerto 6380 en su computadora).
+- **mailpit** (SMTP en 1026, pantalla en 8026): atrapa todos los correos; ninguno sale a internet.
+- **minio** (API S3 en 9010, consola en 9011) y **minio-bucket**, que crea el balde `erp-saas` la primera vez.
 
 ### Usar el correo de pruebas
 
@@ -56,13 +56,13 @@ En `apps/api/.env`:
 ```
 MAIL_MAILER=smtp
 MAIL_HOST=127.0.0.1
-MAIL_PORT=1025
+MAIL_PORT=1026
 MAIL_USERNAME=null
 MAIL_PASSWORD=null
 MAIL_SCHEME=null
 ```
 
-Los correos se ven en http://localhost:8025.
+Los correos se ven en http://localhost:8026.
 
 ### Usar el almacenamiento S3 local
 
@@ -74,9 +74,9 @@ AWS_ACCESS_KEY_ID=erpsaas
 AWS_SECRET_ACCESS_KEY=erpsaas-local-123
 AWS_DEFAULT_REGION=us-east-1
 AWS_BUCKET=erp-saas
-AWS_ENDPOINT=http://127.0.0.1:9000
+AWS_ENDPOINT=http://127.0.0.1:9010
 AWS_USE_PATH_STYLE_ENDPOINT=true
-AWS_URL=http://127.0.0.1:9000/erp-saas
+AWS_URL=http://127.0.0.1:9010/erp-saas
 ```
 
 Para producción se usan las mismas variables con los datos del proveedor:

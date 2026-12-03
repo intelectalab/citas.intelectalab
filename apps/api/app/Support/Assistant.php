@@ -294,7 +294,7 @@ class Assistant
             'conversation' => $conversation->id,
             'customer'     => $customer ? ['id' => $customer->id, 'name' => Person::name($customer)] : null,
             'text'         => (string) $inbound->body,
-            'history'      => DB::table('whatsapp_messages')->where('conversation_id', $conversation->id)->orderByDesc('created_at')->limit(10)->get(['direction', 'body', 'by_assistant'])
+            'history'      => DB::table('whatsapp_messages')->where('conversation_id', $conversation->id)->orderByDesc('created_at')->orderByRaw("case when direction = 'in' then 1 else 0 end")->limit(10)->get(['direction', 'body', 'by_assistant'])
                 ->reverse()->map(fn ($m) => ['from' => $m->direction === 'in' ? 'customer' : ($m->by_assistant ? 'assistant' : 'staff'), 'text' => $m->body])->values()->all(),
             'can_book'     => (bool) $customer,
         ];
@@ -418,7 +418,7 @@ class Assistant
 
     public static function summary(object $conversation): string
     {
-        $messages = DB::table('whatsapp_messages')->where('conversation_id', $conversation->id)->orderByDesc('created_at')->limit(8)->get(['direction', 'body', 'by_assistant'])->reverse();
+        $messages = DB::table('whatsapp_messages')->where('conversation_id', $conversation->id)->orderByDesc('created_at')->orderByRaw("case when direction = 'in' then 1 else 0 end")->limit(8)->get(['direction', 'body', 'by_assistant'])->reverse();
         $said = $messages->where('direction', 'in')->pluck('body')->map(fn ($b) => '«' . mb_substr(trim((string) $b), 0, 120) . '»')->filter(fn ($b) => $b !== '«»')->take(-4)->implode(' ');
         $answered = $messages->where('direction', 'out')->pluck('body')->last();
         $text = 'El cliente escribió: ' . ($said ?: '(sin texto)') . '.';

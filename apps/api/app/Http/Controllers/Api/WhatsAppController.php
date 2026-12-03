@@ -412,7 +412,7 @@ class WhatsAppController extends Controller
         $customer = $conversation->customer_id ? DB::table('customers')->where('tenant_id', $tenant->id)->where('id', $conversation->customer_id)->first(['id', 'first_name', 'last_name', 'phone']) : null;
         $messages = DB::table('whatsapp_messages as w')->leftJoin('users as u', 'u.id', '=', 'w.sent_by')
             ->where('w.tenant_id', $tenant->id)->where('w.conversation_id', $conversation->id)
-            ->orderBy('w.created_at')->limit(500)->get(['w.*', 'u.first_name as by_first', 'u.last_name as by_last']);
+            ->orderBy('w.created_at')->orderByRaw("case when w.direction = 'in' then 0 else 1 end")->limit(500)->get(['w.*', 'u.first_name as by_first', 'u.last_name as by_last']);
         $logs = Assistant::ready() ? DB::table('assistant_logs')->where('tenant_id', $tenant->id)->where('conversation_id', $conversation->id)->orderByDesc('created_at')->limit(50)->get() : collect();
 
         return [
