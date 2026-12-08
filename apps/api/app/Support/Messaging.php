@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\Customer;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Backups\Restorer;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -456,6 +457,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
     {
         return DB::table('messages')
             ->when($tenantId, fn ($q, $id) => $q->where('tenant_id', $id))
+            ->whereNotIn('tenant_id', Restorer::pausedTenants())
             ->where(fn ($q) => $q->where('status', 'queued')->where(fn ($q) => $q->whereNull('scheduled_at')->orWhere('scheduled_at', '<=', now()->toIso8601String()))
                 ->orWhere(fn ($q) => $q->where('status', 'scheduled')->where('scheduled_at', '<=', now()->toIso8601String())));
     }

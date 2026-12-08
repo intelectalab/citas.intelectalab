@@ -90,7 +90,7 @@ Artisan::command('messages:send', function () {
         return;
     }
 
-    \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->with('settings')->get(), fn ($tenant) => \App\Support\Messaging::generate($tenant, true));
+    \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->whereNotIn('id', \App\Support\Backups\Restorer::pausedTenants())->with('settings')->get(), fn ($tenant) => \App\Support\Messaging::generate($tenant, true));
 
     $campaigns = \App\Support\Campaigns::dispatchDue();
     $automations = \App\Support\Automations::runDue();
@@ -115,7 +115,7 @@ Artisan::command('webhooks:send', function () {
 Schedule::command('webhooks:send')->everyMinute()->withoutOverlapping();
 
 Artisan::command('appointments:confirmations', function () {
-    $count = \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->with('settings')->get(), function ($tenant) {
+    $count = \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->whereNotIn('id', \App\Support\Backups\Restorer::pausedTenants())->with('settings')->get(), function ($tenant) {
         \App\Support\Confirmations::process($tenant);
         \App\Support\Notifier::upcomingAbsences($tenant);
     });
@@ -236,3 +236,154 @@ Artisan::command('billing:card-expiry', function () {
 })->purpose('Avisa a las empresas cuya tarjeta del plan vence en los próximos 30 días o ya venció');
 
 Schedule::command('billing:card-expiry')->dailyAt('09:10')->withoutOverlapping();
+
+Artisan::command('tenants:backup', function () {
+    $hechos = 0;
+    $saltados = 0;
+    $fallidos = 0;
+
+    $tenants = \App\Support\Rls::bypass(fn () => \App\Models\Tenant::where('status', 'active')->whereNull('deleted_at')->orderBy('created_at')->get());
+
+    foreach ($tenants as $tenant) {
+        try {
+            \App\Support\Backups\TenantBackups::sweep($tenant);
+            $backup = \App\Support\Backups\TenantBackups::request($tenant, null, \App\Models\Backup::AUTO, false);
+            \App\Support\Rls::asTenant($tenant->id, fn () => \App\Support\Backups\TenantBackups::execute($backup->id));
+            $hechos++;
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            $saltados++;
+        } catch (\Throwable $e) {
+            report($e);
+            $fallidos++;
+        }
+
+        try {
+            \App\Support\Backups\TenantBackups::prune($tenant);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    $plataforma = 'hecho';
+
+    try {
+        \App\Support\Backups\PlatformBackups::sweep();
+        $backup = \App\Support\Backups\PlatformBackups::request(null, \App\Models\Backup::AUTO, false);
+        \App\Support\Backups\PlatformBackups::execute($backup->id);
+
+        if (\App\Support\Rls::bypass(fn () => \App\Models\Backup::find($backup->id)?->status) !== \App\Models\Backup::READY) {
+            $plataforma = 'con error';
+        }
+
+        \App\Support\Backups\PlatformBackups::prune();
+    } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+        $plataforma = 'saltado porque ya había uno en curso';
+    } catch (\Throwable $e) {
+        report($e);
+        $plataforma = 'con error';
+    }
+
+    $copia = 'apagada';
+
+    try {
+        if (\App\Support\Backups\OffsiteCopy::enabled()) {
+            $subida = \App\Support\Backups\OffsiteCopy::pushPending();
+            $copia = "{$subida['uploaded']} subidas, {$subida['failed']} con error";
+            \App\Support\Backups\OffsiteCopy::prune();
+        }
+    } catch (\Throwable $e) {
+        report($e);
+        $copia = 'con error';
+    }
+    $this->info("Respaldos automáticos hechos: {$hechos}. Empresas saltadas porque ya tenían un respaldo en curso: {$saltados}. Con error: {$fallidos}. Respaldo de la plataforma: {$plataforma}. Copia fuera del servidor: {$copia}.");
+})->purpose('Hace el respaldo automático de cada empresa activa y de la plataforma, y borra los que pasan del límite');
+
+Artisan::command('backups:restore-from-copy {--list : Muestra las copias que hay fuera del servidor} {--id= : Número de la copia que se va a restaurar} {--key= : Clave de la aplicación (APP_KEY) con la que se hizo la copia, si este servidor tiene otra} {--force : No pide confirmación}', function () {
+    if (!\App\Support\Backups\OffsiteCopy::enabled()) {
+        $this->error(\App\Support\Backups\OffsiteCopy::OFF);
+
+        return 1;
+    }
+
+    try {
+        if ($this->option('list')) {
+            $copias = \App\Support\Backups\OffsiteCopy::entries();
+
+            if (!$copias) {
+                $this->info('No hay copias fuera del servidor todavía.');
+
+                return 0;
+            }
+
+            $this->table(['Fecha', 'De', 'Número', 'Tamaño'], array_map(fn ($c) => [
+                \Illuminate\Support\Carbon::parse($c['created_at'])->timezone('America/Lima')->format('d/m/Y H:i'),
+                $c['scope'] === 'platform' ? 'Plataforma' : ($c['tenant_name'] ?? $c['tenant_id']),
+                $c['id'],
+                \App\Support\Backups\TenantBackups::size((int) ($c['size_bytes'] ?? 0)),
+            ], $copias));
+
+            return 0;
+        }
+
+        $id = trim((string) $this->option('id'));
+
+        if ($id === '') {
+            $this->error('Pasa --list para ver las copias o --id=NÚMERO para restaurar una.');
+
+            return 1;
+        }
+
+        $entry = \App\Support\Backups\OffsiteCopy::find($id);
+
+        if (!$entry) {
+            $this->error('No hay ninguna copia con ese número. Usa --list para verlas.');
+
+            return 1;
+        }
+
+        $platform = $entry['scope'] === 'platform';
+        $name = $platform ? 'la plataforma' : 'la empresa «' . ($entry['tenant_name'] ?? $entry['tenant_id']) . '»';
+
+        if (!$platform && !\App\Support\Rls::bypass(fn () => \Illuminate\Support\Facades\DB::table('tenants')->where('id', $entry['tenant_id'])->whereNull('deleted_at')->exists())) {
+            $this->error("La empresa «" . ($entry['tenant_name'] ?? $entry['tenant_id']) . "» no existe en este servidor con el mismo identificador. No se hizo ningún cambio: esta copia solo sirve para una empresa que sigue existiendo aquí. Si se perdió el servidor entero, primero hay que recuperar la copia completa de la base de datos; restaurar la plataforma no vuelve a crear empresas.");
+
+            return 1;
+        }
+
+        $fecha = \Illuminate\Support\Carbon::parse($entry['created_at'])->timezone('America/Lima')->format('d/m/Y H:i');
+        $this->line("Se va a restaurar {$name} como estaba el {$fecha}. Se perderá lo que se hizo después. Antes se guardará un respaldo de cómo está ahora.");
+
+        if (!$this->option('force') && !$this->confirm('¿Restaurar esta copia?', false)) {
+            $this->warn('No se cambió nada.');
+
+            return 1;
+        }
+
+        $actor = \App\Support\Backups\OffsiteCopy::actor();
+
+        if (!$actor) {
+            $this->error('No hay ningún superadmin en este servidor para firmar la restauración.');
+
+            return 1;
+        }
+
+        $backup = \App\Support\Backups\OffsiteCopy::bring($entry, $this->option('key') ?: null);
+        $result = \App\Support\Backups\Restorer::restoreFor($backup->id, $actor->id);
+
+        if (!$result || !empty($result['error'])) {
+            $this->error('No se pudo restaurar: ' . ($result['error'] ?? 'la restauración no empezó.'));
+
+            return 1;
+        }
+
+        $this->info("Listo: se restauró {$name} como estaba el {$fecha}.");
+
+        return 0;
+    } catch (\Throwable $e) {
+        $this->error($e instanceof \RuntimeException ? $e->getMessage() : 'No se pudo leer la copia: ' . $e->getMessage());
+
+        return 1;
+    }
+})->purpose('Baja una copia de respaldo guardada fuera del servidor y la restaura en una empresa o plataforma que ya existe en este servidor (para un técnico)');
+
+Schedule::command('tenants:backup')->dailyAt('03:30')->timezone('America/Lima')->withoutOverlapping();

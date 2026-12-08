@@ -28,3 +28,7 @@ export type MembresiasSchemas = import('./panel/membresias').components['schemas
 export type PresupuestosSchemas = import('./panel/presupuestos').components['schemas'];
 
 export type FidelizacionSchemas = import('./panel/fidelizacion').components['schemas'];
+
+export type RespaldosSchemas = import('./panel/respaldos').components['schemas'];
+
+export type RespaldosConsolaSchemas = import('./panel/respaldos-consola').components['schemas'];

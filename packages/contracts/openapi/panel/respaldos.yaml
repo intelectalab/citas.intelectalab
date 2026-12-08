@@ -1,0 +1,133 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Respaldos
+  version: 1.0.0
+  description: Respuestas de respaldos de la empresa que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /backups:
+    get:
+      operationId: listBackups
+      summary: Respaldos de la empresa, del más nuevo al más antiguo
+      responses:
+        '200':
+          description: Respaldos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BackupRow'
+    post:
+      operationId: createBackup
+      summary: Hacer un respaldo manual (queda preparándose)
+      responses:
+        '201':
+          description: Respaldo pedido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupRow'
+  /backups/{backup}/download:
+    get:
+      operationId: downloadBackup
+      summary: Descargar el Excel del respaldo, o un zip con el Excel y los adjuntos (enlace firmado)
+      parameters:
+        - in: path
+          name: backup
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Archivo
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+  /backups/{backup}/restore:
+    post:
+      operationId: restoreBackup
+      summary: Restaurar la empresa a como estaba en este respaldo (se hace en segundo plano)
+      parameters:
+        - in: path
+          name: backup
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Restauración pedida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupRow'
+  /backups/{backup}:
+    delete:
+      operationId: deleteBackup
+      summary: Borrar un respaldo manual
+      parameters:
+        - in: path
+          name: backup
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Respaldo borrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDeleted'
+components:
+  schemas:
+    BackupRow:
+      type: object
+      required: [id, kind, kind_label, status, status_label, by, size, created_at, can_restore, can_delete, reason, download_url, error, result]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [manual, auto, pre_restore]
+        kind_label:
+          type: string
+        status:
+          type: string
+          enum: [queued, running, ready, failed, restoring, incompatible]
+        status_label:
+          type: string
+        by:
+          type: string
+        size:
+          type: string
+        created_at:
+          type: string
+        can_restore:
+          type: boolean
+        can_delete:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
+        download_url:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        result:
+          type: object
+          nullable: true
+          additionalProperties: true
+    BackupDeleted:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean

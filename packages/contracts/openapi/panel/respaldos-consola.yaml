@@ -1,0 +1,253 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Consola - Respaldos
+  version: 1.0.0
+  description: Respaldos de las empresas y de la plataforma que ve el superadmin. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /admin/backups:
+    get:
+      operationId: listAdminBackups
+      summary: Con scope=tenant sin tenant_id, las empresas con su último respaldo y el estado de la copia fuera del servidor; con tenant_id, los respaldos de esa empresa; con scope=platform, los de la plataforma
+      parameters:
+        - in: query
+          name: scope
+          required: true
+          schema:
+            type: string
+            enum: [tenant, platform]
+        - in: query
+          name: tenant_id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lista según lo pedido
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: '#/components/schemas/AdminBackupRow'
+                  - $ref: '#/components/schemas/AdminBackupCompanies'
+    post:
+      operationId: createAdminBackup
+      summary: Hacer un respaldo manual de una empresa o de la plataforma (queda preparándose)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminBackupCreate'
+      responses:
+        '201':
+          description: Respaldo pedido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBackupRow'
+  /admin/backups/{backup}/download:
+    get:
+      operationId: downloadAdminBackup
+      summary: Descargar el Excel del respaldo (enlace firmado)
+      parameters:
+        - in: path
+          name: backup
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Archivo
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+  /admin/backups/{backup}/restore:
+    post:
+      operationId: restoreAdminBackup
+      summary: Restaurar la empresa o la plataforma (se hace en segundo plano). Para una empresa, confirm es el nombre exacto; para la plataforma, PLATAFORMA
+      parameters:
+        - in: path
+          name: backup
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminBackupRestore'
+      responses:
+        '202':
+          description: Restauración pedida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBackupRow'
+  /admin/backups/{backup}:
+    delete:
+      operationId: deleteAdminBackup
+      summary: Borrar un respaldo manual
+      parameters:
+        - in: path
+          name: backup
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Respaldo borrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBackupDeleted'
+components:
+  schemas:
+    AdminBackupOffsite:
+      type: object
+      required: [enabled, last_push_at, key_notice]
+      properties:
+        enabled:
+          type: boolean
+        last_push_at:
+          type: string
+          format: date-time
+          nullable: true
+        key_notice:
+          type: string
+          nullable: true
+          description: Aviso para guardar la clave de la aplicación fuera del servidor; solo viene con la copia encendida
+    AdminBackupDisk:
+      type: object
+      required: [size_bytes, size, limit, over, warning]
+      properties:
+        size_bytes:
+          type: integer
+        size:
+          type: string
+          description: Espacio que ocupan todos los respaldos del servidor, en palabras
+        limit:
+          type: string
+          description: Tope a partir del cual se avisa
+        over:
+          type: boolean
+        warning:
+          type: string
+          nullable: true
+    AdminBackupCompanies:
+      type: object
+      required: [offsite, disk, companies]
+      properties:
+        offsite:
+          $ref: '#/components/schemas/AdminBackupOffsite'
+        disk:
+          $ref: '#/components/schemas/AdminBackupDisk'
+        companies:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminCompanyBackups'
+    AdminBackupCreate:
+      type: object
+      required: [scope]
+      properties:
+        scope:
+          type: string
+          enum: [tenant, platform]
+        tenant_id:
+          type: string
+          format: uuid
+    AdminBackupRestore:
+      type: object
+      required: [confirm, password]
+      properties:
+        confirm:
+          type: string
+        password:
+          type: string
+    AdminBackupRow:
+      type: object
+      required: [id, kind, kind_label, status, status_label, by, size, created_at, can_restore, can_delete, reason, download_url, error, result]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [manual, auto, pre_restore]
+        kind_label:
+          type: string
+        status:
+          type: string
+          enum: [queued, running, ready, failed, restoring, incompatible]
+        status_label:
+          type: string
+        by:
+          type: string
+        size:
+          type: string
+        created_at:
+          type: string
+        can_restore:
+          type: boolean
+        can_delete:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
+        download_url:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        result:
+          type: object
+          nullable: true
+          additionalProperties: true
+    AdminCompanyBackups:
+      type: object
+      required: [tenant_id, name, slug, tenant_status, count, size_bytes, size, last_at, last_status, last_status_label, nightly_failed, nightly_error]
+      properties:
+        tenant_id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        tenant_status:
+          type: string
+        count:
+          type: integer
+        size_bytes:
+          type: integer
+        size:
+          type: string
+        last_at:
+          type: string
+          nullable: true
+        last_status:
+          type: string
+          nullable: true
+          enum: [queued, running, ready, failed, restoring, incompatible]
+        last_status_label:
+          type: string
+          nullable: true
+        nightly_failed:
+          type: boolean
+        nightly_error:
+          type: string
+          nullable: true
+    AdminBackupDeleted:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean

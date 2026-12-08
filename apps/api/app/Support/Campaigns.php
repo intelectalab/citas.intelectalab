@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Customer;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Backups\Restorer;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -489,6 +490,7 @@ class Campaigns
 
         $due = DB::table('marketing_campaigns')
             ->when($tenantId, fn ($q, $id) => $q->where('tenant_id', $id))
+            ->whereNotIn('tenant_id', Restorer::pausedTenants())
             ->where('status', 'scheduled')
             ->where('scheduled_at', '<=', now()->toIso8601String())
             ->orderBy('scheduled_at')

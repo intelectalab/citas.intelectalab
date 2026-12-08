@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Wrench,
   ListOrdered,
+  DatabaseBackup,
   CalendarDays,
   ClipboardList,
   ShoppingCart,
@@ -109,6 +110,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
       { name: 'Soporte', href: '/admin/support', icon: LifeBuoy },
       { name: 'Salud de las empresas', href: '/admin/health', icon: HeartPulse },
       { name: 'Cobros', href: '/admin/cobros', icon: Wallet, saasAdminOnly: true, badge: 'platform_transfers' },
+      { name: 'Respaldos', href: '/admin/respaldos', icon: DatabaseBackup, saasAdminOnly: true },
       { name: 'Reportes', href: '/admin/reports', icon: ChartColumn, saasAdminOnly: true },
       { name: 'Planes SaaS', href: '/admin/plans', icon: Ticket, saasAdminOnly: true },
       { name: 'Plantillas de rubros', href: '/admin/business-types', icon: Layers, saasAdminOnly: true },
@@ -297,10 +299,13 @@ export function useMenu() {
         { name: 'Personalización', href: '/admin/personalization', icon: Palette },
         { name: 'Configuración', href: '/admin/configuration', icon: Settings },
       ]
-    : !isSuperAdmin && can('settings.view') ? [
-        { name: 'Personalización', href: '/personalization', icon: Palette },
-        { name: 'Configuración', href: '/settings', icon: Settings },
-        { name: 'Reglas del negocio', href: '/settings/reglas', icon: ListOrdered },
+    : !isSuperAdmin ? [
+        ...(can('settings.view') ? [
+          { name: 'Personalización', href: '/personalization', icon: Palette },
+          { name: 'Configuración', href: '/settings', icon: Settings },
+          { name: 'Reglas del negocio', href: '/settings/reglas', icon: ListOrdered },
+        ] : []),
+        ...(can('backups.manage') ? [{ name: 'Respaldos', href: '/settings/respaldos', icon: DatabaseBackup }] : []),
       ]
     : [];
 

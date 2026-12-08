@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Tenant;
 use App\Support\AppointmentFlow;
+use App\Support\Backups\Restorer;
 use App\Support\Branding;
 use App\Support\OnlineBooking;
 use App\Support\PortalLook;
@@ -96,6 +97,7 @@ class PublicBookingController extends PortalController
     public function publicBook(Request $request)
     {
         $tenant = $this->tenant($request);
+        Restorer::assertOpen($tenant->id);
         \App\Support\Captcha::assert($request, 'booking');
         $dependents = $tenant->dependents();
 

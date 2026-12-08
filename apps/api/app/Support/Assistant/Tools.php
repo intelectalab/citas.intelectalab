@@ -12,6 +12,7 @@ use App\Models\Tenant;
 use App\Support\AppointmentFlow;
 use App\Support\AppointmentScheduler;
 use App\Support\Audit;
+use App\Support\Backups\Restorer;
 use App\Support\BranchHours;
 use App\Support\Currency;
 use Illuminate\Support\Carbon;
@@ -21,6 +22,10 @@ use Illuminate\Validation\ValidationException;
 class Tools
 {
     public const WEEKDAYS = [0 => 'domingo', 1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado'];
+
+    public const WRITES = ['reservar_cita', 'reprogramar_cita', 'cancelar_cita', 'confirmar_cita'];
+
+    public const PAUSED = 'Estamos actualizando la agenda: no se puede reservar ni cambiar citas en este momento. Pide al cliente que vuelva a escribir en unos minutos.';
 
     public array $done = [];
 
@@ -105,6 +110,10 @@ class Tools
     {
         if (!in_array($name, $this->names(), true)) {
             return ['ok' => false, 'error' => 'Esa acción no está permitida.'];
+        }
+
+        if (!$this->simulate && in_array($name, self::WRITES, true) && Restorer::restoring($this->tenant->id)) {
+            return ['ok' => false, 'error' => self::PAUSED];
         }
 
         $input = $this->resolveIds($input);

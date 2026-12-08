@@ -5,7 +5,7 @@ import OptionCard from '@/app/components/common/OptionCard';
 import Switch from '@/app/components/common/Switch';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { useEffect, useState } from 'react';
-import { Bot, CheckCircle2, Plug, ShieldCheck } from 'lucide-react';
+import { Bot, CheckCircle2, DatabaseBackup, Plug, ShieldCheck } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
@@ -25,6 +25,16 @@ interface Payload {
     places: string[];
     all_places: { key: string; label: string }[];
   };
+  backup_storage: {
+    on: boolean;
+    bucket: string | null;
+    region: string | null;
+    endpoint: string | null;
+    path_style: boolean;
+    key_saved: string | null;
+    secret_saved: string | null;
+    key_notice: string | null;
+  };
   log: IntegrationLogEntry[];
 }
 
@@ -36,6 +46,7 @@ export default function PlatformIntegrationsCard() {
   const [data, setData] = useState<Payload | null>(null);
   const [ai, setAi] = useState({ provider: 'openai', api_key: '', model: '' });
   const [captcha, setCaptcha] = useState({ site_key: '', secret_key: '', places: [] as string[] });
+  const [offsite, setOffsite] = useState({ bucket: '', region: '', endpoint: '', key: '', secret: '', path_style: false });
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -45,11 +56,18 @@ export default function PlatformIntegrationsCard() {
     setData(payload);
     setAi({ provider: payload.ai.own?.provider ?? 'openai', api_key: '', model: payload.ai.own?.model ?? '' });
     setCaptcha({ site_key: payload.captcha.source === 'platform' ? payload.captcha.site_key ?? '' : '', secret_key: '', places: payload.captcha.source === 'platform' ? payload.captcha.places : payload.captcha.all_places.map((p) => p.key) });
+    setOffsite({ bucket: payload.backup_storage.bucket ?? '', region: payload.backup_storage.region ?? '', endpoint: payload.backup_storage.endpoint ?? '', key: '', secret: '', path_style: payload.backup_storage.path_style });
   };
 
   useEffect(() => {
     api.get('/admin/integrations').then((res) => apply(res.data)).catch((err) => setError(apiError(err, 'No se pudieron cargar las integraciones.')));
   }, []);
+
+  const loaded = data !== null;
+
+  useEffect(() => {
+    if (loaded && window.location.hash === '#integraciones') document.getElementById('integraciones')?.scrollIntoView({ block: 'start' });
+  }, [loaded]);
 
   if (!data) return error ? <section className={card}><ErrorAlert message={error} /></section> : null;
 
@@ -58,7 +76,7 @@ export default function PlatformIntegrationsCard() {
       setBusy(key);
       setError('');
       setNotice('');
-      setWhere(key.startsWith('ai') ? 'ai' : 'captcha');
+      setWhere(key.startsWith('ai') ? 'ai' : key.startsWith('backup') ? 'backup' : 'captcha');
       const res = await call();
       if (res.data.ai) apply(res.data);
       else api.get('/admin/integrations').then((fresh) => apply(fresh.data)).catch(() => undefined);
@@ -74,7 +92,7 @@ export default function PlatformIntegrationsCard() {
   const togglePlace = (key: string, on: boolean) => setCaptcha((prev) => ({ ...prev, places: on ? [...prev.places, key] : prev.places.filter((p) => p !== key) }));
 
   return (
-    <section className={card} data-card="platform-integrations">
+    <section id="integraciones" className={`${card} scroll-mt-6`} data-card="platform-integrations">
       <div>
         <SectionTitle><span className="text-brand-accent"><Plug size={16} /></span> Integraciones de la plataforma</SectionTitle>
         <p className="text-xs text-slate-500 font-medium mt-1">Servicios que usa la plataforma para todas las empresas. Las claves se guardan cifradas y nunca se muestran completas. Sin claves, cada integración queda apagada.</p>
@@ -151,8 +169,56 @@ export default function PlatformIntegrationsCard() {
         </div>
       </div>
 
-      {where !== 'ai' && <SuccessAlert message={notice} />}
-      {where !== 'ai' && <ErrorAlert message={error} />}
+      <div className="rounded-2xl border border-slate-200 p-4 space-y-3" data-platform-backup-storage>
+        <span className="flex items-center gap-2 text-sm font-bold text-brand-ink"><DatabaseBackup size={15} /> Copia de los respaldos fuera del servidor</span>
+        <p className="text-xs text-slate-500">Cada noche se manda una copia cifrada de todos los respaldos a un almacenamiento externo (Amazon S3 o uno parecido), para no perderlos si el servidor se daña. {data.backup_storage.on ? 'Hoy está encendida.' : 'Hoy está apagada: los respaldos solo están en este servidor.'}</p>
+        {data.backup_storage.key_notice && <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2" data-backup-key-notice>{data.backup_storage.key_notice}</p>}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className={labelClass} htmlFor="pi-bs-bucket">Bucket</label>
+            <input id="pi-bs-bucket" maxLength={120} value={offsite.bucket} onChange={(e) => setOffsite({ ...offsite, bucket: e.target.value.trim() })} placeholder="mis-respaldos" className={inputClass} />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="pi-bs-region">Región</label>
+            <input id="pi-bs-region" maxLength={40} value={offsite.region} onChange={(e) => setOffsite({ ...offsite, region: e.target.value.trim() })} placeholder="us-east-1" className={inputClass} />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="pi-bs-key">Clave de acceso (access key)</label>
+            <input id="pi-bs-key" type="password" autoComplete="new-password" maxLength={200} value={offsite.key} onChange={(e) => setOffsite({ ...offsite, key: e.target.value.trim() })} placeholder={data.backup_storage.key_saved ?? ''} className={inputClass} />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="pi-bs-secret">Clave secreta (secret key)</label>
+            <input id="pi-bs-secret" type="password" autoComplete="new-password" maxLength={300} value={offsite.secret} onChange={(e) => setOffsite({ ...offsite, secret: e.target.value.trim() })} placeholder={data.backup_storage.secret_saved ?? ''} className={inputClass} />
+          </div>
+          <div className="md:col-span-2 flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3" data-backup-path-style>
+            <span className="text-sm font-semibold text-slate-800">Direcciones con ruta (para servicios que no son Amazon, como MinIO)</span>
+            <Switch checked={offsite.path_style} onChange={(on) => setOffsite({ ...offsite, path_style: on })} label="Direcciones con ruta" />
+          </div>
+          <div className="md:col-span-2">
+            <label className={labelClass} htmlFor="pi-bs-endpoint">Dirección del servicio (opcional, solo si no es Amazon)</label>
+            <input id="pi-bs-endpoint" maxLength={200} value={offsite.endpoint} onChange={(e) => setOffsite({ ...offsite, endpoint: e.target.value.trim() })} placeholder="https://" className={inputClass} />
+          </div>
+        </div>
+        <p className="text-xs text-slate-600">La copia va cifrada con la clave de la aplicación. Guarda esa clave fuera del servidor (en un gestor de contraseñas o en papel): sin ella, la copia no sirve.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" data-platform-backup-save disabled={busy !== '' || !offsite.bucket || (!data.backup_storage.on && (!offsite.key || !offsite.secret))} onClick={() => run('backup', () => api.put('/admin/integrations/backup-storage', { bucket: offsite.bucket, region: offsite.region || null, endpoint: offsite.endpoint || null, key: offsite.key || null, secret: offsite.secret || null, path_style: offsite.path_style }), () => setNotice('Copia fuera del servidor guardada. Pulsa «Probar conexión» para comprobarla.'))} className="px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover disabled:opacity-50">
+            {busy === 'backup' ? 'Guardando...' : 'Guardar'}
+          </button>
+          <button type="button" data-platform-backup-test disabled={busy !== '' || !data.backup_storage.on} onClick={() => run('backup-test', () => api.post('/admin/integrations/backup-storage/test'), (res) => (res.ok ? setNotice(res.message ?? 'Conexión correcta.') : setError(res.message ?? 'Falló la prueba.')))} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            <CheckCircle2 size={14} /> Probar conexión
+          </button>
+          {data.backup_storage.on && (
+            <button type="button" data-platform-backup-remove disabled={busy !== ''} onClick={() => run('backup-remove', () => api.delete('/admin/integrations/backup-storage'), () => setNotice('Se quitó la copia fuera del servidor.'))} className="ml-auto px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 rounded-xl">
+              Quitar la copia
+            </button>
+          )}
+        </div>
+        {where === 'backup' && <SuccessAlert message={notice} />}
+        {where === 'backup' && <ErrorAlert message={error} />}
+      </div>
+
+      {where === 'captcha' && <SuccessAlert message={notice} />}
+      {where === 'captcha' && <ErrorAlert message={error} />}
       <IntegrationLogList entries={data.log} showKind />
       <GatewayWebhookList endpoint="/admin/payment-webhooks" canRetry hint="Avisos de Culqi y Mercado Pago sobre los cobros de los planes. Un aviso repetido no cobra dos veces; si uno falla, se reintenta solo y también lo puedes reintentar aquí." />
     </section>

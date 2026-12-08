@@ -12,6 +12,7 @@ final class TenantRecords
     public const TABLE_BY_PARAM = [
         'appointment'        => 'appointments',
         'automation'         => 'automation_rules',
+        'backup'             => 'backups',
         'survey'             => 'surveys',
         'availability_block' => 'availability_blocks',
         'branch'             => 'branches',

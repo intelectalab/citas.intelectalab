@@ -9,6 +9,7 @@ use App\Models\Professional;
 use App\Models\Service;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Backups\Restorer;
 use App\Support\Payments\MercadoPagoPaymentProvider;
 use App\Support\Payments\PaymentProvider;
 use App\Support\Payments\SimulatedPaymentProvider;
@@ -763,6 +764,7 @@ class PaymentLinks
 
         DB::table('payment_links')
             ->whereIn('status', ['pending', 'confirming', 'expired', 'cancelled'])
+            ->whereNotIn('tenant_id', Restorer::pausedTenants())
             ->where('provider', '!=', 'simulated')
             ->whereNotNull('external_id')
             ->where('created_at', '>', now()->subDays(3))
@@ -846,6 +848,7 @@ class PaymentLinks
 
         DB::table('payment_links')
             ->where('status', 'confirming')
+            ->whereNotIn('tenant_id', Restorer::pausedTenants())
             ->where('provider', '!=', 'simulated')
             ->whereNotNull('external_id')
             ->where(fn ($q) => $q->whereNotIn('provider', self::WEBHOOK_PROVIDERS)->orWhere('confirming_at', '<', now()->subMinutes(self::CONFIRM_GRACE_MINUTES)))
@@ -879,6 +882,8 @@ class PaymentLinks
 
     public static function handle(string $provider, array $event, ?string $tenantId = null): array
     {
+        Restorer::assertOpen($tenantId);
+
         return DB::transaction(function () use ($provider, $event, $tenantId) {
             if (DB::table('payment_events')->where('provider', $provider)->where('event_id', $event['event_id'])->exists()) {
                 return ['status' => 'duplicate', 'message' => 'Este aviso ya se había recibido: no se registra dos veces.'];
@@ -896,6 +901,8 @@ class PaymentLinks
 
                 return ['status' => 'ignored', 'message' => 'No hay un link con esa referencia.'];
             }
+
+            Restorer::assertOpen($link->tenant_id);
 
             if ($link->status === 'pending' && Carbon::parse($link->expires_at)->isPast()) {
                 DB::table('payment_links')->where('id', $link->id)->update(['status' => 'expired', 'updated_at' => now()]);

@@ -331,5 +331,25 @@ export const equipoTopics: HelpTopics = (vocab) => {
         { title: 'Cambiar cuántas horas antes sale el recordatorio', perm: 'settings.edit', steps: ['Elige el tema "Recordatorios".', 'Pulsa el lápiz de "Primer recordatorio".', 'Elige las horas y pulsa "Guardar".'] },
       ],
     },
+
+    '/settings/respaldos': {
+      summary: 'Son copias de seguridad de los datos de tu empresa, como una foto de todo lo que tienes hoy. Si alguien borra algo por error o los datos se estropean, puedes volver a una de esas fotos.',
+      points: [
+        { title: 'El automático de cada noche', text: 'Cada noche el sistema guarda un respaldo solo, sin que hagas nada. Se guardan los 7 últimos automáticos; al llegar el octavo, se borra el más antiguo.' },
+        { title: 'Cuántos se guardan', text: 'Hasta 5 manuales, los que haces tú: al hacer el sexto, se borra solo el manual más antiguo. Los automáticos son 7. El respaldo «antes de restaurar» se guarda 30 días.' },
+        { title: 'Descargar', text: 'Un solo botón «Descargar». Baja tus datos en un archivo de Excel o, si hay archivos adjuntos de las fichas, en un .zip con el Excel y esos adjuntos.' },
+        { title: 'Qué vuelve atrás al restaurar', text: 'Tus clientes, citas, servicios, productos, fichas, configuración y demás datos de la empresa vuelven a como estaban en el momento del respaldo.' },
+        { title: 'El respaldo «antes de restaurar»', text: 'Justo antes de restaurar, el sistema guarda un respaldo de cómo estaba todo ese momento. Si te equivocas de respaldo, puedes volver a él. Se guarda 30 días.' },
+        { title: 'Qué NO vuelve atrás', text: 'Los usuarios y sus contraseñas; los roles y permisos; las integraciones (claves de pasarelas de pago, WhatsApp y correo); el Libro de Reclamaciones; las ventas que ya tienen boleta o un pago real (no se pueden deshacer); la caja; los mensajes que ya se enviaron; los clientes que se borraron por privacidad (no regresan, para respetar su pedido); y lo que tu empresa ya pagó a la plataforma por su plan.' },
+        { title: 'Mientras se restaura', text: 'La empresa queda en solo lectura: se puede mirar pero no cambiar nada. Al terminar, se cierran las sesiones de los demás y cada uno debe volver a entrar; quien restauró sigue con su sesión.' },
+        { title: 'Empresa suspendida', text: 'Si la empresa está suspendida, puedes ver y descargar los respaldos que ya existen, pero no hacer uno nuevo ni restaurar.' },
+      ],
+      tasks: [
+        { title: 'Hacer un respaldo ahora', perm: 'backups.manage', steps: ['Entra a "Respaldos".', 'Pulsa "Hacer respaldo".', 'Espera a que aparezca en la lista como listo. Es útil antes de un cambio grande, como cargar muchos datos.'] },
+        { title: 'Descargar un respaldo', perm: 'backups.manage', steps: ['Busca el respaldo en la lista.', 'Pulsa "Descargar". Baja el Excel o, si hay adjuntos de las fichas, un .zip con todo.', 'Guarda el archivo en un lugar seguro.'] },
+        { title: 'Restaurar un respaldo', perm: 'backups.manage', steps: ['Elige el respaldo al que quieres volver y pulsa "Restaurar".', 'Lee el aviso de lo que vuelve atrás y lo que no.', 'Escribe el nombre de tu empresa tal como aparece y tu contraseña, para confirmar que eres tú.', 'Pulsa "Restaurar" y espera: mientras tanto la empresa está en solo lectura. Al terminar, vuelve a entrar.'] },
+        { title: 'Borrar un respaldo manual que ya no necesitas', perm: 'backups.manage', steps: ['Pulsa el icono de borrar en la fila del respaldo manual (solo los manuales se pueden borrar).', 'Confirma. Los demás respaldos no se tocan.'] },
+      ],
+    },
   };
 };

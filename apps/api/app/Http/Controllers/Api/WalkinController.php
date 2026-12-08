@@ -541,6 +541,7 @@ class WalkinController extends Controller
     {
         $tenant = $this->publicTenant($code);
         abort_if(\App\Support\Subscriptions::lockedFor($tenant), 423, 'El registro en la fila no está disponible por ahora. Acércate a recepción.');
+        \App\Support\Backups\Restorer::assertOpen($tenant->id);
         $rules = Walkin::rules($tenant);
 
         $validated = $request->validate([

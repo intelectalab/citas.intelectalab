@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Customer;
 use App\Models\Tenant;
+use App\Support\Backups\Restorer;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -213,7 +214,7 @@ class Automations
         $sent = 0;
         $tenantIds = DB::table('automation_rules')->where('is_active', true)->distinct()->pluck('tenant_id');
 
-        foreach (Tenant::whereIn('id', $tenantIds)->where('status', 'active')->with('settings')->get() as $tenant) {
+        foreach (Tenant::whereIn('id', $tenantIds)->whereNotIn('id', Restorer::pausedTenants())->where('status', 'active')->with('settings')->get() as $tenant) {
             try {
                 $sent += Rls::asTenant($tenant->id, fn () => self::run($tenant));
             } catch (\Throwable $e) {

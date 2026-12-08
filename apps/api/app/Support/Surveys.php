@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\Customer;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
+use App\Support\Backups\Restorer;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -143,7 +144,7 @@ class Surveys
             ->update(['status' => 'expired', 'updated_at' => now()]);
 
         $sent = 0;
-        $due = DB::table('surveys')->when($tenantId, fn ($q, $id) => $q->where('tenant_id', $id))
+        $due = DB::table('surveys')->when($tenantId, fn ($q, $id) => $q->where('tenant_id', $id))->whereNotIn('tenant_id', Restorer::pausedTenants())
             ->where('status', 'scheduled')->where('send_at', '<=', now()->toIso8601String())
             ->orderBy('send_at')->limit(300)->get();
         $tenants = [];

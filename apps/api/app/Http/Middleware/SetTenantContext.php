@@ -22,6 +22,7 @@ class SetTenantContext
         'api/password/reset/{token}',
         'api/register-customer',
         'api/register-tenant',
+        'api/admin/backups/{backup}/download',
         'api/complaints-book',
     ];
 
@@ -38,6 +39,7 @@ class SetTenantContext
         'api/branding/{tenant}',
         'api/webhooks/whatsapp/{tenant}',
         'api/data-exports/{export}',
+        'api/backups/{backup}/download',
         'api/invoice-files/{invoice}',
         'api/care-record-files/{recordFile}',
     ];
@@ -119,6 +121,7 @@ class SetTenantContext
             str_starts_with($uri, 'api/pay/{token}') => $tenantOf('payment_links', 'token', $param('token')),
             str_starts_with($uri, 'api/public/appointment/{token}') => $tenantOf('appointments', 'id', AppointmentLinks::idFrom($param('token'))),
             str_starts_with($uri, 'api/data-exports/{export}') => Str::isUuid($param('export')) ? $tenantOf('data_exports', 'id', $param('export')) : null,
+            str_starts_with($uri, 'api/backups/{backup}/download') => Str::isUuid($param('backup')) ? $tenantOf('backups', 'id', $param('backup')) : null,
             str_starts_with($uri, 'api/invoice-files/{invoice}') => Str::isUuid($param('invoice')) ? $tenantOf('invoices', 'id', $param('invoice')) : null,
             str_starts_with($uri, 'api/care-record-files/{recordFile}') => Str::isUuid($param('recordFile')) ? $tenantOf('care_record_files', 'id', $param('recordFile')) : null,
             str_starts_with($uri, 'api/calendar/{token}') => $tenantOf('calendar_feeds', 'token', $param('token')),

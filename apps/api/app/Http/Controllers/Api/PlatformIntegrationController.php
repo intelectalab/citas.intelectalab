@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AuditEvent;
 use App\Support\Assistant;
+use App\Support\Backups\OffsiteCopy;
 use App\Support\Captcha;
 use App\Support\IntegrationLog;
 use Illuminate\Http\Request;
@@ -48,6 +49,7 @@ class PlatformIntegrationController extends Controller
     {
         $ai = Assistant::platformConfig();
         $captcha = Captcha::config();
+        $offsite = OffsiteCopy::config();
 
         return response()->json([
             'ai' => [
@@ -67,6 +69,17 @@ class PlatformIntegrationController extends Controller
                 'secret_saved' => self::mask($captcha['secret_key']),
                 'places'     => $captcha['places'],
                 'all_places' => collect(Captcha::PLACES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
+            ],
+            'backup_storage' => [
+                'on'           => (bool) $offsite,
+                'provider'     => OffsiteCopy::PROVIDER,
+                'bucket'       => $offsite['bucket'] ?? null,
+                'region'       => $offsite['region'] ?? null,
+                'endpoint'     => $offsite['endpoint'] ?? null,
+                'path_style'   => $offsite['path_style'] ?? false,
+                'key_saved'    => self::mask($offsite['key'] ?? null),
+                'secret_saved' => self::mask($offsite['secret'] ?? null),
+                'key_notice'   => $offsite ? OffsiteCopy::KEY_NOTICE : null,
             ],
             'log' => IntegrationLog::recent(null, null, 40),
         ]);
@@ -135,6 +148,70 @@ class PlatformIntegrationController extends Controller
         AuditEvent::record($request, 'platform.integration_changed', null, ['captcha' => $old['source'] === 'platform' ? 'Configurado' : 'Sin configurar'], ['captcha' => 'Turnstile en: ' . (collect($validated['places'])->map(fn ($p) => Captcha::PLACES[$p])->implode(', ') ?: 'ningún lugar')]);
 
         return response()->json($this->show()->getData(true));
+    }
+
+    public function saveBackupStorage(Request $request)
+    {
+        $validated = $request->validate([
+            'bucket'     => ['required', 'string', 'max:120', 'regex:/^[A-Za-z0-9._-]+$/'],
+            'region'     => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9-]+$/'],
+            'key'        => 'nullable|string|max:200',
+            'secret'     => 'nullable|string|max:300',
+            'endpoint'   => 'nullable|url|max:200',
+            'path_style' => 'nullable|boolean',
+        ], [
+            'bucket.required' => 'Escribe el nombre del bucket.',
+            'bucket.regex'    => 'El nombre del bucket solo lleva letras, números, puntos y guiones.',
+        ]);
+
+        $old = OffsiteCopy::config();
+        $key = trim((string) ($validated['key'] ?? '')) ?: ($old['key'] ?? null);
+        $secret = trim((string) ($validated['secret'] ?? '')) ?: ($old['secret'] ?? null);
+
+        if (!$key) {
+            throw ValidationException::withMessages(['key' => 'Pega la clave de acceso (access key).']);
+        }
+
+        if (!$secret) {
+            throw ValidationException::withMessages(['secret' => 'Pega la clave secreta (secret key).']);
+        }
+
+        self::store(OffsiteCopy::KIND, OffsiteCopy::PROVIDER, [
+            'bucket'     => trim($validated['bucket']),
+            'region'     => trim((string) ($validated['region'] ?? '')) ?: 'us-east-1',
+            'endpoint'   => trim((string) ($validated['endpoint'] ?? '')) ?: null,
+            'path_style' => (bool) ($validated['path_style'] ?? false),
+        ], ['key' => $key, 'secret' => $secret]);
+
+        AuditEvent::record($request, 'platform.integration_changed', null, ['backup_storage' => $old ? 'Configurado' : 'Sin configurar'], ['backup_storage' => 'Bucket ' . trim($validated['bucket'])]);
+
+        return response()->json($this->show()->getData(true));
+    }
+
+    public function testBackupStorage()
+    {
+        if (!OffsiteCopy::enabled()) {
+            return response()->json(['ok' => false, 'message' => OffsiteCopy::OFF]);
+        }
+
+        try {
+            $disk = OffsiteCopy::disk();
+            $probe = 'prueba/' . Str::uuid() . '.txt';
+            $disk->put($probe, 'prueba');
+            $disk->delete($probe);
+            $result = ['ok' => true, 'message' => 'El almacenamiento respondió bien: se pudo guardar y borrar un archivo de prueba.'];
+        } catch (\Throwable $e) {
+            $result = ['ok' => false, 'message' => 'No se pudo guardar un archivo de prueba en el almacenamiento: ' . $e->getMessage()];
+        }
+
+        IntegrationLog::write(null, OffsiteCopy::KIND, OffsiteCopy::PROVIDER, 'test', $result['ok'], $result['message']);
+
+        return response()->json($result);
+    }
+
+    public function destroyBackupStorage(Request $request)
+    {
+        return $this->destroy($request, OffsiteCopy::KIND);
     }
 
     public function destroyAi(Request $request)

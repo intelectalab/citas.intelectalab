@@ -92,8 +92,12 @@ class CustomerRecords
         return ['moved' => $moved, 'filled' => array_keys($fill)];
     }
 
-    public static function anonymize(Customer $customer): void
+    public static function anonymize(Customer $customer, bool $record = true): void
     {
+        if ($record) {
+            self::recordErasure($customer);
+        }
+
         $values = array_fill_keys(array_filter(self::PERSONAL, fn ($field) => Schema::hasColumn('customers', $field)), null);
 
         $customer->forceFill($values + [
@@ -115,6 +119,19 @@ class CustomerRecords
         }
 
         self::erasePersonalTrail($customer);
+    }
+
+    public static function recordErasure(Customer $customer): void
+    {
+        if (!Schema::hasTable('data_erasures')) {
+            return;
+        }
+
+        $exists = DB::table('data_erasures')->where('tenant_id', $customer->tenant_id)->where('table_name', 'customers')->where('row_id', $customer->id)->exists();
+
+        if (!$exists) {
+            DB::table('data_erasures')->insert(['tenant_id' => $customer->tenant_id, 'table_name' => 'customers', 'row_id' => $customer->id, 'created_at' => now()]);
+        }
     }
 
     private const ERASED = '(contenido borrado por supresión de datos personales)';

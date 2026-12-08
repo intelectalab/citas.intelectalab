@@ -20,6 +20,7 @@ class IntegrationLog
         'captcha'   => 'Verificación anti-robots',
         'sms'       => 'SMS',
         'storage'   => 'Archivos en la nube',
+        'backup_storage' => 'Copia de los respaldos',
     ];
 
     public const ACTIONS = [

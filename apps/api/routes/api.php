@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\MembershipController;
 use App\Http\Controllers\Api\PackageController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\BrandingController;
+use App\Http\Controllers\Api\BackupController;
 use App\Http\Controllers\Api\DataExportController;
 use App\Http\Controllers\Api\CampaignController;
 use App\Http\Controllers\Api\InventoryController;
@@ -91,6 +92,8 @@ Route::get('/plan-payments/{id}', [\App\Http\Controllers\Api\BillingController::
 Route::post('/plan-payments/{id}/simulate', [\App\Http\Controllers\Api\BillingController::class, 'simulate'])->whereUuid('id')->middleware('throttle:20,1');
 Route::get('/data-exports/{export}/download', [\App\Http\Controllers\Api\PlanOperationsController::class, 'download'])->whereUuid('export')->name('data-exports.download')->middleware(['signed:relative', 'throttle:20,1']);
 Route::get('/invoice-files/{invoice}/{kind}', [\App\Http\Controllers\Api\InvoiceController::class, 'file'])->whereUuid('invoice')->whereIn('kind', ['pdf', 'xml', 'cdr'])->name('invoices.file')->middleware(['signed:relative', 'throttle:30,1']);
+Route::get('/backups/{backup}/download', [BackupController::class, 'download'])->whereUuid('backup')->name('backups.download')->middleware(['signed:relative', 'throttle:20,1']);
+Route::get('/admin/backups/{backup}/download', [\App\Http\Controllers\Api\AdminBackupController::class, 'download'])->whereUuid('backup')->name('admin.backups.download')->middleware(['signed:relative', 'throttle:20,1']);
 Route::get('/care-record-files/{recordFile}/download', [CareRecordController::class, 'downloadFile'])->whereUuid('recordFile')->name('care-record-files.download')->middleware(['signed:relative', 'throttle:30,1']);
 Route::post('/client-errors', [\App\Http\Controllers\Api\PlanOperationsController::class, 'clientError'])->middleware('throttle:30,1,client-errors');
 Route::post('/pay/{token}/start', [PaymentController::class, 'start'])->middleware('throttle:20,1');
@@ -201,6 +204,10 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
 
     Route::middleware('saas:admin')->group(function () {
         Route::get('/admin/audit', [\App\Http\Controllers\Api\AuditController::class, 'platform']);
+        Route::get('/admin/backups', [\App\Http\Controllers\Api\AdminBackupController::class, 'index']);
+        Route::post('/admin/backups', [\App\Http\Controllers\Api\AdminBackupController::class, 'store'])->middleware('throttle:5,1');
+        Route::post('/admin/backups/{backup}/restore', [\App\Http\Controllers\Api\AdminBackupController::class, 'restore'])->middleware('throttle:5,1')->whereUuid('backup');
+        Route::delete('/admin/backups/{backup}', [\App\Http\Controllers\Api\AdminBackupController::class, 'destroy'])->whereUuid('backup');
         Route::post('/admin/data-exports', [DataExportController::class, 'platform'])->middleware('throttle:60,1');
         Route::post('/tenants', [TenantController::class, 'store']);
         Route::put('/tenants/{tenant}', [TenantController::class, 'update']);
@@ -234,6 +241,9 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::put('/admin/integrations/ai', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'saveAi']);
         Route::post('/admin/integrations/ai/test', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'testAi'])->middleware('throttle:10,1');
         Route::put('/admin/integrations/captcha', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'saveCaptcha']);
+        Route::put('/admin/integrations/backup-storage', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'saveBackupStorage']);
+        Route::post('/admin/integrations/backup-storage/test', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'testBackupStorage'])->middleware('throttle:10,1,backup-storage-test');
+        Route::delete('/admin/integrations/backup-storage', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'destroyBackupStorage']);
         Route::delete('/admin/integrations/ai', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'destroyAi']);
         Route::delete('/admin/integrations/captcha', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'destroyCaptcha']);
 
@@ -682,6 +692,10 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
 
     Route::post('/data-exports', [DataExportController::class, 'store'])->middleware(['perm:data.export', 'throttle:60,1']);
     Route::get('/data-exports', [DataExportController::class, 'index']);
+    Route::get('/backups', [BackupController::class, 'index'])->middleware('perm:backups.manage');
+    Route::post('/backups', [BackupController::class, 'store'])->middleware(['perm:backups.manage', 'throttle:5,1', 'idempotent']);
+    Route::post('/backups/{backup}/restore', [BackupController::class, 'restore'])->middleware(['perm:backups.manage', 'throttle:5,1', 'idempotent'])->whereUuid('backup');
+    Route::delete('/backups/{backup}', [BackupController::class, 'destroy'])->middleware('perm:backups.manage')->whereUuid('backup');
     Route::get('/messages', [MessageController::class, 'index'])->middleware('perm:messages.view');
     Route::post('/messages', [MessageController::class, 'store'])->middleware('perm:messages.create');
     Route::post('/messages/process', [MessageController::class, 'process'])->middleware('perm:messages.view');

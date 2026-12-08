@@ -236,6 +236,9 @@ class Access
             'view' => 'Ver la configuración de la empresa',
             'edit' => 'Cambiar la configuración de la empresa',
         ]],
+        'backups' => ['label' => 'Respaldos', 'module' => null, 'actions' => [
+            'manage' => 'Ver los respaldos de la empresa, hacer uno, descargarlo, restaurarlo y borrar los manuales. Al restaurar, la empresa vuelve a como estaba ese día',
+        ]],
         'users' => ['label' => 'Usuarios y roles', 'module' => null, 'actions' => [
             'view'   => 'Ver los usuarios, los roles y sus permisos',
             'create' => 'Crear usuarios y roles',
@@ -298,6 +301,7 @@ class Access
         'audit'            => ['section' => 'company', 'screens' => ['Auditoría'], 'short' => ['view' => 'Ver']],
         'integrations'     => ['section' => 'footer', 'screens' => [], 'note' => 'Está en Configuración → Integraciones.', 'short' => ['view' => 'Ver', 'edit' => 'Crear y revocar']],
         'settings'         => ['section' => 'footer', 'screens' => ['Configuración'], 'short' => ['view' => 'Ver', 'edit' => 'Cambiar']],
+        'backups'          => ['section' => 'footer', 'screens' => ['Respaldos'], 'short' => ['manage' => 'Hacer, descargar y restaurar']],
         'data'             => ['section' => 'other', 'screens' => [], 'note' => 'No es una pantalla: es el botón Exportar de las listas.', 'short' => []],
     ];
 

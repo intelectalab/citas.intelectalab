@@ -159,12 +159,13 @@ class TenantDeletion
         return $value ? Carbon::parse($value)->setTimezone($tenant->zone())->format('Y-m-d') : null;
     }
 
-    public static function closeSessions(string $tenantId): void
+    public static function closeSessions(string $tenantId, ?string $exceptUserId = null): void
     {
         DB::table('personal_access_tokens')
             ->where(fn ($q) => $q
                 ->whereIn('tokenable_id', DB::table('users')->where('tenant_id', $tenantId)->select(DB::raw('id::text')))
                 ->orWhereIn('tokenable_id', DB::table('customers')->where('tenant_id', $tenantId)->select(DB::raw('id::text'))))
+            ->when($exceptUserId, fn ($q) => $q->where(fn ($q) => $q->where('tokenable_id', '<>', $exceptUserId)->orWhere('tokenable_type', '<>', \App\Models\User::class)))
             ->delete();
     }
 }

@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\Tenant;
 use App\Support\AppointmentFlow;
 use App\Support\AppointmentLinks;
+use App\Support\Backups\Restorer;
 use App\Support\Branding;
 use App\Support\PortalLook;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -73,6 +74,7 @@ class AppointmentLinkController extends PortalController
     public function linkConfirm(Request $request, string $token)
     {
         $appointment = $this->resolve($request);
+        Restorer::assertOpen($appointment->tenant_id);
         abort_unless($appointment->starts_at->isFuture(), 422, 'Esta cita ya pasó.');
 
         return $this->confirm($request, $appointment->id);
@@ -81,6 +83,7 @@ class AppointmentLinkController extends PortalController
     public function linkCancel(Request $request, string $token)
     {
         $appointment = $this->resolve($request);
+        Restorer::assertOpen($appointment->tenant_id);
 
         return $this->cancel($request, $appointment->id);
     }

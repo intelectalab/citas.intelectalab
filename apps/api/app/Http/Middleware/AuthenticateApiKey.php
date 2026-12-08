@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\ApiKeys;
+use App\Support\Backups\Restorer;
 use App\Support\Subscriptions;
 use Closure;
 use Illuminate\Http\Request;
@@ -54,6 +55,10 @@ class AuthenticateApiKey
 
         if (!in_array($request->method(), ['GET', 'HEAD', 'OPTIONS'], true) && Subscriptions::lockedFor($tenant->id)) {
             return $this->fail(Subscriptions::lockMessage($tenant->id), 'PLAN_LOCKED', 402);
+        }
+
+        if (!in_array($request->method(), ['GET', 'HEAD', 'OPTIONS'], true) && Restorer::restoring($tenant->id)) {
+            return response()->json(['message' => Restorer::BUSY, 'code' => 'TENANT_RESTORING'], 503, ['Retry-After' => '120']);
         }
 
         $actor = $this->actor($key, $tenant);

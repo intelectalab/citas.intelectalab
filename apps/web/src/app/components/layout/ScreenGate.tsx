@@ -39,6 +39,7 @@ const SCREENS: { path: string; perm: string; exact?: boolean; module?: string }[
   { path: '/companies', perm: 'company.view' },
   { path: '/complaints', perm: 'complaints.view' },
   { path: '/users', perm: 'users.view' },
+  { path: '/settings/respaldos', perm: 'backups.manage' },
   { path: '/settings/webhooks', perm: 'integrations.view' },
   { path: '/settings', perm: 'settings.view' },
   { path: '/audit', perm: 'audit.view' },

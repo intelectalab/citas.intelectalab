@@ -65,7 +65,7 @@ api.interceptors.response.use((response) => response, (error) => {
     const where = debug.file ? ` (${debug.file}:${debug.line ?? ''})` : '';
     console.warn(`Detalle del error del servidor [${error.response.status} ${error.config?.method?.toUpperCase() ?? ''} ${error.config?.url ?? ''}]: ${debug.message ?? JSON.stringify(debug)}${where}`);
   }
-  if (axios.isAxiosError(error) && [402, 423].includes(error.response?.status ?? 0) && ['PLAN_LOCKED', 'TENANT_SUSPENDED'].includes(error.response?.data?.code) && typeof window !== 'undefined') {
+  if (axios.isAxiosError(error) && [402, 423].includes(error.response?.status ?? 0) && ['PLAN_LOCKED', 'TENANT_SUSPENDED', 'TENANT_RESTORING'].includes(error.response?.data?.code) && typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('plan-locked', { detail: error.response?.data?.message }));
   }
   if (axios.isAxiosError(error) && error.response?.status === 401 && error.response.data?.code === 'SESSION_EXPIRED' && typeof window !== 'undefined' && !localStorage.getItem('platform_auth_token')) {

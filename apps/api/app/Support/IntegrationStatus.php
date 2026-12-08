@@ -22,7 +22,7 @@ class IntegrationStatus
         'culqi' => 'Culqi', 'mercadopago' => 'Mercado Pago', 'niubiz' => 'Niubiz', 'izipay' => 'Izipay',
         'nubefact' => 'Nubefact', 'cloud' => 'WhatsApp Cloud API (Meta)', '360dialog' => '360dialog',
         'smtp' => 'SMTP', 'api' => 'Servicio de correo por API', 'twilio' => 'Twilio', 'sns' => 'Amazon SNS',
-        'anthropic' => 'Claude (Anthropic)', 'openai' => 'OpenAI', 'simulated' => 'Simulación', 'turnstile' => 'Cloudflare Turnstile',
+        'anthropic' => 'Claude (Anthropic)', 'openai' => 'OpenAI', 'simulated' => 'Simulación', 'turnstile' => 'Cloudflare Turnstile', 's3' => 'Amazon S3 (o compatible)',
     ];
 
     public static function label(?string $provider): string
@@ -82,6 +82,7 @@ class IntegrationStatus
         $errors = ErrorLogs::config();
         $storage = self::storage();
         $antivirus = (string) config('security.antivirus.driver', 'off');
+        $offsite = Backups\OffsiteCopy::config();
         $partner = GoogleReserve::partner();
         $site = WebSite::settings();
         $payments = collect(PlanBilling::PROVIDERS)->map(fn ($label, $key) => PlanBilling::connected($key) ? $label : null)->filter()->values();
@@ -106,6 +107,9 @@ class IntegrationStatus
                 ($errors['sentry_enabled'] ?? false) ? null : 'Los errores igual quedan guardados en la consola; Sentry es opcional.'),
             self::item('storage', 'Archivos en la nube', 'Fichas, adjuntos, comprobantes, logos y exportaciones.', 'Archivo .env del servidor (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_BUCKET)',
                 $storage['state'], $storage['state'] === 'off' ? null : 'Amazon S3', $storage['detail']),
+            self::item('backup_storage', 'Copia de los respaldos fuera del servidor', 'Cada noche manda una copia cifrada de los respaldos a un almacenamiento externo (S3 o compatible) por si se pierde el servidor.', 'Consola → Configuración → Integraciones de la plataforma',
+                $offsite ? 'on' : 'off', $offsite ? self::label(Backups\OffsiteCopy::PROVIDER) : null,
+                $offsite ? 'Bucket ' . $offsite['bucket'] . '.' : 'Mientras no haya claves, los respaldos solo están en este servidor.'),
             self::item('antivirus', 'Antivirus de archivos', 'Revisa cada archivo subido antes de guardarlo.', 'Archivo .env del servidor (ANTIVIRUS_DRIVER=clamav)',
                 $antivirus === 'clamav' ? 'on' : 'off', $antivirus === 'clamav' ? 'ClamAV' : null),
             self::item('google_reserve', 'Reservar con Google (completo)', 'Reserva dentro de Google Maps mediante un socio certificado. El botón «Reservar» con el enlace ya funciona sin esto.', 'Archivo .env del servidor (GOOGLE_RESERVE_PARTNER)',

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Audit;
+use App\Support\Backups\Restorer;
 use App\Support\ClassSessions;
 use App\Support\OnlineBooking;
 use App\Support\Person;
@@ -56,6 +57,7 @@ class PublicClassController extends Controller
     public function enroll(Request $request, string $slug, string $class)
     {
         $tenant = $this->tenant($request);
+        Restorer::assertOpen($tenant->id);
         $row = $this->bookable($tenant)->where('c.id', $class)->first();
         abort_unless($row, 404, 'Esa clase ya no está disponible en línea.');
 

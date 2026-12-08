@@ -7,6 +7,7 @@ use App\Models\PlatformSetting;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Backups\TenantBackups;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -191,7 +192,15 @@ class DataRetention
             return ['customers' => $customers, 'users' => $users, 'files' => $files];
         }));
 
-        PlatformLog::system('tenant.data_purged', $tenant->id, ['clientes' => $done['customers'], 'usuarios' => $done['users'], 'archivos' => $done['files']], $tenant->name);
+        $done['backups'] = 0;
+
+        try {
+            $done['backups'] = TenantBackups::purgeAll($tenant->id);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        PlatformLog::system('tenant.data_purged', $tenant->id, ['clientes' => $done['customers'], 'usuarios' => $done['users'], 'archivos' => $done['files'], 'respaldos' => $done['backups']], $tenant->name);
 
         return $done;
     }
