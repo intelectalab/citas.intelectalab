@@ -10,7 +10,14 @@ beforeEach(function () {
     $this->clienta = $this->customer($this->co->tenant, 'Lucía', 'Paredes');
 
     $this->desde = $this->workday($this->co->tenant, 10);
-    $this->antes = $this->desde->copy()->subDays(7);
+    $this->laborable = function ($dia, int $paso = 1) {
+        while (DB::table('holidays')->where('tenant_id', $this->co->tenant->id)->where('date', $dia->format('Y-m-d'))->exists()) {
+            $dia->addDays($paso);
+        }
+
+        return $dia;
+    };
+    $this->antes = ($this->laborable)($this->desde->copy()->subDays(7), -1);
     $this->semana = fn (string $inicio, string $fin, ?array $dias = null) => collect($dias ?? range(0, 6))
         ->map(fn (int $dia) => ['weekday' => $dia, 'starts' => $inicio, 'ends' => $fin])->all();
 
@@ -65,7 +72,7 @@ it('pasada la fecha «hasta», vuelve al horario de siempre', function () {
 
     expect(($this->horarios)($this->desde))->not->toContain('09:00')
         ->and(($this->horarios)($this->desde))->toContain('14:00')
-        ->and(($this->horarios)($this->desde->copy()->addDays(7)))->toContain('09:00');
+        ->and(($this->horarios)(($this->laborable)($this->desde->copy()->addDays(7))))->toContain('09:00');
 });
 
 it('la semana del equipo muestra el horario de hoy y avisa del cambio que viene', function () {

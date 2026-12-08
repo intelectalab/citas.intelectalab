@@ -17,31 +17,44 @@ async function showWholeTeam(page: Page) {
   }
 }
 
-async function bookByApi(request: import('@playwright/test').APIRequestContext, offset = 1, customerId = data.customer_id) {
+async function openDay(request: import('@playwright/test').APIRequestContext, offset = 1) {
   const token = await apiToken(request, 'owner');
   const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json' };
-  let date = '';
-  let ahead = offset;
-  let options: { professional: { id: string }; slots: string[] }[] = [];
 
-  for (let day = offset; day < offset + 10 && !options.length; day++) {
-    date = nextLocalDay(day);
-    ahead = day;
+  for (let day = offset; day < offset + 15; day++) {
+    const date = nextLocalDay(day);
     const free = await request.get(`${API}/appointments/availability`, { headers, params: { service_id: data.service.id, branch_id: data.branch.id, date } });
     expect(free.ok()).toBeTruthy();
-    options = (await free.json()).professionals.filter((p: { slots: string[] }) => p.slots.length);
+    const options: { professional: { id: string }; slots: string[] }[] = (await free.json()).professionals.filter((p: { slots: string[] }) => p.slots.length);
+    if (options.length) return { date, ahead: day, options, headers };
   }
 
-  expect(options.length).toBeGreaterThan(0);
-  const pick = options[options.length - 1];
-  const slot = pick.slots[pick.slots.length - 1];
-  const created = await request.post(`${API}/appointments`, {
-    headers,
-    data: { customer_id: customerId, service_id: data.service.id, professional_id: pick.professional.id, branch_id: data.branch.id, starts_at: `${date}T${slot}` },
-  });
-  expect(created.status(), await created.text()).toBe(201);
+  throw new Error('No hay días con horarios libres en las próximas dos semanas');
+}
 
-  return { slot, date, ahead, id: (await created.json()).id as string };
+async function bookByApi(request: import('@playwright/test').APIRequestContext, offset = 1, customerId = data.customer_id) {
+  let from = offset;
+
+  for (let tries = 0; tries < 10; tries++) {
+    const { date, ahead, options, headers } = await openDay(request, from);
+    const pick = options[options.length - 1];
+    const slot = pick.slots[pick.slots.length - 1];
+    const created = await request.post(`${API}/appointments`, {
+      headers,
+      data: { customer_id: customerId, service_id: data.service.id, professional_id: pick.professional.id, branch_id: data.branch.id, starts_at: `${date}T${slot}` },
+    });
+
+    if (created.status() === 409 && (await created.json()).code === 'CLIENT_OVERLAP') {
+      from = ahead + 1;
+      continue;
+    }
+
+    expect(created.status(), await created.text()).toBe(201);
+
+    return { slot, date, ahead, id: (await created.json()).id as string };
+  }
+
+  throw new Error('La clienta ya tiene citas en todos los días libres revisados');
 }
 
 test('1. Entrar al sistema y ver el inicio de la empresa', async ({ page }) => {
@@ -58,11 +71,14 @@ test('1. Entrar al sistema y ver el inicio de la empresa', async ({ page }) => {
   await expect(page.locator('main').getByText(data.tenant.name).first()).toBeVisible();
 });
 
-test('2. Agendar una cita desde la agenda', async ({ page }, info) => {
+test('2. Agendar una cita desde la agenda', async ({ page, request }, info) => {
   const who = agendaCustomer(info);
+  const { ahead } = await openDay(request, 1);
   await login(page, 'owner');
   await page.goto('/agenda');
-  await page.getByRole('button', { name: 'Día siguiente' }).click();
+  for (let i = 0; i < ahead; i++) {
+    await page.getByRole('button', { name: 'Día siguiente' }).click();
+  }
   await page.getByRole('button', { name: 'Nueva cita' }).click();
 
   await page.getByRole('textbox', { name: 'Buscar cliente' }).fill(who.name);
