@@ -57,6 +57,15 @@ for _ in $(seq 1 90); do
     LISTA=1
     break
   fi
+  if [ "$(docker inspect -f '{{.State.Running}}' "$PR" 2>/dev/null)" = "false" ]; then
+    if docker logs "$PR" 2>&1 | grep -q 'recovery ended before configured recovery target'; then
+      echo "La hora $OBJETIVO es más reciente que lo último guardado en la copia."
+      echo "La cinta se guarda cada 5 minutos: elija una hora anterior o espere unos minutos y vuelva a intentarlo."
+    else
+      echo "La base de prueba se apagó. Mire: docker logs $PR"
+    fi
+    exit 1
+  fi
   sleep 2
 done
 
