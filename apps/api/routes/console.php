@@ -387,3 +387,57 @@ Artisan::command('backups:restore-from-copy {--list : Muestra las copias que hay
 })->purpose('Baja una copia de respaldo guardada fuera del servidor y la restaura en una empresa o plataforma que ya existe en este servidor (para un técnico)');
 
 Schedule::command('tenants:backup')->dailyAt('03:30')->timezone('America/Lima')->withoutOverlapping();
+
+Artisan::command('pitr:aviso {mensaje}', function () {
+    $to = (string) \App\Models\PlatformSetting::value('support_email');
+
+    if ($to === '') {
+        $this->error('No hay correo de soporte en la consola de la plataforma: no se envió el aviso.');
+
+        return 1;
+    }
+
+    $body = '<p>Hola:</p><p>' . e($this->argument('mensaje')) . '</p>'
+        . '<p>Mientras se arregla, siguen los respaldos de cada empresa de todas las noches, pero no se puede volver la base completa a un minuto exacto.</p>';
+
+    if (!\App\Support\PlatformMail::trySend($to, 'Aviso: falla la copia continua de la base', $body)) {
+        $this->error('No se pudo enviar el aviso: revisar el correo de la plataforma en la consola.');
+
+        return 1;
+    }
+
+    $this->info('Aviso enviado a ' . \App\Support\PlatformMail::mask($to) . '.');
+
+    return 0;
+})->purpose('Avisa por correo al soporte de la plataforma que la copia continua de la base (PITR) está fallando');
+
+Artisan::command('pitr:s3-env {--dias=14 : Días hacia atrás que se guardan}', function () {
+    $config = \App\Support\Backups\OffsiteCopy::config();
+
+    if (!$config) {
+        $this->error(\App\Support\Backups\OffsiteCopy::OFF);
+
+        return 1;
+    }
+
+    $region = $config['region'] ?: 'us-east-1';
+    $endpoint = preg_replace('#^https?://#', '', rtrim((string) $config['endpoint'], '/')) ?: "s3.{$region}.amazonaws.com";
+
+    foreach ([
+        'PGBACKREST_REPO2_TYPE'                => 's3',
+        'PGBACKREST_REPO2_PATH'                => '/pitr',
+        'PGBACKREST_REPO2_S3_BUCKET'           => $config['bucket'],
+        'PGBACKREST_REPO2_S3_ENDPOINT'         => $endpoint,
+        'PGBACKREST_REPO2_S3_REGION'           => $region,
+        'PGBACKREST_REPO2_S3_KEY'              => $config['key'],
+        'PGBACKREST_REPO2_S3_KEY_SECRET'       => $config['secret'],
+        'PGBACKREST_REPO2_S3_URI_STYLE'        => $config['path_style'] ? 'path' : 'host',
+        'PGBACKREST_REPO2_CIPHER_TYPE'         => 'aes-256-cbc',
+        'PGBACKREST_REPO2_RETENTION_FULL_TYPE' => 'time',
+        'PGBACKREST_REPO2_RETENTION_FULL'      => (string) max(1, (int) $this->option('dias')),
+    ] as $name => $value) {
+        $this->line("{$name}={$value}");
+    }
+
+    return 0;
+})->purpose('Escribe la configuración de la copia continua fuera del servidor con las claves del almacenamiento de Respaldos (para instalar.sh)');

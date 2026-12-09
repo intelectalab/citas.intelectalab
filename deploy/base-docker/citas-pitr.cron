@@ -1,0 +1,3 @@
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+30 * * * * root /var/www/citas-db/copia.sh auto >> /var/log/citas-pitr.log 2>&1

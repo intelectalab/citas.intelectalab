@@ -9,6 +9,14 @@ PHP="${PHP_BIN:-php8.4}"
 COPIAS="${BACKUP_DIR:-/var/backups/$DB}"
 AS="sudo -u $U -H"
 
+if [ "$(grep -E '^DB_PORT=' "$R/apps/api/.env" | cut -d= -f2)" = "5433" ]; then
+  PG_DUMP="docker exec -u postgres citas-postgres-1 pg_dump"
+  PG_RESTORE="docker exec -i -u postgres citas-postgres-1 pg_restore"
+else
+  PG_DUMP="sudo -u postgres pg_dump"
+  PG_RESTORE="sudo -u postgres pg_restore"
+fi
+
 COPIA="${1:-}"
 if [ -z "$COPIA" ]; then
   COPIA=$(ls -t "$COPIAS"/*.dump 2>/dev/null | head -n 1 || true)
@@ -40,10 +48,10 @@ $AS git checkout --quiet --detach "$COMMIT"
 
 if [ "${2:-}" != "--solo-codigo" ]; then
   echo "== 2. Copia de seguridad de cómo está ahora"
-  sudo -u postgres pg_dump -F c "$DB" > "$COPIAS/${DB}_antes-de-volver_$(date +%F_%H%M%S).dump"
+  $PG_DUMP -F c "$DB" > "$COPIAS/${DB}_antes-de-volver_$(date +%F_%H%M%S).dump"
   echo "== 3. Restaurar la base"
   supervisorctl stop "$WEB" || true
-  sudo -u postgres pg_restore --clean --if-exists --no-owner --role="$U" -d "$DB" "$COPIA"
+  $PG_RESTORE --clean --if-exists --no-owner --role="$U" -d "$DB" < "$COPIA"
 fi
 
 echo "== 4. API y web"

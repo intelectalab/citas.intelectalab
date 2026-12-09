@@ -29,19 +29,19 @@ COPIA="$CARPETA/${ORIGEN}_$(date +%F_%H%M%S).dump"
 INICIO=$(date +%s)
 
 echo "== 1. Copia de $ORIGEN"
-"$PG_DUMP" -F c -d "$ORIGEN" -f "$COPIA"
+$PG_DUMP -F c -d "$ORIGEN" > "$COPIA"
 echo "   $(du -h "$COPIA" | cut -f1) en $COPIA"
 
 echo "== 2. Base vacía $PRUEBA"
-"$PSQL" -d postgres -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS $PRUEBA WITH (FORCE)" -c "CREATE DATABASE $PRUEBA"
+$PSQL -d postgres -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS $PRUEBA WITH (FORCE)" -c "CREATE DATABASE $PRUEBA"
 
 echo "== 3. Restaurar la copia en $PRUEBA"
-"$PG_RESTORE" --no-owner --no-acl -d "$PRUEBA" "$COPIA"
+$PG_RESTORE --no-owner --no-acl -d "$PRUEBA" < "$COPIA"
 
 echo "== 4. Comparar filas por tabla"
 CONTAR="SELECT string_agg(t || '=' || n, E'\n' ORDER BY t) FROM (SELECT c.relname AS t, (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname = 'public') x"
-A=$("$PSQL" -d "$ORIGEN" -At -c "$CONTAR")
-B=$("$PSQL" -d "$PRUEBA" -At -c "$CONTAR")
+A=$($PSQL -d "$ORIGEN" -At -c "$CONTAR")
+B=$($PSQL -d "$PRUEBA" -At -c "$CONTAR")
 TABLAS=$(printf '%s\n' "$A" | grep -c '=' || true)
 FILAS=$(printf '%s\n' "$A" | awk -F= '{s+=$2} END {print s+0}')
 
@@ -54,12 +54,12 @@ else
   RESULTADO=1
 fi
 
-MIG_A=$("$PSQL" -d "$ORIGEN" -At -c "SELECT count(*) FROM migrations" 2>/dev/null || echo "-")
-MIG_B=$("$PSQL" -d "$PRUEBA" -At -c "SELECT count(*) FROM migrations" 2>/dev/null || echo "-")
+MIG_A=$($PSQL -d "$ORIGEN" -At -c "SELECT count(*) FROM migrations" 2>/dev/null || echo "-")
+MIG_B=$($PSQL -d "$PRUEBA" -At -c "SELECT count(*) FROM migrations" 2>/dev/null || echo "-")
 echo "   Migraciones: origen $MIG_A, restaurada $MIG_B"
 
 if [ "${CONSERVAR:-}" != "si" ]; then
-  "$PSQL" -d postgres -q -c "DROP DATABASE IF EXISTS $PRUEBA WITH (FORCE)"
+  $PSQL -d postgres -q -c "DROP DATABASE IF EXISTS $PRUEBA WITH (FORCE)"
   echo "== 5. Base de prueba borrada (CONSERVAR=si para dejarla)"
 fi
 

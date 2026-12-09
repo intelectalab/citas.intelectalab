@@ -1,0 +1,56 @@
+name: citas
+
+services:
+  postgres:
+    build: .
+    image: citas-postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en .env}
+      CITAS_DB_PASSWORD: ${CITAS_DB_PASSWORD:?falta CITAS_DB_PASSWORD en .env}
+      PGBACKREST_REPO1_RETENTION_FULL: ${PITR_DIAS:-14}
+    env_file:
+      - path: s3.env
+        required: false
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=pgbackrest --stanza=citas archive-push %p
+      - -c
+      - archive_timeout=300
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - max_wal_size=1GB
+      - -c
+      - max_connections=50
+      - -c
+      - timezone=UTC
+    ports:
+      - "127.0.0.1:${PUERTO:-5433}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ${PITR_DIR:-/var/backups/citas/pitr}:/var/lib/pgbackrest
+      - ./pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    mem_limit: 512m
+    cpus: 1.5
+    shm_size: 128m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  pg_data:
+    name: citas_pg_data
