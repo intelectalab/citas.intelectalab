@@ -827,6 +827,7 @@ class Packages
             'branch_id'   => $branch->id,
             'customer_id' => $customer->id,
             'lines'       => [['item_type' => 'package', 'reference_id' => $plan->id, 'total' => $price]],
+            'self'        => true,
         ]);
     }
 

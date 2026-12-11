@@ -9,10 +9,10 @@ import styles from '@/app/components/ui/table/DataTable.module.css';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
-import { useVocabulary } from '@/hooks/useVocabulary';
+import { suggestPlural, useVocabulary } from '@/hooks/useVocabulary';
 import { useAppointmentPanels } from '@/features/appointments/components/useAppointmentPanels';
 import { addDays, apiError, dateOf, formatDateTime, statusStyle, timeOf } from '@/features/appointments/appointments';
-import ResolveAffected from './ResolveAffected';
+import ResolveAffected, { ResolveResult, type ResolveOutcome } from './ResolveAffected';
 import FormBlock from './FormBlock';
 import HolidaysTable from './HolidaysTable';
 import { KIND_STYLES, STATE_LABELS, durationLabel, isAllDay, rangeLabel, type Block, type BlockOptions } from '../blocks';
@@ -58,6 +58,7 @@ export default function BlocksTable() {
   const [reviewLoading, setReviewLoading] = useState(false);
   const [notifyBusy, setNotifyBusy] = useState(false);
   const [notifyResult, setNotifyResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [resolveResult, setResolveResult] = useState<ResolveOutcome | null>(null);
   const [holidayCount, setHolidayCount] = useState<number | undefined>(undefined);
 
   const load = useCallback(() => {
@@ -347,13 +348,14 @@ export default function BlocksTable() {
 
       <FormDrawer
         isOpen={Boolean(reviewing) && !appointmentOpen}
-        onClose={() => { setReviewing(null); setNotifyResult(null); }}
+        onClose={() => { setReviewing(null); setNotifyResult(null); setResolveResult(null); }}
         title={`Citas dentro del bloqueo: ${reviewing?.professional?.display_name ?? reviewing?.room?.name ?? reviewing?.branch?.name ?? ''}`}
         subtitle={reviewing ? `${reviewing.reason ?? reviewing.kind_label} · ${rangeLabel(reviewing)}${reviewing.created_by_name ? ` · Registrado por ${reviewing.created_by_name}` : ''}` : ''}
         icon={<AlertTriangle size={20} />}
       >
         {reviewing && (
           <div className="space-y-4" data-review-panel>
+            <ResolveResult result={resolveResult} />
             {reviewLoading ? (
               <p className="text-sm text-slate-500">Actualizando...</p>
             ) : (reviewing.affected ?? []).length === 0 ? (
@@ -370,16 +372,17 @@ export default function BlocksTable() {
                   ids={(reviewing.affected ?? []).map((a) => a.id)}
                   defaultDate={timeOf(reviewing.ends_at) === '00:00' ? dateOf(reviewing.ends_at) : addDays(dateOf(reviewing.ends_at), 1)}
                   onDone={refresh}
+                  onResult={setResolveResult}
                 />
                 <div className="flex flex-wrap items-center gap-3">
-                  <Can permission="blocks.edit" what="avisar a los clientes"><button
+                  <Can permission="blocks.edit" what={`avisar a ${vocab.pick('client', 'los', 'las')} ${suggestPlural(vocab.client).toLowerCase()}`}><button
                     type="button"
                     data-notify-customers
                     disabled={notifyBusy}
                     onClick={notifyCustomers}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
                   >
-                    <Send size={15} /> {notifyBusy ? 'Avisando...' : 'Avisar a los clientes'}
+                    <Send size={15} /> {notifyBusy ? 'Avisando...' : `Avisar a ${vocab.pick('client', 'los', 'las')} ${suggestPlural(vocab.client).toLowerCase()}`}
                   </button></Can>
                   <span className="text-xs text-slate-500">Les llega un mensaje de que hay que mover su cita.</span>
                 </div>

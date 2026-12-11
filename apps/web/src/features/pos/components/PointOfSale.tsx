@@ -571,6 +571,7 @@ export default function PointOfSale() {
   const lineSaving = (preview?.lines ?? []).filter((l) => l.discount_percent).reduce((sum, l) => sum + (l.discount ?? 0), 0);
   const discountsOn = Boolean(board?.discounts?.ready);
   const coveredFree = Boolean(totals && totals.total <= 0 && membershipSaving > 0);
+  const nothingToCharge = Boolean(totals && totals.total <= 0 && !coveredFree);
   const lineCount = cart.items.reduce((sum, item) => sum + item.quantity, 0);
   const canSave = cart.saleId ? Boolean(can?.edit) : Boolean(can?.create);
   const ready = cart.items.length > 0 && Boolean(totals) && !previewError && !previewing;
@@ -1212,7 +1213,7 @@ export default function PointOfSale() {
                 value={cart.tip}
                 onChange={(e) => setCart((current) => ({ ...current, tip: e.target.value }))}
               />
-              <p className="text-xs text-slate-500 mt-1.5">Se suma al total que paga el cliente. No lleva IGV ni va en la boleta.</p>
+              <p className="text-xs text-slate-500 mt-1.5">Se suma al total que paga {vocab.pick('client', 'el', 'la')} {vocab.client.toLowerCase()}. No lleva IGV ni va en la boleta.</p>
               {Number(cart.tip || 0) > 0 && professionals.length > 0 && (
                 <div className="mt-3" data-tip-professional>
                   <Select
@@ -1262,14 +1263,14 @@ export default function PointOfSale() {
 
           {cart.items.length > 0 && (
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              {!cart.editBlocked && canSave && !coveredFree && (
+              {!cart.editBlocked && canSave && !coveredFree && !nothingToCharge && (
                 <button type="button" data-leave-pending disabled={!ready || saving} onClick={leavePending} className="px-4 py-2.5 text-sm font-semibold text-slate-700 border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors disabled:opacity-50">
                   {cart.saleId ? 'Guardar cambios' : 'Dejar por cobrar'}
                 </button>
               )}
               {can?.charge && (canSave || cart.editBlocked) && (
                 <button type="button" data-charge-cart disabled={!ready || saving} onClick={charge} className="flex-1 px-5 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50">
-                  {saving ? 'Guardando...' : coveredFree ? 'Registrar (lo cubre la membresía)' : `Cobrar ${totals ? money(totals.total, totals.currency) : ''}`}
+                  {saving ? 'Guardando...' : coveredFree ? 'Registrar (lo cubre la membresía)' : nothingToCharge ? 'Registrar sin cobro' : `Cobrar ${totals ? money(totals.total, totals.currency) : ''}`}
                 </button>
               )}
             </div>

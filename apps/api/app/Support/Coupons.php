@@ -59,6 +59,7 @@ class Coupons
         $saleId = $context['sale_id'] ?? null;
         $limit = (int) ($coupon->per_customer_limit ?? 0);
         $newOnly = (bool) ($coupon->new_customers_only ?? false);
+        $self = (bool) ($context['self'] ?? false);
 
         if (($limit > 0 || $newOnly) && !$customerId) {
             $fail('Ese cupón es por cliente: elige primero al cliente.');
@@ -74,12 +75,14 @@ class Coupons
                 ->count();
 
             if ($used >= $limit) {
-                $fail($limit === 1 ? 'Este cliente ya usó ese cupón.' : "Este cliente ya usó ese cupón {$limit} veces, que es el máximo por cliente.");
+                $fail($self
+                    ? ($limit === 1 ? 'Ya usaste ese cupón.' : "Ya usaste ese cupón {$limit} veces, que es el máximo por persona.")
+                    : ($limit === 1 ? 'Este cliente ya usó ese cupón.' : "Este cliente ya usó ese cupón {$limit} veces, que es el máximo por cliente."));
             }
         }
 
         if ($newOnly && self::boughtBefore($tenantId, $customerId, $saleId)) {
-            $fail('Ese cupón es solo para clientes nuevos, y este cliente ya compró antes.');
+            $fail($self ? 'Ese cupón es solo para tu primera compra, y ya compraste antes.' : 'Ese cupón es solo para clientes nuevos, y este cliente ya compró antes.');
         }
 
         $base = $gross;

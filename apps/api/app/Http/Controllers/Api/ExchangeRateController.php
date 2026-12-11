@@ -54,7 +54,7 @@ class ExchangeRateController extends Controller
             'after'        => ['Tipo de cambio ' . $validated['currency'] . ' del ' . $validated['date'] => (string) $row->rate],
         ]);
 
-        return response()->json(ExchangeRates::present($tenant) + ['message' => 'Listo: se guardó el tipo de cambio del ' . $validated['date'] . '.']);
+        return response()->json(ExchangeRates::present($tenant) + ['message' => 'Listo: se guardó el tipo de cambio del ' . \Carbon\Carbon::parse($validated['date'])->format('d/m/Y') . '.']);
     }
 
     public function destroy(Request $request, string $rate)

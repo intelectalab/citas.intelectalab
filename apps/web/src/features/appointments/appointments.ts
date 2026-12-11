@@ -19,7 +19,7 @@ export const STATUS_STYLES: Record<string, { badge: string; block: string; dot: 
   checked_in:  { badge: 'bg-violet-50 text-violet-600',   block: 'bg-violet-50 border-violet-100 text-violet-600',    dot: 'bg-violet-500' },
   in_progress: { badge: 'bg-teal-50 text-teal-600',       block: 'bg-teal-50 border-teal-100 text-teal-600',          dot: 'bg-teal-500' },
   completed:   { badge: 'bg-emerald-50 text-emerald-700', block: 'bg-emerald-50 border-emerald-200 text-emerald-800', dot: 'bg-emerald-500' },
-  cancelled:   { badge: 'bg-slate-100 text-slate-500',    block: 'bg-slate-100 border-slate-200 text-slate-500',      dot: 'bg-slate-400' },
+  cancelled:   { badge: 'bg-slate-100 text-slate-600',    block: 'bg-slate-100 border-slate-200 text-slate-600',      dot: 'bg-slate-400' },
   no_show:     { badge: 'bg-rose-50 text-rose-700',       block: 'bg-rose-50 border-rose-200 text-rose-700',          dot: 'bg-rose-500' },
 };
 

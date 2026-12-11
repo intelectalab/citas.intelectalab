@@ -29,7 +29,7 @@ export const STATUS_BADGES: Record<MembershipStatus, string> = {
   active: 'bg-emerald-50 text-emerald-700',
   grace: 'bg-amber-50 text-amber-700',
   paused: 'bg-sky-50 text-sky-700',
-  expired: 'bg-slate-100 text-slate-500',
+  expired: 'bg-slate-100 text-slate-600',
   cancelled: 'bg-red-50 text-red-600',
 };
 

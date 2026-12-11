@@ -212,7 +212,7 @@ export default function TeamSchedules() {
           <div className="flex items-center gap-1" data-week-nav>
             <button type="button" aria-label="Semana anterior" onClick={() => setWeek(addDays(week, -7))} className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><ChevronLeft size={16} /></button>
             <span className="px-2 text-sm font-semibold text-slate-700" data-week-label>
-              {formatDate(week, { day: '2-digit', month: 'short' })} al {formatDate(addDays(week, 6), { day: '2-digit', month: 'short', year: 'numeric' })}
+              {formatDate(week, { day: 'numeric', month: 'short' })} al {formatDate(addDays(week, 6), { day: 'numeric', month: 'short', year: 'numeric' })}
             </span>
             <button type="button" aria-label="Semana siguiente" onClick={() => setWeek(addDays(week, 7))} className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><ChevronRight size={16} /></button>
             {week !== mondayOf(todayISO()) && <button type="button" onClick={() => setWeek(mondayOf(todayISO()))} className="px-2 text-sm font-semibold text-brand-accent hover:text-brand-ink">Esta semana</button>}

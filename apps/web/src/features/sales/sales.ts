@@ -77,7 +77,7 @@ export const SALE_BADGES: Record<Sale['status'], string> = {
   pending: 'bg-amber-50 text-amber-700',
   partial: 'bg-sky-50 text-sky-700',
   paid: 'bg-emerald-50 text-emerald-700',
-  void: 'bg-slate-100 text-slate-500',
+  void: 'bg-slate-100 text-slate-600',
   partially_refunded: 'bg-violet-50 text-violet-600',
   refunded: 'bg-rose-50 text-rose-700',
 };

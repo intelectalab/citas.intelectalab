@@ -169,7 +169,7 @@ export default function PortalBenefits({ data, currency }: { data: PortalBenefit
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <span className="block text-sm font-bold text-slate-800">{p.invoice_number ? `${p.invoice_label ?? 'Comprobante'} ${p.invoice_number}` : `Compra ${p.code}`}</span>
-                    <span className="block text-xs text-slate-500">{momentOf(p.created_at)} · {p.detail}</span>
+                    <span className="block text-xs text-slate-500">{p.detail ? `${momentOf(p.created_at)} · ${p.detail}` : momentOf(p.created_at)}</span>
                   </div>
                   <span className="text-sm font-black text-brand-ink tabular-nums shrink-0">{money(p.total, p.currency)}</span>
                 </div>

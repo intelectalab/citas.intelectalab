@@ -62,6 +62,7 @@ class AppointmentDelayController extends AppointmentController
             $timezone = $this->zone($tenant, $current);
             $notified = 0;
             $moved = 0;
+            $arrived = 0;
             $messages = Messaging::ready();
 
             foreach ($plan as &$item) {
@@ -75,6 +76,7 @@ class AppointmentDelayController extends AppointmentController
                 }
 
                 $item['notified'] = false;
+                $arrived += $next->status === AppointmentFlow::CHECKED_IN ? 1 : 0;
 
                 if ($messages && $next->status !== AppointmentFlow::CHECKED_IN && $next->customer) {
                     $detail = ($move ? "a las {$at}" : "cerca de las {$at}") . ', unos ' . $item['delay'] . ' minutos después de lo previsto';
@@ -102,7 +104,9 @@ class AppointmentDelayController extends AppointmentController
             if ($moved) {
                 $parts[] = $moved === 1 ? 'Se corrió 1 cita' : "Se corrieron {$moved} citas";
             }
+            $waiting = count($plan) - $arrived;
             $parts[] = match (true) {
+                $waiting === 0  => ($arrived === 1 ? 'no se mandó mensaje porque ya llegó' : 'no se mandó mensaje porque ya llegaron'),
                 $notified === 0 => 'no se pudo avisar a nadie por mensaje (revisa sus datos de contacto o el correo de la empresa)',
                 $notified === 1 => 'se avisó a 1 cliente',
                 default         => "se avisó a {$notified} clientes",

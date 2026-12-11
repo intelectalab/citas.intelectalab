@@ -57,3 +57,18 @@ export async function openMenuIfMobile(page: Page): Promise<void> {
     await toggle.click();
   }
 }
+
+export async function acceptPrivacyIfAsked(page: Page, firstName: string): Promise<boolean> {
+  const greeting = page.getByRole('heading', { level: 1, name: `Hola, ${firstName}` });
+  const gate = page.getByRole('heading', { level: 1, name: /política de privacidad/ });
+  await expect(greeting.or(gate)).toBeVisible();
+
+  if (!(await gate.isVisible())) return false;
+
+  const accepted = page.waitForResponse((r) => /\/portal\/privacy/.test(r.url()) && r.request().method() !== 'GET');
+  await page.getByRole('button', { name: 'He leído y acepto' }).click();
+  expect((await accepted).ok()).toBeTruthy();
+  await expect(gate).toBeHidden();
+
+  return true;
+}

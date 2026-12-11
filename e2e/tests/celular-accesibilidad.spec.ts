@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext, type Page } from '@playwright/tes
 import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { API, apiToken, data, login as signIn, type Who } from './support';
+import { API, acceptPrivacyIfAsked, apiToken, data, login as signIn, type Who } from './support';
 
 const OUT = process.env.E2E_OUT ? pathToFileURL(`${process.env.E2E_OUT}/`) : new URL('../.cache/', import.meta.url);
 
@@ -128,6 +128,7 @@ test.describe('Celular a 375 px', () => {
     await page.context().clearCookies();
     await page.evaluate(() => localStorage.clear());
     await login(page, 'customer');
+    await acceptPrivacyIfAsked(page, data.customer.first_name);
     await sweep(page, 'cliente', ['/portal'], rows);
 
     await page.evaluate(() => localStorage.clear());
@@ -153,6 +154,16 @@ const MAIN: { who: Who | null; route: () => string; name: string }[] = [
   { who: 'customer', route: () => '/portal', name: 'Portal del cliente' },
 ];
 
+async function scan(page: Page, screen: string, route: string) {
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+
+  return {
+    screen,
+    route,
+    violations: result.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 8).map((n) => `${n.target.join(' ')} :: ${n.html.slice(0, 140)} :: ${(n.failureSummary ?? '').replace(/\s+/g, ' ').slice(0, 160)}`) })),
+  };
+}
+
 test('Accesibilidad: sin fallas graves en las pantallas principales', async ({ page }, info) => {
   test.setTimeout(10 * 60_000);
   const report: { screen: string; route: string; violations: { id: string; impact: string | null | undefined; help: string; nodes: string[] }[] }[] = [];
@@ -167,12 +178,14 @@ test('Accesibilidad: sin fallas graves en las pantallas principales', async ({ p
     await page.goto(item.route(), { waitUntil: 'load' });
     await page.waitForLoadState('networkidle').catch(() => {});
     await page.waitForTimeout(1500);
-    const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-    report.push({
-      screen: item.name,
-      route: item.route(),
-      violations: result.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 8).map((n) => `${n.target.join(' ')} :: ${n.html.slice(0, 140)} :: ${(n.failureSummary ?? '').replace(/\s+/g, ' ').slice(0, 160)}`) })),
-    });
+
+    if (item.who === 'customer' && (await page.locator('[data-privacy-forced]').isVisible())) {
+      report.push(await scan(page, 'Política de privacidad del portal', item.route()));
+      await acceptPrivacyIfAsked(page, data.customer.first_name);
+      await page.waitForTimeout(1500);
+    }
+
+    report.push(await scan(page, item.name, item.route()));
   }
 
   mkdirSync(OUT, { recursive: true });

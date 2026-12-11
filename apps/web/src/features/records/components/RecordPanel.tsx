@@ -628,17 +628,17 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
 
                 {record?.can_share && (
                   <section className="space-y-2" data-record-share>
-                    <label className={sectionTitle}>Portal del cliente</label>
+                    <label className={sectionTitle}>Portal {vocab.pick('client', 'del', 'de la')} {vocab.client.toLowerCase()}</label>
                     <label className="flex items-center justify-between gap-3 px-4 py-3 border border-slate-200 rounded-xl cursor-pointer">
                       <span>
                         <span className="block text-sm font-semibold text-slate-800">Compartir la ficha completa</span>
                         <span className="block text-xs text-slate-500">
                           {record.shared_with_customer
-                            ? 'El cliente la ve en su portal y puede descargarla en PDF.'
-                            : 'Sin compartir, el cliente solo ve los campos que la plantilla marca para él, como las indicaciones.'}
+                            ? `${vocab.pick('client', 'El', 'La')} ${vocab.client.toLowerCase()} la ve en su portal y puede descargarla en PDF.`
+                            : `Sin compartir, ${vocab.pick('client', 'el', 'la')} ${vocab.client.toLowerCase()} solo ve los campos que la plantilla le muestra, como las indicaciones.`}
                         </span>
                       </span>
-                      <Switch checked={Boolean(record.shared_with_customer)} disabled={busy !== ''} onChange={(value) => share(value)} label="Compartir la ficha con el cliente" />
+                      <Switch checked={Boolean(record.shared_with_customer)} disabled={busy !== ''} onChange={(value) => share(value)} label={`Compartir la ficha con ${vocab.pick('client', 'el', 'la')} ${vocab.client.toLowerCase()}`} />
                     </label>
                   </section>
                 )}

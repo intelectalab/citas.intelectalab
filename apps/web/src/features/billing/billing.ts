@@ -60,8 +60,8 @@ export const PAYMENT_STATUS: Record<PlanPayment['status'], { label: string; badg
   rejected: { label: 'No confirmado', badge: 'bg-rose-50 text-rose-700' },
   paid: { label: 'Listo', badge: 'bg-emerald-50 text-emerald-700' },
   failed: { label: 'Rechazado', badge: 'bg-rose-50 text-rose-700' },
-  cancelled: { label: 'Anulado', badge: 'bg-slate-100 text-slate-500' },
-  expired: { label: 'Vencido', badge: 'bg-slate-100 text-slate-500' },
+  cancelled: { label: 'Anulado', badge: 'bg-slate-100 text-slate-600' },
+  expired: { label: 'Vencido', badge: 'bg-slate-100 text-slate-600' },
 };
 
 export const INVOICE_REASONS: Record<string, string> = {

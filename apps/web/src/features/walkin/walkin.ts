@@ -15,7 +15,7 @@ export const WALKIN_STATUS_STYLES: Record<WalkinStatus, string> = {
   waiting: 'bg-amber-50 text-amber-700',
   serving: 'bg-teal-50 text-teal-700',
   done: 'bg-emerald-50 text-emerald-700',
-  left: 'bg-slate-100 text-slate-500',
+  left: 'bg-slate-100 text-slate-600',
 };
 
 export const LONG_WAIT = 30;

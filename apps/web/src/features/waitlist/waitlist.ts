@@ -12,7 +12,7 @@ export const WAITLIST_STATUS_STYLES: Record<WaitlistStatus, string> = {
   notified: 'bg-sky-50 text-sky-700',
   booked: 'bg-violet-50 text-violet-600',
   expired: 'bg-rose-50 text-rose-700',
-  cancelled: 'bg-slate-100 text-slate-500',
+  cancelled: 'bg-slate-100 text-slate-600',
 };
 
 export const TIME_PRESETS: { id: string; label: string; from: string; to: string }[] = [

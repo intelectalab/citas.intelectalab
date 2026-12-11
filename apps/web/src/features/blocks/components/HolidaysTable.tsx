@@ -11,7 +11,7 @@ import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
 import { useAppointmentPanels } from '@/features/appointments/components/useAppointmentPanels';
 import { addDays, apiError, formatDate, formatDateTime, statusStyle } from '@/features/appointments/appointments';
-import ResolveAffected from './ResolveAffected';
+import ResolveAffected, { ResolveResult, type ResolveOutcome } from './ResolveAffected';
 import FormHoliday from './FormHoliday';
 import { holidayDueLabel, type Holiday } from '../blocks';
 import type { SedesSchemas } from '@/types/panel';
@@ -49,6 +49,7 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [reviewing, setReviewing] = useState<Holiday | null>(null);
+  const [resolveResult, setResolveResult] = useState<ResolveOutcome | null>(null);
 
   const year = filters.year ? Number(filters.year) : null;
 
@@ -315,16 +316,17 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
 
       <FormDrawer
         isOpen={Boolean(reviewing) && !appointmentOpen}
-        onClose={() => setReviewing(null)}
+        onClose={() => { setReviewing(null); setResolveResult(null); }}
         title={`Citas el feriado: ${reviewing?.name ?? ''}`}
         subtitle={reviewing ? formatDate(reviewing.date) : ''}
         icon={<AlertTriangle size={20} />}
       >
         {reviewing && (
           <div className="space-y-4" data-review-panel>
+            <ResolveResult result={resolveResult} />
             {(reviewing.affected ?? []).length === 0 ? (
               <p className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2">
-                Ya no quedan citas agendadas ese día.
+                {reviewing.open_from ? `Ya no quedan citas fuera del horario de ese día (${reviewing.open_from} a ${reviewing.open_until}).` : 'Ya no quedan citas agendadas ese día.'}
               </p>
             ) : (
               <>
@@ -333,7 +335,7 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
                     ? `Estas citas caen fuera del horario de ese día (solo se atiende de ${reviewing.open_from} a ${reviewing.open_until}).`
                     : 'Estas citas siguen en la agenda aunque ese día la sede cierra.'} Muévelas o cancélalas todas juntas, o abre cada una.
                 </p>
-                <ResolveAffected key={reviewing.id} ids={(reviewing.affected ?? []).map((a) => a.id)} defaultDate={addDays(reviewing.date, 1)} onDone={refresh} />
+                <ResolveAffected key={reviewing.id} ids={(reviewing.affected ?? []).map((a) => a.id)} defaultDate={addDays(reviewing.date, 1)} onDone={refresh} onResult={setResolveResult} />
                 <ul className="border border-slate-200 rounded-xl divide-y divide-slate-100">
                   {(reviewing.affected ?? []).map((a) => (
                     <li key={a.id}>

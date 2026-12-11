@@ -8,7 +8,7 @@ export const RECALL_STATUS_STYLES: Record<RecallStatus, string> = {
   notified: 'bg-sky-50 text-sky-700',
   booked: 'bg-violet-50 text-violet-600',
   done: 'bg-emerald-50 text-emerald-700',
-  cancelled: 'bg-slate-100 text-slate-500',
+  cancelled: 'bg-slate-100 text-slate-600',
 };
 
 export const ORIGIN_LABELS: Record<Recall['origin'], string> = {

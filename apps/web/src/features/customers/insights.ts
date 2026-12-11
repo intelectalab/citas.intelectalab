@@ -24,7 +24,7 @@ export const SEGMENT_TONES: Record<string, string> = {
   vip: 'bg-amber-50 text-amber-800',
   at_risk: 'bg-orange-50 text-orange-700',
   inactive: 'bg-slate-100 text-slate-600',
-  no_visits: 'bg-slate-100 text-slate-500',
+  no_visits: 'bg-slate-100 text-slate-600',
   birthday_month: 'bg-pink-50 text-pink-700',
   debt: 'bg-rose-50 text-rose-700',
 };

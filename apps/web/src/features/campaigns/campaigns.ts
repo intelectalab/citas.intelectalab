@@ -73,7 +73,7 @@ export const CAMPAIGN_BADGES: Record<CampaignStatus, string> = {
   scheduled: 'bg-violet-50 text-violet-700',
   sending: 'bg-sky-50 text-sky-700',
   sent: 'bg-emerald-50 text-emerald-700',
-  cancelled: 'bg-slate-100 text-slate-500',
+  cancelled: 'bg-slate-100 text-slate-600',
   blocked: 'bg-rose-50 text-rose-700',
 };
 
@@ -84,7 +84,7 @@ export const RECIPIENT_BADGES: Record<Recipient['state'], string> = {
   simulated: 'bg-brand-soft/25 text-brand-ink',
   pending: 'bg-sky-50 text-sky-700',
   failed: 'bg-rose-50 text-rose-700',
-  skipped: 'bg-slate-100 text-slate-500',
+  skipped: 'bg-slate-100 text-slate-600',
 };
 
 export const EMAIL_NOTICE: Record<EmailState, string> = {

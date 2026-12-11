@@ -133,11 +133,12 @@ export default function PortalShop({ data, onPaid }: { data: ShopData; onPaid?: 
                   <>
                     <span className="block text-xs text-slate-500 line-through tabular-nums">{money(pkg.price, pkg.currency)}</span>
                     <span className="block text-base font-black text-brand-ink tabular-nums" data-coupon-price>{money(coupons[pkg.id].total, pkg.currency)}</span>
+                    <span className="block text-xs font-semibold text-emerald-700">Con tu cupón: {money(coupons[pkg.id].discount, pkg.currency)} menos</span>
                   </>
                 ) : (
                   <span className="block text-base font-black text-brand-ink tabular-nums">{money(pkg.price, pkg.currency)}</span>
                 )}
-                {pkg.savings > 0 && <span className="block text-xs font-semibold text-emerald-700">Ahorras {money(pkg.savings, pkg.currency)} ({pkg.savings_percent} %)</span>}
+                {pkg.savings > 0 && <span className="block text-xs font-semibold text-emerald-700">{coupons[pkg.id] ? 'Además, el paquete ya te ahorra' : 'Ahorras'} {money(pkg.savings, pkg.currency)} ({pkg.savings_percent} %)</span>}
               </div>
             </div>
             {pkg.description && <p className="text-xs text-slate-600">{pkg.description}</p>}

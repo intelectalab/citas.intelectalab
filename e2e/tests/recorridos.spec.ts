@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { API, apiToken, data, login, nextLocalDay } from './support';
+import { API, acceptPrivacyIfAsked, apiToken, data, login, nextLocalDay } from './support';
 
 const fullName = `${data.customer.first_name} ${data.customer.last_name}`;
 
@@ -189,6 +189,7 @@ test('5. Portal del cliente: ver y confirmar su próxima cita', async ({ page, r
   await bookByApi(request, 1);
   await login(page, 'customer');
   await expect(page).toHaveURL(/\/portal/);
+  await acceptPrivacyIfAsked(page, data.customer.first_name);
   await expect(page.getByRole('heading', { level: 1, name: `Hola, ${data.customer.first_name}` })).toBeVisible();
 
   const next = page.getByRole('article').first();

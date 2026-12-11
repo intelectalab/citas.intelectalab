@@ -5,23 +5,13 @@ import { BellRing, Hourglass, Loader2, MapPin, UserRound, X } from 'lucide-react
 import { api } from '@/lib/axios';
 import { formatDate } from '@/features/appointments/appointments';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
-import { portalError, type PortalWaitlistEntry } from '../portal';
+import { portalError, waitlistTimeLabel, type PortalWaitlistEntry } from '../portal';
 
 interface PortalWaitlistProps {
   entries: PortalWaitlistEntry[];
   proWord: string;
   onChanged: (notice: string) => void;
 }
-
-const DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-
-const timeLabel = (entry: PortalWaitlistEntry) =>
-  entry.windows && entry.windows.length > 0
-    ? `los ${entry.windows.map((w) => `${DAY_NAMES[w.day]}${w.to && !w.from ? ' por la mañana' : w.from && !w.to ? ' por la tarde' : w.from && w.to ? ` de ${w.from} a ${w.to}` : ''}`).join(', ')}`
-  : entry.time_from && entry.time_to ? `entre las ${entry.time_from} y las ${entry.time_to}`
-    : entry.time_to ? `hasta las ${entry.time_to}`
-    : entry.time_from ? `desde las ${entry.time_from}`
-    : 'a cualquier hora';
 
 export default function PortalWaitlist({ entries, proWord, onChanged }: PortalWaitlistProps) {
   const [picked, setPicked] = useState<{ entry: PortalWaitlistEntry; date: string; time: string; professionalId: string; professionalName: string } | null>(null);
@@ -102,7 +92,7 @@ export default function PortalWaitlist({ entries, proWord, onChanged }: PortalWa
                       {entry.branch && <li className="flex items-center gap-2"><MapPin size={14} className="text-slate-500 shrink-0" /> {entry.branch.name}</li>}
                     </ul>
                     <p className="mt-1 text-xs text-slate-500">
-                      Te sirve {timeLabel(entry)}
+                      Te sirve {waitlistTimeLabel(entry)}
                       {entry.date_to ? `, hasta el ${formatDate(entry.date_to, { day: 'numeric', month: 'long' })}` : ', sin fecha límite'}
                       {entry.dependent ? ` · para ${entry.dependent.name}` : ''}.
                     </p>

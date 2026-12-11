@@ -22,7 +22,7 @@ export type BlockOptions = SedesSchemas['BlockOptions'];
 export const KIND_STYLES: Record<BlockKind, string> = {
   vacation: 'bg-sky-50 text-sky-700',
   leave: 'bg-violet-50 text-violet-600',
-  closure: 'bg-slate-100 text-slate-500',
+  closure: 'bg-slate-100 text-slate-600',
   other: 'bg-amber-50 text-amber-700',
   room: 'bg-teal-50 text-teal-700',
 };
@@ -30,7 +30,7 @@ export const KIND_STYLES: Record<BlockKind, string> = {
 export const STATE_LABELS: Record<Block['state'], { label: string; badge: string }> = {
   current: { label: 'En curso', badge: 'bg-emerald-50 text-emerald-700' },
   upcoming: { label: 'Próximo', badge: 'bg-sky-50 text-sky-700' },
-  past: { label: 'Terminado', badge: 'bg-slate-100 text-slate-500' },
+  past: { label: 'Terminado', badge: 'bg-slate-100 text-slate-600' },
 };
 
 export const isAllDay = (block: Pick<Block, 'starts_at' | 'ends_at'>): boolean =>
@@ -62,4 +62,13 @@ export const durationLabel = (block: Pick<Block, 'starts_at' | 'ends_at'>): stri
   if (minutes < 60) return `${minutes} min`;
   if (minutes >= 1440) return `${Math.floor(minutes / 1440)} d ${Math.floor((minutes % 1440) / 60)} h`;
   return minutes % 60 === 0 ? `${minutes / 60} h` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+};
+
+export const weekdayOf = (date: string) => new Date(`${date}T12:00:00`).getDay();
+
+export const repeatDaysShown = (repeatDays: number[], startDate: string) => repeatDays.length ? repeatDays : startDate ? [weekdayOf(startDate)] : [];
+
+export const toggleRepeatDay = (repeatDays: number[], startDate: string, day: number) => {
+  const shown = repeatDaysShown(repeatDays, startDate);
+  return shown.includes(day) ? shown.filter((d) => d !== day) : [...shown, day];
 };

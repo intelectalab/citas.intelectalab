@@ -13,7 +13,7 @@ import TimeField from '@/app/components/common/TimeField';
 import Switch from '@/app/components/common/Switch';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { addDays, apiError, dateOf, formatDateTime, timeOf, todayISO } from '@/features/appointments/appointments';
-import { isAllDay, type AffectedAppointment, type Block, type BlockKind, type BlockOptions } from '../blocks';
+import { isAllDay, repeatDaysShown, toggleRepeatDay, weekdayOf, type AffectedAppointment, type Block, type BlockKind, type BlockOptions } from '../blocks';
 import type { SedesSchemas } from '@/types/panel';
 
 interface FormBlockProps {
@@ -53,7 +53,6 @@ const REPEAT_DAYS = [
   { day: 5, label: 'Vi' }, { day: 6, label: 'Sá' }, { day: 0, label: 'Do' },
 ];
 
-const weekdayOf = (date: string) => new Date(`${date}T12:00:00`).getDay();
 
 export default function FormBlock({ isOpen, onClose, initialData, options, onSaved, preset = null }: FormBlockProps) {
   const vocab = useVocabulary();
@@ -207,8 +206,8 @@ export default function FormBlock({ isOpen, onClose, initialData, options, onSav
   };
 
   const formId = 'block-form';
-  const toggleDay = (day: number) => set({ repeatDays: form.repeatDays.includes(day) ? form.repeatDays.filter((d) => d !== day) : [...form.repeatDays, day] });
-  const shownDays = form.repeatDays.length ? form.repeatDays : form.startDate ? [weekdayOf(form.startDate)] : [];
+  const shownDays = repeatDaysShown(form.repeatDays, form.startDate);
+  const toggleDay = (day: number) => set({ repeatDays: toggleRepeatDay(form.repeatDays, form.startDate, day) });
   const who = initialData?.professional?.display_name ?? initialData?.room?.name ?? initialData?.branch?.name ?? '';
 
   const scopeButton = (scope: 'professional' | 'branch' | 'room', label: string, hint: string, icon: React.ReactNode) => {

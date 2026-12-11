@@ -31,7 +31,7 @@ export const MESSAGE_BADGES: Record<MessageStatus, string> = {
   read: 'bg-teal-50 text-teal-800',
   failed: 'bg-rose-50 text-rose-700',
   not_sent: 'bg-amber-50 text-amber-800',
-  cancelled: 'bg-slate-100 text-slate-500',
+  cancelled: 'bg-slate-100 text-slate-600',
 };
 
 export const EMAIL_BADGES: Record<EmailState, string> = {

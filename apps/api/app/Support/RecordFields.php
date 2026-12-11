@@ -159,7 +159,9 @@ class RecordFields
             'scale'        => "{$value} de 10",
             'date'         => $day($value),
             'next_control' => $day(((array) $value)['date'] ?? ''),
-            'odontogram'   => collect((array) $value)->map(fn ($state, $tooth) => "Pieza {$tooth}: " . (self::TOOTH_LABELS[$state] ?? $state))->implode(', '),
+            'odontogram'   => collect((array) $value)->map(fn ($state, $tooth) => "Pieza {$tooth}: " . (is_array($state)
+                ? collect($state)->map(fn ($s, $face) => (self::TOOTH_LABELS[$s] ?? $s) . ' en ' . (self::FACES[$face] ?? $face))->implode(', ')
+                : (self::TOOTH_LABELS[$state] ?? $state)))->implode('; '),
             default        => is_scalar($value) ? (string) $value : json_encode($value, JSON_UNESCAPED_UNICODE),
         };
     }

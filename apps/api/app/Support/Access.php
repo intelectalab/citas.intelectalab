@@ -662,12 +662,14 @@ class Access
         }
 
         $modules = [];
+        $words = ['{clients}' => 'clientes', '{pros}' => 'profesionales'];
+        $text = fn (string $value) => Str::ucfirst(strtr($value, $words));
 
         foreach (self::CATALOG as $key => $definition) {
             $modules[] = [
                 'key'     => $key,
-                'label'   => $definition['label'],
-                'actions' => array_map(fn ($action, $label) => ['name' => "{$key}.{$action}", 'label' => $label], array_keys($definition['actions']), array_values($definition['actions'])),
+                'label'   => $text($definition['label']),
+                'actions' => array_map(fn ($action, $label) => ['name' => "{$key}.{$action}", 'label' => $text($label)], array_keys($definition['actions']), array_values($definition['actions'])),
             ];
         }
 

@@ -163,7 +163,7 @@ export default function UserAccessDetail() {
     [<Mail key="i" size={14} />, 'Correo de acceso', user.email],
     [<Phone key="i" size={14} />, 'Celular', user.phone],
     [<Store key="i" size={14} />, (user.extra_branches ?? []).length ? 'Sedes' : 'Sede', user.branch ? [user.branch.name, ...(user.extra_branches ?? []).map((b) => b.name)].join(', ') : null],
-    [<Eye key="i" size={14} />, 'Qué ve', detail.scope === 'branch' && user.branch ? `${detail.scope_label}: ${user.branch.name}` : detail.scope_label],
+    [<Eye key="i" size={14} />, 'Qué ve', detail.scope === 'branch' && user.branch ? ((user.extra_branches ?? []).length ? `Solo sus sedes: ${[user.branch.name, ...(user.extra_branches ?? []).map((b) => b.name)].join(', ').replace(/, ([^,]*)$/, ' y $1')}` : `${detail.scope_label}: ${user.branch.name}`) : detail.scope_label],
     [<Clock key="i" size={14} />, 'Último ingreso', user.last_login_at ? momentOf(user.last_login_at) : 'Todavía no entra al sistema'],
   ];
 

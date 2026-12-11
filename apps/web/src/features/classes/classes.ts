@@ -18,7 +18,7 @@ export const STATE_BADGES: Record<ClassState, string> = {
   open: 'bg-emerald-50 text-emerald-700',
   full: 'bg-amber-50 text-amber-700',
   running: 'bg-sky-50 text-sky-700',
-  done: 'bg-slate-100 text-slate-500',
+  done: 'bg-slate-100 text-slate-600',
   cancelled: 'bg-rose-50 text-rose-700',
 };
 
@@ -27,7 +27,7 @@ export const ENROLLMENT_BADGES: Record<EnrollmentStatus, string> = {
   waitlist: 'bg-amber-50 text-amber-700',
   attended: 'bg-emerald-50 text-emerald-700',
   no_show: 'bg-rose-50 text-rose-700',
-  cancelled: 'bg-slate-100 text-slate-500',
+  cancelled: 'bg-slate-100 text-slate-600',
 };
 
 export function classDate(date: string): string {

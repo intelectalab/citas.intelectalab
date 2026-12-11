@@ -839,7 +839,7 @@ class AccountSecurity
         PlatformMail::send(
             $email,
             "{$code} es tu código para confirmar tu correo",
-            '<p>Hola ' . e($customer->first_name) . ':</p><p>' . ($same ? 'Para confirmar que este correo es tuyo' : 'Para usar este correo en tu cuenta') . ($tenant ? ' de <strong>' . e($tenant->name) . '</strong>' : '') . ', escribe este código en el portal:</p>'
+            '<p>Hola ' . e($customer->first_name) . ':</p><p>' . ($same ? 'Para confirmar que este correo es tuyo' . ($tenant ? ' en tu cuenta de <strong>' . e($tenant->name) . '</strong>' : '') : 'Para usar este correo en tu cuenta' . ($tenant ? ' de <strong>' . e($tenant->name) . '</strong>' : '')) . ', escribe este código en el portal:</p>'
                 . '<h2>' . $code . '</h2>'
                 . '<p>Vence en ' . self::CODE_MINUTES . ' minutos. Si no lo pediste, ignora este correo.</p>',
             $tenant,

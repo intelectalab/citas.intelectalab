@@ -24,7 +24,7 @@ class Notifier
         'team'          => ['label' => 'Ausencias del equipo y salas', 'desc' => 'Vacaciones y permisos que se acercan, y salas o equipos que dejan de funcionar.', 'prefixes' => ['block.soon', 'room.']],
         'walkin'        => ['label' => 'Cola sin cita y lista de espera', 'desc' => 'Quien se anota en la cola y los horarios que se liberan para la lista de espera.', 'prefixes' => ['walkin.', 'waitlist.']],
         'money'         => ['label' => 'Caja, pagos y devoluciones', 'desc' => 'Pagos en línea, diferencias de caja y devoluciones por aprobar.', 'prefixes' => ['cash.', 'refund.', 'payment.']],
-        'customers'     => ['label' => 'Clientes', 'desc' => 'Paquetes, membresías, presupuestos, controles, encuestas, respuestas por correo y clientes que ya no pueden reservar.', 'prefixes' => ['package.', 'membership.', 'quote.', 'recall.', 'survey.', 'customer.', 'inbox.']],
+        'customers'     => ['label' => '{Clients}', 'desc' => 'Paquetes, membresías, presupuestos, controles, encuestas, respuestas por correo y {clients} que ya no pueden reservar.', 'prefixes' => ['package.', 'membership.', 'quote.', 'recall.', 'survey.', 'customer.', 'inbox.']],
         'stock'         => ['label' => 'Stock', 'desc' => 'Productos que se acaban y reposiciones.', 'prefixes' => ['inventory.']],
         'records'       => ['label' => 'Fichas y atenciones', 'desc' => 'Fichas sin firmar, atenciones abiertas y accesos de emergencia.', 'prefixes' => ['record.', 'attention.']],
     ];
@@ -55,6 +55,8 @@ class Notifier
         $own = is_array($saved) ? $saved : [];
         $tenant = $user->tenant_id ? Tenant::find($user->tenant_id) : null;
         $categories = [];
+        $vocabulary = $tenant ? $tenant->vocabulary() : [];
+        $words = ['{Clients}' => \Illuminate\Support\Str::ucfirst($vocabulary['clients'] ?? 'Clientes'), '{clients}' => \Illuminate\Support\Str::lower($vocabulary['clients'] ?? 'clientes')];
         $emailDefault = $tenant ? (bool) RuleCatalog::value($tenant, 'notices.email') : false;
 
         foreach (self::CATEGORIES as $key => $category) {
@@ -64,8 +66,8 @@ class Notifier
 
             $categories[] = [
                 'key'           => $key,
-                'label'         => $category['label'],
-                'desc'          => $category['desc'],
+                'label'         => strtr($category['label'], $words),
+                'desc'          => strtr($category['desc'], $words),
                 'on'            => is_bool($chosen) ? $chosen : $default,
                 'default'       => $default,
                 'own'           => is_bool($chosen),

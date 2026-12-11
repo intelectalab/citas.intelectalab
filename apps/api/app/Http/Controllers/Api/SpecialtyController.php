@@ -27,10 +27,10 @@ class SpecialtyController extends Controller
         $taken = Specialty::where('tenant_id', $tenantId)
             ->whereRaw('lower(trim(name)) = ?', [mb_strtolower($name)])
             ->when($ignoreId, fn ($q, $id) => $q->where('id', '!=', $id))
-            ->exists();
+            ->value('name');
 
-        if ($taken) {
-            throw ValidationException::withMessages(['name' => "Ya existe la especialidad «{$name}»."]);
+        if ($taken !== null) {
+            throw ValidationException::withMessages(['name' => 'Ya existe la especialidad «' . trim((string) $taken) . '».']);
         }
     }
 

@@ -39,7 +39,7 @@ export const TRANSFER_TONES: Record<StockTransfer['status'], string> = {
   draft: 'bg-slate-100 text-slate-600',
   in_transit: 'bg-amber-50 text-amber-700',
   received: 'bg-emerald-50 text-emerald-700',
-  cancelled: 'bg-slate-100 text-slate-500',
+  cancelled: 'bg-slate-100 text-slate-600',
 };
 
 export const PURCHASE_TONES: Record<PurchaseOrder['status'], string> = {
@@ -48,7 +48,7 @@ export const PURCHASE_TONES: Record<PurchaseOrder['status'], string> = {
   ordered: 'bg-amber-50 text-amber-700',
   partial: 'bg-blue-50 text-blue-700',
   received: 'bg-emerald-50 text-emerald-700',
-  cancelled: 'bg-slate-100 text-slate-500',
+  cancelled: 'bg-slate-100 text-slate-600',
 };
 
 export function formatUnits(n: number): string {

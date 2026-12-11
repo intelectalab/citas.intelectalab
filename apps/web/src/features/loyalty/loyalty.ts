@@ -25,7 +25,7 @@ export const TIER_BADGES: Record<string, string> = {
 export const REFERRAL_BADGES: Record<ReferralRow['status'], string> = {
   pending: 'bg-amber-50 text-amber-800',
   rewarded: 'bg-emerald-50 text-emerald-700',
-  void: 'bg-slate-100 text-slate-500',
+  void: 'bg-slate-100 text-slate-600',
 };
 
 export const POINT_TYPE_BADGES: Record<PointMovementRow['type'], string> = {
@@ -41,7 +41,7 @@ export const GIFT_CARD_STATUS_BADGES: Record<GiftCardRow['status'], string> = {
   active: 'bg-emerald-50 text-emerald-700',
   redeemed: 'bg-sky-50 text-sky-700',
   expired: 'bg-amber-50 text-amber-800',
-  cancelled: 'bg-slate-100 text-slate-500',
+  cancelled: 'bg-slate-100 text-slate-600',
 };
 
 export const GIFT_CARD_TX_BADGES: Record<GiftCardMovementRow['type'], string> = {
