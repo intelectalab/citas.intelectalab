@@ -14,6 +14,7 @@ import Switch from '@/app/components/common/Switch';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { addDays, apiError, dateOf, formatDateTime, timeOf, todayISO } from '@/features/appointments/appointments';
 import { isAllDay, type AffectedAppointment, type Block, type BlockKind, type BlockOptions } from '../blocks';
+import type { SedesSchemas } from '@/types/panel';
 
 interface FormBlockProps {
   isOpen: boolean;
@@ -41,7 +42,18 @@ const emptyForm = () => ({
   startTime: '09:00',
   endTime: '13:00',
   reason: '',
+  repeat: false,
+  repeatUntil: '',
+  repeatEvery: '1',
+  repeatDays: [] as number[],
 });
+
+const REPEAT_DAYS = [
+  { day: 1, label: 'Lu' }, { day: 2, label: 'Ma' }, { day: 3, label: 'Mi' }, { day: 4, label: 'Ju' },
+  { day: 5, label: 'Vi' }, { day: 6, label: 'Sá' }, { day: 0, label: 'Do' },
+];
+
+const weekdayOf = (date: string) => new Date(`${date}T12:00:00`).getDay();
 
 export default function FormBlock({ isOpen, onClose, initialData, options, onSaved, preset = null }: FormBlockProps) {
   const vocab = useVocabulary();
@@ -77,6 +89,10 @@ export default function FormBlock({ isOpen, onClose, initialData, options, onSav
         startTime: allDay ? '09:00' : timeOf(initialData.starts_at),
         endTime: allDay ? '13:00' : timeOf(initialData.ends_at),
         reason: initialData.reason ?? '',
+        repeat: false,
+        repeatUntil: '',
+        repeatEvery: '1',
+        repeatDays: [],
       });
       return;
     }
@@ -84,11 +100,13 @@ export default function FormBlock({ isOpen, onClose, initialData, options, onSav
     const start = preset?.time && preset.time < '23:00' ? preset.time : '09:00';
     const end = `${String(Math.min(23, Number(start.slice(0, 2)) + 1)).padStart(2, '0')}:${start.slice(3, 5)}`;
     const asRoom = Boolean(preset?.room_id || (preset?.scope === 'room' && canBlockRoom));
+    const branchRooms = rooms.filter((r) => r.kind === 'room' && (!preset?.branch_id || r.branch_id === preset.branch_id));
+    const onlyRoom = asRoom && branchRooms.length === 1 ? branchRooms[0].id : '';
     setForm({
       ...emptyForm(),
       ...(asRoom ? { scope: 'room' as const, kind: 'room' as BlockKind } : {}),
       professional_id: preset?.professional_id ?? (professionals.length === 1 ? professionals[0].id : ''),
-      room_id: preset?.room_id ?? '',
+      room_id: preset?.room_id ?? onlyRoom,
       branch_id: preset?.branch_id ?? (branches.length === 1 ? branches[0].id : ''),
       ...(preset?.date ? { startDate: preset.date, endDate: preset.date, allDay: !preset.time, startTime: start, endTime: end, ...(asRoom ? {} : { kind: 'other' as BlockKind }) } : {}),
     });
@@ -106,6 +124,7 @@ export default function FormBlock({ isOpen, onClose, initialData, options, onSav
   const endsAt = form.allDay ? `${addDays(form.endDate || form.startDate, 1)}T00:00` : `${form.endDate}T${form.endTime}`;
   const datesReady = Boolean(form.startDate && form.endDate && (form.allDay || (form.startTime && form.endTime)));
   const rangeValid = datesReady && endsAt > startsAt;
+  const repeating = !initialData && form.scope !== 'room' && form.repeat;
 
   const targetBranches = form.branch_id === ALL_BRANCHES ? branches.map((b) => b.id) : form.branch_id ? [form.branch_id] : [];
   const targetReady = form.scope === 'professional' ? Boolean(form.professional_id) : form.scope === 'room' ? Boolean(form.room_id) : targetBranches.length > 0;
@@ -125,7 +144,7 @@ export default function FormBlock({ isOpen, onClose, initialData, options, onSav
           ? [{ room_id: form.room_id }]
           : targetKey.split(',').map((branch_id) => ({ branch_id }));
 
-      Promise.all(targets.map((target) => api.get('/availability-blocks/affected', { params: { ...target, starts_at: startsAt, ends_at: endsAt } })))
+      Promise.all(targets.map((target) => api.get<SedesSchemas['AffectedAppointment'][]>('/availability-blocks/affected', { params: { ...target, starts_at: startsAt, ends_at: endsAt } })))
         .then((responses) => {
           if (cancelled) return;
           const list: AffectedAppointment[] = responses.flatMap((res) => res.data ?? []);
@@ -149,9 +168,17 @@ export default function FormBlock({ isOpen, onClose, initialData, options, onSav
       return;
     }
 
+    if (repeating && !form.repeatUntil) {
+      setError('Indica hasta qué fecha se repite.');
+      return;
+    }
+
+    const repeat = repeating
+      ? { repeat_until: form.repeatUntil, repeat_every: Number(form.repeatEvery), repeat_days: form.repeatDays.length ? form.repeatDays : [weekdayOf(form.startDate)] }
+      : {};
     const base = form.scope === 'room'
       ? { starts_at: startsAt, ends_at: endsAt, reason: form.reason.trim() }
-      : { starts_at: startsAt, ends_at: endsAt, kind: form.kind, reason: form.reason.trim() };
+      : { starts_at: startsAt, ends_at: endsAt, kind: form.kind, reason: form.reason.trim(), ...repeat };
 
     try {
       setSaving(true);
@@ -180,6 +207,8 @@ export default function FormBlock({ isOpen, onClose, initialData, options, onSav
   };
 
   const formId = 'block-form';
+  const toggleDay = (day: number) => set({ repeatDays: form.repeatDays.includes(day) ? form.repeatDays.filter((d) => d !== day) : [...form.repeatDays, day] });
+  const shownDays = form.repeatDays.length ? form.repeatDays : form.startDate ? [weekdayOf(form.startDate)] : [];
   const who = initialData?.professional?.display_name ?? initialData?.room?.name ?? initialData?.branch?.name ?? '';
 
   const scopeButton = (scope: 'professional' | 'branch' | 'room', label: string, hint: string, icon: React.ReactNode) => {
@@ -337,6 +366,52 @@ export default function FormBlock({ isOpen, onClose, initialData, options, onSav
               )}
             </div>
           </div>
+
+          {!initialData && form.scope !== 'room' && (
+            <div className="border border-slate-200 rounded-xl px-4 py-3 space-y-3" data-block-repeat>
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <span>
+                  <span className="block text-sm font-semibold text-slate-800">Se repite cada semana</span>
+                  <span className="block text-xs text-slate-500">Ej.: reunión de equipo todos los lunes de 8 a 9.</span>
+                </span>
+                <Switch checked={form.repeat} onChange={(repeat) => set({ repeat, endDate: repeat ? form.startDate : form.endDate, repeatUntil: form.repeatUntil || addDays(form.startDate || todayISO(), 84) })} label="Se repite cada semana" />
+              </label>
+              {form.repeat && (
+                <>
+                  <div>
+                    <span className={labelClass}>Días</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {REPEAT_DAYS.map((d) => (
+                        <button
+                          key={d.day}
+                          type="button"
+                          data-repeat-day={d.day}
+                          aria-pressed={shownDays.includes(d.day)}
+                          onClick={() => toggleDay(d.day)}
+                          className={`w-10 py-1.5 text-xs font-semibold border rounded-lg transition-colors ${shownDays.includes(d.day) ? 'border-brand bg-brand text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}
+                        >
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Select
+                      label="Cada"
+                      value={form.repeatEvery}
+                      onChange={(e) => set({ repeatEvery: String(e.target.value) || '1' })}
+                      options={[{ value: '1', label: 'Cada semana' }, { value: '2', label: 'Cada 2 semanas' }, { value: '3', label: 'Cada 3 semanas' }, { value: '4', label: 'Cada 4 semanas' }]}
+                    />
+                    <div>
+                      <label className={labelClass} htmlFor="block-repeat-until">Hasta el *</label>
+                      <DateField id="block-repeat-until" required min={form.startDate} align="right" value={form.repeatUntil} onChange={(value) => set({ repeatUntil: value })} />
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-500">Cada fecha queda como un bloqueo aparte: puedes cambiar o borrar una sola, o todas las siguientes. Cada bloqueo dura como máximo un día.</p>
+                </>
+              )}
+            </div>
+          )}
 
           <div>
             <label className={labelClass} htmlFor="block-reason">Motivo *</label>

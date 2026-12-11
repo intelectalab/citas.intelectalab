@@ -9,8 +9,9 @@ import SectionTitle from '@/app/components/common/SectionTitle';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
+import type { EmpresaSchemas } from '@/types/panel';
 
-interface Preview { new: number; skipped: number; categories: number; name: string }
+type Preview = EmpresaSchemas['CatalogPreview'];
 
 export default function CatalogImport() {
   const { can } = useAuth();
@@ -38,7 +39,7 @@ export default function CatalogImport() {
       setBusy(true);
       setError('');
       setNotice('');
-      const res = await api.post('/company/catalog-import', { business_type_id: typeId });
+      const res = await api.post<EmpresaSchemas['CatalogImported']>('/company/catalog-import', { business_type_id: typeId });
       setNotice(res.data.message);
       const fresh = await api.get<Preview>('/company/catalog-import', { params: { business_type_id: typeId } });
       setPreview(fresh.data);

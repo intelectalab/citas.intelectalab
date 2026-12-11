@@ -14,8 +14,9 @@ import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import { KIND_HELP, longDate, type Complaint, type Issuer } from '../complaints';
+import type { ReclamacionesSchemas } from '@/types/panel';
 
-type Book = { issuer: Issuer; logo: string | null; vocabulary: Record<string, string> | null; currency: string; days: number; documents: string[]; captcha_site_key?: string | null };
+type Book = ReclamacionesSchemas['ComplaintBook'];
 
 const EMPTY = {
   name: '', document_type: 'DNI', document_number: '', address: '', phone: '', email: '',
@@ -53,7 +54,7 @@ export default function ComplaintBook({ code }: { code?: string }) {
   const endpoint = code ? `/complaints-book/${code}` : '/complaints-book';
 
   useEffect(() => {
-    api.get(endpoint).then((res) => setBook(res.data)).catch((err) => setMissing(apiError(err, 'No encontramos este Libro de Reclamaciones.')));
+    api.get<ReclamacionesSchemas['ComplaintBook']>(endpoint).then((res) => setBook(res.data)).catch((err) => setMissing(apiError(err, 'No encontramos este Libro de Reclamaciones.')));
   }, [endpoint]);
 
   const vocab = makeVocabulary(book?.vocabulary ?? {});
@@ -71,7 +72,7 @@ export default function ComplaintBook({ code }: { code?: string }) {
     try {
       setBusy(true);
       setError('');
-      const res = await api.post(endpoint, { ...form, amount: form.amount === '' ? null : form.amount, ...(captcha ? { turnstile_token: captcha } : {}) });
+      const res = await api.post<ReclamacionesSchemas['ComplaintCreated']>(endpoint, { ...form, amount: form.amount === '' ? null : form.amount, ...(captcha ? { turnstile_token: captcha } : {}) });
       setDone(res.data.complaint);
       window.scrollTo({ top: 0 });
     } catch (err: any) {

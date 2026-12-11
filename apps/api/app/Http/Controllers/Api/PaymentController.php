@@ -33,15 +33,72 @@ class PaymentController extends Controller
         return $user->tenant->loadMissing(['settings', 'activeSubscription.plan']);
     }
 
-    public static function qrCodes(string $tenantId): array
+    public static function qrByBranch(): bool
+    {
+        return Schema::hasTable('payment_qr_codes') && Schema::hasColumn('payment_qr_codes', 'branch_id');
+    }
+
+    public static function qrRows(string $tenantId, ?string $branchId = null): \Illuminate\Support\Collection
     {
         if (!Schema::hasTable('payment_qr_codes')) {
+            return collect();
+        }
+
+        $rows = DB::table('payment_qr_codes')->where('tenant_id', $tenantId)->get();
+
+        if (!self::qrByBranch()) {
+            return $rows->keyBy('method');
+        }
+
+        $company = $rows->whereNull('branch_id')->keyBy('method');
+        $own = $branchId ? $rows->where('branch_id', $branchId)->keyBy('method') : collect();
+
+        return $company->merge($own);
+    }
+
+    public static function qrCodes(string $tenantId, ?string $branchId = null): array
+    {
+        return self::qrRows($tenantId, $branchId)
+            ->map(fn ($qr) => ['image' => $qr->image, 'holder' => $qr->holder, 'updated_at' => Carbon::parse($qr->updated_at)->toIso8601String(), 'branch' => self::qrByBranch() && $qr->branch_id !== null])
+            ->all();
+    }
+
+    public static function branchQrCodes(string $tenantId): array
+    {
+        if (!self::qrByBranch()) {
             return [];
         }
 
-        return DB::table('payment_qr_codes')->where('tenant_id', $tenantId)->get()
-            ->mapWithKeys(fn ($qr) => [$qr->method => ['image' => $qr->image, 'holder' => $qr->holder, 'updated_at' => Carbon::parse($qr->updated_at)->toIso8601String()]])
-            ->all();
+        return DB::table('payment_qr_codes as q')->join('branches as b', 'b.id', '=', 'q.branch_id')
+            ->where('q.tenant_id', $tenantId)->orderBy('b.name')->orderBy('q.method')
+            ->get(['q.*', 'b.name as branch_name'])
+            ->map(fn ($qr) => [
+                'branch_id'   => $qr->branch_id,
+                'branch_name' => $qr->branch_name,
+                'method'      => $qr->method,
+                'image'       => $qr->image,
+                'holder'      => $qr->holder,
+                'updated_at'  => Carbon::parse($qr->updated_at)->toIso8601String(),
+            ])->values()->all();
+    }
+
+    private function qrBranch(Request $request, Tenant $tenant): ?string
+    {
+        $branchId = $request->input('branch_id') ?: $request->query('branch_id');
+
+        if (!$branchId) {
+            return null;
+        }
+
+        abort_unless(self::qrByBranch(), 503, 'Falta actualizar la base de datos: ejecuta php artisan migrate.');
+        abort_unless(DB::table('branches')->where('tenant_id', $tenant->id)->where('id', $branchId)->exists(), 422, 'Esa sede no existe.');
+
+        return $branchId;
+    }
+
+    private function qrPayload(Tenant $tenant): array
+    {
+        return ['qr' => self::qrCodes($tenant->id), 'qr_branches' => self::branchQrCodes($tenant->id)];
     }
 
     public function createForSale(Request $request, string $sale)
@@ -58,6 +115,44 @@ class PaymentController extends Controller
         });
 
         return response()->json(PaymentLinks::present($link), 201);
+    }
+
+    public function index(Request $request)
+    {
+        $tenant = $this->tenant($request);
+        $user = $request->user();
+
+        $rows = DB::table('payment_links as l')
+            ->leftJoin('customers as c', 'c.id', '=', 'l.customer_id')
+            ->leftJoin('sales as s', 's.id', '=', 'l.sale_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'l.branch_id')
+            ->leftJoin('users as u', 'u.id', '=', 'l.created_by')
+            ->where('l.tenant_id', $tenant->id)
+            ->when(Access::branchLimit($user), fn ($q, $id) => $q->where('l.branch_id', $id))
+            ->when(Access::ownProfessionalId($user) !== null, fn ($q) => $q->where(fn ($w) => $w->where('l.created_by', $user->id)
+                ->orWhere(fn ($s) => $s->whereNotNull('l.sale_id')->whereExists(fn ($e) => $e->from('sales as s')->whereColumn('s.id', 'l.sale_id')->tap(fn ($t) => SalesController::onlyOwn($t, $user))))))
+            ->orderByDesc('l.created_at')
+            ->limit(500)
+            ->get(['l.*', 's.code as sale_code', 'c.first_name', 'c.last_name', 'b.name as branch_name', 'u.first_name as user_first', 'u.last_name as user_last']);
+
+        return response()->json([
+            'can_cancel' => $user->allows('sales.create'),
+            'links'      => $rows->map(function ($row) {
+                if ($row->status === 'pending' && Carbon::parse($row->expires_at)->isPast()) {
+                    $row->status = 'expired';
+                }
+
+                return PaymentLinks::present($row) + [
+                    'purpose_label' => $row->purpose === 'deposit' ? 'Adelanto de reserva' : 'Venta',
+                    'created_at'    => Carbon::parse($row->created_at)->toIso8601String(),
+                    'sale'          => $row->sale_id ? ['id' => $row->sale_id, 'code' => $row->sale_code] : null,
+                    'customer'      => $row->customer_id ? ['id' => $row->customer_id, 'name' => \App\Support\Person::name($row)] : null,
+                    'branch_id'     => $row->branch_id,
+                    'branch_name'   => $row->branch_name,
+                    'by'            => trim("{$row->user_first} {$row->user_last}") ?: null,
+                ];
+            })->values(),
+        ]);
     }
 
     public function cancel(Request $request, string $link)
@@ -148,6 +243,8 @@ class PaymentController extends Controller
                 'at'          => Carbon::parse($e->created_at)->toIso8601String(),
             ])->values(),
             'qr' => self::qrCodes($tenant->id),
+            'qr_branches' => self::branchQrCodes($tenant->id),
+            'branches' => DB::table('branches')->where('tenant_id', $tenant->id)->where('status', 'active')->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -393,41 +490,45 @@ class PaymentController extends Controller
             throw ValidationException::withMessages(['image' => 'La imagen pesa demasiado: usa una de menos de 700 KB (una captura del QR basta).']);
         }
 
+        $branchId = $this->qrBranch($request, $tenant);
         $values = ['image' => $validated['image'], 'holder' => trim((string) ($validated['holder'] ?? '')) ?: null, 'updated_by' => $request->user()->id, 'updated_at' => now()];
-        $existing = DB::table('payment_qr_codes')->where('tenant_id', $tenant->id)->where('method', $method)->first();
+        $existing = DB::table('payment_qr_codes')->where('tenant_id', $tenant->id)->where('method', $method)
+            ->when(self::qrByBranch(), fn ($q) => $branchId ? $q->where('branch_id', $branchId) : $q->whereNull('branch_id'))->first();
 
         if ($existing) {
             DB::table('payment_qr_codes')->where('id', $existing->id)->update($values);
         } else {
-            DB::table('payment_qr_codes')->insert($values + ['id' => (string) Str::uuid(), 'tenant_id' => $tenant->id, 'method' => $method, 'created_at' => now()]);
+            DB::table('payment_qr_codes')->insert($values + ['id' => (string) Str::uuid(), 'tenant_id' => $tenant->id, 'method' => $method, 'created_at' => now()] + ($branchId ? ['branch_id' => $branchId] : []));
         }
 
         Audit::log($request, 'payment_qr.changed', [
             'tenant'       => $tenant->id,
             'entity_type'  => 'payment_qr',
-            'entity_label' => self::QR_METHODS[$method],
+            'entity_label' => self::QR_METHODS[$method] . ($branchId ? ' · ' . DB::table('branches')->where('id', $branchId)->value('name') : ''),
             'before'       => $existing ? array_filter(['qr_holder' => $existing->holder]) : [],
             'after'        => array_filter(['qr_image' => 'Cambiada', 'qr_holder' => $values['holder']]),
         ]);
 
-        return response()->json(['qr' => self::qrCodes($tenant->id)]);
+        return response()->json($this->qrPayload($tenant));
     }
 
     public function deleteQr(Request $request, string $method)
     {
         abort_unless($request->user()->allows('settings.edit'), 403, 'Tu cuenta no tiene permiso para cambiar la configuración de la empresa.');
         $tenant = $this->tenant($request);
-        $deleted = DB::table('payment_qr_codes')->where('tenant_id', $tenant->id)->where('method', $method)->delete();
+        $branchId = $this->qrBranch($request, $tenant);
+        $deleted = DB::table('payment_qr_codes')->where('tenant_id', $tenant->id)->where('method', $method)
+            ->when(self::qrByBranch(), fn ($q) => $branchId ? $q->where('branch_id', $branchId) : $q->whereNull('branch_id'))->delete();
 
         if ($deleted) {
             Audit::log($request, 'payment_qr.deleted', [
                 'tenant'       => $tenant->id,
                 'entity_type'  => 'payment_qr',
-                'entity_label' => self::QR_METHODS[$method] ?? $method,
+                'entity_label' => (self::QR_METHODS[$method] ?? $method) . ($branchId ? ' · ' . DB::table('branches')->where('id', $branchId)->value('name') : ''),
             ]);
         }
 
-        return response()->json(['qr' => self::qrCodes($tenant->id)]);
+        return response()->json($this->qrPayload($tenant));
     }
 
     public function show(string $token)

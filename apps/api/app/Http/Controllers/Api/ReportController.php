@@ -110,6 +110,7 @@ class ReportController extends Controller
                 'summary'  => $this->hide($current->salesSummary(), $money),
                 'previous' => $advanced ? $this->hide($previous->salesSummary(), $money) : null,
                 'detail'   => $money ? $current->salesDetail() : null,
+                'by_currency' => $money ? $current->byCurrency() : null,
             ],
             'appointments' => [
                 'summary'  => $current->appointmentsSummary(),
@@ -122,7 +123,8 @@ class ReportController extends Controller
                 'top'      => $money ? $current->topCustomers() : null,
             ],
             'pros' => [
-                'rows' => collect($current->professionals())->map(fn ($row) => $money ? $row : array_merge($row, ['income' => null, 'collected' => null, 'commissions' => null]))->all(),
+                'rows' => collect($money && in_array($period, ['month', 'prev'], true) ? $current->withGoals($current->professionals()) : $current->professionals())
+                    ->map(fn ($row) => $money ? $row : array_merge($row, ['income' => null, 'collected' => null, 'commissions' => null]))->all(),
             ],
             'catalog' => collect($current->catalog($tenant->hasModule('inventory')))
                 ->map(fn ($rows) => $rows === null ? null : array_map(fn ($row) => $money ? $row : array_merge($row, ['income' => null, 'collected' => null]), $rows))->all(),

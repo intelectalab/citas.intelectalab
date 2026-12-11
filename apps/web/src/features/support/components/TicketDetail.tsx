@@ -13,18 +13,11 @@ import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 import ImpersonateDrawer from './ImpersonateDrawer';
 import { ATTACHMENT_ACCEPT, PRIORITY_TONE, STATUS_TONE, dateTime, type Option, type Ticket, type TicketMessage } from '../support';
+import type { SoporteSchemas } from '@/types/panel';
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 sm:p-6';
 
-interface Payload {
-  ticket: Ticket;
-  messages: TicketMessage[];
-  access_hours?: number;
-  statuses?: Option[];
-  priorities?: Option[];
-  agents?: Option[];
-  settings?: { consent_required: boolean };
-}
+type Payload = SoporteSchemas['SupportTicketShow'];
 
 export function AttachmentPicker({ file, onChange }: { file: File | null; onChange: (file: File | null) => void }) {
   const input = useRef<HTMLInputElement>(null);

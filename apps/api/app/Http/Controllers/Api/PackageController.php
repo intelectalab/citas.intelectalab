@@ -535,6 +535,7 @@ class PackageController extends AppointmentController
             'custom_days'         => 'nullable|array|max:7',
             'custom_days.*.weekday' => 'required|integer|min:0|max:6',
             'custom_days.*.time'  => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'custom_days.*.professional_id' => 'nullable|uuid',
             'repeat_weeks'        => ['nullable', Rule::in([1, 2])],
             'count'               => 'nullable|integer|min:1|max:' . Packages::MAX_SLOTS,
             'slots'               => 'nullable|array|max:' . Packages::MAX_SLOTS,

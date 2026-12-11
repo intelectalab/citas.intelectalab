@@ -16,28 +16,13 @@ import { DataTable, type Column } from '@/app/components/ui/table/DataTable';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 
+import type { SitioSchemas } from '@/types/panel';
 interface Option {
   value: string;
   label: string;
 }
 
-interface Coupon {
-  id: string;
-  code: string;
-  description: string | null;
-  kind: 'percent' | 'amount';
-  value: number;
-  months: number;
-  max_uses: number | null;
-  used: number;
-  valid_until: string | null;
-  active: boolean;
-  plan_ids: string[];
-  plan_names: string[];
-  state: 'active' | 'inactive' | 'expired' | 'exhausted';
-  text: string;
-  tenants: { id: string; name: string; at: string; cycles_left: number }[];
-}
+type Coupon = SitioSchemas['PlanCouponRow'];
 
 const STATE: Record<Coupon['state'], { label: string; tone: string }> = {
   active: { label: 'Vigente', tone: 'bg-emerald-50 text-emerald-700' },
@@ -71,7 +56,7 @@ export default function PlanCouponsPage() {
   const [removing, setRemoving] = useState<Coupon | null>(null);
 
   const load = useCallback(() => {
-    api.get('/admin/web/coupons').then((res) => {
+    api.get<SitioSchemas['PlanCouponsList']>('/admin/web/coupons').then((res) => {
       setItems(res.data.items);
       setPlans(res.data.plans);
       setReady(res.data.ready);

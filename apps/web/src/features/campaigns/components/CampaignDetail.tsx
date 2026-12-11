@@ -16,7 +16,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
 import CampaignForm from './CampaignForm';
-import { CAMPAIGN_BADGES, EMAIL_NOTICE, RECIPIENT_BADGES, type CampaignDetail as Detail, type CampaignOptions, type Recipient } from '../campaigns';
+import { CAMPAIGN_BADGES, EMAIL_NOTICE, RECIPIENT_BADGES, type Campaign, type CampaignDetail as Detail, type CampaignOptions, type Recipient } from '../campaigns';
 import Can from '@/app/components/common/Can';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
@@ -47,7 +47,7 @@ export default function CampaignDetail() {
   const [notice, setNotice] = useState('');
 
   const load = useCallback(() => {
-    api.get(`/campaigns/${id}`)
+    api.get<Detail>(`/campaigns/${id}`)
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudo cargar la campaña.')));
   }, [id]);
@@ -58,7 +58,7 @@ export default function CampaignDetail() {
     setConfirmCancel(false);
     try {
       setBusy(true);
-      await api.post(`/campaigns/${id}/cancel`);
+      await api.post<Campaign>(`/campaigns/${id}/cancel`);
       setNotice('Campaña cancelada: ya no saldrá.');
       load();
     } catch (err) {
@@ -71,7 +71,7 @@ export default function CampaignDetail() {
   const openForm = (mode: 'edit' | 'duplicate') => {
     setNotice('');
     setOptions(null);
-    api.get('/campaigns/options').then((res) => setOptions(res.data)).catch(() => setOptions(null));
+    api.get<CampaignOptions>('/campaigns/options').then((res) => setOptions(res.data)).catch(() => setOptions(null));
     setForm(mode);
   };
 

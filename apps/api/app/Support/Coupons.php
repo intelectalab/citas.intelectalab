@@ -25,7 +25,7 @@ class Coupons
         };
     }
 
-    public static function check(string $tenantId, string $code, float $gross, ?string $currency = null): array
+    public static function check(string $tenantId, string $code, float $gross, ?string $currency = null, array $context = []): array
     {
         $fail = fn (string $message) => throw ValidationException::withMessages(['coupon_code' => $message]);
 
@@ -47,15 +47,92 @@ class Coupons
             $fail('Ese cupón pide una compra mínima de ' . Currency::format((float) $coupon->min_purchase, $currency) . '.');
         }
 
-        $discount = $coupon->discount_type === self::PERCENT
-            ? round($gross * (float) $coupon->discount_value / 100, 2)
-            : round(min($gross, (float) $coupon->discount_value), 2);
+        $branches = self::ids($coupon->branch_ids ?? null);
+        $branchId = $context['branch_id'] ?? null;
 
-        if ($discount >= $gross) {
-            $fail('Ese cupón cubre todo el monto: no quedaría nada que cobrar.');
+        if ($branches && $branchId && !in_array($branchId, $branches, true)) {
+            $names = DB::table('branches')->whereIn('id', $branches)->orderBy('name')->pluck('name')->implode(', ');
+            $fail("Ese cupón vale solo en {$names}.");
+        }
+
+        $customerId = $context['customer_id'] ?? null;
+        $saleId = $context['sale_id'] ?? null;
+        $limit = (int) ($coupon->per_customer_limit ?? 0);
+        $newOnly = (bool) ($coupon->new_customers_only ?? false);
+
+        if (($limit > 0 || $newOnly) && !$customerId) {
+            $fail('Ese cupón es por cliente: elige primero al cliente.');
+        }
+
+        if ($limit > 0) {
+            $used = DB::table('coupon_redemptions as r')
+                ->join('sales as s', 's.id', '=', 'r.sale_id')
+                ->where('r.coupon_id', $coupon->id)
+                ->where('r.customer_id', $customerId)
+                ->where('s.status', '!=', 'void')
+                ->when($saleId, fn ($q, $id) => $q->where('r.sale_id', '!=', $id))
+                ->count();
+
+            if ($used >= $limit) {
+                $fail($limit === 1 ? 'Este cliente ya usó ese cupón.' : "Este cliente ya usó ese cupón {$limit} veces, que es el máximo por cliente.");
+            }
+        }
+
+        if ($newOnly && self::boughtBefore($tenantId, $customerId, $saleId)) {
+            $fail('Ese cupón es solo para clientes nuevos, y este cliente ya compró antes.');
+        }
+
+        $base = $gross;
+        $services = self::ids($coupon->service_ids ?? null);
+
+        if ($services && array_key_exists('lines', $context)) {
+            $base = round((float) collect($context['lines'])
+                ->filter(fn ($l) => ($l['item_type'] ?? null) === 'service' && in_array($l['reference_id'] ?? null, $services, true))
+                ->sum(fn ($l) => (float) ($l['total'] ?? 0)), 2);
+
+            if ($base <= 0) {
+                $names = DB::table('services')->whereIn('id', $services)->orderBy('name')->pluck('name')->implode(', ');
+                $fail("Ese cupón vale solo para: {$names}.");
+            }
+        }
+
+        $discount = $coupon->discount_type === self::PERCENT
+            ? round($base * (float) $coupon->discount_value / 100, 2)
+            : round(min($base, (float) $coupon->discount_value), 2);
+        $discount = min($discount, round($gross, 2));
+
+        if ($discount >= $gross && empty($context['allow_full'])) {
+            $fail('Ese cupón cubre todo el monto: regístralo desde el punto de venta, donde queda como venta sin cobro.');
         }
 
         return ['coupon' => $coupon, 'discount' => $discount];
+    }
+
+    public static function ids(mixed $raw): array
+    {
+        $list = is_string($raw) ? json_decode($raw, true) : $raw;
+
+        return is_array($list) ? array_values(array_filter($list, 'is_string')) : [];
+    }
+
+    public static function boughtBefore(string $tenantId, string $customerId, ?string $saleId = null): bool
+    {
+        return DB::table('sales')
+            ->where('tenant_id', $tenantId)
+            ->where('customer_id', $customerId)
+            ->whereIn('status', ['paid', 'partial', 'partially_refunded', 'refunded'])
+            ->when($saleId, fn ($q, $id) => $q->where('id', '!=', $id))
+            ->exists();
+    }
+
+    public static function restrictions(object $coupon): array
+    {
+        return [
+            'per_customer_limit' => isset($coupon->per_customer_limit) ? (int) $coupon->per_customer_limit : null,
+            'new_customers_only' => (bool) ($coupon->new_customers_only ?? false),
+            'service_ids'        => self::ids($coupon->service_ids ?? null),
+            'branch_ids'         => self::ids($coupon->branch_ids ?? null),
+        ];
     }
 
     public static function redeem(object $coupon, string $saleId, ?string $customerId, float $discount): void

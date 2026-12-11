@@ -499,6 +499,50 @@ class Inventory
         }
     }
 
+    public static function notifyShortForSale(Tenant $tenant, object $sale): array
+    {
+        if (!self::enabled($tenant) || empty($sale->branch_id)) {
+            return [];
+        }
+
+        $short = DB::table('inventory_movements as m')
+            ->join('products as p', 'p.id', '=', 'm.product_id')
+            ->join('warehouses as w', 'w.id', '=', 'm.warehouse_id')
+            ->join('branches as b', 'b.id', '=', 'w.branch_id')
+            ->where('m.tenant_id', $tenant->id)
+            ->where('m.reference_type', 'sale')
+            ->where('m.reference_id', $sale->id)
+            ->where('m.type', 'sale')
+            ->where('m.balance_after', '<', 0)
+            ->get(['p.id', 'p.name', 'm.balance_after', 'b.name as branch_name']);
+
+        if ($short->isEmpty() || !Notifier::available()) {
+            return $short->pluck('name')->all();
+        }
+
+        $userIds = array_unique([...Notifier::adminIds($tenant->id), ...Notifier::staffWith($tenant->id, 'inventory.create', $sale->branch_id)]);
+
+        foreach ($short as $row) {
+            $missing = self::formatQty(abs((float) $row->balance_after));
+
+            foreach ($userIds as $userId) {
+                Notifier::send(
+                    $tenant->id,
+                    $userId,
+                    'inventory.restock',
+                    'Por reponer',
+                    "{$row->name} · {$row->branch_name} · Se pagó en línea en la venta {$sale->code} sin stock: faltan {$missing}. Repónlo o avisa al cliente.",
+                    '/products',
+                    'product',
+                    $row->id,
+                    "restock:{$sale->id}:{$row->id}:{$userId}",
+                );
+            }
+        }
+
+        return $short->pluck('name')->all();
+    }
+
     public static function returnable(string $tenantId, string $saleId): array
     {
         if (!self::ready()) {

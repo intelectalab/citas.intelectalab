@@ -24,11 +24,14 @@ interface CustomerBoardProps {
   onWrite?: (row: BoardCustomer) => void;
   currency?: string | null;
   segmentName?: (key: string) => string;
+  totals?: Record<string, { count: number; spend: number | null }>;
+  onMore?: (stageId: string) => void;
+  loadingStage?: string | null;
 }
 
 const shortDate = (local: string) => formatDate(dateOf(local), { day: 'numeric', month: 'short', year: 'numeric' });
 
-export default function CustomerBoard({ rows, info, clientWord, onMove, onEditColumns, onSchedule, onWrite, currency, segmentName }: CustomerBoardProps) {
+export default function CustomerBoard({ rows, info, clientWord, onMove, onEditColumns, onSchedule, onWrite, currency, segmentName, totals, onMore, loadingStage }: CustomerBoardProps) {
   const [shown, setShown] = useState<Record<string, number>>({});
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -69,10 +72,13 @@ export default function CustomerBoard({ rows, info, clientWord, onMove, onEditCo
         <div className="flex gap-4 w-max min-h-[420px]">
           {info.stages.map((stage) => {
             const cards = rows.filter((row) => columnOf(row) === stage.id);
-            const limit = shown[stage.id] ?? PAGE_SIZE;
+            const server = totals?.[stage.id];
+            const limit = server ? cards.length : shown[stage.id] ?? PAGE_SIZE;
+            const count = server ? server.count : cards.length;
             const isOver = over === stage.id && dragging !== null;
-            const spend = cards.reduce((sum, row) => sum + (row.insights?.spend_12m ?? 0), 0);
-            const showSpend = cards.some((row) => row.insights?.spend_12m != null);
+            const spend = server?.spend ?? cards.reduce((sum, row) => sum + (row.insights?.spend_12m ?? 0), 0);
+            const showSpend = server ? server.spend !== null : cards.some((row) => row.insights?.spend_12m != null);
+            const left = count - Math.min(limit, cards.length);
 
             return (
               <section
@@ -90,7 +96,7 @@ export default function CustomerBoard({ rows, info, clientWord, onMove, onEditCo
                       <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stage.color }} />
                       <span className="text-sm font-bold text-brand-ink truncate">{stage.name}</span>
                     </span>
-                    <span className="px-2 py-0.5 text-xs font-bold text-slate-600 bg-white border border-slate-200 rounded-full" data-column-count>{cards.length}</span>
+                    <span className="px-2 py-0.5 text-xs font-bold text-slate-600 bg-white border border-slate-200 rounded-full" data-column-count>{count}</span>
                   </div>
                   {stage.description && <p className="text-xs text-slate-500">{stage.description}</p>}
                   {showSpend && <p className="text-xs font-semibold text-slate-600" data-column-spend title="Gasto de los últimos 12 meses de las tarjetas de esta columna">{formatMoney(spend, currency)} en 12 meses</p>}
@@ -162,14 +168,15 @@ export default function CustomerBoard({ rows, info, clientWord, onMove, onEditCo
                     </article>
                   ))}
 
-                  {cards.length > limit && (
+                  {left > 0 && (
                     <button
                       type="button"
                       data-action="show-more"
-                      onClick={() => setShown((current) => ({ ...current, [stage.id]: limit + PAGE_SIZE }))}
-                      className="text-xs font-bold text-brand-accent hover:text-brand-ink py-1.5 transition-colors"
+                      disabled={loadingStage === stage.id}
+                      onClick={() => (server && onMore ? onMore(stage.id) : setShown((current) => ({ ...current, [stage.id]: limit + PAGE_SIZE })))}
+                      className="text-xs font-bold text-brand-accent hover:text-brand-ink py-1.5 transition-colors disabled:opacity-60"
                     >
-                      Ver {Math.min(PAGE_SIZE, cards.length - limit)} más (quedan {cards.length - limit})
+                      {loadingStage === stage.id ? 'Cargando…' : `Ver ${Math.min(server ? PAGE_SIZE * 2 : PAGE_SIZE, left)} más (quedan ${left})`}
                     </button>
                   )}
                 </div>

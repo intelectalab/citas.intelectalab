@@ -165,7 +165,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
     return () => clearInterval(timer);
   }, [base, contextUrl, pendingLink, context?.sale?.status, onChanged]);
 
-  const createLink = async () => {
+  const createLink = async (deposit = false) => {
     if (!base) return;
 
     try {
@@ -173,7 +173,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
       setError('');
       setNotice('');
       if (appointmentId) {
-        await api.post(`/appointments/${appointmentId}/link`, { coupon_code: !sale && couponCode ? couponCode : null });
+        await api.post(`/appointments/${appointmentId}/link`, { coupon_code: !sale && couponCode ? couponCode : null, ...(deposit ? { deposit: true } : {}) });
       } else {
         await api.post(`/sales/${saleId}/links`);
       }
@@ -638,9 +638,17 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
                         Se crea un link para pagar {money(balance, context?.sale?.currency ?? context?.preview.currency)} en línea, con tarjeta u otro medio que acepte la pasarela. Vence en {links?.hours ?? 24} horas.
                       </p>
                       {links?.simulated && <p className="text-xs text-amber-700">Tu empresa usa la pasarela simulada: el link sirve para probar, no cobra dinero.</p>}
-                      <button type="button" data-link-create disabled={saving} onClick={createLink} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50">
-                        <Link2 size={15} /> {saving ? 'Creando...' : 'Crear link de pago'}
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" data-link-create disabled={saving} onClick={() => createLink()} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50">
+                          <Link2 size={15} /> {saving ? 'Creando...' : 'Crear link de pago'}
+                        </button>
+                        {appointmentId && context?.deposit_link ? (
+                          <button type="button" data-link-deposit disabled={saving} onClick={() => createLink(true)} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold border border-slate-200 bg-white text-brand-ink rounded-xl hover:bg-slate-50 transition-colors disabled:opacity-50">
+                            <Link2 size={15} /> Solo el adelanto ({money(context.deposit_link, context?.preview.currency)})
+                          </button>
+                        ) : null}
+                      </div>
+                      {appointmentId && context?.deposit_link ? <p className="text-xs text-slate-500">Con el adelanto la cita queda reservada; el resto se cobra el día de la cita.</p> : null}
                     </div>
                   )}
                 </div>
@@ -889,7 +897,11 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
             </section>
           )}
 
-          {paidSale && !paidSale.invoice && (
+          {paidSale && paidSale.free && (
+            <p className="text-sm text-slate-600 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-free-sale>Venta sin cobro: no se cobró nada por lo vendido, así que no lleva boleta ni factura.</p>
+          )}
+
+          {paidSale && !paidSale.invoice && !paidSale.free && (
             <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5 space-y-4">
               <p className="text-sm text-amber-800">Esta venta está pagada pero aún no tiene comprobante.</p>
               {docFields}

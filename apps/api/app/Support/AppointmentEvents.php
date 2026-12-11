@@ -32,6 +32,10 @@ class AppointmentEvents
             Notifier::appointmentStep($appointment, $from, $to, $actor);
         }
 
+        if (in_array($to, [AppointmentFlow::NO_SHOW, AppointmentFlow::CANCELLED], true) && $appointment->source === 'online' && ($missTenant = Tenant::find($appointment->tenant_id))) {
+            OnlineBooking::afterMiss($missTenant->loadMissing('settings'), $appointment, $from, $to, $skip);
+        }
+
         if (array_diff(['payment_links', 'packages', 'messaging'], $skip) === [] || !($tenant = Tenant::find($appointment->tenant_id))) {
             return;
         }

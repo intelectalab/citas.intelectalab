@@ -1,0 +1,1079 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Tarjetas de la plataforma
+  version: 1.0.0
+  description: Cobro de los planes (pasarelas, medios, pagos vencidos, transferencias, comprobantes), bajas, avisos por WhatsApp y borrado de datos, monedas, salud de las empresas, reportes, correo, Recomienda y gana, personalización y ajustes generales de la consola. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /platform:
+    get:
+      operationId: publicPlatform
+      summary: Nombre, colores y personalización que ven todas las pantallas (sin sesión)
+      responses:
+        '200': {description: Plataforma, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformPublic'}}}}
+  /admin/billing:
+    get:
+      operationId: showPlatformBilling
+      summary: Pasarelas del cobro de planes, reglas de cobro, oferta de baja y medios de pago
+      responses:
+        '200': {description: Cobro, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformBilling'}}}}
+    put:
+      operationId: updatePlatformBilling
+      summary: Conectar una pasarela o elegir la principal
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformBillingInput'}}}}
+      responses:
+        '200': {description: Cobro, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformBilling'}}}}
+  /admin/billing/test:
+    post:
+      operationId: testPlatformBilling
+      summary: Probar la pasarela
+      requestBody: {content: {application/json: {schema: {type: object, properties: {provider: {type: string}}}}}}
+      responses:
+        '200': {description: Resultado, content: {application/json: {schema: {$ref: '#/components/schemas/OkMessage'}}}}
+  /admin/billing/dunning:
+    put:
+      operationId: savePlatformDunning
+      summary: Reglas de cobro de los pagos vencidos
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Dunning'}}}}
+      responses:
+        '200': {description: Cobro, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformBilling'}}}}
+  /admin/billing/cancel-offer:
+    put:
+      operationId: savePlatformCancelOffer
+      summary: Oferta para quien pide la baja
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [percent, months], properties: {enabled: {type: boolean}, percent: {type: integer}, months: {type: integer}, reasons: {type: array, items: {type: string}}}}}}}
+      responses:
+        '200': {description: Cobro, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformBilling'}}}}
+  /admin/billing/methods:
+    put:
+      operationId: savePlatformPayMethods
+      summary: Medios de pago del plan (tarjeta y transferencia)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [mercadopago, transfer, accounts], properties: {mercadopago: {type: boolean}, transfer: {type: boolean}, review_text: {type: string, nullable: true}, accounts: {type: array, items: {$ref: './facturacion.yaml#/components/schemas/TransferAccount'}}}}}}}
+      responses:
+        '200': {description: Cobro, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformBilling'}}}}
+  /admin/billing/cancellations:
+    get:
+      operationId: listPlatformCancellations
+      summary: Bajas pedidas por las empresas
+      responses:
+        '200': {description: Bajas, content: {application/json: {schema: {$ref: '#/components/schemas/CancellationList'}}}}
+  /admin/billing/overdue:
+    get:
+      operationId: listPlatformOverdue
+      summary: Empresas con el plan vencido
+      responses:
+        '200': {description: Vencidos, content: {application/json: {schema: {$ref: '#/components/schemas/OverdueList'}}}}
+  /admin/billing/overdue/{subscription}/{action}:
+    parameters:
+      - {in: path, name: subscription, required: true, schema: {type: string, format: uuid}}
+      - {in: path, name: action, required: true, schema: {type: string, enum: [retry, remind, extend]}}
+    post:
+      operationId: platformOverdueAction
+      summary: Reintentar el cobro, recordar o dar prórroga
+      responses:
+        '200': {description: Hecho, content: {application/json: {schema: {$ref: '#/components/schemas/OverdueActionResult'}}}}
+        '422': {description: No se pudo, content: {application/json: {schema: {$ref: '#/components/schemas/OverdueActionResult'}}}}
+  /admin/billing/transfers:
+    get:
+      operationId: listPlatformTransfers
+      summary: Transferencias enviadas por las empresas
+      parameters:
+        - {in: query, name: status, schema: {type: string}}
+      responses:
+        '200': {description: Transferencias, content: {application/json: {schema: {$ref: '#/components/schemas/TransferList'}}}}
+  /admin/billing/transfers/{id}/approve:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: approvePlatformTransfer
+      summary: Confirmar una transferencia
+      responses:
+        '200': {description: Confirmada, content: {application/json: {schema: {$ref: '#/components/schemas/TransferReviewed'}}}}
+  /admin/billing/transfers/{id}/reject:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: rejectPlatformTransfer
+      summary: No confirmar una transferencia
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string}}}}}}
+      responses:
+        '200': {description: Rechazada, content: {application/json: {schema: {$ref: '#/components/schemas/TransferReviewed'}}}}
+  /admin/billing/invoicing:
+    get:
+      operationId: showPlanInvoicing
+      summary: Comprobantes de los planes
+      responses:
+        '200': {description: Configuración, content: {application/json: {schema: {$ref: '#/components/schemas/PlanInvoicingConfig'}}}}
+    put:
+      operationId: savePlanInvoicing
+      summary: Guardar los comprobantes de los planes
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [mode], properties: {mode: {type: string, enum: [simulated, live]}, ruc: {type: string, nullable: true}, legal_name: {type: string, nullable: true}, address: {type: string, nullable: true}, route: {type: string, nullable: true}, token: {type: string, nullable: true}, series: {type: object, properties: {boleta: {type: string}, factura: {type: string}}}}}}}}
+      responses:
+        '200': {description: Configuración, content: {application/json: {schema: {$ref: '#/components/schemas/PlanInvoicingConfig'}}}}
+  /admin/billing/retention:
+    get:
+      operationId: showDataRetention
+      summary: Borrado de datos de empresas canceladas
+      responses:
+        '200': {description: Borrado, content: {application/json: {schema: {$ref: '#/components/schemas/DataRetention'}}}}
+    put:
+      operationId: saveDataRetention
+      summary: Guardar el borrado de datos
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [enabled, days], properties: {enabled: {type: boolean}, days: {type: integer}, warn_days: {type: array, items: {type: integer}}}}}}}
+      responses:
+        '200': {description: Borrado, content: {application/json: {schema: {$ref: '#/components/schemas/DataRetention'}}}}
+  /admin/billing/whatsapp:
+    get:
+      operationId: showPlatformWhatsApp
+      summary: WhatsApp de la plataforma para los avisos del plan
+      responses:
+        '200': {description: WhatsApp, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformWhatsApp'}}}}
+    put:
+      operationId: savePlatformWhatsApp
+      summary: Guardar el WhatsApp de la plataforma
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [provider], properties: {provider: {type: string}, token: {type: string, nullable: true}, phone_number_id: {type: string, nullable: true}, business_account_id: {type: string, nullable: true}, language: {type: string, nullable: true}, templates: {type: object, additionalProperties: {type: string, nullable: true}}, active: {type: boolean}}}}}}
+      responses:
+        '200': {description: WhatsApp, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformWhatsApp'}}}}
+    delete:
+      operationId: deletePlatformWhatsApp
+      summary: Quitar el WhatsApp de la plataforma
+      responses:
+        '200': {description: WhatsApp, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformWhatsApp'}}}}
+  /admin/billing/whatsapp/test:
+    post:
+      operationId: testPlatformWhatsApp
+      summary: Probar el WhatsApp de la plataforma
+      responses:
+        '200': {description: Resultado, content: {application/json: {schema: {$ref: '#/components/schemas/OkMessage'}}}}
+  /admin/billing/whatsapp/templates/sync:
+    post:
+      operationId: syncPlatformWhatsAppTemplates
+      summary: Leer las plantillas de Meta
+      responses:
+        '200': {description: Leídas, content: {application/json: {schema: {$ref: '#/components/schemas/WhatsAppSyncResult'}}}}
+        '422': {description: No se pudo, content: {application/json: {schema: {$ref: '#/components/schemas/WhatsAppSyncResult'}}}}
+  /admin/currencies:
+    get:
+      operationId: listPlatformCurrencies
+      summary: Monedas con cuántas empresas y planes las usan
+      responses:
+        '200': {description: Monedas, content: {application/json: {schema: {$ref: '#/components/schemas/CurrencyList'}}}}
+  /admin/currencies/{code}:
+    parameters:
+      - {in: path, name: code, required: true, schema: {type: string}}
+    put:
+      operationId: togglePlatformCurrency
+      summary: Encender o apagar una moneda
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [is_active], properties: {is_active: {type: boolean}}}}}}
+      responses:
+        '200': {description: Monedas, content: {application/json: {schema: {$ref: '#/components/schemas/CurrencyList'}}}}
+  /admin/health:
+    get:
+      operationId: platformHealth
+      summary: Salud de las empresas
+      responses:
+        '200': {description: Salud, content: {application/json: {schema: {$ref: '#/components/schemas/HealthReport'}}}}
+  /admin/reports:
+    get:
+      operationId: platformReports
+      summary: Reportes de la plataforma por pestaña
+      parameters:
+        - {in: query, name: tab, schema: {type: string, enum: [income, tenants, usage, metrics]}}
+        - {in: query, name: period, schema: {type: string}}
+        - {in: query, name: from, schema: {type: string}}
+        - {in: query, name: to, schema: {type: string}}
+      responses:
+        '200': {description: Reporte, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformReport'}}}}
+  /admin/reports/summary:
+    get:
+      operationId: platformReportSummary
+      summary: Tarjetas del inicio de la consola
+      responses:
+        '200': {description: Resumen, content: {application/json: {schema: {$ref: '#/components/schemas/ReportSummary'}}}}
+  /admin/platform-mail:
+    get:
+      operationId: showPlatformMail
+      summary: Correo de la plataforma
+      responses:
+        '200': {description: Correo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformMail'}}}}
+    put:
+      operationId: savePlatformMail
+      summary: Guardar el correo de la plataforma
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformMailInput'}}}}
+      responses:
+        '200': {description: Correo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformMail'}}}}
+    delete:
+      operationId: deletePlatformMail
+      summary: Quitar el correo de la plataforma
+      responses:
+        '200': {description: Correo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformMail'}}}}
+  /admin/platform-mail/test:
+    post:
+      operationId: testPlatformMail
+      summary: Enviar un correo de prueba
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [to], properties: {to: {type: string}}}}}}
+      responses:
+        '200': {description: Resultado, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformMailTest'}}}}
+  /admin/platform-mail/bounces:
+    get:
+      operationId: listPlatformBounces
+      summary: Correos que rebotan
+      responses:
+        '200': {description: Rebotes, content: {application/json: {schema: {$ref: '#/components/schemas/BounceList'}}}}
+  /admin/platform-mail/bounces/{id}:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: releasePlatformBounce
+      summary: Volver a escribirle a un correo que rebotó
+      responses:
+        '200': {description: Rebotes, content: {application/json: {schema: {$ref: '#/components/schemas/BounceList'}}}}
+  /admin/referrals:
+    get:
+      operationId: platformReferrals
+      summary: Recomienda y gana
+      responses:
+        '200': {description: Referidos, content: {application/json: {schema: {$ref: '#/components/schemas/ReferralsPayload'}}}}
+    put:
+      operationId: savePlatformReferrals
+      summary: Guardar Recomienda y gana
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ReferralConfig'}}}}
+      responses:
+        '200': {description: Referidos, content: {application/json: {schema: {$ref: '#/components/schemas/ReferralsPayload'}}}}
+  /admin/personalization:
+    get:
+      operationId: showPlatformLook
+      summary: Personalización de la plataforma
+      responses:
+        '200': {description: Personalización, content: {application/json: {schema: {$ref: '#/components/schemas/LookPayload'}}}}
+  /admin/personalization/{section}:
+    parameters:
+      - {in: path, name: section, required: true, schema: {type: string, enum: [brand, landing, login, maintenance]}}
+    put:
+      operationId: savePlatformLook
+      summary: Guardar una sección
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: {}}}}}
+      responses:
+        '200': {description: Personalización, content: {application/json: {schema: {$ref: '#/components/schemas/LookPayload'}}}}
+  /admin/personalization/{section}/reset:
+    parameters:
+      - {in: path, name: section, required: true, schema: {type: string, enum: [brand, landing, login, maintenance]}}
+    post:
+      operationId: resetPlatformLook
+      summary: Volver a lo de fábrica
+      responses:
+        '200': {description: Personalización, content: {application/json: {schema: {$ref: '#/components/schemas/LookPayload'}}}}
+  /admin/personalization/files/{name}:
+    parameters:
+      - {in: path, name: name, required: true, schema: {type: string, enum: [logo, logo-dark, landing, login]}}
+    post:
+      operationId: uploadPlatformLookFile
+      summary: Subir el logo o una imagen
+      requestBody: {required: true, content: {multipart/form-data: {schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}}}}
+      responses:
+        '200': {description: Personalización, content: {application/json: {schema: {$ref: '#/components/schemas/LookPayload'}}}}
+    delete:
+      operationId: removePlatformLookFile
+      summary: Quitar el logo o una imagen
+      responses:
+        '200': {description: Personalización, content: {application/json: {schema: {$ref: '#/components/schemas/LookPayload'}}}}
+  /admin/platform-settings:
+    get:
+      operationId: showPlatformSettings
+      summary: Ajustes generales de la plataforma
+      responses:
+        '200': {description: Ajustes, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformSettingsData'}}}}
+    put:
+      operationId: savePlatformSettings
+      summary: Guardar ajustes generales
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: {}}}}}
+      responses:
+        '200': {description: Ajustes, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformSettingsData'}}}}
+  /admin/integrations:
+    get:
+      operationId: platformIntegrations
+      summary: Claves propias de la plataforma (IA, anti-robots y copia fuera del servidor) y su registro
+      responses:
+        '200': {description: Integraciones, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformIntegrations'}}}}
+  /admin/integrations/status:
+    get:
+      operationId: platformIntegrationStatus
+      summary: Estado de cada integración de la plataforma y de las empresas
+      responses:
+        '200': {description: Estado, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformIntegrationStatus'}}}}
+components:
+  schemas:
+    PlatformIntegrations:
+      type: object
+      required: [ai, captcha, backup_storage, log]
+      properties:
+        ai:
+          type: object
+          required: [own, providers]
+          properties:
+            own:
+              type: object
+              nullable: true
+              required: [provider, label, model, key_saved, saved_at]
+              properties:
+                provider: {type: string}
+                label: {type: string}
+                model: {type: string, nullable: true}
+                key_saved: {type: string, nullable: true}
+                saved_at: {type: string, nullable: true}
+            providers:
+              type: array
+              items:
+                type: object
+                required: [key, label, default_model]
+                properties:
+                  key: {type: string}
+                  label: {type: string}
+                  default_model: {type: string}
+        captcha:
+          type: object
+          required: [on, source, site_key, secret_saved, places, all_places]
+          properties:
+            on: {type: boolean}
+            source: {type: string, enum: [platform, env]}
+            site_key: {type: string, nullable: true}
+            secret_saved: {type: string, nullable: true}
+            places: {type: array, items: {type: string}}
+            all_places:
+              type: array
+              items:
+                type: object
+                required: [key, label]
+                properties:
+                  key: {type: string}
+                  label: {type: string}
+        backup_storage:
+          type: object
+          required: [on, bucket, region, endpoint, path_style, key_saved, secret_saved, key_notice, key_warning]
+          properties:
+            on: {type: boolean}
+            provider: {type: string}
+            bucket: {type: string, nullable: true}
+            region: {type: string, nullable: true}
+            endpoint: {type: string, nullable: true}
+            path_style: {type: boolean}
+            key_saved: {type: string, nullable: true}
+            secret_saved: {type: string, nullable: true}
+            key_notice: {type: string, nullable: true}
+            key_warning: {type: string, nullable: true}
+        log:
+          type: array
+          items:
+            $ref: './canales.yaml#/components/schemas/IntegrationLogEntry'
+    IntegrationState:
+      type: string
+      enum: [on, simulated, error, off]
+    PlatformIntegrationItem:
+      type: object
+      required: [key, name, purpose, where, state, state_label, provider, detail]
+      properties:
+        key: {type: string}
+        name: {type: string}
+        purpose: {type: string}
+        where: {type: string}
+        state: {$ref: '#/components/schemas/IntegrationState'}
+        state_label: {type: string}
+        provider: {type: string, nullable: true}
+        detail: {type: string, nullable: true}
+    TenantIntegrationKind:
+      type: object
+      required: [kind, name, on, simulated, error, off, providers]
+      properties:
+        kind: {type: string}
+        name: {type: string}
+        on: {type: number}
+        simulated: {type: number}
+        error: {type: number}
+        off: {type: number}
+        providers:
+          type: array
+          items:
+            type: object
+            required: [provider, count]
+            properties:
+              provider: {type: string}
+              count: {type: number}
+    PlatformIntegrationStatus:
+      type: object
+      required: [states, platform, tenants]
+      properties:
+        states:
+          type: object
+          additionalProperties: {type: string}
+        platform:
+          type: array
+          items: {$ref: '#/components/schemas/PlatformIntegrationItem'}
+        tenants:
+          type: array
+          items: {$ref: '#/components/schemas/TenantIntegrationKind'}
+    Message: {type: object, required: [message], properties: {message: {type: string}}}
+    OkMessage: {type: object, required: [ok, message], properties: {ok: {type: boolean}, message: {type: string}}}
+    TenantRef: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}}}
+    KeyLabel: {type: object, required: [key, label], properties: {key: {type: string}, label: {type: string}}}
+    ValueLabel: {type: object, required: [value, label], properties: {value: {type: string}, label: {type: string}}}
+    DayValue: {type: object, required: [day, value], properties: {day: {type: string}, value: {type: number}}}
+    Money:
+      type: object
+      required: [amount, others]
+      properties:
+        amount: {type: number}
+        others: {type: array, items: {type: object, required: [currency, amount], properties: {currency: {type: string}, amount: {type: number}}}}
+    CountAmount: {type: object, required: [count, amount], properties: {count: {type: integer}, amount: {type: number}}}
+    BillingProviderKey: {type: string, enum: [culqi, mercadopago]}
+    BillingProvider:
+      type: object
+      required: [key, label, connected, mode, account, currency, saved, webhook_url]
+      properties:
+        key: {$ref: '#/components/schemas/BillingProviderKey'}
+        label: {type: string}
+        connected: {type: boolean}
+        mode: {type: string, nullable: true, enum: [sandbox, production, null]}
+        account: {type: string, nullable: true}
+        currency: {type: string, nullable: true}
+        saved:
+          type: object
+          nullable: true
+          required: [public_key, secret_key, webhook_secret, saved_at]
+          properties:
+            public_key: {type: string, nullable: true}
+            secret_key: {type: string, nullable: true}
+            webhook_secret: {type: string, nullable: true}
+            saved_at: {type: string, nullable: true}
+        webhook_url: {type: string}
+    Dunning:
+      type: object
+      required: [retry_days, remind_days, readonly_day, cancel_day]
+      properties:
+        retry_days: {type: array, items: {type: integer}}
+        remind_days: {type: array, items: {type: integer}}
+        readonly_day: {type: integer}
+        cancel_day: {type: integer}
+    CancelOfferConfig:
+      type: object
+      required: [enabled, percent, months, reasons, reason_list]
+      properties:
+        enabled: {type: boolean}
+        percent: {type: integer}
+        months: {type: integer}
+        reasons: {type: array, items: {type: string}}
+        reason_list: {type: array, items: {$ref: '#/components/schemas/KeyLabel'}}
+    TransferConfig:
+      type: object
+      required: [enabled, review_text, accounts]
+      properties:
+        enabled: {type: boolean}
+        review_text: {type: string}
+        accounts: {type: array, items: {$ref: './facturacion.yaml#/components/schemas/TransferAccount'}}
+    PlatformBilling:
+      type: object
+      required: [providers, primary, active, connected, simulation, dunning, dunning_ready, cancel_offer, methods, summary]
+      properties:
+        providers: {type: array, items: {$ref: '#/components/schemas/BillingProvider'}}
+        primary: {$ref: '#/components/schemas/BillingProviderKey'}
+        active: {type: string, nullable: true, enum: [culqi, mercadopago, null]}
+        connected: {type: boolean}
+        simulation: {type: boolean}
+        dunning: {$ref: '#/components/schemas/Dunning'}
+        dunning_ready: {type: boolean}
+        cancel_offer: {allOf: [{$ref: '#/components/schemas/CancelOfferConfig'}], nullable: true}
+        methods:
+          type: object
+          required: [mercadopago, transfer]
+          properties:
+            mercadopago: {type: boolean}
+            transfer: {$ref: '#/components/schemas/TransferConfig'}
+        summary:
+          type: object
+          required: [cards, failed, online, overdue]
+          properties:
+            cards: {type: integer}
+            failed: {type: integer}
+            online: {type: integer}
+            overdue: {type: integer}
+    PlatformBillingInput:
+      type: object
+      properties:
+        provider: {$ref: '#/components/schemas/BillingProviderKey'}
+        connect: {type: boolean}
+        mode: {type: string, enum: [sandbox, production]}
+        public_key: {type: string, nullable: true}
+        secret_key: {type: string, nullable: true}
+        webhook_secret: {type: string, nullable: true}
+        primary: {$ref: '#/components/schemas/BillingProviderKey'}
+    Cancellation:
+      type: object
+      required: [id, tenant, reason, details, status, offer, offer_accepted, effective_at, requested_by, created_at]
+      properties:
+        id: {type: string}
+        tenant: {$ref: '#/components/schemas/TenantRef'}
+        reason: {type: string}
+        details: {type: string, nullable: true}
+        status: {type: string, enum: [scheduled, done, resumed, kept]}
+        offer: {type: string, nullable: true}
+        offer_accepted: {type: boolean}
+        effective_at: {type: string, nullable: true}
+        requested_by: {type: string, nullable: true}
+        created_at: {type: string}
+    CancellationList: {type: object, required: [cancellations], properties: {cancellations: {type: array, items: {$ref: '#/components/schemas/Cancellation'}}}}
+    OverdueAttempt:
+      type: object
+      required: [kind, result, day, message, manual, at]
+      properties:
+        kind: {type: string, enum: [retry, remind, readonly, cancel, extend]}
+        result: {type: string}
+        day: {type: integer}
+        message: {type: string, nullable: true}
+        manual: {type: boolean}
+        at: {type: string}
+    OverdueRow:
+      type: object
+      required: [subscription_id, tenant, plan, amount, currency, state, ended_at, day, readonly_on, cancel_on, extra_days, saved_card, card, last_failure, retries, reminders, attempts]
+      properties:
+        subscription_id: {type: string}
+        tenant: {$ref: '#/components/schemas/TenantRef'}
+        plan: {type: string, nullable: true}
+        amount: {type: number}
+        currency: {type: string}
+        state: {type: string, enum: [grace, locked]}
+        ended_at: {type: string, nullable: true}
+        day: {type: integer}
+        readonly_on: {type: string, nullable: true}
+        cancel_on: {type: string, nullable: true}
+        extra_days: {type: integer}
+        saved_card: {type: boolean}
+        card: {type: string, nullable: true}
+        last_failure: {type: string, nullable: true}
+        retries: {type: integer}
+        reminders: {type: integer}
+        attempts: {type: array, items: {$ref: '#/components/schemas/OverdueAttempt'}}
+    OverdueSummary:
+      type: object
+      required: [to_collect, to_collect_count, readonly, grace, recovered, recovered_count]
+      properties:
+        to_collect: {type: number}
+        to_collect_count: {type: integer}
+        readonly: {type: integer}
+        grace: {type: integer}
+        recovered: {type: number}
+        recovered_count: {type: integer}
+    OverdueList:
+      type: object
+      required: [overdue, summary, dunning, ready]
+      properties:
+        overdue: {type: array, items: {$ref: '#/components/schemas/OverdueRow'}}
+        summary: {$ref: '#/components/schemas/OverdueSummary'}
+        dunning: {$ref: '#/components/schemas/Dunning'}
+        ready: {type: boolean}
+    OverdueActionResult:
+      type: object
+      required: [ok, message, overdue, summary]
+      properties:
+        ok: {type: boolean}
+        message: {type: string}
+        overdue: {type: array, items: {$ref: '#/components/schemas/OverdueRow'}}
+        summary: {$ref: '#/components/schemas/OverdueSummary'}
+    TransferList:
+      type: object
+      required: [transfers, counts]
+      properties:
+        transfers: {type: array, items: {$ref: './facturacion.yaml#/components/schemas/TransferPayment'}}
+        counts: {type: object, additionalProperties: {type: integer}}
+    TransferReviewed:
+      type: object
+      required: [transfer, pending]
+      properties:
+        transfer: {$ref: './facturacion.yaml#/components/schemas/TransferPayment'}
+        pending: {type: integer}
+    PlanInvoicingConfig:
+      type: object
+      required: [provider, connected, mode, has_token, ruc, legal_name, address, series, defaults, pending, rejected]
+      properties:
+        provider: {type: string}
+        connected: {type: boolean}
+        mode: {type: string, enum: [simulated, live]}
+        has_token: {type: boolean}
+        ruc: {type: string, nullable: true}
+        legal_name: {type: string, nullable: true}
+        address: {type: string, nullable: true}
+        series: {type: object, required: [boleta, factura], properties: {boleta: {type: string}, factura: {type: string}}}
+        defaults: {type: object, required: [ruc, legal_name, address], properties: {ruc: {type: string, nullable: true}, legal_name: {type: string, nullable: true}, address: {type: string, nullable: true}}}
+        pending: {type: integer}
+        rejected: {type: integer}
+    DataRetention:
+      type: object
+      required: [enabled, days, warn_days, ready, upcoming]
+      properties:
+        enabled: {type: boolean}
+        days: {type: integer}
+        warn_days: {type: array, items: {type: integer}}
+        ready: {type: boolean}
+        upcoming:
+          type: array
+          items:
+            type: object
+            required: [tenant, canceled, purge_on]
+            properties:
+              tenant: {$ref: '#/components/schemas/TenantRef'}
+              canceled: {type: string}
+              purge_on: {type: string}
+    PlatformWhatsApp:
+      type: object
+      required: [enabled, saved, provider, phone_number_id, business_account_id, meta_templates, language, templates, active, token_saved, saved_at, providers, kinds]
+      properties:
+        enabled: {type: boolean}
+        saved: {type: boolean}
+        provider: {type: string, nullable: true}
+        phone_number_id: {type: string, nullable: true}
+        business_account_id: {type: string, nullable: true}
+        meta_templates: {$ref: './canales.yaml#/components/schemas/MetaTemplatesInfo'}
+        language: {type: string}
+        templates: {type: object, additionalProperties: {type: string, nullable: true}}
+        active: {type: boolean}
+        token_saved: {type: string, nullable: true}
+        saved_at: {type: string, nullable: true}
+        providers: {type: array, items: {$ref: '#/components/schemas/KeyLabel'}}
+        kinds: {type: array, items: {$ref: '#/components/schemas/KeyLabel'}}
+    WhatsAppSyncResult:
+      type: object
+      required: [ok, message, count, whatsapp]
+      properties:
+        ok: {type: boolean}
+        message: {type: string}
+        count: {type: integer}
+        whatsapp: {$ref: '#/components/schemas/PlatformWhatsApp'}
+    PlatformCurrency:
+      type: object
+      required: [code, name, symbol, decimals, is_active, tenants, plans]
+      properties:
+        code: {type: string}
+        name: {type: string}
+        symbol: {type: string}
+        decimals: {type: integer}
+        is_active: {type: boolean}
+        tenants: {type: integer}
+        plans: {type: integer}
+    CurrencyList: {type: object, required: [currencies], properties: {currencies: {type: array, items: {$ref: '#/components/schemas/PlatformCurrency'}}}}
+    LimitUse:
+      type: object
+      required: [key, label, used, limit, percent]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        used: {type: integer}
+        limit: {type: integer, nullable: true}
+        percent: {type: number, nullable: true}
+    HealthRow:
+      type: object
+      required: [id, name, plan, status, status_label, score, level, signals, alert, trial_days_left, days_away, last_login_at, appointments, customers, failed]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        plan: {type: string, nullable: true}
+        status: {type: string}
+        status_label: {type: string}
+        score: {type: integer}
+        level: {type: string, enum: [high, medium, low]}
+        signals: {type: array, items: {$ref: '#/components/schemas/KeyLabel'}}
+        alert: {type: boolean}
+        trial_days_left: {type: integer, nullable: true}
+        days_away: {type: integer, nullable: true}
+        last_login_at: {type: string, nullable: true}
+        appointments: {type: integer}
+        customers: {type: integer}
+        failed: {type: integer}
+        whatsapp_percent: {type: number, nullable: true}
+        upsell: {type: boolean}
+        top: {allOf: [{$ref: '#/components/schemas/LimitUse'}], nullable: true}
+    HealthReport:
+      type: object
+      required: [summary, alerts, rows, signals, idle_days, trial_days, low_use, login_ready]
+      properties:
+        summary: {type: object, required: [high, medium, low, alerts], properties: {high: {type: integer}, medium: {type: integer}, low: {type: integer}, alerts: {type: integer}}}
+        alerts: {type: array, items: {$ref: '#/components/schemas/HealthRow'}}
+        upsell: {type: array, items: {$ref: '#/components/schemas/HealthRow'}}
+        whatsapp_alert: {type: integer}
+        rows: {type: array, items: {$ref: '#/components/schemas/HealthRow'}}
+        signals: {type: array, items: {$ref: '#/components/schemas/KeyLabel'}}
+        idle_days: {type: integer}
+        trial_days: {type: integer}
+        low_use: {type: integer}
+        login_ready: {type: boolean}
+    ReportSummary:
+      type: object
+      required: [currency, mrr, yearly, active, total, trial, owed, review]
+      properties:
+        currency: {type: string}
+        mrr: {$ref: '#/components/schemas/Money'}
+        yearly: {$ref: '#/components/schemas/Money'}
+        active: {type: integer}
+        total: {type: integer}
+        trial: {type: integer}
+        owed: {allOf: [{$ref: '#/components/schemas/Money'}, {type: object, required: [count], properties: {count: {type: integer}}}]}
+        review: {$ref: '#/components/schemas/CountAmount'}
+        ready: {type: object, properties: {payments: {type: boolean}, transfers: {type: boolean}}}
+    Serie: {$ref: './reportes.yaml#/components/schemas/ReportSerie'}
+    OwingRow:
+      type: object
+      required: [id, name, plan, status, status_label, amount, currency]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        plan: {type: string, nullable: true}
+        status: {type: string}
+        status_label: {type: string}
+        amount: {type: number}
+        currency: {type: string}
+    ReportIncome:
+      type: object
+      required: [summary, previous, by_day, by_method, by_plan, recurring_by_plan, owing]
+      properties:
+        summary:
+          type: object
+          required: [mrr, yearly, collected, payments, failed, owed, review]
+          properties:
+            mrr: {$ref: '#/components/schemas/Money'}
+            yearly: {$ref: '#/components/schemas/Money'}
+            collected: {$ref: '#/components/schemas/Money'}
+            payments: {type: integer}
+            failed: {$ref: '#/components/schemas/CountAmount'}
+            owed: {allOf: [{$ref: '#/components/schemas/Money'}, {type: object, required: [count], properties: {count: {type: integer}}}]}
+            review: {$ref: '#/components/schemas/CountAmount'}
+        previous: {type: object, required: [collected, payments, failed], properties: {collected: {type: number}, payments: {type: integer}, failed: {type: integer}}}
+        by_day: {type: array, items: {$ref: '#/components/schemas/DayValue'}}
+        by_method: {type: array, items: {$ref: '#/components/schemas/Serie'}}
+        by_plan: {type: array, items: {$ref: '#/components/schemas/Serie'}}
+        recurring_by_plan: {type: array, items: {$ref: '#/components/schemas/Serie'}}
+        owing: {type: array, items: {$ref: '#/components/schemas/OwingRow'}}
+    ReportTenants:
+      type: object
+      required: [summary, previous, by_month, by_status, by_plan, by_business_type]
+      properties:
+        summary:
+          type: object
+          required: [active, trial, grace, locked, canceled, suspended, total, new, conversion, converted, ended, lost]
+          properties:
+            active: {type: integer}
+            trial: {type: integer}
+            grace: {type: integer}
+            locked: {type: integer}
+            canceled: {type: integer}
+            suspended: {type: integer}
+            total: {type: integer}
+            new: {type: integer}
+            conversion: {type: number, nullable: true}
+            converted: {type: integer}
+            ended: {type: integer}
+            lost: {type: integer}
+        previous: {type: object, required: [new, conversion, lost], properties: {new: {type: integer}, conversion: {type: number, nullable: true}, lost: {type: integer}}}
+        by_month: {type: array, items: {$ref: '#/components/schemas/DayValue'}}
+        by_status: {type: array, items: {$ref: '#/components/schemas/Serie'}}
+        by_plan: {type: array, items: {$ref: '#/components/schemas/Serie'}}
+        by_business_type: {type: array, items: {$ref: '#/components/schemas/Serie'}}
+    UsageRow:
+      type: object
+      required: [id, name, plan, status, status_label, appointments, limits, top, last_login_at, idle, near]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        plan: {type: string, nullable: true}
+        status: {type: string}
+        status_label: {type: string}
+        appointments: {type: integer}
+        limits: {type: array, items: {$ref: '#/components/schemas/LimitUse'}}
+        top: {allOf: [{$ref: '#/components/schemas/LimitUse'}], nullable: true}
+        last_login_at: {type: string, nullable: true}
+        idle: {type: boolean}
+        near: {type: boolean}
+    ReportUsage:
+      type: object
+      required: [summary, previous, near_limit, idle_days, login_ready, rows]
+      properties:
+        summary: {type: object, required: [appointments, average, near, idle], properties: {appointments: {type: integer}, average: {type: number}, near: {type: integer}, idle: {type: integer}}}
+        previous: {type: object, required: [appointments], properties: {appointments: {type: integer}}}
+        near_limit: {type: integer}
+        idle_days: {type: integer}
+        login_ready: {type: boolean}
+        rows: {type: array, items: {$ref: '#/components/schemas/UsageRow'}}
+    MetricMonth:
+      type: object
+      required: [day, mrr, paying, new, lost, canceled, start, retention, churn]
+      properties:
+        day: {type: string}
+        mrr: {type: number}
+        paying: {type: integer}
+        new: {type: integer}
+        lost: {type: integer}
+        canceled: {type: integer}
+        start: {type: integer}
+        retention: {type: number, nullable: true}
+        churn: {type: number, nullable: true}
+    MovementRow:
+      type: object
+      required: [id, type, label, tenant_id, tenant, plan, previous_plan, mrr_delta, mrr_after, amount, at]
+      properties:
+        id: {type: string}
+        type: {type: string}
+        label: {type: string}
+        tenant_id: {type: string}
+        tenant: {type: string}
+        plan: {type: string, nullable: true}
+        previous_plan: {type: string, nullable: true}
+        mrr_delta: {type: number}
+        mrr_after: {type: number}
+        amount: {type: number, nullable: true}
+        at: {type: string}
+    Movements:
+      type: object
+      required: [by_type, counts, net, start, end, balanced, nrr, trials, rows]
+      properties:
+        by_type:
+          type: object
+          required: [new, expansion, contraction, churn, reactivation]
+          properties:
+            new: {type: number}
+            expansion: {type: number}
+            contraction: {type: number}
+            churn: {type: number}
+            reactivation: {type: number}
+        counts: {type: object, additionalProperties: {type: integer}}
+        net: {type: number}
+        start: {type: number}
+        end: {type: number}
+        balanced: {type: boolean}
+        nrr: {type: number, nullable: true}
+        trials: {type: object, required: [trials, converted, rate], properties: {trials: {type: integer}, converted: {type: integer}, rate: {type: number, nullable: true}}}
+        rows: {type: array, items: {$ref: '#/components/schemas/MovementRow'}}
+    ReportMetrics:
+      type: object
+      required: [ready, summary, months, by_month, mrr_by_month, reasons, reason_details, mrr_by_plan, mrr_by_business_type]
+      properties:
+        ready: {type: object, required: [cancellations], properties: {cancellations: {type: boolean}, events: {type: boolean}}}
+        movements: {$ref: '#/components/schemas/Movements'}
+        summary:
+          type: object
+          required: [mrr, arr, arpa, paying, churn, retention, ltv, growth, growth_pct]
+          properties:
+            mrr: {$ref: '#/components/schemas/Money'}
+            arr: {$ref: '#/components/schemas/Money'}
+            arpa: {type: number, nullable: true}
+            paying: {type: integer}
+            churn: {type: number, nullable: true}
+            retention: {type: number, nullable: true}
+            ltv: {type: number, nullable: true}
+            growth: {type: number}
+            growth_pct: {type: number, nullable: true}
+        months: {type: integer}
+        by_month: {type: array, items: {$ref: '#/components/schemas/MetricMonth'}}
+        mrr_by_month: {type: array, items: {$ref: '#/components/schemas/DayValue'}}
+        reasons: {type: array, items: {$ref: '#/components/schemas/Serie'}}
+        reason_details: {type: array, items: {type: string}}
+        mrr_by_plan: {type: array, items: {$ref: '#/components/schemas/Serie'}}
+        mrr_by_business_type: {type: array, items: {$ref: '#/components/schemas/Serie'}}
+    ReportTab: {type: string, enum: [income, tenants, usage, metrics]}
+    PlatformReport:
+      type: object
+      required: [tab, tabs, periods, range, currency, ready, data]
+      properties:
+        tab: {$ref: '#/components/schemas/ReportTab'}
+        tabs: {type: array, items: {type: object, required: [key, label], properties: {key: {$ref: '#/components/schemas/ReportTab'}, label: {type: string}}}}
+        periods: {type: array, items: {$ref: '#/components/schemas/ValueLabel'}}
+        range: {type: object, required: [from, to, prev_from, prev_to], properties: {from: {type: string}, to: {type: string}, prev_from: {type: string}, prev_to: {type: string}}}
+        currency: {type: string}
+        ready: {type: object, required: [payments, transfers], properties: {payments: {type: boolean}, transfers: {type: boolean}}}
+        data:
+          oneOf:
+            - $ref: '#/components/schemas/ReportIncome'
+            - $ref: '#/components/schemas/ReportTenants'
+            - $ref: '#/components/schemas/ReportUsage'
+            - $ref: '#/components/schemas/ReportMetrics'
+    PlatformMail:
+      type: object
+      required: [configured, ready, transport, service, region, services, host, port, security, username, from_address, from_name, has_password, tested_at, test_ok, test_message, failed_at, bounces]
+      properties:
+        configured: {type: boolean}
+        ready: {type: boolean}
+        transport: {type: string, enum: [smtp, api]}
+        service: {type: string, nullable: true}
+        region: {type: string, nullable: true}
+        services: {type: array, items: {$ref: '#/components/schemas/KeyLabel'}}
+        host: {type: string, nullable: true}
+        port: {type: integer}
+        security: {type: string, enum: [ssl, tls]}
+        username: {type: string, nullable: true}
+        from_address: {type: string, nullable: true}
+        from_name: {type: string, nullable: true}
+        has_password: {type: boolean}
+        tested_at: {type: string, nullable: true}
+        test_ok: {type: boolean}
+        test_message: {type: string, nullable: true}
+        failed_at: {type: string, nullable: true}
+        bounces: {type: object, required: [ready, url], properties: {ready: {type: boolean}, url: {type: string, nullable: true}}}
+    PlatformMailInput:
+      type: object
+      required: [from_address]
+      properties:
+        transport: {type: string, enum: [smtp, api]}
+        service: {type: string, nullable: true}
+        region: {type: string, nullable: true}
+        host: {type: string}
+        port: {type: integer}
+        security: {type: string, enum: [ssl, tls]}
+        username: {type: string, nullable: true}
+        password: {type: string, nullable: true}
+        from_address: {type: string}
+        from_name: {type: string, nullable: true}
+    PlatformMailTest:
+      allOf:
+        - $ref: '#/components/schemas/OkMessage'
+        - {type: object, required: [mail], properties: {mail: {$ref: '#/components/schemas/PlatformMail'}}}
+    Bounce:
+      type: object
+      required: [id, email, reason, reason_label, provider, hits, at]
+      properties:
+        id: {type: string}
+        email: {type: string}
+        reason: {type: string}
+        reason_label: {type: string}
+        provider: {type: string, nullable: true}
+        hits: {type: integer}
+        at: {type: string}
+    BounceList:
+      type: object
+      required: [ready, url, items]
+      properties:
+        ready: {type: boolean}
+        url: {type: string, nullable: true}
+        items: {type: array, items: {$ref: '#/components/schemas/Bounce'}}
+    ReferralConfig:
+      type: object
+      required: [enabled, kind, days, percent, referred_percent, referred_months]
+      properties:
+        enabled: {type: boolean}
+        kind: {type: string, enum: [days, discount]}
+        days: {type: integer}
+        percent: {type: integer}
+        referred_percent: {type: integer}
+        referred_months: {type: integer}
+    ReferralRow:
+      type: object
+      required: [id, referrer, referred, status, status_label, note, created_at, rewarded_at]
+      properties:
+        id: {type: string}
+        referrer: {$ref: '#/components/schemas/TenantRef'}
+        referred: {$ref: '#/components/schemas/TenantRef'}
+        status: {type: string, enum: [pending, rewarded, void]}
+        status_label: {type: string}
+        note: {type: string, nullable: true}
+        created_at: {type: string}
+        rewarded_at: {type: string, nullable: true}
+    ReferralsPayload:
+      type: object
+      required: [ready, config, rows]
+      properties:
+        ready: {type: boolean}
+        config: {$ref: '#/components/schemas/ReferralConfig'}
+        kinds: {type: array, items: {$ref: '#/components/schemas/ValueLabel'}}
+        rows: {type: array, items: {$ref: '#/components/schemas/ReferralRow'}}
+    LookCard: {type: object, required: [icon, title, text], properties: {icon: {type: string}, title: {type: string}, text: {type: string}}}
+    LookMaintenance:
+      type: object
+      required: [message, starts_at, ends_at]
+      properties:
+        message: {type: string, nullable: true}
+        starts_at: {type: string, nullable: true}
+        ends_at: {type: string, nullable: true}
+    PlatformLook:
+      type: object
+      required: [brand, landing, login, maintenance]
+      properties:
+        brand:
+          type: object
+          required: [short_name, primary, accent, menu, made_by, made_by_url, logo_url, logo_dark_url]
+          properties:
+            short_name: {type: string, nullable: true}
+            primary: {type: string, nullable: true}
+            accent: {type: string, nullable: true}
+            menu: {type: string, nullable: true}
+            made_by: {type: string, nullable: true}
+            made_by_url: {type: string, nullable: true}
+            logo_url: {type: string, nullable: true}
+            logo_dark_url: {type: string, nullable: true}
+        landing:
+          type: object
+          required: [tag, title, highlight, description, primary_button, secondary_button, plans_title, plans_text, cards, image_url]
+          properties:
+            tag: {type: string, nullable: true}
+            title: {type: string}
+            highlight: {type: string, nullable: true}
+            description: {type: string, nullable: true}
+            primary_button: {type: string}
+            secondary_button: {type: string}
+            plans_title: {type: string}
+            plans_text: {type: string, nullable: true}
+            cards: {type: array, items: {$ref: '#/components/schemas/LookCard'}}
+            image_url: {type: string, nullable: true}
+        login:
+          type: object
+          required: [tag, title, highlight, description, cards, background, panel_side, image_url]
+          properties:
+            tag: {type: string, nullable: true}
+            title: {type: string}
+            highlight: {type: string, nullable: true}
+            description: {type: string, nullable: true}
+            cards: {type: array, items: {$ref: '#/components/schemas/LookCard'}}
+            background: {type: string, enum: [brand, pattern-dots, pattern-grid, pattern-waves, image]}
+            panel_side: {type: string, enum: [left, right]}
+            image_url: {type: string, nullable: true}
+        maintenance: {allOf: [{$ref: '#/components/schemas/LookMaintenance'}], nullable: true}
+    PlatformPublic:
+      type: object
+      required: [product_name, support_email, accent_color, usage_warning_percent, usage_danger_percent, allow_tenant_signup, look]
+      properties:
+        product_name: {type: string}
+        support_email: {type: string, nullable: true}
+        accent_color: {type: string}
+        usage_warning_percent: {type: integer}
+        usage_danger_percent: {type: integer}
+        allow_tenant_signup: {type: boolean}
+        look: {$ref: '#/components/schemas/PlatformLook'}
+    LookPayload:
+      type: object
+      required: [look, product]
+      properties:
+        look:
+          allOf:
+            - $ref: '#/components/schemas/PlatformLook'
+            - {type: object, required: [maintenance], properties: {maintenance: {$ref: '#/components/schemas/LookMaintenance'}}}
+        product: {type: object, required: [product_name, accent_color], properties: {product_name: {type: string}, accent_color: {type: string}}}
+        defaults: {type: object, additionalProperties: {}}
+        cms_enabled: {type: boolean}
+    PlatformSettingsValues:
+      type: object
+      required: [product_name, support_email, accent_color, usage_warning_percent, usage_danger_percent, allow_tenant_signup, impersonation_hours, mfa_tenant_admins, mfa_platform, legal_name, legal_tax_id, legal_address]
+      properties:
+        product_name: {type: string}
+        support_email: {type: string, nullable: true}
+        accent_color: {type: string}
+        usage_warning_percent: {type: integer}
+        usage_danger_percent: {type: integer}
+        allow_tenant_signup: {type: boolean}
+        impersonation_hours: {type: integer}
+        grace_days: {type: integer}
+        mfa_tenant_admins: {type: boolean}
+        mfa_platform: {type: boolean}
+        legal_name: {type: string, nullable: true}
+        legal_tax_id: {type: string, nullable: true}
+        legal_address: {type: string, nullable: true}
+      additionalProperties: {}
+    PlatformSettingsData:
+      type: object
+      required: [values, defaults]
+      properties:
+        values: {$ref: '#/components/schemas/PlatformSettingsValues'}
+        defaults: {$ref: '#/components/schemas/PlatformSettingsValues'}

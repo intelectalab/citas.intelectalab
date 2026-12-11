@@ -26,6 +26,7 @@ class Access
         'others'    => 'Turnos de otros',
         'review'    => 'Revisar comprobantes',
         'discount'  => 'Descuento alto',
+        'price'     => 'Precio a mano',
         'all'       => 'Todas las fichas',
     ];
 
@@ -132,11 +133,13 @@ class Access
             'create' => 'Armar ventas en el carrito con citas, servicios y productos, y dejarlas por cobrar',
             'edit'   => 'Cambiar una venta que se dejó por cobrar, mientras no tenga pagos',
             'discount' => 'Dar descuentos a mano más altos que el tope que puso la empresa en Configuración',
+            'price'    => 'Cambiar el precio de una línea en el carrito y cobrar algo que no está en el catálogo',
         ]],
         'sales' => ['label' => 'Ventas', 'module' => 'pos', 'actions' => [
             'view'   => 'Ver las ventas, su detalle y sus pagos',
             'create' => 'Cobrar y emitir el comprobante',
-            'delete' => 'Anular una venta o devolver dinero',
+            'delete' => 'Anular una venta sin dinero cobrado o un comprobante emitido por error, y perdonar penalidades',
+            'refund' => 'Devolver dinero de una venta, todo o una parte',
             'approve' => 'Aprobar o rechazar las devoluciones grandes que pide otra persona, cuando la empresa pide aprobación sobre un monto',
         ]],
         'payments' => ['label' => 'Pagos', 'module' => 'pos', 'actions' => [
@@ -152,7 +155,8 @@ class Access
         ]],
         'commissions' => ['label' => 'Comisiones', 'module' => 'commissions', 'actions' => [
             'view'    => 'Ver las comisiones. Con un rol de una sede, solo las de su sede; con "solo lo suyo", solo las propias',
-            'rules'   => 'Crear y cambiar las reglas de comisión, el porcentaje de los {pros} y recalcular un mes',
+            'rules'   => 'Crear y cambiar las reglas de comisión y el porcentaje de los {pros}',
+            'calculate' => 'Recalcular las comisiones por aprobar de un mes con las reglas de hoy',
             'approve' => 'Aprobar comisiones calculadas',
             'pay'     => 'Marcar comisiones como pagadas',
         ]],
@@ -211,6 +215,10 @@ class Access
         'surveys' => ['label' => 'Encuestas y reseñas', 'module' => 'surveys', 'actions' => [
             'view' => 'Ver las encuestas de satisfacción, sus notas y comentarios, y las reseñas',
             'edit' => 'Registrar el contacto con un cliente insatisfecho, publicar u ocultar reseñas, responderlas y cambiar cómo se envían las encuestas',
+        ]],
+        'blog' => ['label' => 'Blog', 'module' => 'blog', 'actions' => [
+            'view' => 'Ver los artículos del blog de la empresa, publicados y borradores',
+            'edit' => 'Escribir, cambiar, publicar y eliminar artículos del blog de la empresa',
         ]],
         'branches' => ['label' => 'Sucursales', 'module' => null, 'actions' => [
             'view'   => 'Ver las sucursales',
@@ -279,10 +287,10 @@ class Access
         'schedules'        => ['section' => 'team', 'screens' => ['Horarios del equipo'], 'short' => ['view' => 'Ver', 'edit' => 'Cambiar horarios']],
         'rooms'            => ['section' => 'team', 'screens' => ['Salas y equipos'], 'short' => ['view' => 'Ver', 'create' => 'Registrar', 'edit' => 'Cambiar', 'delete' => 'Eliminar']],
         'pos'              => ['section' => 'sales', 'screens' => ['Punto de venta'], 'short' => ['view' => 'Abrir', 'create' => 'Armar ventas', 'edit' => 'Cambiar una venta por cobrar']],
-        'sales'            => ['section' => 'sales', 'screens' => ['Ventas'], 'short' => ['view' => 'Ver', 'create' => 'Cobrar', 'delete' => 'Anular y devolver', 'approve' => 'Aprobar devoluciones']],
+        'sales'            => ['section' => 'sales', 'screens' => ['Ventas'], 'short' => ['view' => 'Ver', 'create' => 'Cobrar', 'delete' => 'Anular', 'refund' => 'Devolver dinero', 'approve' => 'Aprobar devoluciones']],
         'payments'         => ['section' => 'sales', 'screens' => ['Pagos', 'Comprobantes'], 'short' => ['view' => 'Ver', 'review' => 'Revisar comprobantes']],
         'cash'             => ['section' => 'sales', 'screens' => ['Caja'], 'short' => ['view' => 'Ver', 'create' => 'Agregar cajas', 'edit' => 'Abrir, mover y cerrar', 'others' => 'Turnos de otros', 'approve' => 'Aprobar cierres']],
-        'commissions'      => ['section' => 'sales', 'screens' => ['Comisiones'], 'short' => ['view' => 'Ver', 'rules' => 'Reglas', 'approve' => 'Aprobar', 'pay' => 'Marcar pagadas']],
+        'commissions'      => ['section' => 'sales', 'screens' => ['Comisiones'], 'short' => ['view' => 'Ver', 'rules' => 'Reglas', 'calculate' => 'Recalcular', 'approve' => 'Aprobar', 'pay' => 'Marcar pagadas']],
         'products'         => ['section' => 'inventory', 'screens' => ['Productos y stock'], 'short' => ['view' => 'Ver', 'create' => 'Registrar', 'edit' => 'Cambiar y poner precios', 'delete' => 'Eliminar']],
         'inventory'        => ['section' => 'inventory', 'screens' => ['Kárdex', 'Traslados', 'Compras'], 'short' => ['view' => 'Ver', 'create' => 'Mover, comprar y trasladar', 'edit' => 'Contar, recibir y ajustar', 'delete' => 'Cancelar y eliminar']],
         'memberships'      => ['section' => 'loyalty', 'screens' => ['Membresías'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar', 'delete' => 'Quitar del catálogo']],
@@ -291,6 +299,7 @@ class Access
         'campaigns'        => ['section' => 'marketing', 'screens' => ['Campañas'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar o cancelar']],
         'automations'      => ['section' => 'marketing', 'screens' => ['Automatizaciones'], 'short' => ['view' => 'Ver', 'edit' => 'Encender y cambiar']],
         'surveys'          => ['section' => 'marketing', 'screens' => ['Encuestas y reseñas'], 'short' => ['view' => 'Ver', 'edit' => 'Gestionar y publicar']],
+        'blog'             => ['section' => 'marketing', 'screens' => ['Blog'], 'short' => ['view' => 'Ver', 'edit' => 'Escribir y publicar']],
         'messages'         => ['section' => 'marketing', 'screens' => ['Mensajes'], 'short' => ['view' => 'Ver', 'create' => 'Escribir', 'edit' => 'Cambiar, cancelar y reintentar', 'reply' => 'Responder WhatsApp']],
         'coupons'          => ['section' => 'marketing', 'screens' => ['Cupones'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar', 'delete' => 'Eliminar']],
         'branches'         => ['section' => 'company', 'screens' => ['Sucursales'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar']],
@@ -327,10 +336,10 @@ class Access
                 'blocks' => self::EVERYTHING, 'holidays' => self::EVERYTHING, 'attention' => ['view'],
                 'customers' => ['view', 'create', 'edit', 'delete', 'forgive', 'notes', 'export'], 'records' => ['view', 'all'],
                 'services' => ['view'], 'professionals' => self::EVERYTHING, 'schedules' => ['view', 'edit'], 'rooms' => self::EVERYTHING,
-                'quotes' => self::EVERYTHING, 'pos' => ['view', 'create', 'edit', 'discount'], 'products' => self::EVERYTHING, 'inventory' => self::EVERYTHING,
-                'sales' => [...self::EVERYTHING, 'approve'], 'payments' => ['view', 'review'], 'cash' => [...self::EVERYTHING, 'others', 'approve'], 'coupons' => ['view'],
+                'quotes' => self::EVERYTHING, 'pos' => ['view', 'create', 'edit', 'discount', 'price'], 'products' => self::EVERYTHING, 'inventory' => self::EVERYTHING,
+                'sales' => [...self::EVERYTHING, 'refund', 'approve'], 'payments' => ['view', 'review'], 'cash' => [...self::EVERYTHING, 'others', 'approve'], 'coupons' => ['view'],
                 'packages' => ['view', 'create', 'edit', 'delete', 'use'], 'memberships' => self::EVERYTHING, 'loyalty' => self::EVERYTHING, 'messages' => ['view', 'create', 'edit', 'reply'],
-                'campaigns' => ['view'], 'automations' => ['view'], 'surveys' => ['view', 'edit'], 'reports' => ['view', 'money'], 'commissions' => ['view', 'approve'],
+                'campaigns' => ['view'], 'automations' => ['view'], 'surveys' => ['view', 'edit'], 'blog' => ['view'], 'reports' => ['view', 'money'], 'commissions' => ['view', 'calculate', 'approve'],
                 'branches' => ['view'], 'complaints' => ['view'], 'audit' => ['view'],
                 'data' => ['export'],
             ],
@@ -352,12 +361,12 @@ class Access
         ],
         'cashier' => [
             'name' => 'Caja',
-            'description' => 'Cobra, devuelve y lleva la caja. Ve la agenda y el stock, y registra clientes nuevos.',
+            'description' => 'Cobra, devuelve dinero y lleva la caja. No anula ventas. Ve la agenda y el stock, y registra clientes nuevos.',
             'scope' => 'branch',
             'permissions' => [
                 'agenda' => ['view'], 'customers' => ['view', 'create'],
                 'quotes' => ['view'], 'pos' => ['view', 'create', 'edit'], 'products' => ['view'], 'inventory' => ['view'],
-                'sales' => ['view', 'create', 'delete'], 'payments' => ['view', 'review'], 'cash' => ['view', 'edit'], 'coupons' => ['view'],
+                'sales' => ['view', 'create', 'refund'], 'payments' => ['view', 'review'], 'cash' => ['view', 'edit'], 'coupons' => ['view'],
                 'packages' => ['view'], 'memberships' => ['view'], 'loyalty' => ['view', 'create'], 'messages' => ['view'],
             ],
         ],
@@ -376,12 +385,12 @@ class Access
         ],
         'marketing' => [
             'name' => 'Marketing',
-            'description' => 'Campañas, mensajes, cupones, encuestas, automatizaciones y el catálogo de paquetes y membresías. Ve a los clientes y los reportes sin tocar la caja.',
+            'description' => 'Campañas, mensajes, cupones, encuestas, blog, automatizaciones y el catálogo de paquetes y membresías. Ve a los clientes y los reportes sin tocar la caja.',
             'scope' => 'tenant',
             'permissions' => [
                 'customers' => ['view', 'edit', 'export'], 'services' => ['view'],
                 'loyalty' => ['view'], 'memberships' => self::EVERYTHING, 'packages' => ['view', 'create', 'edit'], 'coupons' => self::EVERYTHING,
-                'campaigns' => ['view', 'create', 'edit'], 'messages' => ['view', 'create', 'edit'], 'automations' => ['view', 'edit'], 'surveys' => ['view', 'edit'],
+                'campaigns' => ['view', 'create', 'edit'], 'messages' => ['view', 'create', 'edit'], 'automations' => ['view', 'edit'], 'surveys' => ['view', 'edit'], 'blog' => ['view', 'edit'],
                 'reports' => ['view'], 'data' => ['export'],
             ],
         ],
@@ -406,6 +415,7 @@ class Access
 
     private static ?bool $ready = null;
     private static ?bool $scoped = null;
+    private static ?bool $knownReady = null;
 
     public static function scopeReady(): bool
     {
@@ -458,7 +468,38 @@ class Access
             return null;
         }
 
-        return $user->branch_id ?: self::NO_BRANCH;
+        if (!$user->branch_id) {
+            return self::NO_BRANCH;
+        }
+
+        $chosen = app()->bound('request') ? request()->header('X-Branch-Id') : null;
+
+        if (is_string($chosen) && $chosen !== $user->branch_id && in_array($chosen, self::branchesOf($user), true)) {
+            return $chosen;
+        }
+
+        return $user->branch_id;
+    }
+
+    private static ?bool $multiReady = null;
+
+    public static function multiBranchReady(): bool
+    {
+        return self::$multiReady ??= Schema::hasColumn('users', 'extra_branch_ids');
+    }
+
+    public static function branchesOf(User $user): array
+    {
+        $saved = self::multiBranchReady() ? $user->getAttribute('extra_branch_ids') : null;
+        $extra = is_array($saved) ? $saved : [];
+        $ids = array_filter([$user->branch_id, ...$extra], fn ($id) => is_string($id) && \Illuminate\Support\Str::isUuid($id));
+
+        return array_values(array_unique($ids));
+    }
+
+    public static function worksInBranch(mixed $user, ?string $branchId): bool
+    {
+        return $user instanceof User && $branchId !== null && in_array($branchId, self::branchesOf($user), true);
     }
 
     private static array $focus = [];
@@ -489,7 +530,7 @@ class Access
     {
         $limit = self::ownBranchLimit($user);
 
-        if ($limit === null || $branchId === $limit) {
+        if ($limit === null || $branchId === $limit || self::worksInBranch($user, $branchId)) {
             return;
         }
 
@@ -524,9 +565,16 @@ class Access
 
     public static function onlyBranch(User $user): string
     {
-        $name = $user->branch_id ? DB::table('branches')->where('id', $user->branch_id)->value('name') : null;
+        $name = $user->branch_id ? self::branchNames($user) : null;
 
         return $name ? "Tu cuenta trabaja solo con {$name}." : self::otherBranch($user);
+    }
+
+    public static function branchNames(User $user): string
+    {
+        $names = DB::table('branches')->whereIn('id', self::branchesOf($user))->orderBy('name')->pluck('name')->all();
+
+        return count($names) > 1 ? implode(', ', array_slice($names, 0, -1)) . ' y ' . end($names) : (string) ($names[0] ?? '');
     }
 
     public static function otherBranch(User $user, bool $wholeCompany = false): string
@@ -541,7 +589,7 @@ class Access
             return 'Tu cuenta trabaja solo con su sede, pero aún no tiene una asignada. Pídele a quien administra tu empresa que te asigne tu sede.';
         }
 
-        $name = DB::table('branches')->where('id', $user->branch_id)->value('name');
+        $name = self::branchNames($user);
 
         return $wholeCompany
             ? "Esto vale para todas las sedes y tu cuenta trabaja solo con {$name}. Pídeselo a quien administra tu empresa."
@@ -566,10 +614,76 @@ class Access
         return $names;
     }
 
-    public static function factoryPermissions(string $slug): array
+    public const RUBRO_ROLES = ['manager', 'reception', 'cashier', 'professional', 'marketing', 'warehouse'];
+
+    public static function rubroRole(?Tenant $tenant, string $slug): ?array
+    {
+        if (!$tenant || !in_array($slug, self::RUBRO_ROLES, true)) {
+            return null;
+        }
+
+        $template = $tenant->businessType instanceof \App\Models\BusinessType ? $tenant->businessType->template : null;
+        $role = is_array($template) ? ($template['roles'][$slug] ?? null) : null;
+
+        return is_array($role) ? $role : null;
+    }
+
+    public static function factoryScope(string $slug, ?Tenant $tenant = null): string
+    {
+        $scope = self::rubroRole($tenant, $slug)['scope'] ?? null;
+
+        return is_string($scope) && isset(self::SCOPES[$scope]) ? $scope : (self::FACTORY[$slug]['scope'] ?? 'tenant');
+    }
+
+    public static function factoryDefinition(string $slug, ?Tenant $tenant = null): array
+    {
+        $base = self::FACTORY[$slug] ?? ['name' => $slug, 'description' => '', 'scope' => 'tenant'];
+        $rubro = self::rubroRole($tenant, $slug) ?? [];
+
+        return [
+            'name'        => is_string($rubro['name'] ?? null) && trim($rubro['name']) !== '' ? trim($rubro['name']) : $base['name'],
+            'description' => is_string($rubro['description'] ?? null) && trim($rubro['description']) !== '' ? trim($rubro['description']) : $base['description'],
+            'scope'       => self::factoryScope($slug, $tenant),
+        ];
+    }
+
+    public static function rubroRolesCatalog(): array
+    {
+        $roles = [];
+
+        foreach (self::RUBRO_ROLES as $slug) {
+            $roles[] = [
+                'slug'        => $slug,
+                'name'        => self::FACTORY[$slug]['name'],
+                'description' => self::FACTORY[$slug]['description'],
+                'scope'       => self::FACTORY[$slug]['scope'],
+                'permissions' => self::factoryPermissions($slug),
+            ];
+        }
+
+        $modules = [];
+
+        foreach (self::CATALOG as $key => $definition) {
+            $modules[] = [
+                'key'     => $key,
+                'label'   => $definition['label'],
+                'actions' => array_map(fn ($action, $label) => ['name' => "{$key}.{$action}", 'label' => $label], array_keys($definition['actions']), array_values($definition['actions'])),
+            ];
+        }
+
+        return ['roles' => $roles, 'modules' => $modules, 'scopes' => self::SCOPES];
+    }
+
+    public static function factoryPermissions(string $slug, ?Tenant $tenant = null): array
     {
         if ($slug === 'owner') {
             return self::all();
+        }
+
+        $rubro = self::rubroRole($tenant, $slug);
+
+        if ($rubro !== null && isset($rubro['permissions']) && is_array($rubro['permissions'])) {
+            return array_values(array_intersect(self::all(), $rubro['permissions']));
         }
 
         $names = [];
@@ -619,11 +733,13 @@ class Access
         }
 
         if (!self::ready()) {
-            return $user->accessCache = self::factoryPermissions($role->slug);
+            return $user->accessCache = self::factoryPermissions($role->slug, $user->tenant instanceof Tenant ? $user->tenant : null);
         }
 
         if (isset(self::FACTORY[$role->slug]) && !$role->permissions_seeded_at) {
             self::ensureRoles($user->tenant);
+        } else {
+            self::grantNewPermissions($role);
         }
 
         $names = array_fill_keys(self::rolePermissions($role->id), true);
@@ -701,6 +817,37 @@ class Access
         ));
     }
 
+    public static function knownReady(): bool
+    {
+        return self::$knownReady ??= Schema::hasColumn('roles', 'catalog_known');
+    }
+
+    public static function grantNewPermissions(Role $role): void
+    {
+        if (!self::knownReady() || !$role->is_system || !isset(self::FACTORY[$role->slug]) || $role->slug === 'owner' || !$role->permissions_seeded_at) {
+            return;
+        }
+
+        $all = self::all();
+        $known = is_array($role->catalog_known) ? $role->catalog_known : null;
+
+        if ($known !== null && !array_diff($all, $known)) {
+            return;
+        }
+
+        if ($known !== null) {
+            $new = array_values(array_intersect(array_diff($all, $known), self::factoryPermissions($role->slug, Tenant::find($role->tenant_id))));
+            $ids = $new ? self::permissionIds() : [];
+
+            DB::table('role_permissions')->insertOrIgnore(array_map(
+                fn (string $name) => ['role_id' => $role->id, 'permission_id' => $ids[$name]],
+                array_values(array_intersect($new, array_keys($ids))),
+            ));
+        }
+
+        $role->forceFill(['catalog_known' => $all])->saveQuietly();
+    }
+
     public static function ensureRoles(Tenant $tenant): void
     {
         if (!self::ready()) {
@@ -708,10 +855,12 @@ class Access
         }
 
         DB::transaction(function () use ($tenant) {
-            foreach (self::FACTORY as $slug => $definition) {
+            foreach (array_keys(self::FACTORY) as $slug) {
+                $definition = $slug === 'owner' ? self::FACTORY[$slug] : self::factoryDefinition($slug, $tenant);
                 $role = Role::firstOrNew(['tenant_id' => $tenant->id, 'slug' => $slug]);
 
                 if ($role->exists && $role->permissions_seeded_at) {
+                    self::grantNewPermissions($role);
                     continue;
                 }
 
@@ -722,9 +871,9 @@ class Access
                     'description'           => $definition['description'],
                     'is_system'             => true,
                     'permissions_seeded_at' => now(),
-                ] + (self::scopeReady() ? ['scope' => $definition['scope']] : []))->save();
+                ] + (self::scopeReady() ? ['scope' => $definition['scope']] : []) + (self::knownReady() ? ['catalog_known' => self::all()] : []))->save();
 
-                self::setRolePermissions($role->id, $slug === 'owner' ? [] : self::factoryPermissions($slug));
+                self::setRolePermissions($role->id, $slug === 'owner' ? [] : self::factoryPermissions($slug, $tenant));
             }
         });
     }

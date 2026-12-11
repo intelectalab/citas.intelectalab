@@ -93,12 +93,29 @@ class BusinessTypeController extends Controller
                 'business_profile' => $tenant->business_profile,
                 'parts' => $changed,
             ]);
+
+            self::notifyApplied($tenant, $type, $changed);
         }
 
         return response()->json([
             'message' => $applied === 1 ? 'Se actualizó 1 empresa.' : "Se actualizaron {$applied} empresas.",
             'applied' => $applied,
         ]);
+    }
+
+    private static function notifyApplied(Tenant $tenant, BusinessType $type, array $parts): void
+    {
+        $labels = ['vocabulary' => 'los nombres que usa el sistema (por ejemplo «Cliente» o «Paciente»)', 'default_rules' => 'las reglas de operación', 'dependents' => 'los dependientes (hijos, mascotas u otros a cargo)'];
+        $list = array_values(array_intersect_key($labels, array_flip($parts)));
+        $text = count($list) > 1 ? implode(', ', array_slice($list, 0, -1)) . ' y ' . end($list) : ($list[0] ?? '');
+
+        try {
+            foreach (\App\Support\Notifier::adminIds($tenant->id) as $userId) {
+                \App\Support\Notifier::send($tenant->id, $userId, 'business_type.applied', 'Se actualizó la configuración de tu rubro', "El equipo de la plataforma actualizó {$text} según el rubro {$type->name}. Revisa que siga como la necesitas.", in_array('default_rules', $parts, true) ? '/settings/reglas' : '/settings', 'tenant', $tenant->id, 'business-type-applied:' . $tenant->id . ':' . now()->format('YmdHi'));
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     private function outdatedTenants(BusinessType $type): array
@@ -121,7 +138,7 @@ class BusinessTypeController extends Controller
         $type = BusinessType::create($validated);
         \App\Support\Audit::log($request, 'business_type.created', ['entity_type' => 'business_type', 'entity_id' => $type->id, 'entity_label' => $type->name]);
 
-        return response()->json($type->makeVisible('template'), 201);
+        return response()->json($type->refresh()->makeVisible('template'), 201);
     }
 
     public function update(Request $request, string $id)
@@ -170,6 +187,19 @@ class BusinessTypeController extends Controller
         \App\Support\Audit::log($request, 'business_type.deleted', ['entity_type' => 'business_type', 'entity_id' => $type->id, 'entity_label' => $type->name]);
 
         return response()->json(['message' => 'Rubro eliminado correctamente']);
+    }
+
+    public function roleCatalog()
+    {
+        return response()->json(\App\Support\Access::rubroRolesCatalog());
+    }
+
+    public function ruleCatalog()
+    {
+        return response()->json([
+            'groups' => \App\Support\RuleCatalog::GROUPS,
+            'rules'  => \App\Support\RuleCatalog::templateCatalog(),
+        ]);
     }
 
     private function validated(Request $request, ?BusinessType $type = null): array
@@ -282,7 +312,7 @@ class BusinessTypeController extends Controller
         }
 
         if ($request->has('default_rules')) {
-            $validated['default_rules'] = $request->input('default_rules') ?: [];
+            $validated['default_rules'] = \App\Support\RuleCatalog::validateTemplate((array) ($request->input('default_rules') ?: []));
         }
 
         return $validated;

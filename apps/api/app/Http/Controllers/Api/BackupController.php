@@ -8,6 +8,7 @@ use App\Models\Backup;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\Backups\Attachments;
 use App\Support\Backups\Restorer;
 use App\Support\Backups\TenantBackups;
 use App\Support\Files;
@@ -77,7 +78,7 @@ class BackupController extends Controller
         $company = $platform ? 'la plataforma' : (Str::slug((string) DB::table('tenants')->where('id', $record->tenant_id)->value('name')) ?: 'empresa');
         $name = "Respaldo de {$company} " . $record->created_at->format('Y-m-d');
         $headers = ['Cache-Control' => 'private, no-store'];
-        $attachments = $record->files_path ? Files::disk()->allFiles($record->files_path) : [];
+        $attachments = Attachments::files($record);
 
         if ($attachments === []) {
             return Files::disk()->download($record->excel_path, "{$name}.xlsx", $headers);
@@ -91,8 +92,8 @@ class BackupController extends Controller
             $zip->open($file, \ZipArchive::OVERWRITE);
             $zip->addFile(self::localCopy($record->excel_path, $copies), 'datos.xlsx');
 
-            foreach ($attachments as $path) {
-                $zip->addFile(self::localCopy($path, $copies), 'adjuntos/' . substr($path, strlen($record->files_path) + 1));
+            foreach ($attachments as $relative => $path) {
+                $zip->addFile(self::localCopy($path, $copies), 'adjuntos/' . $relative);
             }
 
             $zip->close();

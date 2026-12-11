@@ -8,6 +8,7 @@ import { DataTable, type Column, type ExportColumn, type FilterConfig, type Metr
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import FormProfessional from './FormProfessional';
+import SpecialtiesPanel from './SpecialtiesPanel';
 import ProfessionalSchedule from './ProfessionalSchedule';
 import { api } from '@/lib/axios';
 import { useVocabulary } from '@/hooks/useVocabulary';
@@ -15,7 +16,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
 import Can from '@/app/components/common/Can';
 
-import type { ProfesionalesSchemas } from '@/types/panel';
+import type { ProfesionalesSchemas, ConfiguracionSchemas } from '@/types/panel';
 type Professional = ProfesionalesSchemas['Professional'];
 
 type Overview = ProfesionalesSchemas['ProfessionalOverview'];
@@ -39,6 +40,7 @@ export default function ProfessionalsTable() {
   const [filters, setFilters] = useState<Record<string, any>>({ status: '' });
 
   const [showFormModal, setShowFormModal] = useState(false);
+  const [specialtiesOpen, setSpecialtiesOpen] = useState(false);
   const [editingProfessional, setEditingProfessional] = useState<Professional | null>(null);
   const [scheduleProfessional, setScheduleProfessional] = useState<Professional | null>(null);
   const [deactivating, setDeactivating] = useState(false);
@@ -69,7 +71,7 @@ export default function ProfessionalsTable() {
 
   const fetchPlanUsage = async () => {
     try {
-      const res = await api.get('/company');
+      const res = await api.get<ConfiguracionSchemas['CompanyProfileData']>('/company');
       setPlanUsage(Array.isArray(res.data?.usage) ? res.data.usage : []);
     } catch {
       setPlanUsage([]);
@@ -180,7 +182,7 @@ export default function ProfessionalsTable() {
     });
   };
 
-  const handleCreationSuccess = (credentials?: { email?: string; tempPassword?: string; notice?: string }) => {
+  const handleCreationSuccess = (credentials?: { email?: string; tempPassword?: string; notice?: string; invited?: boolean }) => {
     fetchProfessionals(searchTerm, filters);
     fetchPlanUsage();
     fetchOverview();
@@ -227,6 +229,11 @@ export default function ProfessionalsTable() {
             <div className="text-xs text-slate-600 bg-slate-100/80 border border-slate-200/60 p-3 rounded-xl font-medium">
               Asegúrate de copiar las credenciales de forma segura antes de cerrar.
             </div>
+            {credentials.invited && (
+              <p data-credentials-invited className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-100 p-3 rounded-xl font-medium">
+                También le enviamos un correo a {credentials.email} con un enlace para crear su contraseña.
+              </p>
+            )}
           </div>
         ),
         confirmText: 'Entendido',
@@ -447,6 +454,11 @@ export default function ProfessionalsTable() {
           primaryActionLabel={`${vocab.pick('pro', 'Nuevo', 'Nueva')} ${vocab.pro}`}
           onPrimaryAction={() => { if (planBlocked) return; setEditingProfessional(null); setShowFormModal(true); }} primaryPermission="professionals.create"
           primaryActionBlocked={planBlocked || undefined}
+          headerActions={(can('professionals.create') || can('professionals.edit') || can('professionals.delete')) ? (
+            <button type="button" data-open-specialties onClick={() => setSpecialtiesOpen(true)} className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50">
+              <Award size={15} /> Especialidades
+            </button>
+          ) : undefined}
           tabs={[{ id: 'all', label: 'Todos', count: safeProfessionals.length }]}
           activeTab={activeTab}
           onTabChange={setActiveTab}
@@ -476,6 +488,8 @@ export default function ProfessionalsTable() {
           metricCards={metricCards}
         />
       </div>
+
+      <SpecialtiesPanel isOpen={specialtiesOpen} onClose={() => setSpecialtiesOpen(false)} onChanged={() => fetchProfessionals(searchTerm)} />
 
       <FormProfessional
         isOpen={showFormModal}

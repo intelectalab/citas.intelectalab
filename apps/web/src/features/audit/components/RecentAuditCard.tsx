@@ -8,6 +8,7 @@ import { api } from '@/lib/axios';
 import { momentOf } from '@/features/sales/sales';
 import { changeSummary, type AuditRow } from '../audit';
 import AuditDetailPanel from './AuditDetailPanel';
+import type { AccesosSchemas } from '@/types/panel';
 
 const LIMIT = 6;
 
@@ -28,7 +29,7 @@ export default function RecentAuditCard({ endpoint, params, title, allHref, empt
   const key = JSON.stringify(params);
 
   useEffect(() => {
-    api.get(endpoint, { params: { ...JSON.parse(key), from: '2020-01-01', limit: LIMIT } })
+    api.get<AccesosSchemas['PlatformAudit']>(endpoint, { params: { ...JSON.parse(key), from: '2020-01-01', limit: LIMIT } })
       .then((res) => setRows(res.data.events))
       .catch(() => setRows([]));
   }, [endpoint, key, refreshKey]);

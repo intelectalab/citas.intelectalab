@@ -2,7 +2,8 @@
 
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useServerList } from '@/app/components/ui/table/useServerList';
 import Link from 'next/link';
 import { AlertTriangle, CalendarSearch, Edit2, Eye, Hourglass, PhoneCall, RotateCcw, Star, UserRound, XCircle } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
@@ -19,6 +20,7 @@ import { WAITLIST_STATUS_STYLES, dateRangeLabel, timeRangeLabel, waitingLabel, t
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
 import Can from '@/app/components/common/Can';
 
+import type { ListaEsperaSchemas } from '@/types/panel';
 const VIEWS = [
   { id: 'open', label: 'En espera' },
   { id: 'booked', label: 'Con cita' },
@@ -39,7 +41,6 @@ export default function WaitlistTable() {
   const vocab = useVocabulary();
   const usesDependents = Boolean(user?.tenant?.dependents?.enabled);
 
-  const [entries, setEntries] = useState<WaitlistEntry[]>([]);
   const [context, setContext] = useState<AppointmentContext | null>(null);
   const [view, setView] = useState('open');
   const [searchTerm, setSearchTerm] = useState('');
@@ -58,26 +59,21 @@ export default function WaitlistTable() {
   const [finding, setFinding] = useState<WaitlistEntry | null>(null);
   const [slotDays, setSlotDays] = useState<WaitlistSlotDay[]>([]);
   const [searchedUntil, setSearchedUntil] = useState('');
+  const [moreSlots, setMoreSlots] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState('');
 
-  const load = useCallback(() => {
-    api.get('/waitlist', {
-      params: {
-        view,
-        ...(query ? { search: query } : {}),
-        ...(filters.service_id ? { service_id: filters.service_id } : {}),
-        ...(filters.professional_id ? { professional_id: filters.professional_id } : {}),
-        ...(filters.branch_id ? { branch_id: filters.branch_id } : {}),
-      },
-    })
-      .then((res) => setEntries(Array.isArray(res.data) ? res.data : []))
-      .catch((err) => { console.error('Error al cargar la lista de espera:', err); setEntries([]); });
-  }, [view, query, filters.service_id, filters.professional_id, filters.branch_id]);
+  const list = useServerList<WaitlistEntry, ListaEsperaSchemas['WaitlistPage']>({
+    url: '/waitlist',
+    params: { view, search: query, ...filters, card: view === 'open' ? activeCard : '' },
+    onError: (err) => setError(apiError(err, 'No se pudo cargar la lista de espera.')),
+  });
+  const entries = list.rows;
+  const counts = list.response?.counts;
+  const load = list.reload;
 
   const { openNew, openDetail, panels, isOpen: appointmentOpen } = useAppointmentPanels(load);
-
-  useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
     api.get('/appointments/context')
@@ -96,7 +92,7 @@ export default function WaitlistTable() {
       setBusyId(entry.id);
       setError('');
       setNotice('');
-      const res = await api.post(`/waitlist/${entry.id}/status`, { status });
+      const res = await api.post<ListaEsperaSchemas['WaitlistStatusResult']>(`/waitlist/${entry.id}/status`, { status });
       const sent = res.data?.notice;
       if (sent) (sent.sent ? setNotice : setError)(sent.message);
       load();
@@ -112,13 +108,25 @@ export default function WaitlistTable() {
     setFinding(entry);
     setSlotDays([]);
     setSearchedUntil('');
+    setMoreSlots(false);
     setSlotsError('');
     setSlotsLoading(true);
 
-    api.get(`/waitlist/${entry.id}/slots`)
-      .then((res) => { setSlotDays(res.data.days ?? []); setSearchedUntil(res.data.searched_until ?? ''); })
+    api.get<ListaEsperaSchemas['WaitlistSlots']>(`/waitlist/${entry.id}/slots`)
+      .then((res) => { setSlotDays(res.data.days ?? []); setSearchedUntil(res.data.searched_until ?? ''); setMoreSlots(Boolean(res.data.more)); })
       .catch((err) => setSlotsError(apiError(err, 'No se pudieron buscar horarios.')))
       .finally(() => setSlotsLoading(false));
+  };
+
+  const findMore = () => {
+    if (!finding || !searchedUntil) return;
+    setLoadingMore(true);
+    setSlotsError('');
+
+    api.get<ListaEsperaSchemas['WaitlistSlots']>(`/waitlist/${finding.id}/slots`, { params: { after: searchedUntil } })
+      .then((res) => { setSlotDays((current) => [...current, ...(res.data.days ?? [])]); setSearchedUntil(res.data.searched_until ?? ''); setMoreSlots(Boolean(res.data.more)); })
+      .catch((err) => setSlotsError(apiError(err, 'No se pudieron buscar más horarios.')))
+      .finally(() => setLoadingMore(false));
   };
 
   const book = async (entry: WaitlistEntry, date: string, time: string, professionalId: string) => {
@@ -145,14 +153,13 @@ export default function WaitlistTable() {
     }
   };
 
-  const card = view === 'open' ? CARDS.find((c) => c.id === activeCard) : undefined;
-  const rows = card ? entries.filter(card.match) : entries;
-  const position = (entry: WaitlistEntry) => entries.findIndex((e) => e.id === entry.id) + 1;
+  const rows = entries;
+  const position = (entry: WaitlistEntry) => entry.position ?? entries.findIndex((e) => e.id === entry.id) + 1;
 
   const metricCards: MetricCardItem[] = view !== 'open' ? [] : [
     {
       title: 'En espera',
-      value: entries.length,
+      value: counts?.all ?? 0,
       icon: <Hourglass size={18} />,
       iconColorClass: 'text-slate-500',
       borderColorClass: !activeCard ? 'border-slate-400 ring-2 ring-slate-400/20' : 'hover:border-slate-300',
@@ -160,7 +167,7 @@ export default function WaitlistTable() {
     },
     ...CARDS.map((item) => ({
       title: item.title,
-      value: entries.filter(item.match).length,
+      value: counts?.[item.id as 'priority' | 'ending' | 'specific' | 'notified'] ?? 0,
       icon: item.icon,
       iconColorClass: item.color,
       borderColorClass: activeCard === item.id ? item.active : item.hover,
@@ -291,6 +298,14 @@ export default function WaitlistTable() {
         }
 
         if (view === 'closed') {
+          if (e.status === 'expired' && can('waitlist.edit')) {
+            return (
+              <button key={`actions-${e.id}`} type="button" data-extend={e.id} title="Darle fechas nuevas para que vuelva a esperar" onClick={() => { setEditing(e); setFormOpen(true); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-ink border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap">
+                <RotateCcw size={14} /> Extender
+              </button>
+            );
+          }
+
           return e.status === 'cancelled' && can('waitlist.edit') ? (
             <button key={`actions-${e.id}`} data-reopen={e.id} title="Volver a ponerlo en espera" disabled={busy} onClick={() => changeStatus(e, 'waiting')} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
               <RotateCcw size={16} />
@@ -346,7 +361,7 @@ export default function WaitlistTable() {
           title="Lista de espera"
           primaryActionLabel="Anotar en la lista"
           onPrimaryAction={() => { setEditing(null); setFormOpen(true); }} primaryPermission="waitlist.create"
-          tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === view ? entries.length : undefined }))}
+          tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === view ? counts?.all : undefined }))}
           activeTab={view}
           onTabChange={(id) => { setView(id); setActiveCard(''); }}
           searchTerm={searchTerm}
@@ -371,6 +386,7 @@ export default function WaitlistTable() {
             { id: 'professional', label: vocab.pro, value: (e) => e.professional?.display_name },
           ]}
           data={rows}
+          server={list.server}
           getItemKey={(e) => e.id}
           entityLabel="personas"
           metricCards={metricCards}
@@ -436,6 +452,17 @@ export default function WaitlistTable() {
                   </section>
                 ))}
               </>
+            )}
+            {!slotsLoading && moreSlots && (
+              <button
+                type="button"
+                data-more-slots
+                disabled={loadingMore}
+                onClick={findMore}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-semibold text-brand-ink border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors disabled:opacity-50"
+              >
+                <CalendarSearch size={15} /> {loadingMore ? 'Buscando...' : `Seguir buscando después del ${formatDate(searchedUntil, { day: 'numeric', month: 'long' })}`}
+              </button>
             )}
           </div>
         )}

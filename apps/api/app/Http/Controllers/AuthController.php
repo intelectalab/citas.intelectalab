@@ -54,6 +54,7 @@ class AuthController extends Controller
             'platform_pending' => $user->tenant_id ? null : ['transfers' => \App\Support\PlanTransfers::pendingCount()],
             'pending_vouchers' => $user instanceof \App\Models\User && $user->tenant_id ? \App\Support\CustomerTransfers::pendingCount($user) : 0,
             'must_change_password' => (bool) ($user->must_change_password ?? false),
+            'theme' => in_array($user->theme ?? null, ['light', 'dark'], true) ? $user->theme : null,
             'impersonator' => $impersonator ? [
                 'name' => trim($impersonator->first_name . ' ' . $impersonator->last_name),
             ] : null,
@@ -78,13 +79,17 @@ class AuthController extends Controller
                 'dependents' => $tenant->dependents(),
                 'appointment_statuses' => \App\Support\AppointmentFlow::forTenant($tenant),
                 'currency' => \App\Support\Currency::present(\App\Support\Currency::of($tenant)),
+                'timezone' => $tenant instanceof \App\Models\Tenant ? $tenant->zone() : null,
                 'branding' => \App\Support\Branding::present($tenant),
                 'billing' => \App\Support\Subscriptions::present($tenant, $user),
             ] : null,
             'currencies' => \App\Support\Currency::catalog(),
             'branch_choices' => $tenant && \App\Support\Access::ownBranchLimit($user) === null
                 ? \Illuminate\Support\Facades\DB::table('branches')->where('tenant_id', $tenant->id)->where('status', 'active')->orderBy('name')->get(['id', 'name'])
-                : [],
+                : ($tenant && count(\App\Support\Access::branchesOf($user)) > 1
+                    ? \Illuminate\Support\Facades\DB::table('branches')->where('tenant_id', $user->tenant_id)->where('status', 'active')->whereIn('id', \App\Support\Access::branchesOf($user))->orderByRaw('id <> ?', [$user->branch_id])->orderBy('name')->get(['id', 'name'])
+                    : []),
+            'branch_required' => $tenant !== null && \App\Support\Access::ownBranchLimit($user) !== null,
             'customer' => null,
         ]);
     }
@@ -107,6 +112,7 @@ class AuthController extends Controller
             'account_type' => 'customer',
             'idle_minutes' => $tenant ? ((int) \App\Support\AppointmentFlow::rule($tenant, 'session.portal_idle_minutes') ?: null) : null,
             'must_change_password' => (bool) $customer->must_change_password,
+            'theme' => in_array($customer->theme ?? null, ['light', 'dark'], true) ? $customer->theme : null,
             'roles' => [],
             'permissions' => [],
             'plan_slug' => null,
@@ -125,6 +131,7 @@ class AuthController extends Controller
                 'dependents' => $tenant->dependents(),
                 'appointment_statuses' => \App\Support\AppointmentFlow::forTenant($tenant),
                 'currency' => \App\Support\Currency::present(\App\Support\Currency::of($tenant)),
+                'timezone' => $tenant instanceof \App\Models\Tenant ? $tenant->zone() : null,
                 'branding' => \App\Support\Branding::present($tenant),
             ] : null,
             'currencies' => \App\Support\Currency::catalog(),

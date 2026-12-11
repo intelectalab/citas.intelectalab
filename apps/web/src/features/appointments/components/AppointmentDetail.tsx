@@ -15,7 +15,9 @@ import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Stopwatch from './Stopwatch';
-import { actionLabel, apiError, dateOf, dependentLines, formatDate, formatDateTime, formatMinutes, statusStyle, timeOf, type Appointment } from '../appointments';
+import RunningLate from './RunningLate';
+import TimeField from '@/app/components/common/TimeField';
+import { actionLabel, addDays, apiError, dateOf, dependentLines, formatDate, formatDateTime, formatMinutes, statusStyle, timeOf, type Appointment } from '../appointments';
 import { CustomerLink, ProfessionalLink } from '@/app/components/common/PersonLink';
 import ChargePanel from '@/features/sales/components/ChargePanel';
 import DependentAlert from '@/features/customers/components/DependentAlert';
@@ -48,6 +50,8 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
   const [charging, setCharging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState('');
+  const [payLater, setPayLater] = useState('');
+  const [payLaterReason, setPayLaterReason] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [notes, setNotes] = useState('');
@@ -63,6 +67,9 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
   const [waiving, setWaiving] = useState(false);
   const [waiveChoice, setWaiveChoice] = useState('');
   const [waiveOther, setWaiveOther] = useState('');
+  const [fixingTimes, setFixingTimes] = useState(false);
+  const [fixStart, setFixStart] = useState('');
+  const [fixEnd, setFixEnd] = useState('');
   const moreRef = useRef<HTMLButtonElement>(null);
   const router = useRouter();
 
@@ -76,6 +83,33 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
       onChanged(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudo cambiar la sala.'));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const openFixTimes = () => {
+    if (!appointment) return;
+    setFixStart(timeOf(appointment.started_at ?? appointment.starts_at));
+    setFixEnd(timeOf(appointment.completed_at ?? appointment.ends_at));
+    setFixingTimes(true);
+    setError('');
+  };
+
+  const saveFixTimes = async () => {
+    if (!appointment || !fixStart || !fixEnd) return;
+    const startDay = dateOf(appointment.started_at ?? appointment.starts_at);
+    const endDay = fixEnd < fixStart ? addDays(startDay, 1) : startDay;
+    try {
+      setBusy('timing');
+      setError('');
+      const res = await api.post(`/appointments/${appointment.id}/timing`, { started_at: `${startDay}T${fixStart}`, completed_at: `${endDay}T${fixEnd}` });
+      apply(res.data);
+      onChanged(res.data);
+      setFixingTimes(false);
+      setNotice('Se corrigieron las horas de la atención.');
+    } catch (err) {
+      setError(apiError(err, 'No se pudieron corregir las horas.'));
     } finally {
       setBusy('');
     }
@@ -106,8 +140,11 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
     setNotice('');
     setCancelling(false);
     setCancelReason('');
+    setFixingTimes(false);
     setCancelChoice('');
     setWaiving(false);
+    setPayLater('');
+    setPayLaterReason('');
     setSeriesScope('one');
     setMoreOpen(false);
     setLoading(true);
@@ -128,15 +165,17 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
       .catch((err) => setChargeNote(apiError(err, 'No se pudo cargar el cobro de esta cita.')));
   }, [appointmentId, reloadKey, canCharge, appointment?.status]);
 
-  const changeStatus = async (status: string, reason?: string) => {
+  const changeStatus = async (status: string, reason?: string, skipReason?: string) => {
     if (!appointment) return;
 
     try {
       setBusy(status);
       setError('');
       setNotice('');
-      const res = await api.post(`/appointments/${appointment.id}/status`, { status, reason: reason || null, ...(status === 'cancelled' && byCustomer ? { by_customer: true } : {}), ...(status === 'cancelled' && seriesScope !== 'one' ? { series_scope: seriesScope } : {}) });
+      const res = await api.post(`/appointments/${appointment.id}/status`, { status, reason: reason || null, ...(status === 'cancelled' && byCustomer ? { by_customer: true } : {}), ...(status === 'cancelled' && seriesScope !== 'one' ? { series_scope: seriesScope } : {}), ...(skipReason ? { pay_later_reason: skipReason } : {}) });
       apply(res.data);
+      setPayLater('');
+      setPayLaterReason('');
       setCancelling(false);
       setMarkingNoShow(false);
       setCancelReason('');
@@ -163,6 +202,8 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
         onOpenRecord(appointment);
         return;
       }
+      const failure = (err as { response?: { data?: { code?: string; can_skip?: boolean } } })?.response?.data;
+      if (failure?.code === 'PAYMENT_REQUIRED' && failure.can_skip) setPayLater(status);
       setError(apiError(err, 'No se pudo cambiar la fase de la cita.'));
     } finally {
       setBusy('');
@@ -526,6 +567,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
 
             {cancelling && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg space-y-2">
+                {appointment.release_notice && <p className="text-xs font-semibold text-amber-800 bg-white border border-amber-200 rounded-lg px-3 py-2" data-release-notice="cancel">{appointment.release_notice.cancel}</p>}
                 <label className="block text-xs font-semibold uppercase tracking-wider text-rose-700">Motivo de la cancelación</label>
                 {(appointment.cancel_reasons?.length ?? 0) > 0 && (
                   <div data-cancel-reasons>
@@ -628,6 +670,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg space-y-2" data-no-show-confirm>
                 <p className="text-sm font-semibold text-rose-800">¿Marcar que {appointment.customer?.name ?? `${vocab.pick('client', 'el', 'la')} ${vocab.client.toLowerCase()}`} no asistió?</p>
                 <p className="text-xs text-slate-600">Queda en su historial como una falta y el horario se libera.</p>
+                {appointment.release_notice && <p className="text-xs font-semibold text-amber-800" data-release-notice="no-show">{appointment.release_notice.no_show}</p>}
                 {appointment.penalty_preview?.no_show ? (
                   <p className="text-xs font-semibold text-rose-700" data-no-show-penalty>
                     Se generará una penalidad de {money(appointment.penalty_preview.no_show, appointment.penalty_preview.currency)} ({appointment.penalty_preview.no_show_percent} %) por cobrar.
@@ -722,6 +765,21 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
             )}
 
             <ErrorAlert message={error} />
+            {payLater && (
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2" data-pay-later-form>
+                <p className="text-sm font-semibold text-slate-800">¿Atender esta vez sin pagar antes?</p>
+                <p className="text-xs text-slate-600">Para un caso puntual, como una urgencia o un convenio. La cita queda por cobrar y se registra quién lo permitió y por qué.</p>
+                <input type="text" maxLength={200} aria-label="Motivo para atender sin pagar antes" placeholder="Ej. Urgencia, paga al salir" className={inputClass} value={payLaterReason} onChange={(e) => setPayLaterReason(e.target.value)} />
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button type="button" onClick={() => { setPayLater(''); setPayLaterReason(''); }} className="px-3 py-2 text-sm font-medium border border-slate-200 bg-white rounded-lg text-slate-600 hover:bg-slate-50 transition-colors">
+                    Volver
+                  </button>
+                  <button type="button" data-action="confirm-pay-later" disabled={busy !== '' || payLaterReason.trim().length < 3} onClick={() => changeStatus(payLater, undefined, payLaterReason.trim())} className="px-3 py-2 text-sm font-medium bg-brand text-white rounded-lg hover:bg-brand-hover transition-colors disabled:opacity-50">
+                    {busy ? 'Guardando...' : 'Sí, atender sin pagar'}
+                  </button>
+                </div>
+              </div>
+            )}
             {notice && <p className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2">{notice}</p>}
           </section>
 
@@ -815,6 +873,13 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                     className="block text-3xl font-black text-slate-900"
                   />
                   <span className="block text-xs text-slate-500 mt-0.5">Tiempo asignado: {formatMinutes(plannedMinutes)}</span>
+                  {can('agenda.edit') && (
+                    <RunningLate
+                      appointmentId={appointment.id}
+                      overdue={(timing.service_seconds ?? 0) >= (timing.planned_seconds ?? Infinity)}
+                      onDone={() => onChanged(appointment)}
+                    />
+                  )}
                 </div>
               )}
 
@@ -863,6 +928,36 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                   </div>
                 )}
               </dl>
+            </section>
+          )}
+
+          {appointment.status === 'completed' && can('agenda.edit') && (
+            <section className="pt-3 space-y-3" data-fix-times>
+              {!fixingTimes ? (
+                <button type="button" data-action="fix-times" onClick={openFixTimes} className="text-xs font-semibold text-brand-accent hover:text-brand-ink">
+                  {showTiming ? 'Corregir la hora de inicio o de fin' : 'Registrar la hora de inicio y de fin'}
+                </button>
+              ) : (
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+                  <p className="text-xs text-slate-600">Si se marcó tarde o se olvidó un paso, escribe las horas reales. El cambio queda en el historial.</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <span className={sectionTitle}>Empezó</span>
+                      <TimeField value={fixStart} onChange={setFixStart} ariaLabel="Hora en que empezó la atención" step={1} size="compact" />
+                    </div>
+                    <div>
+                      <span className={sectionTitle}>Terminó</span>
+                      <TimeField value={fixEnd} onChange={setFixEnd} ariaLabel="Hora en que terminó la atención" step={1} size="compact" />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setFixingTimes(false)} className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-white">Cancelar</button>
+                    <button type="button" data-action="save-times" disabled={busy === 'timing' || !fixStart || !fixEnd} onClick={saveFixTimes} className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-brand text-white hover:bg-brand-hover disabled:opacity-50">
+                      {busy === 'timing' ? 'Guardando...' : 'Guardar horas'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </section>
           )}
 

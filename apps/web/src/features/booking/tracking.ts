@@ -1,7 +1,5 @@
-export interface Tracking {
-  ga4_id: string | null;
-  meta_pixel_id: string | null;
-}
+import type { ReservaSchemas } from '@/types/panel';
+export type Tracking = ReservaSchemas['Tracking'];
 
 export const CONSENT_KEY = 'cookie_consent';
 
@@ -72,15 +70,7 @@ export function channelFromUrl(): string | null {
   }
 }
 
-export interface DepositConversion {
-  tracking: Tracking;
-  transaction_id: string;
-  value: number | null;
-  deposit: number;
-  currency: string;
-  service: string | null;
-  sent: boolean;
-}
+export type DepositConversion = ReservaSchemas['DepositConversion'];
 
 const purchaseKey = (id: string) => `booking_purchase:${id}`;
 

@@ -101,6 +101,7 @@ class CommissionController extends Controller
             'products'  => Cart::productsEnabled($tenant),
             'can'       => [
                 'rules'   => $user->allows('commissions.rules'),
+                'calculate' => $user->allows('commissions.calculate'),
                 'approve' => $user->allows('commissions.approve'),
                 'pay'     => $user->allows('commissions.pay'),
             ],

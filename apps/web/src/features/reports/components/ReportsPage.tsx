@@ -101,6 +101,39 @@ export default function ReportsPage() {
                 <ListBars items={d.by_branch ?? []} format={(v) => money(v)} empty="Sin cobros." hrefOf={paymentsLink('branch_id')} />
               </Section>
             </div>
+            {(d.by_tax ?? []).some((r) => r.value > 0) && (
+              <Section dataKey="by-tax" title="Gravado, exonerado e inafecto" hint="Lo vendido en el periodo separado como lo pide SUNAT: la parte que paga IGV (sin el IGV), el IGV, lo exonerado y lo inafecto. No incluye propinas." actions={exportMenu('Gravado, exonerado e inafecto', [{ header: 'Concepto', value: (r: Serie) => r.label }, { header: 'Monto', type: 'number', value: (r: Serie) => r.value }], d.by_tax ?? [])}>
+                <ListBars items={d.by_tax ?? []} format={(v) => money(v)} empty="Sin ventas." />
+              </Section>
+            )}
+            {(content?.by_currency ?? []).length > 1 && (
+              <Section dataKey="by-currency" title="Por moneda" hint="Cada moneda se suma por separado: los totales de arriba son solo en la moneda de tu empresa. La equivalencia usa el último tipo de cambio que registraste en Configuración → Moneda.">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm" data-by-currency>
+                    <thead>
+                      <tr className="text-left text-xs text-slate-500">
+                        <th className="py-2 pr-3 font-semibold">Moneda</th>
+                        <th className="py-2 pr-3 font-semibold text-right">Ventas</th>
+                        <th className="py-2 pr-3 font-semibold text-right">Vendido</th>
+                        <th className="py-2 pr-3 font-semibold text-right">Cobrado</th>
+                        <th className="py-2 font-semibold text-right">Equivale a</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {(content?.by_currency ?? []).map((row) => (
+                        <tr key={row.code} data-currency-row={row.code}>
+                          <td className="py-2 pr-3 font-semibold text-slate-800">{row.name} ({row.symbol}){row.main ? <span className="ml-1.5 text-xs font-medium text-slate-500">la de tu empresa</span> : null}</td>
+                          <td className="py-2 pr-3 text-right tabular-nums">{row.sales}</td>
+                          <td className="py-2 pr-3 text-right tabular-nums">{formatMoney(row.sold, row.code)}</td>
+                          <td className="py-2 pr-3 text-right tabular-nums">{formatMoney(row.income, row.code)}</td>
+                          <td className="py-2 text-right tabular-nums text-slate-600">{row.main ? '—' : row.equivalent !== null ? `≈ ${money(row.equivalent)}` : 'Sin tipo de cambio'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Section>
+            )}
           </>
         )}
       </>
@@ -199,13 +232,15 @@ export default function ReportsPage() {
   const renderPros = () => {
     const rows = content?.rows ?? [];
     const withCommissions = Boolean(data?.money) && rows.some((r) => r.commissions !== null && r.commissions !== undefined);
+    const withGoals = Boolean(data?.money) && rows.some((r) => r.goal !== null && r.goal !== undefined);
     return (
-      <Section dataKey="pros" title={`Por ${vocab.pro.toLowerCase()}`} hint="Producción es el precio de lo atendido; Cobrado, lo que se pagó por sus servicios, ya restados los descuentos. La ocupación es la parte de su horario que tuvo con citas. El tiempo promedio solo cuenta las atenciones donde se marcó el inicio y el fin."
+      <Section dataKey="pros" title={`Por ${vocab.pro.toLowerCase()}`} hint="Producción es el precio de lo atendido; Cobrado, lo que se pagó por sus servicios, ya restados los descuentos. La ocupación es la parte de su horario que tuvo con citas. El tiempo promedio solo cuenta las atenciones donde se marcó el inicio y el fin. La meta del mes se ve al elegir «Mes en curso» o «Mes anterior»; cuenta la producción más los productos que vendió."
         actions={exportMenu(`Reporte por ${vocab.pro.toLowerCase()}`, [
           { header: vocab.pro, value: (r: ProRow) => r.name },
           { header: 'Atendidas', type: 'number', value: (r: ProRow) => r.completed },
           ...(data?.money ? [{ header: 'Producción', type: 'number' as const, value: (r: ProRow) => r.income }, { header: 'Cobrado', type: 'number' as const, value: (r: ProRow) => r.collected ?? 0 }] : []),
           ...(withCommissions ? [{ header: 'Comisiones', type: 'number' as const, value: (r: ProRow) => r.commissions ?? 0 }] : []),
+          ...(withGoals ? [{ header: 'Meta del mes', type: 'number' as const, value: (r: ProRow) => r.goal ?? null }, { header: 'Avance de la meta (%)', type: 'number' as const, value: (r: ProRow) => r.goal_progress ?? null }] : []),
           { header: 'Ocupación (%)', type: 'number', value: (r: ProRow) => r.occupancy },
           { header: 'No asistieron', type: 'number', value: (r: ProRow) => r.no_show },
           { header: 'Minutos promedio', type: 'number', value: (r: ProRow) => r.minutes },
@@ -219,6 +254,12 @@ export default function ReportsPage() {
             { header: 'Atendidas', align: 'right', cell: (r) => r.completed },
             ...(data?.money ? [{ header: 'Producción', align: 'right' as const, cell: (r: ProRow) => money(r.income) }, { header: 'Cobrado', align: 'right' as const, cell: (r: ProRow) => money(r.collected ?? 0) }] : []),
             ...(withCommissions ? [{ header: 'Comisiones', align: 'right' as const, cell: (r: ProRow) => money(r.commissions ?? 0) }] : []),
+            ...(withGoals ? [{ header: 'Meta del mes', cell: (r: ProRow) => r.goal ? (
+              <div className="flex items-center gap-3" data-goal>
+                <span className="shrink-0 tabular-nums"><span className="font-semibold">{r.goal_progress} %</span> <span className="text-slate-500">de {money(r.goal)}</span></span>
+                <span className="flex-1 h-1.5 min-w-16 rounded-full bg-slate-100 overflow-hidden"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${Math.max(3, r.goal_progress ?? 0)}%` }} /></span>
+              </div>
+            ) : <span className="text-slate-500">Sin meta</span> }] : []),
             { header: 'Ocupación', cell: (r) => r.occupancy === null ? <span className="text-slate-500">Sin horario</span> : (
               <div className="flex items-center gap-3">
                 <span className="w-12 shrink-0 font-semibold tabular-nums">{r.occupancy} %</span>

@@ -1,58 +1,21 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { AtSign, CalendarClock, Globe, Loader2, MapPin, MessageCircle, Music2, Phone, ShieldCheck } from 'lucide-react';
+import { AtSign, CalendarClock, Globe, Loader2, MapPin, MessageCircle, Music2, Newspaper, Phone, ShieldCheck } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { previewStyle, resolveColors } from '@/lib/brand';
-import { setCurrencies, type CurrencyInfo } from '@/lib/currency';
+import { setCurrencies } from '@/lib/currency';
 import BookingFlow from '@/features/portal/components/BookingFlow';
 import PublicClasses from './PublicClasses';
 import { guestAsk } from '@/features/portal/components/GuestFields';
-import { ReviewsSection, TrackingConsent, type PublicReviews } from './BookingExtras';
-import { channelFromUrl, trackBooking, type Tracking } from '../tracking';
-import { portalError, type PortalCatalog, type PortalOverview, type PortalPolicies } from '@/features/portal/portal';
+import { ReviewsSection, TrackingConsent } from './BookingExtras';
+import { channelFromUrl, trackBooking } from '../tracking';
+import { portalError, type PortalCatalog, type PortalOverview } from '@/features/portal/portal';
 
-interface PublicInfo {
-  captcha_site_key?: string | null;
-  name: string;
-  code: string;
-  open: boolean;
-  message: string | null;
-  brand: { primary: string | null; accent: string | null; logo: string | null };
-  page: {
-    title: string;
-    description: string | null;
-    cover_url: string | null;
-    socials: Record<'instagram' | 'facebook' | 'tiktok' | 'whatsapp', string | null>;
-    show_policies: boolean;
-  };
-  vocabulary: Partial<Record<string, string>>;
-  currency: CurrencyInfo;
-  currencies: CurrencyInfo[];
-  contact: { phone: string | null; email: string | null; branches: { id: string; name: string; address: string | null; phone: string | null }[] } | null;
-  privacy: { html: string | null };
-  portal_signup: boolean;
-  document_types: { id: string; name: string; value: string | null; length: number | null; minimum: number | null }[];
-  policies: PortalPolicies;
-  dependents: { enabled: boolean; required: boolean; items: [] };
-  classes?: boolean;
-  reviews?: PublicReviews | null;
-  tracking?: Tracking;
-  business_type?: string | null;
-  initials?: string;
-  services_online?: number;
-  branches?: PublicBranch[];
-}
+import type { ReservaSchemas } from '@/types/panel';
+type PublicInfo = ReservaSchemas['PublicBookingInfo'];
 
-export interface PublicBranch {
-  id: string;
-  name: string;
-  address: string | null;
-  phone: string | null;
-  map_url: string | null;
-  hours: Record<string, { opens: string; closes: string }[]>;
-  state: { open: boolean; text: string } | null;
-}
+export type PublicBranch = ReservaSchemas['PublicBranch'];
 
 const telOf = (value: string) => `tel:${value.replace(/[^\d+]/g, '')}`;
 
@@ -199,6 +162,9 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
               )}
               {callNumber && (
                 <a href={telOf(callNumber)} className={actionClass} data-action="call"><Phone size={15} className="text-brand-accent" /> Llamar</a>
+              )}
+              {info.blog && (
+                <a href={`/reservar/${slug}/blog`} className={actionClass} data-action="blog"><Newspaper size={15} className="text-brand-accent" /> Blog</a>
               )}
               {firstBranch?.map_url && (
                 <a href={firstBranch.map_url} target="_blank" rel="noopener noreferrer" className={actionClass} data-action="directions"><MapPin size={15} className="text-brand-accent" /> Cómo llegar</a>

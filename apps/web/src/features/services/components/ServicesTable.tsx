@@ -15,7 +15,7 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 import { categoryColor, taxBadge, type ServiceCategoryRow } from '../services';
 import Can from '@/app/components/common/Can';
 
-import type { ServiciosSchemas } from '@/types/panel';
+import type { ServiciosSchemas, ConfiguracionSchemas } from '@/types/panel';
 type Status = ServiciosSchemas['ServiceStatus'];
 
 type Service = ServiciosSchemas['ServiceRow'];
@@ -76,7 +76,7 @@ export default function ServicesTable() {
   useEffect(() => {
     const fetchStatuses = async () => {
       try {
-        const res = await api.get('/statuses');
+        const res = await api.get<ConfiguracionSchemas['Status'][]>('/statuses');
         const serviceStatuses = res.data.filter((st: any) => st.module?.name === 'services');
         setStatusOptions(serviceStatuses.map((st: any) => ({ label: st.name, value: st.id, key: st.id })));
       } catch {

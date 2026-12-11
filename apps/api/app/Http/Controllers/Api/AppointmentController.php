@@ -155,8 +155,10 @@ class AppointmentController extends Controller
 
         $withPaid = $request->boolean('with_paid') && \App\Support\Sales::ready();
 
+        $paidIds = $withPaid ? \App\Support\Sales::paidAppointments($tenant->id, $appointments->take(self::MAX_ROWS)->pluck('id')->all()) : [];
+
         return response()->json($appointments->take(self::MAX_ROWS)->map(fn (Appointment $a) => $this->present($a, $tenant) + ($withPaid
-            ? ['paid' => $a->status === AppointmentFlow::COMPLETED ? \App\Support\Sales::appointmentPaid($tenant->id, $a->id) : null]
+            ? ['paid' => in_array($a->id, $paidIds, true)]
             : []))->values())
             ->withHeaders($cut ? ['X-Rows-Cut' => (string) self::MAX_ROWS] : []);
     }
@@ -171,7 +173,12 @@ class AppointmentController extends Controller
         $worksAt = ProfessionalSchedule::where('tenant_id', $tenant->id)->get()->groupBy('professional_id');
 
         return response()->json([
-            'branches' => Branch::where('tenant_id', $tenant->id)->where('status', 'active')->when($limit, fn ($q, $id) => $q->where('id', $id))->orderBy('name')->get(['id', 'name']),
+            'branches' => (function () use ($tenant, $limit) {
+                $main = Branch::mainId($tenant->id);
+
+                return Branch::where('tenant_id', $tenant->id)->where('status', 'active')->when($limit, fn ($q, $id) => $q->where('id', $id))->orderBy('name')->get(['id', 'name'])
+                    ->map(fn (Branch $b) => ['id' => $b->id, 'name' => $b->name, 'is_main' => $b->id === $main])->values();
+            })(),
             'professionals' => Professional::where('tenant_id', $tenant->id)
                 ->when($own, fn ($q) => $q->where('id', $own))
                 ->when($limit, fn ($q, $id) => $q->whereIn('id', ProfessionalSchedule::where('branch_id', $id)->select('professional_id')))
@@ -263,8 +270,9 @@ class AppointmentController extends Controller
         };
 
         $holidays = \App\Support\Holidays::on($tenant, $branch->id, $validated['date']);
-        $closedBy = $holidays->firstWhere('closed', true);
+        $closedBy = $holidays->first(fn ($h) => $h->closed && \App\Support\Holidays::hours($h) === null) ?? $holidays->firstWhere('closed', true);
         $deposits = $this->paidDeposits($tenant->id, $appointments->pluck('id')->all());
+        $paidIds = \App\Support\Sales::paidAppointments($tenant->id, $appointments->pluck('id')->all());
 
         $professionals = Professional::where('tenant_id', $tenant->id)
             ->when($own, fn ($q) => $q->where('id', $own))
@@ -282,23 +290,39 @@ class AppointmentController extends Controller
                 'occupancy'    => $this->occupancy($schedules[$p->id] ?? collect(), $appointments->where('professional_id', $p->id)),
                 'blocks'       => $blocks
                     ->filter(fn (AvailabilityBlock $b) => $b->professional_id === $p->id || (!$b->professional_id && $b->branch_id === $branch->id))
-                    ->map(fn (AvailabilityBlock $b) => ['starts' => $clip($b->starts_at), 'ends' => $clip($b->ends_at), 'reason' => $b->reason, 'kind' => $b->kindKey()])
+                    ->map(fn (AvailabilityBlock $b) => ['starts' => $clip($b->starts_at), 'ends' => $clip($b->ends_at), 'reason' => $b->reason, 'kind' => $b->kindKey(), 'overridable' => $b->isOverridable()])
                     ->values()
                     ->concat($held->where('professional_id', $p->id)->map(fn ($h) => ['starts' => $clip($h->starts_at), 'ends' => $clip($h->ends_at), 'reason' => $h->reason, 'kind' => 'held'])->values())
                     ->concat($classes->where('professional_id', $p->id)->map(fn ($c) => ['starts' => $clip($c->starts_at), 'ends' => $clip($c->ends_at), 'reason' => $c->reason, 'kind' => 'class', 'class_id' => $c->id])->values())
-                    ->when($closedBy, fn ($blocks) => $blocks->prepend(['starts' => '00:00', 'ends' => '24:00', 'reason' => $closedBy->name, 'kind' => 'holiday'])),
+                    ->when($closedBy, fn ($blocks) => collect($this->holidayBlocks($closedBy))->concat($blocks)->values()),
             ])->values();
 
         return response()->json([
             'date'          => $validated['date'],
             'now'           => now($timezone)->format(self::LOCAL_FORMAT),
-            'holidays'      => $holidays->map(fn ($h) => ['name' => $h->name, 'closed' => (bool) $h->closed])->values(),
+            'holidays'      => $holidays->map(fn ($h) => ['name' => $h->name, 'closed' => (bool) $h->closed] + ($h->closed && ($hours = \App\Support\Holidays::hours($h)) ? ['open_from' => $hours['from'], 'open_until' => $hours['until']] : []))->values(),
             'professionals' => $professionals,
             'rooms'         => $own ? [] : $this->agendaDayRooms($tenant, $branch, $dayStart, $dayEnd, $clip, $closedBy),
             'respect_buffers' => (bool) AppointmentFlow::rule($tenant, 'agenda.respect_buffers'),
             'my_professional_id' => Professional::where('tenant_id', $tenant->id)->where('user_id', $request->user()->id)->value('id'),
-            'appointments'  => $appointments->map(fn (Appointment $a) => $this->present($a, $tenant) + ['deposit_paid' => in_array($a->id, $deposits, true)]),
+            'appointments'  => $appointments->map(fn (Appointment $a) => $this->present($a, $tenant) + ['deposit_paid' => in_array($a->id, $deposits, true), 'paid' => in_array($a->id, $paidIds, true)]),
         ]);
+    }
+
+    protected function holidayBlocks(object $holiday): array
+    {
+        $hours = \App\Support\Holidays::hours($holiday);
+
+        if ($hours === null) {
+            return [['starts' => '00:00', 'ends' => '24:00', 'reason' => $holiday->name, 'kind' => 'holiday']];
+        }
+
+        $reason = "{$holiday->name}: solo de {$hours['from']} a {$hours['until']}";
+
+        return array_values(array_filter([
+            $hours['from'] > '00:00' ? ['starts' => '00:00', 'ends' => $hours['from'], 'reason' => $reason, 'kind' => 'holiday'] : null,
+            $hours['until'] < '24:00' ? ['starts' => $hours['until'], 'ends' => '24:00', 'reason' => $reason, 'kind' => 'holiday'] : null,
+        ]));
     }
 
     protected function paidDeposits(string $tenantId, array $appointmentIds): array
@@ -307,8 +331,12 @@ class AppointmentController extends Controller
             return [];
         }
 
-        return DB::table('payment_links')->where('tenant_id', $tenantId)->whereIn('appointment_id', $appointmentIds)
+        $byLink = DB::table('payment_links')->where('tenant_id', $tenantId)->whereIn('appointment_id', $appointmentIds)
             ->where('purpose', 'deposit')->where('status', 'paid')->pluck('appointment_id')->all();
+        $byStaff = DB::table('payments as p')->join('sale_items as i', 'i.sale_id', '=', 'p.sale_id')->where('p.tenant_id', $tenantId)
+            ->whereIn('i.appointment_id', $appointmentIds)->where('p.method', 'deposit')->where('p.status', 'confirmed')->distinct()->pluck('i.appointment_id')->all();
+
+        return array_values(array_unique([...$byLink, ...$byStaff]));
     }
 
     protected function agendaDayRooms(Tenant $tenant, Branch $branch, Carbon $dayStart, Carbon $dayEnd, callable $clip, ?object $closedBy): array
@@ -330,13 +358,23 @@ class AppointmentController extends Controller
             'name'        => $room->name,
             'description' => $room->description,
             'active'      => $room->status === 'active',
-            'blocks'      => collect($blocks[$room->id] ?? [])
-                ->map(fn (object $b) => ['starts' => $clip($b->starts_at), 'ends' => $clip($b->ends_at), 'reason' => $b->reason, 'kind' => 'room', 'id' => $b->id])
-                ->when($room->status !== 'active', fn ($list) => $list->prepend(['starts' => '00:00', 'ends' => '24:00', 'reason' => 'Fuera de uso', 'kind' => 'room']))
-                ->when($closedBy, fn ($list) => $list->prepend(['starts' => '00:00', 'ends' => '24:00', 'reason' => $closedBy->name, 'kind' => 'holiday']))
-                ->values()
-                ->all(),
+            'blocks'      => $this->roomDayBlocks($room, $blocks[$room->id] ?? [], $clip, $closedBy),
         ])->values()->all();
+    }
+
+    protected function roomDayBlocks(object $room, iterable $roomBlocks, callable $clip, ?object $closedBy): array
+    {
+        $list = [];
+
+        foreach ($roomBlocks as $b) {
+            $list[] = ['starts' => $clip($b->starts_at), 'ends' => $clip($b->ends_at), 'reason' => $b->reason, 'kind' => 'room', 'id' => $b->id];
+        }
+
+        if ($room->status !== 'active') {
+            array_unshift($list, ['starts' => '00:00', 'ends' => '24:00', 'reason' => 'Fuera de uso', 'kind' => 'room']);
+        }
+
+        return $closedBy ? [...$this->holidayBlocks($closedBy), ...$list] : $list;
     }
 
     protected function occupancy($schedules, $appointments): array
@@ -436,7 +474,7 @@ class AppointmentController extends Controller
             'from'          => $validated['from'],
             'to'            => $validated['to'],
             'now'           => now($timezone)->format(self::LOCAL_FORMAT),
-            'holidays'      => $holidays->map(fn ($h) => ['date' => Carbon::parse($h->date)->toDateString(), 'name' => $h->name, 'closed' => (bool) $h->closed])->values(),
+            'holidays'      => $holidays->map(fn ($h) => ['date' => Carbon::parse($h->date)->toDateString(), 'name' => $h->name, 'closed' => (bool) $h->closed] + ($h->closed && ($hours = \App\Support\Holidays::hours($h)) ? ['open_from' => $hours['from'], 'open_until' => $hours['until']] : []))->values(),
             'professionals' => $professionals,
             'blocks'        => $blocks->map(fn (AvailabilityBlock $b) => [
                 'professional_id' => $b->professional_id,
@@ -740,6 +778,8 @@ class AppointmentController extends Controller
             'from'      => 'nullable|date_format:Y-m-d',
             'to'        => 'nullable|date_format:Y-m-d|after_or_equal:from',
             'branch_id' => 'nullable|uuid',
+            'professional_id' => 'nullable|uuid',
+            'service_id' => 'nullable|uuid',
         ]);
 
         $to = $validated['to'] ?? now($timezone)->format('Y-m-d');
@@ -753,7 +793,9 @@ class AppointmentController extends Controller
             ->when($validated['branch_id'] ?? null, fn ($q, $id) => $q->where('branch_id', $id))
             ->when(Access::branchLimit($request->user()), fn ($q, $id) => $q->where('branch_id', $id))
             ->when($own, fn ($q) => $q->where('professional_id', $own))
-            ->with(['customer', 'service', 'professional'])
+            ->when($validated['professional_id'] ?? null, fn ($q, $id) => $q->where('professional_id', $id))
+            ->when($validated['service_id'] ?? null, fn ($q, $id) => $q->where('service_id', $id))
+            ->with(['customer', 'service', 'professional', 'branch'])
             ->get();
 
         $group = fn (string $key, callable $label) => $appointments
@@ -762,14 +804,71 @@ class AppointmentController extends Controller
             ->sortByDesc('completed')
             ->values();
 
+        $relative = AppointmentTiming::relativeToService($appointments);
+
         return response()->json([
             'from'             => $from,
             'to'               => $to,
             'summary'          => AppointmentTiming::summarize($appointments),
-            'by_professional'  => $group('professional_id', fn (Appointment $a) => $a->professional?->display_name ?? '—'),
+            'by_professional'  => $group('professional_id', fn (Appointment $a) => $a->professional?->display_name ?? '—')
+                ->map(fn (array $row) => $row + ['relative_minutes' => $relative[$row['id']] ?? null])->values(),
             'by_service'       => $group('service_id', fn (Appointment $a) => $a->service?->name ?? '—'),
             'by_customer'      => $group('customer_id', fn (Appointment $a) => $a->customer ? \App\Support\Person::name($a->customer) : '—')->take(100)->values(),
+            'detail'           => ($validated['professional_id'] ?? $validated['service_id'] ?? null) ? $this->timingDetail($tenant, $appointments) : [],
+            'options'          => $this->timingOptions($tenant, $request->user(), $own),
         ]);
+    }
+
+    protected function timingDetail(Tenant $tenant, \Illuminate\Support\Collection $appointments): array
+    {
+        return $appointments
+            ->sortByDesc('starts_at')
+            ->take(300)
+            ->map(function (Appointment $a) use ($tenant) {
+                $branch = $a->branch instanceof Branch ? $a->branch : null;
+                $professional = $a->professional instanceof Professional ? $a->professional : null;
+                $timezone = AppointmentScheduler::timezone($branch ?? new Branch(), $tenant);
+                $timing = AppointmentTiming::of($a);
+                $minutes = fn (?int $seconds) => $seconds === null ? null : round($seconds / 60, 1);
+                $actual = $minutes($timing['service_seconds']);
+                $planned = $minutes($timing['planned_seconds']);
+
+                return [
+                    'id'              => $a->id,
+                    'code'            => $a->code,
+                    'starts_at'       => $a->starts_at->copy()->setTimezone($timezone)->format(self::LOCAL_FORMAT),
+                    'customer'        => $a->customer instanceof Customer ? ['id' => $a->customer->id,'name' => \App\Support\Person::name($a->customer)] : null,
+                    'professional'    => $professional ? ['id' => $professional->id, 'name' => $professional->display_name] : null,
+                    'service'         => $a->service instanceof Service ? $a->service->name : null,
+                    'branch'          => $branch?->name,
+                    'measured'        => $timing['measured'],
+                    'actual_minutes'  => $actual,
+                    'planned_minutes' => $planned,
+                    'diff_minutes'    => $timing['measured'] && $actual !== null && $planned !== null ? round($actual - $planned, 1) : null,
+                    'wait_minutes'    => $minutes($timing['wait_seconds']),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    protected function timingOptions(Tenant $tenant, User $user, ?string $own): array
+    {
+        $limit = Access::branchLimit($user);
+
+        return [
+            'branches'      => Branch::where('tenant_id', $tenant->id)->where('status', 'active')
+                ->when($limit, fn ($q, $id) => $q->where('id', $id))
+                ->orderBy('name')->get(['id', 'name'])
+                ->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->values()->all(),
+            'professionals' => Professional::where('tenant_id', $tenant->id)
+                ->when($own, fn ($q) => $q->where('id', $own))
+                ->orderBy('display_name')->get(['id', 'display_name'])
+                ->map(fn ($p) => ['id' => $p->id, 'name' => $p->display_name])->values()->all(),
+            'services'      => Service::where('tenant_id', $tenant->id)
+                ->orderBy('name')->get(['id', 'name'])
+                ->map(fn ($s) => ['id' => $s->id, 'name' => $s->name])->values()->all(),
+        ];
     }
 
     public function availability(Request $request)
@@ -1134,6 +1233,50 @@ class AppointmentController extends Controller
         return response()->json($this->present($appointment, $this->tenant($request), true));
     }
 
+    public function correctTiming(Request $request, string $appointment)
+    {
+        $tenant = $this->tenant($request);
+
+        $validated = $request->validate([
+            'started_at'   => 'required|date_format:' . self::LOCAL_FORMAT,
+            'completed_at' => 'required|date_format:' . self::LOCAL_FORMAT,
+        ], [
+            'started_at.required'   => 'Indica a qué hora empezó la atención.',
+            'completed_at.required' => 'Indica a qué hora terminó la atención.',
+        ]);
+
+        $appointment = $this->find($request, $appointment);
+        Access::assertBranch($request->user(), $appointment->branch_id, true);
+
+        if ($appointment->status !== AppointmentFlow::COMPLETED) {
+            return response()->json(['message' => 'Solo se corrigen los tiempos de una cita ya atendida.', 'code' => 'INVALID_TRANSITION'], 422);
+        }
+
+        $zone = AppointmentScheduler::timezone($appointment->branch instanceof Branch ? $appointment->branch : new Branch(), $tenant);
+        $started = Carbon::createFromFormat(self::LOCAL_FORMAT, $validated['started_at'], $zone);
+        $completed = Carbon::createFromFormat(self::LOCAL_FORMAT, $validated['completed_at'], $zone);
+
+        if ($completed->lte($started)) {
+            throw ValidationException::withMessages(['completed_at' => 'La hora de fin debe ser posterior a la de inicio.']);
+        }
+
+        if ($completed->gt(now()->addMinute())) {
+            throw ValidationException::withMessages(['completed_at' => 'La hora de fin no puede estar en el futuro.']);
+        }
+
+        if ($started->diffInHours($completed) > 24) {
+            throw ValidationException::withMessages(['completed_at' => 'Una atención no puede durar más de un día.']);
+        }
+
+        $format = fn (?\Carbon\CarbonInterface $value) => $value?->copy()->setTimezone($zone)->format('d/m/Y H:i');
+        $before = ['started_at' => $format($appointment->started_at), 'completed_at' => $format($appointment->completed_at)];
+        $appointment->update(['started_at' => $started, 'completed_at' => $completed]);
+
+        $this->auditAppointment($request, 'appointment.timing_corrected', $appointment, ['started_at' => $format($started), 'completed_at' => $format($completed)], $before);
+
+        return response()->json($this->present($appointment->fresh(self::RELATIONS), $tenant, true));
+    }
+
     public function changeRoom(Request $request, string $appointment)
     {
         $tenant = $this->tenant($request);
@@ -1180,6 +1323,7 @@ class AppointmentController extends Controller
             'reason' => 'nullable|string|max:255',
             'by_customer' => 'nullable|boolean',
             'series_scope' => ['nullable', Rule::in(['one', 'following', 'all'])],
+            'pay_later_reason' => 'nullable|string|max:255',
         ]);
 
         $to = $validated['status'];
@@ -1236,7 +1380,7 @@ class AppointmentController extends Controller
         $validated = $request->validate([
             'ids'    => 'required|array|min:1|max:100',
             'ids.*'  => 'uuid|distinct',
-            'status' => ['required', Rule::in([AppointmentFlow::CONFIRMED, AppointmentFlow::CANCELLED])],
+            'status' => ['required', Rule::in([AppointmentFlow::CONFIRMED, AppointmentFlow::CANCELLED, AppointmentFlow::NO_SHOW])],
             'reason' => 'nullable|string|max:255',
         ], [
             'ids.required' => 'Elige al menos una cita.',
@@ -1315,10 +1459,19 @@ class AppointmentController extends Controller
                 && (float) $appointment->price > 0
                 && \App\Support\Sales::mustPayFirst($tenant)
                 && !\App\Support\Sales::appointmentPaid($tenant->id, $appointment->id)) {
-                return response()->json([
-                    'message' => 'Esta cita aún no está pagada. Cóbrala antes de ' . ($to === AppointmentFlow::IN_PROGRESS ? 'iniciar la atención.' : 'darla por atendida.'),
-                    'code'    => 'PAYMENT_REQUIRED',
-                ], 422);
+                $canSkip = $user instanceof User && $user->allows('sales.approve');
+                $payLater = trim((string) $request->input('pay_later_reason', ''));
+
+                if (!$canSkip || mb_strlen($payLater) < 3) {
+                    return response()->json([
+                        'message'  => 'Esta cita aún no está pagada. Cóbrala antes de ' . ($to === AppointmentFlow::IN_PROGRESS ? 'iniciar la atención.' : 'darla por atendida.'),
+                        'code'     => 'PAYMENT_REQUIRED',
+                        'can_skip' => $canSkip,
+                    ], 422);
+                }
+
+                $this->auditAppointment($request, 'appointment.pay_later', $appointment, $this->auditFacts($appointment) + ['reason' => mb_substr($payLater, 0, 255)]);
+                $reason = $reason ?? mb_substr('Se atiende sin pagar antes: ' . $payLater, 0, 255);
             }
 
             if ($to === AppointmentFlow::NO_SHOW) {
@@ -1356,7 +1509,7 @@ class AppointmentController extends Controller
                     $changes['started_at'] = $now;
                     break;
                 case AppointmentFlow::COMPLETED:
-                    $changes['started_at'] = $appointment->started_at ?? $now;
+                    $changes['started_at'] = $appointment->started_at ?? ($appointment->starts_at->lt($now) ? $appointment->starts_at->copy()->max($appointment->checked_in_at ?? $appointment->starts_at) : $now);
                     $changes['completed_at'] = $now;
                     break;
                 case AppointmentFlow::CANCELLED:
@@ -1383,7 +1536,7 @@ class AppointmentController extends Controller
 
             $penalty = match (true) {
                 $to === AppointmentFlow::NO_SHOW                           => \App\Support\Penalties::apply($tenant, $appointment, \App\Support\Penalties::NO_SHOW, $user),
-                $to === AppointmentFlow::CANCELLED && $lateCancel && $byCustomer => \App\Support\Penalties::apply($tenant, $appointment, \App\Support\Penalties::LATE_CANCEL, $user),
+                $to === AppointmentFlow::CANCELLED && $lateCancel && $byCustomer => \App\Support\Penalties::apply($tenant, $appointment, \App\Support\Penalties::LATE_CANCEL, $user instanceof User ? $user : null),
                 default                                                    => null,
             };
 
@@ -1401,6 +1554,125 @@ class AppointmentController extends Controller
         });
     }
 
+    public function bulkReschedule(Request $request)
+    {
+        $tenant = $this->tenant($request);
+
+        $validated = $request->validate([
+            'ids'    => 'required|array|min:1|max:100',
+            'ids.*'  => 'uuid|distinct',
+            'mode'   => 'required|in:same_time,first_free',
+            'date'   => 'required|date_format:Y-m-d',
+            'reason' => 'nullable|string|max:255',
+        ], [
+            'ids.required' => 'Elige al menos una cita.',
+            'ids.max'      => 'Puedes reprogramar hasta 100 citas a la vez.',
+            'date.required' => 'Indica a qué día se mueven las citas.',
+        ]);
+
+        $moved = [];
+        $failed = [];
+
+        $appointments = Appointment::where('tenant_id', $tenant->id)->whereIn('id', $validated['ids'])->orderBy('starts_at')->get();
+
+        foreach ($validated['ids'] as $id) {
+            if (!$appointments->firstWhere('id', $id)) {
+                $failed[] = ['id' => $id, 'code' => null, 'message' => 'No se encontró la cita.'];
+            }
+        }
+
+        foreach ($appointments as $item) {
+            try {
+                $appointment = $this->find($request, $item->id);
+                $target = $this->bulkTarget($tenant, $appointment, $validated['mode'], $validated['date']);
+
+                if ($target === null) {
+                    $failed[] = ['id' => $appointment->id, 'code' => $appointment->code, 'message' => 'No hay un horario libre de su profesional en los 14 días desde esa fecha.'];
+                    continue;
+                }
+
+                $sub = Request::create($request->getUri(), 'POST', ['starts_at' => $target, 'reason' => $validated['reason'] ?? null]);
+                $sub->headers->set('Accept', 'application/json');
+                $sub->server->set('REMOTE_ADDR', $request->ip());
+                $sub->setUserResolver($request->getUserResolver());
+                $sub->setRouteResolver($request->getRouteResolver());
+                $result = $this->reschedule($sub, $appointment->id);
+
+                if ($result->getStatusCode() < 400) {
+                    $moved[] = ['id' => $appointment->id, 'code' => $appointment->code, 'from' => $appointment->starts_at->copy()->setTimezone(AppointmentScheduler::timezone($appointment->branch instanceof Branch ? $appointment->branch : new Branch(), $tenant))->format(self::LOCAL_FORMAT), 'to' => $target];
+                } else {
+                    $failed[] = ['id' => $appointment->id, 'code' => $appointment->code, 'message' => $result->getData(true)['message'] ?? 'No se pudo reprogramar.'];
+                }
+            } catch (\Throwable $e) {
+                if (!$e instanceof \Symfony\Component\HttpKernel\Exception\HttpException && !$e instanceof ValidationException && !$e instanceof \Illuminate\Http\Exceptions\HttpResponseException && !$e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
+                    throw $e;
+                }
+
+                $message = $e instanceof ValidationException ? collect($e->errors())->flatten()->first() : $e->getMessage();
+                $failed[] = ['id' => $item->id, 'code' => $item->code, 'message' => $message ?: 'No se pudo reprogramar.'];
+            }
+        }
+
+        if ($moved) {
+            Audit::log($request, 'appointment.bulk_rescheduled', [
+                'tenant'       => $tenant->id,
+                'entity_type'  => 'appointment',
+                'entity_label' => count($moved) . ' citas',
+                'after'        => ['moved' => count($moved), 'failed' => count($failed), 'codes' => collect($moved)->pluck('code')->implode(', ')],
+            ]);
+        }
+
+        $done = count($moved);
+
+        return response()->json([
+            'done'    => $done,
+            'moved'   => $moved,
+            'failed'  => $failed,
+            'message' => ($done === 1 ? 'Se reprogramó 1 cita.' : "Se reprogramaron {$done} citas.") . ($failed ? ' ' . count($failed) . ' no se pudieron mover: revísalas una por una.' : ''),
+        ]);
+    }
+
+    protected function bulkTarget(Tenant $tenant, Appointment $appointment, string $mode, string $date): ?string
+    {
+        $branch = $appointment->branch instanceof Branch ? $appointment->branch : Branch::find($appointment->branch_id);
+
+        if (!$branch) {
+            return null;
+        }
+
+        $zone = AppointmentScheduler::timezone($branch, $tenant);
+        $time = $appointment->starts_at->copy()->setTimezone($zone)->format('H:i');
+
+        if ($mode === 'same_time') {
+            return "{$date}T{$time}";
+        }
+
+        $service = Service::find($appointment->service_id);
+        $professional = Professional::with('status')->find($appointment->professional_id);
+
+        if (!$service || !$professional) {
+            return null;
+        }
+
+        $scheduler = new AppointmentScheduler($tenant);
+        $minutes = fn (string $t) => ((int) substr($t, 0, 2)) * 60 + (int) substr($t, 3, 2);
+
+        for ($i = 0; $i < 14; $i++) {
+            $day = Carbon::createFromFormat('Y-m-d', $date, $zone)->startOfDay()->addDays($i);
+            $slots = $scheduler->slots($service, $branch, $day, $professional, $appointment->id)[0]['slots'] ?? [];
+
+            if ($slots === []) {
+                continue;
+            }
+
+            $best = collect($slots)->sortBy(fn (string $slot) => abs($minutes($slot) - $minutes($time)) * 2 + ($slot < $time ? 1 : 0))->first();
+
+            return $day->format('Y-m-d') . "T{$best}";
+        }
+
+        return null;
+    }
+
     public function reschedule(Request $request, string $appointment)
     {
         $tenant = $this->tenant($request);
@@ -1412,6 +1684,7 @@ class AppointmentController extends Controller
             'branch_id'       => 'nullable|uuid',
             'reason'          => 'nullable|string|max:255',
             'override_reason' => 'nullable|string|max:255',
+            'duration_minutes' => 'nullable|integer|min:5|max:720',
         ]);
 
         return DB::transaction(function () use ($request, $appointment, $tenant, $user, $validated) {
@@ -1437,9 +1710,11 @@ class AppointmentController extends Controller
 
             $timezone = AppointmentScheduler::timezone($branch, $tenant);
             $start = Carbon::createFromFormat(self::LOCAL_FORMAT, $validated['starts_at'], $timezone)->startOfMinute();
-            $duration = (int) $appointment->starts_at->diffInMinutes($appointment->ends_at);
+            $oldDuration = (int) $appointment->starts_at->diffInMinutes($appointment->ends_at);
+            $duration = (int) ($validated['duration_minutes'] ?? $oldDuration);
             $end = $start->copy()->addMinutes($duration);
             $previous = $appointment->starts_at->copy()->setTimezone($timezone);
+            $onlyLength = $duration !== $oldDuration && $previous->eq($start) && $professional->id === $appointment->professional_id && $branch->id === $appointment->branch_id;
 
             if ($previous->format('Y-m') !== $start->format('Y-m') && ($response = $this->limitReached($tenant, $start))) {
                 return $response;
@@ -1463,15 +1738,27 @@ class AppointmentController extends Controller
                 'professional_id'  => $professional->id,
                 'branch_id'        => $branch->id,
                 'override_reason'  => $override,
-                'reschedule_count' => $appointment->reschedule_count + 1,
+                'reschedule_count' => $appointment->reschedule_count + ($onlyLength ? 0 : 1),
             ] + ($priceChange && !$priceChange['kept'] ? ['price' => $priceChange['new_price']] : []));
 
-            $detail = 'Reprogramada de ' . $previous->format('d/m/Y H:i') . ' a ' . $start->format('d/m/Y H:i') . ($priceChange ? ' · ' . $priceChange['message'] : '');
+            $lengthNote = $duration !== $oldDuration ? "Duración cambiada de {$oldDuration} a {$duration} min" : '';
+            $detail = $onlyLength
+                ? $lengthNote
+                : 'Reprogramada de ' . $previous->format('d/m/Y H:i') . ' a ' . $start->format('d/m/Y H:i') . ($lengthNote ? " · {$lengthNote}" : '') . ($priceChange ? ' · ' . $priceChange['message'] : '');
             $reason = trim((string) ($validated['reason'] ?? ''));
-            $this->log($appointment, $appointment->status, $appointment->status, $user, $reason ? "{$detail} · {$reason}" : $detail);
+            $logReason = $reason ? "{$detail} · {$reason}" : $detail;
+
+            if ($onlyLength) {
+                \App\Support\AppointmentEvents::record($appointment, $appointment->status, $appointment->status, $user, $logReason, ['messaging', 'notify']);
+            } else {
+                $this->log($appointment, $appointment->status, $appointment->status, $user, $logReason);
+            }
+
             $this->auditRescheduled($request, $appointment->fresh(self::RELATIONS), $auditBefore, $reason);
 
-            $this->offerFreedSlot($tenant, $freed);
+            if (!$onlyLength) {
+                $this->offerFreedSlot($tenant, $freed);
+            }
 
             if ($override) {
                 $this->auditAppointment($request, 'appointment.forced', $appointment, ['override_reason' => $override, 'appointment_at' => $start->toIso8601String()]);
@@ -1547,7 +1834,7 @@ class AppointmentController extends Controller
                 return response()->json(['message' => 'Esta cita no está marcada como «' . AppointmentFlow::name($tenant, AppointmentFlow::NO_SHOW) . '».', 'code' => 'INVALID_TRANSITION'], 422);
             }
 
-            $blocked = $this->noShowUndoBlocked($tenant, $appointment);
+            $blocked = $this->noShowUndoExpired($tenant, $appointment, $user) ?? $this->noShowUndoBlocked($tenant, $appointment);
 
             if ($blocked) {
                 return response()->json(['message' => $blocked, 'code' => 'POLICY'], 422);
@@ -1573,6 +1860,25 @@ class AppointmentController extends Controller
                 'penalty_waived' => $waived ? ['code' => $waived->code, 'total' => round((float) $waived->total, 2), 'currency' => $waived->currency ?? null] : null,
             ]);
         });
+    }
+
+    protected function noShowUndoExpired(Tenant $tenant, Appointment $appointment, mixed $user): ?string
+    {
+        if (!$user instanceof User || $user->isTenantAdmin()) {
+            return null;
+        }
+
+        $hours = (int) \App\Support\RuleCatalog::value($tenant, 'noshow.undo_hours');
+        $marked = AppointmentStatusHistory::where('appointment_id', $appointment->id)->where('to_status', AppointmentFlow::NO_SHOW)->max('created_at');
+        $since = $marked ? Carbon::parse($marked) : $appointment->starts_at->copy();
+
+        if ($hours > 0 && $since->copy()->addHours($hours)->isFuture()) {
+            return null;
+        }
+
+        return $hours > 0
+            ? "Ya pasaron más de {$hours} horas desde que se marcó «" . AppointmentFlow::name($tenant, AppointmentFlow::NO_SHOW) . '»: solo el administrador puede deshacerlo.'
+            : 'Solo el administrador puede deshacer «' . AppointmentFlow::name($tenant, AppointmentFlow::NO_SHOW) . '».';
     }
 
     private function noShowUndoBlocked(Tenant $tenant, Appointment $appointment): ?string
@@ -1932,6 +2238,7 @@ class AppointmentController extends Controller
 
         return [
             'appointment_at' => $appointment->starts_at?->toIso8601String(),
+            'duration_minutes' => (int) $appointment->starts_at->diffInMinutes($appointment->ends_at),
             'professional'   => $appointment->professional?->display_name,
             'branch'         => $appointment->branch?->name,
         ];
@@ -1997,7 +2304,7 @@ class AppointmentController extends Controller
             'next_statuses'    => AppointmentFlow::allowedNext($tenant, $appointment->status, $viewer),
             'can_remind'       => $viewer instanceof User && $viewer->allows('agenda.confirm') && in_array($appointment->status, [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED], true) && $appointment->starts_at->isFuture(),
             'can_reschedule'   => $canEdit && in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true),
-            'can_undo_no_show' => $appointment->status === AppointmentFlow::NO_SHOW && $viewer instanceof User && $viewer->allows('agenda.noshow'),
+            'can_undo_no_show' => $appointment->status === AppointmentFlow::NO_SHOW && $viewer instanceof User && $viewer->allows('agenda.noshow') && $this->noShowUndoExpired($tenant, $appointment, $viewer) === null,
             'starts_at'        => $local($appointment->starts_at),
             'ends_at'          => $local($appointment->ends_at),
             'duration_minutes' => (int) $appointment->starts_at->diffInMinutes($appointment->ends_at),
@@ -2014,6 +2321,7 @@ class AppointmentController extends Controller
             'own_video_url'    => \App\Support\VideoLinks::ready() ? $appointment->video_url : null,
             'is_virtual'       => (bool) $appointment->service?->is_virtual,
             'reschedule_count' => $appointment->reschedule_count,
+            'with_package'     => \App\Support\Packages::ready() && $appointment->getAttribute('customer_package_id') !== null,
             'series'           => $withHistory
                 ? \App\Support\AppointmentSeries::present($appointment)
                 : ($appointment->series_id ? ['id' => $appointment->series_id, 'number' => $appointment->series_number] : null),
@@ -2065,6 +2373,7 @@ class AppointmentController extends Controller
         ];
 
         if ($withHistory) {
+            $data['release_notice'] = \App\Support\PaymentLinks::releaseNotice($tenant, $appointment);
             $data['room_options'] = \App\Support\RoomBooking::enabled($tenant) && $canEdit && in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true)
                 ? \App\Support\RoomBooking::options($tenant, $appointment)
                 : null;

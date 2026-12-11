@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Schema;
 class DueNotices
 {
     public const DRAFT_HOURS = 24;
+    public const OPEN_HOURS = 1;
     public const PLAN_LEVELS = [80, 100];
     public const SUBSCRIPTION_DAYS = [7, 3, 1];
 
@@ -23,7 +24,7 @@ class DueNotices
             return;
         }
 
-        foreach (['recalls', 'drafts', 'planLimits', 'subscription', 'complaints', 'memberships'] as $step) {
+        foreach (['recalls', 'drafts', 'openAttentions', 'planLimits', 'subscription', 'complaints', 'memberships', 'missingBranch'] as $step) {
             try {
                 self::$step($tenant);
             } catch (\Throwable $e) {
@@ -45,6 +46,33 @@ class DueNotices
     public static function memberships(Tenant $tenant): void
     {
         Memberships::notices($tenant);
+    }
+
+    public static function missingBranch(Tenant $tenant): void
+    {
+        if (!Access::scopeReady()) {
+            return;
+        }
+
+        $people = User::where('users.tenant_id', $tenant->id)
+            ->where('users.status', 'active')
+            ->where('users.is_owner', false)
+            ->whereNull('users.branch_id')
+            ->whereExists(fn ($q) => $q->from('user_roles as ur')->join('roles as r', 'r.id', '=', 'ur.role_id')->whereColumn('ur.user_id', 'users.id')->where('r.scope', 'branch'))
+            ->get(['users.id', 'users.first_name', 'users.last_name']);
+
+        if ($people->isEmpty()) {
+            return;
+        }
+
+        $names = $people->take(3)->map(fn ($u) => Person::name($u))->implode(', ') . ($people->count() > 3 ? ' y ' . ($people->count() - 3) . ' más' : '');
+        $title = $people->count() === 1 ? 'Una persona del equipo no tiene sede' : "{$people->count()} personas del equipo no tienen sede";
+        $body = "{$names}: su rol trabaja solo con su sede y no tiene una asignada, así que no ve su agenda, su caja ni sus ventas. Asígnasela en Usuarios y roles.";
+        $key = 'missing-branch:' . md5($people->pluck('id')->sort()->implode(','));
+
+        foreach (Notifier::adminIds($tenant->id) as $userId) {
+            Notifier::send($tenant->id, $userId, 'team.missing_branch', $title, $body, '/users', 'user', null, $key);
+        }
     }
 
     public static function complaints(Tenant $tenant): void
@@ -112,6 +140,28 @@ class DueNotices
             }
 
             Notifier::send($tenant->id, $userId, 'record.draft', 'Fichas sin terminar', 'Tienes ' . self::plural($records->count(), 'ficha', 'fichas') . ' en borrador de citas ya atendidas. Complétalas y fírmalas para que queden en la historia.', '/records', 'care_record', null, "drafts:{$today}");
+        }
+    }
+
+    public static function openAttentions(Tenant $tenant): void
+    {
+        $open = \App\Models\Appointment::where('tenant_id', $tenant->id)
+            ->whereIn('status', [AppointmentFlow::CHECKED_IN, AppointmentFlow::IN_PROGRESS])
+            ->where('ends_at', '<', now()->subHours(self::OPEN_HOURS)->toIso8601String())
+            ->where('ends_at', '>', now()->subDays(2)->toIso8601String())
+            ->with(['customer:id,first_name,last_name', 'service:id,name'])
+            ->get(['id', 'code', 'status', 'professional_id', 'branch_id', 'customer_id', 'service_id', 'ends_at']);
+
+        foreach ($open as $appointment) {
+            $who = $appointment->customer ? Person::name($appointment->customer) : 'un cliente';
+            $step = $appointment->status === AppointmentFlow::IN_PROGRESS ? 'sigue «En atención»' : 'sigue como «Llegó»';
+            $title = "La cita {$appointment->code} {$step}";
+            $body = "La cita de {$who}" . ($appointment->service instanceof \App\Models\Service ? " ({$appointment->service->name})" : '') . ' debía terminar hace más de una hora. Si ya terminó, márcala como atendida para que su tiempo quede bien medido; si la hora real fue otra, corrígela en la cita.';
+            $users = collect([self::userOf($appointment->professional_id)])->merge(Notifier::staffWith($tenant->id, 'agenda.complete', $appointment->branch_id))->filter()->unique();
+
+            foreach ($users as $userId) {
+                Notifier::send($tenant->id, $userId, 'attention.open', $title, $body, '/agenda?cita=' . $appointment->id, 'appointment', $appointment->id, "open-attention:{$appointment->id}:{$userId}");
+            }
         }
     }
 

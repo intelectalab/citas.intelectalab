@@ -2,6 +2,7 @@
 
 import { ArrowRight, CalendarCheck, Check, MapPin, Plus, Users } from 'lucide-react';
 import { CORE_MODULE_LABELS, MODULE_LABELS, OPTIONAL_MODULE_KEYS } from '@/lib/modules';
+import { useModuleCatalog } from '@/lib/useModuleCatalog';
 import type { PublicPlan } from '@/features/subscriptions/components/PlanCard';
 import type { WebPlan } from '../web';
 
@@ -17,13 +18,18 @@ function money(value: number) {
 function capacity(plan: PublicPlan) {
   const limits = plan.limits ?? {};
   const rows: { icon: typeof MapPin; value: string; label: string }[] = [];
-  if (limits.branches) rows.push({ icon: MapPin, value: limits.branches.toLocaleString('es-PE'), label: limits.branches === 1 ? 'sede' : 'sedes' });
-  if (limits.professionals) rows.push({ icon: Users, value: limits.professionals.toLocaleString('es-PE'), label: limits.professionals === 1 ? 'profesional' : 'profesionales' });
-  if (limits.appointments_month) rows.push({ icon: CalendarCheck, value: limits.appointments_month.toLocaleString('es-PE'), label: 'citas al mes' });
+  const show = (value: number | null | undefined) => (value === -1 ? 'Sin límite de' : value ? value.toLocaleString('es-PE') : null);
+  const branches = show(limits.branches);
+  const professionals = show(limits.professionals);
+  const appointments = show(limits.appointments_month);
+  if (branches) rows.push({ icon: MapPin, value: branches, label: limits.branches === 1 ? 'sede' : 'sedes' });
+  if (professionals) rows.push({ icon: Users, value: professionals, label: limits.professionals === 1 ? 'profesional' : 'profesionales' });
+  if (appointments) rows.push({ icon: CalendarCheck, value: appointments, label: 'citas al mes' });
   return rows;
 }
 
 export default function SitePlanCard({ plan, previous, cycle, onSelect, index, badge }: { plan: WebPlan; previous: WebPlan | null; cycle: 'monthly' | 'yearly'; onSelect: (plan: PublicPlan) => void; index: number; badge?: string }) {
+  useModuleCatalog();
   const symbol = plan.currency_symbol ?? 'S/';
   const yearly = cycle === 'yearly' && plan.price_yearly > 0;
   const saving = yearly ? Math.max(0, Math.round(plan.price_monthly * 12 - plan.price_yearly)) : 0;

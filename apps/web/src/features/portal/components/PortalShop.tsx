@@ -2,39 +2,48 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, ShoppingBag } from 'lucide-react';
+import { Loader2, ShoppingBag, Tag } from 'lucide-react';
+import Switch from '@/app/components/common/Switch';
 import SectionTitle from '@/app/components/common/SectionTitle';
 import Select from '@/app/components/common/Select';
 import { api } from '@/lib/axios';
 import { money } from '@/features/sales/sales';
 import { portalError } from '../portal';
 
-export interface ShopPackage {
-  id: string;
-  name: string;
-  description: string | null;
-  price: number;
-  currency: string;
-  items: { service_id: string; name: string; sessions: number; price: number }[];
-  sessions: number;
-  normal_total: number;
-  savings: number;
-  savings_percent: number;
-  validity_days: number;
-  terms_text: string;
-}
+import type { PortalSchemas } from '@/types/panel';
+export type ShopPackage = PortalSchemas['ShopPackage'];
 
-export interface ShopData {
-  packages: ShopPackage[];
-  branches: { id: string; name: string }[];
-}
+export type ShopData = PortalSchemas['ShopData'];
 
-export default function PortalShop({ data }: { data: ShopData }) {
+type ShopCoupon = PortalSchemas['ShopCoupon'];
+
+export default function PortalShop({ data, onPaid }: { data: ShopData; onPaid?: (name: string) => void }) {
   const router = useRouter();
   const [branchId, setBranchId] = useState(data.branches.length === 1 ? data.branches[0].id : '');
   const [buying, setBuying] = useState<string | null>(null);
   const [terms, setTerms] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [code, setCode] = useState('');
+  const [coupons, setCoupons] = useState<Record<string, ShopCoupon>>({});
+  const [checking, setChecking] = useState(false);
+  const [usePoints, setUsePoints] = useState(false);
+  const applied = Object.keys(coupons).length > 0;
+
+  const checkCoupon = async () => {
+    if (!code.trim()) return setError('Escribe el código del cupón.');
+    if (!branchId) return setError('Elige primero la sede donde lo usarás.');
+    setChecking(true);
+    setError('');
+    const results = await Promise.allSettled(data.packages.map((pkg) => api.post<ShopCoupon>(`/portal/shop/packages/${pkg.id}/coupon`, { branch_id: branchId, coupon_code: code.trim() }).then((res) => [pkg.id, res.data] as const)));
+    const found: Record<string, ShopCoupon> = {};
+    results.forEach((result) => { if (result.status === 'fulfilled') found[result.value[0]] = result.value[1]; });
+    setCoupons(found);
+    if (Object.keys(found).length === 0) {
+      const failed = results.find((result) => result.status === 'rejected') as PromiseRejectedResult | undefined;
+      setError(portalError(failed?.reason, 'Ese cupón no sirve para estos paquetes.'));
+    }
+    setChecking(false);
+  };
 
   const buy = async (pkg: ShopPackage) => {
     if (!branchId) {
@@ -44,8 +53,13 @@ export default function PortalShop({ data }: { data: ShopData }) {
     try {
       setBuying(pkg.id);
       setError('');
-      const res = await api.post<{ token: string }>(`/portal/shop/packages/${pkg.id}`, { branch_id: branchId });
-      router.push(`/pay/${res.data.token}`);
+      const res = await api.post<PortalSchemas['ShopPurchase']>(`/portal/shop/packages/${pkg.id}`, { branch_id: branchId, coupon_code: coupons[pkg.id] ? code.trim() : null, use_points: usePoints });
+      if (res.data.token) {
+        router.push(`/pay/${res.data.token}`);
+        return;
+      }
+      setBuying(null);
+      onPaid?.(pkg.name);
     } catch (err) {
       setError(portalError(err, 'No se pudo iniciar la compra.'));
       setBuying(null);
@@ -70,6 +84,39 @@ export default function PortalShop({ data }: { data: ShopData }) {
             />
           </div>
         )}
+        {(data.coupons || data.points) && (
+          <div className="flex flex-wrap items-end gap-3" data-shop-extras>
+            {data.coupons && (
+              <div className="flex items-end gap-2" data-field="shop-coupon">
+                <label className="block">
+                  <span className="block text-xs font-semibold text-slate-600 mb-1">¿Tienes un cupón?</span>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={code}
+                    onChange={(e) => { setCode(e.target.value.toUpperCase()); setCoupons({}); }}
+                    placeholder="Código"
+                    className="w-36 text-sm border border-slate-200 rounded-xl px-3.5 py-2 uppercase focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+                  />
+                </label>
+                <button type="button" data-action="check-coupon" disabled={checking} onClick={checkCoupon} className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-brand-ink border border-slate-200 rounded-xl hover:border-brand-accent disabled:opacity-50">
+                  {checking ? <Loader2 size={13} className="animate-spin" /> : <Tag size={13} />} Aplicar
+                </button>
+              </div>
+            )}
+            {data.points && data.points.balance > 0 && (
+              <label className="flex items-center gap-3 px-3 py-2 border border-slate-200 rounded-xl" data-field="shop-points">
+                <span>
+                  <span className="block text-xs font-semibold text-slate-700">Usar mis {data.points.balance} puntos</span>
+                  <span className="block text-[11px] text-slate-500">
+                    {data.points.can_redeem ? `Descuentan hasta ${money(data.points.value, data.packages[0]?.currency)}; el resto lo pagas en línea.` : `Puedes usarlos desde ${data.points.min} puntos.`}
+                  </span>
+                </span>
+                <Switch checked={usePoints} disabled={!data.points.can_redeem} onChange={setUsePoints} label="Usar mis puntos en la compra" />
+              </label>
+            )}
+          </div>
+        )}
         {error && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">{error}</p>}
       </div>
       <ul className="border-t border-slate-100 divide-y divide-slate-100">
@@ -82,7 +129,14 @@ export default function PortalShop({ data }: { data: ShopData }) {
                 <span className="block text-xs text-slate-500">Válido {pkg.validity_days} {pkg.validity_days === 1 ? 'día' : 'días'} desde la compra</span>
               </div>
               <div className="text-right shrink-0">
-                <span className="block text-base font-black text-brand-ink tabular-nums">{money(pkg.price, pkg.currency)}</span>
+                {coupons[pkg.id] ? (
+                  <>
+                    <span className="block text-xs text-slate-500 line-through tabular-nums">{money(pkg.price, pkg.currency)}</span>
+                    <span className="block text-base font-black text-brand-ink tabular-nums" data-coupon-price>{money(coupons[pkg.id].total, pkg.currency)}</span>
+                  </>
+                ) : (
+                  <span className="block text-base font-black text-brand-ink tabular-nums">{money(pkg.price, pkg.currency)}</span>
+                )}
                 {pkg.savings > 0 && <span className="block text-xs font-semibold text-emerald-700">Ahorras {money(pkg.savings, pkg.currency)} ({pkg.savings_percent} %)</span>}
               </div>
             </div>

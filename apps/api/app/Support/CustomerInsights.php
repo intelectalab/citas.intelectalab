@@ -255,6 +255,28 @@ class CustomerInsights
             ->all();
     }
 
+    public static function waitlist(Tenant $tenant, Customer $customer): array
+    {
+        return \App\Models\WaitlistEntry::where('tenant_id', $tenant->id)
+            ->where('customer_id', $customer->id)
+            ->whereIn('status', \App\Models\WaitlistEntry::OPEN)
+            ->with(['service:id,name', 'professional:id,display_name', 'branch:id,name', 'dependent:id,name'])
+            ->orderBy('created_at')
+            ->limit(10)
+            ->get()
+            ->map(fn (\App\Models\WaitlistEntry $e) => [
+                'id'           => $e->id,
+                'service'      => $e->service instanceof \App\Models\Service ? $e->service->name : null,
+                'professional' => $e->professional instanceof \App\Models\Professional ? $e->professional->display_name : null,
+                'branch'       => $e->branch instanceof \App\Models\Branch ? $e->branch->name : null,
+                'dependent'    => $e->dependent instanceof \App\Models\CustomerDependent ? $e->dependent->name : null,
+                'date_from'    => $e->date_from->format('Y-m-d'),
+                'date_to'      => $e->date_to?->format('Y-m-d'),
+                'status'       => $e->status,
+            ])
+            ->all();
+    }
+
     public static function memberships(Tenant $tenant, Customer $customer): array
     {
         Memberships::expireDue($tenant);

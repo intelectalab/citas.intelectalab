@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -9,15 +9,18 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { CORE_MODULE_LABELS, MODULE_GROUPS, OPTIONAL_MODULE_KEYS } from '@/lib/modules';
-import { RULE_GROUPS } from '@/lib/rules';
+import { useModuleCatalog } from '@/lib/useModuleCatalog';
+import { ruleValueLabel, useRuleGroups } from '../ruleCatalog';
 import FormBusinessType, { type BusinessType } from './FormBusinessType';
 import BusinessTypeTenants from './BusinessTypeTenants';
 import BusinessTypeVersions from './BusinessTypeVersions';
-import RecordPreview from './RecordPreview';
-import { parseTemplate, type TemplateService } from './TemplateEditor';
+import RecordSheetEditor, { type SheetDraft } from '@/features/records/components/RecordSheetEditor';
+import type { RecordTemplate } from '@/features/records/records';
+import { cleanTemplate, parseTemplate, type TemplateField, type TemplateService } from './TemplateEditor';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { apiError } from '@/features/appointments/appointments';
+import type { RubrosSchemas } from '@/types/panel';
 
 const VOCABULARY: { key: string; label: string; fallback: string }[] = [
   { key: 'client', label: 'Cliente', fallback: 'Cliente' },
@@ -61,9 +64,47 @@ function ServiceFlags({ service }: { service: TemplateService }) {
   );
 }
 
+function RubroSheet({ type, color, onSaved }: { type: BusinessType; color: string; onSaved: (type: BusinessType) => void }) {
+  const base = useMemo(() => parseTemplate(type.template), [type]);
+  const record = base.record_template;
+  const sheet = useMemo<RecordTemplate | null>(() => (record ? {
+    id: type.id,
+    name: record.name,
+    description: null,
+    fields: record.fields as RecordTemplate['fields'],
+    consent_text: record.consent_text ?? '',
+    require_consent: Boolean(record.require_consent),
+    service_ids: [],
+    is_confidential: false,
+    active: true,
+  } as unknown as RecordTemplate : null), [record, type.id]);
+
+  if (!sheet || !record) return null;
+
+  const save = async (draft: SheetDraft): Promise<RecordTemplate> => {
+    const template = cleanTemplate({ ...base, record_template: { ...record, name: draft.name, fields: draft.fields as TemplateField[], consent_text: draft.consent_text, require_consent: draft.require_consent } });
+    const res = await api.put<BusinessType>(`/admin/business-types/${type.id}`, { template });
+    onSaved(res.data);
+    return sheet;
+  };
+
+  return (
+    <RecordSheetEditor
+      template={sheet}
+      color={color}
+      companyName={`Rubro ${type.name}`}
+      onSave={save}
+      onSaved={() => undefined}
+      hint="Tienes cambios sin guardar. Las empresas que ya existen no cambian hasta que les apliques los cambios."
+    />
+  );
+}
+
 export default function BusinessTypeDetail() {
+  useModuleCatalog();
   const params = useParams<{ id: string }>();
   const [type, setType] = useState<BusinessType | null>(null);
+  const { groups: ruleGroups } = useRuleGroups();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -77,7 +118,7 @@ export default function BusinessTypeDetail() {
     try {
       setResetting(true);
       setResetError('');
-      const res = await api.post(`/admin/business-types/${params.id}/reset`);
+      const res = await api.post<RubrosSchemas['BusinessTypeReset']>(`/admin/business-types/${params.id}/reset`);
       setType(res.data);
       setNotice(res.data.message ?? 'Plantilla restablecida.');
       setVersion((v) => v + 1);
@@ -91,7 +132,7 @@ export default function BusinessTypeDetail() {
   };
 
   const load = () => {
-    api.get(`/admin/business-types/${params.id}`)
+    api.get<RubrosSchemas['BusinessType']>(`/admin/business-types/${params.id}`)
       .then((res) => { setType(res.data); setError(null); })
       .catch((err) => setError(err.response?.status === 404 ? 'Este rubro no existe.' : 'No se pudo cargar el rubro.'))
       .finally(() => setLoading(false));
@@ -124,7 +165,7 @@ export default function BusinessTypeDetail() {
   const template = parseTemplate(type.template);
   const totalServices = template.categories.reduce((total, category) => total + category.services.length, 0);
   const rules = type.default_rules ?? {};
-  const definedRules = RULE_GROUPS
+  const definedRules = ruleGroups
     .map((group) => ({ ...group, rules: group.rules.filter((rule) => rules[rule.key] !== undefined) }))
     .filter((group) => group.rules.length > 0);
   const dependents = type.dependents?.enabled ? type.dependents : null;
@@ -206,8 +247,8 @@ export default function BusinessTypeDetail() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
             {([
               ['Salas y equipos', (template.rooms ?? []).map((room) => room.name)],
-              ['Paquetes', (template.packages ?? []).map((row) => `${row.name} · S/ ${Number(row.price).toFixed(2)}`)],
-              ['Membresías', (template.memberships ?? []).map((row) => `${row.name} · S/ ${Number(row.price).toFixed(2)} al mes`)],
+              ['Paquetes', (template.packages ?? []).map((row) => `${row.name} · ${Number(row.price).toFixed(2)}`)],
+              ['Membresías', (template.memberships ?? []).map((row) => `${row.name} · ${Number(row.price).toFixed(2)} al mes`)],
             ] as [string, string[]][]).map(([label, items]) => (
               <div key={label}>
                 <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">{label}</span>
@@ -287,7 +328,7 @@ export default function BusinessTypeDetail() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
                 {definedRules.map((group) => (
-                  <div key={group.title} className="space-y-2">
+                  <div key={group.key} className="space-y-2">
                     <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">{group.title}</span>
                     <ul className="space-y-2">
                       {group.rules.map((rule) => {
@@ -295,12 +336,12 @@ export default function BusinessTypeDetail() {
                         return (
                           <li key={rule.key} className="flex items-center justify-between gap-3 text-sm">
                             <span className="text-slate-700">{rule.label}</span>
-                            {rule.type === 'boolean' ? (
+                            {rule.type === 'bool' ? (
                               <span className={`px-2 py-0.5 rounded-md text-xs font-bold shrink-0 ${current === true ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
                                 {current === true ? 'Sí' : 'No'}
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-md bg-brand/5 text-xs font-bold text-brand-ink shrink-0">{rule.type === 'choice' ? (rule.options?.find((option) => option.value === current)?.label ?? String(current)) : `${String(current)} ${rule.unit ?? ''}`}</span>
+                              <span className="px-2 py-0.5 rounded-md bg-brand/5 text-xs font-bold text-brand-ink shrink-0">{ruleValueLabel(rule, current)}</span>
                             )}
                           </li>
                         );
@@ -346,7 +387,7 @@ export default function BusinessTypeDetail() {
                         )}
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="block text-sm font-bold text-slate-800">S/ {Number(service.price || 0).toFixed(2)}</span>
+                        <span className="block text-sm font-bold text-slate-800">{Number(service.price || 0).toFixed(2)}</span>
                         <span className="flex items-center justify-end gap-1 text-[11px] text-slate-500">
                           <Clock size={11} /> {service.duration_minutes} min
                           {service.buffer_after_minutes ? ` + ${service.buffer_after_minutes}` : ''}
@@ -362,7 +403,7 @@ export default function BusinessTypeDetail() {
 
         <div className="xl:col-span-2 space-y-3">
           {template.record_template ? (
-            <RecordPreview record={template.record_template} color={color} businessTypeName={type.name} />
+            <RubroSheet type={type} color={color} onSaved={(saved) => { setType(saved); setNotice('Se guardó la ficha del rubro. Las empresas que ya existen no cambian hasta que les apliques los cambios.'); setVersion((v) => v + 1); }} />
           ) : (
             <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
               <ClipboardList size={28} className="mx-auto text-slate-300" />

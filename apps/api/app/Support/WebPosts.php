@@ -24,7 +24,7 @@ class WebPosts
         return mb_substr(trim(Str::slug($text), '-'), 0, 80);
     }
 
-    public static function seoWarnings(object|array $post): array
+    public static function seoWarnings(object|array $post, bool $platform = true): array
     {
         $post = (object) $post;
         $warnings = [];
@@ -67,7 +67,7 @@ class WebPosts
             $warnings[] = 'Hay imágenes sin texto alternativo: descríbelas para buscadores y lectores de pantalla.';
         }
 
-        if (!preg_match('#href="/(register|precios|rubros|blog)#i', $body)) {
+        if ($platform && !preg_match('#href="/(register|precios|rubros|blog)#i', $body)) {
             $warnings[] = 'No enlaza a otras páginas del sitio (por ejemplo a Precios o a la prueba gratis).';
         }
 

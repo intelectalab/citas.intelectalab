@@ -1,0 +1,615 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Integraciones (API, webhooks y calendarios)
+  version: 1.0.0
+  description: Claves de la API pública, webhooks con su historial de envíos y enlaces de calendario de cada profesional o sede. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /integrations/api:
+    get:
+      operationId: apiOverview
+      summary: Claves, webhooks y opciones (si faltan las tablas, solo ready=false y el aviso)
+      responses:
+        '200':
+          description: Resumen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiOverviewResponse'
+  /integrations/api/keys:
+    post:
+      operationId: createApiKey
+      summary: Crear una clave (se muestra una sola vez)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiKeyInput'
+      responses:
+        '201':
+          description: Clave creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeyCreated'
+  /integrations/api/keys/{key}/revoke:
+    parameters:
+      - in: path
+        name: key
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: revokeApiKey
+      summary: Revocar una clave
+      responses:
+        '200':
+          description: Clave revocada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeyRevoked'
+  /integrations/api/webhooks:
+    post:
+      operationId: createWebhook
+      summary: Registrar un webhook (la clave secreta se muestra una sola vez)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookInput'
+      responses:
+        '201':
+          description: Webhook creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookCreated'
+  /integrations/api/webhooks/{webhook}:
+    parameters:
+      - $ref: '#/components/parameters/WebhookId'
+    put:
+      operationId: updateWebhook
+      summary: Cambiar un webhook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookInput'
+      responses:
+        '200':
+          description: Webhook guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookSaved'
+    delete:
+      operationId: deleteWebhook
+      summary: Quitar un webhook
+      responses:
+        '200':
+          description: Quitado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /integrations/api/webhooks/{webhook}/secret:
+    parameters:
+      - $ref: '#/components/parameters/WebhookId'
+    post:
+      operationId: rotateWebhookSecret
+      summary: Cambiar la clave secreta
+      responses:
+        '200':
+          description: Clave nueva
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookSecret'
+  /integrations/api/webhooks/{webhook}/test:
+    parameters:
+      - $ref: '#/components/parameters/WebhookId'
+    post:
+      operationId: testWebhook
+      summary: Mandar un aviso de prueba
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookTested'
+  /integrations/api/webhooks/{webhook}/deliveries:
+    parameters:
+      - $ref: '#/components/parameters/WebhookId'
+    get:
+      operationId: listWebhookDeliveries
+      summary: Envíos de un webhook
+      parameters:
+        - in: query
+          name: status
+          schema:
+            $ref: '#/components/schemas/DeliveryStatus'
+      responses:
+        '200':
+          description: Envíos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDeliveries'
+  /integrations/api/webhooks/{webhook}/deliveries/{delivery}/resend:
+    parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - in: path
+        name: delivery
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: resendWebhookDelivery
+      summary: Reenviar un aviso
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryResent'
+  /integrations/api/calendars:
+    get:
+      operationId: listCalendarFeeds
+      summary: Enlaces de calendario por profesional y por sede
+      responses:
+        '200':
+          description: Enlaces
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarPayload'
+    post:
+      operationId: createCalendarFeed
+      summary: Crear o renovar el enlace de un profesional o una sede
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                professional_id:
+                  type: string
+                  nullable: true
+                branch_id:
+                  type: string
+                  nullable: true
+                detail:
+                  $ref: '#/components/schemas/CalendarDetail'
+      responses:
+        '201':
+          description: Enlace nuevo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarFeedSaved'
+        '200':
+          description: Enlace renovado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarFeedSaved'
+  /integrations/api/calendars/{feed}:
+    parameters:
+      - in: path
+        name: feed
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateCalendarFeed
+      summary: Cambiar cuánto detalle muestra el calendario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [detail]
+              properties:
+                detail:
+                  $ref: '#/components/schemas/CalendarDetail'
+      responses:
+        '200':
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarFeedSaved'
+    delete:
+      operationId: deleteCalendarFeed
+      summary: Quitar el enlace
+      responses:
+        '200':
+          description: Quitado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+components:
+  parameters:
+    WebhookId:
+      in: path
+      name: webhook
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    Level:
+      type: string
+      enum: [none, read, write]
+    GrantedLevel:
+      type: string
+      enum: [read, write]
+    ApiResource:
+      type: object
+      required: [key, label, levels, hint]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        levels:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrantedLevel'
+        hint:
+          type: string
+    ApiKey:
+      type: object
+      required: [id, name, prefix, scopes, created_by, created_at, last_used_at, last_used_ip, revoked_at, revoked_by]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        prefix:
+          type: string
+        scopes:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/GrantedLevel'
+        created_by:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          nullable: true
+        last_used_at:
+          type: string
+          nullable: true
+        last_used_ip:
+          type: string
+          nullable: true
+        revoked_at:
+          type: string
+          nullable: true
+        revoked_by:
+          type: string
+          nullable: true
+    DeliveryStatus:
+      type: string
+      enum: [pending, retrying, sent, failed]
+    WebhookLast:
+      type: object
+      required: [status, status_label, at]
+      properties:
+        status:
+          $ref: '#/components/schemas/DeliveryStatus'
+        status_label:
+          type: string
+        at:
+          type: string
+    Webhook:
+      type: object
+      required: [id, url, description, events, active, created_at, last]
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+        description:
+          type: string
+          nullable: true
+        events:
+          type: array
+          items:
+            type: string
+        active:
+          type: boolean
+        created_at:
+          type: string
+        last:
+          allOf:
+            - $ref: '#/components/schemas/WebhookLast'
+          nullable: true
+    Delivery:
+      type: object
+      required: [id, event, event_label, event_id, status, status_label, attempts, response_code, response_body, error, duration_ms, payload, next_attempt_at, delivered_at, created_at]
+      properties:
+        id:
+          type: string
+        event:
+          type: string
+        event_label:
+          type: string
+        event_id:
+          type: string
+        status:
+          $ref: '#/components/schemas/DeliveryStatus'
+        status_label:
+          type: string
+        attempts:
+          type: integer
+        response_code:
+          type: integer
+          nullable: true
+        response_body:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        duration_ms:
+          type: integer
+          nullable: true
+        payload: {}
+        next_attempt_at:
+          type: string
+          nullable: true
+        delivered_at:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+    ApiEvent:
+      type: object
+      required: [key, label]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+    ApiLevels:
+      type: object
+      required: [none, read, write]
+      properties:
+        none:
+          type: string
+        read:
+          type: string
+        write:
+          type: string
+    ApiNotReady:
+      type: object
+      required: [ready, message]
+      properties:
+        ready:
+          type: boolean
+          enum: [false]
+        message:
+          type: string
+    ApiOverview:
+      type: object
+      required: [ready, base_url, per_minute, resources, levels, events, keys, webhooks, max_attempts]
+      properties:
+        ready:
+          type: boolean
+          enum: [true]
+        base_url:
+          type: string
+        per_minute:
+          type: integer
+        resources:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiResource'
+        levels:
+          $ref: '#/components/schemas/ApiLevels'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiEvent'
+        keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiKey'
+        webhooks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Webhook'
+        max_attempts:
+          type: integer
+    ApiOverviewResponse:
+      oneOf:
+        - $ref: '#/components/schemas/ApiOverview'
+        - $ref: '#/components/schemas/ApiNotReady'
+    ApiKeyInput:
+      type: object
+      required: [name, scopes]
+      properties:
+        name:
+          type: string
+        scopes:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Level'
+    ApiKeyCreated:
+      type: object
+      required: [message, plain, key]
+      properties:
+        message:
+          type: string
+        plain:
+          type: string
+        key:
+          $ref: '#/components/schemas/ApiKey'
+    ApiKeyRevoked:
+      type: object
+      required: [message, key]
+      properties:
+        message:
+          type: string
+        key:
+          $ref: '#/components/schemas/ApiKey'
+    WebhookInput:
+      type: object
+      required: [url, events]
+      properties:
+        url:
+          type: string
+        description:
+          type: string
+          nullable: true
+        events:
+          type: array
+          items:
+            type: string
+        active:
+          type: boolean
+    WebhookCreated:
+      type: object
+      required: [message, secret, webhook]
+      properties:
+        message:
+          type: string
+        secret:
+          type: string
+        webhook:
+          $ref: '#/components/schemas/Webhook'
+    WebhookSaved:
+      type: object
+      required: [message, webhook]
+      properties:
+        message:
+          type: string
+        webhook:
+          $ref: '#/components/schemas/Webhook'
+    WebhookSecret:
+      type: object
+      required: [message, secret]
+      properties:
+        message:
+          type: string
+        secret:
+          type: string
+    WebhookTested:
+      type: object
+      required: [ok, message]
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+    WebhookDeliveries:
+      type: object
+      required: [webhook, deliveries]
+      properties:
+        webhook:
+          $ref: '#/components/schemas/Webhook'
+        deliveries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Delivery'
+    DeliveryResent:
+      type: object
+      required: [ok, message, delivery]
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        delivery:
+          $ref: '#/components/schemas/Delivery'
+    CalendarDetail:
+      type: string
+      enum: [service, first_name, full]
+    CalendarFeed:
+      type: object
+      required: [id, professional_id, branch_id, detail, url, webcal_url, last_accessed_at, created_at]
+      properties:
+        id:
+          type: string
+        professional_id:
+          type: string
+          nullable: true
+        branch_id:
+          type: string
+          nullable: true
+        detail:
+          $ref: '#/components/schemas/CalendarDetail'
+        url:
+          type: string
+        webcal_url:
+          type: string
+        last_accessed_at:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+    CalendarOwner:
+      type: object
+      required: [id, name, feed]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        feed:
+          allOf:
+            - $ref: '#/components/schemas/CalendarFeed'
+          nullable: true
+    CalendarDetails:
+      type: object
+      required: [service, first_name, full]
+      properties:
+        service:
+          type: string
+        first_name:
+          type: string
+        full:
+          type: string
+    CalendarPayload:
+      type: object
+      required: [details, professionals, branches]
+      properties:
+        details:
+          $ref: '#/components/schemas/CalendarDetails'
+        professionals:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarOwner'
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarOwner'
+    CalendarFeedSaved:
+      type: object
+      required: [message, feed]
+      properties:
+        message:
+          type: string
+        feed:
+          $ref: '#/components/schemas/CalendarFeed'

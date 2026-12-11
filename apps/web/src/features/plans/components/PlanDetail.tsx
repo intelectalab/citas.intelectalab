@@ -10,38 +10,17 @@ import {
 import { api } from '@/lib/axios';
 import SectionTitle from '@/app/components/common/SectionTitle';
 import { CORE_MODULE_LABELS, MODULE_GROUPS, MODULE_LABELS } from '@/lib/modules';
+import { useModuleCatalog } from '@/lib/useModuleCatalog';
 import { screensByModule } from '@/app/components/layout/menu';
 import { makeVocabulary } from '@/hooks/useVocabulary';
 import { money } from '@/features/sales/sales';
 import { TENANT_STATUS } from '@/features/tenants/tenantStatus';
 import FormSaaSPlan from './FormSaaSPlan';
+import type { PlanesSchemas } from '@/types/panel';
 
-interface PlanTenant {
-  id: string;
-  name: string;
-  status: string;
-  subscription_status: string;
-  billing_cycle: string;
-}
+type PlanTenant = PlanesSchemas['PlanTenant'];
 
-interface PlanDetailData {
-  id: string;
-  name: string;
-  slug: string;
-  code_internal?: string | null;
-  description?: string | null;
-  price_monthly: number;
-  price_yearly: number;
-  currency?: string | null;
-  limits?: Record<string, number | undefined>;
-  trial_config?: { has_trial?: boolean; trial_days?: number } | null;
-  consumption?: { storage_gb?: number; api_requests_monthly?: number } | null;
-  modules?: Record<string, unknown>;
-  support?: { level?: string; tickets_monthly?: number } | null;
-  status: string;
-  presentation_order?: number | null;
-  tenants: PlanTenant[];
-}
+type PlanDetailData = PlanesSchemas['PlanDetailData'];
 
 const LIMITS: { key: string; aliases: string[]; label: string; icon: React.ReactNode; tint: string; iconColor: string }[] = [
   { key: 'users', aliases: ['usuarios'], label: 'Usuarios', icon: <Users size={18} />, tint: 'bg-sky-50/70 border-sky-100', iconColor: 'text-sky-600 bg-sky-100' },
@@ -70,6 +49,7 @@ const limitText = (value: number | undefined) =>
   value === undefined || value === null ? '—' : value === -1 ? null : value.toLocaleString('es-PE');
 
 export default function PlanDetail() {
+  useModuleCatalog();
   const params = useParams<{ id: string }>();
   const [plan, setPlan] = useState<PlanDetailData | null>(null);
   const [loading, setLoading] = useState(true);

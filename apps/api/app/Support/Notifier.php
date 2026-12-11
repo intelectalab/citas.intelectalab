@@ -15,6 +15,207 @@ use Illuminate\Support\Str;
 class Notifier
 {
     public const ABSENCE_DAYS_AHEAD = 3;
+    public const KEEP_READ_DAYS = 90;
+    public const KEEP_UNREAD_DAYS = 180;
+
+    public const CATEGORIES = [
+        'appointments'  => ['label' => 'Citas nuevas, cambios y cancelaciones', 'desc' => 'Reservas en línea, citas que te agendan, reprogramaciones y cancelaciones.', 'prefixes' => ['appointment.booked', 'appointment.moved', 'appointment.cancelled', 'appointment.portal_', 'block.affected', 'class.']],
+        'confirmations' => ['label' => 'Citas sin confirmar y liberadas', 'desc' => 'Citas que siguen sin confirmar y las que se liberaron por eso.', 'prefixes' => ['appointment.unconfirmed', 'appointment.released']],
+        'team'          => ['label' => 'Ausencias del equipo y salas', 'desc' => 'Vacaciones y permisos que se acercan, y salas o equipos que dejan de funcionar.', 'prefixes' => ['block.soon', 'room.']],
+        'walkin'        => ['label' => 'Cola sin cita y lista de espera', 'desc' => 'Quien se anota en la cola y los horarios que se liberan para la lista de espera.', 'prefixes' => ['walkin.', 'waitlist.']],
+        'money'         => ['label' => 'Caja, pagos y devoluciones', 'desc' => 'Pagos en línea, diferencias de caja y devoluciones por aprobar.', 'prefixes' => ['cash.', 'refund.', 'payment.']],
+        'customers'     => ['label' => 'Clientes', 'desc' => 'Paquetes, membresías, presupuestos, controles, encuestas, respuestas por correo y clientes que ya no pueden reservar.', 'prefixes' => ['package.', 'membership.', 'quote.', 'recall.', 'survey.', 'customer.', 'inbox.']],
+        'stock'         => ['label' => 'Stock', 'desc' => 'Productos que se acaban y reposiciones.', 'prefixes' => ['inventory.']],
+        'records'       => ['label' => 'Fichas y atenciones', 'desc' => 'Fichas sin firmar, atenciones abiertas y accesos de emergencia.', 'prefixes' => ['record.', 'attention.']],
+    ];
+
+    private static ?bool $personal = null;
+
+    public static function categoryOf(string $type): ?string
+    {
+        foreach (self::CATEGORIES as $key => $category) {
+            foreach ($category['prefixes'] as $prefix) {
+                if (str_starts_with($type, $prefix)) {
+                    return $key;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public static function personalReady(): bool
+    {
+        return self::$personal ??= Schema::hasColumn('users', 'notice_settings');
+    }
+
+    public static function settingsOf(User $user): array
+    {
+        $saved = self::personalReady() ? $user->getAttribute('notice_settings') : null;
+        $own = is_array($saved) ? $saved : [];
+        $tenant = $user->tenant_id ? Tenant::find($user->tenant_id) : null;
+        $categories = [];
+        $emailDefault = $tenant ? (bool) RuleCatalog::value($tenant, 'notices.email') : false;
+
+        foreach (self::CATEGORIES as $key => $category) {
+            $default = $tenant ? (bool) RuleCatalog::value($tenant, "notices.{$key}") : true;
+            $chosen = $own['on'][$key] ?? null;
+            $mail = $own['email'][$key] ?? null;
+
+            $categories[] = [
+                'key'           => $key,
+                'label'         => $category['label'],
+                'desc'          => $category['desc'],
+                'on'            => is_bool($chosen) ? $chosen : $default,
+                'default'       => $default,
+                'own'           => is_bool($chosen),
+                'email'         => is_bool($mail) ? $mail : $emailDefault,
+                'email_default' => $emailDefault,
+                'email_own'     => is_bool($mail),
+            ];
+        }
+
+        $companyDays = $tenant ? (int) RuleCatalog::value($tenant, 'notices.absence_days') : self::ABSENCE_DAYS_AHEAD;
+        $days = isset($own['absence_days']) && is_int($own['absence_days']) ? $own['absence_days'] : null;
+
+        return [
+            'categories'           => $categories,
+            'absence_days'         => $days ?? $companyDays,
+            'company_absence_days' => $companyDays,
+            'own_absence_days'     => $days !== null,
+            'ready'                => self::personalReady(),
+            'email_address'        => $user->email ? (string) $user->email : null,
+            'email_ready'          => PlatformMail::$outbox !== null || PlatformMail::ready(),
+        ];
+    }
+
+    private static function ownSettings(string $userId): array
+    {
+        if (!self::personalReady()) {
+            return [];
+        }
+
+        $raw = DB::table('users')->where('id', $userId)->value('notice_settings');
+        $own = is_string($raw) ? json_decode($raw, true) : (is_array($raw) ? $raw : null);
+
+        return is_array($own) ? $own : [];
+    }
+
+    public static function wantsEmail(string $tenantId, string $userId, string $type): bool
+    {
+        $category = self::categoryOf($type);
+
+        if ($category === null) {
+            return false;
+        }
+
+        $chosen = self::ownSettings($userId)['email'][$category] ?? null;
+
+        if (is_bool($chosen)) {
+            return $chosen;
+        }
+
+        $tenant = Tenant::find($tenantId);
+
+        return $tenant ? (bool) RuleCatalog::value($tenant, 'notices.email') : false;
+    }
+
+    private static function mailOut(string $tenantId, string $userId, string $type, string $title, ?string $body, ?string $link): void
+    {
+        if ((PlatformMail::$outbox === null && !PlatformMail::ready()) || !self::wantsEmail($tenantId, $userId, $type)) {
+            return;
+        }
+
+        $user = DB::table('users')->where('id', $userId)->where('status', 'active')->first(['email', 'first_name']);
+
+        if (!$user || !$user->email) {
+            return;
+        }
+
+        $tenant = Tenant::find($tenantId);
+        $url = $link ? rtrim((string) config('app.frontend_url'), '/') . '/' . ltrim($link, '/') : null;
+        $html = '<p>Hola ' . e((string) $user->first_name) . ':</p>'
+            . '<p><strong>' . e($title) . '</strong></p>'
+            . ($body ? '<p>' . nl2br(e($body)) . '</p>' : '')
+            . ($url ? '<p><a href="' . e($url) . '">Ver en el sistema</a></p>' : '')
+            . '<p style="font-size:12px;color:#64748b">Recibes este correo porque lo elegiste en Notificaciones → Qué avisos recibo. Ahí puedes apagarlo.</p>';
+        $send = fn () => PlatformMail::trySend((string) $user->email, $title, $html, $tenant);
+
+        if (PlatformMail::$outbox !== null) {
+            $send();
+
+            return;
+        }
+
+        TenantJobs::afterResponse($send, $tenantId);
+    }
+
+    public static function wants(string $tenantId, string $userId, string $type): bool
+    {
+        $category = self::categoryOf($type);
+
+        if ($category === null) {
+            return true;
+        }
+
+        $chosen = null;
+
+        if (self::personalReady()) {
+            $raw = DB::table('users')->where('id', $userId)->value('notice_settings');
+            $own = is_string($raw) ? json_decode($raw, true) : (is_array($raw) ? $raw : null);
+            $chosen = is_array($own) ? ($own['on'][$category] ?? null) : null;
+        }
+
+        if (is_bool($chosen)) {
+            return $chosen;
+        }
+
+        $tenant = Tenant::find($tenantId);
+
+        return $tenant ? (bool) RuleCatalog::value($tenant, "notices.{$category}") : true;
+    }
+
+    public static function absenceDaysFor(Tenant $tenant, string $userId): int
+    {
+        if (self::personalReady()) {
+            $raw = DB::table('users')->where('id', $userId)->value('notice_settings');
+            $own = is_string($raw) ? json_decode($raw, true) : null;
+
+            if (is_array($own) && isset($own['absence_days']) && is_int($own['absence_days'])) {
+                return $own['absence_days'];
+            }
+        }
+
+        return (int) RuleCatalog::value($tenant, 'notices.absence_days');
+    }
+
+    public static function frontDeskIds(string $tenantId, ?string $branchId, array $slugs = ['reception', 'cashier']): array
+    {
+        if (!$branchId || !($tenant = Tenant::find($tenantId)) || !RuleCatalog::value($tenant, 'notices.front_desk')) {
+            return [];
+        }
+
+        return User::where('tenant_id', $tenantId)
+            ->where('status', 'active')
+            ->whereHas('roles', fn ($r) => $r->whereIn('slug', $slugs))
+            ->get()
+            ->filter(fn (User $user) => in_array($branchId, Access::branchesOf($user), true))
+            ->pluck('id')
+            ->values()
+            ->all();
+    }
+
+    public static function prune(): int
+    {
+        if (!self::available()) {
+            return 0;
+        }
+
+        return (int) Rls::bypass(fn () => DB::table('user_notifications')
+            ->where(fn ($q) => $q->where(fn ($q) => $q->whereNotNull('read_at')->where('created_at', '<', now()->subDays(self::KEEP_READ_DAYS)))
+                ->orWhere('created_at', '<', now()->subDays(self::KEEP_UNREAD_DAYS)))
+            ->delete());
+    }
 
     public static function available(): bool
     {
@@ -43,6 +244,7 @@ class Notifier
             $appointment->loadMissing(['customer', 'service', 'professional', 'branch']);
             $professionalUser = $appointment->professional?->user_id;
             $admins = array_merge(self::adminIds($appointment->tenant_id), self::managerIds($appointment->tenant_id, $appointment->branch_id));
+            $desk = self::frontDeskIds($appointment->tenant_id, $appointment->branch_id);
 
             if ($byCustomer) {
                 [$type, $title] = match (true) {
@@ -51,14 +253,18 @@ class Notifier
                     $cancelled => ['appointment.portal_cancelled', 'Un cliente canceló su cita'],
                     default    => ['appointment.portal_confirmed', 'Cita confirmada por el cliente'],
                 };
-                $recipients = $confirmed ? [$professionalUser] : [$professionalUser, ...$admins];
+                $recipients = $confirmed ? [$professionalUser] : [$professionalUser, ...$admins, ...$desk];
             } else {
                 [$type, $title] = match (true) {
                     $created => ['appointment.booked', 'Te agendaron una cita'],
                     $moved   => ['appointment.moved', 'Reprogramaron una cita'],
                     default  => ['appointment.cancelled', 'Cancelaron una cita'],
                 };
-                $recipients = $cancelled ? [$professionalUser, ...$admins] : [$professionalUser];
+                $recipients = match (true) {
+                    $cancelled => [$professionalUser, ...$admins, ...$desk],
+                    $moved     => [$professionalUser, ...$desk],
+                    default    => [$professionalUser],
+                };
             }
 
             $recipients = array_diff(array_filter($recipients), [$byCustomer ? null : $actor->id]);
@@ -99,7 +305,7 @@ class Notifier
             $blocks = AvailabilityBlock::where('tenant_id', $tenant->id)
                 ->whereNotNull('professional_id')
                 ->where('starts_at', '>', now()->toIso8601String())
-                ->where('starts_at', '<=', now()->addDays(self::ABSENCE_DAYS_AHEAD)->toIso8601String())
+                ->where('starts_at', '<=', now()->addDays(30)->toIso8601String())
                 ->with('professional')
                 ->get();
 
@@ -107,6 +313,7 @@ class Notifier
                 return;
             }
 
+            $daysFor = [];
             $admins = self::adminIds($tenant->id);
             $timezone = $tenant->zone();
             $format = fn ($date) => Carbon::parse($date)->setTimezone($timezone)->locale('es')->isoFormat('ddd D [de] MMM, HH:mm');
@@ -117,6 +324,12 @@ class Notifier
                 $range = "{$format($block->starts_at)} a {$format($block->ends_at)}";
 
                 foreach (array_unique(array_filter([$professionalUser, ...$admins])) as $userId) {
+                    $days = $daysFor[$userId] ??= self::absenceDaysFor($tenant, $userId);
+
+                    if ($days <= 0 || Carbon::parse($block->starts_at)->gt(now()->addDays($days))) {
+                        continue;
+                    }
+
                     $own = $userId === $professionalUser;
 
                     self::send(
@@ -183,7 +396,7 @@ class Notifier
                         'appointment.unconfirmed',
                         $count === 1 ? 'Una cita sigue sin confirmar' : "{$count} citas siguen sin confirmar",
                         ($count === 1 ? 'Es del ' : 'Son del ') . $day . '. Conviene llamar para confirmar.' . $warning,
-                        '/appointments',
+                        "/appointments?sin_confirmar=1&dia={$date}",
                         null,
                         null,
                         "confirm-due-day:{$date}",
@@ -239,8 +452,14 @@ class Notifier
             $timezone = $appointment->branch?->timezone ?: ($tenant->zone());
             $when = Carbon::parse($appointment->starts_at)->setTimezone($timezone)->locale('es')->isoFormat('ddd D [de] MMM, HH:mm');
             $people = $count === 1 ? 'Una persona de la lista de espera puede tomarlo' : "{$count} personas de la lista de espera pueden tomarlo";
+            $actor = \Illuminate\Support\Facades\Auth::user();
+            $actorId = $actor instanceof \App\Models\User ? $actor->id : null;
 
             foreach (self::adminIds($tenant->id) as $userId) {
+                if ($userId === $actorId) {
+                    continue;
+                }
+
                 self::send(
                     $tenant->id,
                     $userId,
@@ -309,8 +528,7 @@ class Notifier
             return false;
         }
 
-        $limit = Access::branchLimit($user);
-        if ($limit && $limit !== $entry->branch_id) {
+        if (Access::ownBranchLimit($user) !== null && !Access::worksInBranch($user, $entry->branch_id)) {
             return false;
         }
 
@@ -333,9 +551,7 @@ class Notifier
                     return false;
                 }
 
-                $limit = Access::branchLimit($user);
-
-                if ($limit && $branchId && $limit !== $branchId) {
+                if ($branchId && Access::ownBranchLimit($user) !== null && !Access::worksInBranch($user, $branchId)) {
                     return false;
                 }
 
@@ -397,6 +613,26 @@ class Notifier
         }
     }
 
+    public static function packageAlert(Tenant $tenant, object $package, string $kind, int $left, ?Carbon $expires = null): void
+    {
+        try {
+            if (!self::available()) {
+                return;
+            }
+
+            $who = Person::name(Customer::find($package->customer_id));
+            [$title, $body, $key] = $kind === 'low'
+                ? ["A {$who} le queda 1 sesión", "Del {$package->name}. Buen momento para ofrecerle renovarlo.", "package-low:{$package->id}"]
+                : ["El paquete de {$who} vence pronto", "El {$package->name} vence el " . $expires?->locale('es')->isoFormat('D [de] MMMM') . ' y aún le quedan ' . Packages::sessions($left) . '.', "package-expiring:{$package->id}:" . $expires?->format('Ymd')];
+
+            foreach (self::staffWith($tenant->id, 'packages.view', $package->branch_id ?? null) as $id) {
+                self::send($tenant->id, $id, "package.{$kind}", $title, $body, "/packages/{$package->id}", 'package', $package->id, $key);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
     public static function managerIds(string $tenantId, ?string $branchId): array
     {
         if (!$branchId) {
@@ -405,9 +641,11 @@ class Notifier
 
         return User::where('tenant_id', $tenantId)
             ->where('status', 'active')
-            ->where('branch_id', $branchId)
             ->whereHas('roles', fn ($r) => $r->where('slug', 'manager'))
+            ->get()
+            ->filter(fn (User $user) => in_array($branchId, Access::branchesOf($user), true))
             ->pluck('id')
+            ->values()
             ->all();
     }
 
@@ -428,7 +666,11 @@ class Notifier
 
     public static function send(string $tenantId, string $userId, string $type, string $title, ?string $body, ?string $link, ?string $entityType = null, ?string $entityId = null, ?string $dedupeKey = null): void
     {
-        DB::table('user_notifications')->insertOrIgnore([
+        if (!self::wants($tenantId, $userId, $type)) {
+            return;
+        }
+
+        $inserted = DB::table('user_notifications')->insertOrIgnore([
             'id'          => (string) Str::uuid(),
             'tenant_id'   => $tenantId,
             'user_id'     => $userId,
@@ -441,5 +683,9 @@ class Notifier
             'dedupe_key'  => $dedupeKey,
             'created_at'  => now(),
         ]);
+
+        if ($inserted > 0) {
+            self::mailOut($tenantId, $userId, $type, $title, $body, $link);
+        }
     }
 }

@@ -26,6 +26,7 @@ class Addons
         'whatsapp_month' => 'Mensajes de WhatsApp al mes',
         'appointments_month' => 'Citas al mes',
         'campaign_emails_month' => 'Correos de campañas al mes',
+        'sms_month' => 'SMS al mes',
     ];
 
     public const YEAR_MONTHS = 10;

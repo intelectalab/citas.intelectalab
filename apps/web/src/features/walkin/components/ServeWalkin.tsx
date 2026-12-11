@@ -12,6 +12,7 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 import { apiError } from '@/features/appointments/appointments';
 import type { WalkinCandidate, WalkinEntry } from '../walkin';
 
+import type { SinCitaSchemas } from '@/types/panel';
 interface ServeWalkinProps {
   entry: WalkinEntry | null;
   onClose: () => void;
@@ -34,7 +35,7 @@ export default function ServeWalkin({ entry, onClose, onServed }: ServeWalkinPro
     setReason('');
     setCandidates([]);
     setLoading(true);
-    api.get(`/walkins/${entry.id}/options`)
+    api.get<SinCitaSchemas['WalkinOptions']>(`/walkins/${entry.id}/options`)
       .then((res) => {
         const list: WalkinCandidate[] = res.data.candidates ?? [];
         setCandidates(list);
@@ -55,7 +56,7 @@ export default function ServeWalkin({ entry, onClose, onServed }: ServeWalkinPro
     try {
       setSaving(true);
       setError('');
-      const res = await api.post(`/walkins/${entry.id}/serve`, { professional_id: current.id, override_reason: forcing ? reason.trim() || null : null });
+      const res = await api.post<SinCitaSchemas['WalkinServed']>(`/walkins/${entry.id}/serve`, { professional_id: current.id, override_reason: forcing ? reason.trim() || null : null });
       onServed({ message: res.data.message, pending: res.data.pending ?? null, appointmentId: res.data.appointment.id });
     } catch (err) {
       setError(apiError(err, 'No se pudo pasar a atención.'));

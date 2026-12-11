@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/axios';
+import type { AccesosSchemas, RubrosSchemas, SitioSchemas } from '@/types/panel';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
 import { usePlatform } from '@/hooks/usePlatform';
 import PasswordRules, { PASSWORD_HINT, PASSWORD_WEAK, strongPassword } from '@/features/auth/components/PasswordRules';
 import { X, ArrowRight, User, Mail, Lock, Eye, EyeOff } from 'lucide-react';
+import { PERU_DEPARTMENTS } from '@/lib/departments';
 
 interface Plan {
   currency_symbol?: string;
@@ -17,12 +19,8 @@ interface Plan {
   features?: Record<string, any>;
 }
 
-interface BusinessType {
-  id: string;
-  slug: string;
-  name: string;
-  description: string | null;
-}
+type BusinessType = RubrosSchemas['BusinessTypeBase'];
+type CouponCheck = SitioSchemas['WebCouponCheck'];
 
 declare global {
   interface Window {
@@ -115,7 +113,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
   const turnstileId = useRef<string | null>(null);
 
   const loadFormToken = () => {
-    api.get('/register-tenant/start')
+    api.get<AccesosSchemas['SignupStart']>('/register-tenant/start')
       .then((res) => {
         setFormToken(res.data.form_token ?? '');
         setSiteKey(res.data.turnstile_site_key || null);
@@ -154,12 +152,12 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
   }, [isOpen, modalStep, siteKey]);
 
   useEffect(() => {
-    api.get('/business-types')
+    api.get<BusinessType[]>('/business-types')
       .then((res) => {
         setBusinessTypes(res.data);
         const params = new URLSearchParams(window.location.search);
         const rubro = params.get('rubro');
-        const match = rubro ? (res.data as BusinessType[]).find((type) => type.slug === rubro) : null;
+        const match = rubro ? res.data.find((type) => type.slug === rubro) : null;
         const coupon = (params.get('cupon') ?? '').toUpperCase();
         setFormData((current) => ({ ...current, business_type_id: current.business_type_id || match?.id || '', coupon: current.coupon || coupon }));
       })
@@ -175,7 +173,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
     setCouponError('');
     if (!formData.coupon.trim()) return;
     try {
-      const res = await api.post('/web/coupon', { code: formData.coupon, plan_id: selectedPlan.id });
+      const res = await api.post<CouponCheck>('/web/coupon', { code: formData.coupon, plan_id: selectedPlan.id });
       const preview = res.data.preview;
       setCouponText(preview
         ? `${res.data.text}: tu primer cobro mensual sería ${preview.symbol} ${preview.first_charge} en lugar de ${preview.symbol} ${preview.price}.`
@@ -230,7 +228,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
       let utm: Record<string, string> = {};
       try { utm = JSON.parse(localStorage.getItem('site_utm') ?? '{}') ?? {}; } catch {}
       const { coupon, heard_from, ...rest } = formData;
-      const response = await api.post('/register-tenant', {
+      const response = await api.post<AccesosSchemas['SignupDone']>('/register-tenant', {
         ...rest,
         plan_id: selectedPlan.id,
         ...(ref ? { ref } : {}),
@@ -242,8 +240,8 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
         ...(turnstileToken ? { turnstile_token: turnstileToken } : {}),
       });
 
-      const token = response.data.access_token || response.data.token;
-      const userData = response.data.user || response.data.data;
+      const token = response.data.access_token;
+      const userData = response.data.user;
 
       if (token) {
         localStorage.setItem('last_activity', String(Date.now()));
@@ -409,7 +407,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
                   clearable={false}
                   value={formData.department}
                   onChange={(e) => setFormData({ ...formData, department: String(e.target.value) })}
-                  options={['Lima', 'Arequipa', 'Trujillo'].map((name) => ({ value: name, label: name }))}
+                  options={PERU_DEPARTMENTS.map((name) => ({ value: name, label: name }))}
                 />
               </div>
               <div className="space-y-1">

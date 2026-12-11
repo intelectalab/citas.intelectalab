@@ -1,0 +1,789 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Consola - Rubros
+  version: 1.0.0
+  description: Rubros (tipos de negocio) con su plantilla de servicios, ficha, reglas y vocabulario, sus versiones y las empresas que lo usan. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /business-types:
+    get:
+      operationId: listPublicBusinessTypes
+      summary: Rubros activos (registro y catálogo de servicios)
+      responses:
+        '200':
+          description: Rubros
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BusinessTypeBase'
+  /admin/business-types:
+    get:
+      operationId: listBusinessTypes
+      summary: Rubros con su plantilla y cuántas empresas lo usan
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, inactive]
+      responses:
+        '200':
+          description: Rubros
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BusinessType'
+    post:
+      operationId: createBusinessType
+      summary: Crear un rubro
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessTypeInput'
+      responses:
+        '201':
+          description: Rubro creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessTypeSaved'
+  /admin/business-types/{business_type}:
+    parameters:
+      - $ref: '#/components/parameters/BusinessTypeId'
+    get:
+      operationId: showBusinessType
+      summary: Un rubro
+      responses:
+        '200':
+          description: Rubro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessType'
+    put:
+      operationId: updateBusinessType
+      summary: Cambiar un rubro
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessTypeInput'
+      responses:
+        '200':
+          description: Rubro guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessTypeSaved'
+    delete:
+      operationId: deleteBusinessType
+      summary: Eliminar un rubro que nadie usa
+      responses:
+        '200':
+          description: Eliminado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /admin/business-types/{business_type}/tenants:
+    parameters:
+      - $ref: '#/components/parameters/BusinessTypeId'
+    get:
+      operationId: businessTypeTenants
+      summary: Empresas del rubro y qué tienen desactualizado
+      responses:
+        '200':
+          description: Empresas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TypeTenant'
+  /admin/business-types/{business_type}/apply:
+    parameters:
+      - $ref: '#/components/parameters/BusinessTypeId'
+    post:
+      operationId: applyBusinessType
+      summary: Llevar los cambios del rubro a las empresas elegidas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tenant_ids]
+              properties:
+                tenant_ids:
+                  type: array
+                  items:
+                    type: string
+                parts:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Aplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessTypeApplied'
+  /admin/business-types/{business_type}/reset:
+    parameters:
+      - $ref: '#/components/parameters/BusinessTypeId'
+    post:
+      operationId: resetBusinessType
+      summary: Volver a la plantilla de fábrica
+      responses:
+        '200':
+          description: Rubro de fábrica
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessTypeReset'
+  /admin/business-types/{business_type}/versions:
+    parameters:
+      - $ref: '#/components/parameters/BusinessTypeId'
+    get:
+      operationId: businessTypeVersions
+      summary: Historial de versiones de la plantilla
+      responses:
+        '200':
+          description: Versiones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateVersionList'
+  /admin/business-types/{business_type}/versions/{version}:
+    parameters:
+      - $ref: '#/components/parameters/BusinessTypeId'
+      - $ref: '#/components/parameters/VersionNumber'
+    get:
+      operationId: businessTypeVersion
+      summary: Una versión con lo que tenía
+      responses:
+        '200':
+          description: Versión
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateVersionDetail'
+  /admin/business-types/{business_type}/versions/{version}/restore:
+    parameters:
+      - $ref: '#/components/parameters/BusinessTypeId'
+      - $ref: '#/components/parameters/VersionNumber'
+    post:
+      operationId: restoreBusinessTypeVersion
+      summary: Volver a una versión anterior
+      responses:
+        '200':
+          description: Rubro restaurado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessTypeSaved'
+  /admin/business-type-rules:
+    get:
+      operationId: businessTypeRuleCatalog
+      summary: Reglas que un rubro puede traer por defecto
+      responses:
+        '200':
+          description: Catálogo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleCatalogResponse'
+  /admin/business-type-roles:
+    get:
+      operationId: businessTypeRoleCatalog
+      summary: Roles de fábrica que un rubro puede cambiar
+      responses:
+        '200':
+          description: Catálogo de roles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RubroRoleCatalog'
+components:
+  parameters:
+    BusinessTypeId:
+      in: path
+      name: business_type
+      required: true
+      schema:
+        type: string
+        format: uuid
+    VersionNumber:
+      in: path
+      name: version
+      required: true
+      schema:
+        type: string
+  schemas:
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    BusinessTypeDependents:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        kind:
+          type: string
+          nullable: true
+        required:
+          type: boolean
+    BusinessTypeBase:
+      type: object
+      required: [id, slug, name, short_name, description, icon, color, vocabulary, modules_off, default_rules, dependents, sort_order, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        short_name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        icon:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        vocabulary:
+          type: object
+          additionalProperties:
+            type: string
+        modules_off:
+          type: array
+          items:
+            type: string
+        default_rules:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/RuleValue'
+        dependents:
+          $ref: '#/components/schemas/BusinessTypeDependents'
+        sort_order:
+          type: integer
+        status:
+          type: string
+          enum: [active, inactive]
+        created_at:
+          type: string
+        updated_at:
+          type: string
+    BusinessType:
+      allOf:
+        - $ref: '#/components/schemas/BusinessTypeBase'
+        - type: object
+          required: [template, tenants_count, outdated_tenants_count]
+          properties:
+            template:
+              $ref: '#/components/schemas/StoredTemplate'
+            tenants_count:
+              type: integer
+            outdated_tenants_count:
+              type: integer
+            has_factory:
+              type: boolean
+              description: Solo al ver un rubro
+    BusinessTypeSaved:
+      allOf:
+        - $ref: '#/components/schemas/BusinessTypeBase'
+        - type: object
+          required: [template]
+          properties:
+            template:
+              $ref: '#/components/schemas/StoredTemplate'
+            has_factory:
+              type: boolean
+            message:
+              type: string
+    BusinessTypeReset:
+      allOf:
+        - $ref: '#/components/schemas/BusinessType'
+        - type: object
+          required: [message]
+          properties:
+            message:
+              type: string
+    BusinessTypeInput:
+      type: object
+      properties:
+        name:
+          type: string
+        short_name:
+          type: string
+        slug:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        icon:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        sort_order:
+          type: integer
+        status:
+          type: string
+          enum: [active, inactive]
+        vocabulary:
+          type: object
+          additionalProperties:
+            type: string
+            nullable: true
+        modules_off:
+          type: array
+          items:
+            type: string
+        default_rules:
+          type: object
+          additionalProperties:
+            allOf:
+              - $ref: '#/components/schemas/RuleValue'
+            nullable: true
+        dependents:
+          $ref: '#/components/schemas/BusinessTypeDependents'
+        template:
+          $ref: '#/components/schemas/BusinessTemplate'
+    BusinessTypeApplied:
+      type: object
+      required: [message, applied]
+      properties:
+        message:
+          type: string
+        applied:
+          type: integer
+    TemplateVersionList:
+      type: object
+      required: [ready, versions]
+      properties:
+        ready:
+          type: boolean
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateVersion'
+    TemplateVersionDetail:
+      allOf:
+        - $ref: '#/components/schemas/TemplateVersion'
+        - type: object
+          required: [snapshot]
+          properties:
+            snapshot:
+              $ref: '#/components/schemas/TemplateSnapshot'
+    RuleCatalogResponse:
+      type: object
+      required: [groups, rules]
+      properties:
+        groups:
+          type: object
+          additionalProperties:
+            type: string
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleDefinition'
+    StoredTemplate:
+      type: object
+      description: Plantilla guardada del rubro; un rubro nuevo puede tenerla vacía
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateCategory'
+        record_template:
+          allOf:
+            - $ref: '#/components/schemas/TemplateRecord'
+          nullable: true
+        rooms:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateRoom'
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateBundle'
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateBundle'
+    BusinessTemplate:
+      type: object
+      required: [categories, record_template]
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateCategory'
+        record_template:
+          allOf:
+            -
+              $ref: '#/components/schemas/TemplateRecord'
+          nullable: true
+        rooms:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateRoom'
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateBundle'
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateBundle'
+        roles:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/TemplateRole'
+    TemplateRole:
+      type: object
+      properties:
+        name: {type: string}
+        description: {type: string}
+        scope: {type: string, enum: [tenant, branch, own]}
+        permissions:
+          type: array
+          items: {type: string}
+    RubroRoleCatalog:
+      type: object
+      required: [roles, modules, scopes]
+      properties:
+        roles:
+          type: array
+          items:
+            type: object
+            required: [slug, name, description, scope, permissions]
+            properties:
+              slug: {type: string}
+              name: {type: string}
+              description: {type: string}
+              scope: {type: string, enum: [tenant, branch, own]}
+              permissions:
+                type: array
+                items: {type: string}
+        modules:
+          type: array
+          items:
+            type: object
+            required: [key, label, actions]
+            properties:
+              key: {type: string}
+              label: {type: string}
+              actions:
+                type: array
+                items:
+                  type: object
+                  required: [name, label]
+                  properties:
+                    name: {type: string}
+                    label: {type: string}
+        scopes:
+          type: object
+          additionalProperties: {type: string}
+    TemplateService:
+      type: object
+      required: [name, duration_minutes, price]
+      properties:
+        code:
+          type: string
+          nullable: true
+        name:
+          type: string
+        duration_minutes:
+          type: number
+        price:
+          type: number
+        buffer_after_minutes:
+          type: number
+        uses_record:
+          type: boolean
+        requires_deposit:
+          type: boolean
+        online_booking:
+          type: boolean
+        is_virtual:
+          type: boolean
+        kind:
+          type: string
+          enum: [individual, group]
+        capacity:
+          type: number
+        recall:
+          type: object
+          required: [label, days]
+          properties:
+            label:
+              type: string
+            days:
+              oneOf:
+                -
+                  type: number
+                -
+                  type: string
+                  enum: [""]
+            service_code:
+              type: string
+          nullable: true
+        active:
+          type: boolean
+        rooms:
+          type: array
+          items:
+            type: string
+      additionalProperties: {}
+    TemplateCategory:
+      type: object
+      required: [name, services]
+      properties:
+        name:
+          type: string
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateService'
+      additionalProperties: {}
+    TemplateField:
+      type: object
+      required: [key, label, type]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+        required:
+          type: boolean
+        options:
+          type: array
+          items:
+            type: string
+        placeholder:
+          type: string
+        days:
+          oneOf:
+            -
+              type: number
+            -
+              type: string
+              enum: [""]
+      additionalProperties: {}
+    TemplateRecord:
+      type: object
+      required: [name, fields]
+      properties:
+        name:
+          type: string
+        consent_text:
+          type: string
+          nullable: true
+        require_consent:
+          type: boolean
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateField'
+      additionalProperties: {}
+    TemplateRoom:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          nullable: true
+        kind:
+          type: string
+          enum: [room, equipment]
+    TemplateBundle:
+      type: object
+      required: [name, price, items]
+      properties:
+        name:
+          type: string
+        price:
+          type: number
+        validity_days:
+          type: number
+        discount_percent:
+          type: number
+        items:
+          type: array
+          items:
+            type: object
+            required: [code, sessions]
+            properties:
+              code:
+                type: string
+              sessions:
+                type: number
+    RuleDefinition:
+      type: object
+      required: [key, group, group_label, type, label, desc, factory, decimal, min, max, options]
+      properties:
+        key:
+          type: string
+        group:
+          type: string
+        group_label:
+          type: string
+        type:
+          type: string
+          enum: [bool, number, select]
+        label:
+          type: string
+        desc:
+          type: string
+        factory:
+          allOf:
+            -
+              $ref: '#/components/schemas/RuleValue'
+          nullable: true
+        decimal:
+          type: boolean
+        min:
+          type: number
+          nullable: true
+        max:
+          type: number
+          nullable: true
+        options:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                oneOf:
+                  -
+                    type: string
+                  -
+                    type: number
+              label:
+                type: string
+          nullable: true
+    RuleValue:
+      oneOf:
+        -
+          type: string
+        -
+          type: number
+        -
+          type: boolean
+    TemplateVersion:
+      type: object
+      required: [id, number, reason, reason_label, restored_from, by, at, summary, current]
+      properties:
+        id:
+          type: string
+        number:
+          type: number
+        reason:
+          type: string
+        reason_label:
+          type: string
+        restored_from:
+          type: number
+          nullable: true
+        by:
+          type: string
+          nullable: true
+        at:
+          type: string
+        summary:
+          type: string
+        changes:
+          type: string
+          nullable: true
+        current:
+          type: boolean
+    TemplateSnapshot:
+      type: object
+      properties:
+        template:
+          type: object
+          properties:
+            categories:
+              type: array
+              items:
+                type: object
+                required: [name]
+                properties:
+                  name:
+                    type: string
+                  services:
+                    type: array
+                    items:
+                      type: object
+                      required: [name]
+                      properties:
+                        name:
+                          type: string
+                        code:
+                          type: string
+                        price:
+                          type: number
+                        duration_minutes:
+                          type: number
+            record_template:
+              type: object
+              properties:
+                name:
+                  type: string
+              nullable: true
+        default_rules:
+          type: object
+          additionalProperties: {}
+        modules_off:
+          type: array
+          items:
+            type: string
+        vocabulary:
+          type: object
+          additionalProperties:
+            type: string
+    TypeTenant:
+      type: object
+      required: [id, name, status, synced_at, outdated]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+        synced_at:
+          type: string
+          nullable: true
+        outdated:
+          type: array
+          items:
+            type: string

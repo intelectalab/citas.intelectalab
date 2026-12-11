@@ -14,6 +14,7 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 import Switch from '@/app/components/common/Switch';
 import Select from '@/app/components/common/Select';
 import CurrencySettings from './CurrencySettings';
+import CompanyAccessCard from './CompanyAccessCard';
 import BookingPageSettings from './BookingPageSettings';
 import ChannelSettings from './ChannelSettings';
 import IntegrationsSettings from './IntegrationsSettings';
@@ -22,51 +23,17 @@ import MessagingSettings from './MessagingSettings';
 import WhatsAppSettings from './WhatsAppSettings';
 import DataExportsLog from './DataExportsLog';
 import { currencySymbol } from '@/lib/currency';
-import { MODULE_HINTS } from '@/lib/modules';
+import { MODULE_HINTS, MODULE_OFF_EFFECTS } from '@/lib/modules';
+import { useModuleCatalog } from '@/lib/useModuleCatalog';
 import InfoTip from '@/app/components/common/InfoTip';
 
-interface SettingsModule {
-  key: string;
-  name: string;
-  is_core: boolean;
-  enabled: boolean;
-  can_toggle: boolean;
-  locked: 'core' | 'plan' | 'platform' | 'no_subscription' | null;
-}
+import type { ConfiguracionSchemas } from '@/types/panel';
+type SettingsModule = ConfiguracionSchemas['SettingsModule'];
 
-interface SettingsPayload {
-  tenant: { name: string; code: string; business_type_name: string | null; plan_name: string | null };
-  modules: SettingsModule[];
-  vocabulary: { defaults: Record<string, string>; overrides: Record<string, string> };
-  dependents?: { enabled: boolean };
-  appointment_statuses?: AppointmentStatus[];
-  booking_rules?: BookingRules & { uses_confirmation: boolean };
-  resources?: { equipment_down: EquipmentDown } | null;
-  sales_rules?: { prices_include_tax: boolean; tax_rate: number; require_open_cash: boolean; partial_payments: boolean; cash_tolerance: number; auto_register?: boolean; refund_days?: number; pay_before_service?: boolean; arrive_minutes?: number; cash_review_over?: number; refund_approval_over?: number; tips_enabled?: boolean; max_discount?: number } | null;
-  commission_rules?: { base: 'net' | 'gross'; on_products: boolean; on_package_use: boolean; auto_approve: boolean } | null;
-  inventory_rules?: { allow_negative: boolean; consume_on_service: boolean; transfer_two_step: boolean; cost_method: CostMethod; alert_min_stock: boolean } | null;
-  loyalty_rules?: { points_enabled: boolean; amount_per_point: number; point_value: number; min_redeem_points: number; points_validity_days: number; gift_cards_enabled: boolean; gift_card_validity_days: number; vip_multiplier?: number } | null;
-  quote_rules?: { validity_days: number; allow_installments: boolean; auto_create_sale: boolean; track_clinical_zones: boolean; plan_validity_days?: number; cancel_policy?: QuoteCancelPolicy; portal_accept?: boolean } | null;
-  walkin_rules?: { self_checkin: boolean; max_wait: number } | null;
-  classes_rules?: { waitlist: boolean; auto_promote: boolean; portal_leave_hours: number } | null;
-  waitlist_rules?: { enabled: boolean; notify_mode: 'all' | 'first'; reply_hours: number; offers_ready?: boolean } | null;
-  membership_rules?: { grace_days: number } | null;
-  penalty_rules?: { enabled: boolean; no_show_percent: number; late_cancel_percent: number; window_hours: number } | null;
-  booking_misses?: { action: MissAction; limit: number; block_days: number; count_late_cancel?: boolean; window_hours?: number; deposit_percent?: number } | null;
-  payment_rules?: { require_deposit: boolean; deposit_minutes: number; deposit_refund_hours: number; deposit_on_cancel?: 'credit' | 'refund'; link_hours: number; booking: boolean } | null;
-  session_idle_minutes?: number;
-  session_idle_roles?: { id: string; name: string; minutes: number | null }[];
-  help_enabled?: boolean;
-  mfa_admin?: boolean;
-  lock_attempts?: number;
-  mfa_ready?: boolean;
-  session_portal_idle_minutes?: number;
-  customer_groups?: { inactive_days: number; frequent_visits: number; vip_spend: number; manager_scope?: 'branch' | 'choose' } | null;
-  factory?: Partial<SettingsPayload>;
-}
+type SettingsPayload = ConfiguracionSchemas['TenantSettings'];
 
-type EquipmentDown = 'none' | 'observe' | 'disable';
-type CostMethod = 'last' | 'average' | 'none';
+type EquipmentDown = ConfiguracionSchemas['EquipmentDown'];
+type CostMethod = ConfiguracionSchemas['CostMethod'];
 
 const COST_METHOD_OPTIONS: { id: CostMethod; title: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'last', title: 'Último costo de compra', hint: 'El costo del producto pasa a ser el de la última recepción de compra.', icon: <TrendingUp size={18} /> },
@@ -80,9 +47,9 @@ const EQUIPMENT_DOWN_OPTIONS: { id: EquipmentDown; title: string; hint: string; 
   { id: 'disable', title: 'Dejar la sala fuera de uso', hint: 'La sala pasa sola a "Fuera de uso" mientras el equipo no vuelva, y regresa sola cuando vuelve.', icon: <PowerOff size={18} /> },
 ];
 
-type OnMiss = 'notify' | 'notify_release' | 'release';
+type OnMiss = ConfiguracionSchemas['OnMiss'];
 
-type MissAction = 'none' | 'note' | 'block' | 'deposit';
+type MissAction = ConfiguracionSchemas['MissAction'];
 
 const MISS_OPTIONS: { id: MissAction; title: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'none', title: 'No pasa nada', hint: 'La cita queda como "No asistió" y nada más.', icon: <Minus size={18} /> },
@@ -91,12 +58,7 @@ const MISS_OPTIONS: { id: MissAction; title: string; hint: string; icon: React.R
   { id: 'deposit', title: 'Nota y pedir adelanto para reservar en línea', hint: 'Al llegar a cierto número de faltas sigue pudiendo reservar por el portal, pero paga un adelanto antes de que se aparte la hora. Necesita el pago en línea conectado.', icon: <Wallet size={18} /> },
 ];
 
-interface BookingRules {
-  confirm_deadline_hours: number;
-  confirm_on_miss: OnMiss;
-  confirm_release_hours: number;
-  cancel_window_hours: number;
-}
+type BookingRules = ConfiguracionSchemas['BookingRules'];
 
 const ON_MISS_OPTIONS: { id: OnMiss; title: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'notify', title: 'Solo avisar', hint: 'La cita se mantiene. Se avisa al equipo para que llame a confirmar.', icon: <BellRing size={18} /> },
@@ -104,7 +66,7 @@ const ON_MISS_OPTIONS: { id: OnMiss; title: string; hint: string; icon: React.Re
   { id: 'release', title: 'Liberar de inmediato', hint: 'Al vencer el plazo la cita se cancela y el horario queda libre.', icon: <Unlock size={18} /> },
 ];
 
-type QuoteCancelPolicy = 'unused_quote' | 'unused_normal' | 'none';
+type QuoteCancelPolicy = ConfiguracionSchemas['QuoteCancelPolicy'];
 
 const QUOTE_CANCEL_OPTIONS: { id: QuoteCancelPolicy; title: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'unused_quote', title: 'Lo usado al precio del presupuesto', hint: 'Respeta el descuento del plan. Ej.: 10 sesiones por S/ 800 y usó 4: lo usado vale S/ 320 y se devuelve lo que pagó de más.', icon: <FileText size={18} /> },
@@ -277,6 +239,7 @@ const sameValue = (a: unknown, b: unknown) => (typeof a === 'number' || typeof b
 const SECTION_LABELS = Object.fromEntries(SECTION_GROUPS.flatMap((g) => g.sections.map((s) => [s.id, s.label]))) as Record<SectionId, string>;
 
 export default function TenantSettings() {
+  useModuleCatalog();
   const { user, loading: authLoading, refetchUser, can } = useAuth();
   const vocab = useVocabulary();
   const [data, setData] = useState<SettingsPayload | null>(null);
@@ -429,7 +392,7 @@ export default function TenantSettings() {
       return;
     }
 
-    api.get('/tenant-settings')
+    api.get<ConfiguracionSchemas['TenantSettings']>('/tenant-settings')
       .then((res) => apply(res.data))
       .catch(() => setMessage({ type: 'error', text: 'No se pudo cargar la configuración.' }))
       .finally(() => setLoading(false));
@@ -586,7 +549,7 @@ export default function TenantSettings() {
     try {
       setSaving(true);
       setMessage(null);
-      const res = await api.put('/tenant-settings', payload);
+      const res = await api.put<ConfiguracionSchemas['TenantSettings']>('/tenant-settings', payload);
       apply(res.data);
       await refetchUser();
       setMessage({ type: 'ok', text: 'Guardado.', section: id });
@@ -909,6 +872,14 @@ export default function TenantSettings() {
         <p className="text-xs text-slate-500">
           Tus clientes usan el código de empresa para crear su cuenta. El rubro y el plan los cambia el equipo de la plataforma.
         </p>
+        <CompanyAccessCard
+          canSave={canSave}
+          allowSignup={data.tenant.allow_customer_signup}
+          onChanged={(values) => {
+            setData((prev) => (prev ? { ...prev, tenant: { ...prev.tenant, ...values } } : prev));
+            if (values.code) refetchUser();
+          }}
+        />
       </section>
       )}
 
@@ -942,6 +913,18 @@ export default function TenantSettings() {
                 </label>
               );
             })}
+          </div>
+        )}
+
+        {toggleable.some((m) => m.enabled && modulesOff.includes(m.key)) && (
+          <div data-module-off-effects className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 space-y-1.5">
+            <p className="font-semibold">Al guardar, esto deja de funcionar:</p>
+            <ul className="space-y-1 list-disc pl-5">
+              {toggleable.filter((m) => m.enabled && modulesOff.includes(m.key)).map((m) => (
+                <li key={m.key}><span className="font-semibold">{m.name}:</span> {MODULE_OFF_EFFECTS[m.key] ?? 'Deja de verse en el menú de todo tu equipo.'}</li>
+              ))}
+            </ul>
+            <p className="text-xs">No se borra nada: todo lo registrado vuelve a verse si lo enciendes otra vez.</p>
           </div>
         )}
 
@@ -1078,6 +1061,25 @@ export default function TenantSettings() {
                   </div>
                 </div>
               )}
+
+              {(() => {
+                const saved = data.booking_rules;
+                if (!saved) return null;
+                const deadline = Number(bookingRules.deadline || 0);
+                const strictness = (mode: string) => (mode === 'release' ? 2 : mode === 'notify_release' ? 1 : 0);
+                const stricter = deadline > 0 && (
+                  deadline > saved.confirm_deadline_hours
+                  || strictness(bookingRules.onMiss) > strictness(saved.confirm_on_miss)
+                  || (bookingRules.onMiss === 'notify_release' && Number(bookingRules.release || 0) > saved.confirm_release_hours)
+                );
+                if (!stricter) return null;
+                const pending = saved.pending_upcoming ?? 0;
+                return (
+                  <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-rules-warning>
+                    Al guardar, la regla nueva vale también para las citas ya agendadas que siguen sin confirmar{pending > 0 ? ` (hoy hay ${pending} ${pending === 1 ? 'cita próxima' : 'citas próximas'} así)` : ''}: {strictness(bookingRules.onMiss) > 0 ? 'alguna podría liberarse antes de que el cliente alcance a confirmar' : 'se pedirá la confirmación con más anticipación'}. Si quieres, avísales antes de cambiarla.
+                  </p>
+                );
+              })()}
 
               {Number(bookingRules.deadline || 0) > 0 && bookingRules.onMiss === 'notify_release' && (
                 <div className="flex flex-wrap items-center gap-3" data-row="release-hours">
@@ -1387,7 +1389,7 @@ export default function TenantSettings() {
         </section>
       )}
 
-      {show('moneda') && <CurrencySettings />}
+      {show('moneda') && <CurrencySettings onDirtyChange={markExternal('moneda')} />}
 
       {show('pagina') && <BookingPageSettings />}
       {show('pagina') && <ChannelSettings />}

@@ -24,4 +24,6 @@ return [
         'block_when_unavailable' => env('ANTIVIRUS_BLOCK_WHEN_UNAVAILABLE', false),
     ],
 
+    'platform_password' => env('PLATFORM_ADMIN_PASSWORD'),
+
 ];

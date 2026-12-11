@@ -19,46 +19,16 @@ import WhatsAppTemplatesCatalog, { TEMPLATE_TONES, type CatalogTemplate, type Me
 import Badge from '@/app/components/common/Badge';
 import Link from 'next/link';
 
+import type { CanalesSchemas } from '@/types/panel';
 const cardClass = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4';
 
 type Provider = 'none' | 'simulated' | 'cloud' | '360dialog';
-type MetaTemplate = { name: string; language: string; params: number; body: string };
-type Template = { name: string; language: string };
+type MetaTemplate = CanalesSchemas['MetaTemplate'];
+type Template = CanalesSchemas['Template'];
 
-interface Rules {
-  channel: 'email' | 'whatsapp' | 'both';
-  consent: 'required' | 'unless_revoked';
-  assistant_enabled: boolean;
-  assistant_module?: boolean;
-  blocked_words: string;
-  assistant_can_book: boolean;
-  assistant_handoff_minutes: number;
-}
+type Rules = CanalesSchemas['WhatsAppRules'];
 
-interface Payload {
-  status: WhatsAppStatus;
-  simulate_forced: boolean;
-  webhook_url: string;
-  config: {
-    provider: 'simulated' | 'cloud' | '360dialog';
-    phone_number_id: string;
-    business_account_id: string;
-    display_phone: string;
-    token_saved: string | null;
-    app_secret_saved: string | null;
-    verify_token: string | null;
-    templates: Record<string, Template>;
-    tested_at: string | null;
-    test_message: string | null;
-    saved_at: string | null;
-  } | null;
-  notices: { kind: string; label: string; vars: { position: number; token: string; label: string }[] }[];
-  rules: Rules;
-  assistant: { provider: string; connected: boolean; stats: { action: string; label: string; total: number }[]; ai: AssistantAi };
-  log: IntegrationLogEntry[];
-  waiting: number;
-  meta_templates?: MetaTemplatesInfo;
-}
+type Payload = CanalesSchemas['WhatsAppSettings'];
 
 const EMPTY = { phone_number_id: '', business_account_id: '', display_phone: '', token: '', app_secret: '', verify_token: '' };
 
@@ -103,7 +73,7 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
   };
 
   useEffect(() => {
-    api.get('/messaging/whatsapp')
+    api.get<CanalesSchemas['WhatsAppSettings']>('/messaging/whatsapp')
       .then((res) => apply(res.data))
       .catch((err) => setError(apiError(err, 'No se pudo cargar WhatsApp.')));
   }, []);
@@ -162,7 +132,7 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
     try {
       setBusy(true);
       setError('');
-      const res = await api.get('/messaging/whatsapp/templates');
+      const res = await api.get<CanalesSchemas['WhatsAppTemplates']>('/messaging/whatsapp/templates');
       if (res.data.ok) {
         setMetaTemplates(res.data.templates);
         if (data && data.meta_templates && res.data.catalog) setData({ ...data, meta_templates: { ...data.meta_templates, catalog: res.data.catalog as CatalogTemplate[], synced_at: new Date().toISOString() } });
@@ -182,7 +152,7 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
       setBusy(true);
       setError('');
       setRulesNotice('');
-      const res = await api.put('/messaging/whatsapp/rules', rules);
+      const res = await api.put<CanalesSchemas['WhatsAppResult']>('/messaging/whatsapp/rules', rules);
       apply(res.data);
       setRulesNotice('Reglas guardadas.');
     } catch (err) {

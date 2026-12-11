@@ -17,33 +17,12 @@ import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import { useVocabulary } from '@/hooks/useVocabulary';
 
-type Outcome = 'booked' | 'confirmed' | 'rescheduled' | 'cancelled' | 'faq' | 'handoff' | 'open';
+import type { MensajesSchemas } from '@/types/panel';
+type Outcome = MensajesSchemas['AssistantOutcome'];
 
-interface BoardRow {
-  id: string;
-  name: string;
-  customer_id: string | null;
-  phone: string;
-  outcome: Outcome;
-  outcome_label: string;
-  answers: number;
-  last_text: string;
-  at: string;
-  needs_human: boolean;
-}
+type BoardRow = MensajesSchemas['AssistantBoardRow'];
 
-interface Board {
-  days: number;
-  enabled: boolean;
-  connected: boolean;
-  handoff_minutes: number;
-  quota: { limit: number | null; used: number; reached: boolean; unit?: 'replies' | 'conversations'; source?: 'plan' | 'addon' };
-  kpis: { key: string; label: string; value: number; hint: string | null }[];
-  conversations: BoardRow[];
-  errors: number;
-  can: { simulate: boolean; settings: boolean; reply: boolean };
-  example_service?: string | null;
-}
+type Board = MensajesSchemas['AssistantBoard'];
 
 interface SimTurn { from: 'customer' | 'assistant'; text: string; note?: string }
 
@@ -85,7 +64,7 @@ export default function AssistantDesk() {
   const logRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => {
-    api.get('/assistant/board', { params: { days } })
+    api.get<Board>('/assistant/board', { params: { days } })
       .then((res) => { setBoard(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudo cargar el tablero de la recepcionista.')));
   }, [days]);
@@ -103,7 +82,7 @@ export default function AssistantDesk() {
     setSimError('');
     try {
       setBusy(true);
-      const res = await api.post('/assistant/simulate', { text: message, customer_id: customer?.id ?? null, history });
+      const res = await api.post<MensajesSchemas['AssistantSimulation']>('/assistant/simulate', { text: message, customer_id: customer?.id ?? null, history });
       const done = (res.data.done ?? []).map((d: { label: string }) => d.label).join(' · ');
       const note = [res.data.label, done, res.data.reason].filter(Boolean).join(' — ');
       setTurns((current) => [...current, { from: 'assistant', text: res.data.reply ?? '(No respondió)', note }]);

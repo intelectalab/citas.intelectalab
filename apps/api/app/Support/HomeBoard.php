@@ -96,6 +96,14 @@ class HomeBoard
                 ->count(), '/pos');
         }
 
+        if (Sales::ready() && $tenant->hasModule('pos') && $user->allows('sales.view')) {
+            $open = fn () => $branchOf(DB::table('sales')->where('tenant_id', $tenant->id)->whereIn('status', ['pending', 'partial']), 'branch_id')
+                ->when(Schema::hasColumn('sales', 'deposit_outcome'), fn ($q) => $q->whereNull('deposit_outcome'));
+
+            $add('sales_open', $open()->where('created_at', '>=', self::iso($weekAgo))->where('created_at', '<', self::iso($now->copy()->subMinutes(30)))->count(), '/sales');
+            $add('sales_old', $open()->where('created_at', '<', self::iso($weekAgo))->count(), '/sales');
+        }
+
         if (Sales::ready() && $tenant->hasModule('pos') && $user->allows('cash.view') && Schema::hasTable('cash_sessions')) {
             $branches = DB::table('branches')->where('tenant_id', $tenant->id)->where('status', 'active')
                 ->when($limit, fn ($q, $id) => $q->where('id', $id))->orderBy('name')->get(['id', 'name']);
@@ -327,6 +335,9 @@ class HomeBoard
         $range = Reports::range($tenant, 'month');
         $production = (new Reports($tenant, null, $range['from'], $range['to']))->production($own);
         $goal = Schema::hasColumn('professionals', 'goal_month') && $professional->goal_month !== null ? round((float) $professional->goal_month, 2) : null;
+        $commissions = Commissions::enabled($tenant)
+            ? (float) (Commissions::byProfessional($tenant->id, self::iso($range['from']), self::iso($range['to']), null, $own)[$own] ?? 0.0)
+            : null;
 
         $from = $dayStart->copy()->addDay();
         $counts = Appointment::where('tenant_id', $tenant->id)->where('professional_id', $own)
@@ -344,7 +355,7 @@ class HomeBoard
             'professional' => ['id' => $professional->id, 'name' => $professional->display_name],
             'appointments' => $list,
             'classes'      => $classes,
-            'production'   => ['value' => $production, 'goal' => $goal, 'progress' => $goal ? min(100, (int) round($production * 100 / $goal)) : null],
+            'production'   => ['value' => $production, 'goal' => $goal, 'progress' => $goal ? min(100, (int) round($production * 100 / $goal)) : null, 'commissions' => $commissions],
             'next_days'    => $next,
             'can_block'    => $user->allows('blocks.create'),
         ];

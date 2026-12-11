@@ -1,8 +1,11 @@
 'use client';
 
-import { X } from 'lucide-react';
-import React, { useId, useRef } from 'react';
+import { Lock, X } from 'lucide-react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useReadOnly } from '@/hooks/useReadOnly';
+
+const SUBMITS = 'button[type="submit"], input[type="submit"]';
 
 interface FormDrawerProps {
   isOpen: boolean;
@@ -12,12 +15,41 @@ interface FormDrawerProps {
   icon?: React.ReactNode;
   children: React.ReactNode;
   maxWidth?: string;
+  allowWhenReadOnly?: boolean;
 }
 
-export default function FormDrawer({ isOpen, onClose, title, subtitle, icon, children, maxWidth = 'max-w-xl' }: FormDrawerProps) {
+export default function FormDrawer({ isOpen, onClose, title, subtitle, icon, children, maxWidth = 'max-w-xl', allowWhenReadOnly = false }: FormDrawerProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const reasonId = useId();
+  const { readOnly, reason } = useReadOnly();
+  const guard = readOnly && !allowWhenReadOnly;
+  const [hasSubmit, setHasSubmit] = useState(false);
+  const [nudged, setNudged] = useState(false);
   useFocusTrap(panelRef, isOpen, onClose);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!isOpen || !guard || !panel) return;
+    const mark = () => {
+      const buttons = Array.from(panel.querySelectorAll<HTMLElement>(SUBMITS));
+      buttons.forEach((button) => {
+        if (button.getAttribute('aria-disabled') !== 'true') button.setAttribute('aria-disabled', 'true');
+        if (button.getAttribute('aria-describedby') !== reasonId) button.setAttribute('aria-describedby', reasonId);
+      });
+      setHasSubmit(buttons.length > 0);
+    };
+    mark();
+    const observer = new MutationObserver(mark);
+    observer.observe(panel, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [isOpen, guard, reasonId]);
+
+  const block = (event: React.SyntheticEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setNudged(true);
+  };
 
   if (!isOpen) return null;
 
@@ -29,7 +61,7 @@ export default function FormDrawer({ isOpen, onClose, title, subtitle, icon, chi
       />
 
       <div className="absolute inset-y-0 right-0 max-w-full flex">
-        <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`w-screen ${maxWidth} focus:outline-none bg-white shadow-2xl border-l border-slate-200 flex flex-col transform transition-transform duration-300 ease-in-out`}>
+        <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} data-read-only={guard || undefined} onSubmitCapture={guard ? block : undefined} onClickCapture={guard ? (event) => { if ((event.target as HTMLElement).closest(SUBMITS)) block(event); } : undefined} className={`w-screen ${maxWidth} ${guard ? '[&_button[type=submit]]:opacity-55 [&_button[type=submit]]:cursor-not-allowed' : ''} focus:outline-none bg-white shadow-2xl border-l border-slate-200 flex flex-col transform transition-transform duration-300 ease-in-out`}>
           
           <div className="flex items-center justify-between gap-3 sm:gap-0 px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-100 bg-slate-50/85">
             <div className="flex items-center gap-3">
@@ -52,6 +84,13 @@ export default function FormDrawer({ isOpen, onClose, title, subtitle, icon, chi
               <X size={18} />
             </button>
           </div>
+
+          {guard && hasSubmit && (
+            <p id={reasonId} role="note" data-read-only-reason className={`flex items-start gap-2 px-4 sm:px-6 py-2.5 text-xs font-semibold leading-relaxed border-b transition-colors ${nudged ? 'bg-rose-100 text-rose-900 border-rose-200' : 'bg-rose-50 text-rose-800 border-rose-100'}`}>
+              <Lock size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+              {reason}
+            </p>
+          )}
 
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
             {children}

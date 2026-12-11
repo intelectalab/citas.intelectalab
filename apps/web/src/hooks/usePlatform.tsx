@@ -2,58 +2,13 @@
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 
-export interface LookCard {
-  icon: string;
-  title: string;
-  text: string;
-}
+export type LookCard = PlataformaSchemas['LookCard'];
 
-export interface PlatformLook {
-  brand: {
-    short_name: string | null;
-    primary: string | null;
-    accent: string | null;
-    menu: string | null;
-    made_by: string | null;
-    made_by_url: string | null;
-    logo_url: string | null;
-    logo_dark_url: string | null;
-  };
-  landing: {
-    tag: string | null;
-    title: string;
-    highlight: string | null;
-    description: string | null;
-    primary_button: string;
-    secondary_button: string;
-    plans_title: string;
-    plans_text: string | null;
-    cards: LookCard[];
-    image_url: string | null;
-  };
-  login: {
-    tag: string | null;
-    title: string;
-    highlight: string | null;
-    description: string | null;
-    cards: LookCard[];
-    background: 'brand' | 'pattern-dots' | 'pattern-grid' | 'pattern-waves' | 'image';
-    panel_side: 'left' | 'right';
-    image_url: string | null;
-  };
-  maintenance: { message: string | null; starts_at: string | null; ends_at: string | null } | null;
-}
+export type PlatformLook = PlataformaSchemas['PlatformLook'];
 
-export interface PlatformConfig {
-  product_name: string;
-  support_email: string | null;
-  accent_color: string;
-  usage_warning_percent: number;
-  usage_danger_percent: number;
-  allow_tenant_signup: boolean;
-  look: PlatformLook;
-}
+export type PlatformConfig = PlataformaSchemas['PlatformPublic'];
 
 export const LOOK_DEFAULTS: PlatformLook = {
   brand: { short_name: null, primary: null, accent: null, menu: null, made_by: null, made_by_url: null, logo_url: null, logo_dark_url: null },
@@ -129,7 +84,7 @@ export const PlatformProvider = ({ children }: { children: ReactNode }) => {
       return () => window.removeEventListener('message', receive);
     }
 
-    api.get('/platform')
+    api.get<PlatformConfig>('/platform')
       .then((res) => setPlatform(merge(res.data)))
       .catch(() => setPlatform(PLATFORM_DEFAULTS));
   }, []);

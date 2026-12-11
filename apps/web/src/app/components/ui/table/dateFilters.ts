@@ -26,14 +26,33 @@ export const fromISO = (iso: string): Date => {
   return new Date(y, m - 1, d);
 };
 
+let zone: string | null = null;
+
+export const setFilterZone = (value?: string | null) => {
+  zone = value || null;
+};
+
+const inZone = (date: Date): string => {
+  if (!zone) return toISO(date);
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+  } catch {
+    return toISO(date);
+  }
+};
+
+export const todayISO = (): string => inZone(new Date());
+
+const today = (): Date => fromISO(todayISO());
+
 const shift = (days: number): string => {
-  const date = new Date();
+  const date = today();
   date.setDate(date.getDate() + days);
   return toISO(date);
 };
 
 const weekRange = (offset: number): DateRange => {
-  const start = new Date();
+  const start = today();
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7) + offset * 7);
   const end = new Date(start);
   end.setDate(start.getDate() + 6);
@@ -41,7 +60,7 @@ const weekRange = (offset: number): DateRange => {
 };
 
 const monthRange = (offset: number): DateRange => {
-  const now = new Date();
+  const now = today();
   return {
     from: toISO(new Date(now.getFullYear(), now.getMonth() + offset, 1)),
     to: toISO(new Date(now.getFullYear(), now.getMonth() + offset + 1, 0)),
@@ -65,7 +84,7 @@ export const DATE_PRESETS: DatePreset[] = [
     id: 'this_year',
     label: 'Este año',
     hint: 'Del 1 de enero al 31 de diciembre',
-    range: () => ({ from: `${new Date().getFullYear()}-01-01`, to: `${new Date().getFullYear()}-12-31` }),
+    range: () => ({ from: `${today().getFullYear()}-01-01`, to: `${today().getFullYear()}-12-31` }),
   },
 ];
 
@@ -91,7 +110,7 @@ export const dayOf = (raw: string | null | undefined): string | null => {
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   if (/(Z|[+-]\d{2}:?\d{2})$/.test(raw)) {
     const date = new Date(raw);
-    return Number.isNaN(date.getTime()) ? null : toISO(date);
+    return Number.isNaN(date.getTime()) ? null : inZone(date);
   }
   return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : null;
 };

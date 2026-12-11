@@ -165,6 +165,7 @@ export interface components {
             discount_scope_label: string;
             period_start: string | null;
             grace_days: number;
+            max_pause_days: number;
             sale: {
                 id: string;
                 code: string;
@@ -212,6 +213,7 @@ export interface components {
             grace_until: string | null;
             paused_at: string | null;
             paused_days: number;
+            resume_on: string | null;
             cancel_reason: string | null;
             cancelled_at: string | null;
         };

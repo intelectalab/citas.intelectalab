@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/axios';
+import type { PlanesSchemas, PlataformaSchemas } from '@/types/panel';
 import { ArrowRight, Sparkles, DoorClosed, Mail } from 'lucide-react';
 import { RegisterModal } from '@/features/subscriptions/components/RegisterModal';
 import PlanCard, { type PublicPlan as Plan } from '@/features/subscriptions/components/PlanCard';
@@ -15,11 +16,11 @@ export default function RegisterPage() {
   const [supportEmail, setSupportEmail] = useState<string | null>(null);
 
   useEffect(() => {
-    api.get('/plans')
+    api.get<PlanesSchemas['SaaSPlan'][]>('/plans')
       .then((res) => {
         setPlans(res.data);
         const wanted = new URLSearchParams(window.location.search).get('plan');
-        const match = wanted ? (res.data as (Plan & { slug?: string })[]).find((plan) => plan.slug === wanted || plan.id === wanted) : null;
+        const match = wanted ? res.data.find((plan) => plan.slug === wanted || plan.id === wanted) : null;
         if (match) {
           setSelectedPlan(match);
           setIsModalOpen(true);
@@ -31,7 +32,7 @@ export default function RegisterPage() {
   }, []);
 
   useEffect(() => {
-    api.get('/platform')
+    api.get<PlataformaSchemas['PlatformPublic']>('/platform')
       .then((res) => {
         setSignupOpen(res.data.allow_tenant_signup !== false);
         setSupportEmail(res.data.support_email ?? null);

@@ -1,6 +1,5 @@
 import { siteUrl, webGet } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
-import { cmsSitemapPosts } from '@/cms/read';
 
 export const revalidate = 300;
 
@@ -11,8 +10,7 @@ interface SitemapPayload {
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export async function GET() {
-  const [{ site }, cmsPosts] = await Promise.all([getSite(), cmsSitemapPosts()]);
-  const data = cmsPosts ? { posts: cmsPosts } : await webGet<SitemapPayload>('/web/sitemap');
+  const [{ site }, data] = await Promise.all([getSite(), webGet<SitemapPayload>('/web/sitemap')]);
   const url = await siteUrl(site);
   const items = (data?.posts ?? []).map((post) => `    <item>
       <title>${escape(post.title)}</title>

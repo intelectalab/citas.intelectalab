@@ -56,6 +56,7 @@ class PublicBookingController extends PortalController
             'dependents' => ['enabled' => $dependents['enabled'], 'required' => $dependents['required'], 'items' => []],
             'classes'    => $open && \App\Support\ClassSessions::enabled($tenant),
             'reviews'    => \App\Support\Surveys::publicReviews($tenant),
+            'blog'       => \App\Support\BlogPosts::hasPublished($tenant),
             'tracking'   => \App\Support\LinkPage::tracking($tenant),
             'business_type' => $tenant->businessType?->name,
             'initials'   => \App\Support\PublicHours::initials($tenant->name),
@@ -92,6 +93,14 @@ class PublicBookingController extends PortalController
         $request->query->remove('ignore_id');
 
         return $this->portalAvailability($request);
+    }
+
+    public function publicHold(Request $request)
+    {
+        $tenant = $this->tenant($request);
+        Restorer::assertOpen($tenant->id);
+
+        return $this->placeHold($tenant, null, $this->holdInput($request));
     }
 
     public function publicBook(Request $request)

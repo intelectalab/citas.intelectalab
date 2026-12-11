@@ -46,6 +46,7 @@ abstract class TestCase extends BaseTestCase
         \App\Support\PlanBilling::class,
         \App\Support\PlanTransfers::class,
         \App\Support\PlatformMail::class,
+        \App\Support\AccountSecurity::class,
         \App\Support\PublicBooking::class,
         \App\Support\Subscriptions::class,
         \App\Support\Walkin::class,

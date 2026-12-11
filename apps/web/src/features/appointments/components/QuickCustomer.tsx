@@ -13,7 +13,7 @@ import DateField from '@/app/components/common/DateField';
 import { apiError } from '../appointments';
 import type { CustomerOption } from './AppointmentForm';
 
-import type { AgendaSchemas } from '@/types/panel';
+import type { AgendaSchemas, ConfiguracionSchemas } from '@/types/panel';
 type Duplicate = AgendaSchemas['CustomerDuplicate'];
 
 interface QuickCustomerProps {
@@ -62,7 +62,7 @@ export default function QuickCustomer({ isOpen, query, onClose, onChosen, onFull
     setDuplicates([]);
     checked.current = '';
     setForm({ ...empty, ...splitQuery(query) });
-    api.get('/type-documents')
+    api.get<ConfiguracionSchemas['TypeDocument'][]>('/type-documents')
       .then((res) => {
         const list = (Array.isArray(res.data) ? res.data : []).map((d: { id: string; name?: string; display_name?: string }) => ({ value: d.id, label: d.name || d.display_name || '' }));
         setDocumentTypes(list);

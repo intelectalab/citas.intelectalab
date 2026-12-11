@@ -41,16 +41,17 @@ export function cancelTimeline({ policies, startsAt, price, currency, deposit, l
   const paid = deposit && deposit.amount > 0 ? deposit.amount : 0;
   const keeps = deposit?.on_cancel === 'refund' ? 'se te devuelve' : 'queda como saldo a favor para tu próxima compra o cita';
   const steps: CancelStep[] = [];
+  const keepsOnLate = policies.noshow_keep_deposit !== false;
 
   if (policies.cancel_allowed) {
     const lastOnline = hoursBefore(windowHours);
 
     if (paid > 0) {
       const refundHours = Math.max(0, deposit!.refund_hours ?? policies.deposit_refund_hours ?? 0);
-      const refundUntil = hoursBefore(Math.max(refundHours, windowHours));
+      const refundUntil = hoursBefore(keepsOnLate ? Math.max(refundHours, windowHours) : windowHours);
       steps.push({ key: deposit!.on_cancel === 'refund' ? 'refund' : 'credit', until: refundUntil, text: `Puedes cancelar y tu adelanto de ${money(paid, currency)} ${keeps}.` });
 
-      if (refundHours > windowHours) {
+      if (keepsOnLate && refundHours > windowHours) {
         steps.push({ key: 'late', until: lastOnline, text: 'Todavía puedes cancelar, pero el adelanto ya no se devuelve.' });
       }
     } else {
@@ -100,13 +101,26 @@ export function cancelTimeline({ policies, startsAt, price, currency, deposit, l
   const lateFee = policies.late_fee_percent ?? 0;
   let lateCall = '';
 
+  let lateHere = '';
+
   if (policies.cancel_allowed && (lateFee > 0 || policies.late_cancel_counts || paid > 0)) {
     const lateTotal = Math.round(price * lateFee) / 100;
-    const charge = paid > 0
+    const charge = paid > 0 && keepsOnLate
       ? (lateTotal > paid ? `pierdes el adelanto y se cobra ${money(lateTotal - paid, currency)} más (penalidad del ${lateFee} % del servicio)` : 'pierdes el adelanto')
-      : lateFee > 0 ? `se cobra el ${lateFee} % del servicio (${money(lateTotal, currency)})` : '';
+      : lateFee > 0 ? `se cobra el ${lateFee} % del servicio (${money(lateTotal, currency)})${paid > 0 ? ` y tu adelanto ${keeps}` : ''}` : paid > 0 ? `tu adelanto ${keeps}` : '';
     const counts = policies.late_cancel_counts ? 'cuenta como inasistencia' : '';
-    lateCall = `Si cancelas llamando a la sede, ${[charge, counts].filter(Boolean).join(' y ')}.`;
+    const parts = [charge, counts].filter(Boolean).join(' y ');
+    if (parts) {
+      lateCall = `Si cancelas llamando a la sede, ${parts}.`;
+      lateHere = parts;
+    }
+  }
+
+  if (policies.cancel_allowed && policies.late_cancel_online) {
+    const nextAfter = `Ya pasó el plazo para cancelar sin costo, pero todavía puedes cancelar desde aquí${lateHere ? `: ${lateHere}` : ''}.`;
+    const next = steps.find((step) => now < step.until);
+    const current = now >= start ? null : next ? next.key : 'after';
+    return { steps, after: nextAfter, ifMissed, current };
   }
 
   const next = steps.find((step) => now < step.until);

@@ -25,6 +25,7 @@ class RuleCatalog
         'records'    => 'Fichas y controles',
         'rubro'      => 'Según el rubro',
         'growth'     => 'Presupuestos, encuestas y asistente',
+        'notices'    => 'Avisos de la campana',
         'security'   => 'Seguridad',
     ];
 
@@ -47,6 +48,7 @@ class RuleCatalog
         'booking.dedupe_clients' => ['group' => 'booking', 'type' => 'bool', 'def' => true, 'label' => 'Reconocer clientes existentes por celular o documento', 'desc' => 'Evita fichas duplicadas cuando un cliente reserva en línea. Si se apaga, un celular ya registrado no une fichas (por ejemplo, una mamá y su hijo con el mismo celular); el documento sí, porque no se puede repetir.'],
         'booking.ask_email' => ['group' => 'booking', 'type' => 'bool', 'def' => false, 'label' => 'Pedir correo al reservar en línea', 'desc' => 'Si se apaga, el correo queda opcional: basta con el nombre y el celular. Sin correo, el cliente no recibe avisos por correo ni entra al portal hasta que recepción lo registre.'],
         'booking.ask_document' => ['group' => 'booking', 'type' => 'bool', 'def' => false, 'label' => 'Pedir documento al reservar en línea', 'desc' => 'Si se apaga, el documento queda opcional. Si la boleta pide DNI desde cierto monto, se pide en caja al cobrar.'],
+        'booking.hold_minutes' => ['group' => 'booking', 'type' => 'number', 'def' => 10, 'label' => 'Apartar el horario mientras el cliente reserva (min)', 'desc' => 'Cuando el cliente elige un horario en línea, se le guarda por estos minutos mientras escribe sus datos, para que nadie más lo tome. 0 = no se aparta. Si la reserva lleva adelanto, el horario también queda apartado mientras paga.', 'min' => 0, 'max' => 30],
         'cancel.client_allowed' => ['group' => 'cancel', 'type' => 'bool', 'def' => true, 'label' => 'El cliente puede cancelar desde el portal', 'desc' => ''],
         'cancel.window_hours' => ['group' => 'cancel', 'type' => 'number', 'def' => 12, 'label' => 'Cancelación sin penalidad hasta (h antes)', 'desc' => 'Después de este plazo el cliente ya no puede cancelar en línea y el adelanto no se devuelve.', 'min' => 0, 'max' => 168],
         'cancel.require_reason' => ['group' => 'cancel', 'type' => 'bool', 'def' => true, 'label' => 'Motivo obligatorio al cancelar', 'desc' => ''],
@@ -55,7 +57,9 @@ class RuleCatalog
         'noshow.block_after' => ['group' => 'cancel', 'type' => 'number', 'def' => 3, 'label' => 'Pedir adelanto a quien faltó varias veces', 'desc' => 'Desde cuántas faltas el cliente debe pagar un adelanto para reservar en línea. 0 = no se pide.', 'min' => 0, 'max' => 10],
         'noshow.fee_percent' => ['group' => 'cancel', 'type' => 'number', 'def' => 0, 'label' => 'Cargo por no asistir (% del servicio)', 'desc' => 'Al marcar «No asistió» queda una deuda en la cuenta del cliente (se le resta el adelanto que ya pagó). 0 = sin cargo. Se puede perdonar.', 'min' => 0, 'max' => 100],
         'cancel.late_fee_percent' => ['group' => 'cancel', 'type' => 'number', 'def' => 0, 'label' => 'Cargo por cancelar tarde (% del servicio)', 'desc' => 'Si la cita se cancela cuando ya pasó el plazo para cancelar sin costo, queda una deuda en la cuenta del cliente. 0 = sin cargo.', 'min' => 0, 'max' => 100],
-        'noshow.keep_deposit' => ['group' => 'cancel', 'type' => 'bool', 'def' => true, 'label' => 'Quedarse con el adelanto si no asiste', 'desc' => 'El adelanto pagado queda como penalidad. Si se apaga, al marcar «No asistió» el adelanto se devuelve como cuando cancela a tiempo: saldo a favor o devolución, según lo elegido en Configuración.'],
+        'cancel.late_online' => ['group' => 'cancel', 'type' => 'bool', 'def' => false, 'label' => 'El cliente puede cancelar tarde desde el portal pagando el cargo', 'desc' => 'Pasado el plazo para cancelar sin costo, el portal le muestra cuánto es el cargo por cancelar tarde y, si acepta, cancela y el cargo queda en su cuenta. Si se apaga, tiene que llamar a la sede.'],
+        'noshow.keep_deposit' => ['group' => 'cancel', 'type' => 'bool', 'def' => true, 'label' => 'Quedarse con el adelanto si no asiste', 'desc' => 'El adelanto pagado queda como penalidad. Si se apaga, al marcar «No asistió» o al cancelar tarde el adelanto se devuelve como cuando cancela a tiempo: saldo a favor o devolución, según lo elegido en Configuración.'],
+        'noshow.undo_hours' => ['group' => 'cancel', 'type' => 'number', 'def' => 48, 'label' => 'Plazo para deshacer «No asistió» (h)', 'desc' => 'Horas desde que se marcó «No asistió» en las que recepción todavía puede deshacerlo (por ejemplo, si el cliente sí vino y se marcó por error). Pasado el plazo, solo el administrador. 0 = solo el administrador.', 'min' => 0, 'max' => 720],
         'reminders.enabled' => ['group' => 'reminders', 'type' => 'bool', 'def' => true, 'label' => 'Enviar recordatorios de cita', 'desc' => ''],
         'reminders.hours_before' => ['group' => 'reminders', 'type' => 'select', 'def' => 24, 'label' => 'Primer recordatorio (h antes)', 'desc' => ''],
         'reminders.second' => ['group' => 'reminders', 'type' => 'bool', 'def' => true, 'label' => 'Segundo recordatorio 2 h antes', 'desc' => ''],
@@ -67,6 +71,7 @@ class RuleCatalog
         'pos.max_discount' => ['group' => 'pos', 'type' => 'number', 'def' => 15, 'label' => 'Descuento máximo sin autorización (%)', 'desc' => 'Un descuento mayor necesita el permiso de descuentos altos o la autorización de quien lo tenga.', 'min' => 0, 'max' => 100],
         'pos.partial_payments' => ['group' => 'pos', 'type' => 'bool', 'def' => true, 'label' => 'Permitir pagos parciales', 'desc' => 'La venta queda con saldo pendiente en la ficha del cliente.'],
         'pos.refund_days' => ['group' => 'pos', 'type' => 'number', 'def' => 7, 'label' => 'Plazo para devoluciones (días)', 'desc' => '', 'min' => 0, 'max' => 90],
+        'pos.refund_same_method' => ['group' => 'pos', 'type' => 'bool', 'def' => true, 'label' => 'Devolver por el mismo medio del pago', 'desc' => 'Si la venta no se pagó en efectivo, no se devuelve en efectivo (por ejemplo, lo pagado con tarjeta vuelve a la tarjeta). Siempre se sugiere el medio con que se pagó.'],
         'cash.tolerance' => ['group' => 'pos', 'type' => 'number', 'def' => 5, 'label' => 'Tolerancia de diferencia en arqueo (S/)', 'desc' => 'Diferencias mayores exigen justificación y quedan para aprobación.', 'min' => 0, 'max' => 500],
         'invoice.auto_issue' => ['group' => 'invoice', 'type' => 'bool', 'def' => true, 'label' => 'Emitir comprobante al cobrar el total', 'desc' => 'Al quedar pagada la venta, sale sola la boleta, factura o nota de venta. Si se apaga, la venta queda pagada sin comprobante y se emite después con «Emitir comprobante».'],
         'invoice.default_type' => ['group' => 'invoice', 'type' => 'select', 'def' => 'boleta', 'label' => 'Comprobante por defecto', 'desc' => 'Factura exige RUC del cliente.'],
@@ -86,6 +91,7 @@ class RuleCatalog
         'loyalty.referral_bonus' => ['group' => 'loyalty', 'type' => 'number', 'def' => 300, 'label' => 'Bono por referido (puntos)', 'desc' => 'Se propone al registrar un referido y se puede cambiar en cada registro. Lo recibe quien recomendó, en la primera atención del nuevo cliente.', 'min' => 0, 'max' => 100000],
         'packages.allow_overdraw' => ['group' => 'loyalty', 'type' => 'bool', 'def' => false, 'label' => 'Permitir consumir paquete sin saldo', 'desc' => 'Si está desactivado, al agotarse el paquete el servicio se cobra normalmente.'],
         'membership.grace_days' => ['group' => 'loyalty', 'type' => 'number', 'def' => 5, 'label' => 'Días de gracia de membresía vencida', 'desc' => '', 'min' => 0, 'max' => 30],
+        'membership.max_pause_days' => ['group' => 'loyalty', 'type' => 'number', 'def' => 0, 'label' => 'Días máximos de pausa de una membresía', 'desc' => '0 = sin tope. Con un tope, la pausa sin fecha de regreso termina sola al cumplirse esos días.', 'min' => 0, 'max' => 365],
         'inventory.allow_negative' => ['group' => 'inventory', 'type' => 'bool', 'def' => false, 'label' => 'Permitir stock negativo', 'desc' => ''],
         'inventory.consume_on_service' => ['group' => 'inventory', 'type' => 'bool', 'def' => true, 'label' => 'Descontar insumos al completar un servicio', 'desc' => 'Usa la receta de insumos del servicio (por ejemplo, tinte en coloración).'],
         'inventory.alert_min' => ['group' => 'inventory', 'type' => 'bool', 'def' => true, 'label' => 'Alertar stock mínimo', 'desc' => ''],
@@ -114,8 +120,20 @@ class RuleCatalog
         'ai.can_book' => ['group' => 'growth', 'type' => 'bool', 'def' => true, 'label' => 'La recepcionista con IA puede crear citas', 'desc' => 'Si se desactiva, solo responde preguntas, confirma y reprograma; las citas nuevas pasan a recepción.'],
         'ai.handoff_minutes' => ['group' => 'growth', 'type' => 'number', 'def' => 10, 'label' => 'Pasar a una persona si no se resuelve en (min)', 'desc' => 'La conversación aparece en la bandeja de recepción con el resumen de lo hablado.', 'min' => 1, 'max' => 120],
         'ai.clinical_block' => ['group' => 'growth', 'type' => 'bool', 'def' => true, 'label' => 'No responder consultas clínicas', 'desc' => 'Ante síntomas, diagnósticos o medicamentos responde que lo verá un profesional y deriva a recepción.'],
+        'notices.front_desk' => ['group' => 'notices', 'type' => 'bool', 'def' => true, 'label' => 'Recepción y caja reciben los avisos de citas de su sede', 'desc' => 'Reservas en línea, cancelaciones y reprogramaciones de su sede. Caja recibe además los pagos en línea. Si se apaga, esos avisos llegan solo al profesional y a quien administra.'],
+        'notices.absence_days' => ['group' => 'notices', 'type' => 'number', 'def' => 3, 'label' => 'Avisar las ausencias del equipo con (días de anticipación)', 'desc' => 'Cada persona puede cambiarlo para sí misma en Notificaciones. 0 = no se avisa.', 'min' => 0, 'max' => 30],
+        'notices.appointments' => ['group' => 'notices', 'type' => 'bool', 'def' => true, 'label' => 'Avisos de citas nuevas, cambios y cancelaciones', 'desc' => 'Valor con el que empieza cada persona. Cada una puede apagarlo o encenderlo para sí misma en Notificaciones.'],
+        'notices.confirmations' => ['group' => 'notices', 'type' => 'bool', 'def' => true, 'label' => 'Avisos de citas sin confirmar y liberadas', 'desc' => 'Valor con el que empieza cada persona. Cada una puede cambiarlo para sí misma.'],
+        'notices.team' => ['group' => 'notices', 'type' => 'bool', 'def' => true, 'label' => 'Avisos de ausencias del equipo y salas', 'desc' => 'Valor con el que empieza cada persona. Cada una puede cambiarlo para sí misma.'],
+        'notices.walkin' => ['group' => 'notices', 'type' => 'bool', 'def' => true, 'label' => 'Avisos de la cola sin cita y la lista de espera', 'desc' => 'Valor con el que empieza cada persona. Cada una puede cambiarlo para sí misma.'],
+        'notices.money' => ['group' => 'notices', 'type' => 'bool', 'def' => true, 'label' => 'Avisos de caja, pagos y devoluciones', 'desc' => 'Valor con el que empieza cada persona. Cada una puede cambiarlo para sí misma.'],
+        'notices.customers' => ['group' => 'notices', 'type' => 'bool', 'def' => true, 'label' => 'Avisos de clientes: paquetes, membresías, presupuestos, controles y encuestas', 'desc' => 'Valor con el que empieza cada persona. Cada una puede cambiarlo para sí misma.'],
+        'notices.stock' => ['group' => 'notices', 'type' => 'bool', 'def' => true, 'label' => 'Avisos de stock', 'desc' => 'Valor con el que empieza cada persona. Cada una puede cambiarlo para sí misma.'],
+        'notices.records' => ['group' => 'notices', 'type' => 'bool', 'def' => true, 'label' => 'Avisos de fichas y atenciones', 'desc' => 'Valor con el que empieza cada persona. Cada una puede cambiarlo para sí misma.'],
+        'notices.email' => ['group' => 'notices', 'type' => 'bool', 'def' => false, 'label' => 'Mandar también por correo los avisos de la campana', 'desc' => 'Valor con el que empieza cada persona: cada aviso que recibe en la campana le llega además a su correo, aunque no tenga el sistema abierto. Cada una puede cambiarlo por tipo de aviso en Notificaciones.'],
         'security.mfa_admin' => ['group' => 'security', 'type' => 'bool', 'def' => true, 'label' => 'Doble factor para administradores', 'desc' => 'Al entrar, quien administra la empresa escribe además un código que le llega a su correo.'],
         'security.lock_attempts' => ['group' => 'security', 'type' => 'number', 'def' => 5, 'label' => 'Bloqueo tras intentos fallidos', 'desc' => 'Cuántas contraseñas equivocadas seguidas se aceptan antes de bloquear la cuenta por un rato.', 'min' => 3, 'max' => 10],
+        'security.portal_link' => ['group' => 'security', 'type' => 'bool', 'def' => true, 'label' => 'Primer ingreso de clientes al portal con enlace por correo', 'desc' => 'El cliente crea su contraseña con un enlace que le llega a su correo, y así se confirma que el correo es suyo. Si se apaga, la primera vez entra con su número de documento como contraseña. Los clientes que ya entran siguen igual.'],
     ];
 
     public const OPTIONS = [
@@ -153,7 +171,7 @@ class RuleCatalog
         'dependents.required' => 'required',
     ];
 
-    public const OWN = ['booking.ask_email', 'booking.ask_document', 'crm.branch_staff_all_customers', 'crm.heard_from_options', 'loyalty.tier_gold_from', 'loyalty.tier_silver_from', 'loyalty.referral_bonus'];
+    public const OWN = ['notices.front_desk', 'notices.absence_days', 'notices.appointments', 'notices.confirmations', 'notices.team', 'notices.walkin', 'notices.money', 'notices.customers', 'notices.stock', 'notices.records', 'notices.email', 'booking.ask_email', 'booking.ask_document', 'crm.branch_staff_all_customers', 'crm.heard_from_options', 'loyalty.tier_gold_from', 'loyalty.tier_silver_from', 'loyalty.referral_bonus', 'booking.hold_minutes', 'cancel.late_online', 'noshow.undo_hours', 'membership.max_pause_days', 'pos.refund_same_method', 'security.portal_link'];
 
     public const LIST_LIMITS = ['items' => 20, 'length' => 40];
 
@@ -168,6 +186,160 @@ class RuleCatalog
         'loyalty.sol_per_point'  => [0.01, 1],
         'loyalty.min_redeem'     => [1, 10000],
     ];
+
+    public const TEMPLATE_RULES = [
+        'confirm.deadline_hours' => ['group' => 'agenda', 'type' => 'number', 'label' => 'Plazo para confirmar la cita (horas antes)', 'desc' => 'Cada empresa puede cambiarlo y elegir qué pasa si no se confirma. 0 = sin plazo.', 'min' => 0, 'max' => 168],
+        'confirm.on_miss' => ['group' => 'agenda', 'type' => 'select', 'label' => 'Qué pasa si la cita no se confirma a tiempo', 'desc' => 'Valor con el que empieza cada empresa del rubro; cada una puede cambiarlo en Configuración.', 'options' => ['notify' => 'Solo avisar', 'notify_release' => 'Avisar y luego liberar', 'release' => 'Liberar de inmediato']],
+        'confirm.release_hours' => ['group' => 'agenda', 'type' => 'number', 'label' => 'Liberar la cita sin confirmar (horas antes)', 'desc' => 'Si se elige «Avisar y luego liberar»: cuántas horas antes de la cita se libera el horario. Debe ser menor que el plazo para confirmar.', 'min' => 0, 'max' => 168],
+        'waitlist.notify_mode' => ['group' => 'agenda', 'type' => 'select', 'label' => 'A quién se avisa cuando se libera un horario', 'desc' => 'A todos los que encajan a la vez, o solo al primero de la lista y luego al siguiente.', 'options' => ['all' => 'A todos los que encajan', 'first' => 'Solo al primero, en orden']],
+        'waitlist.reply_hours' => ['group' => 'agenda', 'type' => 'number', 'label' => 'Tiempo para responder el aviso de la lista de espera (horas)', 'desc' => 'Si se avisa solo al primero: cuántas horas tiene para reservar antes de avisar al siguiente.', 'min' => 1, 'max' => 72],
+        'classes.waitlist' => ['group' => 'agenda', 'type' => 'bool', 'label' => 'Lista de espera en clases llenas', 'desc' => 'Si la clase se llena, quien quiere entrar queda anotado en espera.'],
+        'classes.auto_promote' => ['group' => 'agenda', 'type' => 'bool', 'label' => 'Dar el cupo libre al primero en espera', 'desc' => 'Cuando alguien sale de una clase llena, el primero de la lista de espera entra solo y se le avisa.'],
+        'classes.portal_leave_hours' => ['group' => 'agenda', 'type' => 'number', 'label' => 'Salir de una clase desde el portal (horas antes)', 'desc' => 'Hasta cuántas horas antes de la clase el cliente puede salir por su cuenta.', 'min' => 0, 'max' => 168],
+        'pos.pay_before_service' => ['group' => 'pos', 'type' => 'bool', 'label' => 'Cobrar antes de atender', 'desc' => 'La cita no se inicia ni se completa hasta que esté pagada. Apagado: se cobra al final.'],
+        'pos.arrive_minutes' => ['group' => 'pos', 'type' => 'number', 'label' => 'Llegar antes para pagar (min)', 'desc' => 'Cuántos minutos antes de la cita se pide llegar cuando se cobra antes de atender.', 'min' => 0, 'max' => 120],
+        'cash.auto_register' => ['group' => 'pos', 'type' => 'bool', 'label' => 'Crear la caja de cada sede sola', 'desc' => 'Al abrir el primer turno, si la sede no tiene caja, se crea una.'],
+        'pos.refund_approval_over' => ['group' => 'pos', 'type' => 'number', 'label' => 'Devoluciones que necesitan aprobación (desde este monto)', 'desc' => 'Desde este monto una devolución la aprueba un administrador. 0 = ninguna.', 'min' => 0, 'max' => 999999, 'decimal' => true],
+        'loyalty.gift_cards_enabled' => ['group' => 'loyalty', 'type' => 'bool', 'label' => 'Usar gift cards', 'desc' => 'Permite emitir tarjetas de regalo y cobrar con ellas.'],
+        'customers.clinical_fields' => ['group' => 'rubro', 'type' => 'bool', 'label' => 'Datos clínicos del cliente', 'desc' => 'Muestra el tipo de sangre y trata las observaciones como antecedentes de salud: recepción y caja no las ven. Para rubros de salud.'],
+        'professionals.license' => ['group' => 'rubro', 'type' => 'bool', 'label' => 'Pedir número de colegiatura', 'desc' => 'Muestra ese dato en el formulario y la tabla de profesionales.'],
+        'quotes.allow_installments' => ['group' => 'growth', 'type' => 'bool', 'label' => 'Permitir cuotas en presupuestos', 'desc' => 'Habilita cronogramas de cuotas en los planes de tratamiento.'],
+        'quotes.auto_create_sale' => ['group' => 'growth', 'type' => 'bool', 'label' => 'Crear venta al aprobar presupuesto', 'desc' => 'Genera la venta por cobrar automáticamente al aprobar el plan.'],
+        'quotes.track_clinical_zones' => ['group' => 'growth', 'type' => 'bool', 'label' => 'Pieza o zona en planes de tratamiento', 'desc' => 'Muestra el campo de pieza dental, zona o etapa en cada línea.'],
+        'quotes.plan_validity_days' => ['group' => 'growth', 'type' => 'number', 'label' => 'Duración del plan de tratamiento (días)', 'desc' => 'Días que dura el plan que se crea al aprobar un presupuesto.', 'min' => 1, 'max' => 3650],
+    ];
+
+    public const TEMPLATE_OVERRIDES = [
+        'loyalty.points_per_sol' => ['type' => 'number', 'label' => 'Monto pagado para ganar 1 punto', 'desc' => 'Cuánto debe pagar el cliente para ganar 1 punto.', 'min' => 0.1, 'max' => 10000, 'decimal' => true],
+        'loyalty.expiry_months' => ['type' => 'number', 'label' => 'Vigencia de los puntos (días)', 'desc' => '0 = no vencen.', 'min' => 0, 'max' => 3650],
+        'crm.marketing_consent' => ['type' => 'select', 'label' => 'Consentimiento para marketing', 'desc' => 'Las campañas excluyen a clientes sin consentimiento del canal (Ley 29733).', 'options' => ['required' => 'Exigir que lo acepte', 'unless_revoked' => 'Se asume salvo que lo retire']],
+    ];
+
+    public const TEMPLATE_SKIP = ['reminders.enabled', 'reminders.second', 'dependents.enabled', 'dependents.required', 'security.mfa_admin', 'security.lock_attempts', 'security.portal_link', 'crm.heard_from_options'];
+
+    public static function templateCatalog(): array
+    {
+        $rows = [];
+
+        foreach (self::RULES as $key => $rule) {
+            if (in_array($key, self::TEMPLATE_SKIP, true) || $rule['type'] === 'list') {
+                continue;
+            }
+
+            $def = array_merge($rule, self::TEMPLATE_OVERRIDES[$key] ?? []);
+            $range = isset(self::TEMPLATE_OVERRIDES[$key]) ? (isset($def['min'], $def['max']) ? [$def['min'], $def['max']] : null) : self::range($key);
+            $options = $def['options'] ?? self::options($key);
+            $rows[] = self::templateRow(self::storedKey($key), $def, $range, $options, (bool) ($def['decimal'] ?? in_array($key, self::DECIMALS, true)));
+        }
+
+        foreach (self::TEMPLATE_RULES as $key => $rule) {
+            $rows[] = self::templateRow($key, $rule, isset($rule['min'], $rule['max']) ? [$rule['min'], $rule['max']] : null, $rule['options'] ?? null, (bool) ($rule['decimal'] ?? false));
+        }
+
+        return $rows;
+    }
+
+    private static function templateRow(string $stored, array $rule, ?array $range, ?array $options, bool $decimal): array
+    {
+        return [
+            'key'         => $stored,
+            'group'       => $rule['group'],
+            'group_label' => self::GROUPS[$rule['group']],
+            'type'        => $rule['type'],
+            'label'       => $rule['label'],
+            'desc'        => $rule['desc'],
+            'factory'     => AppointmentFlow::RULE_DEFAULTS[$stored] ?? $rule['def'] ?? null,
+            'decimal'     => $decimal,
+            'min'         => $range[0] ?? null,
+            'max'         => $range[1] ?? null,
+            'options'     => $options === null ? null : array_map(fn ($v, $l) => ['value' => $v, 'label' => $l], array_keys($options), array_values($options)),
+        ];
+    }
+
+    public const TEMPLATE_LEGACY = ['booking.deposit_percent', 'noshow.keep_deposit', 'dependents.enabled', 'dependents.required'];
+
+    public static function validateTemplate(array $input): array
+    {
+        $catalog = collect(self::templateCatalog())->keyBy('key');
+        $known = array_merge(array_keys(AppointmentFlow::RULE_DEFAULTS), array_keys(Tenant::TEMPLATE_RULE_ALIASES), self::TEMPLATE_LEGACY);
+        $clean = [];
+        $errors = [];
+
+        foreach ($input as $key => $value) {
+            $key = (string) $key;
+            $stored = isset(self::RULES[$key]) ? self::storedKey($key) : $key;
+            $rule = $catalog->get($stored);
+
+            if ($value === null || $value === '') {
+                continue;
+            }
+
+            if (isset(self::RULES[$key], self::TEMPLATE_OVERRIDES[$key])) {
+                try {
+                    $clean[$stored] = self::fromKit($key, self::validate($key, $value));
+                } catch (ValidationException $e) {
+                    $errors["default_rules.{$key}"] = '«' . self::RULES[$key]['label'] . '»: ' . lcfirst((string) collect($e->errors())->flatten()->first());
+                }
+                continue;
+            }
+
+            if ($rule === null && in_array($key, $known, true) && is_scalar($value)) {
+                $clean[$key] = $value;
+                continue;
+            }
+
+            if ($rule === null) {
+                $errors["default_rules.{$key}"] = "La regla «{$key}» no está en el catálogo de reglas.";
+                continue;
+            }
+
+            $label = $rule['label'];
+
+            if ($rule['type'] === 'bool') {
+                $bool = is_bool($value) ? $value : filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                $bool === null ? $errors["default_rules.{$key}"] = "«{$label}»: elige sí o no." : $clean[$stored] = $bool;
+                continue;
+            }
+
+            if ($rule['type'] === 'select') {
+                $values = array_map(fn ($option) => (string) $option['value'], $rule['options'] ?? []);
+                if (!is_scalar($value) || !in_array((string) $value, $values, true)) {
+                    $errors["default_rules.{$key}"] = "«{$label}»: elige una de las opciones de la lista.";
+                } else {
+                    $clean[$stored] = is_int(($rule['options'][0]['value'] ?? null)) ? (int) $value : (string) $value;
+                }
+                continue;
+            }
+
+            if (!is_numeric($value)) {
+                $errors["default_rules.{$key}"] = "«{$label}»: escribe un número.";
+                continue;
+            }
+
+            $number = $rule['decimal'] ? round((float) $value, 4) : (float) $value;
+
+            if (!$rule['decimal'] && floor($number) !== $number) {
+                $errors["default_rules.{$key}"] = "«{$label}»: escribe un número entero, sin decimales.";
+                continue;
+            }
+
+            $min = $rule['min'] ?? 0;
+            $max = $rule['max'] ?? 999999;
+
+            if ($number < $min || $number > $max) {
+                $errors["default_rules.{$key}"] = "«{$label}»: escribe un número entre " . self::show($min) . ' y ' . self::show($max) . '.';
+                continue;
+            }
+
+            $clean[$stored] = $rule['decimal'] ? $number : (int) $number;
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $clean;
+    }
 
     public static function keys(): array
     {

@@ -8,7 +8,6 @@ interface ExportData {
   landing: Row & { testimonials?: (Row & { rubro?: string | null })[] };
   landing_image: string | null;
   rubros: (Row & { rubro: string; name: string })[];
-  posts: (Row & { slug: string; title: string; body_html: string; cover: string | null; rubro: string | null; status: string })[];
 }
 
 let running = false;
@@ -51,31 +50,6 @@ export async function seedFromConsole(payload: Payload): Promise<boolean> {
     const found = await payload.find({ collection: 'rubros-landing', where: { rubro: { equals: rubro.rubro } }, limit: 1, depth: 0, overrideAccess: true });
     const doc = found.docs[0] ?? (await payload.create({ collection: 'rubros-landing', data: rubro as never, overrideAccess: true }));
     rubroIds.set(rubro.rubro, doc.id);
-  }
-
-  for (const post of data.posts) {
-    const found = await payload.find({ collection: 'posts', where: { slug: { equals: post.slug } }, limit: 1, depth: 0, draft: true, overrideAccess: true });
-    if (found.docs[0]) continue;
-    const published = post.status === 'published';
-    await payload.create({
-      collection: 'posts',
-      draft: !published,
-      overrideAccess: true,
-      data: {
-        title: post.title,
-        slug: post.slug,
-        excerpt: (post.excerpt as string | null) ?? null,
-        content: (await htmlToLexical(payload, post.body_html)) as never,
-        cover: (await upload(payload, post.cover, post.title)) as never,
-        rubro: (post.rubro ? rubroIds.get(post.rubro) ?? null : null) as never,
-        author: (post.author as string | null) ?? null,
-        publishedAt: (post.published_at as string | null) ?? null,
-        keyword: (post.keyword as string | null) ?? null,
-        views: Number(post.views ?? 0),
-        meta: post.meta as never,
-        _status: published ? 'published' : 'draft',
-      } as never,
-    });
   }
 
   const landing = data.landing;

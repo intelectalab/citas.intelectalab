@@ -101,7 +101,7 @@ class BranchController extends Controller
             ])->values();
 
         return response()->json($this->present($branch, $tenant) + [
-            'hours'         => $hours,
+            'hours'         => (object) $hours,
             'professionals' => $professionals,
             'rooms'         => $tenant->hasModule('resources') ? \App\Support\Rooms::listing($tenant, $branch->id) : [],
             'links_equipment' => \App\Support\Rooms::hasParent(),
@@ -146,15 +146,18 @@ class BranchController extends Controller
             )->all());
         }
 
+        $withoutCash = false;
+
         if ($tenant->hasModule('pos') && \App\Support\Sales::ready()) {
             \App\Support\Cash::ensureRegisters($tenant);
+            $withoutCash = !DB::table('cash_registers')->where('tenant_id', $tenant->id)->where('branch_id', $branch->id)->exists();
         }
 
         if (\App\Support\Inventory::ready()) {
             \App\Support\Inventory::ensureWarehouses($tenant);
         }
 
-        return response()->json($this->present($branch->fresh(), $tenant), 201);
+        return response()->json($this->present($branch->fresh(), $tenant) + ['without_cash' => $withoutCash], 201);
     }
 
     public function update(Request $request, string $branch)
@@ -210,6 +213,18 @@ class BranchController extends Controller
                     'pending' => $pending,
                 ], 422);
             }
+
+            $openCash = \Illuminate\Support\Facades\Schema::hasTable('cash_sessions')
+                ? \Illuminate\Support\Facades\DB::table('cash_sessions')->where('tenant_id', $tenant->id)->where('branch_id', $branch->id)->where('status', 'open')->count()
+                : 0;
+
+            if ($openCash > 0) {
+                return response()->json([
+                    'message' => ($openCash === 1 ? 'Esta sucursal tiene una caja abierta' : "Esta sucursal tiene {$openCash} cajas abiertas") . '. Ciérrala en Caja, con su arqueo, antes de desactivarla.',
+                    'code'    => 'HAS_OPEN_CASH',
+                    'open_cash' => $openCash,
+                ], 422);
+            }
         } else {
             $limit = $this->limit($tenant);
             $active = Branch::where('tenant_id', $tenant->id)->where('status', 'active')->count();
@@ -222,7 +237,7 @@ class BranchController extends Controller
             }
         }
 
-        $branch->update(['status' => $to]);
+        $branch->update(['status' => $to] + ($to === 'inactive' && Branch::hasMain() ? ['is_main' => false] : []));
         Audit::log($request, $to === 'active' ? 'branch.activated' : 'branch.deactivated', [
             'tenant'       => $tenant->id,
             'entity_type'  => 'branch',
@@ -232,6 +247,84 @@ class BranchController extends Controller
         ]);
 
         return response()->json($this->present($branch->fresh(), $tenant));
+    }
+
+    public function makeMain(Request $request, string $branch)
+    {
+        $tenant = $this->tenant($request);
+        $this->assertCanManage($request);
+        $branch = Branch::where('tenant_id', $tenant->id)->findOrFail($branch);
+        abort_unless(Branch::hasMain(), 422, 'Falta actualizar la base de datos para marcar la sede principal.');
+
+        if ($branch->status !== 'active') {
+            return response()->json(['message' => 'Solo una sucursal activa puede ser la principal.', 'code' => 'INACTIVE'], 422);
+        }
+
+        DB::transaction(function () use ($tenant, $branch) {
+            Branch::where('tenant_id', $tenant->id)->where('id', '!=', $branch->id)->where('is_main', true)->update(['is_main' => false]);
+            $branch->update(['is_main' => true]);
+        });
+
+        Audit::log($request, 'branch.main', [
+            'tenant'       => $tenant->id,
+            'entity_type'  => 'branch',
+            'entity_id'    => $branch->id,
+            'entity_label' => $branch->name,
+            'branch_id'    => $branch->id,
+        ]);
+
+        return response()->json($this->present($branch->fresh(), $tenant));
+    }
+
+    private const HISTORY_TABLES = [
+        'appointments' => 'citas', 'sales' => 'ventas', 'payments' => 'pagos', 'invoices' => 'comprobantes',
+        'cash_sessions' => 'turnos de caja', 'care_records' => 'fichas de atención', 'customer_packages' => 'paquetes vendidos',
+        'quotes' => 'presupuestos', 'messages' => 'mensajes', 'payment_links' => 'enlaces de pago', 'waitlist_entries' => 'personas en lista de espera',
+    ];
+
+    public function destroy(Request $request, string $branch)
+    {
+        $tenant = $this->tenant($request);
+        $this->assertCanManage($request);
+        $branch = Branch::where('tenant_id', $tenant->id)->findOrFail($branch);
+
+        if ($branch->status === 'active' && Branch::where('tenant_id', $tenant->id)->where('status', 'active')->where('id', '!=', $branch->id)->doesntExist()) {
+            return response()->json(['message' => 'Es tu única sucursal activa: no se puede eliminar.', 'code' => 'LAST_BRANCH'], 422);
+        }
+
+        $used = collect(self::HISTORY_TABLES)
+            ->filter(fn (string $label, string $table) => \Illuminate\Support\Facades\Schema::hasTable($table) && DB::table($table)->where('branch_id', $branch->id)->exists())
+            ->values();
+
+        if (\App\Models\User::where('tenant_id', $tenant->id)->where('branch_id', $branch->id)->exists()) {
+            $used->push('usuarios asignados');
+        }
+
+        if ($used->isNotEmpty()) {
+            return response()->json([
+                'message' => 'Esta sucursal ya tiene ' . $used->join(', ', ' y ') . '. Para no perder esa historia, solo se puede desactivar.',
+                'code'    => 'HAS_HISTORY',
+            ], 422);
+        }
+
+        try {
+            DB::transaction(function () use ($branch) {
+                DB::table('availability_blocks')->where('branch_id', $branch->id)->delete();
+                DB::table('professional_schedules')->where('branch_id', $branch->id)->delete();
+                $branch->delete();
+            });
+        } catch (\Illuminate\Database\QueryException) {
+            return response()->json(['message' => 'Esta sucursal ya se usa en otros registros. Para no perder esa historia, solo se puede desactivar.', 'code' => 'HAS_HISTORY'], 422);
+        }
+
+        Audit::log($request, 'branch.deleted', [
+            'tenant'       => $tenant->id,
+            'entity_type'  => 'branch',
+            'entity_id'    => $branch->id,
+            'entity_label' => $branch->name,
+        ]);
+
+        return response()->json(['message' => 'Sucursal eliminada']);
     }
 
     public function updateHours(Request $request, string $branch)
@@ -274,7 +367,7 @@ class BranchController extends Controller
                 'ends'         => substr($s->ends_local, 0, 5),
             ])->values();
 
-        return response()->json(['hours' => $hours, 'outside' => $outside]);
+        return response()->json(['hours' => (object) $hours, 'outside' => $outside]);
     }
 
     private function validated(Request $request, Tenant $tenant, ?string $ignoreId = null): array
@@ -325,6 +418,7 @@ class BranchController extends Controller
             'phone'              => $branch->phone,
             'timezone'           => $timezone,
             'status'             => $branch->status,
+            'is_main'            => $branch->id === Branch::mainId($tenant->id),
             'has_hours'          => $hours !== [],
             'today'              => $hours === [] ? null : ($hours[$dayStart->dayOfWeek] ?? []),
             'open_days'          => count($hours),

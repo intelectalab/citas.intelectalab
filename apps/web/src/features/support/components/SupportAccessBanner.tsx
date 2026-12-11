@@ -6,14 +6,9 @@ import { ShieldAlert } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { dateTime } from '../support';
+import type { SoporteSchemas } from '@/types/panel';
 
-interface Session {
-  id: string;
-  who: string;
-  reason: string;
-  started_at: string;
-  expires_at: string | null;
-}
+type Session = SoporteSchemas['SupportSession'];
 
 export default function SupportAccessBanner() {
   const { user } = useAuth();
@@ -23,7 +18,7 @@ export default function SupportAccessBanner() {
   useEffect(() => {
     if (!isStaff) return;
     let active = true;
-    const load = () => api.get<{ sessions: Session[] }>('/support/access').then((res) => active && setSessions(res.data.sessions ?? [])).catch(() => {});
+    const load = () => api.get<SoporteSchemas['SupportAccess']>('/support/access').then((res) => active && setSessions(res.data.sessions ?? [])).catch(() => {});
     load();
     const timer = setInterval(load, 120000);
     return () => { active = false; clearInterval(timer); };

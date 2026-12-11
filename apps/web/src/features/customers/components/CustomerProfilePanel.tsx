@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Award, CalendarPlus, Clock3, Coins, EyeOff, FileText, Gift, Heart, History, Receipt, ShieldCheck, ShoppingBag, StickyNote, Tag, Trash2, Wallet } from 'lucide-react';
+import { Award, CalendarPlus, Clock3, Hourglass, Coins, EyeOff, FileText, Gift, Heart, History, Receipt, ShieldCheck, ShoppingBag, StickyNote, Tag, Trash2, Wallet } from 'lucide-react';
 import Badge from '@/app/components/common/Badge';
 import Button from '@/app/components/common/Button';
 import Select from '@/app/components/common/Select';
@@ -301,6 +301,25 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
                   </ul>
                 )}
                 {profile.recalls.length > 0 && <Link href="/recalls" className="text-xs font-bold text-brand-accent hover:text-brand-ink">Ver todos los controles</Link>}
+              </div>
+            )}
+
+            {profile.waitlist && profile.waitlist.length > 0 && (
+              <div className="space-y-2" data-customer-waitlist>
+                <span className={`flex items-center gap-1.5 ${smallLabel}`}><Hourglass size={12} /> En lista de espera</span>
+                <ul className="space-y-1.5">
+                  {profile.waitlist.map((entry) => (
+                    <li key={entry.id} data-waitlist-entry={entry.id} className="text-sm">
+                      <span className="block font-semibold text-slate-800 truncate">{entry.service ?? '—'}{entry.dependent ? ` · ${entry.dependent}` : ''}</span>
+                      <span className="block text-xs text-slate-500">
+                        {entry.professional ? `Con ${entry.professional}` : 'Con cualquiera'}{entry.branch ? ` · ${entry.branch}` : ''}
+                        {' · '}{entry.date_to ? `hasta el ${formatDate(entry.date_to, { day: 'numeric', month: 'short' })}` : `desde el ${formatDate(entry.date_from, { day: 'numeric', month: 'short' })}`}
+                        {entry.status === 'notified' ? ' · ya se le avisó' : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <Link href="/waitlist" className="text-xs font-bold text-brand-accent hover:text-brand-ink">Ver la lista de espera</Link>
               </div>
             )}
 

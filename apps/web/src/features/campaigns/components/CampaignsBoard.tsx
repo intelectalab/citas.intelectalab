@@ -12,7 +12,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import CampaignForm from './CampaignForm';
-import { CAMPAIGN_BADGES, EMAIL_NOTICE, type Campaign, type CampaignOptions, type CampaignStatus, type SegmentCount } from '../campaigns';
+import { CAMPAIGN_BADGES, EMAIL_NOTICE, type Campaign, type CampaignOptions, type CampaignStatus, type SegmentsList, type CampaignList } from '../campaigns';
 import Can from '@/app/components/common/Can';
 
 export default function CampaignsBoard() {
@@ -28,23 +28,23 @@ export default function CampaignsBoard() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [section, setSection] = useState<'campaigns' | 'segments'>('campaigns');
-  const [segments, setSegments] = useState<{ segments: SegmentCount[]; branch: string | null } | null>(null);
+  const [segments, setSegments] = useState<SegmentsList | null>(null);
 
   useEffect(() => {
     if (section !== 'segments') return;
-    api.get('/campaigns/segments')
+    api.get<SegmentsList>('/campaigns/segments')
       .then((res) => setSegments(res.data))
       .catch((err) => setError(apiError(err, 'No se pudieron contar los grupos de clientes.')));
   }, [section]);
 
   const load = useCallback(() => {
-    api.get('/campaigns')
+    api.get<CampaignList>('/campaigns')
       .then((res) => { setCampaigns(res.data.campaigns); setEmail(res.data.email); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar las campañas.')));
   }, []);
 
   const loadOptions = useCallback(() => {
-    api.get('/campaigns/options').then((res) => setOptions(res.data)).catch(() => setOptions(null));
+    api.get<CampaignOptions>('/campaigns/options').then((res) => setOptions(res.data)).catch(() => setOptions(null));
   }, []);
 
   useEffect(() => { load(); }, [load]);

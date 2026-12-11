@@ -8,29 +8,25 @@ import { Faq, PostCards, SignupBand } from '@/features/web/components/Sections';
 import { Testimonials } from '@/features/web/components/HomeExtras';
 import { clip, jsonLd, money, offers, siteUrl, webGet, type SiteTestimonial, type WebBusinessType, type WebPost } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
-import { MODULE_LABELS } from '@/lib/modules';
-import { cmsPosts, cmsRubro, cmsTestimonials } from '@/cms/read';
+import { MODULE_LABELS, ensureModuleCatalog, type ModuleRow } from '@/lib/modules';
+import { cmsRubro, cmsTestimonials } from '@/cms/read';
 
+import type { SitioSchemas } from '@/types/panel';
 export const revalidate = 60;
 
-interface Payload {
-  business_type: WebBusinessType;
-  others: WebBusinessType[];
-  posts: WebPost[];
-  testimonials?: SiteTestimonial[];
-}
+type Payload = SitioSchemas['BusinessTypePage'];
 
 async function load(slug: string): Promise<(Payload & { meta?: { title: string | null; description: string | null; image: string | null } }) | null> {
   const data = await webGet<Payload>(`/web/rubros/${encodeURIComponent(slug)}`);
   if (!data) return null;
-  const [rubro, testimonials, posts] = await Promise.all([cmsRubro(slug), cmsTestimonials(slug), cmsPosts({ limit: 3, rubro: slug, types: [data.business_type, ...data.others] })]);
+  const [rubro, testimonials] = await Promise.all([cmsRubro(slug), cmsTestimonials(slug)]);
   if (rubro === null) return data;
 
   return {
     ...data,
     business_type: { ...data.business_type, content: rubro === 'missing' ? null : rubro.content },
     testimonials: testimonials ?? data.testimonials,
-    posts: posts ?? data.posts,
+    posts: data.posts,
     meta: rubro === 'missing' ? undefined : rubro.meta,
   };
 }
@@ -51,6 +47,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function BusinessTypePage({ params }: { params: Promise<{ slug: string }> }) {
+  await ensureModuleCatalog(() => webGet<ModuleRow[]>('/modules'));
   const { slug } = await params;
   const [data, { site, plans }] = await Promise.all([load(slug), getSite()]);
   if (!data) notFound();

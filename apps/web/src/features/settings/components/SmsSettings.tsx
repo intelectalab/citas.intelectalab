@@ -10,24 +10,12 @@ import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import IntegrationLogList, { type IntegrationLogEntry } from './IntegrationLogList';
 
-type Field = 'key_id' | 'secret' | 'region' | 'sender';
+import type { CanalesSchemas } from '@/types/panel';
+type Field = CanalesSchemas['Field'];
 
-interface SmsProvider {
-  key: string;
-  label: string;
-  fields: Partial<Record<Field, string>>;
-  hint: string;
-}
+type SmsProvider = CanalesSchemas['SmsProvider'];
 
-interface SmsPayload {
-  ready: boolean;
-  simulation: boolean;
-  connected: boolean;
-  provider: string;
-  saved: { key_id: string | null; secret: string | null; region: string | null; sender: string | null; saved_at: string | null } | null;
-  providers: SmsProvider[];
-  log: IntegrationLogEntry[];
-}
+type SmsPayload = CanalesSchemas['SmsSettings'];
 
 const EMPTY: Record<Field, string> = { key_id: '', secret: '', region: '', sender: '' };
 
@@ -46,7 +34,7 @@ export default function SmsSettings({ canSave }: { canSave: boolean }) {
   };
 
   useEffect(() => {
-    api.get('/integrations/sms').then((res) => apply(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar el SMS.')));
+    api.get<CanalesSchemas['SmsSettings']>('/integrations/sms').then((res) => apply(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar el SMS.')));
   }, []);
 
   if (!data) return error ? <p className="text-sm text-slate-600">{error}</p> : null;

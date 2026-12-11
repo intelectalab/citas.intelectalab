@@ -9,8 +9,9 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import type { CancellationInfo, DataExport } from '../billing';
+import type { FacturacionSchemas } from '@/types/panel';
 
-type Sheet = { sheet: string; columns: { header: string; money: boolean }[]; rows: (string | number | null)[][] };
+type Sheet = FacturacionSchemas['DataSheet'];
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -27,7 +28,7 @@ export function DownloadAllButton({ className = '' }: { className?: string }) {
   const [queued, setQueued] = useState<boolean | null>(null);
   const [exports, setExports] = useState<DataExport[]>([]);
 
-  const refresh = useCallback(() => api.get('/billing/exports')
+  const refresh = useCallback(() => api.get<FacturacionSchemas['DataExportList']>('/billing/exports')
     .then((res) => { setQueued(Boolean(res.data.ready)); setExports(res.data.items ?? []); })
     .catch(() => setQueued(false)), []);
 
@@ -45,7 +46,7 @@ export function DownloadAllButton({ className = '' }: { className?: string }) {
     try {
       setBusy(true);
       setError('');
-      const res = await api.post('/billing/exports');
+      const res = await api.post<FacturacionSchemas['DataExportRequested']>('/billing/exports');
       setExports(res.data.exports ?? []);
       setNotice(res.data.message ?? '');
     } catch (err) {
@@ -78,7 +79,7 @@ export function DownloadAllButton({ className = '' }: { className?: string }) {
     try {
       setBusy(true);
       setError('');
-      const res = await api.get('/billing/export');
+      const res = await api.get<FacturacionSchemas['DataSheets']>('/billing/export');
       const { default: writeExcelFile } = await import('write-excel-file/browser');
       const sheets = (res.data.sheets as Sheet[]).map((sheet) => ({
         sheet: sheet.sheet,

@@ -68,6 +68,7 @@ class WaitlistController extends Controller
             'professional_id' => 'nullable|uuid',
             'customer_id'     => 'nullable|uuid',
             'search'          => 'nullable|string|max:100',
+            'card'            => 'nullable|in:priority,ending,specific,notified',
         ]);
 
         Waitlist::expire($tenant);
@@ -79,7 +80,7 @@ class WaitlistController extends Controller
             default  => WaitlistEntry::OPEN,
         };
 
-        $entries = WaitlistEntry::where('tenant_id', $tenant->id)
+        $entriesQuery = WaitlistEntry::where('tenant_id', $tenant->id)
             ->whereIn('status', $statuses)
             ->whereHas('customer', fn ($q) => $q->whereNull('deleted_at'))
             ->when($own, fn ($q) => $q->where(fn ($q) => $q->whereNull('professional_id')->orWhere('professional_id', $own)))
@@ -98,14 +99,70 @@ class WaitlistController extends Controller
                     });
                 });
             })
-            ->with(self::RELATIONS)
-            ->when($view === 'open', fn ($q) => $q->orderByDesc('priority')->orderBy('created_at'), fn ($q) => $q->orderByDesc('updated_at'))
-            ->limit(500)
-            ->get();
+            ->with(self::RELATIONS);
 
         $today = $this->today($tenant);
+        $paged = \App\Support\ListPage::wanted($request);
+        $counts = null;
 
-        return response()->json($entries->map(fn (WaitlistEntry $entry) => $this->present($entry, $tenant, $today)));
+        if ($paged) {
+            $openBase = clone $entriesQuery;
+            $cards = [
+                'priority' => fn ($q) => $q->where('priority', true),
+                'ending'   => fn ($q) => $q->whereNotNull('date_to')->where('date_to', '<=', $today->copy()->addDays(3)->format('Y-m-d')),
+                'specific' => fn ($q) => $q->whereNotNull('professional_id'),
+                'notified' => fn ($q) => $q->where('status', WaitlistEntry::NOTIFIED),
+            ];
+            $counts = ['all' => (clone $openBase)->count()] + array_map(fn ($apply) => $apply(clone $openBase)->count(), $cards);
+            if ($view === 'open' && ($card = $validated['card'] ?? null)) {
+                $cards[$card]($entriesQuery);
+            }
+            \App\Support\ListPage::dates($entriesQuery, $request, 'created_at', 'waitlist_entries.created_at', $tenant->zone());
+            $from = $request->input('date_from_from');
+            $to = $request->input('date_from_to');
+            if (is_string($to) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
+                $entriesQuery->where(fn ($q) => $q->whereNull('date_from')->orWhere('date_from', '<=', $to));
+            }
+            if (is_string($from) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) {
+                $entriesQuery->where(fn ($q) => $q->whereNull('date_to')->orWhere('date_to', '>=', $from));
+            }
+            $sort = [
+                'days_waiting' => 'waitlist_entries.created_at',
+                'created_at'   => 'waitlist_entries.created_at',
+                'date_from'    => 'waitlist_entries.date_from',
+                'customer'     => "(select coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '') from customers c where c.id = waitlist_entries.customer_id)",
+                'service'      => '(select sv.name from services sv where sv.id = waitlist_entries.service_id)',
+                'professional' => '(select p.display_name from professionals p where p.id = waitlist_entries.professional_id)',
+            ];
+            $id = (string) $request->input('sort', '');
+            if (isset($sort[$id])) {
+                $dir = \App\Support\ListPage::direction($request);
+                $dir = $id === 'days_waiting' ? ($dir === 'asc' ? 'desc' : 'asc') : $dir;
+                $entriesQuery->orderByRaw("{$sort[$id]} {$dir} nulls last");
+                \App\Support\ListPage::then($entriesQuery, $request, $sort, ['days_waiting']);
+            }
+        }
+
+        $entriesQuery->when($view === 'open', fn ($q) => $q->orderByDesc('priority')->orderBy('created_at'), fn ($q) => $q->orderByDesc('updated_at'));
+        $page = $paged ? \App\Support\ListPage::run($entriesQuery, $request, fn ($rows) => $rows->all()) : null;
+        $entries = $paged ? collect($page['data']) : $entriesQuery->limit(500)->get();
+        $positions = $view === 'open'
+            ? WaitlistEntry::where('tenant_id', $tenant->id)
+                ->whereIn('status', WaitlistEntry::OPEN)
+                ->whereHas('customer', fn ($q) => $q->whereNull('deleted_at'))
+                ->when($own, fn ($q) => $q->where(fn ($q) => $q->whereNull('professional_id')->orWhere('professional_id', $own)))
+                ->when(Access::branchLimit($request->user()), fn ($q, $id) => $q->where('branch_id', $id))
+                ->orderByDesc('priority')->orderBy('created_at')
+                ->pluck('id')->flip()->all()
+            : [];
+
+        $rows = $entries->map(fn (WaitlistEntry $entry) => $this->present($entry, $tenant, $today) + ['position' => isset($positions[$entry->id]) ? $positions[$entry->id] + 1 : null])->values();
+
+        if ($paged) {
+            return response()->json(['data' => $rows] + $page + ['counts' => $counts]);
+        }
+
+        return response()->json($rows);
     }
 
     public function store(Request $request)
@@ -158,13 +215,24 @@ class WaitlistController extends Controller
         $entry = $this->find($tenant, $entry, $own);
         Access::assertBranch($request->user(), $entry->branch_id);
 
-        if (!$entry->isOpen()) {
+        $expired = $entry->status === WaitlistEntry::EXPIRED;
+
+        if (!$entry->isOpen() && !$expired) {
             return response()->json(['message' => 'Este registro ya no se puede cambiar.', 'code' => 'CLOSED'], 422);
         }
 
         $validated = $request->validate($this->rules(), $this->messages());
         $values = $this->values($tenant, $entry->customer, $validated, $own);
         Access::assertBranch($request->user(), $values['branch_id'], true);
+
+        if ($expired) {
+            if (!empty($values['date_to']) && substr((string) $values['date_to'], 0, 10) < $this->today($tenant)->format('Y-m-d')) {
+                return response()->json(['message' => 'Pon una última fecha desde hoy en adelante para que vuelva a esperar.', 'code' => 'EXPIRED', 'errors' => ['date_to' => ['Pon una fecha desde hoy en adelante.']]], 422);
+            }
+
+            $values += ['status' => WaitlistEntry::WAITING, 'notified_at' => null];
+        }
+
         $entry->update($values);
 
         return response()->json($this->present($entry->fresh(self::RELATIONS), $tenant, $this->today($tenant)));
@@ -191,7 +259,7 @@ class WaitlistController extends Controller
 
         if ($to !== WaitlistEntry::CANCELLED && $entry->date_to && $entry->date_to->format('Y-m-d') < $this->today($tenant)->format('Y-m-d')) {
             return response()->json([
-                'message' => 'Su última fecha ya pasó. Anótalo de nuevo con fechas vigentes.',
+                'message' => 'Su última fecha ya pasó. Usa «Extender» para darle una fecha nueva.',
                 'code'    => 'EXPIRED',
             ], 422);
         }
@@ -236,7 +304,9 @@ class WaitlistController extends Controller
             return response()->json(['message' => 'Este registro ya no está en espera.', 'code' => 'CLOSED'], 422);
         }
 
-        return response()->json(Waitlist::slots($tenant, $entry));
+        $after = $request->validate(['after' => 'nullable|date_format:Y-m-d'])['after'] ?? null;
+
+        return response()->json(Waitlist::slots($tenant, $entry, 5, 21, $after));
     }
 
     private function find(Tenant $tenant, string $id, ?string $own): WaitlistEntry
@@ -261,7 +331,7 @@ class WaitlistController extends Controller
             'time_to'               => 'nullable|date_format:H:i',
             'priority'              => 'nullable|boolean',
             'notes'                 => 'nullable|string|max:1000',
-        ];
+        ] + Waitlist::WINDOW_RULES;
     }
 
     private function messages(): array
@@ -315,6 +385,13 @@ class WaitlistController extends Controller
             throw ValidationException::withMessages(['time_to' => 'La hora final debe ser posterior a la inicial.']);
         }
 
+        $windows = Waitlist::cleanWindows($validated['windows'] ?? null);
+
+        if ($windows) {
+            $timeFrom = null;
+            $timeTo = null;
+        }
+
         return [
             'service_id'            => $service->id,
             'branch_id'             => $branch->id,
@@ -326,7 +403,7 @@ class WaitlistController extends Controller
             'time_to'               => $timeTo,
             'priority'              => !empty($validated['priority']) ? 1 : 0,
             'notes'                 => $validated['notes'] ?? null,
-        ];
+        ] + (Waitlist::windowsReady() ? ['windows' => $windows] : []);
     }
 
     private function present(WaitlistEntry $entry, Tenant $tenant, Carbon $today): array
@@ -345,6 +422,7 @@ class WaitlistController extends Controller
             'date_to'      => $entry->date_to?->format('Y-m-d'),
             'time_from'    => $entry->time_from ? substr($entry->time_from, 0, 5) : null,
             'time_to'      => $entry->time_to ? substr($entry->time_to, 0, 5) : null,
+            'windows'      => Waitlist::windowsOf($entry),
             'notes'        => $entry->notes,
             'notified_at'  => $entry->notified_at?->copy()->setTimezone($timezone)->format('Y-m-d\TH:i'),
             'offer_until'  => ($offer = \App\Support\Waitlist::openOffer($entry->id)) ? Carbon::parse($offer->expires_at)->setTimezone($timezone)->format('Y-m-d\TH:i') : null,

@@ -3,16 +3,21 @@
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { useCallback, useEffect, useState } from 'react';
-import { BadgeCheck, CalendarX2, Edit2, TicketPercent, Trash2 } from 'lucide-react';
+import { BadgeCheck, CalendarX2, Edit2, Send, TicketPercent, Trash2 } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { formatDay } from '@/app/components/ui/table/dateFilters';
-import { money, type Coupon } from '@/features/sales/sales';
+import { money } from '@/features/sales/sales';
+import type { CuponesSchemas } from '@/types/panel';
 import FormCoupon from './FormCoupon';
+import CouponDetail from './CouponDetail';
+
+type Coupon = CuponesSchemas['Coupon'];
 import Can from '@/app/components/common/Can';
+import { useAuth } from '@/hooks/useAuth';
 
 const STATES: Record<Coupon['state'], { label: string; badge: string }> = {
   valid: { label: 'Vigente', badge: 'bg-emerald-50 text-emerald-600' },
@@ -25,28 +30,46 @@ const STATES: Record<Coupon['state'], { label: string; badge: string }> = {
 const VIEWS = [
   { id: 'all', label: 'Todos' },
   { id: 'valid', label: 'Vigentes' },
+  { id: 'scheduled', label: 'Programados' },
   { id: 'closed', label: 'Ya no valen' },
 ];
 
 const isClosed = (coupon: Coupon) => coupon.state !== 'valid' && coupon.state !== 'scheduled';
 const benefitOf = (coupon: Coupon) => (coupon.discount_type === 'percent' ? `${coupon.discount_value} %` : money(coupon.discount_value));
-const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
+type CouponOptions = { services: CuponesSchemas['CouponOption'][]; branches: CuponesSchemas['CouponOption'][] };
+
+const limitsOf = (coupon: Coupon, options: CouponOptions) => {
+  const names = (ids: string[] | undefined, list: CuponesSchemas['CouponOption'][]) => (ids ?? []).map((id) => list.find((o) => o.id === id)?.name).filter(Boolean).join(', ');
+
+  return [
+    coupon.per_customer_limit ? (coupon.per_customer_limit === 1 ? 'Una vez por cliente' : `${coupon.per_customer_limit} veces por cliente`) : null,
+    coupon.new_customers_only ? 'Solo clientes nuevos' : null,
+    coupon.service_ids?.length ? `Solo ${names(coupon.service_ids, options.services)}` : null,
+    coupon.branch_ids?.length ? `En ${names(coupon.branch_ids, options.branches)}` : null,
+  ].filter(Boolean).join(' · ');
+};
+
+const iconButton ='p-1.5 text-slate-500 rounded-lg transition-colors';
 
 export default function CouponsTable() {
   const [coupons, setCoupons] = useState<Coupon[] | null>(null);
+  const [options, setOptions] = useState<CouponOptions>({ services: [], branches: [] });
   const [view, setView] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState<Record<string, string>>({ type: '' });
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Coupon | null>(null);
+  const { can } = useAuth();
+  const canEdit = can('coupons.edit');
   const [deleting, setDeleting] = useState<Coupon | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const load = useCallback(() => {
-    api.get('/coupons')
-      .then((res) => { setCoupons(res.data.coupons); setError(''); })
+    api.get<CuponesSchemas['CouponsList']>('/coupons')
+      .then((res) => { setCoupons(res.data.coupons); setOptions({ services: res.data.services ?? [], branches: res.data.branches ?? [] }); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los cupones.')));
   }, []);
 
@@ -56,7 +79,7 @@ export default function CouponsTable() {
   const term = searchTerm.trim().toLowerCase();
 
   const rows = all.filter((coupon) =>
-    (view === 'all' || (view === 'valid' ? coupon.state === 'valid' : isClosed(coupon))) &&
+    (view === 'all' || (view === 'closed' ? isClosed(coupon) : coupon.state === view)) &&
     (!filters.type || coupon.discount_type === filters.type) &&
     (!term || `${coupon.code} ${coupon.description ?? ''}`.toLowerCase().includes(term)),
   );
@@ -67,7 +90,7 @@ export default function CouponsTable() {
     try {
       setBusy(true);
       setError('');
-      const res = await api.delete(`/coupons/${deleting.id}`);
+      const res = await api.delete<CuponesSchemas['CouponDeleted']>(`/coupons/${deleting.id}`);
       setNotice(res.data?.deactivated ? `${deleting.code} ya se usó en ventas: se desactivó en lugar de eliminarse.` : `${deleting.code} se eliminó.`);
       load();
     } catch (err) {
@@ -118,9 +141,13 @@ export default function CouponsTable() {
         <div key={`code-${coupon.id}`} className="flex items-center gap-3">
           <span className="p-2 rounded-lg shrink-0 bg-brand-soft/20 text-brand-ink"><TicketPercent size={16} /></span>
           <div>
-            <button type="button" data-edit={coupon.code} onClick={() => open(coupon)} className={`${styles.customerName} hover:text-brand-accent transition-colors text-left tracking-wide`}>
-              {coupon.code}
-            </button>
+            {canEdit ? (
+              <button type="button" data-edit={coupon.code} onClick={() => open(coupon)} className={`${styles.customerName} hover:text-brand-accent transition-colors text-left tracking-wide`}>
+                {coupon.code}
+              </button>
+            ) : (
+              <span className={`${styles.customerName} tracking-wide`}>{coupon.code}</span>
+            )}
             <span className="block text-xs text-slate-500">{coupon.description || 'Sin descripción'}</span>
           </div>
         </div>
@@ -149,7 +176,8 @@ export default function CouponsTable() {
       header: 'Usos',
       cell: (coupon) => (
         <span key={`uses-${coupon.id}`} className="text-sm text-slate-700 tabular-nums">
-          {coupon.used_count} de {coupon.max_uses ?? '∞'}
+          <button type="button" data-open-uses={coupon.code} onClick={() => setViewing(coupon.id)} className="font-semibold text-brand-accent hover:text-brand-ink">{coupon.used_count} de {coupon.max_uses ?? '∞'}</button>
+          {limitsOf(coupon, options) && <span className="block text-xs text-slate-500">{limitsOf(coupon, options)}</span>}
         </span>
       ),
     },
@@ -165,6 +193,9 @@ export default function CouponsTable() {
       header: 'Acciones',
       cell: (coupon) => (
         <div key={`actions-${coupon.id}`} className="flex items-center gap-1">
+          <button type="button" data-detail={coupon.code} title={`Usos y envíos de ${coupon.code}`} onClick={() => setViewing(coupon.id)} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
+            <Send size={16} />
+          </button>
           <Can permission="coupons.edit" what="editar cupones"><button title={`Editar ${coupon.code}`} onClick={() => open(coupon)} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
             <Edit2 size={16} />
           </button></Can>
@@ -200,7 +231,7 @@ export default function CouponsTable() {
         title="Cupones"
         primaryActionLabel="Nuevo cupón"
         onPrimaryAction={() => open(null)} primaryPermission="coupons.create"
-        tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === 'all' ? all.length : all.filter((c) => (v.id === 'valid' ? c.state === 'valid' : isClosed(c))).length }))}
+        tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === 'all' ? all.length : all.filter((c) => (v.id === 'closed' ? isClosed(c) : c.state === v.id)).length }))}
         activeTab={view}
         onTabChange={setView}
         searchTerm={searchTerm}
@@ -229,7 +260,9 @@ export default function CouponsTable() {
         <p className="text-sm text-slate-500 px-1">Aún no hay cupones. Crea uno con "Nuevo cupón" y el cliente lo dice al pagar: se escribe en el campo "Cupón" al cobrar.</p>
       )}
 
-      <FormCoupon isOpen={formOpen} onClose={() => setFormOpen(false)} initialData={editing} onSaved={load} />
+      <FormCoupon isOpen={formOpen} onClose={() => setFormOpen(false)} initialData={editing} onSaved={load} services={options.services} branches={options.branches} />
+
+      <CouponDetail couponId={viewing} onClose={() => setViewing(null)} onChanged={load} />
 
       <AppModal
         isOpen={deleting !== null}

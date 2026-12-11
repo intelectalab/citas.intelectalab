@@ -425,7 +425,7 @@ class TenantController extends Controller
             'install_template' => 'sometimes|boolean',
         ]);
 
-        $before = ['business_type_id' => $tenant->business_type_id];
+        $before = ['business_type_id' => $tenant->business_type_id, 'business_profile' => $tenant->business_profile, 'modules_off' => $tenant->settings instanceof \App\Models\TenantSetting ? $tenant->settings->modules_off : null];
         $tenant->business_type_id = $validated['business_type_id'];
         $tenant->unsetRelation('businessType');
         $tenant->fillBusinessProfile()->save();
@@ -605,6 +605,12 @@ class TenantController extends Controller
             ? $subscription->invoices()->with('status')->latest('invoice_date')->limit(24)->get()
             : collect();
 
+        $voidable = $invoices->first(fn ($invoice) => $invoice->status?->slug === 'paid');
+        if ($voidable && (\Illuminate\Support\Facades\Schema::hasTable('plan_payments') && DB::table('plan_payments')->where('invoice_id', $voidable->id)->exists()
+            || ($voidable->doc_type && !$voidable->simulated && $voidable->sunat_status === 'accepted'))) {
+            $voidable = null;
+        }
+
         $owner = $tenant->users->firstWhere('is_owner', true);
 
         return [
@@ -649,6 +655,7 @@ class TenantController extends Controller
                 'period_end'   => $invoice->period_end,
                 'reference'    => $invoice->external_invoice_id,
                 'notes'        => $invoice->notes,
+                'can_void'     => $voidable?->id === $invoice->id,
             ]),
             'billing' => \App\Support\Subscriptions::present($tenant),
             'plan_payments' => $subscription ? \App\Support\PlanBilling::history($subscription->id) : [],

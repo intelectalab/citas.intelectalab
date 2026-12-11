@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import AppointmentForm, { type CustomerOption } from './AppointmentForm';
 import AppointmentDetail from './AppointmentDetail';
 import RecordPanel from '@/features/records/components/RecordPanel';
@@ -12,7 +12,23 @@ type FormInitial = {
   waitlist_id?: string; origin_label?: string;
 };
 
-export function useAppointmentPanels(onChange: () => void) {
+const CHANGED = 'appointments:changed';
+
+export function useAppointmentPanels(onScreenChange: () => void) {
+  const source = useId();
+  const latest = useRef(onScreenChange);
+  useEffect(() => { latest.current = onScreenChange; }, [onScreenChange]);
+  useEffect(() => {
+    const listen = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== source) latest.current();
+    };
+    window.addEventListener(CHANGED, listen);
+    return () => window.removeEventListener(CHANGED, listen);
+  }, [source]);
+  const onChange = () => {
+    onScreenChange();
+    window.dispatchEvent(new CustomEvent(CHANGED, { detail: source }));
+  };
   const [formOpen, setFormOpen] = useState(false);
   const [formInitial, setFormInitial] = useState<FormInitial | undefined>(undefined);
   const [rescheduling, setRescheduling] = useState<Appointment | null>(null);

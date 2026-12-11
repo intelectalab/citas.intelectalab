@@ -11,8 +11,11 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { formatDateTime } from '@/features/appointments/appointments';
 import RecordFieldInput from './RecordFieldInput';
+import CustomerSignaturePad from './CustomerSignaturePad';
+import Switch from '@/app/components/common/Switch';
 import DependentAlert from '@/features/customers/components/DependentAlert';
 import { READ_ACTIONS, RECORD_STATUS, fileSize, isEmptyValue, type AppointmentRecord, type CareRecord, type RecordData, type RecordField, type RecordValue } from '../records';
+import type { FichasSchemas } from '@/types/panel';
 
 interface RecordPanelProps {
   appointmentId: string | null;
@@ -76,7 +79,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
     setConfirmUpdate(false);
     setLoading(true);
 
-    api.get(source)
+    api.get<AppointmentRecord>(source)
       .then((res) => { setContext(res.data); applyRecord(res.data.record); })
       .catch((err) => setMessage({ type: 'error', text: err?.response?.data?.message || 'No se pudo cargar la ficha.' }))
       .finally(() => setLoading(false));
@@ -95,19 +98,20 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
     setMessage(null);
   };
 
-  const save = async (sign: boolean) => {
-    if (!context || !source) return;
+  const save = async (sign: boolean): Promise<CareRecord | null> => {
+    if (!context || !source) return null;
 
     try {
       setBusy(sign ? 'sign' : 'save');
       setErrors({});
       setMessage(null);
-      const res = await api.put(source, { data, consent_accepted: consent, sign, correction_reason: isSigned ? correctionReason.trim() || null : null });
+      const res = await api.put<CareRecord>(source, { data, consent_accepted: consent, sign, correction_reason: isSigned ? correctionReason.trim() || null : null });
       setContext({ ...context, record: res.data, uses_record: true, template_update: sign ? null : context.template_update });
       applyRecord(res.data);
       setConfirmUpdate(false);
       setMessage({ type: 'ok', text: sign ? 'Ficha firmada.' : isSigned ? 'Cambios guardados.' : 'Borrador guardado.' });
       onChanged?.();
+      return res.data;
     } catch (err: any) {
       const found: Record<string, string> = {};
       Object.entries(err?.response?.data?.errors ?? {}).forEach(([key, value]) => { found[key] = (value as string[])[0]; });
@@ -117,6 +121,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
         type: 'error',
         text: count > 1 ? `Faltan ${count} datos para firmar. Están marcados abajo.` : Object.values(found)[0] || err?.response?.data?.message || 'No se pudo guardar la ficha.',
       });
+      return null;
     } finally {
       setBusy('');
     }
@@ -133,7 +138,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
       setMessage(null);
       const body = new FormData();
       body.append('file', file);
-      const res = await api.post(`/care-records/${context.record.id}/files`, body, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const res = await api.post<CareRecord>(`/care-records/${context.record.id}/files`, body, { headers: { 'Content-Type': 'multipart/form-data' } });
       setContext({ ...context, record: res.data });
       setMessage({ type: 'ok', text: 'Archivo adjuntado.' });
     } catch (err: any) {
@@ -148,7 +153,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
     if (!context?.record) return;
     const opened = window.open('', '_blank');
     try {
-      const res = await api.get(`/care-records/${context.record.id}/files/${fileId}/link`);
+      const res = await api.get<FichasSchemas['RecordFileLink']>(`/care-records/${context.record.id}/files/${fileId}/link`);
       if (opened) opened.location.href = res.data.url;
       else window.location.href = res.data.url;
     } catch (err: any) {
@@ -161,7 +166,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
     if (!context?.record) return;
     try {
       setBusy('file');
-      const res = await api.delete(`/care-records/${context.record.id}/files/${fileId}`);
+      const res = await api.delete<CareRecord>(`/care-records/${context.record.id}/files/${fileId}`);
       setContext({ ...context, record: res.data });
     } catch (err: any) {
       setMessage({ type: 'error', text: err?.response?.data?.errors?.file?.[0] || err?.response?.data?.message || 'No se pudo quitar el archivo.' });
@@ -183,7 +188,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
       setBusy('update');
       setErrors({});
       setMessage(null);
-      const res = await api.post(`/appointments/${context.appointment.id}/record/refresh-template`, { data });
+      const res = await api.post<AppointmentRecord>(`/appointments/${context.appointment.id}/record/refresh-template`, { data });
       setContext(res.data);
       applyRecord(res.data.record);
       setConfirmUpdate(false);
@@ -197,13 +202,31 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
     }
   };
 
+  const share = async (shared: boolean) => {
+    if (!context || !record) return;
+
+    try {
+      setBusy('share');
+      setMessage(null);
+      const res = await api.post<CareRecord>(`/care-records/${record.id}/share`, { shared });
+      setContext({ ...context, record: res.data });
+      setMessage({ type: 'ok', text: shared ? 'El cliente ya puede ver esta ficha en su portal.' : 'La ficha dejó de verse en el portal del cliente.' });
+      onChanged?.();
+    } catch (err: any) {
+      const first = Object.values(err?.response?.data?.errors ?? {})[0] as string[] | undefined;
+      setMessage({ type: 'error', text: first?.[0] || err?.response?.data?.message || 'No se pudo cambiar si el cliente la ve.' });
+    } finally {
+      setBusy('');
+    }
+  };
+
   const addNote = async () => {
     if (!context || !record) return;
 
     try {
       setBusy('note');
       setMessage(null);
-      const res = await api.post(`/care-records/${record.id}/addenda`, { note });
+      const res = await api.post<CareRecord>(`/care-records/${record.id}/addenda`, { note });
       setContext({ ...context, record: res.data });
       setNote('');
       setMessage({ type: 'ok', text: 'Nota agregada.' });
@@ -222,7 +245,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
     try {
       setBusy('access');
       setMessage(null);
-      const res = await api.post(`/care-records/${record.id}/emergency-access`, { reason: accessReason });
+      const res = await api.post<CareRecord>(`/care-records/${record.id}/emergency-access`, { reason: accessReason });
       setContext({ ...context, record: res.data });
       applyRecord(res.data);
       setAccessReason('');
@@ -309,10 +332,23 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
                 {record?.status === 'draft' && `Borrador de ${record.author ?? 'alguien del equipo'}.`}
                 {record?.status === 'signed' && `Firmada el ${formatDateTime(record.signed_at!)}. Se puede corregir hasta el ${formatDateTime(record.locked_at!)}.`}
                 {record?.status === 'locked' && `Firmada el ${formatDateTime(record.signed_at!)}. Ya no se cambia: admite notas y archivos.`}
+                {record?.template_version ? <span data-template-version={record.template_version}>{` Llenada con la versión ${record.template_version} de la plantilla.`}</span> : null}
               </span>
             </div>
 
             <DependentAlert name={context.appointment.dependent} alert={context.appointment.dependent_alert} />
+
+            {context.uses_record && !record?.hidden && !can('records.edit') && (
+              <p className="flex items-start gap-2 text-xs text-slate-700 bg-slate-100 border border-slate-200 rounded-lg px-3 py-2" data-readonly-reason>
+                <Lock size={14} className="shrink-0 mt-0.5" /> Puedes ver esta ficha, pero tu cuenta no tiene permiso para llenarla ni cambiarla. Si lo necesitas, pídeselo al administrador de tu empresa.
+              </p>
+            )}
+
+            {context.template_missing && editable && (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-template-missing>
+                Este servicio ya no tiene una ficha asignada. Este borrador conserva los campos con que se empezó: puedes terminarlo y firmarlo igual.
+              </p>
+            )}
 
             {!record && context.private_by_default && (
               <p className="flex items-start gap-2 text-xs text-violet-600 bg-violet-50 border border-violet-100 rounded-lg px-3 py-2">
@@ -514,6 +550,14 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
                     </label>
                     )}
                     {errors.consent && <p role="alert" className="text-xs font-medium text-red-600">{errors.consent}</p>}
+                    <CustomerSignaturePad
+                      record={record}
+                      canSign={record ? Boolean(record.can_customer_sign) : editable}
+                      customerName={context.appointment.customer ?? vocab.client.toLowerCase()}
+                      ensureRecord={() => save(false)}
+                      onSaved={(updated) => { setContext({ ...context, record: updated, uses_record: true }); setMessage({ type: 'ok', text: updated.customer_signed_at ? 'Firma guardada. Saldrá en el PDF.' : 'Firma quitada.' }); onChanged?.(); }}
+                      onError={(text) => setMessage({ type: 'error', text })}
+                    />
                   </section>
                 )}
 
@@ -579,6 +623,23 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
                         <p className="text-xs text-slate-500">PDF, fotos o Word de hasta 10 MB, por ejemplo un examen o una radiografía. Cada vez que alguien abre un archivo queda anotado.</p>
                       </>
                     )}
+                  </section>
+                )}
+
+                {record?.can_share && (
+                  <section className="space-y-2" data-record-share>
+                    <label className={sectionTitle}>Portal del cliente</label>
+                    <label className="flex items-center justify-between gap-3 px-4 py-3 border border-slate-200 rounded-xl cursor-pointer">
+                      <span>
+                        <span className="block text-sm font-semibold text-slate-800">Compartir la ficha completa</span>
+                        <span className="block text-xs text-slate-500">
+                          {record.shared_with_customer
+                            ? 'El cliente la ve en su portal y puede descargarla en PDF.'
+                            : 'Sin compartir, el cliente solo ve los campos que la plantilla marca para él, como las indicaciones.'}
+                        </span>
+                      </span>
+                      <Switch checked={Boolean(record.shared_with_customer)} disabled={busy !== ''} onChange={(value) => share(value)} label="Compartir la ficha con el cliente" />
+                    </label>
                   </section>
                 )}
 

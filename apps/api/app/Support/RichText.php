@@ -10,11 +10,13 @@ class RichText
 
     private const DROP = ['script', 'style', 'iframe', 'object', 'embed', 'head', 'title', 'meta', 'link', 'svg', 'math', 'form', 'input', 'textarea', 'select', 'button', 'img', 'video', 'audio', 'template', 'noscript'];
 
+    public const IMAGE = '#^(https?://[^\s"<>/]+)?/api/blog-images/[a-f0-9-]{36}\.(jpg|png|webp)$#i';
+
     private const URL = '#\bhttps?://[^\s<>"\']+[^\s<>"\'.,;:!?)\]]#u';
 
     public static function isHtml(?string $text): bool
     {
-        return (bool) preg_match('#<(p|br|strong|b|em|i|u|h[1-6]|ul|ol|li|a|div)\b[^>]*>#i', (string) $text);
+        return (bool) preg_match('#<(p|br|strong|b|em|i|u|h[1-6]|ul|ol|li|a|div|img)\b[^>]*>#i', (string) $text);
     }
 
     public static function fromText(string $text): string
@@ -153,6 +155,13 @@ class RichText
 
             $tag = strtolower($child->tagName);
             $tag = self::ALIASES[$tag] ?? $tag;
+
+            if ($tag === 'img' && self::$sitePaths && $styles === null) {
+                $src = trim($child->getAttribute('src'));
+                $out .= (preg_match(self::IMAGE, $src) || preg_match('#^https://[^\s"<>]+$#i', $src)) ? '<img src="' . e($src) . '" alt="' . e(mb_substr(trim($child->getAttribute('alt')), 0, 200)) . '">' : '';
+
+                continue;
+            }
 
             if (in_array($tag, self::DROP, true)) {
                 continue;

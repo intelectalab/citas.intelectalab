@@ -9,21 +9,8 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 
-export interface GatewayWebhook {
-  id: string;
-  provider: string;
-  provider_label: string;
-  topic: string | null;
-  reference: string | null;
-  status: 'received' | 'processed' | 'ignored' | 'duplicate' | 'failed' | 'gave_up' | 'rejected';
-  status_label: string;
-  message: string | null;
-  attempts: number;
-  repeats: number;
-  can_retry: boolean;
-  next_retry_at: string | null;
-  at: string;
-}
+import type { CanalesSchemas } from '@/types/panel';
+export type GatewayWebhook = CanalesSchemas['GatewayWebhook'];
 
 const TONES: Record<GatewayWebhook['status'], string> = {
   received: 'bg-slate-100 text-slate-600',
@@ -43,7 +30,7 @@ export default function GatewayWebhookList({ endpoint, canRetry, hint }: { endpo
   const [notice, setNotice] = useState('');
 
   const load = useCallback(() => {
-    api.get(endpoint)
+    api.get<CanalesSchemas['GatewayWebhooks']>(endpoint)
       .then((res) => { setRows(res.data.webhooks); setReady(Boolean(res.data.ready)); })
       .catch(() => setRows(null));
   }, [endpoint]);
@@ -57,7 +44,7 @@ export default function GatewayWebhookList({ endpoint, canRetry, hint }: { endpo
       setBusy(id);
       setError('');
       setNotice('');
-      const res = await api.post(`${endpoint}/${id}/retry`);
+      const res = await api.post<CanalesSchemas['GatewayWebhookRetried']>(`${endpoint}/${id}/retry`);
       setRows(res.data.webhooks);
       setNotice(res.data.message);
     } catch (err) {

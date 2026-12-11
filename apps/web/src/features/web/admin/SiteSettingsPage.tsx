@@ -13,31 +13,8 @@ import { apiError } from '@/features/appointments/appointments';
 import SiteContentEditor, { type ContentValues } from './SiteContentEditor';
 import CmsLink from './CmsLink';
 
-interface Settings extends ContentValues {
-  url: string | null;
-  phone: string | null;
-  whatsapp: string | null;
-  whatsapp_message: string;
-  email: string | null;
-  seo_title: string | null;
-  seo_description: string | null;
-  rubros_title: string;
-  rubros_text: string;
-  pricing_title: string;
-  pricing_text: string;
-  cta_title: string;
-  cta_text: string;
-  contact_form: boolean;
-  chat_enabled?: boolean;
-  chat_greeting?: string | null;
-  faq: { q: string; a: string }[];
-  ga4_id: string | null;
-  meta_pixel_id: string | null;
-  cookie_banner: boolean;
-  cookie_text: string;
-  legal: Record<string, string>;
-  legal_updated_at: string | null;
-}
+import type { SitioSchemas } from '@/types/panel';
+type Settings = SitioSchemas['SiteSettings'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4';
 
@@ -73,7 +50,7 @@ export default function SiteSettingsPage() {
   const [cms, setCms] = useState(false);
 
   useEffect(() => {
-    api.get('/admin/web/settings').then((res) => { setValues(res.data.values); setPages(res.data.legal_pages); setCms(Boolean(res.data.cms_enabled)); if (new URLSearchParams(window.location.search).get('cms') === 'vencido') setError('El pase al gestor de contenidos venció. Vuelve a pulsar «Abrir el gestor de contenidos».'); }).catch((err) => setError(apiError(err, 'No se pudieron cargar los ajustes del sitio.')));
+    api.get<SitioSchemas['SiteSettingsData']>('/admin/web/settings').then((res) => { setValues(res.data.values); setPages(res.data.legal_pages); setCms(Boolean(res.data.cms_enabled)); if (new URLSearchParams(window.location.search).get('cms') === 'vencido') setError('El pase al gestor de contenidos venció. Vuelve a pulsar «Abrir el gestor de contenidos».'); }).catch((err) => setError(apiError(err, 'No se pudieron cargar los ajustes del sitio.')));
   }, []);
 
   if (!values) return <div className="space-y-3"><ErrorAlert message={error} />{!error && <Loader2 className="animate-spin text-slate-500" />}</div>;
@@ -97,7 +74,7 @@ export default function SiteSettingsPage() {
         results: (values.results ?? []).filter((item) => item.value.trim() || item.label.trim()),
         testimonials: (values.testimonials ?? []).filter((item) => item.text.trim() || item.name.trim()),
       };
-      const res = await api.put('/admin/web/settings', payload);
+      const res = await api.put<SitioSchemas['SiteSettingsData']>('/admin/web/settings', payload);
       setValues(res.data.values);
       setDirty(false);
       setNotice('Listo: el sitio ya muestra los cambios (puede tardar hasta un minuto en verse).');

@@ -9,169 +9,24 @@ import { ErrorAlert } from '@/app/components/common/Alert';
 import ExportMenu from '@/app/components/ui/table/ExportMenu';
 import type { ExportColumn } from '@/app/components/ui/table/DataTable';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import { formatMoney } from '@/lib/currency';
 import { addDays, apiError, formatDate, todayISO } from '@/features/appointments/appointments';
 import { delta, type Serie } from '@/features/reports/reports';
 import { DayBars, Donut, Kpi, ListBars, Section, Table, isWeekly } from '@/features/reports/components/ReportParts';
 
-type Tab = 'income' | 'tenants' | 'usage' | 'metrics';
-
-interface MetricMonth {
-  day: string;
-  mrr: number;
-  paying: number;
-  new: number;
-  lost: number;
-  canceled: number;
-  start: number;
-  retention: number | null;
-  churn: number | null;
-}
-
-interface MovementRow {
-  id: string;
-  type: string;
-  label: string;
-  tenant_id: string;
-  tenant: string;
-  plan: string | null;
-  previous_plan: string | null;
-  mrr_delta: number;
-  mrr_after: number;
-  amount: number | null;
-  at: string;
-}
-
-interface Movements {
-  by_type: Record<'new' | 'expansion' | 'contraction' | 'churn' | 'reactivation', number>;
-  counts: Record<string, number>;
-  net: number;
-  start: number;
-  end: number;
-  balanced: boolean;
-  nrr: number | null;
-  trials: { trials: number; converted: number; rate: number | null };
-  rows: MovementRow[];
-}
-
-interface MetricsData {
-  ready: { cancellations: boolean; events?: boolean };
-  movements?: Movements;
-  summary: {
-    mrr: Money;
-    arr: Money;
-    arpa: number | null;
-    paying: number;
-    churn: number | null;
-    retention: number | null;
-    ltv: number | null;
-    growth: number;
-    growth_pct: number | null;
-  };
-  months: number;
-  by_month: MetricMonth[];
-  mrr_by_month: { day: string; value: number }[];
-  reasons: Serie[];
-  reason_details: string[];
-  mrr_by_plan: Serie[];
-  mrr_by_business_type: Serie[];
-}
-
-interface Money {
-  amount: number;
-  others: { currency: string; amount: number }[];
-}
-
-interface IncomeData {
-  summary: {
-    mrr: Money;
-    yearly: Money;
-    collected: Money;
-    payments: number;
-    failed: { count: number; amount: number };
-    owed: Money & { count: number };
-    review: { count: number; amount: number };
-  };
-  previous: { collected: number; payments: number; failed: number };
-  by_day: { day: string; value: number }[];
-  by_method: Serie[];
-  by_plan: Serie[];
-  recurring_by_plan: Serie[];
-  owing: OwingRow[];
-}
-
-interface OwingRow {
-  id: string;
-  name: string;
-  plan: string | null;
-  status: string;
-  status_label: string;
-  amount: number;
-  currency: string;
-}
-
-interface TenantsData {
-  summary: {
-    active: number;
-    trial: number;
-    grace: number;
-    locked: number;
-    canceled: number;
-    suspended: number;
-    total: number;
-    new: number;
-    conversion: number | null;
-    converted: number;
-    ended: number;
-    lost: number;
-  };
-  previous: { new: number; conversion: number | null; lost: number };
-  by_month: { day: string; value: number }[];
-  by_status: Serie[];
-  by_plan: Serie[];
-  by_business_type: Serie[];
-}
-
-interface LimitUse {
-  key: string;
-  label: string;
-  used: number;
-  limit: number | null;
-  percent: number | null;
-}
-
-interface UsageRow {
-  id: string;
-  name: string;
-  plan: string | null;
-  status: string;
-  status_label: string;
-  appointments: number;
-  limits: LimitUse[];
-  top: LimitUse | null;
-  last_login_at: string | null;
-  idle: boolean;
-  near: boolean;
-}
-
-interface UsageData {
-  summary: { appointments: number; average: number; near: number; idle: number };
-  previous: { appointments: number };
-  near_limit: number;
-  idle_days: number;
-  login_ready: boolean;
-  rows: UsageRow[];
-}
-
-interface Payload {
-  tab: Tab;
-  tabs: { key: Tab; label: string }[];
-  periods: { value: string; label: string }[];
-  range: { from: string; to: string; prev_from: string; prev_to: string };
-  currency: string;
-  ready: { payments: boolean; transfers: boolean };
-  data: IncomeData | TenantsData | UsageData | MetricsData;
-}
+type Tab = PlataformaSchemas['ReportTab'];
+type MetricMonth = PlataformaSchemas['MetricMonth'];
+type MovementRow = PlataformaSchemas['MovementRow'];
+type MetricsData = PlataformaSchemas['ReportMetrics'];
+type Money = PlataformaSchemas['Money'];
+type IncomeData = PlataformaSchemas['ReportIncome'];
+type OwingRow = PlataformaSchemas['OwingRow'];
+type TenantsData = PlataformaSchemas['ReportTenants'];
+type LimitUse = PlataformaSchemas['LimitUse'];
+type UsageRow = PlataformaSchemas['UsageRow'];
+type UsageData = PlataformaSchemas['ReportUsage'];
+type Payload = PlataformaSchemas['PlatformReport'];
 
 const STATUS_STYLE: Record<string, string> = {
   active: 'bg-emerald-50 text-emerald-700 border-emerald-200',

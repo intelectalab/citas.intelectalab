@@ -204,3 +204,24 @@ export function MarkPastDueDrawer({ isOpen, onClose, tenant, onSubmit }: { isOpe
     />
   );
 }
+
+export function VoidPaymentDrawer({ isOpen, onClose, tenant, payment, onSubmit }: { isOpen: boolean; onClose: () => void; tenant: TenantRef; payment: string; onSubmit: (values: { reason: string }) => Promise<void> }) {
+  return (
+    <ReasonDrawer
+      isOpen={isOpen}
+      onClose={onClose}
+      title={`Anular pago de ${tenant.name}`}
+      subtitle={payment}
+      icon={<Ban size={18} />}
+      intro={<p>Úsalo cuando el pago se registró por error, por ejemplo si se anotó dos veces la misma transferencia. El pago queda como anulado y el vencimiento del plan vuelve a la fecha que tenía antes de ese pago.</p>}
+      reasonLabel="Por qué lo anulas"
+      placeholder="Ej. Se registró dos veces la transferencia del 3 de diciembre"
+      actionLabel="Anular pago"
+      actionIcon={<Ban size={16} />}
+      danger
+      dataAttr="void-plan-payment"
+      onSubmit={onSubmit}
+      fallbackError="No se pudo anular el pago."
+    />
+  );
+}

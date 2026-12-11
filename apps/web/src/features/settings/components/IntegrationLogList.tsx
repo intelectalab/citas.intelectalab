@@ -4,17 +4,8 @@ import Badge from '@/app/components/common/Badge';
 import { PagedList } from '@/app/components/common/Pager';
 import { momentOf } from '@/features/sales/sales';
 
-export interface IntegrationLogEntry {
-  id: string;
-  kind: string;
-  kind_label: string;
-  provider: string;
-  action: string;
-  action_label: string;
-  ok: boolean;
-  message: string | null;
-  at: string;
-}
+import type { CanalesSchemas } from '@/types/panel';
+export type IntegrationLogEntry = CanalesSchemas['IntegrationLogEntry'];
 
 export const PROVIDER_LABELS: Record<string, string> = {
   culqi: 'Culqi',

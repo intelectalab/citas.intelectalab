@@ -9,26 +9,11 @@ import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
+import type { RubrosSchemas } from '@/types/panel';
 
-interface Version {
-  id: string;
-  number: number;
-  reason: string;
-  reason_label: string;
-  restored_from: number | null;
-  by: string | null;
-  at: string;
-  summary: string;
-  changes?: string | null;
-  current: boolean;
-}
+type Version = RubrosSchemas['TemplateVersion'];
 
-interface Snapshot {
-  template?: { categories?: { name: string; services?: { name: string; code?: string; price?: number; duration_minutes?: number }[] }[]; record_template?: { name?: string } | null };
-  default_rules?: Record<string, unknown>;
-  modules_off?: string[];
-  vocabulary?: Record<string, string>;
-}
+type Snapshot = RubrosSchemas['TemplateSnapshot'];
 
 interface Props {
   typeId: string;
@@ -45,13 +30,13 @@ export default function BusinessTypeVersions({ typeId, refreshKey, onRestored }:
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.get(`/admin/business-types/${typeId}/versions`)
+    api.get<RubrosSchemas['TemplateVersionList']>(`/admin/business-types/${typeId}/versions`)
       .then((res) => { setVersions(res.data.versions); setReady(res.data.ready); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudo cargar el historial de versiones.')));
   }, [typeId, refreshKey]);
 
   const view = (version: Version) => {
-    api.get(`/admin/business-types/${typeId}/versions/${version.number}`)
+    api.get<RubrosSchemas['TemplateVersionDetail']>(`/admin/business-types/${typeId}/versions/${version.number}`)
       .then((res) => setViewing(res.data))
       .catch((err) => setError(apiError(err, 'No se pudo abrir esa versión.')));
   };
@@ -60,7 +45,7 @@ export default function BusinessTypeVersions({ typeId, refreshKey, onRestored }:
     if (!restoring) return;
     setBusy(true);
     try {
-      const res = await api.post(`/admin/business-types/${typeId}/versions/${restoring.number}/restore`);
+      const res = await api.post<RubrosSchemas['BusinessTypeSaved']>(`/admin/business-types/${typeId}/versions/${restoring.number}/restore`);
       setRestoring(null);
       setViewing(null);
       onRestored(res.data.message ?? 'Listo.');
@@ -117,7 +102,7 @@ export default function BusinessTypeVersions({ typeId, refreshKey, onRestored }:
                   {(category.services ?? []).map((service) => (
                     <li key={service.code || service.name} className="px-4 py-2 flex justify-between gap-3 text-sm">
                       <span className="text-slate-700">{service.name}</span>
-                      <span className="text-slate-500 shrink-0">S/ {Number(service.price ?? 0).toFixed(2)} · {service.duration_minutes ?? 0} min</span>
+                      <span className="text-slate-500 shrink-0">{Number(service.price ?? 0).toFixed(2)} · {service.duration_minutes ?? 0} min</span>
                     </li>
                   ))}
                 </ul>

@@ -20,6 +20,8 @@ class Holiday extends Model
         'date',
         'name',
         'closed',
+        'open_from',
+        'open_until',
         'created_by',
     ];
 

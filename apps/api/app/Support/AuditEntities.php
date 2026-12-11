@@ -71,6 +71,7 @@ class AuditEntities
         'walkin_entry'          => 'Cola sin cita',
         'web_lead'              => 'Interesados',
         'web_post'              => 'Blog',
+        'blog_post'             => 'Blog',
         'whatsapp_conversation' => 'Conversaciones de WhatsApp',
     ];
 

@@ -20,6 +20,8 @@ export interface CartItem {
   gift?: GiftCardDetails | null;
   no_membership?: boolean;
   discount_percent?: number | null;
+  price?: number | null;
+  description?: string | null;
 }
 
 export interface Cart {
@@ -31,6 +33,7 @@ export interface Cart {
   discount: string;
   discountReason: string;
   tip: string;
+  tipProfessional: string;
   items: CartItem[];
 }
 
@@ -52,7 +55,7 @@ export type LoadedCart = VentasSchemas['LoadedCart'];
 
 export type WalkInOptions = VentasSchemas['WalkInOptions'];
 
-export const emptyCart = (): Cart => ({ saleId: null, code: null, editBlocked: null, customer: null, coupon: '', discount: '', discountReason: '', tip: '', items: [] });
+export const emptyCart = (): Cart => ({ saleId: null, code: null, editBlocked: null, customer: null, coupon: '', discount: '', discountReason: '', tip: '', tipProfessional: '', items: [] });
 
 const WEEKDAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 

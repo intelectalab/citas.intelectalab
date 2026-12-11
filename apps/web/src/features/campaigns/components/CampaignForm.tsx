@@ -149,7 +149,7 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
     }
     setCounting(true);
     const timer = window.setTimeout(() => {
-      api.post('/campaigns/audience', { group, service_id: serviceId || null, branch_id: branchId || null, tag_id: tagId || null, only_branch: onlyBranch, channel })
+      api.post<Audience>('/campaigns/audience', { group, service_id: serviceId || null, branch_id: branchId || null, tag_id: tagId || null, only_branch: onlyBranch, channel })
         .then((res) => setAudience(res.data))
         .catch(() => setAudience(null))
         .finally(() => setCounting(false));
@@ -179,7 +179,7 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
         send: draft ? 'draft' : when === 'now' ? 'now' : 'scheduled',
         scheduled_at: when === 'later' && date && time ? `${date}T${time}` : null,
       };
-      const res = editing ? await api.put(`/campaigns/${editing.id}`, payload) : await api.post('/campaigns', payload);
+      const res = editing ? await api.put<Campaign>(`/campaigns/${editing.id}`, payload) : await api.post<Campaign>('/campaigns', payload);
       const campaign: Campaign = res.data;
       const counts = campaign.stats as { channels?: Record<string, { eligible?: number }> };
       const emails = counts.channels?.email?.eligible ?? (withEmail ? campaign.stats.eligible ?? 0 : 0);

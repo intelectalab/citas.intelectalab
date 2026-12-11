@@ -36,6 +36,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 return response()->json(['message' => 'Ese horario se acaba de ocupar: otra persona agendó a ese profesional a la misma hora. Elige otro horario.', 'code' => 'SLOT_TAKEN'], 409);
             }
 
+            if (str_contains($e->getMessage(), 'appointments_buffer_overlap')) {
+                return response()->json(['message' => 'Ese horario choca con el tiempo de preparación o limpieza de otra cita del mismo profesional. Elige otro horario.', 'code' => 'SLOT_TAKEN'], 409);
+            }
+
             return null;
         });
         $exceptions->reportable(fn (\Throwable $e) => \App\Support\ErrorLogs::capture($e));

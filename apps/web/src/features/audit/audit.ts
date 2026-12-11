@@ -1,28 +1,7 @@
-export interface AuditChange {
-  field: string;
-  from: string | null;
-  to: string | null;
-}
+import type { AccesosSchemas } from '@/types/panel';
+export type AuditChange = AccesosSchemas['AuditChange'];
 
-export interface AuditRow {
-  id: string;
-  code?: string | null;
-  at: string;
-  action: string;
-  label: string;
-  area: string;
-  area_label: string;
-  actor: { id: string | null; name: string; type: 'staff' | 'customer' | 'platform' | 'system' };
-  impersonator: { id: string; name: string } | null;
-  tenant: { id: string; name: string } | null;
-  entity_label: string | null;
-  ip: string | null;
-  device: string | null;
-  changes: AuditChange[];
-  branch?: { id: string; name: string } | null;
-  entity_type?: string | null;
-  entity_type_label?: string;
-}
+export type AuditRow = AccesosSchemas['AuditRow'];
 
 export const ACTOR_TYPES: Record<AuditRow['actor']['type'], string> = {
   platform: 'Equipo de la plataforma',

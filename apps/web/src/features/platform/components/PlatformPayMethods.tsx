@@ -8,6 +8,7 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Plus, Trash2, Wallet } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
 import type { TransferAccount } from '@/features/billing/billing';
 
@@ -79,7 +80,7 @@ export default function PlatformPayMethods() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const apply = (data: any) => {
+  const apply = (data: PlataformaSchemas['PlatformBilling']) => {
     setMercadopago(Boolean(data.methods?.mercadopago ?? true));
     setTransfer(Boolean(data.methods?.transfer?.enabled));
     setReviewText(data.methods?.transfer?.review_text ?? 'hasta 1 día hábil');
@@ -88,7 +89,7 @@ export default function PlatformPayMethods() {
   };
 
   useEffect(() => {
-    api.get('/admin/billing')
+    api.get<PlataformaSchemas['PlatformBilling']>('/admin/billing')
       .then((res) => apply(res.data))
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los medios de pago.')));
   }, []);
@@ -102,7 +103,7 @@ export default function PlatformPayMethods() {
       setBusy(true);
       setError('');
       setNotice('');
-      const res = await api.put('/admin/billing/methods', { mercadopago, transfer, review_text: reviewText, accounts });
+      const res = await api.put<PlataformaSchemas['PlatformBilling']>('/admin/billing/methods', { mercadopago, transfer, review_text: reviewText, accounts });
       apply(res.data);
       setNotice('Medios de pago guardados.');
     } catch (err) {

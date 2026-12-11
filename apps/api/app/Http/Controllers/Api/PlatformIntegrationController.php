@@ -80,6 +80,7 @@ class PlatformIntegrationController extends Controller
                 'key_saved'    => self::mask($offsite['key'] ?? null),
                 'secret_saved' => self::mask($offsite['secret'] ?? null),
                 'key_notice'   => $offsite ? OffsiteCopy::KEY_NOTICE : null,
+                'key_warning'  => OffsiteCopy::keyWarning(),
             ],
             'log' => IntegrationLog::recent(null, null, 40),
         ]);
@@ -176,7 +177,7 @@ class PlatformIntegrationController extends Controller
             throw ValidationException::withMessages(['secret' => 'Pega la clave secreta (secret key).']);
         }
 
-        self::store(OffsiteCopy::KIND, OffsiteCopy::PROVIDER, [
+        OffsiteCopy::save([
             'bucket'     => trim($validated['bucket']),
             'region'     => trim((string) ($validated['region'] ?? '')) ?: 'us-east-1',
             'endpoint'   => trim((string) ($validated['endpoint'] ?? '')) ?: null,

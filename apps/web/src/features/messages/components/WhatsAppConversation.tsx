@@ -60,7 +60,7 @@ export default function WhatsAppConversation() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => {
-    api.get(`/whatsapp/conversations/${id}`)
+    api.get<WhatsAppThread>(`/whatsapp/conversations/${id}`)
       .then((res) => setThread(res.data))
       .catch((err) => setError(apiError(err, 'No se pudo cargar la conversación.')));
   }, [id]);
@@ -76,7 +76,7 @@ export default function WhatsAppConversation() {
       setBusy(true);
       setError('');
       setNotice('');
-      const res = await api.post(`/whatsapp/conversations/${id}/reply`, { body });
+      const res = await api.post<WhatsAppThread>(`/whatsapp/conversations/${id}/reply`, { body });
       setThread(res.data);
       setBody('');
     } catch (err) {
@@ -99,7 +99,7 @@ export default function WhatsAppConversation() {
       const form = new FormData();
       form.append('file', file);
       if (body.trim()) form.append('caption', body.trim());
-      const res = await api.post(`/whatsapp/conversations/${id}/file`, form);
+      const res = await api.post<WhatsAppThread>(`/whatsapp/conversations/${id}/file`, form);
       setThread(res.data);
       setBody('');
       setNotice('Archivo enviado.');
@@ -115,7 +115,7 @@ export default function WhatsAppConversation() {
     try {
       setBusy(true);
       setError('');
-      const res = await api.post(`/whatsapp/conversations/${id}/resolve`);
+      const res = await api.post<WhatsAppThread>(`/whatsapp/conversations/${id}/resolve`);
       setThread(res.data);
       setNotice('Listo: la conversación quedó atendida. El asistente vuelve a responder si está encendido.');
     } catch (err) {
@@ -128,7 +128,7 @@ export default function WhatsAppConversation() {
   if (!thread) {
     return (
       <div className="space-y-4">
-        <BackLink href="/messages/whatsapp">Conversaciones de WhatsApp</BackLink>
+        <BackLink href="/messages/whatsapp">Conversaciones</BackLink>
         <ErrorAlert message={error} />
       </div>
     );
@@ -144,12 +144,12 @@ export default function WhatsAppConversation() {
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-lg font-bold text-brand-ink">{c.customer ? <CustomerLink id={c.customer.id}>{c.customer.name}</CustomerLink> : nameOf(c)}</h1>
-          <p className="text-sm text-slate-500">+{c.phone}{c.contact_name && c.customer ? ` · en WhatsApp: ${c.contact_name}` : ''}</p>
+          <p className="text-sm text-slate-500">{c.channel === 'email' ? `${c.email ?? ''} · por correo${c.subject ? ` · ${c.subject}` : ''}` : `+${c.phone}${c.contact_name && c.customer ? ` · en WhatsApp: ${c.contact_name}` : ''}`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={c.status === 'needs_human' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'} bold nowrap data-conversation-status={c.status}>{c.status_label}</Badge>
           <Badge tone={c.window_open ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'} nowrap>
-            {c.window_open && c.window_ends_at ? `Puedes responder hasta ${momentOf(c.window_ends_at)}` : 'Fuera de las 24 horas'}
+            {c.channel === 'email' ? 'Por correo' : c.window_open && c.window_ends_at ? `Puedes responder hasta ${momentOf(c.window_ends_at)}` : 'Fuera de las 24 horas'}
           </Badge>
         </div>
       </div>
@@ -193,21 +193,25 @@ export default function WhatsAppConversation() {
 
       {thread.can.reply && (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 space-y-2" data-reply>
-          {c.window_open && thread.consent !== 'revoked' ? (
+          {c.window_open && (c.channel === 'email' || thread.consent !== 'revoked') ? (
             <>
               <textarea aria-label="Respuesta" rows={3} maxLength={4000} className={inputClass} placeholder="Escribe tu respuesta" value={body} onChange={(e) => setBody(e.target.value)} />
               <div className="flex flex-wrap justify-end gap-2">
+                {c.channel !== 'email' && (
+                  <>
                 <input ref={fileRef} type="file" accept="image/jpeg,image/png,application/pdf" className="hidden" data-wa-file onChange={(e) => { sendFile(e.target.files?.[0]); e.target.value = ''; }} />
                 <button type="button" data-send-file disabled={busy} onClick={() => fileRef.current?.click()} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50 disabled:opacity-50">
                   <Paperclip size={14} /> Foto o PDF
                 </button>
+                  </>
+                )}
                 <button type="button" data-send-reply disabled={busy || !body.trim()} onClick={send} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover disabled:opacity-50">
                   <Send size={14} /> {busy ? 'Enviando...' : 'Enviar'}
                 </button>
               </div>
             </>
           ) : (
-            <p className="flex items-start gap-2 text-sm text-slate-600"><Clock size={15} className="shrink-0 mt-0.5" /> {thread.consent === 'revoked' ? 'No se le puede escribir: pidió no recibir mensajes por WhatsApp.' : 'Pasaron más de 24 horas desde el último mensaje del cliente. WhatsApp solo deja escribirle con una plantilla aprobada; los avisos automáticos salen con la suya.'}</p>
+            <p className="flex items-start gap-2 text-sm text-slate-600"><Clock size={15} className="shrink-0 mt-0.5" /> {thread.consent === 'revoked' && c.channel !== 'email' ? 'No se le puede escribir: pidió no recibir mensajes por WhatsApp.' : 'Pasaron más de 24 horas desde el último mensaje del cliente. WhatsApp solo deja escribirle con una plantilla aprobada; los avisos automáticos salen con la suya.'}</p>
           )}
         </div>
       )}

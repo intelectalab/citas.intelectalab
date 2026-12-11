@@ -40,7 +40,16 @@ class AvailabilityBlock extends Model
         'reason',
         'kind',
         'created_by',
+        'series_id',
+        'repeat_label',
     ];
+
+    public static function hasSeries(): bool
+    {
+        static $has = null;
+
+        return $has ??= Schema::hasColumn('availability_blocks', 'series_id');
+    }
 
     public static function hasKind(): bool
     {

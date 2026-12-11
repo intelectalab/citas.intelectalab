@@ -161,7 +161,7 @@ class BusinessTemplates
         return ['new' => $new, 'skipped' => $skipped, 'categories' => count($type->template['categories'] ?? [])];
     }
 
-    public static function importCatalog(Tenant $tenant, BusinessType $type): array
+    public static function importCatalog(Tenant $tenant, BusinessType $type, array $skipCodes = []): array
     {
         $result = ['categories' => 0, 'services' => 0, 'skipped' => 0];
         $statuses = \App\Models\Status::whereHas('module', fn ($q) => $q->where('name', 'services'))->whereNull('tenant_id')->get(['id', 'slug', 'is_default']);
@@ -170,7 +170,7 @@ class BusinessTemplates
         $deposit = Schema::hasColumn('services', 'deposit_value') ? ['deposit_value' => (float) ($tenant->rules()['booking.deposit_percent'] ?? 30)] : [];
         $now = now();
 
-        return DB::transaction(function () use ($tenant, $type, $result, $active, $inactive, $deposit, $now) {
+        return DB::transaction(function () use ($tenant, $type, $result, $active, $inactive, $deposit, $now, $skipCodes) {
             $existing = DB::table('services')->where('tenant_id', $tenant->id)->get(['code', 'name']);
             $codes = $existing->pluck('code')->filter()->map(fn ($c) => mb_strtolower($c))->all();
             $names = $existing->pluck('name')->map(fn ($n) => mb_strtolower(trim($n)))->all();
@@ -183,7 +183,7 @@ class BusinessTemplates
                     $name = trim((string) ($service['name'] ?? ''));
                     $code = trim((string) ($service['code'] ?? ''));
 
-                    if ($name === '' || ($code !== '' && in_array(mb_strtolower($code), $codes, true)) || in_array(mb_strtolower($name), $names, true)) {
+                    if ($name === '' || in_array($code, $skipCodes, true) || ($code !== '' && in_array(mb_strtolower($code), $codes, true)) || in_array(mb_strtolower($name), $names, true)) {
                         $result['skipped']++;
                         continue;
                     }
@@ -229,6 +229,70 @@ class BusinessTemplates
 
             return $result;
         });
+    }
+
+    public static function mergeCatalog(Tenant $tenant, array $skipCodes = []): array
+    {
+        $type = $tenant->business_type_id ? BusinessType::find($tenant->business_type_id) : null;
+
+        if (!$type || $type->slug === 'generic' || empty($type->template)) {
+            return ['categories' => 0, 'services' => 0, 'skipped' => 0, 'record_templates' => 0];
+        }
+
+        $result = self::importCatalog($tenant, $type, $skipCodes) + ['record_templates' => 0];
+        $template = $type->template;
+        $services = DB::table('services')->where('tenant_id', $tenant->id)->whereNotNull('code')->pluck('id', 'code');
+        $recordServices = [];
+
+        foreach ($template['categories'] ?? [] as $category) {
+            foreach ($category['services'] ?? [] as $service) {
+                $id = $services[$service['code'] ?? ''] ?? null;
+
+                if (!$id) {
+                    continue;
+                }
+
+                $target = $services[$service['recall']['service_code'] ?? ''] ?? null;
+
+                if ($target) {
+                    DB::table('services')->where('id', $id)->whereNull('recall_service_id')->update(['recall_service_id' => $target]);
+                }
+
+                if (!empty($service['uses_record'])) {
+                    $recordServices[] = $id;
+                }
+            }
+        }
+
+        $record = $template['record_template'] ?? null;
+
+        if (!$record || empty($record['name'])) {
+            return $result;
+        }
+
+        $recordId = DB::table('record_templates')->where('tenant_id', $tenant->id)->where('name', $record['name'])->value('id');
+
+        if (!$recordId) {
+            $recordId = (string) Str::uuid();
+            DB::table('record_templates')->insert([
+                'id'              => $recordId,
+                'tenant_id'       => $tenant->id,
+                'name'            => $record['name'],
+                'fields'          => json_encode($record['fields'] ?? [], JSON_UNESCAPED_UNICODE),
+                'consent_text'    => $record['consent_text'] ?? null,
+                'require_consent' => (bool) ($record['require_consent'] ?? false),
+                'is_default'      => !DB::table('record_templates')->where('tenant_id', $tenant->id)->where('is_default', true)->exists(),
+                'created_at'      => now(),
+                'updated_at'      => now(),
+            ]);
+            $result['record_templates']++;
+        }
+
+        foreach ($recordServices as $serviceId) {
+            DB::table('record_template_services')->insertOrIgnore(['tenant_id' => $tenant->id, 'record_template_id' => $recordId, 'service_id' => $serviceId]);
+        }
+
+        return $result;
     }
 
     public static function installExtras(Tenant $tenant, ?string $branchId = null, ?array $template = null): array

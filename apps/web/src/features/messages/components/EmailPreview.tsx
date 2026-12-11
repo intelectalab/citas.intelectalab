@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { EmailPreviewData } from '../messages';
 
 interface EmailPreviewProps {
   subject?: string;
@@ -26,7 +27,7 @@ export default function EmailPreview({ subject, body, design, version = 0, title
     const payload = JSON.parse(key);
     const timer = window.setTimeout(() => {
       setLoading(true);
-      api.post('/messaging/preview', { subject: payload.subject ?? '', body: payload.body ?? '', ...(payload.design ?? {}) })
+      api.post<EmailPreviewData>('/messaging/preview', { subject: payload.subject ?? '', body: payload.body ?? '', ...(payload.design ?? {}) })
         .then((res) => { if (!alive) return; setHtml(res.data.html); setShownSubject(res.data.subject); setFailed(false); })
         .catch(() => { if (alive) setFailed(true); })
         .finally(() => { if (alive) setLoading(false); });

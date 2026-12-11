@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import type { Payload } from 'payload';
-import type { SiteData, SiteFaq, SiteTestimonial, WebBusinessType, WebPost } from '@/features/web/web';
+import type { SiteData, SiteFaq, SiteTestimonial, WebBusinessType } from '@/features/web/web';
 
 type Doc = Record<string, any>;
 
@@ -62,11 +62,9 @@ export async function withCms(data: SiteData): Promise<SiteData> {
   const base = site.content;
   const video = landing.video ?? {};
   const partners = landing.partners ?? {};
-  const posts = await cmsPosts({ limit: 3, types: data.business_types });
 
   return {
     ...data,
-    posts: posts ?? data.posts,
     site: {
       ...site,
       seo_title: text(landing.meta?.title),
@@ -107,70 +105,6 @@ export async function withCms(data: SiteData): Promise<SiteData> {
   };
 }
 
-function lexicalText(node: unknown): string {
-  if (!node || typeof node !== 'object') return '';
-  const item = node as Doc;
-  return `${typeof item.text === 'string' ? item.text : ''} ${(Array.isArray(item.children) ? item.children : []).map(lexicalText).join(' ')}`;
-}
-
-async function lexicalHtml(content: unknown): Promise<string> {
-  if (!content || typeof content !== 'object') return '';
-  const { convertLexicalToHTML } = await import('@payloadcms/richtext-lexical/html');
-  return convertLexicalToHTML({ data: content as never, disableContainer: true });
-}
-
-async function presentPost(doc: Doc, types: WebBusinessType[], withBody: boolean): Promise<WebPost> {
-  const rubro = typeof doc.rubro === 'object' && doc.rubro ? (doc.rubro.rubro as string) : null;
-  const words = lexicalText(doc.content?.root).split(/\s+/).filter(Boolean).length;
-  return {
-    id: String(doc.id),
-    slug: doc.slug,
-    title: doc.title,
-    excerpt: text(doc.excerpt),
-    business_type: rubro,
-    business_type_name: rubro ? types.find((type) => type.slug === rubro)?.name ?? doc.rubro.name ?? null : null,
-    seo_title: text(doc.meta?.title),
-    seo_description: text(doc.meta?.description),
-    cover_url: mediaUrl(doc.cover, 'social') ?? mediaUrl(doc.meta?.image, 'social'),
-    status: doc._status === 'published' ? 'published' : 'draft',
-    published_at: doc.publishedAt ?? null,
-    updated_at: doc.updatedAt,
-    author: text(doc.author),
-    reading_minutes: Math.max(1, Math.ceil(words / 200)),
-    body: withBody ? await lexicalHtml(doc.content) : null,
-    keyword: text(doc.keyword),
-    views: Number(doc.views ?? 0),
-  };
-}
-
-const publishedWhere = (extra: Doc = {}) => ({ and: [{ _status: { equals: 'published' } }, { publishedAt: { less_than_equal: new Date().toISOString() } }, extra] });
-
-export async function cmsPosts({ limit = 60, rubro, types = [] }: { limit?: number; rubro?: string | null; types?: WebBusinessType[] }): Promise<WebPost[] | null> {
-  const payload = await cmsPayload();
-  if (!payload || !(await cmsLanding())) return null;
-  try {
-    const result = await payload.find({ collection: 'posts', where: publishedWhere(rubro ? { 'rubro.rubro': { equals: rubro } } : {}), sort: '-publishedAt', limit, depth: 1 });
-    return Promise.all(result.docs.map((doc) => presentPost(doc as Doc, types, false)));
-  } catch {
-    return null;
-  }
-}
-
-export async function cmsPost(slug: string, types: WebBusinessType[] = []): Promise<{ post: WebPost; related: WebPost[] } | 'missing' | null> {
-  const payload = await cmsPayload();
-  if (!payload || !(await cmsLanding())) return null;
-  try {
-    const result = await payload.find({ collection: 'posts', where: publishedWhere({ slug: { equals: slug } }), limit: 1, depth: 1 });
-    const doc = result.docs[0] as Doc | undefined;
-    if (!doc) return 'missing';
-    const post = await presentPost(doc, types, true);
-    const related = ((await cmsPosts({ limit: 4, rubro: post.business_type, types })) ?? []).filter((item) => item.slug !== slug).slice(0, 3);
-    return { post, related };
-  } catch {
-    return null;
-  }
-}
-
 export async function cmsRubro(slug: string): Promise<{ content: WebBusinessType['content']; meta: { title: string | null; description: string | null; image: string | null } } | 'missing' | null> {
   const payload = await cmsPayload();
   if (!payload || !(await cmsLanding())) return null;
@@ -192,11 +126,6 @@ export async function cmsRubro(slug: string): Promise<{ content: WebBusinessType
   } catch {
     return null;
   }
-}
-
-export async function cmsSitemapPosts(): Promise<{ slug: string; title: string; excerpt: string | null; seo_description: string | null; published_at: string; updated_at: string }[] | null> {
-  const posts = await cmsPosts({ limit: 500 });
-  return posts ? posts.map((post) => ({ slug: post.slug, title: post.title, excerpt: post.excerpt, seo_description: post.seo_description, published_at: post.published_at ?? post.updated_at, updated_at: post.updated_at })) : null;
 }
 
 export async function cmsRobots(): Promise<{ blockAll: boolean; disallow: string[] } | null> {

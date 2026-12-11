@@ -13,12 +13,87 @@ class DataExportController extends Controller
 {
     public const ACTION = 'data.export';
 
+    public const PDF_MAX_ROWS = 2000;
+
     public function store(Request $request)
     {
         $user = $request->user();
         abort_unless($user->tenant_id, 403);
 
         $validated = $this->validated($request);
+        $this->record($request, $validated);
+
+        return response()->json(['ok' => true], 201);
+    }
+
+    public function pdf(Request $request)
+    {
+        $user = $request->user();
+        $tenant = $user->tenant;
+        abort_unless($tenant instanceof \App\Models\Tenant, 403);
+
+        $validated = $this->validated($request, true);
+        $this->record($request, $validated);
+        $look = \App\Support\Documents::forPdf($tenant);
+
+        return $this->pdfResponse($request, $validated, $tenant->name, $look['color'], $look['on_color'], $look['logo']);
+    }
+
+    public function platformPdf(Request $request)
+    {
+        $validated = $this->validated($request, true);
+        $this->platformRecord($request, $validated);
+        $color = \App\Support\Branding::DEFAULTS['primary'];
+
+        return $this->pdfResponse($request, $validated, (string) config('app.name'), $color, \App\Support\Contrast::on($color), null);
+    }
+
+    private function pdfResponse(Request $request, array $validated, string $company, string $color, string $onColor, ?string $logo)
+    {
+        $user = $request->user();
+        $table = $validated['table'];
+        $headers = array_values($table['headers']);
+        $zone = $user->tenant instanceof \App\Models\Tenant ? $user->tenant->zone() : config('app.timezone');
+
+        $html = view('exports.list', [
+            'title'    => $validated['title'],
+            'company'  => $company,
+            'color'    => $color,
+            'onColor'  => $onColor,
+            'logo'     => $logo,
+            'at'       => now($zone)->format('d/m/Y H:i'),
+            'by'       => trim("{$user->first_name} {$user->last_name}") ?: $user->email,
+            'scope'    => $validated['scope_text'] ?? ($validated['scope'] === 'selected' ? 'Solo las filas seleccionadas' : 'Todo lo que muestra la lista con sus filtros'),
+            'filters'  => array_values($validated['filters'] ?? []),
+            'notice'   => null,
+            'headers'  => $headers,
+            'align'    => array_values($table['align'] ?? []),
+            'rows'     => array_map(fn ($row) => array_map(fn ($cell) => mb_substr((string) $cell, 0, 500), array_values((array) $row)), $table['rows']),
+            'totals'   => isset($table['totals']) ? array_values($table['totals']) : null,
+            'fontSize' => count($headers) > 10 ? 7 : (count($headers) > 6 ? 8 : 9),
+        ])->render();
+
+        $options = new \Dompdf\Options();
+        $options->set('defaultFont', 'DejaVu Sans');
+        $options->set('isRemoteEnabled', false);
+        $pdf = new \Dompdf\Dompdf($options);
+        $pdf->loadHtml($html, 'UTF-8');
+        $landscape = count($headers) > 5;
+        $pdf->setPaper('A4', $landscape ? 'landscape' : 'portrait');
+        $pdf->render();
+        $pdf->getCanvas()->page_text($landscape ? 760 : 515, $landscape ? 570 : 815, 'Página {PAGE_NUM} de {PAGE_COUNT}', '', 7, [0.39, 0.45, 0.55]);
+
+        $name = trim(preg_replace('/[^\pL\pN \-]+/u', '', $validated['title'])) ?: 'Lista';
+
+        return response($pdf->output(), 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . \Illuminate\Support\Str::ascii($name) . '.pdf"',
+        ]);
+    }
+
+    private function record(Request $request, array $validated): void
+    {
+        $user = $request->user();
         $customers = in_array($validated['screen'], self::CUSTOMER_SCREENS, true);
 
         abort_if($customers && !$user->allows('customers.export'), 403, 'Tu cuenta no tiene permiso para descargar la lista de clientes. Pídelo a quien administra la empresa.');
@@ -45,8 +120,6 @@ class DataExportController extends Controller
                 'branch'  => $user->branch_id ? DB::table('branches')->where('id', $user->branch_id)->value('name') : null,
             ],
         ]);
-
-        return response()->json(['ok' => true], 201);
     }
 
     public const CUSTOMER_SCREENS = ['customers'];
@@ -68,8 +141,13 @@ class DataExportController extends Controller
 
     public function platform(Request $request)
     {
-        $validated = $this->validated($request);
+        $this->platformRecord($request, $this->validated($request));
 
+        return response()->json(['ok' => true], 201);
+    }
+
+    private function platformRecord(Request $request, array $validated): void
+    {
         Audit::log($request, self::ACTION, [
             'entity_type'  => mb_substr($validated['screen'], 0, 100),
             'entity_label' => $validated['title'],
@@ -83,16 +161,26 @@ class DataExportController extends Controller
                 'filters' => array_values($validated['filters'] ?? []),
             ],
         ]);
-
-        return response()->json(['ok' => true], 201);
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, bool $pdf = false): array
     {
-        return $request->validate([
+        $table = $pdf ? [
+            'scope_text'     => 'nullable|string|max:300',
+            'table'          => 'required|array',
+            'table.headers'  => 'required|array|min:1|max:80',
+            'table.headers.*' => 'string|max:150',
+            'table.align'    => 'nullable|array|max:80',
+            'table.align.*'  => 'in:left,right',
+            'table.rows'     => 'required|array|min:1|max:' . self::PDF_MAX_ROWS,
+            'table.rows.*'   => 'array|max:80',
+            'table.totals'   => 'nullable|array|max:80',
+        ] : [];
+
+        return $request->validate($table + [
             'screen'    => 'required|string|max:100',
             'title'     => 'required|string|max:150',
-            'format'    => 'required|in:xlsx,csv',
+            'format'    => $pdf ? 'required|in:pdf' : 'required|in:xlsx,csv',
             'scope'     => 'required|in:filtered,selected',
             'rows'      => 'required|integer|min:0|max:1000000',
             'limit'     => 'nullable|integer|min:1|max:1000000',

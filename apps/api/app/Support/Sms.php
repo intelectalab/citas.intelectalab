@@ -143,6 +143,12 @@ class Sms
             return null;
         }
 
+        if (!MessageQuota::state($tenant, 'sms', 1)['enough']) {
+            MessageQuota::warn($tenant, 'sms');
+
+            return null;
+        }
+
         $dedupe = !empty($data['dedupe_key']) ? 'sms:' . $data['dedupe_key'] : null;
 
         if ($dedupe && DB::table('messages')->where('tenant_id', $tenant->id)->where('dedupe_key', $dedupe)->exists()) {
@@ -193,6 +199,7 @@ class Sms
 
         if ($config['provider'] === 'simulated') {
             DB::table('messages')->where('id', $message->id)->update(['status' => 'simulated', 'provider' => 'simulated', 'sent_at' => now(), 'error' => null, 'updated_at' => now()]);
+            self::warnQuota($message->tenant_id);
 
             return 'sent';
         }
@@ -202,6 +209,7 @@ class Sms
 
         if ($result['ok']) {
             DB::table('messages')->where('id', $message->id)->update(['status' => 'sent', 'provider' => $config['provider'], 'sent_at' => now(), 'error' => null, 'updated_at' => now()]);
+            self::warnQuota($message->tenant_id);
 
             return 'sent';
         }
@@ -217,6 +225,17 @@ class Sms
         ]);
 
         return 'failed';
+    }
+
+    private static function warnQuota(string $tenantId): void
+    {
+        try {
+            if ($tenant = Tenant::find($tenantId)) {
+                MessageQuota::warn($tenant, 'sms');
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     public static function send(array $config, string $to, string $text): array

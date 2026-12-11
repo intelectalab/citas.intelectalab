@@ -26,6 +26,7 @@ class CareRecord extends Model
         'record_template_id',
         'template_snapshot',
         'template_name',
+        'template_version',
         'consent_text',
         'require_consent',
         'customer_id',
@@ -41,6 +42,8 @@ class CareRecord extends Model
         'signed_by',
         'locked_at',
         'created_by',
+        'shared_with_customer',
+        'shared_at',
     ];
 
     protected $casts = [
@@ -48,13 +51,38 @@ class CareRecord extends Model
         'data'                => Sealed::class . ':json',
         'consent_accepted'    => 'boolean',
         'require_consent'     => 'boolean',
+        'template_version'    => 'integer',
         'is_private'          => 'boolean',
         'consent_accepted_at' => 'datetime',
+        'customer_signed_at'  => 'datetime',
         'signed_at'           => 'datetime',
         'locked_at'           => 'datetime',
+        'shared_with_customer' => 'boolean',
+        'shared_at'           => 'datetime',
     ];
 
     protected $dateFormat = 'Y-m-d H:i:sP';
+
+    public static function versionReady(): bool
+    {
+        static $ready = null;
+
+        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('care_records', 'template_version');
+    }
+
+    public static function customerSignatureReady(): bool
+    {
+        static $ready = null;
+
+        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('care_records', 'customer_signature_path');
+    }
+
+    public static function sharingReady(): bool
+    {
+        static $ready = null;
+
+        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('care_records', 'shared_with_customer');
+    }
 
     public function currentStatus(): string
     {

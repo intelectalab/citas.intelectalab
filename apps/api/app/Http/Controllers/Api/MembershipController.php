@@ -47,6 +47,7 @@ class MembershipController extends Controller
     public function index(Request $request)
     {
         $tenant = $this->ready($request);
+        Memberships::resumeDue($tenant);
         $user = $request->user();
         $customerId = $request->validate(['customer_id' => 'nullable|uuid'])['customer_id'] ?? null;
 
@@ -81,6 +82,7 @@ class MembershipController extends Controller
     public function show(Request $request, string $membership)
     {
         $tenant = $this->ready($request);
+        Memberships::resumeDue($tenant);
         $row = DB::table('memberships')->where('tenant_id', $tenant->id)->where('id', $membership)->first();
         abort_unless($row, 404);
 
@@ -133,6 +135,7 @@ class MembershipController extends Controller
             'discount_scope_label' => Memberships::SCOPES[Memberships::benefits($row)['discount_scope']] ?? '',
             'period_start'  => $summary['period_start'] ?? null,
             'grace_days'    => Memberships::graceDays($tenant),
+            'max_pause_days' => Memberships::maxPauseDays($tenant),
             'sale'          => $sale ? ['id' => $sale->id, 'code' => $sale->code, 'status' => $sale->status, 'status_label' => Sales::STATUS_LABELS[$sale->status] ?? $sale->status] : null,
             'branch'        => $branch ? ['id' => $branch->id, 'name' => $branch->name] : null,
             'usages'        => $usages,
@@ -179,8 +182,9 @@ class MembershipController extends Controller
     {
         $tenant = $this->ready($request);
         $reason = $this->reason($request, 'viaja por un mes');
-        $row = DB::transaction(fn () => Memberships::pause($tenant, $membership, $reason, $request->user()));
-        $this->audit($request, $tenant, 'membership.paused', $row->id, ['reason' => $reason], ['status' => 'Vigente']);
+        $resumeOn = $request->validate(['resume_on' => ['nullable', 'date_format:Y-m-d']], ['resume_on.date_format' => 'Elige una fecha de regreso válida.'])['resume_on'] ?? null;
+        $row = DB::transaction(fn () => Memberships::pause($tenant, $membership, $reason, $request->user(), $resumeOn));
+        $this->audit($request, $tenant, 'membership.paused', $row->id, ['reason' => $reason] + (!empty($row->resume_on) ? ['resume_on' => Carbon::parse($row->resume_on)->format('d/m/Y')] : []), ['status' => 'Vigente']);
 
         return response()->json($this->detail($request, $tenant, $row));
     }

@@ -283,6 +283,7 @@ class ReportExports
                 self::sheet('Ingresos por día', [['Día', $day], ['Monto', 'value', true]], $detail['by_day'] ?? [], $money),
                 $series('Por medio de pago', 'Medio', $detail['by_method'] ?? [], true, true),
                 $series('Por tipo de venta', 'Tipo', $detail['by_type'] ?? [], true),
+                $series('Gravado, exonerado e inafecto', 'Concepto', $detail['by_tax'] ?? [], true),
                 $series('Por sede', 'Sede', $detail['by_branch'] ?? [], true),
             ] : [],
             'appointments' => $detail ? array_filter([

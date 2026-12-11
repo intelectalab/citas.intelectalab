@@ -36,15 +36,24 @@ const CARDS: { id: string; title: string; statuses: string[]; icon: React.ReactN
   { id: 'released', title: 'Canceladas y ausencias', statuses: RELEASED, icon: <CalendarX2 size={18} />, color: 'text-rose-700', active: 'border-rose-500 ring-2 ring-rose-500/20', hover: 'hover:border-rose-300' },
 ];
 
+const toCharge = (a: Appointment) => a.status === 'completed' && a.paid === false && Number(a.price) > 0;
+
 export default function AppointmentsTable() {
-  const { user, can } = useAuth();
+  const { user, can, hasModule } = useAuth();
+  const charges = hasModule('pos');
   const vocab = useVocabulary();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [professionals, setProfessionals] = useState<{ id: string; display_name: string }[]>([]);
   const [period, setPeriod] = useState('week');
-  const [dateRange, setDateRange] = useState<{ from: string; to: string } | null>(null);
+  const [linked] = useState(() => {
+    if (typeof window === 'undefined') return { overdue: false, day: '' };
+    const params = new URLSearchParams(window.location.search);
+    const day = params.get('dia') ?? '';
+    return { overdue: params.get('sin_confirmar') === '1', day: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '' };
+  });
+  const [dateRange, setDateRange] = useState<{ from: string; to: string } | null>(linked.day ? { from: linked.day, to: linked.day } : null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [filters, setFilters] = useState<Record<string, any>>({ status: '', professional_id: '', source: '', branch_id: '' });
+  const [filters, setFilters] = useState<Record<string, any>>({ status: '', professional_id: '', source: '', branch_id: '', charge: '', confirm: linked.overdue ? 'overdue' : '' });
   const [origins, setOrigins] = useState<{ value: string; label: string }[]>([]);
   const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const [view, setView] = useState<'table' | 'board'>('table');
@@ -54,30 +63,57 @@ export default function AppointmentsTable() {
   const [query, setQuery] = useState('');
   const [bulk, setBulk] = useState<{ ids: string[]; clear: () => void } | null>(null);
   const [bulkReason, setBulkReason] = useState('');
+  const [bulkNoShow, setBulkNoShow] = useState<{ ids: string[]; clear: () => void } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [cut, setCut] = useState(0);
+  const [held, setHeld] = useState<{ rows: Appointment[]; added: number; gone: number } | null>(null);
+  const shownRef = useRef<Appointment[]>([]);
+  useEffect(() => { shownRef.current = appointments; }, [appointments]);
 
   const usesDependents = Boolean(user?.tenant?.dependents?.enabled);
   const statusOptions = (user?.tenant?.appointment_statuses ?? []).map((s) => ({ label: s.name, value: s.key }));
 
-  const load = useCallback(() => {
+  const load = useCallback((soft = false) => {
     const range = dateRange ?? PERIODS.find((p) => p.id === period)!.range();
     const everything = !dateRange && period === 'all';
 
     api.get<AgendaSchemas['Appointment'][]>('/appointments', {
       params: {
         ...(everything ? { all: 1 } : range),
+        ...(charges ? { with_paid: 1 } : {}),
         ...(query ? { search: query } : {}),
         ...(filters.professional_id ? { professional_id: filters.professional_id } : {}),
         ...(filters.source ? { source: filters.source } : {}),
         ...(filters.branch_id ? { branch_id: filters.branch_id } : {}),
       },
     })
-      .then((res) => { setAppointments(Array.isArray(res.data) ? res.data : []); setCut(Number(res.headers?.['x-rows-cut'] ?? 0)); })
-      .catch((error) => { console.error('Error al cargar citas:', error); setAppointments([]); setCut(0); });
-  }, [period, dateRange, query, filters.professional_id, filters.source, filters.branch_id]);
+      .then((res) => {
+        const next = Array.isArray(res.data) ? res.data : [];
+        setCut(Number(res.headers?.['x-rows-cut'] ?? 0));
+        const current = shownRef.current;
+        const shownIds = new Set(current.map((a) => a.id));
+        const nextIds = new Set(next.map((a) => a.id));
+        const added = next.filter((a) => !shownIds.has(a.id)).length;
+        const gone = current.filter((a) => !nextIds.has(a.id)).length;
+        if (soft && current.length > 0 && (added > 0 || gone > 0)) {
+          const byId = new Map(next.map((a) => [a.id, a]));
+          setAppointments(current.map((a) => byId.get(a.id) ?? a));
+          setHeld({ rows: next, added, gone });
+          return;
+        }
+        setHeld(null);
+        setAppointments(next);
+      })
+      .catch((error) => { console.error('Error al cargar citas:', error); if (!soft) { setAppointments([]); setCut(0); } });
+  }, [period, dateRange, query, filters.professional_id, filters.source, filters.branch_id, charges]);
+
+  const refreshSoft = useCallback(() => load(true), [load]);
+  const showHeld = () => {
+    if (held) setAppointments(held.rows);
+    setHeld(null);
+  };
 
   const reloadAll = useCallback(() => { load(); setBoardVersion((v) => v + 1); }, [load]);
 
@@ -85,7 +121,7 @@ export default function AppointmentsTable() {
 
   useEffect(() => { load(); }, [load]);
 
-  useAutoRefresh(load, isOpen || view !== 'table', 30000);
+  useAutoRefresh(refreshSoft, isOpen || view !== 'table', 30000);
 
   useEffect(() => {
     api.get<AgendaSchemas['AppointmentContext']>('/appointments/context')
@@ -111,7 +147,9 @@ export default function AppointmentsTable() {
 
   const card = CARDS.find((c) => c.id === activeCard);
   const rows = appointments.filter((a) =>
-    card ? card.statuses.includes(a.status) : filters.status ? a.status === filters.status : true,
+    (card ? card.statuses.includes(a.status) : filters.status ? a.status === filters.status : true)
+    && (!filters.charge || (filters.charge === 'due' ? toCharge(a) : Boolean(a.paid)))
+    && (!filters.confirm || Boolean(a.confirmation_overdue)),
   );
 
   const metricCards: MetricCardItem[] = [
@@ -138,6 +176,8 @@ export default function AppointmentsTable() {
     { id: 'professional_id', label: vocab.pro, type: 'select', options: professionals.map((p) => ({ label: p.display_name, value: p.id })) },
     ...(origins.length ? [{ id: 'source', label: 'Origen', type: 'select' as const, options: origins.map((o) => ({ label: o.label, value: o.value })) }] : []),
     ...(branches.length > 1 ? [{ id: 'branch_id', label: 'Sede', type: 'select' as const, options: branches.map((b) => ({ label: b.name, value: b.id })) }] : []),
+    { id: 'confirm', label: 'Confirmación', type: 'select', options: [{ label: 'Sin confirmar a tiempo', value: 'overdue' }] },
+    ...(charges ? [{ id: 'charge', label: 'Cobro', type: 'select' as const, options: [{ label: 'Atendidas por cobrar', value: 'due' }, { label: 'Pagadas', value: 'paid' }] }] : []),
   ];
 
   const exportColumns: ExportColumn<Appointment>[] = [
@@ -155,6 +195,7 @@ export default function AppointmentsTable() {
     { header: 'Origen', value: (a) => a.source_label },
     { header: 'Fase', value: (a) => a.status_name },
     { header: 'Sin confirmar a tiempo', value: (a) => (a.confirmation_overdue ? 'Sí' : '') },
+    ...(charges ? [{ header: 'Cobro', value: (a: Appointment) => (a.paid ? (a.with_package ? 'Con paquete' : 'Pagada') : toCharge(a) ? 'Por cobrar' : '') }] : []),
   ];
 
   const columns: Column<Appointment>[] = [
@@ -227,6 +268,8 @@ export default function AppointmentsTable() {
               Sin confirmar a tiempo
             </span>
           )}
+          {charges && a.paid && <span data-paid className="block mt-1.5 text-[11px] font-semibold text-emerald-700 whitespace-nowrap">{a.with_package ? 'Con paquete' : 'Pagada'}</span>}
+          {charges && toCharge(a) && <span data-to-charge className="block mt-1.5 text-[11px] font-semibold text-amber-700 whitespace-nowrap">Por cobrar</span>}
         </div>
       ),
     },
@@ -248,15 +291,17 @@ export default function AppointmentsTable() {
   const requireReason = user?.tenant?.rules?.['cancel.require_reason'] !== false;
   const canConfirm = can('agenda.confirm');
   const canCancel = can('agenda.cancel');
+  const canNoShow = can('agenda.noshow');
+  const graceMinutes = Number(user?.tenant?.rules?.['noshow.grace_minutes'] ?? 15) || 0;
 
-  const runBulk = async (ids: string[], status: 'confirmed' | 'cancelled', clear: () => void, reason = '') => {
+  const runBulk = async (ids: string[], status: 'confirmed' | 'cancelled' | 'no_show', clear: () => void, reason = '') => {
     setBusy(true);
     setNotice('');
     setError('');
     try {
       const res = await api.post<AgendaSchemas['BulkStatusResult']>('/appointments/bulk-status', { ids, status, ...(reason.trim() ? { reason: reason.trim() } : {}) });
       const { done, failed } = res.data;
-      const verb = status === 'confirmed' ? (done === 1 ? 'confirmada' : 'confirmadas') : (done === 1 ? 'cancelada' : 'canceladas');
+      const verb = status === 'confirmed' ? (done === 1 ? 'confirmada' : 'confirmadas') : status === 'no_show' ? (done === 1 ? 'marcada como «No asistió»' : 'marcadas como «No asistió»') : (done === 1 ? 'cancelada' : 'canceladas');
       if (done > 0) setNotice(`${done} ${done === 1 ? 'cita' : 'citas'} ${verb}.`);
       if (failed.length > 0) {
         const codes = Object.fromEntries(appointments.map((a) => [a.id, a.code]));
@@ -265,6 +310,7 @@ export default function AppointmentsTable() {
       }
       clear();
       setBulk(null);
+      setBulkNoShow(null);
       setBulkReason('');
       load();
     } catch (err) {
@@ -277,6 +323,7 @@ export default function AppointmentsTable() {
   const selectionActions = (selected: Appointment[], clear: () => void) => {
     const toConfirm = selected.filter((a) => a.status === 'pending').map((a) => a.id);
     const toCancel = selected.filter((a) => a.status === 'pending' || a.status === 'confirmed').map((a) => a.id);
+    const toNoShow = selected.filter((a) => (a.status === 'pending' || a.status === 'confirmed') && new Date(a.starts_at).getTime() + graceMinutes * 60000 <= Date.now()).map((a) => a.id);
     return (
       <>
         {canConfirm && toConfirm.length > 0 && (
@@ -289,8 +336,13 @@ export default function AppointmentsTable() {
             Cancelar {toCancel.length}
           </button>
         )}
-        {(!canConfirm || toConfirm.length === 0) && (!canCancel || toCancel.length === 0) && (
-          <span className="text-xs text-slate-500">Las elegidas ya no se pueden confirmar ni cancelar.</span>
+        {canNoShow && toNoShow.length > 0 && (
+          <button type="button" data-bulk-no-show disabled={busy} onClick={() => setBulkNoShow({ ids: toNoShow, clear })} className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            No asistió {toNoShow.length}
+          </button>
+        )}
+        {(!canConfirm || toConfirm.length === 0) && (!canCancel || toCancel.length === 0) && (!canNoShow || toNoShow.length === 0) && (
+          <span className="text-xs text-slate-500">Las elegidas ya no se pueden confirmar, cancelar ni marcar como «No asistió».</span>
         )}
       </>
     );
@@ -349,6 +401,8 @@ export default function AppointmentsTable() {
           dateFilters={[
             { id: 'starts_at', label: 'Fecha de la cita', future: true, value: (a) => a.starts_at, onRange: setDateRange, clearOnTab: true },
           ]}
+          initialDateValues={linked.day ? { starts_at: { kind: 'day', date: linked.day } } : undefined}
+          initialFiltersOpen={linked.overdue}
           sortOptions={[
             { id: 'starts_at', label: 'Fecha y hora', type: 'date', value: (a) => a.starts_at },
             { id: 'code', label: 'Código de cita', value: (a) => a.code },
@@ -360,6 +414,11 @@ export default function AppointmentsTable() {
             { id: 'duration', label: 'Duración', type: 'number', value: (a) => a.duration_minutes },
           ]}
           data={rows}
+          fresh={held ? {
+            count: held.added + held.gone,
+            onShow: showHeld,
+            label: `${held.added > 0 ? `Hay ${held.added} ${held.added === 1 ? 'cita nueva' : 'citas nuevas'}` : 'Algunas citas ya no están en esta lista'}${held.added > 0 && held.gone > 0 ? ` y ${held.gone} ya no ${held.gone === 1 ? 'está' : 'están'} en esta lista` : ''}. Las filas no se movieron para que no pierdas lo que estás viendo.`,
+          } : undefined}
           exportTitle="Citas"
           exportScreen="appointments"
           exportColumns={exportColumns}
@@ -367,12 +426,24 @@ export default function AppointmentsTable() {
           getItemKey={(a) => a.id}
           entityLabel={rows.length === 1 ? 'cita' : 'citas'}
           metricCards={metricCards}
-          selectionActions={canConfirm || canCancel ? selectionActions : undefined}
+          selectionActions={canConfirm || canCancel || canNoShow ? selectionActions : undefined}
         />
       </div>
       )}
 
       {panels}
+
+      <AppModal
+        isOpen={Boolean(bulkNoShow)}
+        type="confirm"
+        title={bulkNoShow && bulkNoShow.ids.length === 1 ? 'Marcar 1 cita como «No asistió»' : `Marcar ${bulkNoShow?.ids.length ?? 0} citas como «No asistió»`}
+        message="Solo se marcan las citas que ya pasaron. Se aplica lo mismo que al marcarlas una por una: cargo por no asistir y adelanto según tus reglas."
+        confirmText="Sí, marcar"
+        cancelText="Volver"
+        isLoading={busy}
+        onClose={() => { if (!busy) setBulkNoShow(null); }}
+        onConfirm={() => { if (bulkNoShow) runBulk(bulkNoShow.ids, 'no_show', bulkNoShow.clear); }}
+      />
 
       <AppModal
         isOpen={Boolean(bulk)}

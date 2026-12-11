@@ -4,60 +4,12 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Building2, Loader2, Zap } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { FacturacionSchemas, PlanesSchemas } from '@/types/panel';
 import { useAuth } from '@/hooks/useAuth';
 
-interface Plan {
-  currency_symbol?: string;
-  id: string;
-  name: string;
-  slug: string;
-  price_monthly: number | string;
-  price_yearly: number | string;
-  max_users: number;
-  max_branches: number;
-  max_appointments_monthly: number | null;
-  features: Record<string, boolean>;
-  status: string;
-}
+type Plan = PlanesSchemas['SaaSPlan'];
 
-const FALLBACK_PLANS: Plan[] = [
-  {
-    id: '11111111-1111-1111-1111-111111111111',
-    name: 'Esencial',
-    slug: 'esencial',
-    price_monthly: '149.00',
-    price_yearly: '1490.00',
-    max_users: 5,
-    max_branches: 1,
-    max_appointments_monthly: 150,
-    features: { crm: true, pos: true, reports_basic: true, whatsapp_notifications: false },
-    status: 'active'
-  },
-  {
-    id: '22222222-2222-2222-2222-222222222222',
-    name: 'Profesional',
-    slug: 'profesional',
-    price_monthly: '299.00',
-    price_yearly: '2990.00',
-    max_users: 20,
-    max_branches: 3,
-    max_appointments_monthly: null,
-    features: { crm: true, pos: true, audit: true, reports_advanced: true, whatsapp_notifications: true },
-    status: 'active'
-  },
-  {
-    id: '33333333-3333-3333-3333-333333333333',
-    name: 'Empresarial',
-    slug: 'empresarial',
-    price_monthly: '599.00',
-    price_yearly: '5990.00',
-    max_users: 100,
-    max_branches: 20,
-    max_appointments_monthly: null,
-    features: { crm: true, pos: true, audit: true, custom_domain: true, priority_support: true, reports_advanced: true, whatsapp_notifications: true },
-    status: 'active'
-  }
-];
+const limitText = (value: number | null | undefined, one: string, many: string) => (value === null || value === undefined || value === -1 ? `${many.charAt(0).toUpperCase()}${many.slice(1)} sin límite` : value === 1 ? `1 ${one}` : `Hasta ${value} ${many}`);
 
 interface PlanSelectionProps {
   isEmbedded?: boolean;
@@ -67,7 +19,7 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
   const router = useRouter();
   const { user, loading: authLoading, refetchUser } = useAuth();
 
-  const [plans, setPlans] = useState<Plan[]>(FALLBACK_PLANS);
+  const [plans, setPlans] = useState<Plan[]>([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [submittingPlanId, setSubmittingPlanId] = useState<string | null>(null);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
@@ -76,7 +28,7 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
     let isMounted = true;
     const fetchPlans = async () => {
       try {
-        const response = await api.get('/plans');
+        const response = await api.get<Plan[]>('/plans');
         if (isMounted && response.data && Array.isArray(response.data)) {
           setPlans(response.data);
         }
@@ -95,7 +47,6 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
 
   const handleSelectPlan = async (plan: Plan) => {
     const currentToken = localStorage.getItem('auth_token');
-    console.log("Token recuperado en el plan selection:", currentToken);
 
     if (!currentToken) {
       alert("No se encontró una sesión activa. Por favor, inicia sesión nuevamente.");
@@ -105,27 +56,22 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
 
     setSubmittingPlanId(plan.id);
     try {
-      const response = await api.post('/subscriptions/subscribe', {
+      const response = await api.post<FacturacionSchemas['BillingAction']>('/subscriptions/subscribe', {
         plan_id: plan.id,
         billing_cycle: billingCycle,
       });
 
-      const token = response.data?.token;
-      if (token) {
-        localStorage.setItem('last_activity', String(Date.now()));
-        localStorage.setItem('auth_token', token);
-        api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      }
-
-      if (response.data?.checkout_url) {
+      if ('checkout_url' in response.data) {
         window.location.href = response.data.checkout_url;
+      } else if ('culqi' in response.data) {
+        router.push('/companies?tab=plan');
       } else {
         await refetchUser();
         router.refresh();
       }
     } catch (error: any) {
       console.error('Error al procesar la selección del plan:', error);
-      alert(error.response?.data?.message || 'Ocurrió an error al seleccionar el plan.');
+      alert(error.response?.data?.message || 'Ocurrió un error al seleccionar el plan.');
     } finally {
       setSubmittingPlanId(null);
     }
@@ -215,13 +161,13 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
                       </li>
                       <li className="flex items-center gap-2">
                         <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                        <span>{plan.max_users === 1 ? '1 usuario' : `Hasta ${plan.max_users} usuarios`}</span>
+                        <span>{limitText(plan.limits.users, 'usuario', 'usuarios')}</span>
                       </li>
                       <li className="flex items-center gap-2">
                         <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                        <span>{plan.max_branches} sucursal{plan.max_branches > 1 ? 'es' : ''}</span>
+                        <span>{limitText(plan.limits.branches, 'sede', 'sedes')}</span>
                       </li>
-                      {plan.features?.whatsapp_notifications && (
+                      {Boolean(plan.features.whatsapp_notifications) && (
                         <li className="flex items-center gap-2">
                           <Check className="w-4 h-4 text-emerald-500 shrink-0" />
                           <span>Notificaciones por WhatsApp</span>

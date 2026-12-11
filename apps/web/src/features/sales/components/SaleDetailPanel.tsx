@@ -6,7 +6,8 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Ban, Banknote, CreditCard, Landmark, Mail, Printer, Receipt, RotateCcw, Smartphone, TicketPercent, Wallet, ShoppingCart } from 'lucide-react';
+import { Ban, Banknote, CreditCard, FileDown, Landmark, Mail, Printer, Receipt, RotateCcw, Smartphone, TicketPercent, Wallet, ShoppingCart } from 'lucide-react';
+import { downloadBlob } from '@/app/components/ui/table/exportTable';
 import { api } from '@/lib/axios';
 import type { VentasSchemas } from '@/types/panel';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
@@ -79,7 +80,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
     setError('');
     setNotice('');
     setReason('');
-    setMethod(sale?.refund_methods.some((m) => m.value === 'gateway') ? 'gateway' : 'cash');
+    setMethod(sale?.refund_suggested ?? (sale?.refund_methods.some((m) => m.value === 'gateway') ? 'gateway' : 'cash'));
     setSessionId('');
     setRestock({});
     setAmount(sale ? sale.refund_available.toFixed(2) : '');
@@ -154,7 +155,18 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
   const refunded = sale?.refunded ?? 0;
   const canCharge = can('sales.create') && Boolean(sale && !sale.deposit_outcome && (sale.status === 'pending' || sale.status === 'partial'));
   const canEdit = can('pos.view') && Boolean(sale?.can_edit);
-  const canIssue = can('sales.create') && Boolean(sale && sale.status === 'paid' && !sale.invoice);
+  const canIssue = can('sales.create') && Boolean(sale && sale.status === 'paid' && !sale.invoice && !sale.free);
+
+  const downloadPdf = async () => {
+    if (!sale) return;
+    try {
+      setError('');
+      const res = await api.get(`/sales/${sale.id}/receipt-pdf`, { responseType: 'blob' });
+      downloadBlob(res.data as Blob, `Comprobante ${sale.invoice?.number ?? sale.code}.pdf`);
+    } catch (err) {
+      setError(apiError(err, 'No se pudo descargar el PDF.'));
+    }
+  };
   const codes = (sale?.appointments?.length ? sale.appointments : sale?.appointment ? [sale.appointment] : []).map((a) => a.code).filter(Boolean);
   const partialRefund = Boolean(sale && Number(amount || 0) > 0 && Number(amount || 0) < sale.refund_available - 0.001);
   const cashClosed = Boolean(sale && action === 'refund' && method === 'cash' && sale.cash_sessions.length === 0);
@@ -226,7 +238,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
           <ErrorAlert message={error} />
           <SuccessAlert message={notice} />
 
-          {(canCharge || canIssue || canEdit || sale.can_manage) && (
+          {(canCharge || canIssue || canEdit || sale.can_manage || sale.can_refund) && (
             <section className="flex flex-wrap gap-2" data-actions>
               {canCharge && (
                 <button type="button" data-action="charge" onClick={() => setCharging(true)} className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-brand text-white rounded-lg hover:bg-brand-hover shadow-sm transition-colors">
@@ -248,12 +260,17 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
                   <Printer size={15} /> Imprimir comprobante
                 </Link>
               )}
-              {sale.customer && (sale.status === 'paid' || sale.status === 'partially_refunded') && (
+              {sale.status !== 'void' && (sale.status !== 'pending' || sale.free) && (
+                <button type="button" data-action="download-pdf" onClick={downloadPdf} className={ghostButton}>
+                  <FileDown size={15} /> Descargar PDF
+                </button>
+              )}
+              {sale.customer && sale.invoice && (sale.status === 'paid' || sale.status === 'partially_refunded') && (
                 <button type="button" data-action="send-receipt" disabled={busy} onClick={sendReceipt} className={ghostButton}>
                   <Mail size={15} /> Enviar comprobante por correo
                 </button>
               )}
-              {sale.can_manage && !sale.refund_blocked && !pendingRequest && (
+              {sale.can_refund && !sale.refund_blocked && !pendingRequest && (
                 <button type="button" data-action="refund" onClick={() => open('refund')} className={ghostButton}>
                   <RotateCcw size={15} /> Devolver
                 </button>
@@ -316,6 +333,9 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
                     </button>
                   ))}
                 </div>
+                {sale.refund_suggested && method !== sale.refund_suggested && (
+                  <p className="text-xs text-amber-700 mt-1.5" data-refund-suggested>Se pagó con {sale.refund_methods.find((m) => m.value === sale.refund_suggested)?.label.toLowerCase() ?? 'otro medio'}: lo usual es devolver por el mismo medio.</p>
+                )}
                 <p className="text-xs text-slate-500 mt-1.5">
                   {method === 'cash' ? 'El efectivo sale de la caja abierta de la sede y queda como movimiento del turno.' : 'Haz la devolución por ese medio fuera del sistema; aquí queda registrada.'}
                 </p>
@@ -404,7 +424,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
             </section>
           )}
 
-          {sale.can_manage && sale.refund_blocked && sale.status !== 'void' && sale.status !== 'refunded' && sale.paid > 0 && (
+          {sale.can_refund && sale.refund_blocked && sale.status !== 'void' && sale.status !== 'refunded' && sale.paid > 0 && (
             <p data-refund-blocked className="text-xs text-slate-500">{sale.refund_blocked}</p>
           )}
 
@@ -431,7 +451,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
               )}
               <div className="pt-2 mt-2 border-t border-dashed border-slate-200 space-y-1 text-slate-500">
                 <TaxRows total={sale.total} tip={sale.tip ?? 0} tax={sale.tax} taxRate={sale.tax_rate} included={sale.prices_include_tax} detail={sale.tax_detail} currency={sale?.currency} />
-                {(sale.tip ?? 0) > 0 && <div className="flex justify-between" data-sale-tip><span>Propina</span><span className="tabular-nums">{money(sale.tip ?? 0, sale?.currency)}</span></div>}
+                {(sale.tip ?? 0) > 0 && <div className="flex justify-between" data-sale-tip><span>Propina{sale.tip_professional?.name ? ` · para ${sale.tip_professional.name}` : ''}</span><span className="tabular-nums">{money(sale.tip ?? 0, sale?.currency)}</span></div>}
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-slate-200">
                 <span className="font-bold text-brand-ink">Total</span>
@@ -514,6 +534,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
                     {refund.credit_note && (
                       <span className="block text-xs font-medium text-brand-accent mt-0.5" data-credit-note={refund.credit_note.number}>
                         Nota de crédito {refund.credit_note.number}{refund.credit_note.simulated ? ' · simulación' : ''}
+                        {' · '}<Link href={`/print/sales/${sale.id}?nota=${refund.credit_note.id}`} target="_blank" data-print-credit-note className="underline underline-offset-2 hover:text-brand-ink">Imprimir</Link>
                       </span>
                     )}
                   </li>

@@ -16,6 +16,21 @@ const applyTheme = (theme: Theme) => {
   document.documentElement.dataset.theme = theme;
 };
 
+let saveToAccount: ((theme: Theme) => void) | null = null;
+
+export const linkThemeToAccount = (accountTheme: string | null | undefined, save: ((theme: Theme) => void) | null) => {
+  saveToAccount = save;
+  if (typeof window === 'undefined' || !save) return;
+  if (accountTheme === 'light' || accountTheme === 'dark') {
+    if (readTheme() !== accountTheme) {
+      localStorage.setItem(STORAGE_KEY, accountTheme);
+      window.dispatchEvent(new Event(EVENT));
+    }
+  } else if (localStorage.getItem(STORAGE_KEY)) {
+    save(readTheme());
+  }
+};
+
 export function useTheme() {
   const [theme, setThemeState] = useState<Theme>('light');
 
@@ -38,6 +53,7 @@ export function useTheme() {
   const setTheme = (next: Theme) => {
     localStorage.setItem(STORAGE_KEY, next);
     window.dispatchEvent(new Event(EVENT));
+    saveToAccount?.(next);
   };
 
   return { theme, setTheme, toggleTheme: () => setTheme(theme === 'dark' ? 'light' : 'dark') };

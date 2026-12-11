@@ -27,7 +27,8 @@ const CARDS: { id: string; title: string; icon: React.ReactNode; color: string; 
 
 export default function RecordsTable() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
+  const canTemplates = can('record_templates.create') || can('record_templates.edit') || can('record_templates.delete');
   const vocab = useVocabulary();
   const [records, setRecords] = useState<CareRecord[]>([]);
   const [period, setPeriod] = useState('30');
@@ -43,7 +44,7 @@ export default function RecordsTable() {
   const load = useCallback(() => {
     const days = PERIODS.find((p) => p.id === period)!.days;
 
-    api.get('/care-records', {
+    api.get<CareRecord[]>('/care-records', {
       params: {
         ...(dateRange ? dateRange : days ? { from: addDays(todayISO(), -(days - 1)) } : {}),
         ...(query ? { search: query } : {}),
@@ -172,7 +173,7 @@ export default function RecordsTable() {
         <DataTable<CareRecord>
           title="Fichas de atención"
           primaryActionLabel="Plantillas de ficha"
-          onPrimaryAction={() => router.push('/records/templates')}
+          onPrimaryAction={canTemplates ? () => router.push('/records/templates') : undefined}
           tabs={PERIODS.map((p) => ({ id: p.id, label: p.label, count: p.id === period ? records.length : undefined }))}
           activeTab={dateRange ? '' : period}
           onTabChange={(id) => { setPeriod(id); setStatus(''); }}

@@ -66,8 +66,12 @@ it('los documentos PDF traen el color de texto según el color de la empresa', f
 });
 
 it('las plantillas de presupuesto y ficha no fijan texto blanco sobre el color de la empresa', function () {
-    foreach (['quotes', 'records'] as $carpeta) {
-        $plantilla = file_get_contents(resource_path("views/{$carpeta}/pdf.blade.php"));
+    foreach (['quotes/pdf', 'records/pdf', 'records/history'] as $vista) {
+        $plantilla = preg_replace_callback(
+            "/@include\('([\w.]+)'\)/",
+            fn ($m) => file_get_contents(resource_path('views/'.str_replace('.', '/', $m[1]).'.blade.php')),
+            file_get_contents(resource_path("views/{$vista}.blade.php")),
+        );
 
         expect($plantilla)->toContain("color: {{ \$document['on_color'] }}")
             ->and($plantilla)->not->toMatch('/\.header \{[^}]*color: #ffffff/');

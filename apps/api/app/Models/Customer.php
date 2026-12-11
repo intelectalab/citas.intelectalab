@@ -111,7 +111,18 @@ class Customer extends Authenticatable
             return true;
         }
 
+        if (!self::clinicalRubro($viewer)) {
+            return true;
+        }
+
         return $viewer->allows('records.view') || $viewer->allows('records.edit') || $viewer->allows('records.all');
+    }
+
+    private static function clinicalRubro(User $viewer): bool
+    {
+        $tenant = $viewer->tenant;
+
+        return $tenant instanceof Tenant && !empty($tenant->rules()['customers.clinical_fields']);
     }
 
     public function toArray()
@@ -128,6 +139,9 @@ class Customer extends Authenticatable
         'portal_enabled' => 'boolean',
         'password_changed_at' => 'datetime',
         'last_login_at' => 'datetime',
+        'email_verified_at' => 'datetime',
+        'portal_invited_at' => 'datetime',
+        'verify_email_on_login' => 'boolean',
     ];
 
     protected $appends = ['portal_access'];
@@ -182,6 +196,13 @@ class Customer extends Authenticatable
             return 'no_email';
         }
         if (!$this->password_hash) {
+            if ($this->portal_invited_at) {
+                return 'invited';
+            }
+            if (\App\Support\AccountSecurity::portalLinkFor($this->tenant_id)) {
+                return 'not_invited';
+            }
+
             return $this->document_number ? 'pending' : 'no_document';
         }
         if ($this->portal_enabled === false) {
@@ -215,7 +236,15 @@ class Customer extends Authenticatable
 
     public function syncPortalPassword(bool $documentChanged = false): void
     {
-        if (!$this->password_hash || ($documentChanged && $this->must_change_password)) {
+        if ($this->password_hash) {
+            if ($documentChanged && $this->must_change_password) {
+                $this->resetPortalPassword();
+            }
+
+            return;
+        }
+
+        if (!\App\Support\AccountSecurity::portalLinkFor($this->tenant_id)) {
             $this->resetPortalPassword();
         }
     }

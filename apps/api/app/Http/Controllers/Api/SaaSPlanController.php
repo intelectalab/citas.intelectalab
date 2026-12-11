@@ -62,6 +62,7 @@ class SaaSPlanController extends Controller
             'subscription_config' => 'nullable|array',
             'modules' => 'nullable|array',
             'limits' => 'nullable|array',
+            'limits.sms_month' => 'nullable|integer|min:0|max:1000000',
             'consumption' => 'nullable|array',
             'support' => 'nullable|array',
             'features' => 'nullable|array',
@@ -80,7 +81,12 @@ class SaaSPlanController extends Controller
             $validated['slug'] = Str::slug($validated['name']);
         }
 
-        $plan = SaaSPlan::create($validated);
+        $validated['limits'] = ($validated['limits'] ?? []) + ['sms_month' => 0];
+
+        $plan = new SaaSPlan($validated);
+        $plan->id = (string) Str::uuid();
+        $plan->save();
+        $plan->refresh();
         $this->onlyOnePopular($plan);
         \App\Support\Audit::log($request, 'plan.created', ['entity_type' => 'plan', 'entity_id' => $plan->id, 'entity_label' => $plan->name]);
 
@@ -129,6 +135,7 @@ class SaaSPlanController extends Controller
             'subscription_config' => 'nullable|array',
             'modules' => 'nullable|array',
             'limits' => 'nullable|array',
+            'limits.sms_month' => 'nullable|integer|min:0|max:1000000',
             'consumption' => 'nullable|array',
             'support' => 'nullable|array',
             'features' => 'nullable|array',

@@ -1,0 +1,2661 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Portal del cliente
+  version: 1.0.0
+  description: Respuestas del portal del cliente. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /portal/overview:
+    get:
+      operationId: portalOverview
+      summary: 'Inicio del portal: datos, reglas y citas del cliente'
+      responses:
+        '200':
+          description: 'Inicio del portal: datos, reglas y citas del cliente'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalOverview'
+  /portal/appointments/older:
+    get:
+      operationId: portalOlderAppointments
+      summary: Citas pasadas anteriores a una cita dada, de a 100
+      parameters:
+        - in: query
+          name: before
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Citas pasadas más antiguas, de a 100
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalOlderAppointments'
+  /portal/help:
+    get:
+      operationId: portalHelp
+      summary: Artículos de ayuda para clientes
+      responses:
+        '200':
+          description: Artículos de ayuda para clientes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHelpData'
+  /portal/privacy:
+    get:
+      operationId: portalPrivacy
+      summary: Aviso de privacidad y si ya lo aceptó
+      responses:
+        '200':
+          description: Aviso de privacidad y si ya lo aceptó
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalPrivacyData'
+  /portal/privacy/accept:
+    post:
+      operationId: portalAcceptPrivacy
+      summary: Acepta el aviso de privacidad
+      responses:
+        '200':
+          description: Acepta el aviso de privacidad
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalPrivacyAccepted'
+  /portal/email:
+    post:
+      operationId: portalStartEmail
+      summary: Manda un código para confirmar o cambiar el correo
+      responses:
+        '200':
+          description: Manda un código para confirmar o cambiar el correo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalEmailStart'
+  /portal/email/confirm:
+    post:
+      operationId: portalConfirmEmail
+      summary: Confirma el correo con el código
+      responses:
+        '200':
+          description: Confirma el correo con el código
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalEmailConfirmed'
+  /portal/profile:
+    put:
+      operationId: portalUpdateProfile
+      summary: Cambia celular, cumpleaños o distrito
+      responses:
+        '200':
+          description: Cambia celular, cumpleaños o distrito
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalProfileData'
+  /portal/consents:
+    put:
+      operationId: portalUpdateConsents
+      summary: Cambia los permisos de mensajes
+      responses:
+        '200':
+          description: Cambia los permisos de mensajes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalConsentsData'
+  /portal/password:
+    put:
+      operationId: portalUpdatePassword
+      summary: Cambia la contraseña
+      responses:
+        '200':
+          description: Cambia la contraseña
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalMessage'
+  /portal/dependents:
+    get:
+      operationId: portalDependents
+      summary: Dependientes con sus controles
+      responses:
+        '200':
+          description: Dependientes con sus controles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalDependentsData'
+    post:
+      operationId: portalStoreDependent
+      summary: Registra un dependiente
+      responses:
+        '201':
+          description: Registra un dependiente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalDependent'
+  /portal/dependents/{dependent}:
+    put:
+      operationId: portalUpdateDependent
+      summary: Corrige los datos de un dependiente
+      parameters:
+        - in: path
+          name: dependent
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Corrige los datos de un dependiente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalDependent'
+  /portal/packages:
+    get:
+      operationId: portalPackages
+      summary: Paquetes del cliente
+      responses:
+        '200':
+          description: Paquetes del cliente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalPackagesData'
+  /portal/memberships:
+    get:
+      operationId: portalMemberships
+      summary: Membresías del cliente
+      responses:
+        '200':
+          description: Membresías del cliente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalMembershipsData'
+  /portal/benefits:
+    get:
+      operationId: portalBenefits
+      summary: Puntos, gift cards, compras y saldos
+      responses:
+        '200':
+          description: Puntos, gift cards, compras y saldos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalBenefitsData'
+  /portal/quotes:
+    get:
+      operationId: portalQuotes
+      summary: Presupuestos del cliente
+      responses:
+        '200':
+          description: Presupuestos del cliente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalQuotesData'
+  /portal/quotes/{quote}/accept:
+    post:
+      operationId: portalAcceptQuote
+      summary: Acepta un presupuesto y devuelve la lista
+      parameters:
+        - in: path
+          name: quote
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Acepta un presupuesto y devuelve la lista
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalQuotesData'
+  /portal/quotes/{quote}/reject:
+    post:
+      operationId: portalRejectQuote
+      summary: Rechaza un presupuesto y devuelve la lista
+      parameters:
+        - in: path
+          name: quote
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Rechaza un presupuesto y devuelve la lista
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalQuotesData'
+  /portal/classes:
+    get:
+      operationId: portalClasses
+      summary: Clases abiertas y las del cliente
+      responses:
+        '200':
+          description: Clases abiertas y las del cliente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalClassesData'
+  /portal/classes/{class}/enroll:
+    post:
+      operationId: portalEnrollClass
+      summary: Se inscribe en una clase
+      parameters:
+        - in: path
+          name: class
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Se inscribe en una clase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalClassEnrolled'
+  /portal/classes/{class}/leave:
+    post:
+      operationId: portalLeaveClass
+      summary: Sale de una clase
+      parameters:
+        - in: path
+          name: class
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Sale de una clase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalMessage'
+  /portal/shop:
+    get:
+      operationId: portalShop
+      summary: Paquetes a la venta en línea
+      responses:
+        '200':
+          description: Paquetes a la venta en línea
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopData'
+  /portal/shop/packages/{plan}:
+    post:
+      operationId: portalBuyPackage
+      summary: 'Compra un paquete: devuelve el link de pago'
+      parameters:
+        - in: path
+          name: plan
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'Compra un paquete: devuelve el link de pago'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopPurchase'
+        '201':
+          description: 'Compra un paquete: devuelve el link de pago'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopPurchase'
+  /portal/shop/packages/{plan}/coupon:
+    post:
+      operationId: portalShopCoupon
+      summary: Revisa un cupón para un paquete y devuelve el precio con descuento
+      parameters:
+        - in: path
+          name: plan
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cupón válido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopCoupon'
+  /portal/quotes/{quote}/installments/pay:
+    post:
+      operationId: portalPayInstallment
+      summary: Crea el link de pago de la siguiente cuota del presupuesto
+      parameters:
+        - in: path
+          name: quote
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Link de pago
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalPayToken'
+  /portal/records:
+    get:
+      operationId: portalRecords
+      summary: Indicaciones y fichas que la empresa compartió con el cliente
+      responses:
+        '200':
+          description: Fichas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalRecordsData'
+  /portal/catalog:
+    get:
+      operationId: portalCatalog
+      summary: Sedes, servicios y profesionales para reservar
+      responses:
+        '200':
+          description: Sedes, servicios y profesionales para reservar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalCatalog'
+  /portal/availability:
+    get:
+      operationId: portalAvailability
+      summary: Horarios libres de un día
+      responses:
+        '200':
+          description: Horarios libres de un día
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalAvailability'
+  /portal/availability/days:
+    get:
+      operationId: portalDays
+      summary: Días con cupo
+      responses:
+        '200':
+          description: Días con cupo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalDaysData'
+  /portal/appointments:
+    post:
+      operationId: portalBook
+      summary: Reserva una cita (202 si pide adelanto)
+      responses:
+        '201':
+          description: Reserva una cita (202 si pide adelanto)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalAppointment'
+        '202':
+          description: Reserva una cita (202 si pide adelanto)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalDepositHold'
+  /portal/appointments/{appointment}/confirm:
+    post:
+      operationId: portalConfirm
+      summary: Confirma una cita
+      parameters:
+        - in: path
+          name: appointment
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Confirma una cita
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalAppointment'
+  /portal/appointments/{appointment}/cancel:
+    post:
+      operationId: portalCancel
+      summary: Cancela una cita
+      parameters:
+        - in: path
+          name: appointment
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cancela una cita
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalAppointment'
+  /portal/appointments/{appointment}/reschedule:
+    post:
+      operationId: portalReschedule
+      summary: Cambia el horario de una cita
+      parameters:
+        - in: path
+          name: appointment
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambia el horario de una cita
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalAppointment'
+  /portal/payment-links:
+    get:
+      operationId: portalPaymentLinks
+      summary: Links de pago pendientes del cliente
+      responses:
+        '200':
+          description: Links de pago pendientes del cliente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalPaymentLinksData'
+  /portal/payment-links/{link}/cancel:
+    post:
+      operationId: portalCancelPaymentLink
+      summary: Anula un link de pago
+      parameters:
+        - in: path
+          name: link
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Anula un link de pago
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalPaymentLinksData'
+  /portal/waitlist:
+    get:
+      operationId: portalWaitlist
+      summary: Listas de espera del cliente
+      responses:
+        '200':
+          description: Listas de espera del cliente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PortalWaitlistEntry'
+    post:
+      operationId: portalJoinWaitlist
+      summary: Entra a la lista de espera
+      responses:
+        '201':
+          description: Entra a la lista de espera
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalWaitlistEntry'
+  /portal/waitlist/{entry}:
+    delete:
+      operationId: portalLeaveWaitlist
+      summary: Sale de la lista de espera
+      parameters:
+        - in: path
+          name: entry
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Sale de la lista de espera
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalOk'
+components:
+  schemas:
+    PortalAppointment:
+      type: object
+      required:
+        - id
+        - source
+        - code
+        - status
+        - status_name
+        - starts_at
+        - ends_at
+        - duration_minutes
+        - price
+        - service
+        - professional
+        - branch
+        - dependent
+        - cancel_reason
+        - confirm_by
+        - confirmation_overdue
+        - is_upcoming
+        - pay_on_arrival
+        - deposit
+        - package
+        - is_virtual
+        - video_url
+        - can_confirm
+        - can_cancel
+        - can_reschedule
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+        code:
+          type: string
+        status:
+          type: string
+        status_name:
+          type: string
+        starts_at:
+          type: string
+        ends_at:
+          type: string
+        duration_minutes:
+          type: number
+        price:
+          type: string
+        service:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        professional:
+          type: object
+          required:
+            - id
+            - display_name
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+          nullable: true
+        branch:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        dependent:
+          type: object
+          required:
+            - id
+            - name
+            - species
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            species:
+              type: string
+              nullable: true
+          nullable: true
+        cancel_reason:
+          type: string
+          nullable: true
+        confirm_by:
+          type: string
+          nullable: true
+        confirmation_overdue:
+          type: boolean
+        is_upcoming:
+          type: boolean
+        pay_on_arrival:
+          type: boolean
+        deposit:
+          type: object
+          required:
+            - amount
+            - currency
+            - balance
+            - outcome
+            - refund_hours
+          properties:
+            amount:
+              type: number
+            currency:
+              type: string
+            balance:
+              type: number
+            outcome:
+              type: string
+              enum:
+                - refund_due
+                - retained
+                - refunded
+                - credited
+              nullable: true
+            refund_hours:
+              type: number
+            on_cancel:
+              type: string
+              enum:
+                - credit
+                - refund
+          nullable: true
+        package:
+          type: object
+          required:
+            - id
+            - code
+            - name
+            - status
+            - late_policy
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            name:
+              type: string
+            status:
+              type: string
+            late_policy:
+              type: string
+          nullable: true
+        is_virtual:
+          type: boolean
+        video_url:
+          type: string
+          nullable: true
+        can_confirm:
+          type: boolean
+        can_cancel:
+          type: boolean
+        can_reschedule:
+          type: boolean
+        late_cancel:
+          type: object
+          required:
+            - fee
+            - currency
+            - deposit_kept
+          properties:
+            fee:
+              type: number
+            currency:
+              type: string
+            deposit_kept:
+              type: boolean
+          nullable: true
+    PortalPolicies:
+      type: object
+      required:
+        - waitlist_enabled
+        - booking_enabled
+        - choose_professional
+        - min_lead_minutes
+        - max_days_ahead
+        - auto_confirm
+        - cancel_allowed
+        - cancel_window_hours
+        - late_cancel_counts
+        - reschedule_max
+        - confirm_deadline_hours
+        - confirm_on_miss
+        - confirm_release_hours
+        - pay_before_service
+        - arrive_minutes
+        - deposit_minutes
+        - deposit_refund_hours
+        - deposit_on_cancel
+        - miss
+        - late_fee_percent
+        - noshow_fee_percent
+        - noshow_keep_deposit
+        - dedupe_clients
+        - ask_email
+        - ask_document
+        - heard_from_options
+        - cancel_reason_required
+      properties:
+        waitlist_enabled:
+          type: boolean
+        booking_enabled:
+          type: boolean
+        choose_professional:
+          type: boolean
+        min_lead_minutes:
+          type: number
+        max_days_ahead:
+          type: number
+        auto_confirm:
+          type: boolean
+        cancel_allowed:
+          type: boolean
+        cancel_window_hours:
+          type: number
+        late_cancel_counts:
+          type: boolean
+        reschedule_max:
+          type: number
+        confirm_deadline_hours:
+          type: number
+        confirm_on_miss:
+          type: string
+          enum:
+            - notify
+            - notify_release
+            - release
+        confirm_release_hours:
+          type: number
+        pay_before_service:
+          type: boolean
+        arrive_minutes:
+          type: number
+        deposit_minutes:
+          type: number
+        deposit_refund_hours:
+          type: number
+        deposit_on_cancel:
+          type: string
+          enum:
+            - credit
+            - refund
+        miss:
+          type: object
+          required:
+            - action
+            - limit
+            - block_days
+          properties:
+            action:
+              type: string
+              enum:
+                - none
+                - note
+                - block
+                - deposit
+            limit:
+              type: number
+            block_days:
+              type: number
+        late_fee_percent:
+          type: number
+        noshow_fee_percent:
+          type: number
+        noshow_keep_deposit:
+          type: boolean
+        dedupe_clients:
+          type: boolean
+        ask_email:
+          type: boolean
+        ask_document:
+          type: boolean
+        heard_from_options:
+          type: array
+          items:
+            type: string
+        cancel_reason_required:
+          type: boolean
+        late_cancel_online:
+          type: boolean
+        hold_minutes:
+          type: number
+    PortalDependent:
+      type: object
+      required:
+        - id
+        - name
+        - species
+        - breed
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        species:
+          type: string
+          nullable: true
+        breed:
+          type: string
+          nullable: true
+        birth_date:
+          type: string
+          nullable: true
+    PortalOlderAppointments:
+      type: object
+      required:
+        - appointments
+        - older
+      properties:
+        appointments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalAppointment'
+        older:
+          type: boolean
+    PortalOverview:
+      type: object
+      required:
+        - customer
+        - policies
+        - dependents
+        - appointments
+      properties:
+        customer:
+          type: object
+          required:
+            - id
+            - code
+            - first_name
+            - last_name
+            - phone
+            - email
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            first_name:
+              type: string
+            last_name:
+              type: string
+            phone:
+              type: string
+              nullable: true
+            email:
+              type: string
+              nullable: true
+            must_change_password:
+              type: boolean
+            email_verified:
+              type: boolean
+            pending_email:
+              type: string
+              nullable: true
+            can_verify_email:
+              type: boolean
+            birth_date:
+              type: string
+              nullable: true
+            district:
+              type: string
+              nullable: true
+            address:
+              type: string
+              nullable: true
+        policies:
+          $ref: '#/components/schemas/PortalPolicies'
+        modules:
+          type: array
+          items:
+            type: string
+        booking_block:
+          type: object
+          required:
+            - misses
+            - blocked
+            - blocked_until
+            - limit
+            - message
+          properties:
+            misses:
+              type: number
+            blocked:
+              type: boolean
+            deposit_required:
+              type: boolean
+            blocked_until:
+              type: string
+              nullable: true
+            limit:
+              type: number
+              nullable: true
+            message:
+              type: string
+              nullable: true
+          nullable: true
+        dependents:
+          type: object
+          required:
+            - enabled
+            - required
+            - items
+          properties:
+            enabled:
+              type: boolean
+            required:
+              type: boolean
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/PortalDependent'
+        appointments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalAppointment'
+        older:
+          type: boolean
+        controls:
+          type: array
+          items:
+            $ref: '#/components/schemas/DependentControl'
+        consents:
+          type: object
+          required:
+            - email
+            - whatsapp
+          properties:
+            email:
+              type: object
+              required:
+                - granted
+              properties:
+                granted:
+                  type: boolean
+            whatsapp:
+              type: object
+              required:
+                - granted
+              properties:
+                granted:
+                  type: boolean
+            sms:
+              type: object
+              required:
+                - granted
+              properties:
+                granted:
+                  type: boolean
+          nullable: true
+        look:
+          type: object
+          required:
+            - texts
+            - contact
+          properties:
+            texts:
+              type: object
+              required:
+                - subtitle
+                - welcome
+                - book_title
+                - book_text
+                - no_booking_text
+                - profile_note
+              properties:
+                subtitle:
+                  type: string
+                welcome:
+                  type: string
+                book_title:
+                  type: string
+                book_text:
+                  type: string
+                no_booking_text:
+                  type: string
+                profile_note:
+                  type: string
+            contact:
+              type: object
+              required:
+                - phone
+                - email
+                - branches
+              properties:
+                phone:
+                  type: string
+                  nullable: true
+                email:
+                  type: string
+                  nullable: true
+                branches:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - id
+                      - name
+                      - address
+                      - phone
+                    properties:
+                      id:
+                        type: string
+                      name:
+                        type: string
+                      address:
+                        type: string
+                        nullable: true
+                      phone:
+                        type: string
+                        nullable: true
+              nullable: true
+        privacy_accepted_at:
+          type: string
+          nullable: true
+        privacy_pending:
+          type: boolean
+    PortalService:
+      type: object
+      required:
+        - id
+        - branch_ids
+        - name
+        - category
+        - description
+        - duration_minutes
+        - price
+        - is_virtual
+        - needs_deposit
+        - package
+        - deposit_amount
+        - deposit_amounts
+        - deposit_label
+        - deposit_for_misses
+        - branch_prices
+        - professional_ids
+      properties:
+        id:
+          type: string
+        branch_ids:
+          type: array
+          items:
+            type: string
+        name:
+          type: string
+        category:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        duration_minutes:
+          type: number
+        price:
+          type: string
+        is_virtual:
+          type: boolean
+        needs_deposit:
+          type: boolean
+        package:
+          type: object
+          required:
+            - code
+            - name
+            - available
+          properties:
+            code:
+              type: string
+            name:
+              type: string
+            available:
+              type: number
+          nullable: true
+        deposit_amount:
+          type: number
+        deposit_amounts:
+          type: object
+          additionalProperties:
+            type: number
+        deposit_label:
+          type: string
+          nullable: true
+        deposit_for_misses:
+          type: boolean
+        branch_prices:
+          type: object
+          additionalProperties:
+            type: number
+        professional_ids:
+          type: array
+          items:
+            type: string
+        staffed_branch_ids:
+          type: array
+          items:
+            type: string
+    PortalCatalog:
+      type: object
+      required:
+        - branches
+        - services
+        - professionals
+      properties:
+        branches:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - name
+              - address
+              - hours
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              address:
+                type: string
+                nullable: true
+              hours:
+                type: string
+                nullable: true
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalService'
+        professionals:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - display_name
+              - bio
+              - branch_ids
+            properties:
+              id:
+                type: string
+              display_name:
+                type: string
+              bio:
+                type: string
+                nullable: true
+              branch_ids:
+                type: array
+                items:
+                  type: string
+    PortalWaitlistEntry:
+      type: object
+      required:
+        - id
+        - service
+        - professional
+        - branch
+        - dependent
+        - date_from
+        - date_to
+        - time_from
+        - time_to
+        - created_at
+        - offer_until
+        - days
+      properties:
+        id:
+          type: string
+        service:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        professional:
+          type: object
+          required:
+            - id
+            - display_name
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+          nullable: true
+        branch:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        dependent:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        date_from:
+          type: string
+          nullable: true
+        date_to:
+          type: string
+          nullable: true
+        time_from:
+          type: string
+          nullable: true
+        time_to:
+          type: string
+          nullable: true
+        windows:
+          type: array
+          items:
+            type: object
+            required: [day, from, to]
+            properties:
+              day:
+                type: number
+              from:
+                type: string
+                nullable: true
+              to:
+                type: string
+                nullable: true
+        created_at:
+          type: string
+          nullable: true
+        offer_until:
+          type: string
+          nullable: true
+        days:
+          type: array
+          items:
+            type: object
+            required:
+              - date
+              - groups
+            properties:
+              date:
+                type: string
+              groups:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - professional
+                    - slots
+                  properties:
+                    professional:
+                      type: object
+                      required:
+                        - id
+                        - display_name
+                      properties:
+                        id:
+                          type: string
+                        display_name:
+                          type: string
+                    slots:
+                      type: array
+                      items:
+                        type: string
+    PortalDay:
+      type: object
+      required:
+        - date
+        - free
+        - state
+      properties:
+        date:
+          type: string
+        free:
+          type: number
+        state:
+          type: string
+          enum:
+            - free
+            - full
+            - closed
+            - out
+        holiday:
+          type: string
+          nullable: true
+    PortalAvailability:
+      type: object
+      required:
+        - date
+        - times
+        - professionals
+      properties:
+        date:
+          type: string
+        holiday:
+          type: string
+          nullable: true
+        times:
+          type: array
+          items:
+            type: string
+        professionals:
+          type: array
+          items:
+            type: object
+            required:
+              - professional
+              - slots
+            properties:
+              professional:
+                type: object
+                required:
+                  - id
+                  - display_name
+                properties:
+                  id:
+                    type: string
+                  display_name:
+                    type: string
+              slots:
+                type: array
+                items:
+                  type: string
+    PortalPointMovement:
+      type: object
+      required:
+        - id
+        - type
+        - type_label
+        - points
+        - balance_after
+        - reason
+        - sale_code
+        - expires_at
+        - expired_points
+        - created_at
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        type_label:
+          type: string
+        points:
+          type: number
+        balance_after:
+          type: number
+        reason:
+          type: string
+          nullable: true
+        sale_code:
+          type: string
+          nullable: true
+        expires_at:
+          type: string
+          nullable: true
+        expired_points:
+          type: number
+        created_at:
+          type: string
+    PortalBenefitsData:
+      type: object
+      required:
+        - currency
+        - points
+        - gift_cards
+        - purchases
+        - summary
+      properties:
+        currency:
+          type: string
+        points:
+          type: object
+          required:
+            - balance
+            - value
+            - amount_per_point
+            - point_value
+            - min_redeem_points
+            - expiring
+            - movements
+          properties:
+            balance:
+              type: number
+            value:
+              type: number
+            amount_per_point:
+              type: number
+            point_value:
+              type: number
+            min_redeem_points:
+              type: number
+            expiring:
+              type: array
+              items:
+                type: object
+                required:
+                  - expires_at
+                  - points
+                properties:
+                  expires_at:
+                    type: string
+                  points:
+                    type: number
+            movements:
+              type: array
+              items:
+                $ref: '#/components/schemas/PortalPointMovement'
+          nullable: true
+        gift_cards:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - code
+              - initial_amount
+              - balance
+              - status
+              - status_label
+              - recipient_name
+              - for_me
+              - expires_at
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+              initial_amount:
+                type: number
+              balance:
+                type: number
+              status:
+                type: string
+                enum:
+                  - active
+                  - redeemed
+                  - expired
+                  - cancelled
+              status_label:
+                type: string
+              recipient_name:
+                type: string
+                nullable: true
+              for_me:
+                type: boolean
+              expires_at:
+                type: string
+                nullable: true
+          nullable: true
+        purchases:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - code
+              - created_at
+              - status
+              - status_label
+              - detail
+              - total
+              - paid
+              - balance
+              - currency
+              - invoice_number
+              - invoice_label
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+              created_at:
+                type: string
+              status:
+                type: string
+              status_label:
+                type: string
+              detail:
+                type: string
+              total:
+                type: number
+              paid:
+                type: number
+              balance:
+                type: number
+              currency:
+                type: string
+              invoice_number:
+                type: string
+                nullable: true
+              invoice_label:
+                type: string
+                nullable: true
+        summary:
+          type: object
+          required:
+            - points
+            - points_value
+            - gift_balance
+            - balance_due
+            - credit_balance
+            - memberships
+            - packages
+          properties:
+            points:
+              type: number
+              nullable: true
+            points_value:
+              type: number
+              nullable: true
+            gift_balance:
+              type: number
+              nullable: true
+            balance_due:
+              type: number
+            credit_balance:
+              type: number
+            memberships:
+              type: array
+              items:
+                type: object
+                required:
+                  - id
+                  - name
+                  - ends_at
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+                    nullable: true
+                  ends_at:
+                    type: string
+                    nullable: true
+            packages:
+              type: array
+              items:
+                type: object
+                required:
+                  - id
+                  - name
+                  - available
+                  - expires_at
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+                  available:
+                    type: number
+                  expires_at:
+                    type: string
+                    nullable: true
+    PortalClass:
+      type: object
+      required:
+        - id
+        - title
+        - status
+        - state
+        - state_label
+        - date
+        - time
+        - end_time
+        - starts_at
+        - capacity
+        - taken
+        - free
+        - waitlist
+        - professional
+        - branch
+        - room
+        - service
+        - my_status
+        - my_status_label
+        - can_leave
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+        state:
+          type: string
+        state_label:
+          type: string
+        date:
+          type: string
+        time:
+          type: string
+        end_time:
+          type: string
+        starts_at:
+          type: string
+        capacity:
+          type: number
+        taken:
+          type: number
+        free:
+          type: number
+        waitlist:
+          type: number
+        professional:
+          type: object
+          required:
+            - id
+            - display_name
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+          nullable: true
+        branch:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        room:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        service:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            price:
+              type: number
+        my_status:
+          type: string
+          nullable: true
+        my_status_label:
+          type: string
+          nullable: true
+        can_leave:
+          type: boolean
+    PortalClassesData:
+      type: object
+      required:
+        - classes
+        - mine
+        - leave_hours
+        - waitlist
+        - blocked
+      properties:
+        classes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalClass'
+        mine:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalClass'
+        leave_hours:
+          type: number
+        waitlist:
+          type: boolean
+        blocked:
+          type: string
+          nullable: true
+    PortalQuote:
+      type: object
+      required:
+        - id
+        - code
+        - title
+        - status
+        - status_label
+        - valid_until
+        - created_at
+        - accepted_at
+        - accepted_via
+        - branch
+        - professional
+        - notes
+        - subtotal
+        - discount
+        - total
+        - currency
+        - items
+        - installments
+        - paid
+        - balance
+        - plan
+        - rejection
+        - can_answer
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+            - sent
+            - accepted
+            - rejected
+            - expired
+        status_label:
+          type: string
+        valid_until:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        accepted_at:
+          type: string
+          nullable: true
+        accepted_via:
+          type: string
+          nullable: true
+        branch:
+          type: string
+          nullable: true
+        professional:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        subtotal:
+          type: number
+        discount:
+          type: number
+        total:
+          type: number
+        currency:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - description
+              - quantity
+              - total
+              - sessions
+            properties:
+              type:
+                type: string
+              description:
+                type: string
+              quantity:
+                type: number
+              total:
+                type: number
+              sessions:
+                type: number
+        next_installment:
+          type: object
+          nullable: true
+          required:
+            - number
+            - due_date
+            - amount
+          properties:
+            number:
+              type: number
+            due_date:
+              type: string
+            amount:
+              type: number
+        installments:
+          type: array
+          items:
+            type: object
+            required:
+              - number
+              - due_date
+              - amount
+              - status
+              - status_label
+            properties:
+              number:
+                type: number
+              due_date:
+                type: string
+              amount:
+                type: number
+              status:
+                type: string
+              status_label:
+                type: string
+        paid:
+          type: number
+          nullable: true
+        balance:
+          type: number
+          nullable: true
+        plan:
+          type: object
+          required:
+            - code
+            - status
+            - status_label
+            - expires_at
+            - sessions_total
+            - sessions_used
+          properties:
+            code:
+              type: string
+            status:
+              type: string
+            status_label:
+              type: string
+            expires_at:
+              type: string
+            sessions_total:
+              type: number
+            sessions_used:
+              type: number
+          nullable: true
+        rejection:
+          type: string
+          nullable: true
+        can_answer:
+          type: boolean
+    PortalQuotesData:
+      type: object
+      required:
+        - enabled
+        - reasons
+        - quotes
+      properties:
+        enabled:
+          type: boolean
+        reasons:
+          type: array
+          items:
+            type: string
+        quotes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalQuote'
+    ShopPackage:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - price
+        - currency
+        - items
+        - sessions
+        - normal_total
+        - savings
+        - savings_percent
+        - validity_days
+        - terms_text
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        price:
+          type: number
+        currency:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - service_id
+              - name
+              - sessions
+              - price
+            properties:
+              service_id:
+                type: string
+              name:
+                type: string
+              sessions:
+                type: number
+              price:
+                type: number
+        sessions:
+          type: number
+        normal_total:
+          type: number
+        savings:
+          type: number
+        savings_percent:
+          type: number
+        validity_days:
+          type: number
+        terms_text:
+          type: string
+    ShopData:
+      type: object
+      required:
+        - packages
+        - branches
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShopPackage'
+        branches:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - name
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        coupons:
+          type: boolean
+        points:
+          type: object
+          nullable: true
+          required:
+            - balance
+            - value
+            - min
+            - can_redeem
+          properties:
+            balance:
+              type: number
+            value:
+              type: number
+            min:
+              type: number
+            can_redeem:
+              type: boolean
+    DependentControl:
+      type: object
+      required:
+        - id
+        - label
+        - due_date
+        - status
+        - status_label
+        - overdue
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        due_date:
+          type: string
+        status:
+          type: string
+        status_label:
+          type: string
+        overdue:
+          type: boolean
+    PortalDependentRow:
+      type: object
+      required:
+        - id
+        - name
+        - species
+        - breed
+        - birth_date
+        - last_visit
+        - controls
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        species:
+          type: string
+          nullable: true
+        breed:
+          type: string
+          nullable: true
+        birth_date:
+          type: string
+          nullable: true
+        last_visit:
+          type: object
+          required:
+            - date
+            - service
+          properties:
+            date:
+              type: string
+            service:
+              type: string
+              nullable: true
+          nullable: true
+        controls:
+          type: array
+          items:
+            $ref: '#/components/schemas/DependentControl'
+    PortalArticle:
+      type: object
+      required:
+        - id
+        - title
+        - summary
+        - body
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+          nullable: true
+        body:
+          type: string
+    PortalPackage:
+      type: object
+      required:
+        - id
+        - code
+        - name
+        - status
+        - status_label
+        - price
+        - currency
+        - purchased_at
+        - expires_at
+        - days_left
+        - items
+        - sessions_total
+        - sessions_used
+        - sessions_scheduled
+        - sessions_available
+        - schedule_label
+        - terms_text
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/PackageStatus'
+        status_label:
+          type: string
+        price:
+          type: number
+        currency:
+          type: string
+        purchased_at:
+          type: string
+        expires_at:
+          type: string
+        days_left:
+          type: number
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackageItem'
+        sessions_total:
+          type: number
+        sessions_used:
+          type: number
+        sessions_scheduled:
+          type: number
+        sessions_available:
+          type: number
+        schedule_label:
+          type: string
+        terms_text:
+          type: string
+    PackageStatus:
+      type: string
+      enum:
+        - active
+        - consumed
+        - expired
+        - cancelled
+    PackageItem:
+      type: object
+      required:
+        - service_id
+        - name
+        - total
+        - used
+        - scheduled
+        - available
+        - owed
+        - unit_price
+        - duration_minutes
+      properties:
+        service_id:
+          type: string
+        name:
+          type: string
+        total:
+          type: number
+        used:
+          type: number
+        scheduled:
+          type: number
+        available:
+          type: number
+        owed:
+          type: number
+        unit_price:
+          type: number
+        duration_minutes:
+          type: number
+    PortalMembership:
+      type: object
+      required:
+        - id
+        - code
+        - name
+        - status
+        - status_label
+        - price
+        - currency
+        - period_label
+        - starts_at
+        - ends_at
+        - days_left
+        - benefits_text
+        - included
+        - period_end
+        - grace_until
+        - paused_at
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/MembershipStatus'
+        status_label:
+          type: string
+        price:
+          type: number
+        currency:
+          type: string
+        period_label:
+          type: string
+        starts_at:
+          type: string
+        ends_at:
+          type: string
+        days_left:
+          type: number
+        benefits_text:
+          type: string
+        included:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncludedLeft'
+        period_end:
+          type: string
+          nullable: true
+        grace_until:
+          type: string
+          nullable: true
+        paused_at:
+          type: string
+          nullable: true
+    MembershipStatus:
+      type: string
+      enum:
+        - active
+        - grace
+        - paused
+        - expired
+        - cancelled
+    IncludedLeft:
+      type: object
+      required:
+        - service_id
+        - name
+        - sessions
+        - used
+        - left
+      properties:
+        service_id:
+          type: string
+        name:
+          type: string
+        sessions:
+          type: number
+        used:
+          type: number
+        left:
+          type: number
+    PaymentLink:
+      type: object
+      required:
+        - id
+        - url
+        - purpose
+        - status
+        - status_label
+        - amount
+        - currency
+        - description
+        - expires_at
+        - paid_at
+        - cancel_reason
+        - provider
+        - simulated
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+        purpose:
+          type: string
+          enum:
+            - sale
+            - deposit
+        status:
+          type: string
+          enum:
+            - pending
+            - paid
+            - expired
+            - cancelled
+            - failed
+        status_label:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        description:
+          type: string
+        expires_at:
+          type: string
+        paid_at:
+          type: string
+          nullable: true
+        cancel_reason:
+          type: string
+          nullable: true
+        provider:
+          type: string
+        simulated:
+          type: boolean
+        token:
+          type: string
+        minutes:
+          type: number
+        can_drop:
+          type: boolean
+    PortalDaysData:
+      type: object
+      required:
+        - days
+      properties:
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalDay'
+    PortalDependentsData:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalDependentRow'
+    PortalPackagesData:
+      type: object
+      required:
+        - packages
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalPackage'
+    PortalMembershipsData:
+      type: object
+      required:
+        - memberships
+      properties:
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalMembership'
+    PortalHelpData:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalArticle'
+    PortalPrivacyData:
+      type: object
+      required:
+        - html
+        - updated_at
+        - accepted_at
+      properties:
+        html:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          nullable: true
+        accepted_at:
+          type: string
+          nullable: true
+        pending:
+          type: boolean
+    PortalPrivacyAccepted:
+      type: object
+      required:
+        - accepted_at
+      properties:
+        accepted_at:
+          type: string
+          nullable: true
+        pending:
+          type: boolean
+    PortalEmailStart:
+      type: object
+      required:
+        - message
+        - verified
+      properties:
+        message:
+          type: string
+        verified:
+          type: boolean
+        challenge:
+          type: string
+        email_hint:
+          type: string
+        minutes:
+          type: integer
+    PortalEmailConfirmed:
+      type: object
+      required:
+        - message
+        - email
+        - email_verified
+      properties:
+        message:
+          type: string
+        email:
+          type: string
+        email_verified:
+          type: boolean
+    PortalProfileData:
+      type: object
+      required:
+        - phone
+        - birth_date
+        - district
+        - address
+      properties:
+        address:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        birth_date:
+          type: string
+          nullable: true
+        district:
+          type: string
+          nullable: true
+    PortalConsents:
+      type: object
+      required:
+        - email
+        - whatsapp
+        - sms
+      properties:
+        email:
+          type: object
+          required:
+            - granted
+            - source
+            - at
+          properties:
+            granted:
+              type: boolean
+            source:
+              type: string
+              nullable: true
+            at:
+              type: string
+              nullable: true
+        whatsapp:
+          type: object
+          required:
+            - granted
+            - source
+            - at
+          properties:
+            granted:
+              type: boolean
+            source:
+              type: string
+              nullable: true
+            at:
+              type: string
+              nullable: true
+        sms:
+          type: object
+          required:
+            - granted
+            - source
+            - at
+          properties:
+            granted:
+              type: boolean
+            source:
+              type: string
+              nullable: true
+            at:
+              type: string
+              nullable: true
+    PortalConsentsData:
+      type: object
+      required:
+        - consents
+      properties:
+        consents:
+          $ref: '#/components/schemas/PortalConsents'
+    PortalMessage:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+    PortalOk:
+      type: object
+      required:
+        - ok
+      properties:
+        ok:
+          type: boolean
+    PortalPaymentLinksData:
+      type: object
+      required:
+        - links
+      properties:
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentLink'
+    PortalDepositHold:
+      type: object
+      required:
+        - deposit
+      properties:
+        deposit:
+          allOf:
+            - $ref: '#/components/schemas/PaymentLink'
+            - type: object
+              required:
+                - token
+                - minutes
+              properties:
+                token:
+                  type: string
+                minutes:
+                  type: number
+    PortalClassEnrolled:
+      type: object
+      required:
+        - status
+        - message
+      properties:
+        status:
+          type: string
+          enum:
+            - enrolled
+            - waitlist
+        message:
+          type: string
+    ShopPurchase:
+      type: object
+      required:
+        - token
+        - reused
+      properties:
+        token:
+          type: string
+          nullable: true
+        paid:
+          type: boolean
+        reused:
+          type: boolean
+    ShopCoupon:
+      type: object
+      required:
+        - code
+        - discount
+        - total
+        - label
+      properties:
+        code:
+          type: string
+        discount:
+          type: number
+        total:
+          type: number
+        label:
+          type: string
+    PortalPayToken:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+    PortalRecordLine:
+      type: object
+      required:
+        - label
+        - value
+      properties:
+        label:
+          type: string
+        value:
+          type: string
+    PortalRecord:
+      type: object
+      required:
+        - id
+        - name
+        - date
+        - service
+        - professional
+        - dependent
+        - shared
+        - indications
+        - details
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          nullable: true
+        date:
+          type: string
+          nullable: true
+        service:
+          type: string
+          nullable: true
+        professional:
+          type: string
+          nullable: true
+        dependent:
+          type: string
+          nullable: true
+        shared:
+          type: boolean
+        indications:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalRecordLine'
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalRecordLine'
+    PortalRecordsData:
+      type: object
+      required:
+        - records
+      properties:
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalRecord'

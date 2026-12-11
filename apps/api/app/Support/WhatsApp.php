@@ -765,7 +765,10 @@ class WhatsApp
 
         return [
             'id'              => $row->id,
-            'phone'           => $row->phone,
+            'channel'         => $row->channel ?? 'whatsapp',
+            'email'           => $row->email ?? null,
+            'subject'         => $row->subject ?? null,
+            'phone'           => (string) $row->phone,
             'contact_name'    => $row->contact_name,
             'customer'        => $customer ? ['id' => $customer->id, 'name' => Person::name($customer)] : null,
             'status'          => $row->status,
@@ -773,7 +776,7 @@ class WhatsApp
             'handoff_reason'  => $row->handoff_reason,
             'handoff_summary' => $row->handoff_summary ?? null,
             'unread'          => (int) $row->unread,
-            'window_open'     => self::windowOpen($row),
+            'window_open'     => ($row->channel ?? 'whatsapp') === 'email' || self::windowOpen($row),
             'window_ends_at'  => $row->last_inbound_at ? Carbon::parse($row->last_inbound_at)->addHours(self::WINDOW_HOURS)->toIso8601String() : null,
             'last_inbound_at' => $iso($row->last_inbound_at),
             'last_message_at' => $iso($row->last_message_at ?? $row->created_at),
@@ -790,6 +793,7 @@ class WhatsApp
             'direction'    => $row->direction,
             'type'         => $row->type,
             'body'         => $row->body,
+            'subject'      => $row->subject ?? null,
             'template'     => $row->template,
             'status'       => $row->status,
             'status_label' => self::STATUS_LABELS[$row->status] ?? $row->status,

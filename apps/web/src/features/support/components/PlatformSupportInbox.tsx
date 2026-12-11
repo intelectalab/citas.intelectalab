@@ -11,18 +11,9 @@ import { DataTable, type Column, type MetricCardItem } from '@/app/components/ui
 import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 import { PRIORITY_TONE, STATUS_TONE, dateTime, type Option, type Ticket } from '../support';
+import type { SoporteSchemas } from '@/types/panel';
 
-interface Payload {
-  ready: boolean;
-  message?: string;
-  me?: string;
-  tickets: Ticket[];
-  statuses: Option[];
-  priorities: Option[];
-  topics: Option[];
-  agents: Option[];
-  settings?: { consent_required: boolean };
-}
+type Payload = SoporteSchemas['SupportInbox'];
 
 const TABS = [
   { id: 'pending', label: 'Por atender' },
@@ -71,7 +62,7 @@ export default function PlatformSupportInbox() {
 
   const saveConsent = async (value: boolean) => {
     try {
-      const res = await api.put('/admin/support-settings', { consent_required: value });
+      const res = await api.put<SoporteSchemas['SupportSettingsSaved']>('/admin/support-settings', { consent_required: value });
       setData((current) => (current ? { ...current, settings: res.data.settings } : current));
     } catch (err) {
       setError(apiError(err, 'No se pudo guardar.'));

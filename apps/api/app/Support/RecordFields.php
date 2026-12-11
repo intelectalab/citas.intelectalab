@@ -10,6 +10,41 @@ class RecordFields
 
     public const TOOTH_STATES = ['caries', 'restored', 'missing', 'crown', 'treatment'];
 
+    public const FACE_STATES = ['caries', 'restored', 'treatment'];
+
+    public const FACES = ['V' => 'vestibular', 'L' => 'lingual o palatina', 'M' => 'mesial', 'D' => 'distal', 'O' => 'oclusal o incisal'];
+
+    public static function validTooth(string $tooth): bool
+    {
+        return (bool) preg_match('/^([1-4][1-8]|[5-8][1-5])$/', $tooth);
+    }
+
+    public static function teeth(mixed $raw): ?array
+    {
+        $teeth = [];
+
+        foreach (is_array($raw) ? $raw : [] as $tooth => $state) {
+            if (!self::validTooth((string) $tooth)) {
+                continue;
+            }
+
+            if (is_string($state) && in_array($state, self::TOOTH_STATES, true)) {
+                $teeth[(string) $tooth] = $state;
+                continue;
+            }
+
+            if (is_array($state)) {
+                $faces = array_filter($state, fn ($value, $face) => isset(self::FACES[$face]) && in_array($value, self::FACE_STATES, true), ARRAY_FILTER_USE_BOTH);
+
+                if ($faces) {
+                    $teeth[(string) $tooth] = $faces;
+                }
+            }
+        }
+
+        return $teeth ?: null;
+    }
+
     public static function clean(array $fields): array
     {
         $taken = collect($fields)->pluck('key')->filter()->all();
@@ -43,6 +78,9 @@ class RecordFields
             }
             if ($type === 'next_control' && (int) ($field['days'] ?? 0) >= 1) {
                 $item['days'] = (int) $field['days'];
+            }
+            if (!empty($field['for_customer'])) {
+                $item['for_customer'] = true;
             }
 
             $clean[] = $item;
@@ -105,6 +143,35 @@ class RecordFields
         return null;
     }
 
+    public const TOOTH_LABELS = ['caries' => 'Caries', 'restored' => 'Restaurada', 'crown' => 'Corona', 'treatment' => 'En tratamiento', 'missing' => 'Ausente'];
+
+    public static function display(array $field, mixed $value): string
+    {
+        if ($value === null || $value === '' || $value === []) {
+            return '';
+        }
+
+        $day = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}/', $v) ? substr($v, 8, 2) . '/' . substr($v, 5, 2) . '/' . substr($v, 0, 4) : (string) $v;
+
+        return match ($field['type'] ?? 'text') {
+            'boolean'      => $value ? 'Sí' : 'No',
+            'multiselect'  => implode(', ', array_map('strval', (array) $value)),
+            'scale'        => "{$value} de 10",
+            'date'         => $day($value),
+            'next_control' => $day(((array) $value)['date'] ?? ''),
+            'odontogram'   => collect((array) $value)->map(fn ($state, $tooth) => "Pieza {$tooth}: " . (self::TOOTH_LABELS[$state] ?? $state))->implode(', '),
+            default        => is_scalar($value) ? (string) $value : json_encode($value, JSON_UNESCAPED_UNICODE),
+        };
+    }
+
+    public static function asText(array $fields, array $data): string
+    {
+        return collect($fields)
+            ->map(fn (array $field) => ($text = self::display($field, $data[$field['key']] ?? null)) !== '' ? "{$field['label']}: {$text}" : null)
+            ->filter()
+            ->implode("\n");
+    }
+
     private static function value(array $field, mixed $raw): mixed
     {
         $date = fn ($value) => is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) && strtotime($value) ? $value : null;
@@ -130,10 +197,7 @@ class RecordFields
                 return is_numeric($raw) && $raw >= 0 && $raw <= 10 ? (int) $raw : null;
 
             case 'odontogram':
-                $teeth = collect(is_array($raw) ? $raw : [])
-                    ->filter(fn ($state, $tooth) => preg_match('/^[1-8][1-8]$/', (string) $tooth) && in_array($state, self::TOOTH_STATES, true))
-                    ->all();
-                return $teeth ?: null;
+                return self::teeth($raw);
 
             case 'next_control':
                 $value = $date(is_array($raw) ? ($raw['date'] ?? null) : $raw);

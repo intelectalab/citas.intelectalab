@@ -531,10 +531,10 @@ class WalkinController extends Controller
         $tenant = $this->publicTenant($code);
 
         $validated = $request->validate([
-            'phone' => ['required', 'string', 'regex:/^\d{9}$/'],
-        ]);
+            'phone' => ['required', 'string', 'max:30', $this->kioskPhoneRule($tenant)],
+        ], self::KIOSK_PHONE_MESSAGES);
 
-        return response()->json(['found' => (bool) $this->findCustomerByPhone($tenant->id, $validated['phone'])]);
+        return response()->json(['found' => (bool) $this->findCustomerByPhone($tenant->id, $this->kioskPhoneSuffix($tenant, $validated['phone']))]);
     }
 
     public function kioskRegister(string $code, Request $request)
@@ -546,13 +546,11 @@ class WalkinController extends Controller
 
         $validated = $request->validate([
             'branch_id'       => 'nullable|uuid',
-            'phone'           => ['required', 'string', 'regex:/^\d{9}$/'],
+            'phone'           => ['required', 'string', 'max:30', $this->kioskPhoneRule($tenant)],
             'name'            => 'nullable|string|max:120',
             'service_id'      => 'required|uuid',
             'professional_id' => 'nullable|uuid',
-        ], [
-            'phone.required'      => 'Escribe tu celular de 9 dígitos.',
-            'phone.regex'         => 'Escribe un celular de 9 dígitos.',
+        ], self::KIOSK_PHONE_MESSAGES + [
             'service_id.required' => 'Elige el servicio.',
         ]);
 
@@ -563,7 +561,7 @@ class WalkinController extends Controller
         $result = DB::transaction(function () use ($tenant, $branch, $service, $professional, $validated, $rules) {
             Walkin::lock($branch);
 
-            $customer = $this->findCustomerByPhone($tenant->id, $validated['phone']);
+            $customer = $this->findCustomerByPhone($tenant->id, $this->kioskPhoneSuffix($tenant, $validated['phone']));
 
             if ($customer && ($duplicate = $this->activeToday($tenant, $branch, $customer))) {
                 return response()->json([
@@ -593,7 +591,7 @@ class WalkinController extends Controller
                 $name = trim((string) ($validated['name'] ?? ''));
                 abort_if($name === '', 422, 'Escribe tu nombre.');
                 [$first, $last] = $this->splitName($name);
-                $customer = $this->newCustomer($tenant, $first, $last, '+51 ' . $validated['phone'], 'Se registró en el kiosko de la cola sin cita');
+                $customer = $this->newCustomer($tenant, $first, $last, \App\Support\Phones::display(\App\Support\Phones::normalize($validated['phone'], \App\Support\Phones::prefixFor($tenant))), 'Se registró en el kiosko de la cola sin cita');
             }
 
             return WalkinEntry::create([
@@ -671,6 +669,32 @@ class WalkinController extends Controller
         ]);
 
         return $customer;
+    }
+
+    private const KIOSK_PHONE_MESSAGES = [
+        'phone.required' => 'Escribe tu celular.',
+        'phone.max'      => 'Ese celular es demasiado largo.',
+    ];
+
+    private function kioskPhoneRule(Tenant $tenant): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($tenant) {
+            $digits = \App\Support\Phones::digits((string) $value);
+            $prefix = \App\Support\Phones::prefixFor($tenant);
+            $international = str_starts_with(trim((string) $value), '+') || str_starts_with($digits, '00');
+
+            if (!\App\Support\Phones::normalize((string) $value, $prefix) || (!$international && strlen(ltrim($digits, '0')) < 9) || preg_match('/[^\d\s+()\-.]/', (string) $value)) {
+                $fail('Escribe tu celular completo. Si es de otro país, empieza con + y el código del país (por ejemplo +57 300 123 4567).');
+            }
+        };
+    }
+
+    private function kioskPhoneSuffix(Tenant $tenant, string $phone): string
+    {
+        $prefix = \App\Support\Phones::prefixFor($tenant);
+        $digits = \App\Support\Phones::digits((string) \App\Support\Phones::normalize($phone, $prefix));
+
+        return str_starts_with($digits, $prefix) && strlen($digits) - strlen($prefix) >= 9 ? substr($digits, strlen($prefix)) : $digits;
     }
 
     private function findCustomerByPhone(string $tenantId, string $nineDigits): ?Customer

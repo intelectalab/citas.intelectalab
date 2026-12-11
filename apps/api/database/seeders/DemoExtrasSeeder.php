@@ -25,6 +25,14 @@ class DemoExtrasSeeder extends Seeder
         sort($files);
         DB::select("select set_config('app.frontend_url', ?, false)", [rtrim((string) config('app.frontend_url'), '/')]);
 
+        foreach (\App\Models\Tenant::all() as $tenant) {
+            if (\App\Support\CustomerStages::ready()) {
+                \App\Support\CustomerStages::boardId($tenant);
+            }
+
+            \App\Support\Cash::ensureRegisters($tenant);
+        }
+
         foreach ($files as $file) {
             DB::unprepared(file_get_contents($file));
             $this->command?->line('  Ejemplos: ' . pathinfo($file, PATHINFO_FILENAME));

@@ -8,36 +8,10 @@ import { PagedList } from '@/app/components/common/Pager';
 import Select from '@/app/components/common/Select';
 import { portalError } from '../portal';
 
-export interface PortalClass {
-  id: string;
-  title: string;
-  status: string;
-  state: string;
-  state_label: string;
-  date: string;
-  time: string;
-  end_time: string;
-  starts_at: string;
-  capacity: number;
-  taken: number;
-  free: number;
-  waitlist: number;
-  professional: { id: string; display_name: string } | null;
-  branch: { id: string; name: string } | null;
-  room: { id: string; name: string } | null;
-  service: { id: string; name: string; price?: number };
-  my_status: string | null;
-  my_status_label: string | null;
-  can_leave: boolean;
-}
+import type { PortalSchemas } from '@/types/panel';
+export type PortalClass = PortalSchemas['PortalClass'];
 
-export interface PortalClassesData {
-  classes: PortalClass[];
-  mine: PortalClass[];
-  leave_hours: number;
-  waitlist: boolean;
-  blocked: string | null;
-}
+export type PortalClassesData = PortalSchemas['PortalClassesData'];
 
 interface PortalClassesProps {
   data: PortalClassesData;
@@ -63,7 +37,7 @@ export default function PortalClasses({ data, proWord, onChanged, onError }: Por
   const enroll = async (c: PortalClass) => {
     try {
       setBusy(c.id);
-      const res = await api.post(`/portal/classes/${c.id}/enroll`);
+      const res = await api.post<PortalSchemas['PortalClassEnrolled']>(`/portal/classes/${c.id}/enroll`);
       onChanged(res.data?.message ?? 'Listo.');
     } catch (err) {
       onError(portalError(err, 'No se pudo inscribirte en la clase.'));
@@ -76,7 +50,7 @@ export default function PortalClasses({ data, proWord, onChanged, onError }: Por
     if (!leaving) return;
     try {
       setBusy(leaving.id);
-      const res = await api.post(`/portal/classes/${leaving.id}/leave`);
+      const res = await api.post<PortalSchemas['PortalMessage']>(`/portal/classes/${leaving.id}/leave`);
       onChanged(res.data?.message ?? 'Listo.');
     } catch (err) {
       onError(portalError(err, 'No se pudo salir de la clase.'));

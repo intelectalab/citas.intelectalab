@@ -26,12 +26,30 @@ class CustomerImport
         'department'      => ['label' => 'Departamento', 'example' => 'Lima', 'aliases' => ['departamento', 'region']],
         'medical_notes'   => ['label' => 'Observaciones', 'example' => '', 'aliases' => ['observaciones', 'notas', 'antecedentes']],
         'alert'           => ['label' => 'Alerta', 'example' => '', 'aliases' => ['alerta', 'aviso']],
+        'tags'            => ['label' => 'Etiquetas', 'example' => 'VIP, Prefiere mañanas', 'aliases' => ['etiquetas', 'etiqueta', 'tags']],
+        'home_branch'     => ['label' => 'Sede preferida', 'example' => '', 'aliases' => ['sede preferida', 'sede', 'local', 'sucursal']],
+        'preferred_professional' => ['label' => 'Profesional preferido', 'example' => '', 'aliases' => ['profesional preferido', 'profesional', 'especialista', 'atiende']],
         'heard_from'      => ['label' => 'Cómo nos conoció', 'example' => 'Instagram', 'aliases' => ['como nos conocio', 'como nos conociste', 'como nos conocieron', 'origen', 'canal', 'fuente']],
     ];
 
     public static function columns(): array
     {
-        return CustomerSources::ready() ? self::COLUMNS : array_diff_key(self::COLUMNS, ['heard_from' => true]);
+        $skip = [];
+
+        if (!CustomerSources::ready()) {
+            $skip['heard_from'] = true;
+        }
+
+        if (!CustomerProfile::tagsReady()) {
+            $skip['tags'] = true;
+        }
+
+        if (!CustomerProfile::fieldsReady()) {
+            $skip['home_branch'] = true;
+            $skip['preferred_professional'] = true;
+        }
+
+        return array_diff_key(self::COLUMNS, $skip);
     }
 
     public static function template(?Tenant $tenant = null): array
@@ -43,6 +61,11 @@ class CustomerImport
             $columns['heard_from']['example'] = $sources[0] ?? '';
         }
 
+        if ($tenant && isset($columns['home_branch'])) {
+            $columns['home_branch']['example'] = (string) DB::table('branches')->where('tenant_id', $tenant->id)->orderBy('name')->value('name');
+            $columns['preferred_professional']['example'] = (string) DB::table('professionals')->where('tenant_id', $tenant->id)->orderBy('display_name')->value('display_name');
+        }
+
         return [
             'columns' => collect($columns)->map(fn ($c) => ['header' => $c['label'] . (!empty($c['required']) ? ' *' : ''), 'example' => $c['example']])->values()->all(),
             'notes'   => array_filter([
@@ -50,6 +73,8 @@ class CustomerImport
                 'El celular se guarda con el código del país; puedes escribirlo con o sin él.',
                 'La fecha de nacimiento va como día/mes/año.',
                 'En Sexo escribe Masculino o Femenino.',
+                isset($columns['tags']) ? 'En Etiquetas separa varias con coma (por ejemplo: VIP, Prefiere mañanas). Si una etiqueta no existe, se crea.' : null,
+                isset($columns['home_branch']) ? 'En Sede preferida y Profesional preferido escribe el nombre tal como aparece en el sistema, o déjalo vacío.' : null,
                 $sources ? 'En Cómo nos conoció escribe una de estas opciones o déjalo vacío: ' . implode(', ', $sources) . '.' : null,
             ]),
         ];
@@ -264,6 +289,8 @@ class CustomerImport
         $defaultType = $types->first()?->id;
         $hasExtra = CustomerProfile::fieldsReady();
         $sources = isset($map['heard_from']) ? CustomerSources::options($tenant) : [];
+        $branches = isset($map['home_branch']) ? DB::table('branches')->where('tenant_id', $tenant->id)->get(['id', 'name']) : collect();
+        $professionals = isset($map['preferred_professional']) ? DB::table('professionals')->where('tenant_id', $tenant->id)->get(['id', 'display_name']) : collect();
         $seenDocs = [];
         $seenPhones = [];
         $result = [];
@@ -288,6 +315,33 @@ class CustomerImport
                     $data['heard_from'] = $heard;
                 } else {
                     $errors[] = "«{$heardText}» no está entre las opciones de Cómo nos conoció: " . implode(', ', $sources) . '.';
+                }
+            }
+
+            if ($tagsText = $get('tags')) {
+                $names = collect(preg_split('/[,;|]/', $tagsText))->map(fn ($t) => trim($t))->filter()->unique(fn ($t) => self::plain($t))->values();
+                if ($names->first(fn ($t) => mb_strlen($t) > 40)) {
+                    $errors[] = 'Cada etiqueta debe ser corta: hasta 40 letras.';
+                } else {
+                    $data['tags'] = $names->all();
+                }
+            }
+
+            if ($branchText = $get('home_branch')) {
+                $branch = $branches->first(fn ($b) => self::plain((string) $b->name) === self::plain($branchText));
+                if ($branch) {
+                    $data['home_branch_id'] = $branch->id;
+                } else {
+                    $errors[] = "No hay ninguna sede llamada «{$branchText}».";
+                }
+            }
+
+            if ($proText = $get('preferred_professional')) {
+                $pro = $professionals->first(fn ($p) => self::plain((string) $p->display_name) === self::plain($proText));
+                if ($pro) {
+                    $data['preferred_professional_id'] = $pro->id;
+                } else {
+                    $errors[] = "No hay ningún profesional llamado «{$proText}».";
                 }
             }
 
@@ -414,8 +468,13 @@ class CustomerImport
     {
         $created = 0;
         $updated = 0;
+        $tagIds = [];
 
         foreach ($analysis['rows'] as $row) {
+            $tags = $row['data']['tags'] ?? [];
+            unset($row['data']['tags']);
+            $customer = null;
+
             if ($row['action'] === 'create') {
                 $customer = Customer::create($row['data'] + ['tenant_id' => $tenant->id, 'code' => Customer::nextCode($tenant->id)]);
                 $customer->syncPortalPassword();
@@ -430,8 +489,34 @@ class CustomerImport
                     $updated++;
                 }
             }
+
+            if ($customer && $tags) {
+                self::assignTags($tenant, $customer->id, $tags, $tagIds);
+            }
         }
 
         return ['created' => $created, 'updated' => $updated];
+    }
+
+    private static function assignTags(Tenant $tenant, string $customerId, array $names, array &$cache): void
+    {
+        if (!$cache) {
+            $cache = DB::table('customer_tags')->where('tenant_id', $tenant->id)->get(['id', 'name'])->mapWithKeys(fn ($t) => [self::plain((string) $t->name) => $t->id])->all();
+        }
+
+        $ids = [];
+
+        foreach ($names as $name) {
+            $key = self::plain($name);
+
+            if (!isset($cache[$key])) {
+                $cache[$key] = (string) \Illuminate\Support\Str::uuid();
+                DB::table('customer_tags')->insert(['id' => $cache[$key], 'tenant_id' => $tenant->id, 'name' => $name, 'color' => CustomerProfile::TAG_COLORS[count($cache) % count(CustomerProfile::TAG_COLORS)], 'created_at' => now(), 'updated_at' => now()]);
+            }
+
+            $ids[] = $cache[$key];
+        }
+
+        DB::table('customer_tag_assignments')->insertOrIgnore(array_map(fn ($id) => ['tenant_id' => $tenant->id, 'customer_id' => $customerId, 'customer_tag_id' => $id], $ids));
     }
 }

@@ -195,7 +195,7 @@ class CustomerController extends Controller
             });
         }
 
-        $tenant = $request->user()->tenant;
+        $tenant = $this->userTenant($request);
 
         if (!$pick && $tenant && ($segment = $request->input('segment')) && in_array($segment, \App\Support\CustomerInsights::segmentKeys($request->user()), true)) {
             $query->whereIn('customers.id', \App\Support\CustomerInsights::segmentIds($tenant, $segment));
@@ -214,18 +214,45 @@ class CustomerController extends Controller
                 ->whereColumn('cta.customer_id', 'customers.id')->where('cta.customer_tag_id', $tagId));
         }
 
-        if ($biologicalSex = $request->input('biological_sex')) {
-            $query->where('biological_sex', $biologicalSex);
-        }
-
         if ($statusId = $request->input('status_id')) {
             $query->where('status_id', $statusId);
         }
 
+        $sexCounts = ['M' => 0, 'F' => 0];
+        if (!$pick) {
+            $base = (clone $query)->toBase();
+            $base->columns = null;
+            foreach ($base->reorder()->selectRaw('lower(customers.biological_sex) as sex, count(*) as total')->groupByRaw('lower(customers.biological_sex)')->get() as $row) {
+                $key = in_array($row->sex, ['m', 'masculino'], true) ? 'M' : (in_array($row->sex, ['f', 'femenino'], true) ? 'F' : null);
+                if ($key) {
+                    $sexCounts[$key] += (int) $row->total;
+                }
+            }
+        }
+
+        if ($biologicalSex = $request->input('biological_sex')) {
+            $query->where('biological_sex', $biologicalSex);
+        }
+
         $perPage = min(max((int) $request->input('per_page', 10), 1), 500);
 
-        if (!$pick && $request->input('sort') === 'last_visit') {
-            $query->orderByRaw("(SELECT max(lv.starts_at) FROM appointments lv WHERE lv.customer_id = customers.id AND lv.status = 'completed') DESC NULLS LAST");
+        if (!$pick && $tenant) {
+            \App\Support\ListPage::dates($query, $request, 'created_at', 'customers.created_at', $tenant->zone());
+            $this->stageFilter($query, $request, $tenant);
+            $this->sortCustomers($query, $request);
+        }
+
+        $stageSpend = null;
+        if (!$pick && $tenant && $request->filled('stage_id') && $request->user()->allows('sales.view')) {
+            $ids = (clone $query)->toBase();
+            $ids->columns = null;
+            $ids->orders = null;
+            $stageSpend = round((float) DB::table('sales')
+                ->where('tenant_id', $tenant->id)
+                ->whereIn('customer_id', $ids->select('customers.id'))
+                ->whereIn('status', ['paid', 'partial', 'partially_refunded'])
+                ->whereRaw('coalesce(paid_at, created_at) >= ?', [now()->subMonths(12)->toIso8601String()])
+                ->sum('paid'), 2);
         }
 
         $customers = $query->orderBy('created_at', 'desc')->paginate($pick ? min($perPage, 20) : $perPage);
@@ -250,7 +277,60 @@ class CustomerController extends Controller
             });
         }
 
-        return response()->json($customers);
+        return response()->json($customers->toArray() + ['sex_counts' => $sexCounts] + ($stageSpend !== null ? ['stage_spend' => $stageSpend] : []));
+    }
+
+    private function sortCustomers($query, Request $request): void
+    {
+        $id = (string) $request->input('sort', '');
+        $since = now()->subMonths(12)->toIso8601String();
+        $columns = [
+            'created_at' => 'customers.created_at',
+            'code'       => 'customers.code',
+            'first_name' => "lower(coalesce(customers.first_name, '') || ' ' || coalesce(customers.last_name, ''))",
+            'last_name'  => "lower(coalesce(customers.last_name, '') || ' ' || coalesce(customers.first_name, ''))",
+            'document'   => 'customers.document_number',
+            'district'   => 'lower(customers.district)',
+            'last_visit' => "(SELECT max(lv.starts_at) FROM appointments lv WHERE lv.customer_id = customers.id AND lv.status = 'completed')",
+            'visits'     => "(SELECT count(*) FROM appointments cv WHERE cv.customer_id = customers.id AND cv.status = 'completed')",
+            'spend'      => "(SELECT coalesce(sum(sp.paid), 0) FROM sales sp WHERE sp.customer_id = customers.id AND sp.status IN ('paid', 'partial', 'partially_refunded') AND coalesce(sp.paid_at, sp.created_at) >= '{$since}')",
+        ];
+
+        if (!isset($columns[$id])) {
+            return;
+        }
+
+        $dir = $request->filled('dir') ? \App\Support\ListPage::direction($request) : ($id === 'last_visit' ? 'desc' : 'asc');
+        $query->orderByRaw("{$columns[$id]} {$dir} NULLS LAST");
+        \App\Support\ListPage::then($query, $request, $columns);
+    }
+
+    private function userTenant(Request $request): ?\App\Models\Tenant
+    {
+        $tenant = $request->user()->tenant;
+
+        return $tenant instanceof \App\Models\Tenant ? $tenant : null;
+    }
+
+    private function stageFilter($query, Request $request, \App\Models\Tenant $tenant): void
+    {
+        $stage = $request->input('stage_id');
+
+        if (!is_string($stage) || !\Illuminate\Support\Str::isUuid($stage) || !CustomerStages::ready()) {
+            return;
+        }
+
+        $stages = DB::table('pipeline_stages')->where('pipeline_id', CustomerStages::boardId($tenant))->orderBy('stage_order')->get(['id', 'system_key'])
+            ->map(fn ($row) => ['id' => $row->id, 'system_key' => $row->system_key])->all();
+        $known = array_column($stages, 'id');
+
+        if ($stage === CustomerStages::defaultId($stages)) {
+            $query->where(fn ($q) => $q->whereNull('customers.pipeline_stage_id')->orWhereNotIn('customers.pipeline_stage_id', $known)->orWhere('customers.pipeline_stage_id', $stage));
+
+            return;
+        }
+
+        $query->where('customers.pipeline_stage_id', $stage);
     }
 
     public function heardFrom(Request $request)
@@ -376,7 +456,7 @@ class CustomerController extends Controller
     public function show(Request $request, string $customer)
     {
         $customer = $this->findForTenant($request, $customer);
-        $tenant = $request->user()->tenant;
+        $tenant = $this->userTenant($request);
 
         $customer->setAttribute('online_booking', $tenant ? \App\Support\OnlineBooking::state($tenant, $customer->id) : null);
 
@@ -384,6 +464,11 @@ class CustomerController extends Controller
             'customer' => $customer->load($this->relations($request)),
             'can_forgive_booking' => $request->user()->allows('customers.forgive') && \App\Support\OnlineBooking::canForgive(),
             'consents' => \App\Support\Messaging::ready() ? MessageController::consentsOf($customer->id) : null,
+            'privacy'  => $tenant ? [
+                'accepted_at' => PortalController::privacyAccepted($customer->id),
+                'updated_at'  => \App\Support\PortalLook::privacyHtml($tenant)['updated_at'] ?? null,
+                'pending'     => PortalController::privacyPending($tenant, $customer->id),
+            ] : null,
         ]);
     }
 
@@ -437,6 +522,10 @@ class CustomerController extends Controller
 
         $customer->update($this->withoutClinicalFields($request, $validated));
 
+        if ($customer->wasChanged('email')) {
+            self::forgetEmailProof($customer);
+        }
+
         $customer->syncPortalPassword($customer->wasChanged('document_number'));
         $this->moveStage($request, $customer, $stage);
         $customer->refresh();
@@ -453,6 +542,16 @@ class CustomerController extends Controller
         ]);
     }
 
+
+    public static function forgetEmailProof(Customer $customer): void
+    {
+        if (!\App\Support\AccountSecurity::locksReady()) {
+            return;
+        }
+
+        $customer->forceFill(['email_verified_at' => null, 'pending_email' => null] + ($customer->password_hash ? [] : ['portal_invited_at' => null]))->saveQuietly();
+        \Illuminate\Support\Facades\DB::table('account_tokens')->whereIn('kind', ['invite', 'email_change'])->where('account_type', 'customer')->where('account_id', $customer->id)->whereNull('used_at')->update(['used_at' => now()]);
+    }
 
     public function portalAccess(Request $request, string $customer)
     {
@@ -471,9 +570,14 @@ class CustomerController extends Controller
             $customer->tokens()->delete();
         } else {
             $customer->syncPortalPassword();
+            $tenant = $this->userTenant($request);
 
-            if ($turnedOn && $request->user()->tenant) {
-                \App\Support\Messaging::portalAccess($request->user()->tenant, $customer, $request->user());
+            if ($turnedOn && $tenant && \App\Support\AccountSecurity::portalLink($tenant)) {
+                if (!$customer->password_hash) {
+                    \App\Support\AccountSecurity::inviteCustomer($customer, $tenant);
+                }
+            } elseif ($turnedOn && $tenant) {
+                \App\Support\Messaging::portalAccess($tenant, $customer, $request->user());
             }
         }
 
@@ -486,6 +590,26 @@ class CustomerController extends Controller
     public function resetPortalPassword(Request $request, string $customer)
     {
         $customer = $this->findForTenant($request, $customer);
+        $tenant = $this->userTenant($request);
+
+        if ($tenant && \App\Support\AccountSecurity::portalLink($tenant)) {
+            abort_if($customer->portal_enabled === false, 422, 'Primero enciende su acceso al portal.');
+
+            if (!$customer->email) {
+                return response()->json(['message' => 'Para darle acceso al portal, registra su correo.', 'code' => 'MISSING_DATA'], 422);
+            }
+
+            if (!\App\Support\AccountSecurity::inviteCustomer($customer, $tenant)) {
+                return response()->json(['message' => 'No pudimos enviar el correo. Inténtalo de nuevo en unos minutos.', 'code' => 'MAIL_FAILED'], 503);
+            }
+
+            $this->audit($request, 'customer.portal_link_sent', $customer);
+
+            return response()->json([
+                'message'  => 'Le enviamos a ' . \App\Support\PlatformMail::mask($customer->email) . ' un enlace para crear su contraseña. Vale ' . \App\Support\AccountSecurity::CUSTOMER_INVITE_DAYS . ' días.',
+                'customer' => $customer->refresh()->load($this->relations($request)),
+            ]);
+        }
 
         if (!$customer->resetPortalPassword()) {
             return response()->json([

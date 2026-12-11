@@ -25,12 +25,8 @@ import {
 import BrandPreview from './BrandPreview';
 import ColorField from './ColorField';
 
-interface BrandData {
-  branding: TenantBranding;
-  defaults: BrandColors;
-  tenant: { name: string };
-  can_edit: boolean;
-}
+import type { ConfiguracionSchemas } from '@/types/panel';
+type BrandData = ConfiguracionSchemas['BrandData'];
 
 type Variant = 'light' | 'dark';
 type Draft = { primary: string | null; accent: string | null; menu: string | null; short_name: string };

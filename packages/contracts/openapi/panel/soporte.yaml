@@ -1,0 +1,516 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Soporte
+  version: 1.0.0
+  description: Pedidos de ayuda de la empresa, la bandeja de soporte de la consola, los accesos de soporte a la cuenta y el programa de referidos que ve la empresa. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /support/tickets:
+    get:
+      operationId: listSupportTickets
+      summary: Pedidos de ayuda de la empresa
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTenantList'
+    post:
+      operationId: createSupportTicket
+      summary: Pedir ayuda (con captura opcional, en multipart)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupportTicketInput'
+      responses:
+        '201':
+          description: Pedido creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketCreated'
+  /support/tickets/{ticket}:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    get:
+      operationId: showSupportTicket
+      summary: Un pedido de ayuda con su conversación
+      responses:
+        '200':
+          description: Pedido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketShow'
+    put:
+      operationId: updateSupportTicket
+      summary: Marcar como resuelto o reabrir, y dar o quitar permiso de acceso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                resolved:
+                  type: boolean
+                allow_access:
+                  type: boolean
+      responses:
+        '200':
+          description: Pedido actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketShow'
+  /support/tickets/{ticket}/messages:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    post:
+      operationId: replySupportTicket
+      summary: Escribir en un pedido de ayuda (multipart si lleva captura)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupportReplyInput'
+      responses:
+        '200':
+          description: Pedido con el mensaje nuevo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketShow'
+  /support/access:
+    get:
+      operationId: supportAccessSessions
+      summary: Entradas de soporte a la cuenta (activas y recientes)
+      responses:
+        '200':
+          description: Entradas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportAccess'
+  /support/referral:
+    get:
+      operationId: supportReferral
+      summary: Enlace de referidos de la empresa y a quién recomendó
+      responses:
+        '200':
+          description: Referidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportReferral'
+  /admin/support:
+    get:
+      operationId: listPlatformSupport
+      summary: Bandeja de soporte de la consola
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportInbox'
+  /admin/support/{ticket}:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    get:
+      operationId: showPlatformSupportTicket
+      summary: Un pedido de ayuda en la consola
+      responses:
+        '200':
+          description: Pedido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketShow'
+    put:
+      operationId: updatePlatformSupportTicket
+      summary: Cambiar estado, prioridad o a quién está asignado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  $ref: '#/components/schemas/TicketStatus'
+                priority:
+                  $ref: '#/components/schemas/TicketPriority'
+                assigned_to:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: Pedido actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketShow'
+  /admin/support/{ticket}/messages:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    post:
+      operationId: replyPlatformSupportTicket
+      summary: Responder desde la consola
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupportReplyInput'
+      responses:
+        '200':
+          description: Pedido con la respuesta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketShow'
+  /admin/support-settings:
+    put:
+      operationId: saveSupportSettings
+      summary: Pedir o no el permiso de la empresa antes de entrar a su cuenta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportSettings'
+      responses:
+        '200':
+          description: Ajuste guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportSettingsSaved'
+components:
+  parameters:
+    TicketId:
+      in: path
+      name: ticket
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    TicketStatus:
+      type: string
+      enum: [open, in_progress, waiting, resolved]
+    TicketPriority:
+      type: string
+      enum: [low, normal, high, urgent]
+    Option:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+    TicketTenant:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Ticket:
+      type: object
+      required: [id, code, subject, topic, topic_label, priority, priority_label, status, status_label, overdue, due_at, created_at, last_message_at, first_response_at, access_until, created_by, assigned_to, assigned_name, tenant]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        subject:
+          type: string
+        topic:
+          type: string
+        topic_label:
+          type: string
+        priority:
+          $ref: '#/components/schemas/TicketPriority'
+        priority_label:
+          type: string
+        status:
+          $ref: '#/components/schemas/TicketStatus'
+        status_label:
+          type: string
+        overdue:
+          type: boolean
+        due_at:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        last_message_at:
+          type: string
+        first_response_at:
+          type: string
+          nullable: true
+        access_until:
+          type: string
+          nullable: true
+        created_by:
+          type: string
+          nullable: true
+        assigned_to:
+          type: string
+          nullable: true
+        assigned_name:
+          type: string
+          nullable: true
+        tenant:
+          allOf:
+            - $ref: '#/components/schemas/TicketTenant'
+          nullable: true
+    TicketAttachment:
+      type: object
+      required: [name, url]
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+    TicketMessage:
+      type: object
+      required: [id, side, author, body, created_at, attachment]
+      properties:
+        id:
+          type: string
+        side:
+          type: string
+          enum: [tenant, platform]
+        author:
+          type: string
+        body:
+          type: string
+        created_at:
+          type: string
+        attachment:
+          allOf:
+            - $ref: '#/components/schemas/TicketAttachment'
+          nullable: true
+    SupportSettings:
+      type: object
+      required: [consent_required]
+      properties:
+        consent_required:
+          type: boolean
+    SupportSettingsSaved:
+      type: object
+      required: [settings]
+      properties:
+        settings:
+          $ref: '#/components/schemas/SupportSettings'
+    SupportTenantList:
+      type: object
+      required: [ready, tickets, topics]
+      properties:
+        ready:
+          type: boolean
+        message:
+          type: string
+        tickets:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ticket'
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        hours:
+          type: integer
+        urgent_hours:
+          type: integer
+        access_hours:
+          type: integer
+    SupportInbox:
+      type: object
+      required: [ready, tickets, statuses, priorities, topics, agents]
+      properties:
+        ready:
+          type: boolean
+        message:
+          type: string
+        me:
+          type: string
+        tickets:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ticket'
+        statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        priorities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        agents:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        settings:
+          $ref: '#/components/schemas/SupportSettings'
+    SupportTicketShow:
+      type: object
+      required: [ticket, messages]
+      properties:
+        ticket:
+          $ref: '#/components/schemas/Ticket'
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/TicketMessage'
+        access_hours:
+          type: integer
+          description: Solo para la empresa
+        statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        priorities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        agents:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        settings:
+          $ref: '#/components/schemas/SupportSettings'
+    SupportTicketInput:
+      type: object
+      required: [subject, body]
+      properties:
+        subject:
+          type: string
+        topic:
+          type: string
+        priority:
+          type: string
+          enum: [normal, urgent]
+        body:
+          type: string
+        allow_access:
+          type: boolean
+        attachment:
+          type: string
+          format: binary
+    SupportReplyInput:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+        attachment:
+          type: string
+          format: binary
+    SupportTicketCreated:
+      type: object
+      required: [ticket, message]
+      properties:
+        ticket:
+          $ref: '#/components/schemas/Ticket'
+        message:
+          type: string
+    SupportSession:
+      type: object
+      required: [id, who, reason, started_at, expires_at, ended_at]
+      properties:
+        id:
+          type: string
+        who:
+          type: string
+        reason:
+          type: string
+        started_at:
+          type: string
+        expires_at:
+          type: string
+          nullable: true
+        ended_at:
+          type: string
+          nullable: true
+    SupportAccess:
+      type: object
+      required: [sessions, recent]
+      properties:
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupportSession'
+        recent:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupportSession'
+    SupportReferralRow:
+      type: object
+      required: [id, name, status, status_label, note, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum: [pending, rewarded, void]
+        status_label:
+          type: string
+        note:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+    SupportReferralStats:
+      type: object
+      required: [referred, subscribed, days, discounts]
+      properties:
+        referred:
+          type: integer
+        subscribed:
+          type: integer
+        days:
+          type: integer
+        discounts:
+          type: integer
+    SupportReferral:
+      type: object
+      required: [ready, enabled]
+      properties:
+        ready:
+          type: boolean
+        enabled:
+          type: boolean
+        code:
+          type: string
+          nullable: true
+        reward:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupportReferralRow'
+        stats:
+          $ref: '#/components/schemas/SupportReferralStats'
+        share_text:
+          type: string

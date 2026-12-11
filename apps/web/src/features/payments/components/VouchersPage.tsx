@@ -14,31 +14,8 @@ import { apiError, formatDate } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
 import { useVocabulary } from '@/hooks/useVocabulary';
 
-type Voucher = {
-  id: string;
-  status: 'review' | 'approved' | 'rejected';
-  amount: number;
-  currency: string;
-  method: 'transfer' | 'yape' | 'plin';
-  method_label: string;
-  account: string | null;
-  operation_number: string;
-  paid_on: string;
-  reason: string | null;
-  sent_at: string;
-  reviewed_at: string | null;
-  reviewer: string | null;
-  branch: string | null;
-  customer: { id: string; name: string; phone: string | null; email: string | null } | null;
-  purpose: 'sale' | 'deposit' | null;
-  purpose_label: string;
-  description: string | null;
-  link_status: string | null;
-  held_until: string | null;
-  sale: { id: string; code: string } | null;
-  appointment: string | null;
-  voucher_type: 'pdf' | 'image';
-};
+import type { PagosSchemas } from '@/types/panel';
+type Voucher = PagosSchemas['PaymentVoucher'];
 
 const TABS: { id: 'review' | 'approved' | 'rejected' | 'all'; label: string }[] = [
   { id: 'review', label: 'Por revisar' },
@@ -74,7 +51,7 @@ export default function VouchersPage() {
   const [panelError, setPanelError] = useState('');
 
   const load = useCallback(() => {
-    api.get('/payment-vouchers', { params: { status: tab } })
+    api.get<PagosSchemas['PaymentVouchersData']>('/payment-vouchers', { params: { status: tab } })
       .then((res) => {
         setRows(res.data.vouchers);
         setCounts(res.data.counts ?? {});
@@ -106,7 +83,7 @@ export default function VouchersPage() {
     try {
       setBusy(action);
       setPanelError('');
-      const res = await api.post(`/payment-vouchers/${open.id}/${action}`, action === 'reject' ? { reason } : {});
+      const res = await api.post<PagosSchemas['PaymentVoucherResult']>(`/payment-vouchers/${open.id}/${action}`, action === 'reject' ? { reason } : {});
       setNotice(res.data.message);
       setOpen(null);
       load();

@@ -7,32 +7,12 @@ import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 
-interface OnboardingStep {
-  key: string;
-  title: string;
-  hint: string;
-  url: string;
-  done: boolean;
-}
+import type { ConfiguracionSchemas } from '@/types/panel';
+type OnboardingStep = ConfiguracionSchemas['OnboardingStep'];
 
-interface SampleStatus {
-  ready: boolean;
-  loaded: boolean;
-  available?: boolean;
-  customers: number;
-  professionals: number;
-  appointments: number;
-}
+type SampleStatus = ConfiguracionSchemas['SampleStatus'];
 
-interface OnboardingData {
-  visible: boolean;
-  can_hide: boolean;
-  steps: OnboardingStep[];
-  done: number;
-  total: number;
-  next: string | null;
-  sample_data: SampleStatus | null;
-}
+type OnboardingData = ConfiguracionSchemas['OnboardingData'];
 
 const message = (err: unknown, fallback: string) =>
   (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? fallback;
@@ -47,7 +27,7 @@ export default function OnboardingCard() {
   const [error, setError] = useState('');
 
   const load = useCallback(() => {
-    api.get('/tenant/onboarding').then((res) => setData(res.data)).catch(() => setData(null));
+    api.get<ConfiguracionSchemas['OnboardingData']>('/tenant/onboarding').then((res) => setData(res.data)).catch(() => setData(null));
   }, []);
 
   useEffect(() => {
@@ -69,10 +49,10 @@ export default function OnboardingCard() {
       if (action === 'hide') {
         await api.post('/tenant/onboarding/hide');
       } else if (action === 'sample') {
-        const res = await api.post('/tenant/sample-data');
+        const res = await api.post<ConfiguracionSchemas['SampleLoaded']>('/tenant/sample-data');
         setNote(`Listo: cargamos ${res.data.customers} ${clients}, ${res.data.professionals} ${res.data.professionals === 1 ? 'persona' : 'personas'} del equipo y ${res.data.appointments} ${res.data.appointments === 1 ? 'cita' : 'citas'} de ejemplo para que pruebes. Puedes borrarlos cuando quieras.`);
       } else {
-        const res = await api.delete('/tenant/sample-data');
+        const res = await api.delete<ConfiguracionSchemas['SampleRemoved']>('/tenant/sample-data');
         setNote(res.data.message);
       }
       load();

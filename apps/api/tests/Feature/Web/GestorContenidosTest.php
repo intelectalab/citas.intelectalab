@@ -71,7 +71,7 @@ describe('gestor de contenidos del sitio', function () {
         expect($res->json('landing.title'))->toBeString()->not->toBe('')
             ->and($res->json('landing'))->toHaveKeys(['tag', 'description', 'cards', 'faq', 'testimonials', 'meta', 'partners', 'video'])
             ->and($res->json('rubros'))->toBeArray()
-            ->and($res->json('posts'))->toBeArray();
+            ->and($res->json())->not->toHaveKey('posts');
 
         $rubro = collect($res->json('rubros'))->first();
         if ($rubro) {

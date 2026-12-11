@@ -8,46 +8,15 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { BellRing, CalendarPlus, CreditCard, Loader2, RotateCw, TriangleAlert } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
 
-interface Attempt {
-  kind: 'retry' | 'remind' | 'readonly' | 'cancel' | 'extend';
-  result: string;
-  day: number;
-  message: string | null;
-  manual: boolean;
-  at: string;
-}
+type Attempt = PlataformaSchemas['OverdueAttempt'];
 
-interface OverdueRow {
-  subscription_id: string;
-  tenant: { id: string; name: string };
-  plan: string | null;
-  amount: number;
-  currency: string;
-  state: 'grace' | 'locked';
-  ended_at: string;
-  day: number;
-  readonly_on: string | null;
-  cancel_on: string | null;
-  extra_days: number;
-  saved_card: boolean;
-  card: string | null;
-  last_failure: string | null;
-  retries: number;
-  reminders: number;
-  attempts: Attempt[];
-}
+type OverdueRow = PlataformaSchemas['OverdueRow'];
 
-interface Summary {
-  to_collect: number;
-  to_collect_count: number;
-  readonly: number;
-  grace: number;
-  recovered: number;
-  recovered_count: number;
-}
+type Summary = PlataformaSchemas['OverdueSummary'];
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs';
 const longDay = (date: string | null) => (date ? formatDate(date, { day: 'numeric', month: 'long' }) : '—');
@@ -74,7 +43,7 @@ export default function PlatformOverdue({ onChanged }: { onChanged?: () => void 
   const [notice, setNotice] = useState('');
 
   const load = useCallback(() => {
-    api.get('/admin/billing/overdue')
+    api.get<PlataformaSchemas['OverdueList']>('/admin/billing/overdue')
       .then((res) => { setRows(res.data.overdue); setSummary(res.data.summary ?? null); setReady(res.data.ready); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los pagos vencidos.')));
   }, []);
@@ -86,9 +55,9 @@ export default function PlatformOverdue({ onChanged }: { onChanged?: () => void 
       setBusy(action);
       setError('');
       setNotice('');
-      const res = await api.post(`/admin/billing/overdue/${row.subscription_id}/${action}`);
+      const res = await api.post<PlataformaSchemas['OverdueActionResult']>(`/admin/billing/overdue/${row.subscription_id}/${action}`);
       setNotice(`${row.tenant.name}: ${res.data.message}`);
-      const list: OverdueRow[] = res.data.overdue ?? [];
+      const list = res.data.overdue ?? [];
       setRows(list);
       if (res.data.summary) setSummary(res.data.summary);
       setOpen(list.find((item) => item.subscription_id === row.subscription_id) ?? null);

@@ -5,9 +5,10 @@ import SectionTitle from '@/app/components/common/SectionTitle';
 import { BadgeCheck } from 'lucide-react';
 import { PagedList } from '@/app/components/common/Pager';
 import { money } from '@/features/sales/sales';
-import { STATUS_BADGES, daysLeftLabel, shortDate, type CustomerMembership } from '@/features/memberships/memberships';
+import { STATUS_BADGES, daysLeftLabel, shortDate } from '@/features/memberships/memberships';
 
-export type PortalMembership = Pick<CustomerMembership, 'id' | 'code' | 'name' | 'status' | 'status_label' | 'price' | 'currency' | 'period_label' | 'starts_at' | 'ends_at' | 'days_left' | 'benefits_text' | 'included' | 'period_end' | 'grace_until' | 'paused_at'>;
+import type { PortalSchemas } from '@/types/panel';
+export type PortalMembership = PortalSchemas['PortalMembership'];
 
 const validity = (m: PortalMembership): string => {
   if (m.status === 'active') return `Vale hasta el ${shortDate(m.ends_at)}${m.days_left <= 7 ? ` (${m.days_left <= 0 ? 'vence hoy' : m.days_left === 1 ? 'vence mañana' : `vence en ${m.days_left} días`})` : ''}.`;

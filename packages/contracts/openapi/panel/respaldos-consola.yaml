@@ -114,7 +114,7 @@ components:
   schemas:
     AdminBackupOffsite:
       type: object
-      required: [enabled, last_push_at, key_notice]
+      required: [enabled, last_push_at, key_notice, key_warning]
       properties:
         enabled:
           type: boolean
@@ -126,6 +126,10 @@ components:
           type: string
           nullable: true
           description: Aviso para guardar la clave de la aplicación fuera del servidor; solo viene con la copia encendida
+        key_warning:
+          type: string
+          nullable: true
+          description: Aviso cuando la clave de la aplicación cambió y las copias fuera del servidor necesitan la clave anterior, o la copia quedó detenida
     AdminBackupDisk:
       type: object
       required: [size_bytes, size, limit, over, warning]

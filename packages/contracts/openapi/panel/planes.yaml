@@ -1,0 +1,469 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Planes y complementos
+  version: 1.0.0
+  description: Planes de la plataforma (consola y catálogo público) y complementos que se venden aparte. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /plans:
+    get:
+      operationId: listPublicPlans
+      summary: Planes activos del catálogo público
+      responses:
+        '200':
+          description: Planes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SaaSPlan'
+  /saas-plans:
+    get:
+      operationId: listSaasPlans
+      summary: Planes con cuántas empresas los usan
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: status
+          schema:
+            type: string
+        - in: query
+          name: has_trial
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Planes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaaSPlanList'
+    post:
+      operationId: createSaasPlan
+      summary: Crear un plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaaSPlanInput'
+      responses:
+        '201':
+          description: Plan creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaaSPlanSaved'
+  /saas-plans/{saas_plan}:
+    parameters:
+      - in: path
+        name: saas_plan
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: showSaasPlan
+      summary: Un plan con las empresas que lo usan
+      responses:
+        '200':
+          description: Plan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDetailData'
+    put:
+      operationId: updateSaasPlan
+      summary: Cambiar un plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaaSPlanInput'
+      responses:
+        '200':
+          description: Plan guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaaSPlanSaved'
+    delete:
+      operationId: deleteSaasPlan
+      summary: Eliminar un plan sin empresas
+      responses:
+        '200':
+          description: Eliminado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /admin/addons:
+    get:
+      operationId: listAddons
+      summary: Complementos con lo que amplían
+      responses:
+        '200':
+          description: Complementos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddonList'
+    post:
+      operationId: createAddon
+      summary: Crear un complemento
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddonInput'
+      responses:
+        '201':
+          description: Creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Addon'
+  /admin/addons/{addon}:
+    parameters:
+      - in: path
+        name: addon
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateAddon
+      summary: Cambiar un complemento
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddonInput'
+      responses:
+        '200':
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Addon'
+    delete:
+      operationId: deleteAddon
+      summary: Eliminar un complemento que nadie contrató
+      responses:
+        '200':
+          description: Eliminado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+components:
+  schemas:
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    TrialConfig:
+      type: object
+      properties:
+        has_trial:
+          type: boolean
+        trial_days:
+          type: integer
+        require_payment_at_start:
+          type: boolean
+    PlanLimits:
+      type: object
+      additionalProperties:
+        type: integer
+        nullable: true
+    SaaSPlan:
+      type: object
+      required: [id, name, slug, code_internal, description, price_monthly, price_yearly, currency, currency_symbol, trial_config, subscription_config, modules, limits, consumption, support, features, status, presentation_order, is_public_catalog, is_popular, tagline, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        code_internal:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        price_monthly:
+          type: number
+        price_yearly:
+          type: number
+        currency:
+          type: string
+        currency_symbol:
+          type: string
+        trial_config:
+          $ref: '#/components/schemas/TrialConfig'
+        subscription_config:
+          type: object
+          properties:
+            auto_renew:
+              type: boolean
+            default_period:
+              type: string
+        modules:
+          type: object
+          description: Módulos opcionales agrupados (grupo → claves)
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        limits:
+          $ref: '#/components/schemas/PlanLimits'
+        consumption:
+          type: object
+          additionalProperties:
+            type: number
+        support:
+          type: object
+          properties:
+            level:
+              type: string
+            tickets_monthly:
+              type: integer
+          additionalProperties: {}
+        features:
+          type: object
+          additionalProperties: {}
+        status:
+          type: string
+        presentation_order:
+          type: integer
+        is_public_catalog:
+          type: boolean
+        is_popular:
+          type: boolean
+        tagline:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        updated_at:
+          type: string
+    SaaSPlanListed:
+      allOf:
+        - $ref: '#/components/schemas/SaaSPlan'
+        - type: object
+          required: [active_subscriptions_count]
+          properties:
+            active_subscriptions_count:
+              type: integer
+    SaaSPlanList:
+      type: object
+      required: [data, stats]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaaSPlanListed'
+        stats:
+          type: object
+          required: [total_active_plans, total_tenants, total_trials]
+          properties:
+            total_active_plans:
+              type: integer
+            total_tenants:
+              type: integer
+            total_trials:
+              type: integer
+    SaaSPlanSaved:
+      type: object
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/SaaSPlan'
+    PlanTenant:
+      type: object
+      required: [id, name, status, subscription_status, billing_cycle]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+        subscription_status:
+          type: string
+        billing_cycle:
+          type: string
+    PlanDetailData:
+      allOf:
+        - $ref: '#/components/schemas/SaaSPlan'
+        - type: object
+          required: [tenants]
+          properties:
+            tenants:
+              type: array
+              items:
+                $ref: '#/components/schemas/PlanTenant'
+    SaaSPlanInput:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+          nullable: true
+        code_internal:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        price_monthly:
+          type: number
+        price_yearly:
+          type: number
+        currency:
+          type: string
+        trial_config:
+          $ref: '#/components/schemas/TrialConfig'
+        subscription_config:
+          type: object
+          additionalProperties: {}
+        modules:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        limits:
+          $ref: '#/components/schemas/PlanLimits'
+        consumption:
+          type: object
+          additionalProperties:
+            type: number
+        support:
+          type: object
+          additionalProperties: {}
+        features:
+          type: object
+          additionalProperties: {}
+        status:
+          type: string
+        presentation_order:
+          type: integer
+        is_public_catalog:
+          type: boolean
+        is_popular:
+          type: boolean
+        tagline:
+          type: string
+          nullable: true
+        reason:
+          type: string
+    Addon:
+      type: object
+      required: [id, code, name, description, monthly_price, currency, module_key, limit_key, limit_amount, max_quantity, status, presentation_order, tenants]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        monthly_price:
+          type: number
+        currency:
+          type: string
+        module_key:
+          type: string
+          nullable: true
+        limit_key:
+          type: string
+          nullable: true
+        limit_amount:
+          type: integer
+        max_quantity:
+          type: integer
+        status:
+          type: string
+          enum: [active, inactive]
+        presentation_order:
+          type: integer
+        tenants:
+          type: integer
+    AddonList:
+      type: object
+      required: [addons, limits, modules]
+      properties:
+        addons:
+          type: array
+          items:
+            $ref: '#/components/schemas/Addon'
+        limits:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+        modules:
+          type: array
+          items:
+            type: object
+            required: [key, name]
+            properties:
+              key:
+                type: string
+              name:
+                type: string
+    AddonInput:
+      type: object
+      required: [name, monthly_price, max_quantity, status]
+      properties:
+        name:
+          type: string
+        code:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        monthly_price:
+          type: number
+        currency:
+          type: string
+        module_key:
+          type: string
+          nullable: true
+        limit_key:
+          type: string
+          nullable: true
+        limit_amount:
+          type: integer
+          nullable: true
+        max_quantity:
+          type: integer
+        status:
+          type: string
+          enum: [active, inactive]
+        presentation_order:
+          type: integer
+          nullable: true

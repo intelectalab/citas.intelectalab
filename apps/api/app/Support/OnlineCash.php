@@ -68,7 +68,7 @@ class OnlineCash
             ->leftJoin('branches as b', 'b.id', '=', 'p.branch_id')
             ->orderByRaw('coalesce(p.confirmed_at, p.created_at) DESC')
             ->limit(500)
-            ->get(['p.id', 'p.method', 'p.amount', 'p.provider', 'p.confirmed_at', 'p.created_at', 'p.sale_id', 's.code as sale_code', 'c.first_name', 'c.last_name', 'b.name as branch_name'])
+            ->get(array_merge(Reconciliation::ready() ? ['p.fee_amount'] : [], ['p.id', 'p.method', 'p.amount', 'p.provider', 'p.confirmed_at', 'p.created_at', 'p.sale_id', 's.code as sale_code', 'c.first_name', 'c.last_name', 'b.name as branch_name']))
             ->map(fn ($row) => [
                 'id'           => $row->id,
                 'at'           => Carbon::parse($row->confirmed_at ?? $row->created_at)->toIso8601String(),
@@ -76,12 +76,16 @@ class OnlineCash
                 'method_label' => Sales::OTHER_METHODS[$row->method] ?? $row->method,
                 'provider'     => $row->provider ? (PaymentLinks::PROVIDERS[$row->provider]['label'] ?? $row->provider) : null,
                 'amount'       => round((float) $row->amount, 2),
+                'fee'          => isset($row->fee_amount) ? round((float) $row->fee_amount, 2) : null,
                 'sale_id'      => $row->sale_id,
                 'sale_code'    => $row->sale_code,
                 'customer'     => $row->first_name !== null ? Person::name($row) : null,
                 'branch'       => $row->branch_name,
             ])->values()->all();
 
-        return ['date' => $from->format('Y-m-d'), 'currency' => Currency::of($tenant), 'totals' => self::totals($query), 'payments' => $rows];
+        $totals = self::totals($query);
+        $fees = Reconciliation::ready() ? round((float) (clone $query)->where('p.amount', '>', 0)->sum('p.fee_amount'), 2) : 0.0;
+
+        return ['date' => $from->format('Y-m-d'), 'currency' => Currency::of($tenant), 'totals' => $totals + ['fees' => $fees, 'after_fees' => round($totals['net'] - $fees, 2)], 'payments' => $rows];
     }
 }

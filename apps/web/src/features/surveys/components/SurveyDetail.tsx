@@ -13,6 +13,7 @@ import { CustomerLink, ProfessionalLink } from '@/app/components/common/PersonLi
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 import { FOLLOW_TONE, scoreTone, shortDate, type Survey } from '../surveys';
+import type { EncuestasSchemas } from '@/types/panel';
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4';
 
@@ -34,7 +35,7 @@ export default function SurveyDetail({ id }: { id: string }) {
   };
 
   useEffect(() => {
-    api.get(`/surveys/${id}`).then((res) => fill(res.data)).catch((err) => setError(apiError(err, 'No encontramos esa encuesta.')));
+    api.get<EncuestasSchemas['SurveyDetailData']>(`/surveys/${id}`).then((res) => fill(res.data)).catch((err) => setError(apiError(err, 'No encontramos esa encuesta.')));
   }, [id]);
 
   const run = async (key: string, path: string, body: object, done: string) => {
@@ -42,7 +43,7 @@ export default function SurveyDetail({ id }: { id: string }) {
       setBusy(key);
       setError('');
       setNotice('');
-      const res = await api.put(`/surveys/${id}/${path}`, body);
+      const res = await api.put<EncuestasSchemas['SurveyDetailData']>(`/surveys/${id}/${path}`, body);
       fill(res.data);
       setNotice(done);
       if (key === 'recovery') setNote('');

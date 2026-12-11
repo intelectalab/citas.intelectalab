@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bot, Loader2, MessagesSquare, Send, UserRound, X } from 'lucide-react';
 import { api } from '@/lib/axios';
-import type { SitePayload, WebBusinessType, WebPlan } from '../web';
+import type { SitePayload, WebBusinessType, WebMessage, WebPlan } from '../web';
 
 type Message = { from: 'bot' | 'me'; text: string; link?: { href: string; label: string } };
 
@@ -116,7 +116,7 @@ export default function SiteChat({ site, plans, businessTypes }: { site: SitePay
       let utm: Record<string, string> = {};
       try { utm = JSON.parse(localStorage.getItem('site_utm') ?? '{}') ?? {}; } catch {}
       const transcript = messages.slice(-60).map((m) => ({ from: m.from === 'me' ? 'user' : 'bot', text: m.text.slice(0, 600) }));
-      const res = await api.post('/web/chat', { ...lead, ...context, person, utm, transcript });
+      const res = await api.post<WebMessage>('/web/chat', { ...lead, ...context, person, utm, transcript });
       setDone(true);
       setLeadOpen(false);
       say({ from: 'bot', text: res.data.message ?? '¡Gracias! Te escribiremos pronto.' });

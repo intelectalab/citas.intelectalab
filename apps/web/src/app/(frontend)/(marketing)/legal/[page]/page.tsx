@@ -5,6 +5,7 @@ import { shortDate, webGet } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
 import { sanitizeHtml } from '@/lib/richText';
 
+import type { SitioSchemas } from '@/types/panel';
 export const revalidate = 60;
 
 const PAGES: Record<string, string> = {
@@ -13,11 +14,7 @@ const PAGES: Record<string, string> = {
   cookies: 'Política de cookies',
 };
 
-interface Payload {
-  title: string;
-  html: string;
-  updated_at: string | null;
-}
+type Payload = SitioSchemas['LegalPage'];
 
 export async function generateMetadata({ params }: { params: Promise<{ page: string }> }): Promise<Metadata> {
   const { page } = await params;

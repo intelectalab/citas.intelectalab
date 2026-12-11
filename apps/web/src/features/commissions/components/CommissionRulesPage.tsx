@@ -14,6 +14,7 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 import { apiError } from '@/features/appointments/appointments';
 import { cleanAmount } from '@/features/sales/sales';
 import { percentText, type CommissionRule, type RulePreview, type RulesPayload, type RuleType } from '../commissions';
+import type { ComisionesSchemas } from '@/types/panel';
 import FormCommissionRule from './FormCommissionRule';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden';
@@ -107,7 +108,7 @@ export default function CommissionRulesPage() {
     if (!deleting) return;
     setBusy(true);
     try {
-      const res = await api.delete<{ message: string }>(`/commission-rules/${deleting.id}`);
+      const res = await api.delete<ComisionesSchemas['CommissionMessage']>(`/commission-rules/${deleting.id}`);
       setDeleting(null);
       setForm(null);
       refresh(res.data.message);

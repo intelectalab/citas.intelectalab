@@ -140,9 +140,16 @@ class PlanTransfers
             return null;
         }
 
-        $last = DB::table('plan_payments')->where('subscription_id', $subscriptionId)->where('kind', 'transfer')->orderByDesc('created_at')->first();
+        $transfers = DB::table('plan_payments')->where('subscription_id', $subscriptionId)->where('kind', 'transfer');
+        $last = (clone $transfers)->where('status', 'rejected')->orderByDesc('reviewed_at')->orderByDesc('created_at')->first();
 
-        return $last && $last->status === 'rejected' ? $last : null;
+        if (!$last) {
+            return null;
+        }
+
+        $sentAfter = (clone $transfers)->where('id', '!=', $last->id)->where('created_at', '>=', $last->reviewed_at ?? $last->created_at)->exists();
+
+        return $sentAfter ? null : $last;
     }
 
     public static function report(Subscription $subscription, User $user, array $values): object

@@ -15,6 +15,7 @@ class MessageQuota
     public const KINDS = [
         'whatsapp'       => ['limit' => 'whatsapp_month', 'label' => 'mensajes de WhatsApp', 'short' => 'WhatsApp'],
         'campaign_email' => ['limit' => 'campaign_emails_month', 'label' => 'correos de campañas', 'short' => 'correos de campañas'],
+        'sms'            => ['limit' => 'sms_month', 'label' => 'SMS', 'short' => 'SMS'],
     ];
 
     public static function limit(Tenant $tenant, string $kind): ?int
@@ -33,9 +34,11 @@ class MessageQuota
     {
         $query = DB::table('messages')->where('tenant_id', $tenant->id);
 
-        return $kind === 'whatsapp'
-            ? $query->where('channel', 'whatsapp')
-            : $query->where('channel', 'email')->where('kind', 'campaign');
+        return match ($kind) {
+            'whatsapp' => $query->where('channel', 'whatsapp'),
+            'sms'      => $query->where('channel', 'sms'),
+            default    => $query->where('channel', 'email')->where('kind', 'campaign'),
+        };
     }
 
     public static function used(Tenant $tenant, string $kind): int
@@ -118,9 +121,11 @@ class MessageQuota
         $label = self::KINDS[$kind]['label'];
         $title = $level >= 100 ? "Llegaste al tope de {$label} de tu plan" : "Ya usas el {$percent} % de los {$label} de tu plan";
         $body = "Usas {$used} de {$limit} este mes." . ($level >= 100
-            ? ($kind === 'whatsapp'
-                ? ' Los avisos que iban por WhatsApp saldrán por correo y las campañas por WhatsApp no saldrán hasta el próximo mes o hasta que cambies de plan.'
-                : ' Las campañas por correo no saldrán hasta el próximo mes o hasta que cambies de plan.')
+            ? match ($kind) {
+                'whatsapp' => ' Los avisos que iban por WhatsApp saldrán por correo y las campañas por WhatsApp no saldrán hasta el próximo mes o hasta que cambies de plan.',
+                'sms'      => ' Los avisos a clientes sin correo ya no saldrán por SMS hasta el próximo mes o hasta que cambies de plan.',
+                default    => ' Las campañas por correo no saldrán hasta el próximo mes o hasta que cambies de plan.',
+            }
             : ' Si necesitas más, considera cambiar de plan.');
         $month = self::monthStart($tenant)->format('Y-m');
 

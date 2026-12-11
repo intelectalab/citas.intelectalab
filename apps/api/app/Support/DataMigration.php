@@ -547,7 +547,7 @@ class DataMigration
                     $row['action'] === 'create' ? $created++ : $updated++;
                 });
             } catch (\Illuminate\Database\QueryException $e) {
-                $reason = str_contains($e->getMessage(), 'appointments_no_overlap')
+                $reason = str_contains($e->getMessage(), 'appointments_no_overlap') || str_contains($e->getMessage(), 'appointments_buffer_overlap')
                     ? 'Choca con otra cita del mismo profesional a esa hora.'
                     : 'No se pudo guardar esta fila: revisa sus datos.';
                 $rejected[] = ['row' => $row['row'], 'label' => $row['label'], 'reason' => $reason];

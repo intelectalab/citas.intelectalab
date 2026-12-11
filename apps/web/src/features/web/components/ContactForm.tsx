@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Loader2, PhoneCall } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { WebMessage } from '../web';
 
 export default function ContactForm({ businessType }: { businessType?: string }) {
   const [form, setForm] = useState({ name: '', phone: '', business: '', consent: false, website: '' });
@@ -18,7 +19,7 @@ export default function ContactForm({ businessType }: { businessType?: string })
     try {
       let utm: Record<string, string> = {};
       try { utm = JSON.parse(localStorage.getItem('site_utm') ?? '{}') ?? {}; } catch {}
-      const res = await api.post('/web/leads', { ...form, business_type: businessType || null, utm });
+      const res = await api.post<WebMessage>('/web/leads', { ...form, business_type: businessType || null, utm });
       setDone(res.data.message ?? '¡Gracias! Te llamaremos pronto.');
     } catch (err: any) {
       setError(err.response?.data?.message ?? 'No pudimos enviar tus datos. Inténtalo otra vez.');

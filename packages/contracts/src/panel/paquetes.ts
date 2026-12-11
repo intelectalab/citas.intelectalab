@@ -481,6 +481,7 @@ export interface components {
         CustomDay: {
             weekday: number;
             time: string | null;
+            professional_id?: string | null;
         };
         /** @enum {string} */
         ProfessionalMode: "chosen" | "any";

@@ -251,6 +251,7 @@ class Tenant extends Model
                 ->count(),
             'whatsapp_month'        => \App\Support\MessageQuota::used($this, 'whatsapp'),
             'campaign_emails_month' => \App\Support\MessageQuota::used($this, 'campaign_email'),
+            'sms_month'             => \App\Support\MessageQuota::used($this, 'sms'),
         ];
     }
 

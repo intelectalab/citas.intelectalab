@@ -4,14 +4,9 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Building2, Check, RefreshCw, ShieldCheck } from 'lucide-react';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
+import type { RubrosSchemas } from '@/types/panel';
 
-interface TypeTenant {
-  id: string;
-  name: string;
-  status: string;
-  synced_at: string | null;
-  outdated: string[];
-}
+type TypeTenant = RubrosSchemas['TypeTenant'];
 
 interface BusinessTypeTenantsProps {
   businessTypeId: string;
@@ -30,11 +25,12 @@ export default function BusinessTypeTenants({ businessTypeId, businessTypeName, 
   const [tenants, setTenants] = useState<TypeTenant[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
+  const [parts, setParts] = useState<string[]>(Object.keys(PART_LABELS));
   const [applying, setApplying] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
 
   const load = () => {
-    api.get(`/admin/business-types/${businessTypeId}/tenants`)
+    api.get<RubrosSchemas['TypeTenant'][]>(`/admin/business-types/${businessTypeId}/tenants`)
       .then((res) => {
         const rows: TypeTenant[] = res.data ?? [];
         setTenants(rows);
@@ -48,11 +44,18 @@ export default function BusinessTypeTenants({ businessTypeId, businessTypeName, 
   }, [businessTypeId, refreshKey]);
 
   const outdated = tenants.filter((tenant) => tenant.outdated.length > 0);
+  const pendingParts = Object.keys(PART_LABELS).filter((part) => tenants.some((tenant) => selected.includes(tenant.id) && tenant.outdated.includes(part)));
+  const chosenParts = parts.filter((part) => pendingParts.includes(part));
+  const openConfirm = () => {
+    setParts(Object.keys(PART_LABELS));
+    setConfirming(true);
+  };
 
   const apply = async () => {
+    if (chosenParts.length === 0) return;
     try {
       setApplying(true);
-      const res = await api.post(`/admin/business-types/${businessTypeId}/apply`, { tenant_ids: selected });
+      const res = await api.post<RubrosSchemas['BusinessTypeApplied']>(`/admin/business-types/${businessTypeId}/apply`, { tenant_ids: selected, parts: chosenParts });
       setNotice({ type: 'ok', text: res.data.message });
       setConfirming(false);
       load();
@@ -92,7 +95,7 @@ export default function BusinessTypeTenants({ businessTypeId, businessTypeName, 
           <button
             type="button"
             disabled={selected.length === 0}
-            onClick={() => setConfirming(true)}
+            onClick={openConfirm}
             className="px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50 flex items-center gap-2 cursor-pointer shrink-0"
           >
             Aplicar a {selected.length} {selected.length === 1 ? 'empresa' : 'empresas'} <ArrowRight size={15} />
@@ -159,14 +162,32 @@ export default function BusinessTypeTenants({ businessTypeId, businessTypeName, 
         message={
           <span className="block space-y-2 text-sm text-slate-600">
             <span className="block">
-              Recibirán el vocabulario, las reglas y los dependientes del rubro tal como están ahora. Sus módulos no cambian: los que empiezan apagados valen solo para las empresas nuevas.
+              Elige qué reciben del rubro tal como está ahora. Sus módulos no cambian: los que empiezan apagados valen solo para las empresas nuevas.
             </span>
+            <span className="flex flex-wrap gap-2" data-apply-parts>
+              {pendingParts.map((part) => {
+                const on = parts.includes(part);
+                return (
+                  <button
+                    key={part}
+                    type="button"
+                    data-apply-part={part}
+                    aria-pressed={on}
+                    onClick={() => setParts((prev) => (on ? prev.filter((p) => p !== part) : [...prev, part]))}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors flex items-center gap-1.5 ${on ? 'border-brand bg-brand-soft/15 text-brand-ink' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                  >
+                    {on && <Check size={13} />} {PART_LABELS[part]}
+                  </button>
+                );
+              })}
+            </span>
+            {chosenParts.length === 0 && <span className="block text-xs font-semibold text-red-600">Elige al menos una parte.</span>}
             <span className="block text-xs text-slate-500">
               Lo que cada empresa cambió por su cuenta (su vocabulario propio, los módulos que encendió o apagó) se conserva. Queda registrado en la bitácora.
             </span>
           </span>
         }
-        confirmText="Sí, aplicar"
+        confirmText={chosenParts.length === pendingParts.length ? 'Sí, aplicar todo' : 'Sí, aplicar lo elegido'}
         cancelText="Cancelar"
         isLoading={applying}
         maxWidth="max-w-lg"

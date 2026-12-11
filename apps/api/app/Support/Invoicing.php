@@ -223,7 +223,12 @@ class Invoicing
 
     public static function issueOnPayment(Tenant $tenant, object $sale, array $doc, ?User $user): ?object
     {
-        return self::autoIssues($tenant) ? self::issue($tenant, $sale, $doc, $user) : null;
+        return self::autoIssues($tenant) && !self::nothingBilled($sale) ? self::issue($tenant, $sale, $doc, $user) : null;
+    }
+
+    public static function nothingBilled(object $sale): bool
+    {
+        return round((float) $sale->total - (float) ($sale->tip ?? 0), 2) <= 0;
     }
 
     public static function issue(Tenant $tenant, object $sale, array $doc, ?User $user): object
@@ -232,6 +237,10 @@ class Invoicing
 
         if ($existing) {
             return $existing;
+        }
+
+        if (self::nothingBilled($sale)) {
+            throw ValidationException::withMessages(['doc_type' => 'Esta venta no cobró nada por lo vendido: queda como venta sin cobro y no lleva boleta ni factura electrónica.']);
         }
 
         if (!empty($doc['strict'])) {

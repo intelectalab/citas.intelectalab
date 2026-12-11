@@ -1,34 +1,11 @@
 import { formatDate } from '@/features/appointments/appointments';
 
-export type WaitlistStatus = 'waiting' | 'notified' | 'booked' | 'expired' | 'cancelled';
+import type { ListaEsperaSchemas } from '@/types/panel';
+export type WaitlistStatus = ListaEsperaSchemas['WaitlistStatus'];
 
-export interface WaitlistEntry {
-  id: string;
-  status: WaitlistStatus;
-  status_name: string;
-  priority: boolean;
-  date_from: string;
-  date_to: string | null;
-  time_from: string | null;
-  time_to: string | null;
-  notes: string | null;
-  notified_at: string | null;
-  offer_until?: string | null;
-  created_at: string;
-  days_waiting: number;
-  days_left: number | null;
-  customer: { id: string; code: string; name: string; phone: string | null; email: string | null } | null;
-  dependent: { id: string; name: string; species: string | null } | null;
-  service: { id: string; name: string; duration_minutes: number } | null;
-  professional: { id: string; display_name: string } | null;
-  branch: { id: string; name: string } | null;
-  appointment: { id: string; code: string; status: string; status_name: string; starts_at: string } | null;
-}
+export type WaitlistEntry = ListaEsperaSchemas['WaitlistEntry'];
 
-export interface WaitlistSlotDay {
-  date: string;
-  groups: { professional: { id: string; display_name: string }; slots: string[] }[];
-}
+export type WaitlistSlotDay = ListaEsperaSchemas['WaitlistSlotDay'];
 
 export const WAITLIST_STATUS_STYLES: Record<WaitlistStatus, string> = {
   waiting: 'bg-amber-50 text-amber-700',
@@ -53,7 +30,19 @@ export const dateRangeLabel = (entry: Pick<WaitlistEntry, 'date_from' | 'date_to
   return `Del ${shortDate(entry.date_from)} al ${shortDate(entry.date_to)}`;
 };
 
-export const timeRangeLabel = (entry: Pick<WaitlistEntry, 'time_from' | 'time_to'>): string => {
+export type WaitlistWindow = { day: number; from: string | null; to: string | null };
+
+export const WEEK_DAYS: [number, string][] = [[1, 'Lunes'], [2, 'Martes'], [3, 'Miércoles'], [4, 'Jueves'], [5, 'Viernes'], [6, 'Sábado'], [0, 'Domingo']];
+
+const windowLabel = (w: WaitlistWindow): string => {
+  const day = WEEK_DAYS.find(([d]) => d === w.day)?.[1] ?? '';
+  const preset = TIME_PRESETS.find((p) => (p.from || null) === w.from && (p.to || null) === w.to);
+  const hours = !w.from && !w.to ? '' : preset ? ` ${preset.label.toLowerCase()}` : w.from && w.to ? ` de ${w.from} a ${w.to}` : w.from ? ` desde las ${w.from}` : ` hasta las ${w.to}`;
+  return `${day}${hours}`;
+};
+
+export const timeRangeLabel = (entry: Pick<WaitlistEntry, 'time_from' | 'time_to'> & { windows?: WaitlistWindow[] }): string => {
+  if (entry.windows && entry.windows.length > 0) return entry.windows.map(windowLabel).join(' · ');
   if (!entry.time_from && !entry.time_to) return 'Cualquier hora';
   const preset = TIME_PRESETS.find((p) => p.from === entry.time_from && p.to === entry.time_to);
   if (preset) return `${preset.label} (${preset.from} a ${preset.to})`;

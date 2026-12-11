@@ -1,20 +1,15 @@
 import type { MetadataRoute } from 'next';
 import { siteUrl, webGet } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
-import { cmsSitemapPosts } from '@/cms/read';
 
+import type { SitioSchemas } from '@/types/panel';
 export const revalidate = 300;
 
-interface Payload {
-  plans_updated_at: string | null;
-  business_types: { slug: string; updated_at: string | null }[];
-  posts: { slug: string; published_at: string; updated_at: string }[];
-  legal_updated_at: string | null;
-}
+type Payload = SitioSchemas['SitemapData'];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [{ site }, data, cmsPosts] = await Promise.all([getSite(), webGet<Payload>('/web/sitemap'), cmsSitemapPosts()]);
-  const posts = cmsPosts ?? data?.posts ?? [];
+  const [{ site }, data] = await Promise.all([getSite(), webGet<Payload>('/web/sitemap')]);
+  const posts = data?.posts ?? [];
   const url = await siteUrl(site);
   const date = (value: string | null | undefined) => (value ? new Date(value) : undefined);
 

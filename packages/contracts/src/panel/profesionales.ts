@@ -173,6 +173,7 @@ export interface components {
             license_number: string | null;
             phone: string | null;
             signature_url: string | null;
+            photo_url?: string | null;
             bio: string | null;
             color_code: string | null;
             commission_percent?: string | null;
@@ -191,6 +192,7 @@ export interface components {
         CreatedProfessional: {
             professional: components["schemas"]["Professional"];
             temporary_password: string | null;
+            invited: boolean;
         };
         UpdatedProfessional: components["schemas"]["Professional"] & {
             future_appointments?: number;
@@ -295,6 +297,7 @@ export interface components {
             [key: string]: components["schemas"]["ProfessionalOverview"];
         };
         TeamRange: {
+            id: string;
             weekday: number;
             starts: string;
             ends: string;
@@ -316,7 +319,28 @@ export interface components {
                 }[];
             };
             professionals: components["schemas"]["TeamMember"][];
+            week?: components["schemas"]["TeamWeek"];
         };
+        TeamWeek: {
+            start: string;
+            days: {
+                weekday: number;
+                date: string;
+                holiday: {
+                    name: string;
+                    open_from: string | null;
+                    open_until: string | null;
+                } | null;
+            }[];
+            absences: {
+                professional_id: string | null;
+                weekday: number;
+                starts: string;
+                ends: string;
+                kind_label: string;
+                reason: string | null;
+            }[];
+        } | null;
         TeamSchedules: {
             can_edit: boolean;
             branches: components["schemas"]["TeamBranchSchedule"][];

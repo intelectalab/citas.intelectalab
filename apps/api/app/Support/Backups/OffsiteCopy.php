@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class OffsiteCopy
@@ -31,21 +32,65 @@ class OffsiteCopy
 
     public const LOCAL_NOTICE = 'Tus respaldos solo están en este servidor';
 
+    public const OTHER_KEY = 'Esta copia se hizo con otra clave de la aplicación (APP_KEY). Pasa esa clave con --key, o ponla en APP_PREVIOUS_KEYS del archivo .env.';
+
     public const OFF = 'La copia fuera del servidor no está encendida. Guarda las claves del almacenamiento en la consola, en Integraciones.';
 
-    public static function config(): ?array
+    public const LOCKED = 'La clave de la aplicación (APP_KEY) de este servidor cambió y ya no abre las claves del almacenamiento: la copia fuera del servidor está detenida. Vuelve a guardar las claves en Integraciones, o pon la clave anterior en APP_PREVIOUS_KEYS del archivo .env.';
+
+    public const ENV = [
+        'bucket'     => 'BACKUPS_S3_BUCKET',
+        'region'     => 'BACKUPS_S3_REGION',
+        'endpoint'   => 'BACKUPS_S3_ENDPOINT',
+        'path_style' => 'BACKUPS_S3_PATH_STYLE',
+        'key'        => 'BACKUPS_S3_KEY',
+        'secret'     => 'BACKUPS_S3_SECRET',
+    ];
+
+    private static function row(): ?object
     {
         if (!Schema::hasTable('platform_integrations')) {
             return null;
         }
 
-        $row = Rls::bypass(fn () => DB::table('platform_integrations')->where('kind', self::KIND)->where('status', 'active')->first());
+        return Rls::bypass(fn () => DB::table('platform_integrations')->where('kind', self::KIND)->first());
+    }
 
+    private static function settings(?object $row): array
+    {
         if (!$row) {
+            return [];
+        }
+
+        return is_string($row->settings) ? (json_decode($row->settings, true) ?: []) : (array) $row->settings;
+    }
+
+    public static function locked(): bool
+    {
+        $row = self::row();
+
+        if (!$row || $row->status !== 'active' || !$row->credentials) {
+            return false;
+        }
+
+        try {
+            Crypt::decryptString($row->credentials);
+        } catch (\Throwable) {
+            return true;
+        }
+
+        return false;
+    }
+
+    public static function config(): ?array
+    {
+        $row = self::row();
+
+        if (!$row || $row->status !== 'active') {
             return null;
         }
 
-        $settings = is_string($row->settings) ? (json_decode($row->settings, true) ?: []) : (array) $row->settings;
+        $settings = self::settings($row);
 
         try {
             $secret = $row->credentials ? (json_decode(Crypt::decryptString($row->credentials), true) ?: []) : [];
@@ -64,6 +109,72 @@ class OffsiteCopy
         ];
 
         return filled($config['bucket']) && filled($config['key']) && filled($config['secret']) ? $config : null;
+    }
+
+    public static function save(array $settings, array $secret): void
+    {
+        $row = self::row();
+        $keys = self::settings($row)['key_ids'] ?? [];
+        $values = [
+            'provider'    => self::PROVIDER,
+            'mode'        => 'production',
+            'status'      => 'active',
+            'settings'    => json_encode($settings + ($keys ? ['key_ids' => $keys] : [])),
+            'credentials' => Crypt::encryptString(json_encode($secret)),
+            'updated_at'  => now(),
+        ];
+
+        Rls::bypass(fn () => $row
+            ? DB::table('platform_integrations')->where('id', $row->id)->update($values)
+            : DB::table('platform_integrations')->insert($values + ['id' => (string) Str::uuid(), 'kind' => self::KIND, 'created_at' => now()]));
+    }
+
+    public static function given(array $options): ?array
+    {
+        $value = fn (string $field) => trim((string) ($options[$field] ?? '')) ?: trim((string) config("backups.offsite.{$field}", ''));
+
+        $settings = [
+            'bucket'     => $value('bucket'),
+            'region'     => $value('region') ?: 'us-east-1',
+            'endpoint'   => $value('endpoint') ?: null,
+            'path_style' => filter_var($value('path_style') ?: false, FILTER_VALIDATE_BOOLEAN),
+        ];
+        $secret = ['key' => $value('key'), 'secret' => $value('secret')];
+
+        if ($settings['bucket'] === '' && $secret['key'] === '' && $secret['secret'] === '') {
+            return null;
+        }
+
+        $missing = array_keys(array_filter(['bucket' => $settings['bucket'], 'key' => $secret['key'], 'secret' => $secret['secret']], fn ($v) => $v === ''));
+
+        if ($missing) {
+            $names = ['bucket' => '--bucket (o ' . self::ENV['bucket'] . ')', 'key' => '--access-key (o ' . self::ENV['key'] . ')', 'secret' => '--secret-key (o ' . self::ENV['secret'] . ')'];
+            throw new RuntimeException('Faltan datos del almacenamiento: ' . implode(', ', array_map(fn ($m) => $names[$m], $missing)) . '.');
+        }
+
+        return ['settings' => $settings, 'secret' => $secret];
+    }
+
+    public static function ensure(array $options): ?string
+    {
+        $given = self::given($options);
+
+        if (!$given) {
+            return null;
+        }
+
+        $current = self::config();
+
+        if ($current && $current['bucket'] === $given['settings']['bucket'] && $current['key'] === $given['secret']['key'] && $current['secret'] === $given['secret']['secret']
+            && ($current['region'] ?: 'us-east-1') === $given['settings']['region'] && $current['endpoint'] === $given['settings']['endpoint'] && $current['path_style'] === $given['settings']['path_style']) {
+            return null;
+        }
+
+        self::save($given['settings'], $given['secret']);
+
+        return $current
+            ? 'Se cambiaron las claves del almacenamiento guardadas en este servidor por las que pasaste.'
+            : 'Se guardaron las claves del almacenamiento en este servidor (Integraciones de la plataforma), con el bucket ' . $given['settings']['bucket'] . '.';
     }
 
     public static function enabled(): bool
@@ -121,7 +232,57 @@ class OffsiteCopy
             'enabled'      => $enabled,
             'last_push_at' => $enabled ? self::lastPushAt() : null,
             'key_notice'   => $enabled ? self::KEY_NOTICE : null,
+            'key_warning'  => self::keyWarning(),
         ];
+    }
+
+    public static function keyWarning(): ?string
+    {
+        if (self::locked()) {
+            return self::LOCKED;
+        }
+
+        $row = self::row();
+
+        if (!$row || $row->status !== 'active') {
+            return null;
+        }
+
+        $current = Vault::keyId();
+        $previous = Vault::previousKeyIds();
+        $since = now()->subDays(self::KEEP_DAYS);
+        $old = collect(self::settings($row)['key_ids'] ?? [])
+            ->filter(fn ($at, $id) => $id !== $current && Carbon::parse($at)->gte($since));
+
+        if ($old->isEmpty()) {
+            return null;
+        }
+
+        $last = Carbon::parse($old->max())->setTimezone('America/Lima');
+        $until = $last->copy()->addDays(self::KEEP_DAYS)->format('d/m/Y');
+        $date = $last->format('d/m/Y');
+
+        if ($old->keys()->every(fn ($id) => in_array($id, $previous, true))) {
+            return "La clave de la aplicación (APP_KEY) cambió. Las copias fuera del servidor hechas hasta el {$date} están cifradas con la clave anterior; este servidor las abre porque esa clave está en APP_PREVIOUS_KEYS. No la quites ni la pierdas hasta el {$until}.";
+        }
+
+        return "La clave de la aplicación (APP_KEY) cambió. Las copias fuera del servidor hechas hasta el {$date} solo se abren con la clave anterior, y este servidor ya no la tiene. Ponla en APP_PREVIOUS_KEYS del archivo .env o guárdala fuera del servidor hasta el {$until}: sin ella esas copias no sirven.";
+    }
+
+    private static function rememberKey(): void
+    {
+        $row = self::row();
+
+        if (!$row) {
+            return;
+        }
+
+        $settings = self::settings($row);
+        $keys = (array) ($settings['key_ids'] ?? []);
+        $keys[Vault::keyId()] = now()->toIso8601String();
+        $settings['key_ids'] = $keys;
+
+        Rls::bypass(fn () => DB::table('platform_integrations')->where('id', $row->id)->update(['settings' => json_encode($settings)]));
     }
 
     public static function base(Backup $backup): string
@@ -148,7 +309,20 @@ class OffsiteCopy
                 self::copy($local, $disk, $backup->excel_path, "{$base}/datos.xlsx");
             }
 
-            if ($backup->files_path) {
+            if (Attachments::shared($backup)) {
+                $manifest = Attachments::manifest($backup);
+                $owner = $backup->scope . '/' . $backup->tenant_id;
+
+                foreach ($manifest as $entry) {
+                    $target = "{$owner}/blobs/{$entry['hash']}";
+
+                    if (!$disk->exists($target)) {
+                        self::copy($local, $disk, Attachments::blob((string) $backup->tenant_id, $entry['hash']), $target);
+                    }
+                }
+
+                $disk->put("{$base}/" . Attachments::MANIFEST, json_encode(array_map(fn ($e) => ['hash' => $e['hash'], 'size' => $e['size']], $manifest), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+            } elseif ($backup->files_path) {
                 foreach ($local->allFiles($backup->files_path) as $file) {
                     self::copy($local, $disk, $file, "{$base}/files/" . substr($file, strlen($backup->files_path) + 1));
                 }
@@ -164,9 +338,11 @@ class OffsiteCopy
                 'created_at'  => $backup->created_at->toIso8601String(),
                 'size_bytes'  => (int) $backup->size_bytes,
                 'migrations'  => (array) $backup->schema_migrations,
+                'key_id'      => Vault::keyId(),
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
             Rls::bypass(fn () => DB::table('backups')->where('id', $backup->id)->update(['offsite_at' => now()]));
+            self::rememberKey();
         } catch (\Throwable $e) {
             $message = 'No se pudo subir la copia fuera del servidor del respaldo ' . $backup->id . ': ' . $e->getMessage();
             IntegrationLog::write(null, self::KIND, self::PROVIDER, 'send', false, $message);
@@ -280,15 +456,50 @@ class OffsiteCopy
                 continue;
             }
 
-            foreach ($group->values()->slice(self::KEEP_NEWEST) as $entry) {
-                if (Carbon::parse($entry['created_at'])->lt($limit)) {
+            $kept = [];
+
+            foreach ($group->values() as $i => $entry) {
+                if ($i >= self::KEEP_NEWEST && Carbon::parse($entry['created_at'])->lt($limit)) {
                     $disk->deleteDirectory($entry['directory']);
                     $deleted++;
+                } else {
+                    $kept[] = $entry['directory'];
                 }
+            }
+
+            if ($first['scope'] === Backup::TENANT) {
+                self::sweepBlobs($disk, Backup::TENANT . '/' . $first['tenant_id'], $kept);
             }
         }
 
         return $deleted;
+    }
+
+    private static function sweepBlobs(Filesystem $disk, string $owner, array $kept): void
+    {
+        if (!$disk->directoryExists("{$owner}/blobs")) {
+            return;
+        }
+
+        $used = [];
+
+        foreach ($kept as $directory) {
+            $path = "{$directory}/" . Attachments::MANIFEST;
+
+            if ($disk->exists($path)) {
+                foreach ((array) json_decode((string) $disk->get($path), true) as $entry) {
+                    $used[$entry['hash'] ?? ''] = true;
+                }
+            }
+        }
+
+        $limit = now()->subDay()->getTimestamp();
+
+        foreach ($disk->files("{$owner}/blobs") as $file) {
+            if (!isset($used[basename($file)]) && $disk->lastModified($file) < $limit) {
+                $disk->delete($file);
+            }
+        }
     }
 
     public static function forget(string $tenantId): void
@@ -335,15 +546,17 @@ class OffsiteCopy
         $scope = $entry['scope'];
         $tenantId = $scope === Backup::TENANT ? $entry['tenant_id'] : null;
 
-        $encrypted = (string) $disk->get("{$source}/data.json.gz.enc");
+        $keyId = $entry['key_id'] ?? null;
 
-        try {
-            $plain = $key ? self::encrypter($key)->decryptString($encrypted) : Crypt::decryptString($encrypted);
-        } catch (\Illuminate\Contracts\Encryption\DecryptException) {
-            throw new RuntimeException($key
-                ? 'La clave que pasaste con --key no abre esta copia.'
-                : 'Esta copia no se abre con la clave de esta aplicación. Pasa la clave guardada fuera del servidor con --key.');
+        if ($key && $keyId && Vault::keyId(self::encrypter($key)->getKey()) !== $keyId) {
+            throw new RuntimeException('La clave que pasaste con --key no es la clave con que se hizo esta copia.');
         }
+
+        if (!$key && Vault::opens($keyId) === false) {
+            throw new RuntimeException(self::OTHER_KEY);
+        }
+
+        $reader = $key ? self::encrypter($key) : Vault::current();
 
         $backup = AllTenants::query(Backup::class, fn ($q) => $q->find($entry['id']));
         $directory = 'backups/' . ($tenantId ?? 'platform') . '/' . $entry['id'];
@@ -355,8 +568,11 @@ class OffsiteCopy
             throw new RuntimeException(TenantBackups::BUSY);
         }
 
-        $local->put("{$directory}/data.json.gz.enc", Crypt::encryptString($plain));
-        unset($plain);
+        try {
+            Vault::recrypt($disk, "{$source}/data.json.gz.enc", $reader, $local, "{$directory}/data.json.gz.enc");
+        } catch (RuntimeException $e) {
+            throw new RuntimeException($e->getMessage() === Vault::OTHER_KEY ? ($key ? 'La clave que pasaste con --key no abre esta copia.' : self::OTHER_KEY) : $e->getMessage(), 0, $e);
+        }
 
         if ($disk->exists("{$source}/datos.xlsx")) {
             self::copy($disk, $local, "{$source}/datos.xlsx", "{$directory}/datos.xlsx");
@@ -364,9 +580,27 @@ class OffsiteCopy
 
         $filesPath = null;
 
-        foreach ($disk->allFiles("{$source}/files") as $file) {
-            self::copy($disk, $local, $file, "{$directory}/files/" . substr($file, strlen("{$source}/files/")));
-            $filesPath = "{$directory}/files";
+        if ($tenantId && $disk->exists("{$source}/" . Attachments::MANIFEST)) {
+            $manifest = [];
+
+            foreach ((array) json_decode((string) $disk->get("{$source}/" . Attachments::MANIFEST), true) as $relative => $item) {
+                $blob = Attachments::blob($tenantId, $item['hash']);
+                $owned = !$local->exists($blob);
+
+                if ($owned) {
+                    self::copy($disk, $local, Backup::TENANT . "/{$tenantId}/blobs/{$item['hash']}", $blob);
+                }
+
+                $manifest[$relative] = ['hash' => $item['hash'], 'size' => (int) $item['size'], 'modified' => 0, 'owned' => $owned];
+            }
+
+            $filesPath = "{$directory}/" . Attachments::MANIFEST;
+            $local->put($filesPath, json_encode($manifest, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        } else {
+            foreach ($disk->allFiles("{$source}/files") as $file) {
+                self::copy($disk, $local, $file, "{$directory}/files/" . substr($file, strlen("{$source}/files/")));
+                $filesPath = "{$directory}/files";
+            }
         }
 
         $values = [

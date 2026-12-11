@@ -113,6 +113,7 @@ class Memberships
     public const OPEN = ['active', 'grace', 'paused'];
 
     public const NOTICE_DAYS = 7;
+    public const DIGEST_FROM = 6;
 
     public static function graceDays(Tenant $tenant): int
     {
@@ -214,7 +215,19 @@ class Memberships
         return Carbon::parse($date)->format('d/m/Y');
     }
 
-    public static function pause(Tenant $tenant, string $id, string $reason, ?User $user): object
+    private static ?bool $resumeReady = null;
+
+    public static function resumeReady(): bool
+    {
+        return self::$resumeReady ??= Schema::hasColumn('memberships', 'resume_on');
+    }
+
+    public static function maxPauseDays(Tenant $tenant): int
+    {
+        return max(0, min(365, (int) AppointmentFlow::rule($tenant, 'membership.max_pause_days')));
+    }
+
+    public static function pause(Tenant $tenant, string $id, string $reason, ?User $user, ?string $resumeOn = null): object
     {
         self::expireDue($tenant);
         $row = self::locked($tenant, $id);
@@ -232,13 +245,31 @@ class Memberships
             self::fail('membership', 'Todavía no empieza: no hace falta pausarla.');
         }
 
-        DB::table('memberships')->where('id', $row->id)->update(['status' => 'paused', 'paused_at' => now(), 'updated_at' => now()]);
-        self::event($tenant, $row->id, 'paused', "Pausada: {$reason}", $user);
+        $max = self::maxPauseDays($tenant);
+
+        if ($resumeOn !== null) {
+            $back = Carbon::parse($resumeOn, $tenant->zone())->startOfDay();
+
+            if ($back->lte($today)) {
+                self::fail('resume_on', 'La fecha de regreso tiene que ser después de hoy.');
+            }
+
+            if ($max > 0 && (int) $today->diffInDays($back) > $max) {
+                self::fail('resume_on', "Tu empresa permite pausar hasta {$max} días: el regreso puede ser hasta el " . self::day($today->copy()->addDays($max)) . '.');
+            }
+        } elseif ($max > 0) {
+            $back = $today->copy()->addDays($max);
+        } else {
+            $back = null;
+        }
+
+        DB::table('memberships')->where('id', $row->id)->update(['status' => 'paused', 'paused_at' => now(), 'updated_at' => now()] + (self::resumeReady() ? ['resume_on' => $back?->toDateString()] : []));
+        self::event($tenant, $row->id, 'paused', "Pausada: {$reason}" . ($back ? '. Se reactiva sola el ' . self::day($back) . '.' : ''), $user);
 
         return DB::table('memberships')->where('id', $row->id)->first();
     }
 
-    public static function resume(Tenant $tenant, string $id, ?User $user): array
+    public static function resume(Tenant $tenant, string $id, ?User $user, ?Carbon $on = null): array
     {
         $row = self::locked($tenant, $id);
 
@@ -246,7 +277,7 @@ class Memberships
             self::fail('membership', 'Solo se reactiva una membresía pausada.');
         }
 
-        $today = self::today($tenant);
+        $today = $on ? $on->copy()->startOfDay() : self::today($tenant);
         $since = $row->paused_at ? Carbon::parse($row->paused_at)->setTimezone($tenant->zone())->startOfDay() : $today->copy();
         $days = max(0, (int) $since->diffInDays($today));
         $oldPeriod = self::periodStart($row, $since)->toDateString();
@@ -258,7 +289,7 @@ class Memberships
             'paused_days' => (int) $row->paused_days + $days,
             'ends_at'     => $ends,
             'updated_at'  => now(),
-        ]);
+        ] + (self::resumeReady() ? ['resume_on' => null] : []));
 
         $fresh = DB::table('memberships')->where('id', $row->id)->first();
         $newPeriod = self::periodStart($fresh, $today)->toDateString();
@@ -272,6 +303,24 @@ class Memberships
         self::event($tenant, $row->id, 'resumed', $days > 0 ? "Reactivada. Estuvo pausada {$label}: ahora vence el " . self::day($ends) . '.' : 'Reactivada el mismo día: sigue venciendo el ' . self::day($ends) . '.', $user);
 
         return ['row' => DB::table('memberships')->where('id', $row->id)->first(), 'days' => $days, 'ends_at' => $ends, 'before' => Carbon::parse($row->ends_at)->toDateString()];
+    }
+
+    public static function resumeDue(Tenant $tenant): int
+    {
+        if (!self::ready() || !self::resumeReady()) {
+            return 0;
+        }
+
+        $today = self::today($tenant);
+        $due = DB::table('memberships')->where('tenant_id', $tenant->id)->where('status', 'paused')
+            ->whereNotNull('resume_on')->where('resume_on', '<=', $today->toDateString())
+            ->get(['id', 'resume_on']);
+
+        foreach ($due as $row) {
+            DB::transaction(fn () => self::resume($tenant, $row->id, null, Carbon::parse($row->resume_on, $tenant->zone())));
+        }
+
+        return $due->count();
     }
 
     public static function cancel(Tenant $tenant, string $id, string $reason, ?User $user): object
@@ -482,7 +531,8 @@ class Memberships
         }
 
         $items = self::planItems([$plan->id])[$plan->id] ?? collect();
-        $details = $renews ? ['renews' => $renews] : ($replaces ? ['replaces' => $replaces->id] : null);
+        $credit = $replaces ? min(round((float) $plan->price, 2), self::remainingValue($tenant, $replaces)) : 0.0;
+        $details = $renews ? ['renews' => $renews] : ($replaces ? ['replaces' => $replaces->id] + ($credit > 0 ? ['plan_credit' => $credit] : []) : null);
 
         return [
             'type'            => 'membership',
@@ -497,14 +547,35 @@ class Memberships
             'appointment_id'  => null,
             'appointment'     => null,
             'details'         => $details,
+            'plan_credit'     => $credit,
             'snapshot'        => ['name' => $plan->name] + self::snapshot($plan, $items),
             'membership_plan' => [
                 'period_label'  => self::PERIODS[$plan->billing_period] ?? '',
                 'benefits_text' => self::benefitText(self::snapshot($plan, $items), $currency),
                 'renews'        => (bool) $renews,
-                'replaces'      => $replaces ? ['code' => $replaces->code, 'name' => $replaces->name, 'ends_at' => Carbon::parse($replaces->ends_at)->toDateString()] : null,
+                'replaces'      => $replaces ? ['code' => $replaces->code, 'name' => $replaces->name, 'ends_at' => Carbon::parse($replaces->ends_at)->toDateString(), 'credit' => $credit] : null,
             ],
         ];
+    }
+
+    public static function remainingValue(Tenant $tenant, object $membership): float
+    {
+        $zone = $tenant->zone();
+        $today = Carbon::parse(self::today($tenant)->toDateString(), $zone);
+        $starts = Carbon::parse(Carbon::parse($membership->starts_at)->toDateString(), $zone);
+        $ends = Carbon::parse(Carbon::parse($membership->ends_at)->toDateString(), $zone);
+        $price = (float) ($membership->price ?? 0);
+
+        if ($price <= 0 || $ends->lt($today) || !in_array($membership->status, ['active', 'paused'], true)) {
+            return 0.0;
+        }
+
+        $benefits = is_string($membership->benefits ?? null) ? (json_decode($membership->benefits, true) ?: []) : (array) ($membership->benefits ?? []);
+        $months = max(1, (int) ($benefits['months'] ?? 1));
+        $period = (int) $ends->copy()->subMonthsNoOverflow($months)->diffInDays($ends);
+        $left = (int) max($starts, $today)->diffInDays($ends) + 1;
+
+        return $period > 0 ? round($price * $left / $period, 2) : 0.0;
     }
 
     public static function recordUsages(Tenant $tenant, string $saleId, array $lines): void
@@ -708,6 +779,8 @@ class Memberships
             ->limit(200)
             ->get(['m.*', 'c.first_name', 'c.last_name']);
 
+        $byUser = [];
+
         foreach ($rows as $m) {
             $ends = Carbon::parse($m->ends_at)->toDateString();
             $who = Person::name($m);
@@ -726,9 +799,29 @@ class Memberships
                 $type = 'membership.due';
             }
 
+            $short = $m->status === 'grace' ? "{$who} (vencida)" : "{$who} (vence {$when})";
+
             foreach (Notifier::staffWith($tenant->id, 'memberships.edit', $m->branch_id ?? null) as $userId) {
-                Notifier::send($tenant->id, $userId, $type, $title, $body, "/memberships/{$m->id}", 'membership', $m->id, $key);
+                $byUser[$userId][] = compact('type', 'title', 'body', 'key', 'short') + ['id' => $m->id];
             }
+        }
+
+        foreach ($byUser as $userId => $items) {
+            $sent = DB::table('user_notifications')->where('user_id', $userId)->whereIn('dedupe_key', array_column($items, 'key'))->pluck('dedupe_key')->all();
+            $items = array_values(array_filter($items, fn ($item) => !in_array($item['key'], $sent, true)));
+
+            if (count($items) < self::DIGEST_FROM) {
+                foreach ($items as $item) {
+                    Notifier::send($tenant->id, $userId, $item['type'], $item['title'], $item['body'], "/memberships/{$item['id']}", 'membership', $item['id'], $item['key']);
+                }
+
+                continue;
+            }
+
+            $names = array_column(array_slice($items, 0, 5), 'short');
+            $rest = count($items) - count($names);
+            $body = implode(', ', $names) . ($rest > 0 ? " y {$rest} más" : '') . '. Ofréceles renovarlas en el punto de venta.';
+            Notifier::send($tenant->id, $userId, 'membership.due', count($items) . ' membresías por vencer o vencidas', $body, '/memberships', 'membership', null, 'membership-digest:' . $today->toDateString());
         }
     }
 
@@ -765,6 +858,7 @@ class Memberships
                 'grace_until'      => $m->status === 'grace' ? self::graceUntil($tenant, $m) : null,
                 'paused_at'        => $m->status === 'paused' && $m->paused_at ? Carbon::parse($m->paused_at)->setTimezone($tenant->zone())->toDateString() : null,
                 'paused_days'      => (int) ($m->paused_days ?? 0),
+                'resume_on'        => $m->status === 'paused' && !empty($m->resume_on) ? Carbon::parse($m->resume_on)->toDateString() : null,
                 'auto_renew'       => (bool) ($m->auto_renew ?? false),
                 'cancel_reason'    => $m->status === 'cancelled' ? ($m->cancel_reason ?? null) : null,
                 'cancelled_at'     => $m->cancelled_at ? Carbon::parse($m->cancelled_at)->setTimezone($tenant->zone())->toDateString() : null,

@@ -29,7 +29,7 @@ export default function CompanyProfile() {
   const [copied, setCopied] = useState(false);
 
   const load = useCallback(() => {
-    api.get('/company')
+    api.get<CompanyProfileData>('/company')
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los datos de la empresa.')));
   }, []);
@@ -61,6 +61,7 @@ export default function CompanyProfile() {
     appointments_month: { title: 'Citas de este mes', icon: <CalendarDays size={18} />, href: '/appointments' },
     whatsapp_month: { title: 'WhatsApp de este mes', icon: <MessageCircle size={18} />, href: '/messages' },
     campaign_emails_month: { title: 'Correos de campañas del mes', icon: <Mail size={18} />, href: '/campaigns' },
+    sms_month: { title: 'SMS de este mes', icon: <MessageCircle size={18} />, href: '/messages' },
   };
 
   const copyCode = async () => {
@@ -123,7 +124,7 @@ export default function CompanyProfile() {
         <div className="xl:col-span-2 grid grid-cols-2 lg:grid-cols-4 gap-4">
           {data.usage.map((item) => {
             const meta = usageLabels[item.key];
-            const percent = item.limit ? Math.min(100, Math.round((item.used * 100) / item.limit)) : item.limit === 0 && (item.key === 'whatsapp_month' || item.key === 'campaign_emails_month') ? 100 : null;
+            const percent = item.limit ? Math.min(100, Math.round((item.used * 100) / item.limit)) : item.limit === 0 && (item.key === 'whatsapp_month' || item.key === 'campaign_emails_month' || item.key === 'sms_month') ? 100 : null;
             const tone = percent === null ? 'bg-brand-accent' : percent >= 100 ? 'bg-rose-500' : percent >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
             const body = (
               <>

@@ -24,11 +24,13 @@ class Role extends Model
         'is_system',
         'permissions_seeded_at',
         'scope',
+        'catalog_known',
     ];
 
     protected $casts = [
         'is_system' => 'boolean',
         'permissions_seeded_at' => 'datetime',
+        'catalog_known' => 'array',
     ];
 
     public function users(): BelongsToMany

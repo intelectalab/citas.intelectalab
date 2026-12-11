@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Gift, Loader2 } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import Badge from '@/app/components/common/Badge';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
@@ -12,32 +13,11 @@ import { DataTable, type Column } from '@/app/components/ui/table/DataTable';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 
-interface Config {
-  enabled: boolean;
-  kind: 'days' | 'discount';
-  days: number;
-  percent: number;
-  referred_percent: number;
-  referred_months: number;
-}
+type Config = PlataformaSchemas['ReferralConfig'];
 
-interface Row {
-  id: string;
-  referrer: { id: string; name: string };
-  referred: { id: string; name: string };
-  status: 'pending' | 'rewarded' | 'void';
-  status_label: string;
-  note: string | null;
-  created_at: string;
-  rewarded_at: string | null;
-}
+type Row = PlataformaSchemas['ReferralRow'];
 
-interface Payload {
-  ready: boolean;
-  config: Config;
-  kinds?: { value: string; label: string }[];
-  rows: Row[];
-}
+type Payload = PlataformaSchemas['ReferralsPayload'];
 
 const TONE = { pending: 'bg-sky-50 text-sky-700', rewarded: 'bg-emerald-50 text-emerald-700', void: 'bg-slate-100 text-slate-600' };
 

@@ -610,15 +610,7 @@ class CampaignController extends Controller
         $row = $this->recipientForUnsubscribe($recipient);
         abort_unless($row, 404, 'Este enlace no es válido o ya no existe.');
 
-        $consent = DB::table('customer_consents')->where('customer_id', $row->customer_id)->where('channel', 'email')->first();
-
-        return response()->json([
-            'company'      => Messaging::companyName(Tenant::find($row->tenant_id)),
-            'name'         => $row->first_name,
-            'unsubscribed' => ($row->channel ?? 'email') === 'whatsapp'
-                ? $consent && !$consent->granted && $consent->source === 'unsubscribe'
-                : !$consent || !$consent->granted,
-        ]);
+        return response()->json($this->unsubscribeState($row));
     }
 
     public function unsubscribe(string $recipient)
@@ -631,10 +623,30 @@ class CampaignController extends Controller
             ->where(fn ($q) => $q->whereNull('source')->orWhere('source', '!=', 'unsubscribe'))
             ->update(['source' => 'unsubscribe', 'revoked_at' => now(), 'updated_at' => now()]);
 
-        return response()->json([
+        return response()->json(array_merge($this->unsubscribeState($row), ['unsubscribed' => true]));
+    }
+
+    public function resubscribe(string $recipient)
+    {
+        $row = $this->recipientForUnsubscribe($recipient);
+        abort_unless($row !== null, 404, 'Este enlace no es válido o ya no existe.');
+        abort_unless($this->unsubscribeState($row)['can_undo'], 422, 'Desde este enlace ya no se puede deshacer. Pídelo en la sede o desde tu portal.');
+
+        MessageController::saveConsents($row->tenant_id, $row->customer_id, ['email' => true], 'unsubscribe');
+
+        return response()->json(array_merge($this->unsubscribeState($row), ['unsubscribed' => false, 'can_undo' => false]));
+    }
+
+    private function unsubscribeState(object $row): array
+    {
+        $consent = DB::table('customer_consents')->where('customer_id', $row->customer_id)->where('channel', 'email')->first();
+        $byLink = $consent && !$consent->granted && $consent->source === 'unsubscribe';
+
+        return [
             'company'      => Messaging::companyName(Tenant::find($row->tenant_id)),
             'name'         => $row->first_name,
-            'unsubscribed' => true,
-        ]);
+            'unsubscribed' => ($row->channel ?? 'email') === 'whatsapp' ? $byLink : !$consent || !$consent->granted,
+            'can_undo'     => $byLink,
+        ];
     }
 }

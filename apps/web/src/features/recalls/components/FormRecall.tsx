@@ -4,8 +4,8 @@ import Button from '@/app/components/common/Button';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useState } from 'react';
-import { Plus, Repeat, Search, X } from 'lucide-react';
-import FormCustomer from '@/features/customers/components/FormCustomer';
+import { Repeat } from 'lucide-react';
+import CustomerPicker, { type PickedCustomer } from '@/features/customers/components/CustomerPicker';
 import QuickDependent from '@/features/customers/components/QuickDependent';
 import QuickService from '@/features/services/components/QuickService';
 import { api } from '@/lib/axios';
@@ -16,16 +16,6 @@ import Select from '@/app/components/common/Select';
 import DateField from '@/app/components/common/DateField';
 import { addDays, apiError, todayISO } from '@/features/appointments/appointments';
 import type { Recall } from '../recalls';
-
-interface CustomerOption {
-  id: string;
-  code: string;
-  first_name: string;
-  last_name: string;
-  phone?: string | null;
-  document_number?: string | null;
-  dependents?: { id: string; name: string; species?: string | null }[];
-}
 
 interface FormRecallProps {
   isOpen: boolean;
@@ -50,10 +40,7 @@ export default function FormRecall({ isOpen, onClose, initialData, services, pro
   const vocab = useVocabulary();
   const usesDependents = Boolean(user?.tenant?.dependents?.enabled);
 
-  const [customer, setCustomer] = useState<CustomerOption | null>(null);
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<CustomerOption[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [customer, setCustomer] = useState<PickedCustomer | null>(null);
   const [dependentId, setDependentId] = useState('');
   const [label, setLabel] = useState('');
   const [dueDate, setDueDate] = useState('');
@@ -62,7 +49,6 @@ export default function FormRecall({ isOpen, onClose, initialData, services, pro
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [customerFormOpen, setCustomerFormOpen] = useState(false);
   const [addingDependent, setAddingDependent] = useState(false);
   const [serviceFormOpen, setServiceFormOpen] = useState(false);
   const [newServices, setNewServices] = useState<{ id: string; name: string }[]>([]);
@@ -71,8 +57,6 @@ export default function FormRecall({ isOpen, onClose, initialData, services, pro
     if (!isOpen) return;
 
     setError('');
-    setQuery('');
-    setResults([]);
     setCustomer(null);
     setDependentId(initialData?.dependent?.id ?? '');
     setLabel(initialData?.label ?? '');
@@ -82,23 +66,6 @@ export default function FormRecall({ isOpen, onClose, initialData, services, pro
     setNotes(initialData?.notes ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialData]);
-
-  useEffect(() => {
-    if (!isOpen || initialData || customer || query.trim().length < 2) {
-      setResults([]);
-      return;
-    }
-
-    setSearching(true);
-    const timer = setTimeout(() => {
-      api.get('/customers', { params: { search: query.trim(), pick: 1 } })
-        .then((res) => setResults(res.data?.data ?? []))
-        .catch(() => setResults([]))
-        .finally(() => setSearching(false));
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [query, customer, isOpen, initialData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,9 +85,9 @@ export default function FormRecall({ isOpen, onClose, initialData, services, pro
       setSaving(true);
       setError('');
       if (initialData) {
-        await api.put(`/recalls/${initialData.id}`, payload);
+        await api.put<Recall>(`/recalls/${initialData.id}`, payload);
       } else {
-        await api.post('/recalls', { ...payload, customer_id: customer!.id });
+        await api.post<Recall>('/recalls', { ...payload, customer_id: customer!.id });
       }
       onSaved();
       onClose();
@@ -147,73 +114,11 @@ export default function FormRecall({ isOpen, onClose, initialData, services, pro
         <form id={formId} onSubmit={handleSubmit} className="space-y-5 overflow-y-auto flex-1 pr-1 pb-4">
           {!initialData && (
             <div>
-              <label className={labelClass}>{vocab.client} *</label>
-              {customer ? (
-                <div className="flex items-center justify-between gap-3 border border-slate-200 rounded-lg px-3.5 py-2.5 bg-slate-50" data-chosen-customer>
-                  <div>
-                    <span className="block text-sm font-semibold text-slate-800">{customer.first_name} {customer.last_name}</span>
-                    <span className="block text-xs text-slate-500 font-mono">{customer.code}{customer.phone ? ` · ${customer.phone}` : ''}</span>
-                  </div>
-                  <button
-                    type="button"
-                    title={`Cambiar ${vocab.client.toLowerCase()}`}
-                    onClick={() => { setCustomer(null); setDependentId(''); }}
-                    className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div className="flex items-center gap-2">
-                    <div className="relative flex-1">
-                      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                      <input
-                        type="text"
-                        aria-label={`Buscar ${vocab.client.toLowerCase()}`}
-                        placeholder="Nombre, documento, celular o código"
-                        className={`${inputClass} pl-9`}
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      data-new-customer
-                      title={`${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client.toLowerCase()}`}
-                      aria-label={`${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client.toLowerCase()}`}
-                      onClick={() => setCustomerFormOpen(true)}
-                      className="shrink-0 p-2.5 bg-brand text-white rounded-lg hover:bg-brand-hover shadow-sm transition-colors"
-                    >
-                      <Plus size={18} className="stroke-[2.5]" />
-                    </button>
-                  </div>
-                  {query.trim().length >= 2 && (
-                    <div className="mt-1.5 border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-56 overflow-y-auto bg-white">
-                      {searching && results.length === 0 ? (
-                        <p className="px-3.5 py-2.5 text-sm text-slate-500">Buscando...</p>
-                      ) : results.length === 0 ? (
-                        <p className="px-3.5 py-2.5 text-sm text-slate-500">Sin resultados.</p>
-                      ) : (
-                        results.map((option) => (
-                          <button
-                            key={option.id}
-                            type="button"
-                            data-customer={option.id}
-                            onClick={() => { setCustomer(option); setDependentId(option.dependents?.length === 1 ? option.dependents[0].id : ''); setError(''); }}
-                            className="w-full text-left px-3.5 py-2 hover:bg-slate-50 transition-colors"
-                          >
-                            <span className="block text-sm font-semibold text-slate-800">{option.first_name} {option.last_name}</span>
-                            <span className="block text-xs text-slate-500 font-mono">
-                              {option.code}{option.document_number ? ` · ${option.document_number}` : ''}{option.phone ? ` · ${option.phone}` : ''}
-                            </span>
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
+              <CustomerPicker
+                value={customer}
+                active={isOpen}
+                onChange={(picked) => { setCustomer(picked); setDependentId(picked?.dependents?.length === 1 ? picked.dependents[0].id : ''); setError(''); }}
+              />
             </div>
           )}
 
@@ -337,17 +242,6 @@ export default function FormRecall({ isOpen, onClose, initialData, services, pro
       </div>
     </FormDrawer>
 
-    <FormCustomer
-      isOpen={isOpen && customerFormOpen}
-      onClose={() => setCustomerFormOpen(false)}
-      onSubmitSuccess={(created) => {
-        if (created?.id) {
-          setCustomer(created);
-          setDependentId('');
-          setQuery('');
-        }
-      }}
-    />
     <QuickService
       isOpen={isOpen && serviceFormOpen}
       onClose={() => setServiceFormOpen(false)}

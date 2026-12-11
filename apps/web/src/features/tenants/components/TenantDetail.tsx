@@ -13,75 +13,22 @@ import {
   Stethoscope, Store, Type, UserRound, Users
 } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { EmpresasConsolaSchemas, PlanesSchemas, RubrosSchemas } from '@/types/panel';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlatform } from '@/hooks/usePlatform';
 import Switch from '@/app/components/common/Switch';
 import { CORE_MODULE_LABELS, MODULE_GROUPS, MODULE_LABELS } from '@/lib/modules';
+import { useModuleCatalog } from '@/lib/useModuleCatalog';
 import { SUBSCRIPTION_STATUS, TENANT_STATUS } from '../tenantStatus';
 import MemberAccessDrawer, { type TenantMember } from './MemberAccessDrawer';
 import ImpersonateDrawer from '@/features/support/components/ImpersonateDrawer';
-import { CancelDeletionDrawer, CancelSubscriptionDrawer, DeleteTenantDrawer, MarkPastDueDrawer, ReactivatePlanDrawer } from './TenantDeletionDrawers';
+import { CancelDeletionDrawer, CancelSubscriptionDrawer, DeleteTenantDrawer, MarkPastDueDrawer, ReactivatePlanDrawer, VoidPaymentDrawer } from './TenantDeletionDrawers';
 import ReceiptButton from '@/features/billing/components/ReceiptButton';
 import BusinessTypeChangePreview from './BusinessTypeChangePreview';
+import BusinessTypeUndo from './BusinessTypeUndo';
 import { BILLING_STATES, PAYMENT_KINDS, PAYMENT_STATUS, cardLabel, type Billing, type PlanPayment } from '@/features/billing/billing';
 
-interface TenantModule {
-  key: string;
-  name: string;
-  is_core: boolean;
-  in_plan: boolean;
-  enabled: boolean;
-  off_reason: 'no_subscription' | 'plan' | 'platform' | 'tenant' | null;
-  platform_off: boolean;
-}
-
-interface TenantDetailData {
-  id: string;
-  name: string;
-  slug: string;
-  code: string;
-  timezone: string;
-  status: string;
-  suspension_reason: string | null;
-  lifecycle?: { key: string; label: string; read_only: boolean; detail: string | null };
-  created_at: string;
-  business_type: { id: string; slug: string; name: string; short_name: string; color: string | null } | null;
-  business_profile_outdated?: string[];
-  company: Record<string, string | null> | null;
-  subscription: {
-    id: string;
-    status: string;
-    is_current: boolean;
-    billing_cycle: string;
-    starts_at: string | null;
-    ends_at: string | null;
-    plan: { id: string; name: string; price_monthly: number; price_yearly: number; currency: string; is_public_catalog: boolean } | null;
-    list_price?: number;
-    charge?: number;
-    mrr?: number;
-  } | null;
-  deletion?: { requested_at: string | null; delete_on: string | null; days_left: number; reason: string | null; deleted: boolean } | null;
-  invoices: Array<{
-    id: string; amount: number; currency: string; status: string | null; status_slug: string | null;
-    invoice_date: string | null; period_start: string | null; period_end: string | null; reference: string | null;
-  }>;
-  billing?: Billing;
-  plan_payments?: PlanPayment[];
-  modules: TenantModule[];
-  usage: Array<{ key: string; used: number; limit: number | null }>;
-  users: Array<{ id: string; first_name: string; last_name: string; email: string; status: string; is_owner: boolean; role: string | null; security?: { mfa_mode: string | null; mfa_active: boolean; locked_minutes: number | null } }>;
-  customer_accounts: number;
-  can_impersonate: boolean;
-  settings?: {
-    vocabulary: Record<string, string>;
-    vocabulary_overrides: Record<string, string>;
-    modules_off: string[];
-    rules_overrides: Record<string, string | number | boolean>;
-    dependents: { enabled: boolean; kind: string | null; required: boolean };
-    allow_customer_signup: boolean;
-    brand_color: string | null;
-  };
-}
+type TenantDetailData = EmpresasConsolaSchemas['TenantDetail'];
 
 const OFF_REASONS: Record<string, string> = {
   no_subscription: 'Sin suscripción vigente',
@@ -97,6 +44,7 @@ const USAGE: Record<string, { label: string; icon: React.ReactNode; tint: string
   appointments_month: { label: 'Citas este mes', icon: <CalendarCheck size={18} />, tint: 'bg-amber-50 border-amber-100', iconColor: 'text-amber-600 bg-amber-100' },
   whatsapp_month: { label: 'WhatsApp este mes', icon: <MessageCircle size={18} />, tint: 'bg-emerald-50 border-emerald-100', iconColor: 'text-emerald-600 bg-emerald-100' },
   campaign_emails_month: { label: 'Correos de campañas este mes', icon: <MessageCircle size={18} />, tint: 'bg-sky-50 border-sky-100', iconColor: 'text-sky-600 bg-sky-100' },
+  sms_month: { label: 'SMS este mes', icon: <MessageCircle size={18} />, tint: 'bg-slate-50 border-slate-200', iconColor: 'text-slate-600 bg-slate-100' },
 };
 
 const formatDate = (value?: string | null) => (value ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value).toLocaleDateString('es-PE') : 'Sin fecha');
@@ -170,10 +118,12 @@ function UsageTile({ item }: { item: { key: string; used: number; limit: number 
 }
 
 export default function TenantDetail() {
+  useModuleCatalog();
   const params = useParams<{ id: string }>();
   const { user } = useAuth();
   const [entering, setEntering] = useState(false);
   const [drawer, setDrawer] = useState<'' | 'delete' | 'undelete' | 'reactivate' | 'cancel-plan' | 'past-due'>('');
+  const [voiding, setVoiding] = useState<TenantDetailData['invoices'][number] | null>(null);
   const canManage = Boolean(user?.is_saas_admin);
 
   const [detail, setDetail] = useState<TenantDetailData | null>(null);
@@ -182,8 +132,8 @@ export default function TenantDetail() {
   const [accessFor, setAccessFor] = useState<TenantMember | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
 
-  const [plans, setPlans] = useState<any[]>([]);
-  const [businessTypes, setBusinessTypes] = useState<any[]>([]);
+  const [plans, setPlans] = useState<PlanesSchemas['SaaSPlanListed'][]>([]);
+  const [businessTypes, setBusinessTypes] = useState<RubrosSchemas['BusinessType'][]>([]);
 
   const [suspendReason, setSuspendReason] = useState('');
   const [reactivateReason, setReactivateReason] = useState('');
@@ -204,7 +154,7 @@ export default function TenantDetail() {
   };
 
   useEffect(() => {
-    api.get(`/tenants/${params.id}`)
+    api.get<TenantDetailData>(`/tenants/${params.id}`)
       .then((res) => apply(res.data))
       .catch((err) => setNotice({ type: 'error', text: err.response?.status === 404 ? 'Esta empresa no existe.' : 'No se pudo cargar la empresa.' }))
       .finally(() => setLoading(false));
@@ -212,11 +162,11 @@ export default function TenantDetail() {
 
   useEffect(() => {
     if (!canManage) return;
-    api.get('/saas-plans').then((res) => setPlans(res.data?.data ?? res.data ?? [])).catch(() => setPlans([]));
-    api.get('/admin/business-types').then((res) => setBusinessTypes(res.data ?? [])).catch(() => setBusinessTypes([]));
+    api.get<PlanesSchemas['SaaSPlanList']>('/saas-plans').then((res) => setPlans(res.data?.data ?? [])).catch(() => setPlans([]));
+    api.get<RubrosSchemas['BusinessType'][]>('/admin/business-types').then((res) => setBusinessTypes(res.data ?? [])).catch(() => setBusinessTypes([]));
   }, [canManage]);
 
-  const run = async (request: () => Promise<any>, okText: string) => {
+  const run = async (request: () => Promise<{ data: TenantDetailData }>, okText: string) => {
     try {
       setBusy(true);
       setNotice(null);
@@ -474,7 +424,7 @@ export default function TenantDetail() {
               <button
                 type="button"
                 disabled={busy || !modulesDirty}
-                onClick={() => run(() => api.put(`/tenants/${detail.id}/modules`, { modules_off: platformOff }), 'Módulos actualizados.')}
+                onClick={() => run(() => api.put<TenantDetailData>(`/tenants/${detail.id}/modules`, { modules_off: platformOff }), 'Módulos actualizados.')}
                 className={primaryButton}
               >
                 Guardar módulos
@@ -504,7 +454,7 @@ export default function TenantDetail() {
                     disabled={busy || !planId || planId === subscription?.plan?.id}
                     onClick={() => (subscription && !subscription.is_current
                       ? setDrawer('reactivate')
-                      : run(() => api.put(`/tenants/${detail.id}/plan`, { plan_id: planId }), `Plan cambiado a ${selectedPlan?.name ?? 'el seleccionado'}.`))}
+                      : run(() => api.put<TenantDetailData>(`/tenants/${detail.id}/plan`, { plan_id: planId }), `Plan cambiado a ${selectedPlan?.name ?? 'el seleccionado'}.`))}
                     className={`${primaryButton} shrink-0`}
                   >
                     Cambiar
@@ -538,7 +488,7 @@ export default function TenantDetail() {
                         type="button"
                         disabled={busy}
                         onClick={() => run(
-                          () => api.post(`/tenants/${detail.id}/subscription/payments`, {
+                          () => api.post<TenantDetailData>(`/tenants/${detail.id}/subscription/payments`, {
                             billing_cycle: payment.billing_cycle,
                             amount: payment.amount === '' ? null : Number(payment.amount),
                             reference: payment.reference || null,
@@ -559,7 +509,7 @@ export default function TenantDetail() {
                       <button
                         type="button"
                         disabled={busy || !extendDate}
-                        onClick={() => run(() => api.put(`/tenants/${detail.id}/subscription/extend`, { ends_at: extendDate }), 'Vencimiento actualizado.')}
+                        onClick={() => run(() => api.put<TenantDetailData>(`/tenants/${detail.id}/subscription/extend`, { ends_at: extendDate }), 'Vencimiento actualizado.')}
                         className={`${ghostButton} shrink-0`}
                       >
                         Mover
@@ -655,6 +605,11 @@ export default function TenantDetail() {
                         {invoice.status ?? 'Sin estado'}
                       </span>
                       {invoice.status_slug === 'paid' && <ReceiptButton path={`/admin/billing/invoices/${invoice.id}/receipt`} />}
+                      {invoice.can_void && (
+                        <button type="button" data-void-plan-payment-open disabled={busy} onClick={() => setVoiding(invoice)} className="px-2 py-0.5 text-[11px] font-bold text-rose-600 border border-rose-200 rounded-md hover:bg-rose-50 disabled:opacity-50 cursor-pointer">
+                          Anular
+                        </button>
+                      )}
                     </span>
                   </li>
                 ))}
@@ -731,6 +686,15 @@ export default function TenantDetail() {
             </div>
           )}
 
+          {canManage && (
+            <BusinessTypeUndo
+              tenantId={detail.id}
+              refreshKey={detail}
+              onDone={(text) => { setNotice({ type: 'ok', text }); api.get<TenantDetailData>(`/tenants/${detail.id}`).then((res) => apply(res.data)).catch(() => undefined); }}
+              onError={(text) => setNotice({ type: 'error', text })}
+            />
+          )}
+
           {canManage ? (
             <div className="space-y-2">
               <span className={labelClass}>Cambiar rubro</span>
@@ -763,7 +727,7 @@ export default function TenantDetail() {
                 open={typePreview}
                 busy={busy}
                 onClose={() => setTypePreview(false)}
-                onConfirm={() => { setTypePreview(false); run(() => api.put(`/tenants/${detail.id}/business-type`, { business_type_id: businessTypeId, install_template: installTemplate }), 'Rubro actualizado.'); }}
+                onConfirm={() => { setTypePreview(false); run(() => api.put<TenantDetailData>(`/tenants/${detail.id}/business-type`, { business_type_id: businessTypeId, install_template: installTemplate }), 'Rubro actualizado.'); }}
               />
               <p className="text-[11px] text-slate-500">Cambian sus nombres y sus reglas, y sus módulos vuelven a empezar como los del rubro nuevo (los que ese rubro deja apagados quedan apagados). Sus servicios y fichas no se tocan.</p>
             </div>
@@ -785,7 +749,7 @@ export default function TenantDetail() {
                   <button
                     type="button"
                     disabled={busy || suspendReason.trim().length < 5}
-                    onClick={() => run(() => api.post(`/tenants/${detail.id}/suspend`, { reason: suspendReason.trim() }), 'Empresa suspendida.')}
+                    onClick={() => run(() => api.post<TenantDetailData>(`/tenants/${detail.id}/suspend`, { reason: suspendReason.trim() }), 'Empresa suspendida.')}
                     className="w-full px-4 py-2.5 bg-rose-600 text-white text-xs font-bold rounded-xl hover:bg-rose-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Ban size={14} /> Suspender empresa
@@ -803,7 +767,7 @@ export default function TenantDetail() {
                   <button
                     type="button"
                     disabled={busy || reactivateReason.trim().length < 5}
-                    onClick={() => run(() => api.post(`/tenants/${detail.id}/reactivate`, { reason: reactivateReason.trim() }), 'Empresa reactivada.')}
+                    onClick={() => run(() => api.post<TenantDetailData>(`/tenants/${detail.id}/reactivate`, { reason: reactivateReason.trim() }), 'Empresa reactivada.')}
                     className={`${primaryButton} w-full flex items-center justify-center gap-1.5 py-2.5`}
                   >
                     <RotateCcw size={14} /> Reactivar empresa
@@ -872,7 +836,7 @@ export default function TenantDetail() {
           onClose={() => setDrawer('')}
           tenant={{ id: detail.id, name: detail.name }}
           onSubmit={async (values) => {
-            const res = await api.delete(`/tenants/${detail.id}`, { data: values });
+            const res = await api.delete<EmpresasConsolaSchemas['TenantDetailWithMessage']>(`/tenants/${detail.id}`, { data: values });
             apply(res.data);
             setNotice({ type: 'ok', text: res.data?.message ?? 'Borrado programado.' });
           }}
@@ -882,7 +846,7 @@ export default function TenantDetail() {
           onClose={() => setDrawer('')}
           tenant={{ id: detail.id, name: detail.name }}
           onSubmit={async (values) => {
-            const res = await api.post(`/tenants/${detail.id}/deletion/cancel`, values);
+            const res = await api.post<EmpresasConsolaSchemas['TenantDetailWithMessage']>(`/tenants/${detail.id}/deletion/cancel`, values);
             apply(res.data);
             setNotice({ type: 'ok', text: res.data?.message ?? 'Se anuló el borrado.' });
           }}
@@ -892,7 +856,7 @@ export default function TenantDetail() {
           onClose={() => setDrawer('')}
           tenant={{ id: detail.id, name: detail.name }}
           onSubmit={async (values) => {
-            const res = await api.post(`/tenants/${detail.id}/subscription/cancel`, values);
+            const res = await api.post<TenantDetailData>(`/tenants/${detail.id}/subscription/cancel`, values);
             apply(res.data);
             setNotice({ type: 'ok', text: 'Suscripción cancelada. El motivo quedó en la bitácora.' });
           }}
@@ -902,9 +866,21 @@ export default function TenantDetail() {
           onClose={() => setDrawer('')}
           tenant={{ id: detail.id, name: detail.name }}
           onSubmit={async (values) => {
-            const res = await api.post(`/tenants/${detail.id}/subscription/past-due`, values);
+            const res = await api.post<TenantDetailData>(`/tenants/${detail.id}/subscription/past-due`, values);
             apply(res.data);
             setNotice({ type: 'ok', text: 'Pago marcado como vencido. La empresa ya ve el aviso para pagar.' });
+          }}
+        />
+        <VoidPaymentDrawer
+          isOpen={voiding !== null}
+          onClose={() => setVoiding(null)}
+          tenant={{ id: detail.id, name: detail.name }}
+          payment={voiding ? `${voiding.currency} ${Number(voiding.amount).toFixed(2)} del ${formatDate(voiding.invoice_date)}` : ''}
+          onSubmit={async (values) => {
+            if (!voiding) return;
+            const res = await api.post<TenantDetailData>(`/tenants/${detail.id}/subscription/payments/${voiding.id}/void`, values);
+            apply(res.data);
+            setNotice({ type: 'ok', text: 'Pago anulado. El vencimiento volvió a la fecha anterior y el motivo quedó en la bitácora.' });
           }}
         />
         <ReactivatePlanDrawer
@@ -913,7 +889,7 @@ export default function TenantDetail() {
           tenant={{ id: detail.id, name: detail.name }}
           planName={selectedPlan?.name ?? 'elegido'}
           onSubmit={async (values) => {
-            const res = await api.put(`/tenants/${detail.id}/plan`, { plan_id: planId, reactivate: true, reason: values.reason });
+            const res = await api.put<TenantDetailData>(`/tenants/${detail.id}/plan`, { plan_id: planId, reactivate: true, reason: values.reason });
             apply(res.data);
             setNotice({ type: 'ok', text: `Reactivada sin cobrar con el plan ${selectedPlan?.name ?? 'elegido'}. Quedó en la bitácora.` });
           }}

@@ -17,7 +17,11 @@ use Illuminate\Validation\ValidationException;
 
 class Cart
 {
-    public const TYPES = ['appointment', 'service', 'product', 'package', 'membership', 'gift_card'];
+    public const TYPES = ['appointment', 'service', 'product', 'package', 'membership', 'gift_card', 'custom'];
+
+    public const PRICED_TYPES = ['appointment', 'service', 'product', 'custom'];
+
+    public const NO_PRICE_PERMISSION = 'Tu cuenta no tiene permiso para cambiar precios ni vender algo fuera del catálogo. Pídeselo a quien administra los usuarios.';
 
     public const SELLABLE = ['retail', 'both'];
 
@@ -221,6 +225,12 @@ class Cart
                 continue;
             }
 
+            if ($type === 'custom') {
+                $lines[] = self::customLine($tenant, $user, $branch, $item, $field, $quantity, $sale);
+
+                continue;
+            }
+
             if ($type === 'membership') {
                 if ($memberships) {
                     self::fail($field, 'Una venta lleva una sola membresía.');
@@ -284,6 +294,39 @@ class Cart
             $lines[$position] = Memberships::line($tenant, $customer, $item, $field, $currency);
         }
 
+        $prices = [];
+
+        foreach ($items as $index => $item) {
+            if (($item['type'] ?? null) === 'custom' || !isset($item['price']) || $item['price'] === '') {
+                continue;
+            }
+
+            if (!in_array($item['type'] ?? null, self::PRICED_TYPES, true)) {
+                self::fail("items.{$index}", 'El precio a mano es solo para servicios, productos y citas.');
+            }
+
+            $prices[($item['type'] ?? '') . ':' . ($item['id'] ?? '')] = [$index, round(max(0, (float) $item['price']), 2)];
+        }
+
+        foreach ($lines as &$line) {
+            $key = $line['type'] . ':' . $line['id'];
+
+            if (!isset($prices[$key]) || abs($prices[$key][1] - (float) $line['unit_price']) < 0.005) {
+                continue;
+            }
+
+            [$index, $price] = $prices[$key];
+
+            if (!$user->allows('pos.price') && !self::keptPrice($sale, $line, $price)) {
+                self::fail("items.{$index}", self::NO_PRICE_PERMISSION);
+            }
+
+            $line['details'] = (($line['details'] ?? null) ?: []) + ['list_price' => $line['unit_price']];
+            $line['list_price'] = $line['unit_price'];
+            $line['unit_price'] = $price;
+        }
+        unset($line);
+
         $percents = [];
 
         foreach ($items as $index => $item) {
@@ -307,6 +350,11 @@ class Cart
         foreach ($lines as &$line) {
             $line['discount'] = 0.0;
             $line['total'] = round($line['unit_price'] * $line['quantity'], 2);
+
+            if (!empty($line['plan_credit'])) {
+                $line['discount'] = min($line['total'], round((float) $line['plan_credit'], 2));
+                $line['total'] = round($line['total'] - $line['discount'], 2);
+            }
 
             if (isset($percents[$line['type'] . ':' . $line['id']])) {
                 $line['discount_percent'] = $percents[$line['type'] . ':' . $line['id']];
@@ -337,12 +385,22 @@ class Cart
 
         $gross = round(array_sum(array_column($lines, 'total')), 2);
 
+        if ($gross <= 0 && collect($lines)->contains(fn ($l) => !empty($l['plan_credit']))) {
+            self::fail('items', 'Lo que queda pagado de la membresía actual cubre todo el precio del plan nuevo: cámbiala cuando esté por vencer o elige un plan de mayor precio.');
+        }
+
         if ($gross <= 0 && !Memberships::covered($lines)) {
             self::fail('items', 'El carrito no tiene nada por cobrar: todo lo que lleva tiene precio cero.');
         }
 
         $code = trim((string) ($input['coupon_code'] ?? ''));
-        $applied = $code !== '' && $gross > 0 ? Coupons::check($tenant->id, $code, $gross, $currency) : null;
+        $applied = $code !== '' && $gross > 0 ? Coupons::check($tenant->id, $code, $gross, $currency, [
+            'customer_id' => $customer instanceof Customer ? $customer->id : null,
+            'branch_id'   => $branch->id,
+            'sale_id'     => $sale?->id,
+            'lines'       => array_values($lines),
+            'allow_full'  => true,
+        ]) : null;
         $rules = Sales::rules($tenant);
 
         foreach ($lines as &$line) {
@@ -358,6 +416,7 @@ class Cart
             'branch'   => $branch,
             'customer' => $customer,
             'currency' => $currency,
+            'tip_professional' => self::tipProfessional($tenant, $branch, $input, $lines, $tip),
             'lines'    => $lines,
             'gross'    => $gross,
             'applied'  => $applied,
@@ -373,7 +432,73 @@ class Cart
         ];
     }
 
-    public const LINE_DISCOUNT_TYPES = ['service', 'product', 'appointment'];
+    public const LINE_DISCOUNT_TYPES = ['service', 'product', 'appointment', 'custom'];
+
+    private static function keptPrice(?object $sale, array $line, float $price): bool
+    {
+        if (!$sale) {
+            return false;
+        }
+
+        return DB::table('sale_items')
+            ->where('sale_id', $sale->id)
+            ->where('item_type', $line['item_type'])
+            ->when($line['item_type'] === 'custom', fn ($q) => $q->where('description', $line['description']), fn ($q) => $q->where('reference_id', $line['reference_id']))
+            ->when($line['appointment_id'] ?? null, fn ($q, $id) => $q->where('appointment_id', $id))
+            ->where('unit_price', $price)
+            ->exists();
+    }
+
+    private static function customLine(Tenant $tenant, User $user, Branch $branch, array $item, string $field, int $quantity, ?object $sale): array
+    {
+        $description = trim(preg_replace('/\s+/', ' ', (string) ($item['description'] ?? '')));
+        $price = round((float) ($item['price'] ?? 0), 2);
+
+        if ($description === '') {
+            self::fail($field, 'Escribe qué se está cobrando en la línea libre.');
+        }
+
+        if ($price <= 0) {
+            self::fail($field, "Escribe el precio de «{$description}».");
+        }
+
+        if ($quantity > 99) {
+            self::fail($field, 'Una línea libre se vende como máximo 99 veces en una venta.');
+        }
+
+        $line = [
+            'type'            => 'custom',
+            'id'              => (string) $item['id'],
+            'item_type'       => 'custom',
+            'reference_id'    => null,
+            'description'     => mb_substr($description, 0, 120),
+            'quantity'        => $quantity,
+            'unit_price'      => $price,
+            'professional_id' => null,
+            'professional'    => null,
+            'appointment_id'  => null,
+            'no_membership'   => true,
+            'appointment'     => null,
+            'details'         => ['custom' => true],
+        ];
+
+        if (!$user->allows('pos.price') && !self::keptPrice($sale, $line, $price)) {
+            self::fail($field, self::NO_PRICE_PERMISSION);
+        }
+
+        if (!empty($item['professional_id'])) {
+            $professional = Professional::where('tenant_id', $tenant->id)->find($item['professional_id']);
+
+            if (!$professional || !Access::worksAt($professional->id, $branch->id)) {
+                self::fail($field, 'Elige a alguien que trabaje en esta sede, o deja el campo vacío.');
+            }
+
+            $line['professional_id'] = $professional->id;
+            $line['professional'] = $professional->display_name;
+        }
+
+        return $line;
+    }
 
     public const APPROVAL_MINUTES = 10;
 
@@ -442,6 +567,42 @@ class Cart
         }
 
         return $tip;
+    }
+
+    public static function tipReady(): bool
+    {
+        static $ready = null;
+
+        return $ready ??= Schema::hasColumn('sales', 'tip_professional_id');
+    }
+
+    private static function tipProfessional(Tenant $tenant, Branch $branch, array $input, array $lines, float $tip): ?array
+    {
+        if ($tip <= 0 || !self::tipReady()) {
+            return null;
+        }
+
+        $chosen = $input['tip_professional_id'] ?? null;
+
+        if ($chosen) {
+            $onLine = collect($lines)->firstWhere('professional_id', $chosen);
+
+            if ($onLine) {
+                return ['id' => $chosen, 'name' => $onLine['professional']];
+            }
+
+            $professional = Professional::where('tenant_id', $tenant->id)->find($chosen);
+
+            if (!$professional || !Access::worksAt($professional->id, $branch->id)) {
+                self::fail('tip_professional_id', 'La propina va para alguien que trabaje en esta sede. Elige a otra persona o deja el campo vacío.');
+            }
+
+            return ['id' => $professional->id, 'name' => $professional->display_name];
+        }
+
+        $people = collect($lines)->filter(fn ($l) => !empty($l['professional_id']))->unique('professional_id');
+
+        return $people->count() === 1 ? ['id' => $people->first()['professional_id'], 'name' => $people->first()['professional']] : null;
     }
 
     private static function packageLine(Tenant $tenant, array $item, string $field, string $currency): array
@@ -533,7 +694,7 @@ class Cart
     private static function shownDetails(?string $raw): ?array
     {
         $details = $raw ? (json_decode($raw, true) ?: []) : [];
-        unset($details['plan'], $details['membership'], $details['no_membership'], $details['issued'], $details['extended_from'], $details['replaced'], $details['replaced_status'], $details['extended_status']);
+        unset($details['list_price'], $details['custom'], $details['plan'], $details['membership'], $details['no_membership'], $details['issued'], $details['extended_from'], $details['replaced'], $details['replaced_status'], $details['extended_status']);
 
         return $details ?: null;
     }
@@ -551,6 +712,7 @@ class Cart
                 'description'  => $line['description'],
                 'quantity'     => $line['quantity'],
                 'unit_price'   => $line['unit_price'],
+                'list_price'   => $line['list_price'] ?? null,
                 'discount'     => $line['discount'] ?? 0,
                 'discount_percent' => $line['discount_percent'] ?? null,
                 'total'        => $line['total'],
@@ -559,12 +721,14 @@ class Cart
                 'no_membership' => !empty($line['no_membership']),
                 'professional' => $line['professional_id'] ? ['id' => $line['professional_id'], 'name' => $line['professional']] : null,
                 'appointment'  => $line['appointment'],
-                'details'      => $line['details'] ?? null,
+                'details'      => array_diff_key($line['details'] ?? [], ['list_price' => 1, 'custom' => 1]) ?: null,
                 'package'      => $line['package'] ?? null,
             ], $resolved['lines']),
             'totals'    => $resolved['totals'],
             'membership' => $resolved['membership'] ?? null,
             'manual'    => $resolved['manual'] ?? ['amount' => 0.0, 'reason' => null],
+            'tip_professional' => $resolved['tip_professional'] ?? null,
+            'free'      => (float) $resolved['totals']['total'] <= 0,
             'coupon'    => $resolved['applied'] ? Coupons::summary($resolved['applied']['coupon'], $resolved['applied']['discount'], $resolved['currency']) : null,
         ];
     }
@@ -616,7 +780,7 @@ class Cart
                 'prices_include_tax' => $totals['prices_include_tax'],
                 'tip'                => $totals['tip'],
                 'updated_at'         => now(),
-            ] + Taxes::saleColumns($totals) + Currency::column($resolved['currency']) + (Sales::discountReady() ? [
+            ] + (self::tipReady() ? ['tip_professional_id' => $resolved['tip_professional']['id'] ?? null] : []) + Taxes::saleColumns($totals) + Currency::column($resolved['currency']) + (Sales::discountReady() ? [
                 'manual_discount' => $resolved['manual']['amount'],
                 'discount_reason' => $resolved['manual']['reason'],
                 'discount_by'     => $resolved['manual']['amount'] > 0 ? ($resolved['manual']['approved_id'] ?? $user->id) : null,
@@ -680,7 +844,7 @@ class Cart
 
             Memberships::recordUsages($tenant, $id, $resolved['lines']);
 
-            if ((float) $totals['total'] <= 0 && Memberships::covered($resolved['lines'])) {
+            if ((float) $totals['total'] <= 0) {
                 DB::table('sales')->where('id', $id)->update(['status' => 'paid', 'balance' => 0, 'paid_at' => now(), 'updated_at' => now()]);
                 $paid = DB::table('sales')->where('id', $id)->first();
                 Inventory::deductForSale($tenant, $paid, $user, strict: true, errorField: 'items');
@@ -724,14 +888,17 @@ class Cart
             'manual_discount' => round((float) ($sale->manual_discount ?? 0), 2),
             'discount_reason' => $sale->discount_reason ?? null,
             'tip'          => round((float) ($sale->tip ?? 0), 2),
+            'tip_professional_id' => $sale->tip_professional_id ?? null,
             'edit_blocked' => self::editBlocked($sale),
             'items'        => DB::table('sale_items')->where('sale_id', $sale->id)->when(Schema::hasColumn('sale_items', 'position'), fn ($q) => $q->orderBy('position'))->get()->map(fn ($i) => [
                 'type'            => $i->appointment_id ? 'appointment' : $i->item_type,
-                'id'              => $i->appointment_id ?? ($i->item_type === 'gift_card' ? $i->id : $i->reference_id),
+                'id'              => $i->appointment_id ?? (in_array($i->item_type, ['gift_card', 'custom'], true) ? $i->id : $i->reference_id),
                 'quantity'        => (int) round((float) $i->quantity),
                 'professional_id' => $i->appointment_id ? null : $i->professional_id,
                 'no_membership'   => (bool) ((json_decode((string) ($i->details ?? ''), true) ?: [])['no_membership'] ?? false),
                 'discount_percent' => (float) ((json_decode((string) ($i->details ?? ''), true) ?: [])['discount_percent'] ?? 0) ?: null,
+                'price'           => $i->item_type === 'custom' || isset((json_decode((string) ($i->details ?? ''), true) ?: [])['list_price']) ? round((float) $i->unit_price, 2) : null,
+                'description'     => $i->item_type === 'custom' ? $i->description : null,
                 'details'         => self::shownDetails($i->details ?? null),
             ])->values(),
         ];

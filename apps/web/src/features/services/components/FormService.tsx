@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
-import { Briefcase, ChevronDown, Plus } from 'lucide-react';
+import { Briefcase, ChevronDown } from 'lucide-react';
 import FormServiceCategory from './FormServiceCategory';
 import Select from '@/app/components/common/Select';
 import { cleanAmount, money } from '@/features/sales/sales';
@@ -16,7 +16,7 @@ import TaxModeField from './TaxModeField';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import ServiceSuppliesFields, { toLines, validLines, type ServiceSuppliesData, type SupplyLine } from '@/features/inventory/components/ServiceSuppliesFields';
 
-import type { ProfesionalesSchemas, ServiciosSchemas } from '@/types/panel';
+import type { ProfesionalesSchemas, ServiciosSchemas, SedesSchemas, ConfiguracionSchemas } from '@/types/panel';
 interface ServiceCategory {
   label: string;
   value: string;
@@ -173,7 +173,7 @@ export default function FormService({
 
   useEffect(() => {
     if (!isOpen) return;
-    api.get('/branches')
+    api.get<SedesSchemas['BranchList']>('/branches')
       .then((res) => {
         const list = (Array.isArray(res.data) ? res.data : res.data?.branches ?? []) as { id: string; name: string; status?: string }[];
         setBranches(list.filter((b) => b.status !== 'inactive').map((b) => ({ id: b.id, name: b.name })));
@@ -192,7 +192,7 @@ export default function FormService({
 
   useEffect(() => {
     if (!isOpen || !usesRooms) return;
-    api.get('/rooms')
+    api.get<SedesSchemas['RoomList']>('/rooms')
       .then((res) => setRooms((res.data?.rooms ?? []).filter((room: { kind: string }) => room.kind === 'room')))
       .catch(() => setRooms([]));
   }, [isOpen, usesRooms]);
@@ -207,7 +207,7 @@ export default function FormService({
 
   useEffect(() => {
     if (isOpen) {
-      api.get('/statuses', {
+      api.get<ConfiguracionSchemas['Status'][]>('/statuses', {
         params: { module: 'services' }
       })
         .then(res => setStatuses(res.data))
@@ -366,18 +366,11 @@ export default function FormService({
                           </div>
 
                           <div>
-                            <div className="flex items-center justify-between mb-1.5">
-                              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">Categoría</label>
-                              <button
-                                type="button"
-                                onClick={() => setShowCategoryModal(true)}
-                                className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700 transition-colors"
-                              >
-                                <Plus size={14} /> Nueva categoría
-                              </button>
-                            </div>
+                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Categoría</label>
                             <Select
                               ariaLabel="Categoría"
+                              onAdd={() => setShowCategoryModal(true)}
+                              addLabel="Nueva categoría"
                               placeholder="Sin categoría"
                               value={form.category_id}
                               onChange={(e) => setForm({ ...form, category_id: String(e.target.value) })}

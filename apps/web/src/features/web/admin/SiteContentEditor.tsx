@@ -8,27 +8,8 @@ import Switch from '@/app/components/common/Switch';
 import Select from '@/app/components/common/Select';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 
-export interface ContentValues {
-  promo_enabled?: boolean;
-  promo_text?: string | null;
-  promo_coupon?: string | null;
-  hero_video_url?: string | null;
-  video_url?: string | null;
-  video_title?: string | null;
-  video_chapters?: { time: string; label: string }[];
-  trust_badges?: { label: string; detail: string | null }[];
-  results?: { value: string; label: string }[];
-  testimonials?: { text: string; name: string; business: string | null; rubro: string | null; result: string | null }[];
-  partners_enabled?: boolean;
-  partners_title?: string | null;
-  partners_text?: string | null;
-  partners_conditions?: string | null;
-  popup_enabled?: boolean;
-  popup_title?: string | null;
-  popup_text?: string | null;
-  popup_delay?: number;
-  demo_enabled?: boolean;
-}
+import type { SitioSchemas } from '@/types/panel';
+export type ContentValues = SitioSchemas['ContentValues'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4';
 const addClass = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 cursor-pointer';
@@ -59,7 +40,7 @@ export default function SiteContentEditor({ values, set, cms = false }: { values
   const [rubros, setRubros] = useState<{ value: string; label: string }[]>([]);
 
   useEffect(() => {
-    api.get('/web/site').then((res) => setRubros((res.data.business_types ?? []).map((b: { slug: string; name: string }) => ({ value: b.slug, label: b.name })))).catch(() => setRubros([]));
+    api.get<SitioSchemas['SiteData']>('/web/site').then((res) => setRubros((res.data.business_types ?? []).map((b) => ({ value: b.slug, label: b.name })))).catch(() => setRubros([]));
   }, []);
 
   const chapters = values.video_chapters ?? [];

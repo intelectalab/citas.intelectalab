@@ -6,29 +6,10 @@ import { money } from '@/features/sales/sales';
 import { api } from '@/lib/axios';
 import { previewStyle, resolveColors } from '@/lib/brand';
 import { portalError } from '@/features/portal/portal';
-import { ReviewsSection, TrackingConsent, type PublicReviews } from './BookingExtras';
-import type { Tracking } from '../tracking';
+import { ReviewsSection, TrackingConsent } from './BookingExtras';
 
-interface LinkData {
-  name: string;
-  code: string;
-  title: string;
-  bio: string | null;
-  brand: { primary: string | null; accent: string | null; logo: string | null };
-  cover_url: string | null;
-  open: boolean;
-  booking_url: string;
-  whatsapp: string | null;
-  socials: Record<'instagram' | 'facebook' | 'tiktok', string | null>;
-  links: { label: string; url: string }[];
-  branches: { id: string; name: string; address: string | null; phone: string | null; map_url: string | null }[];
-  reviews: PublicReviews | null;
-  tracking: Tracking;
-  promotions?: { id: string; name: string; description: string | null; price: number; currency: string; sessions: number; savings: number; savings_percent: number; validity_days: number | null }[];
-  gift_cards?: boolean;
-  phone?: string | null;
-  business_type?: string | null;
-}
+import type { ReservaSchemas } from '@/types/panel';
+type LinkData = ReservaSchemas['LinkPageData'];
 
 const SOCIAL = {
   instagram: { label: 'Instagram', icon: AtSign, url: (h: string) => `https://instagram.com/${h}` },

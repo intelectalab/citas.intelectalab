@@ -26,6 +26,7 @@ import {
   LogIn,
   KeyRound
 } from 'lucide-react';
+import type { AccesosSchemas } from '@/types/panel';
 
 export default function AuthPage() {
   const router = useRouter();
@@ -102,12 +103,27 @@ export default function AuthPage() {
     }
   };
 
-  const afterLogin = async (data: any) => {
+  const deviceId = () => {
+    try {
+      let id = localStorage.getItem('device_id');
+      if (!id || !/^[A-Za-z0-9_-]{16,64}$/.test(id)) {
+        const bytes = new Uint8Array(24);
+        crypto.getRandomValues(bytes);
+        id = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+        localStorage.setItem('device_id', id);
+      }
+      return id;
+    } catch {
+      return null;
+    }
+  };
+
+  const afterLogin = async (data: AccesosSchemas['LoginResult']) => {
     if (data.requires_code) {
       setAccounts([]);
       setCode('');
       setCodeNotice('');
-      setChallenge({ id: data.challenge, email_hint: data.email_hint, minutes: data.minutes, trust_days: data.trust_days });
+      setChallenge({ id: data.challenge ?? '', email_hint: data.email_hint ?? '', minutes: data.minutes ?? 0, trust_days: data.trust_days ?? 0 });
       return;
     }
 
@@ -121,7 +137,7 @@ export default function AuthPage() {
     setErrorMessage(null);
 
     try {
-      const response = await api.post('/login/verify', { challenge: challenge.id, code, trust });
+      const response = await api.post<AccesosSchemas['LoginResult']>('/login/verify', { challenge: challenge.id, code, trust, device_id: deviceId() });
       if (response.data.device_token) {
         try {
           localStorage.setItem(deviceKey(loginEmail), response.data.device_token);
@@ -144,7 +160,7 @@ export default function AuthPage() {
     setCodeNotice('');
 
     try {
-      const response = await api.post('/login/resend', { challenge: challenge.id });
+      const response = await api.post<AccesosSchemas['Message']>('/login/resend', { challenge: challenge.id });
       setCodeNotice(response.data.message);
     } catch (err: any) {
       const errors = err.response?.data?.errors;
@@ -152,9 +168,9 @@ export default function AuthPage() {
     }
   };
 
-  const completeSession = async (data: any) => {
-    const token = data.access_token || data.token;
-    const userData = data.user || data.data;
+  const completeSession = async (data: AccesosSchemas['LoginResult']) => {
+    const token = data.access_token;
+    const userData = data.user;
 
     if (!token) {
       throw new Error('Respuesta inválida del servidor');
@@ -167,7 +183,7 @@ export default function AuthPage() {
       localStorage.setItem('user', JSON.stringify(userData));
     }
 
-    if (typeof authContextLogin === 'function') {
+    if (userData && typeof authContextLogin === 'function') {
       try {
         await authContextLogin(token, userData);
       } catch {
@@ -183,10 +199,11 @@ export default function AuthPage() {
     setErrorMessage(null);
 
     try {
-      const response = await api.post('/login', {
+      const response = await api.post<AccesosSchemas['LoginResult']>('/login', {
         email: loginEmail,
         password: loginPassword,
         device_token: readDevice(loginEmail),
+        device_id: deviceId(),
       });
 
       if (response.data.requires_tenant_selection) {
@@ -210,11 +227,12 @@ export default function AuthPage() {
     setSelectError(null);
 
     try {
-      const response = await api.post('/login', {
+      const response = await api.post<AccesosSchemas['LoginResult']>('/login', {
         email: loginEmail,
         password: loginPassword,
         account_id: account.account_id,
         device_token: readDevice(loginEmail),
+        device_id: deviceId(),
       });
 
       setLoadingAccountId(null);
@@ -241,7 +259,7 @@ export default function AuthPage() {
     setErrorMessage(null);
 
     try {
-      const response = await api.post('/register-customer', {
+      const response = await api.post<AccesosSchemas['LoginResult']>('/register-customer', {
         tenant_code: regTenantCode,
         first_name: regFirstName,
         last_name: regLastName,
@@ -250,7 +268,17 @@ export default function AuthPage() {
         accept_privacy: regPrivacy,
       });
 
-      await completeSession(response.data);
+      if (response.data.invite_sent) {
+        setLoginEmail(regEmail);
+        setAuthMode('login');
+        setIdleNotice(response.data.message ?? 'Te enviamos un enlace a tu correo para crear tu contraseña.');
+        return;
+      }
+      if (response.data.requires_code) {
+        setLoginEmail(regEmail);
+        setAuthMode('login');
+      }
+      await afterLogin(response.data);
     } catch (err: any) {
       const errors = err.response?.data?.errors;
       const firstError = errors ? (Object.values(errors)[0] as string[])?.[0] : null;

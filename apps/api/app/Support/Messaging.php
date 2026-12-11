@@ -66,20 +66,23 @@ class Messaging
         'Turno'       => 'Número de turno en la cola sin cita',
         'Espera'      => 'Espera aproximada en minutos',
         'Delante'     => 'Personas que esperan antes',
+        'Motivo'      => 'Motivo del rechazo',
+        'Paciente'    => 'Para quién es la cita: el nombre del dependiente, o el del cliente si es para él',
+        'Mascota'     => 'Nombre de la mascota (es lo mismo que [Paciente])',
     ];
 
     public const KINDS = [
         'booking_confirmation' => [
             'label' => 'Confirmación de reserva',
             'when'  => 'Al agendar una cita, también desde el portal. No se envía si la cita empieza dentro de la próxima hora (el cliente ya está ahí).',
-            'vars'  => ['Nombre', 'Servicio', 'Fecha', 'Hora', 'Profesional', 'Sede', 'Código', 'Enlace', 'Videollamada', 'Empresa'],
+            'vars'  => ['Nombre', 'Paciente', 'Mascota', 'Servicio', 'Fecha', 'Hora', 'Profesional', 'Sede', 'Código', 'Enlace', 'Videollamada', 'Empresa'],
             'subject' => 'Tu cita del [Fecha] está agendada',
             'body'  => "Hola [Nombre]:\n\nTu cita de [Servicio] quedó agendada para el [Fecha] a las [Hora] con [Profesional], en [Sede].\n\nCódigo de tu cita: [Código].\n\nPara confirmar o cancelar tu cita: [Enlace]\n\n[Empresa]",
         ],
         'reminder' => [
             'label' => 'Recordatorio de cita',
             'when'  => 'Antes de cada cita pendiente o confirmada.',
-            'vars'  => ['Nombre', 'Servicio', 'Fecha', 'Hora', 'Profesional', 'Sede', 'Código', 'Enlace', 'Videollamada', 'Empresa'],
+            'vars'  => ['Nombre', 'Paciente', 'Mascota', 'Servicio', 'Fecha', 'Hora', 'Profesional', 'Sede', 'Código', 'Enlace', 'Videollamada', 'Empresa'],
             'subject' => 'Recordatorio: tu cita es el [Fecha] a las [Hora]',
             'body'  => "Hola [Nombre]:\n\nTe recordamos tu cita de [Servicio] el [Fecha] a las [Hora] con [Profesional], en [Sede].\n\nPara confirmar tu asistencia, o cancelar si no puedes ir y darle el horario a otra persona: [Enlace]\n\n[Empresa]",
             'options' => ['hours' => 24, 'second' => false],
@@ -87,9 +90,23 @@ class Messaging
         'appointment_cancelled' => [
             'label' => 'Cita cancelada',
             'when'  => 'Al cancelar una cita, la cancele la sede o el cliente.',
-            'vars'  => ['Nombre', 'Servicio', 'Fecha', 'Hora', 'Código', 'Empresa'],
+            'vars'  => ['Nombre', 'Paciente', 'Mascota', 'Servicio', 'Fecha', 'Hora', 'Código', 'Empresa'],
             'subject' => 'Tu cita del [Fecha] se canceló',
             'body'  => "Hola [Nombre]:\n\nTu cita de [Servicio] del [Fecha] a las [Hora] quedó cancelada.\n\nSi quieres una nueva cita, escríbenos o resérvala en nuestro portal.\n\n[Empresa]",
+        ],
+        'appointment_released' => [
+            'label' => 'Cita liberada por no confirmar',
+            'when'  => 'Cuando la cita se libera sola porque el cliente no la confirmó a tiempo (Configuración → Confirmación de citas).',
+            'vars'  => ['Nombre', 'Paciente', 'Mascota', 'Servicio', 'Fecha', 'Hora', 'Código', 'Empresa'],
+            'subject' => 'Tu cita del [Fecha] se liberó',
+            'body'  => "Hola [Nombre]:\n\nComo no confirmamos tu asistencia a tiempo, tu cita de [Servicio] del [Fecha] a las [Hora] se liberó y el horario quedó para otra persona.\n\nSi aún quieres venir, reserva otra cita en nuestro portal o escríbenos.\n\n[Empresa]",
+        ],
+        'booking_strike' => [
+            'label' => 'Falta a una cita reservada en línea',
+            'when'  => 'Cuando el cliente no asiste (o cancela tarde) una cita que reservó en línea y la empresa limita la reserva en línea por faltas.',
+            'vars'  => ['Nombre', 'Paciente', 'Mascota', 'Servicio', 'Fecha', 'Hora', 'Detalle', 'Empresa'],
+            'subject' => 'No llegaste a tu cita del [Fecha]',
+            'body'  => "Hola [Nombre]:\n\nTe esperábamos el [Fecha] a las [Hora] para tu cita de [Servicio].\n\n[Detalle]\n\n[Empresa]",
         ],
         'class_cancelled' => [
             'label' => 'Clase cancelada',
@@ -108,13 +125,27 @@ class Messaging
         'appointment_rescheduled' => [
             'label' => 'Cita reprogramada',
             'when'  => 'Al cambiar la fecha o la hora de una cita.',
-            'vars'  => ['Nombre', 'Servicio', 'Fecha', 'Hora', 'Profesional', 'Sede', 'Código', 'Enlace', 'Videollamada', 'Empresa'],
+            'vars'  => ['Nombre', 'Paciente', 'Mascota', 'Servicio', 'Fecha', 'Hora', 'Profesional', 'Sede', 'Código', 'Enlace', 'Videollamada', 'Empresa'],
             'subject' => 'Tu cita cambió al [Fecha] a las [Hora]',
             'body'  => "Hola [Nombre]:\n\nTu cita de [Servicio] ahora es el [Fecha] a las [Hora] con [Profesional], en [Sede].\n\nCódigo de tu cita: [Código].\n\n[Empresa]",
         ],
+        'appointment_affected' => [
+            'label' => 'Cita que hay que mover',
+            'when'  => 'Cuando el equipo pulsa «Avisar a los clientes» en un bloqueo (ausencia, cierre de sede o sala fuera de uso) que cae sobre citas ya agendadas.',
+            'vars'  => ['Nombre', 'Paciente', 'Mascota', 'Servicio', 'Fecha', 'Hora', 'Profesional', 'Sede', 'Código', 'Detalle', 'Enlace', 'Empresa'],
+            'subject' => 'Tenemos que mover tu cita del [Fecha]',
+            'body'  => "Hola [Nombre]:\n\nTu cita de [Servicio] del [Fecha] a las [Hora] en [Sede] no podrá atenderse en ese horario: [Detalle].\n\nTe escribiremos para darte otro horario. Si prefieres cancelarla, puedes hacerlo aquí: [Enlace]\n\nDisculpa las molestias.\n\n[Empresa]",
+        ],
+        'appointment_delayed' => [
+            'label' => 'Cita que empezará más tarde',
+            'when'  => 'Cuando el equipo pulsa «Avisar al siguiente» porque la atención anterior se está alargando.',
+            'vars'  => ['Nombre', 'Paciente', 'Mascota', 'Servicio', 'Fecha', 'Hora', 'Profesional', 'Sede', 'Código', 'Detalle', 'Enlace', 'Empresa'],
+            'subject' => 'Tu cita empezará un poco más tarde',
+            'body'  => "Hola [Nombre]:\n\nLa atención anterior se está alargando. Tu cita de [Servicio] con [Profesional] en [Sede] empezará [Detalle].\n\nCódigo de tu cita: [Código].\n\nDisculpa las molestias.\n\n[Empresa]",
+        ],
         'receipt' => [
             'label' => 'Comprobante de pago',
-            'when'  => 'Al pagarse una venta, con su boleta o factura.',
+            'when'  => 'Al pagarse una venta, con su boleta o factura. Por correo va con el comprobante en PDF adjunto.',
             'vars'  => ['Nombre', 'Detalle', 'Monto', 'Comprobante', 'Empresa'],
             'subject' => 'Tu comprobante [Comprobante]',
             'body'  => "Hola [Nombre]:\n\nGracias por tu pago. Este es el detalle:\n\n[Detalle]\n\nTotal pagado: [Monto]\nComprobante: [Comprobante]\n\n[Empresa]",
@@ -203,6 +234,20 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
 
 [Empresa]",
             'off'   => true,
+        ],
+        'transfer_approved' => [
+            'label' => 'Transferencia aprobada',
+            'when'  => 'Cuando alguien del equipo revisa y aprueba el comprobante de transferencia, Yape o Plin que mandó el cliente.',
+            'vars'  => ['Nombre', 'Detalle', 'Monto', 'Empresa'],
+            'subject' => 'Recibimos tu pago de [Monto]',
+            'body'  => "Hola [Nombre]:\n\nRevisamos tu comprobante y confirmamos tu pago de [Monto] por [Detalle]. ¡Gracias!\n\n[Empresa]",
+        ],
+        'transfer_rejected' => [
+            'label' => 'Transferencia rechazada',
+            'when'  => 'Cuando alguien del equipo rechaza el comprobante de transferencia, Yape o Plin que mandó el cliente. Le llega el motivo y el link para volver a enviarlo.',
+            'vars'  => ['Nombre', 'Detalle', 'Monto', 'Motivo', 'Link', 'Empresa'],
+            'subject' => 'No pudimos confirmar tu pago de [Monto]',
+            'body'  => "Hola [Nombre]:\n\nRevisamos el comprobante que nos enviaste por [Detalle] ([Monto]) y no pudimos confirmarlo.\n\nMotivo: [Motivo]\n\nPuedes enviarlo de nuevo desde este link:\n[Link]\n\nSi ya pagaste, escríbenos y lo vemos juntos.\n\n[Empresa]",
         ],
         'portal_access' => [
             'label' => 'Acceso al portal',
@@ -313,8 +358,11 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
 
     public static function appointmentVars(Tenant $tenant, Appointment $appointment): array
     {
-        $appointment->loadMissing(['customer', 'service', 'professional', 'branch']);
+        $appointment->loadMissing(['customer', 'service', 'professional', 'branch', 'dependent']);
         $local = $appointment->starts_at->copy()->setTimezone(AppointmentScheduler::timezone($appointment->branch ?? new \App\Models\Branch(), $tenant));
+        $patient = ($appointment->dependent instanceof \App\Models\CustomerDependent ? $appointment->dependent->name : null)
+            ?? ($appointment->customer instanceof Customer ? $appointment->customer->first_name : null)
+            ?? '';
 
         return [
             'Nombre'      => $appointment->customer?->first_name ?? '',
@@ -327,6 +375,8 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             'Enlace'      => AppointmentLinks::url($appointment),
             'Videollamada' => VideoLinks::for($appointment) ?? '',
             'Empresa'     => self::companyName($tenant),
+            'Paciente'    => $patient,
+            'Mascota'     => $patient,
         ];
     }
 
@@ -535,7 +585,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         }
 
         try {
-            self::send($config, $message->to_address, $message->to_name, (string) $message->subject, $message->body, $message->tenant_id);
+            self::send($config, $message->to_address, $message->to_name, (string) $message->subject, $message->body, $message->tenant_id, array_filter([SaleReceipts::attachment($message)]));
             DB::table('messages')->where('id', $message->id)->update(['status' => 'sent', 'provider' => 'smtp', 'sent_at' => now(), 'error' => null, 'updated_at' => now()]);
             $capTenant && MessageQuota::warn($capTenant, 'campaign_email');
 
@@ -576,7 +626,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         };
     }
 
-    public static function send(array $config, string $to, ?string $toName, string $subject, string $body, string $tenantId): void
+    public static function send(array $config, string $to, ?string $toName, string $subject, string $body, string $tenantId, array $attachments = []): void
     {
         $mailer = Mail::build(\App\Support\Mail\ApiTransport::mailer($config, 'tls'));
 
@@ -584,7 +634,11 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         $logo = EmailDesign::logoPath($tenantId);
         $html = EmailDesign::render($tenant, $body, null, $logo ? EmailDesign::LOGO_PLACEHOLDER : '');
 
-        $mailer->html($html, function ($mail) use ($config, $to, $toName, $subject, $logo, $html, $body) {
+        $mailer->html($html, function ($mail) use ($config, $to, $toName, $subject, $logo, $html, $body, $attachments, $tenantId) {
+            foreach ($attachments as $file) {
+                $mail->attachData($file['data'], $file['name'], ['mime' => $file['mime']]);
+            }
+
             $mail->to($to, $toName)->from($config['from_address'], $config['from_name'] ?? null)->subject($subject);
 
             if ($logo) {
@@ -593,7 +647,9 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
 
             $mail->text(RichText::toText($body));
 
-            if (!empty($config['reply_to'])) {
+            if ($inbox = EmailInbox::address($tenantId)) {
+                $mail->replyTo($inbox, $config['from_name'] ?? null);
+            } elseif (!empty($config['reply_to'])) {
                 $mail->replyTo($config['reply_to'], $config['from_name'] ?? null);
             }
         });
@@ -795,6 +851,8 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             return;
         }
 
+        Notifier::packageAlert($tenant, $package, 'low', 1);
+
         $customer = Customer::find($package->customer_id);
         $expires = Carbon::parse($package->expires_at)->setTimezone($tenant->zone());
 
@@ -906,20 +964,45 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         return rtrim((string) config('app.frontend_url'), '/') . '/login';
     }
 
-    public static function quoteSent(Tenant $tenant, object $quote, ?User $user): void
+    public static function quoteSent(Tenant $tenant, object $quote, ?User $user, bool $again = false): ?object
     {
         $customer = Customer::find($quote->customer_id);
 
         if (!$customer) {
-            return;
+            return null;
         }
 
-        self::queue($tenant, 'quote_sent', $customer, [
+        return self::queue($tenant, 'quote_sent', $customer, [
             'Presupuesto' => "{$quote->title} ({$quote->code})",
             'Monto'       => Currency::format((float) $quote->total, Currency::of($tenant)),
             'Vence'       => $quote->valid_until ? self::longDate(Carbon::parse($quote->valid_until, $tenant->zone())) : 'sin fecha de vencimiento',
             'Portal'      => self::portalUrl(),
-        ], ['branch_id' => $quote->branch_id, 'entity_type' => 'quote', 'entity_id' => $quote->id, 'dedupe_key' => "quote-sent:{$quote->id}:" . substr((string) $quote->updated_at, 0, 19), 'user' => $user]);
+        ], ['branch_id' => $quote->branch_id, 'entity_type' => 'quote', 'entity_id' => $quote->id, 'dedupe_key' => $again ? "quote-resent:{$quote->id}:" . now()->format('YmdHisu') : "quote-sent:{$quote->id}:" . substr((string) $quote->updated_at, 0, 19), 'user' => $user, 'force' => $again]);
+    }
+
+    public static function transferReviewed(object $voucher, ?User $user): void
+    {
+        try {
+            $customer = $voucher->customer_id ? Customer::find($voucher->customer_id) : null;
+            $link = DB::table('payment_links')->where('id', $voucher->payment_link_id)->first();
+            $tenant = Tenant::find($voucher->tenant_id);
+
+            if (!$customer || !$link || !$tenant) {
+                return;
+            }
+
+            $sale = $link->sale_id ? DB::table('sales')->where('id', $link->sale_id)->value('code') : null;
+            $approved = $voucher->status === 'approved';
+
+            self::queue($tenant, $approved ? 'transfer_approved' : 'transfer_rejected', $customer, [
+                'Detalle' => $link->description ?? ($sale ? "la venta {$sale}" : 'tu compra'),
+                'Monto'   => Currency::format((float) $voucher->amount, $voucher->currency ?: Currency::of($tenant)),
+                'Motivo'  => (string) ($voucher->reason ?? ''),
+                'Link'    => PaymentLinks::url($link->token),
+            ], ['branch_id' => $voucher->branch_id, 'entity_type' => 'payment_voucher', 'entity_id' => $voucher->id, 'dedupe_key' => 'voucher-' . ($approved ? 'ok' : 'no') . ":{$voucher->id}", 'user' => $user]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     public static function packageBought(Tenant $tenant, object $package): void
@@ -983,7 +1066,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
                 }
             }
 
-            if ($settings['package_expiring']['enabled'] && Packages::ready()) {
+            if (($settings['package_expiring']['enabled'] || Notifier::available()) && Packages::ready()) {
                 $days = max(1, (int) ($settings['package_expiring']['options']['days'] ?? 7));
 
                 foreach (DB::table('customer_packages')->where('tenant_id', $tenant->id)->where('status', 'active')
@@ -991,6 +1074,12 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
                     $left = (int) DB::table('customer_package_items')->where('customer_package_id', $package->id)->selectRaw('sum(sessions_total - sessions_used) as left_count')->value('left_count');
 
                     if ($left <= 0) {
+                        continue;
+                    }
+
+                    Notifier::packageAlert($tenant, $package, 'expiring', $left, Carbon::parse($package->expires_at)->setTimezone($timezone));
+
+                    if (!$settings['package_expiring']['enabled']) {
                         continue;
                     }
 

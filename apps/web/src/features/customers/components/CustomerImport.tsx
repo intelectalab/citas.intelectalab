@@ -118,6 +118,7 @@ export default function CustomerImport({ isOpen, onClose, onImported, clientsWor
         <div className="flex-1 overflow-y-auto px-1 pb-28 space-y-5">
           <section className="space-y-2">
             <p className="text-sm text-slate-600">1. Descarga la plantilla, copia en ella tus {clients} (uno por fila) y guárdala.</p>
+            <p className="text-xs text-slate-500">También puedes llenar Etiquetas (varias separadas por coma; las que no existan se crean), Sede preferida y Profesional preferido, escritos tal como aparecen en el sistema.</p>
             <button type="button" data-action="download-template" onClick={downloadTemplate} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-accent hover:text-brand-ink">
               <Download size={15} /> Descargar plantilla de Excel
             </button>

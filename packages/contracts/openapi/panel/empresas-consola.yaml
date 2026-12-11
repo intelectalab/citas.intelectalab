@@ -1,0 +1,1226 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Empresas en la consola
+  version: 1.0.0
+  description: Lista y ficha de las empresas en la consola de la plataforma, sus usuarios, el cambio de rubro, el plan y el borrado. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /tenants:
+    get:
+      operationId: listTenants
+      summary: Empresas con su estado de cobro, ingreso al mes, usuarios y citas
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: status
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Empresas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TenantListed'
+    post:
+      operationId: createTenant
+      summary: Crear una empresa (o ver el resumen antes con preview)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantInput'
+      responses:
+        '200':
+          description: Resumen antes de crear
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantCreationPreviewResult'
+        '201':
+          description: Empresa creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantCreated'
+        '409':
+          description: Hay datos repetidos con otra empresa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDuplicates'
+  /tenants/{tenant}:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    get:
+      operationId: showTenant
+      summary: Ficha de la empresa
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetail'
+    put:
+      operationId: updateTenant
+      summary: Cambiar nombre, dirección web, zona horaria o estado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                slug:
+                  type: string
+                timezone:
+                  type: string
+                status:
+                  type: string
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Guardada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantUpdated'
+    delete:
+      operationId: deleteTenant
+      summary: Programar el borrado de la empresa
+      responses:
+        '200':
+          description: Borrado programado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetailWithMessage'
+  /tenants/{tenant}/deletion/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    post:
+      operationId: cancelTenantDeletion
+      summary: Anular el borrado programado
+      responses:
+        '200':
+          description: Borrado anulado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetailWithMessage'
+  /tenants/{tenant}/suspend:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    post:
+      operationId: suspendTenant
+      summary: Suspender la empresa
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetail'
+  /tenants/{tenant}/reactivate:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    post:
+      operationId: reactivateTenant
+      summary: Reactivar la empresa
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetail'
+  /tenants/{tenant}/plan:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    put:
+      operationId: changeTenantPlan
+      summary: Cambiar el plan (o reactivarlo sin cobrar)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_id]
+              properties:
+                plan_id:
+                  type: string
+                billing_cycle:
+                  type: string
+                reactivate:
+                  type: boolean
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetail'
+  /tenants/{tenant}/business-type:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    put:
+      operationId: changeTenantBusinessType
+      summary: Cambiar el rubro
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [business_type_id]
+              properties:
+                business_type_id:
+                  type: string
+                install_template:
+                  type: boolean
+      responses:
+        '200':
+          description: Ficha con lo que se instaló
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantBusinessTypeChanged'
+  /tenants/{tenant}/business-type/preview:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    get:
+      operationId: previewTenantBusinessType
+      summary: Lo que cambia si se pasa a otro rubro
+      parameters:
+        - in: query
+          name: business_type_id
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: install_template
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Resumen del cambio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessTypeChangePreview'
+  /tenants/{tenant}/business-type/last-change:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    get:
+      operationId: tenantBusinessTypeLastChange
+      summary: Último cambio del rubro que se puede deshacer
+      responses:
+        '200':
+          description: Último cambio
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [change]
+                properties:
+                  change:
+                    allOf:
+                      - $ref: '#/components/schemas/BusinessTypeChangeEvent'
+                    nullable: true
+  /tenants/{tenant}/business-type/undo:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    post:
+      operationId: undoTenantBusinessType
+      summary: Deshacer el último cambio del rubro
+      responses:
+        '200':
+          description: Cambio deshecho
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, change]
+                properties:
+                  message: {type: string}
+                  change:
+                    allOf:
+                      - $ref: '#/components/schemas/BusinessTypeChangeEvent'
+                    nullable: true
+  /tenants/{tenant}/modules:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    put:
+      operationId: updateTenantModules
+      summary: Módulos apagados por la plataforma
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [modules_off]
+              properties:
+                modules_off:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetail'
+  /tenants/{tenant}/subscription/payments:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    post:
+      operationId: registerTenantPayment
+      summary: Registrar un pago del plan hecho por fuera
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [billing_cycle]
+              properties:
+                billing_cycle:
+                  type: string
+                amount:
+                  type: number
+                  nullable: true
+                paid_at:
+                  type: string
+                  nullable: true
+                reference:
+                  type: string
+                  nullable: true
+                notes:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetail'
+  /tenants/{tenant}/subscription/extend:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    put:
+      operationId: extendTenantSubscription
+      summary: Mover el vencimiento
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ends_at]
+              properties:
+                ends_at:
+                  type: string
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetail'
+  /tenants/{tenant}/subscription/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    post:
+      operationId: cancelTenantSubscription
+      summary: Cancelar la suscripción
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetail'
+  /tenants/{tenant}/subscription/past-due:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    post:
+      operationId: markTenantPastDue
+      summary: Marcar el pago como vencido
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetail'
+  /tenants/{tenant}/users/{user}/security:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+      - $ref: '#/components/parameters/User'
+    post:
+      operationId: tenantUserSecurity
+      summary: Desbloquear o cambiar el código al entrar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [unlock, code_off, code_default]
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetail'
+  /tenants/{tenant}/users/{user}/password:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+      - $ref: '#/components/parameters/User'
+    post:
+      operationId: tenantUserPassword
+      summary: Dar una contraseña temporal
+      responses:
+        '200':
+          description: Contraseña temporal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemporaryPassword'
+  /tenants/{tenant}/users/{user}/invite:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+      - $ref: '#/components/parameters/User'
+    post:
+      operationId: tenantUserInvite
+      summary: Reenviar la invitación
+      responses:
+        '200':
+          description: Enviada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /tenants/{tenant}/users/{user}/email:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+      - $ref: '#/components/parameters/User'
+    put:
+      operationId: tenantUserEmail
+      summary: Cambiar el correo de acceso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetail'
+components:
+  parameters:
+    Tenant:
+      in: path
+      name: tenant
+      required: true
+      schema:
+        type: string
+        format: uuid
+    User:
+      in: path
+      name: user
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    BusinessTypeChangeEvent:
+      type: object
+      required: [id, action, label, parts, at]
+      properties:
+        id: {type: string}
+        action: {type: string, enum: [applied, type_changed]}
+        label: {type: string}
+        parts:
+          type: array
+          items: {type: string}
+        at: {type: string, nullable: true}
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    ReasonInput:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+    TenantBase:
+      type: object
+      required: [id, name, slug, code, timezone, status, suspension_reason, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        code:
+          type: string
+          nullable: true
+        timezone:
+          type: string
+        status:
+          type: string
+        suspension_reason:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          nullable: true
+    TenantListed:
+      allOf:
+        - $ref: '#/components/schemas/TenantBase'
+        - type: object
+          required: [billing_state, mrr, active_users, appointments_30d, trial_ends_on, delete_on, business_type, subscription, users]
+          properties:
+            billing_state:
+              $ref: './facturacion.yaml#/components/schemas/BillingState'
+            mrr:
+              type: number
+            active_users:
+              type: integer
+            appointments_30d:
+              type: integer
+            trial_ends_on:
+              type: string
+              nullable: true
+            delete_on:
+              type: string
+              nullable: true
+            business_type:
+              type: object
+              nullable: true
+              required: [id, name, short_name]
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+                short_name:
+                  type: string
+                  nullable: true
+            subscription:
+              type: object
+              nullable: true
+              required: [status, plan]
+              properties:
+                status:
+                  type: string
+                plan:
+                  type: object
+                  nullable: true
+                  required: [name, is_public_catalog]
+                  properties:
+                    name:
+                      type: string
+                    is_public_catalog:
+                      type: boolean
+            users:
+              type: array
+              items:
+                type: object
+                required: [id, is_owner, status]
+                properties:
+                  id:
+                    type: string
+                  is_owner:
+                    type: boolean
+                  status:
+                    type: string
+    TenantInput:
+      type: object
+      required: [name, timezone, status, business_type_id, plan_id, legal_name, tax_id, branch_name, admin_first_name, admin_last_name, admin_email]
+      properties:
+        name:
+          type: string
+        timezone:
+          type: string
+        status:
+          type: string
+        business_type_id:
+          type: string
+        plan_id:
+          type: string
+        start_trial:
+          type: boolean
+        billing_cycle:
+          type: string
+        legal_name:
+          type: string
+        tax_id:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        department:
+          type: string
+        district:
+          type: string
+        branch_name:
+          type: string
+        admin_first_name:
+          type: string
+        admin_last_name:
+          type: string
+        admin_email:
+          type: string
+        payment_method:
+          type: string
+          enum: [card, manual]
+        load_sample:
+          type: boolean
+        confirm_duplicates:
+          type: boolean
+        preview:
+          type: boolean
+        hours:
+          type: object
+          required: [days, opens, closes]
+          properties:
+            days:
+              type: array
+              items:
+                type: integer
+            opens:
+              type: string
+            closes:
+              type: string
+        setup:
+          type: object
+          properties:
+            cash:
+              type: boolean
+            warehouse:
+              type: boolean
+            series:
+              type: boolean
+            booking:
+              type: boolean
+    TenantCreationPreview:
+      type: object
+      required: [company, business_type, plan, branch, setup, owner, duplicates]
+      properties:
+        company:
+          type: object
+          required: [name, legal_name, tax_id]
+          properties:
+            name:
+              type: string
+            legal_name:
+              type: string
+            tax_id:
+              type: string
+        business_type:
+          type: object
+          required: [name, services, rooms, packages, memberships]
+          properties:
+            name:
+              type: string
+            services:
+              type: integer
+            rooms:
+              type: integer
+            packages:
+              type: integer
+            memberships:
+              type: integer
+        plan:
+          type: object
+          required: [name, price, start]
+          properties:
+            name:
+              type: string
+            price:
+              type: string
+            start:
+              type: string
+        branch:
+          type: object
+          required: [name, address, hours]
+          properties:
+            name:
+              type: string
+            address:
+              type: string
+              nullable: true
+            hours:
+              type: object
+              nullable: true
+              required: [days, opens, closes]
+              properties:
+                days:
+                  type: array
+                  items:
+                    type: string
+                opens:
+                  type: string
+                closes:
+                  type: string
+        setup:
+          type: array
+          items:
+            type: string
+        owner:
+          type: object
+          required: [name, email]
+          properties:
+            name:
+              type: string
+            email:
+              type: string
+        duplicates:
+          type: array
+          items:
+            type: string
+    TenantCreationPreviewResult:
+      type: object
+      required: [preview]
+      properties:
+        preview:
+          $ref: '#/components/schemas/TenantCreationPreview'
+    TenantCreated:
+      type: object
+      required: [message, data, installed, setup, sample, owner]
+      properties:
+        message:
+          type: string
+        data:
+          type: object
+          required: [id, name, slug, status]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            slug:
+              type: string
+            status:
+              type: string
+        installed:
+          type: object
+          additionalProperties:
+            type: integer
+        setup:
+          type: object
+          properties:
+            hours:
+              type: integer
+            cash:
+              type: boolean
+            warehouse:
+              type: boolean
+            series:
+              type: array
+              items:
+                type: string
+        sample:
+          type: object
+          nullable: true
+          properties:
+            error:
+              type: string
+          additionalProperties: {}
+        owner:
+          type: object
+          required: [email, invited, temporary_password]
+          properties:
+            email:
+              type: string
+            invited:
+              type: boolean
+            temporary_password:
+              type: string
+              nullable: true
+    TenantDuplicates:
+      type: object
+      required: [message, code, duplicates]
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          enum: [DUPLICATES]
+        duplicates:
+          type: array
+          items:
+            type: string
+    TenantUpdated:
+      type: object
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TenantBase'
+    TenantModule:
+      type: object
+      required: [key, name, is_core, in_plan, enabled, off_reason, platform_off]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        is_core:
+          type: boolean
+        in_plan:
+          type: boolean
+        enabled:
+          type: boolean
+        off_reason:
+          type: string
+          nullable: true
+          enum: [no_subscription, plan, platform, tenant, null]
+        platform_off:
+          type: boolean
+    TenantLifecycle:
+      type: object
+      required: [key, label, read_only, detail]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        read_only:
+          type: boolean
+        detail:
+          type: string
+          nullable: true
+    TenantDeletion:
+      type: object
+      required: [requested_at, delete_on, days_left, reason, deleted]
+      properties:
+        requested_at:
+          type: string
+          nullable: true
+        delete_on:
+          type: string
+          nullable: true
+        days_left:
+          type: integer
+        reason:
+          type: string
+          nullable: true
+        deleted:
+          type: boolean
+    TenantSubscription:
+      type: object
+      required: [id, status, is_current, billing_cycle, starts_at, ends_at, trial_ends_at, canceled_at, plan, list_price, charge, mrr]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        is_current:
+          type: boolean
+        billing_cycle:
+          type: string
+          nullable: true
+        starts_at:
+          type: string
+          nullable: true
+        ends_at:
+          type: string
+          nullable: true
+        trial_ends_at:
+          type: string
+          nullable: true
+        canceled_at:
+          type: string
+          nullable: true
+        plan:
+          type: object
+          nullable: true
+          required: [id, name, slug, price_monthly, price_yearly, currency, is_public_catalog]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            slug:
+              type: string
+            price_monthly:
+              type: number
+            price_yearly:
+              type: number
+            currency:
+              type: string
+            is_public_catalog:
+              type: boolean
+        list_price:
+          type: number
+        charge:
+          type: number
+        mrr:
+          type: number
+    TenantInvoice:
+      type: object
+      required: [id, amount, currency, status, status_slug, reason, invoice_date, paid_at, period_start, period_end, reference, notes, can_void]
+      properties:
+        id:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        status:
+          type: string
+          nullable: true
+        status_slug:
+          type: string
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+        invoice_date:
+          type: string
+          nullable: true
+        paid_at:
+          type: string
+          nullable: true
+        period_start:
+          type: string
+          nullable: true
+        period_end:
+          type: string
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        can_void:
+          type: boolean
+    TenantUsage:
+      type: object
+      required: [key, used, limit]
+      properties:
+        key:
+          type: string
+        used:
+          type: integer
+        limit:
+          type: integer
+          nullable: true
+    TenantMemberSecurity:
+      type: object
+      required: [mfa_mode, mfa_active, locked_until, locked_minutes, trusted_devices]
+      properties:
+        mfa_mode:
+          type: string
+          nullable: true
+        mfa_active:
+          type: boolean
+        locked_until:
+          type: string
+          nullable: true
+        locked_minutes:
+          type: integer
+          nullable: true
+        trusted_devices:
+          type: integer
+    TenantMember:
+      type: object
+      required: [id, first_name, last_name, email, status, is_owner, role, security]
+      properties:
+        id:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+        status:
+          type: string
+        is_owner:
+          type: boolean
+        role:
+          type: string
+          nullable: true
+        security:
+          $ref: '#/components/schemas/TenantMemberSecurity'
+    TenantSettings:
+      type: object
+      required: [vocabulary, vocabulary_overrides, modules_off, rules, rules_overrides, dependents, allow_customer_signup, brand_color]
+      properties:
+        vocabulary:
+          type: object
+          additionalProperties:
+            type: string
+        vocabulary_overrides:
+          type: object
+          additionalProperties:
+            type: string
+        modules_off:
+          type: array
+          items:
+            type: string
+        rules:
+          type: object
+          additionalProperties: {}
+        rules_overrides:
+          type: object
+          additionalProperties: {}
+        dependents:
+          type: object
+          required: [enabled, kind, required]
+          properties:
+            enabled:
+              type: boolean
+            kind:
+              type: string
+              nullable: true
+            required:
+              type: boolean
+        allow_customer_signup:
+          type: boolean
+        brand_color:
+          type: string
+          nullable: true
+    TenantDetail:
+      allOf:
+        - $ref: '#/components/schemas/TenantBase'
+        - type: object
+          required: [lifecycle, business_type, business_profile_outdated, business_profile_synced_at, company, subscription, deletion, invoices, billing, plan_payments, modules, usage, users, settings, customer_accounts, can_impersonate]
+          properties:
+            lifecycle:
+              $ref: '#/components/schemas/TenantLifecycle'
+            business_type:
+              type: object
+              nullable: true
+              required: [id, slug, name, short_name, color]
+              properties:
+                id:
+                  type: string
+                slug:
+                  type: string
+                name:
+                  type: string
+                short_name:
+                  type: string
+                  nullable: true
+                color:
+                  type: string
+                  nullable: true
+            business_profile_outdated:
+              type: array
+              items:
+                type: string
+            business_profile_synced_at:
+              type: string
+              nullable: true
+            company:
+              type: object
+              nullable: true
+              additionalProperties:
+                type: string
+                nullable: true
+            subscription:
+              allOf:
+                - $ref: '#/components/schemas/TenantSubscription'
+              nullable: true
+            deletion:
+              allOf:
+                - $ref: '#/components/schemas/TenantDeletion'
+              nullable: true
+            invoices:
+              type: array
+              items:
+                $ref: '#/components/schemas/TenantInvoice'
+            billing:
+              $ref: './facturacion.yaml#/components/schemas/Billing'
+            plan_payments:
+              type: array
+              items:
+                $ref: './facturacion.yaml#/components/schemas/PlanPayment'
+            modules:
+              type: array
+              items:
+                $ref: '#/components/schemas/TenantModule'
+            usage:
+              type: array
+              items:
+                $ref: '#/components/schemas/TenantUsage'
+            users:
+              type: array
+              items:
+                $ref: '#/components/schemas/TenantMember'
+            settings:
+              $ref: '#/components/schemas/TenantSettings'
+            customer_accounts:
+              type: integer
+            can_impersonate:
+              type: boolean
+    TenantDetailWithMessage:
+      allOf:
+        - $ref: '#/components/schemas/TenantDetail'
+        - type: object
+          required: [message]
+          properties:
+            message:
+              type: string
+    TenantBusinessTypeChanged:
+      allOf:
+        - $ref: '#/components/schemas/TenantDetail'
+        - type: object
+          required: [installed]
+          properties:
+            installed:
+              type: object
+              nullable: true
+              additionalProperties:
+                type: integer
+    TemporaryPassword:
+      type: object
+      required: [email, temporary_password]
+      properties:
+        email:
+          type: string
+        temporary_password:
+          type: string
+    BusinessTypeChangeLine:
+      type: object
+      required: [key, label, from, to]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        from:
+          type: string
+          nullable: true
+        to:
+          type: string
+          nullable: true
+    BusinessTypeChangePreview:
+      type: object
+      required: [from, to, words, modules, rules, dependents, catalog, untouched]
+      properties:
+        from:
+          type: string
+          nullable: true
+        to:
+          type: string
+        words:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessTypeChangeLine'
+        modules:
+          type: object
+          required: [turn_off, turn_on]
+          properties:
+            turn_off:
+              type: array
+              items:
+                type: string
+            turn_on:
+              type: array
+              items:
+                type: string
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessTypeChangeLine'
+        dependents:
+          type: object
+          nullable: true
+          required: [from, to, kind]
+          properties:
+            from:
+              type: boolean
+            to:
+              type: boolean
+            kind:
+              type: string
+              nullable: true
+        catalog:
+          type: object
+          nullable: true
+          required: [blocked, categories, services, record_template, rooms, packages, memberships]
+          properties:
+            blocked:
+              type: boolean
+            categories:
+              type: integer
+            services:
+              type: integer
+            record_template:
+              type: string
+              nullable: true
+            rooms:
+              type: integer
+            packages:
+              type: integer
+            memberships:
+              type: integer
+        untouched:
+          type: string

@@ -1,2 +1,14 @@
 export type * from '../../../../packages/contracts/src/panel';
 export type { PanelSchemas, ApiError, ApiErrorCode, AgendaSchemas, ClientesSchemas, VentasSchemas, ServiciosSchemas, ProfesionalesSchemas, InventarioSchemas, PaquetesSchemas, MembresiasSchemas, PresupuestosSchemas, FidelizacionSchemas, RespaldosSchemas, RespaldosConsolaSchemas } from '../../../../packages/contracts/src';
+export type { SedesSchemas, AccesosSchemas, ConfiguracionSchemas, CanalesSchemas } from '../../../../packages/contracts/src';
+export type { PortalSchemas, ReservaSchemas, SitioSchemas, MensajesSchemas, CampanasSchemas, AutomatizacionesSchemas, EncuestasSchemas, ReportesSchemas, ComisionesSchemas, ClasesSchemas, ListaEsperaSchemas, SinCitaSchemas, ControlesSchemas, FichasSchemas, CuponesSchemas, PagosSchemas } from '../../../../packages/contracts/src';
+export type { ReclamacionesSchemas } from '../../../../packages/contracts/src';
+export type { SoporteSchemas } from '../../../../packages/contracts/src';
+export type { AnunciosSchemas, IntegracionesSchemas } from '../../../../packages/contracts/src';
+export type { AyudaSchemas } from '../../../../packages/contracts/src';
+export type { EmpresaSchemas } from '../../../../packages/contracts/src';
+export type { RubrosSchemas } from '../../../../packages/contracts/src';
+export type { FacturacionSchemas } from '../../../../packages/contracts/src';
+export type { PlanesSchemas } from '../../../../packages/contracts/src';
+export type { EmpresasConsolaSchemas } from '../../../../packages/contracts/src';
+export type { PlataformaSchemas } from '../../../../packages/contracts/src';

@@ -5,11 +5,12 @@ import SectionTitle from '@/app/components/common/SectionTitle';
 import BackLink from '@/app/components/common/BackLink';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Award, CalendarCheck, CalendarClock, CalendarDays, CalendarOff, CalendarX2, Clock, FileBadge, IdCard, Loader2, Mail, Pencil, Phone, Sun, Timer, Wrench } from 'lucide-react';
+import { Award, CalendarCheck, CalendarClock, CalendarDays, CalendarOff, CalendarX2, Clock, FileBadge, IdCard, Loader2, Mail, Pencil, Phone, Repeat, Sun, Timer, Wrench } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import FormProfessional from './FormProfessional';
+import ProfessionalPhoto from './ProfessionalPhoto';
 import ProfessionalSchedule from './ProfessionalSchedule';
 import ProfessionalCommissions from './ProfessionalCommissions';
 import ProfessionalPerformance from './ProfessionalPerformance';
@@ -19,9 +20,11 @@ import { PagedList } from '@/app/components/common/Pager';
 import { useAppointmentPanels } from '@/features/appointments/components/useAppointmentPanels';
 import { RELEASED, addDays, dateOf, formatDate, formatMinutes, statusStyle, timeOf, todayISO, toMinutes, type Appointment } from '@/features/appointments/appointments';
 import type { Block } from '@/features/blocks/blocks';
+import { dueLabel, dueTone, type Recall } from '@/features/recalls/recalls';
 import Can from '@/app/components/common/Can';
+import Select from '@/app/components/common/Select';
 
-import type { ProfesionalesSchemas } from '@/types/panel';
+import type { ProfesionalesSchemas, SedesSchemas } from '@/types/panel';
 type ProfessionalData = ProfesionalesSchemas['ProfessionalDetail'];
 
 type ScheduleData = Pick<ProfesionalesSchemas['ProfessionalScheduleData'], 'branches' | 'schedules'>;
@@ -36,13 +39,13 @@ const WEEK: { weekday: number; label: string }[] = [
   { weekday: 0, label: 'Domingo' },
 ];
 
-const WINDOW_DAYS = 30;
+const WINDOWS = [7, 30, 90, 180];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 
-const CLICKABLE = ['today', 'upcoming', 'completed', 'missed'];
-const FOCUS_TITLES: Record<string, string> = { today: 'Citas de hoy', upcoming: 'Citas próximas', completed: 'Atenciones', missed: 'Canceladas y ausencias' };
+const CLICKABLE = ['today', 'upcoming', 'completed', 'missed', 'time'];
+const FOCUS_TITLES: Record<string, string> = { today: 'Citas de hoy', upcoming: 'Citas próximas', completed: 'Atenciones', missed: 'Canceladas y ausencias', time: 'Atenciones con tiempo medido' };
 
 const initials = (name: string) =>
   name.replace(/^(Dra?|Lic|Ps|Tec|Mg|Ing)\.?\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
@@ -63,9 +66,12 @@ export default function ProfessionalDetail() {
   const [pastBlocks, setPastBlocks] = useState<Block[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [photoError, setPhotoError] = useState('');
   const [editing, setEditing] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [focus, setFocus] = useState('');
+  const [windowDays, setWindowDays] = useState(30);
+  const WINDOW_DAYS = windowDays;
 
   const isAdmin = can('professionals.edit');
   const usesAgenda = hasModule('agenda');
@@ -76,7 +82,7 @@ export default function ProfessionalDetail() {
   const loadProfessional = useCallback(() => {
     api.get<ProfesionalesSchemas['ProfessionalDetail']>(`/professionals/${params.id}`)
       .then((res) => { setProfessional(res.data); setError(''); })
-      .catch((err) => setError(err?.response?.status === 404 ? `${vocab.pick('pro', 'Este', 'Esta')} ${vocab.pro.toLowerCase()} no existe.` : 'No se pudo cargar la información.'))
+      .catch((err) => setError(err?.response?.status === 403 ? (err.response.data?.message || 'Tu cuenta no tiene acceso a esta página.') : err?.response?.status === 404 ? `${vocab.pick('pro', 'Este', 'Esta')} ${vocab.pro.toLowerCase()} no existe.` : 'No se pudo cargar la información.'))
       .finally(() => setLoading(false));
   }, [params.id, vocab.pro]);
 
@@ -86,10 +92,10 @@ export default function ProfessionalDetail() {
       .catch(() => setSchedule(null));
 
     if (usesAgenda) {
-      api.get('/availability-blocks', { params: { professional_id: params.id, period: 'current' } })
+      api.get<SedesSchemas['Block'][]>('/availability-blocks', { params: { professional_id: params.id, period: 'current' } })
         .then((res) => setBlocks((Array.isArray(res.data) ? res.data : []).filter((b: Block) => b.professional_id === params.id)))
         .catch(() => setBlocks([]));
-      api.get('/availability-blocks', { params: { professional_id: params.id, period: 'past' } })
+      api.get<SedesSchemas['Block'][]>('/availability-blocks', { params: { professional_id: params.id, period: 'past' } })
         .then((res) => setPastBlocks((Array.isArray(res.data) ? res.data : []).filter((b: Block) => b.professional_id === params.id).slice(0, 5)))
         .catch(() => setPastBlocks([]));
     }
@@ -101,7 +107,17 @@ export default function ProfessionalDetail() {
     api.get('/appointments', { params: { professional_id: params.id, from: addDays(todayISO(), -WINDOW_DAYS), to: addDays(todayISO(), WINDOW_DAYS) } })
       .then((res) => setAppointments((Array.isArray(res.data) ? res.data : []).filter((a: Appointment) => a.professional?.id === params.id)))
       .catch(() => setAppointments([]));
-  }, [params.id, usesAgenda]);
+  }, [params.id, usesAgenda, WINDOW_DAYS]);
+
+  const [recalls, setRecalls] = useState<Recall[] | null>(null);
+  const seesRecalls = usesAgenda && can('recalls.view');
+
+  useEffect(() => {
+    if (!seesRecalls) return;
+    api.get<Recall[]>('/recalls', { params: { professional_id: params.id, view: 'open' } })
+      .then((res) => setRecalls((Array.isArray(res.data) ? res.data : []).filter((r) => r.professional?.id === params.id)))
+      .catch(() => setRecalls(null));
+  }, [params.id, seesRecalls]);
 
   useEffect(() => { loadProfessional(); }, [loadProfessional]);
   useEffect(() => { loadSchedule(); }, [loadSchedule]);
@@ -149,6 +165,7 @@ export default function ProfessionalDetail() {
     : focus === 'upcoming' ? upcoming
     : focus === 'completed' ? [...completed].reverse()
     : focus === 'missed' ? [...released].reverse()
+    : focus === 'time' ? [...measured].reverse()
     : [];
 
   const pickStat = (id: string) => {
@@ -202,7 +219,15 @@ export default function ProfessionalDetail() {
         <section className={`${card} p-6 space-y-5`} data-card="professional">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="w-12 h-12 rounded-2xl bg-brand text-brand-soft flex items-center justify-center text-base font-black shrink-0" style={professional.color_code ? { backgroundColor: professional.color_code, color: '#fff' } : undefined}>{initials(professional.display_name)}</span>
+              <ProfessionalPhoto
+                professionalId={professional.id}
+                photoUrl={professional.photo_url}
+                initials={initials(professional.display_name)}
+                color={professional.color_code}
+                canEdit={isAdmin}
+                onChanged={(photoUrl) => { setPhotoError(''); setProfessional((current) => (current ? { ...current, photo_url: photoUrl } : current)); }}
+                onError={setPhotoError}
+              />
               <div className="min-w-0">
                 <h1 className="text-xl font-black text-brand-ink tracking-tight truncate">{professional.display_name}</h1>
                 <p className="text-xs text-slate-500">
@@ -222,6 +247,7 @@ export default function ProfessionalDetail() {
               </button>
             )}
           </div>
+          {photoError && <p role="alert" data-photo-error className="text-xs text-red-600">{photoError}</p>}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Badge tone={inactive ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'} className="inline-flex" data-status>
@@ -274,6 +300,20 @@ export default function ProfessionalDetail() {
         </section>
 
         <div className="xl:col-span-2 space-y-5">
+        {usesAgenda && (
+          <div className="flex items-center justify-end gap-1.5 text-xs text-slate-500" data-window>
+            Periodo:
+            <Select
+              variant="chip"
+              ariaLabel="Periodo de las citas"
+              clearable={false}
+              align="right"
+              value={windowDays}
+              onChange={(e) => { setWindowDays(Number(e.target.value)); setFocus(''); }}
+              options={WINDOWS.map((days) => ({ value: days, label: `${days} días atrás y adelante` }))}
+            />
+          </div>
+        )}
         {usesAgenda && (
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             {stats.map((stat) => (
@@ -420,6 +460,33 @@ export default function ProfessionalDetail() {
                 </div>
               </div>
             )}
+          </section>
+        )}
+        {seesRecalls && recalls && (
+          <section className={`${card} xl:col-span-3 overflow-hidden`} data-card="recalls">
+            <div className="px-6 pt-5 pb-3 flex items-start justify-between gap-3">
+              <div>
+                <SectionTitle><Repeat className="w-4 h-4 text-brand-accent" /> Controles a su cargo</SectionTitle>
+                <p className="text-xs text-slate-500 font-medium mt-1">Controles y seguimientos pendientes que le tocan, del más cercano al más lejano.</p>
+              </div>
+              <Link href="/recalls" className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-brand-accent hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors shrink-0">Ver todos</Link>
+            </div>
+            <div className="border-t border-slate-100">
+              <PagedList
+                items={recalls}
+                empty="No tiene controles pendientes."
+                renderRow={(r: Recall) => (
+                  <li key={r.id} className="flex items-center gap-3 px-5 py-3" data-recall={r.id}>
+                    <span className={`w-28 shrink-0 text-sm font-semibold ${dueTone(r.days_left).text}`}>{dueLabel(r.days_left)}</span>
+                    <div className="flex-1 min-w-0">
+                      <CustomerLink id={r.customer?.id} className="block text-sm font-semibold text-slate-800 truncate">{r.customer?.name ?? '—'}</CustomerLink>
+                      <span className="block text-xs text-slate-500 truncate">{r.label}{r.service ? ` · ${r.service.name}` : ''}</span>
+                    </div>
+                    <span className="text-xs text-slate-500 whitespace-nowrap">{r.status_name}</span>
+                  </li>
+                )}
+              />
+            </div>
           </section>
         )}
       </div>

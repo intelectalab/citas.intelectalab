@@ -3,7 +3,7 @@
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CalendarDays, Clock, Edit2, Eye, MapPin, Power, Store, Users } from 'lucide-react';
+import { CalendarDays, Clock, Edit2, Eye, MapPin, Power, Star, Store, Trash2, Users } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
@@ -13,6 +13,8 @@ import { apiError } from '@/features/appointments/appointments';
 import FormBranch from './FormBranch';
 import BranchHoursPanel from './BranchHoursPanel';
 import { addressLabel, todayLabel, type Branch, type BranchList } from '../branches';
+import type { SedesSchemas } from '@/types/panel';
+import { useAuth } from '@/hooks/useAuth';
 
 const VIEWS = [
   { id: 'active', label: 'Activas' },
@@ -39,11 +41,14 @@ export default function BranchesTable() {
   const [editing, setEditing] = useState<Branch | null>(null);
   const [hoursFor, setHoursFor] = useState<Branch | null>(null);
   const [toggling, setToggling] = useState<Branch | null>(null);
+  const [removing, setRemoving] = useState<Branch | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [cashNote, setCashNote] = useState('');
+  const { can } = useAuth();
 
   const load = useCallback(() => {
-    api.get('/branches')
+    api.get<SedesSchemas['BranchList']>('/branches')
       .then((res) => setList(res.data))
       .catch((err) => { console.error('Error al cargar sucursales:', err); setList(null); });
   }, []);
@@ -51,6 +56,7 @@ export default function BranchesTable() {
   useEffect(() => { load(); }, [load]);
 
   const canManage = Boolean(list?.can_manage);
+  const canCreate = can('branches.create');
   const branches = (list?.branches ?? []).filter((b) => b.status === view);
   const inactiveCount = (list?.branches ?? []).filter((b) => b.status === 'inactive').length;
 
@@ -70,16 +76,40 @@ export default function BranchesTable() {
     }
   };
 
+  const addBlocked = list && !list.can_add
+    ? (list.multi_branch
+      ? `Tu plan permite hasta ${list.limit} ${list.limit === 1 ? 'sucursal activa' : 'sucursales activas'}. Para abrir otra, cambia de plan o desactiva una.`
+      : 'Tu plan incluye una sola sucursal. Para abrir otra necesitas un plan con Multisede.')
+    : undefined;
+
+  const makeMain = async (branch: Branch) => {
+    try {
+      setError('');
+      await api.post(`/branches/${branch.id}/main`);
+      load();
+    } catch (err) {
+      setError(apiError(err, 'No se pudo marcar la sede principal.'));
+    }
+  };
+
+  const confirmRemove = async () => {
+    if (!removing) return;
+
+    try {
+      setBusy(true);
+      setError('');
+      await api.delete(`/branches/${removing.id}`);
+      load();
+    } catch (err) {
+      setError(apiError(err, 'No se pudo eliminar la sucursal.'));
+    } finally {
+      setBusy(false);
+      setRemoving(null);
+    }
+  };
+
   const openNew = () => {
     setError('');
-
-    if (list && !list.can_add) {
-      setError(list.multi_branch
-        ? `Tu plan permite hasta ${list.limit} ${list.limit === 1 ? 'sucursal activa' : 'sucursales activas'}. Para abrir otra, cambia de plan o desactiva una.`
-        : 'Tu plan incluye una sola sucursal. Para abrir otra necesitas un plan con Multisede.');
-      return;
-    }
-
     setEditing(null);
     setFormOpen(true);
   };
@@ -124,6 +154,7 @@ export default function BranchesTable() {
           <span className="p-2 rounded-lg shrink-0 bg-brand-soft/20 text-brand-ink"><Store size={16} /></span>
           <div>
             <Link href={`/branches/${b.id}`} data-open={b.id} className={`${styles.customerName} hover:text-brand-accent transition-colors`}>{b.name}</Link>
+            {b.is_main && <span data-main-branch className="ml-2 inline-block px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-50 text-amber-700 align-middle">Principal</span>}
             <span className="block text-xs text-slate-500">{b.phone ?? 'Sin teléfono'}</span>
           </div>
         </div>
@@ -174,6 +205,11 @@ export default function BranchesTable() {
               <button title="Editar" onClick={() => { setEditing(b); setFormOpen(true); }} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
                 <Edit2 size={16} />
               </button>
+              {b.status === 'active' && !b.is_main && (
+                <button data-make-main={b.id} title="Marcar como sede principal" onClick={() => makeMain(b)} className={`${iconButton} hover:text-amber-600 hover:bg-amber-50`}>
+                  <Star size={16} />
+                </button>
+              )}
               <button
                 data-toggle={b.id}
                 title={b.status === 'active' ? 'Desactivar' : 'Volver a activar'}
@@ -182,6 +218,11 @@ export default function BranchesTable() {
               >
                 <Power size={16} />
               </button>
+              {b.status === 'inactive' && (
+                <button data-remove={b.id} title="Eliminar" onClick={() => { setError(''); setRemoving(b); }} className={`${iconButton} hover:text-red-600 hover:bg-red-50`}>
+                  <Trash2 size={16} />
+                </button>
+              )}
             </>
           )}
         </div>
@@ -206,12 +247,14 @@ export default function BranchesTable() {
   return (
     <div className="space-y-6 mb-8">
       <ErrorAlert message={error} />
+      {cashNote && <p data-without-cash className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">{cashNote} <Link href="/cash" className="font-bold underline underline-offset-2">Ir a Caja</Link></p>}
 
       <div className="mb-6">
         <DataTable<Branch>
           title="Sucursales"
           primaryActionLabel="Nueva sucursal"
-          onPrimaryAction={canManage ? openNew : undefined}
+          onPrimaryAction={canCreate ? openNew : undefined}
+          primaryActionBlocked={addBlocked}
           tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === 'active' ? list?.active : inactiveCount }))}
           activeTab={view}
           onTabChange={(id) => { setView(id); setActiveCard(''); }}
@@ -235,7 +278,7 @@ export default function BranchesTable() {
         />
       </div>
 
-      <FormBranch isOpen={formOpen} onClose={() => setFormOpen(false)} initialData={editing} onSaved={load} />
+      <FormBranch isOpen={formOpen} onClose={() => setFormOpen(false)} initialData={editing} onSaved={(saved) => { setCashNote(saved.without_cash ? `La sucursal ${saved.name} quedó sin caja: tu empresa no crea cajas solas. Crea una en Caja antes de cobrar en efectivo ahí.` : ''); load(); }} />
       <BranchHoursPanel isOpen={Boolean(hoursFor)} onClose={() => setHoursFor(null)} branch={hoursFor} onSaved={load} />
 
       <AppModal
@@ -250,6 +293,18 @@ export default function BranchesTable() {
         isLoading={busy}
         onConfirm={confirmToggle}
         onClose={() => setToggling(null)}
+      />
+
+      <AppModal
+        isOpen={Boolean(removing)}
+        variant="danger"
+        title="Eliminar sucursal"
+        message={`${removing?.name ?? ''} se borrará para siempre. Solo se puede si nunca tuvo citas, ventas ni otros registros; si los tiene, déjala desactivada.`}
+        confirmText="Sí, eliminar"
+        cancelText="Cancelar"
+        isLoading={busy}
+        onConfirm={confirmRemove}
+        onClose={() => setRemoving(null)}
       />
     </div>
   );

@@ -813,7 +813,24 @@ class Packages
         return self::ready() && Schema::hasColumn('package_plans', 'sell_online');
     }
 
-    public static function sellOnline(Tenant $tenant, Customer $customer, object $plan, Branch $branch): object
+    public static function onlineCoupon(Tenant $tenant, Customer $customer, object $plan, Branch $branch, ?string $code): ?array
+    {
+        $code = trim((string) $code);
+
+        if ($code === '') {
+            return null;
+        }
+
+        $price = round((float) $plan->price, 2);
+
+        return Coupons::check($tenant->id, $code, $price, Currency::of($tenant), [
+            'branch_id'   => $branch->id,
+            'customer_id' => $customer->id,
+            'lines'       => [['item_type' => 'package', 'reference_id' => $plan->id, 'total' => $price]],
+        ]);
+    }
+
+    public static function sellOnline(Tenant $tenant, Customer $customer, object $plan, Branch $branch, ?string $couponCode = null): object
     {
         $c = self::conditionsOf($plan);
 
@@ -827,8 +844,9 @@ class Packages
 
         $rules = Sales::rules($tenant);
         $price = round((float) $plan->price, 2);
+        $applied = self::onlineCoupon($tenant, $customer, $plan, $branch, $couponCode);
         $lineTax = Taxes::forLine($tenant->id, 'package', $plan->id, (float) $rules['tax_rate']);
-        $totals = Sales::totals($rules, $price, 0, 0, [['amount' => $price] + $lineTax]);
+        $totals = Sales::totals($rules, $price, $applied['discount'] ?? 0, 0, [['amount' => $price] + $lineTax]);
         $tax = $totals['tax'];
         $total = $totals['total'];
         $id = (string) \Illuminate\Support\Str::uuid();
@@ -841,7 +859,7 @@ class Packages
             'code'               => Codes::next($tenant->id, 'sale'),
             'status'             => 'pending',
             'subtotal'           => $price,
-            'discount'           => 0,
+            'discount'           => $totals['discount'],
             'tax'                => $tax,
             'total'              => $total,
             'paid'               => 0,
@@ -866,6 +884,10 @@ class Packages
             'discount'     => 0,
             'total'        => $price,
         ] + Taxes::itemColumns($lineTax) + (Schema::hasColumn('sale_items', 'position') ? ['position' => 0] : []) + (Schema::hasColumn('sale_items', 'details') ? ['details' => json_encode(['plan' => self::snapshot($plan)])] : []));
+
+        if ($applied) {
+            Coupons::redeem($applied['coupon'], $id, $customer->id, $applied['discount']);
+        }
 
         return DB::table('sales')->where('id', $id)->first();
     }
@@ -1018,7 +1040,8 @@ class Packages
                 $week = intdiv((int) $weekStart->diffInDays($cursor->copy()->startOfWeek(Carbon::SUNDAY)), 7);
 
                 if ($week % $step === 0 && $days->has($cursor->dayOfWeek)) {
-                    $slots[] = ['date' => $cursor->format('Y-m-d'), 'time' => $days[$cursor->dayOfWeek]['time'] ?: $time];
+                    $slots[] = ['date' => $cursor->format('Y-m-d'), 'time' => ($days[$cursor->dayOfWeek]['time'] ?? null) ?: $time]
+                        + (!empty($days[$cursor->dayOfWeek]['professional_id']) ? ['professional_id' => $days[$cursor->dayOfWeek]['professional_id']] : []);
                 }
             }
 

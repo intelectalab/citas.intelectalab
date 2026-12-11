@@ -11,29 +11,10 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 
-interface LinkConfig {
-  enabled: boolean;
-  title: string | null;
-  bio: string | null;
-  links: { label: string; url: string }[];
-  show_reviews: boolean;
-  show_whatsapp: boolean;
-  show_location: boolean;
-  show_promotions?: boolean;
-  show_gift_cards?: boolean;
-}
+import type { CanalesSchemas } from '@/types/panel';
+type LinkConfig = CanalesSchemas['LinkConfig'];
 
-interface Payload {
-  visits?: { last_30: number; bookings_30: number; total: number } | null;
-  link_page: LinkConfig;
-  link_page_url: string;
-  channels: { key: string; label: string; url: string }[];
-  channels_ready: boolean;
-  google: { enabled: boolean; booking_url: string; reserve: { available: boolean; message: string } };
-  tracking: { ga4_id: string | null; meta_pixel_id: string | null };
-  open: boolean;
-  has_whatsapp?: boolean;
-}
+type Payload = CanalesSchemas['LinkPage'];
 
 const cardClass = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4';
 

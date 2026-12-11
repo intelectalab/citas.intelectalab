@@ -285,11 +285,13 @@ it('cancelada deja de dar beneficios y no se puede pausar ni renovar', function 
 
 it('vender otro plan cambia de plan y la devolución lo deshace', function () {
     [, $vieja] = ($this->venderMembresia)(($this->crearPlan)());
-    $otro = ($this->crearPlan)(['name' => 'Plan Premium', 'discount_percent' => 20, 'items' => []]);
+    $otro = ($this->crearPlan)(['name' => 'Plan Premium', 'price' => 200, 'discount_percent' => 20, 'items' => []]);
 
     $vista = ($this->vistaPrevia)([['type' => 'membership', 'id' => $otro['id']]]);
     expect($vista['lines'][0]['description'])->toBe('Cambio de plan: Plan Premium')
-        ->and($vista['lines'][0]['membership_plan']['replaces']['code'])->toBe($vieja->code);
+        ->and($vista['lines'][0]['membership_plan']['replaces']['code'])->toBe($vieja->code)
+        ->and(money($vista['lines'][0]['membership_plan']['replaces']['credit']))->toBe(100.0)
+        ->and(money($vista['lines'][0]['total']))->toBe(100.0);
 
     $venta = $this->sell($this->co, [['type' => 'membership', 'id' => $otro['id']]], ['customer_id' => $this->clienta->id]);
     $this->pay($this->co, $venta['id'], ['method' => 'card', 'amount' => $venta['total']])->assertOk()->assertJsonPath('memberships.0.replaced', $vieja->code);

@@ -106,11 +106,11 @@ export default function PortalAppointmentCard({ appointment, featured = false, b
             <p data-deposit className="flex items-start gap-1.5 text-xs font-medium text-brand-ink">
               <Wallet size={14} className="shrink-0 mt-0.5" />
               {appointment.deposit.outcome === 'refund_due'
-                ? `Cancelaste a tiempo: la sede te devolverá el adelanto de ${money(appointment.deposit.amount, appointment.deposit.currency)}.`
+                ? `La sede te devolverá el adelanto de ${money(appointment.deposit.amount, appointment.deposit.currency)}.`
                 : appointment.deposit.outcome === 'refunded'
                   ? `Se te devolvió el adelanto de ${money(appointment.deposit.amount, appointment.deposit.currency)}.`
                   : appointment.deposit.outcome === 'credited'
-                    ? `Cancelaste a tiempo: el adelanto de ${money(appointment.deposit.amount, appointment.deposit.currency)} quedó como saldo a favor para tu próxima compra o cita.`
+                    ? `El adelanto de ${money(appointment.deposit.amount, appointment.deposit.currency)} quedó como saldo a favor para tu próxima compra o cita.`
                   : appointment.deposit.outcome === 'retained'
                     ? `El adelanto de ${money(appointment.deposit.amount, appointment.deposit.currency)} quedó para la sede porque la cita se canceló tarde o no asististe.`
                     : `Pagaste ${money(appointment.deposit.amount, appointment.deposit.currency)} de adelanto. ${appointment.deposit.balance > 0 ? `Falta ${money(appointment.deposit.balance, appointment.deposit.currency)}, que pagas en la sede.` : ''}`}

@@ -150,7 +150,49 @@ class CashController extends Controller
             'tolerance'     => Sales::rules($tenant)['cash_tolerance'],
             'can_review'    => ($session->review_status ?? null) === 'pending' && $request->user()->allows('cash.approve')
                 && ($session->closed_by !== $request->user()->id || $request->user()->isTenantAdmin()),
+            'can_reopen'    => $request->user()->allows('cash.approve') && $this->reopenBlocked($session) === null,
         ]);
+    }
+
+    private function reopenBlocked(object $session): ?string
+    {
+        if ($session->status !== 'closed') {
+            return 'Este turno sigue abierto.';
+        }
+
+        $later = DB::table('cash_sessions')->where('cash_register_id', $session->cash_register_id)->where('id', '!=', $session->id)
+            ->where(fn ($q) => $q->where('status', 'open')->orWhere('opened_at', '>', $session->opened_at))->exists();
+
+        return $later ? 'Solo se puede reabrir el último turno de la caja, y si no hay otro abierto.' : null;
+    }
+
+    public function reopen(Request $request, string $session)
+    {
+        $tenant = $this->tenant($request);
+        $reason = trim((string) $request->validate(['reason' => 'required|string|min:3|max:255'], ['reason.required' => 'Escribe por qué reabres el turno.'])['reason']);
+
+        return DB::transaction(function () use ($tenant, $session, $reason, $request) {
+            $row = $this->session($tenant, $session, true);
+            Access::assertBranch($request->user(), $row->branch_id, true);
+            DB::table('cash_registers')->where('id', $row->cash_register_id)->lockForUpdate()->first();
+
+            if ($blocked = $this->reopenBlocked($row)) {
+                abort(409, $blocked);
+            }
+
+            DB::table('cash_sessions')->where('id', $row->id)->update([
+                'status' => 'open', 'closed_by' => null, 'closed_at' => null, 'expected_amount' => null, 'closing_amount' => null, 'difference' => null, 'closing_notes' => null,
+            ] + (Cash::reviewReady() ? ['review_status' => null, 'reviewed_by' => null, 'reviewed_at' => null, 'review_notes' => null] : []) + (Schema::hasColumn('cash_sessions', 'closing_count') ? ['closing_count' => null] : []));
+
+            Audit::log($request, 'cash.reopened', [
+                'tenant' => $tenant->id, 'entity_type' => 'cash_session', 'entity_id' => $row->id,
+                'entity_label' => DB::table('cash_registers')->where('id', $row->cash_register_id)->value('name'), 'branch_id' => $row->branch_id,
+                'before' => array_filter(['counted' => $row->closing_amount !== null ? round((float) $row->closing_amount, 2) : null, 'difference' => $row->difference !== null ? round((float) $row->difference, 2) : null, 'notes' => $row->closing_notes], fn ($v) => $v !== null),
+                'after'  => ['reason' => $reason],
+            ]);
+
+            return response()->json(Cash::present($this->session($tenant, $row->id), true));
+        });
     }
 
     public function storeRegister(Request $request)

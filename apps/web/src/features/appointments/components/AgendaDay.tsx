@@ -25,7 +25,7 @@ import {
   type Appointment,
 } from '../appointments';
 
-import type { AgendaSchemas } from '@/types/panel';
+import type { AgendaSchemas, SedesSchemas } from '@/types/panel';
 type DayProfessional = AgendaSchemas['AgendaDayProfessional'];
 
 interface PendingMove {
@@ -33,12 +33,17 @@ interface PendingMove {
   professional: { id: string; display_name: string };
   date: string;
   time: string;
+  branchId: string;
+  duration?: number;
 }
 
 type DayRoom = AgendaSchemas['AgendaDayRoom'];
 
 interface DayColumn {
   id: string;
+  key: string;
+  branchId: string;
+  branchName: string;
   kind: 'pro' | 'room';
   name: string;
   schedules: { starts: string; ends: string }[];
@@ -50,12 +55,50 @@ interface DayColumn {
 type GroupBy = 'pro' | 'room';
 
 const GROUP_KEY = 'agenda.group-by';
+const BRANCH_KEY = 'agenda.branch';
+const ALL = 'all';
 
-const HATCH = 'repeating-linear-gradient(135deg, rgba(148,163,184,0.28) 0 4px, transparent 4px 8px)';
+type DayPart = { branchId: string; branchName: string; data: AgendaSchemas['AgendaDay'] };
 
-const MARKS: { test: (a: Appointment) => boolean; label: string }[] = [
+function mergeHolidays<T extends { name: string; closed: boolean; date?: string }>(parts: { branchName: string; holidays: T[] }[], strict: boolean): T[] {
+  const groups = new Map<string, { item: T; names: string[]; closed: number }>();
+  parts.forEach((part) => part.holidays.forEach((holiday) => {
+    const key = `${holiday.date ?? ''}|${holiday.name}`;
+    const group = groups.get(key) ?? { item: holiday, names: [], closed: 0 };
+    group.names.push(part.branchName);
+    group.closed += holiday.closed ? 1 : 0;
+    groups.set(key, group);
+  }));
+  return [...groups.values()].map(({ item, names, closed }) => ({
+    ...item,
+    name: names.length === parts.length ? item.name : `${item.name} (${names.join(', ')})`,
+    closed: strict ? closed === parts.length : closed > 0,
+  }));
+}
+
+function mergeRanges(parts: { branchName: string; data: RangePayload }[]): RangePayload {
+  const people = new Map<string, RangePayload['professionals'][number]>();
+  parts.forEach((part) => part.data.professionals.forEach((pro) => {
+    const known = people.get(pro.id);
+    people.set(pro.id, known ? { ...known, schedules: [...known.schedules, ...pro.schedules] } : pro);
+  }));
+  return {
+    ...parts[0].data,
+    holidays: mergeHolidays(parts.map((part) => ({ branchName: part.branchName, holidays: part.data.holidays })), true),
+    professionals: [...people.values()].sort((a, b) => a.display_name.localeCompare(b.display_name)),
+    blocks: parts.flatMap((part) => part.data.blocks),
+    appointments: parts.flatMap((part) => part.data.appointments).sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
+  };
+}
+
+const HATCH ='repeating-linear-gradient(135deg, rgba(148,163,184,0.28) 0 4px, transparent 4px 8px)';
+
+const MARKS: { test: (a: Appointment) => boolean; label: string; tone?: string }[] = [
+  { test: (a) => Boolean(a.confirmation_overdue), label: 'Sin confirmar a tiempo', tone: 'text-rose-700' },
   { test: (a) => ['online', 'portal', 'payment_link'].includes(a.source), label: 'En línea' },
   { test: (a) => Boolean(a.deposit_paid), label: 'Adelanto' },
+  { test: (a) => Boolean(a.paid) && !a.with_package, label: 'Pagada' },
+  { test: (a) => Boolean(a.with_package), label: 'Paquete' },
   { test: (a) => Boolean(a.is_virtual || a.video_url), label: 'Videollamada' },
   { test: (a) => a.source === 'walkin' || a.source === 'kiosk', label: 'Sin cita' },
 ];
@@ -137,7 +180,19 @@ export default function AgendaDay() {
   const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const [branchId, setBranchId] = useState('');
   const [slotInterval, setSlotInterval] = useState(15);
-  const [day, setDay] = useState<DayPayload | null>(null);
+  const [dayParts, setDayParts] = useState<DayPart[] | null>(null);
+  const allBranches = branchId === ALL;
+  const day = useMemo<DayPayload | null>(() => {
+    if (!dayParts?.length) return null;
+    if (dayParts.length === 1) return dayParts[0].data;
+    return {
+      ...dayParts[0].data,
+      holidays: mergeHolidays(dayParts.map((part) => ({ branchName: part.branchName, holidays: part.data.holidays ?? [] })), false),
+      professionals: dayParts.flatMap((part) => part.data.professionals),
+      rooms: dayParts.flatMap((part) => part.data.rooms ?? []),
+      appointments: dayParts.flatMap((part) => part.data.appointments),
+    };
+  }, [dayParts]);
   const [mode, setMode] = useState<ViewMode>('day');
   const [rangeData, setRangeData] = useState<RangePayload | null>(null);
   const [proFilter, setProFilter] = useState('');
@@ -169,14 +224,14 @@ export default function AgendaDay() {
   };
 
   const openBlock = (preset: { date?: string; time?: string; professional_id?: string; room_id?: string; scope?: 'room' } = {}) => {
-    setBlockPreset({ date, branch_id: branchId, ...preset });
+    setBlockPreset({ date, ...(allBranches ? {} : { branch_id: branchId }), ...preset });
     setBlockOpen(true);
   };
 
   const canBlock = can('blocks.create');
   useEffect(() => {
     if (!canBlock) return;
-    api.get('/availability-blocks/options').then((res) => setBlockOptions(res.data)).catch(() => setBlockOptions(null));
+    api.get<SedesSchemas['BlockOptions']>('/availability-blocks/options').then((res) => setBlockOptions(res.data)).catch(() => setBlockOptions(null));
   }, [canBlock]);
   const scrolledFor = useRef('');
 
@@ -216,13 +271,70 @@ export default function AgendaDay() {
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
   const [moving, setMoving] = useState(false);
   const [moveError, setMoveError] = useState('');
+  const [canOverride, setCanOverride] = useState(false);
+  const [moveForceable, setMoveForceable] = useState(false);
+  const [moveReason, setMoveReason] = useState('');
+  const resizing = useRef<{ appointment: Appointment; column: DayColumn; startY: number; base: number } | null>(null);
+  const justResized = useRef(false);
+  const [stretch, setStretch] = useState<{ id: string; minutes: number } | null>(null);
+
+  const stretchMinutes = (base: number, startY: number, clientY: number, startsAt: string) => {
+    const wanted = base + (clientY - startY) / PX;
+    const roomLeft = range.end - toMinutes(timeOf(startsAt));
+    return Math.max(slotInterval, Math.min(720, roomLeft, Math.round(wanted / slotInterval) * slotInterval));
+  };
+
+  const startStretch = (appointment: Appointment, column: DayColumn, event: React.PointerEvent<HTMLSpanElement>) => {
+    event.stopPropagation();
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizing.current = { appointment, column, startY: event.clientY, base: appointment.duration_minutes };
+    setStretch({ id: appointment.id, minutes: appointment.duration_minutes });
+  };
+
+  const moveStretch = (event: React.PointerEvent<HTMLSpanElement>) => {
+    const current = resizing.current;
+    if (!current) return;
+    event.stopPropagation();
+    const minutes = stretchMinutes(current.base, current.startY, event.clientY, current.appointment.starts_at);
+    setStretch((value) => (value?.minutes === minutes ? value : { id: current.appointment.id, minutes }));
+  };
+
+  const endStretch = (event: React.PointerEvent<HTMLSpanElement>) => {
+    const current = resizing.current;
+    if (!current) return;
+    event.stopPropagation();
+    resizing.current = null;
+    justResized.current = true;
+    window.setTimeout(() => { justResized.current = false; }, 0);
+    const minutes = stretchMinutes(current.base, current.startY, event.clientY, current.appointment.starts_at);
+    setStretch(null);
+    if (minutes === current.base || !current.appointment.professional) return;
+    setMoveError('');
+    setMoveForceable(false);
+    setMoveReason('');
+    setPendingMove({
+      appointment: current.appointment,
+      professional: current.appointment.professional,
+      date: current.appointment.starts_at.slice(0, 10),
+      time: timeOf(current.appointment.starts_at),
+      branchId: current.appointment.branch?.id ?? current.column.branchId,
+      duration: minutes,
+    });
+  };
 
   const load = useCallback(() => {
     if (!branchId) return;
+    const targets = branchId === ALL ? branches : branches.filter((b) => b.id === branchId).concat(branches.some((b) => b.id === branchId) ? [] : [{ id: branchId, name: '' }]);
+    if (!targets.length) return;
 
     const request = mode === 'day'
-      ? api.get<AgendaSchemas['AgendaDay']>('/appointments/day', { params: { date, branch_id: branchId } }).then((res) => setDay(res.data))
-      : api.get<AgendaSchemas['AgendaRange']>('/appointments/range', { params: { from: span.from, to: span.to, branch_id: branchId } }).then((res) => setRangeData(res.data));
+      ? Promise.all(targets.map((branch) => api.get<AgendaSchemas['AgendaDay']>('/appointments/day', { params: { date, branch_id: branch.id } })
+          .then((res) => ({ branchId: branch.id, branchName: branch.name, data: res.data }))))
+          .then((parts) => setDayParts(parts))
+      : Promise.all(targets.map((branch) => api.get<AgendaSchemas['AgendaRange']>('/appointments/range', { params: { from: span.from, to: span.to, branch_id: branch.id } })
+          .then((res) => ({ branchName: branch.name, data: res.data }))))
+          .then((parts) => setRangeData(parts.length === 1 ? parts[0].data : mergeRanges(parts)));
 
     request
       .then(() => {
@@ -231,7 +343,7 @@ export default function AgendaDay() {
       })
       .catch((err) => setError(apiError(err, 'No se pudo cargar la agenda.')))
       .finally(() => setLoading(false));
-  }, [date, branchId, mode, span]);
+  }, [date, branchId, mode, span, branches]);
 
   const { openNew, openDetail, panels, isOpen: panelOpen } = useAppointmentPanels(load);
 
@@ -308,8 +420,12 @@ export default function AgendaDay() {
       .then((res) => {
         setBranches(res.data.branches ?? []);
         setSlotInterval(res.data.slot_interval || 15);
-        const list: { id: string }[] = res.data.branches ?? [];
-        setBranchId((current) => (current && list.some((b) => b.id === current) ? current : list[0]?.id ?? ''));
+        setCanOverride(Boolean(res.data.can_override));
+        const list: { id: string; is_main?: boolean }[] = res.data.branches ?? [];
+        let remembered = '';
+        try { remembered = localStorage.getItem(BRANCH_KEY) ?? ''; } catch {}
+        const preferred = (remembered === ALL && list.length > 1 ? ALL : undefined) ?? list.find((b) => b.id === remembered)?.id ?? list.find((b) => b.is_main)?.id ?? list[0]?.id ?? '';
+        setBranchId((current) => (current && (list.some((b) => b.id === current) || (current === ALL && list.length > 1)) ? current : preferred));
         if (!res.data.branches?.length) setLoading(false);
       })
       .catch((err) => { setError(apiError(err, 'No se pudo cargar la agenda.')); setLoading(false); });
@@ -355,35 +471,45 @@ export default function AgendaDay() {
   const roomsAvailable = (day?.rooms?.length ?? 0) > 0;
   const byRoom = groupBy === 'room' && roomsAvailable;
   const professionals: DayColumn[] = useMemo(() => {
-    if (byRoom) {
-      const open = day?.professionals.flatMap((p) => p.schedules) ?? [];
-      return (day?.rooms ?? []).map((room) => ({
-        id: room.id,
-        kind: 'room' as const,
-        name: room.name,
-        sub: room.active ? room.description || 'Sala' : 'Fuera de uso',
-        schedules: open,
-        blocks: room.blocks,
+    const parts = dayParts ?? [];
+    const many = parts.length > 1;
+    return parts.flatMap((part): DayColumn[] => {
+      const branch = { branchId: part.branchId, branchName: many ? part.branchName : '' };
+      if (byRoom) {
+        const open = part.data.professionals.flatMap((p) => p.schedules);
+        return (part.data.rooms ?? []).map((room) => ({
+          id: room.id,
+          key: many ? `${part.branchId}:${room.id}` : room.id,
+          ...branch,
+          kind: 'room' as const,
+          name: room.name,
+          sub: room.active ? room.description || 'Sala' : 'Fuera de uso',
+          schedules: open,
+          blocks: room.blocks,
+        }));
+      }
+      return part.data.professionals.map((p) => ({
+        id: p.id,
+        key: many ? `${part.branchId}:${p.id}` : p.id,
+        ...branch,
+        kind: 'pro' as const,
+        name: p.display_name,
+        sub: p.schedules.length ? p.schedules.map((s) => `${s.starts}–${s.ends}`).join(' · ') : 'Sin horario este día',
+        schedules: p.schedules,
+        blocks: p.blocks,
+        occupancy: p.occupancy,
       }));
-    }
-    return (day?.professionals ?? []).map((p) => ({
-      id: p.id,
-      kind: 'pro' as const,
-      name: p.display_name,
-      sub: p.schedules.length ? p.schedules.map((s) => `${s.starts}–${s.ends}`).join(' · ') : 'Sin horario este día',
-      schedules: p.schedules,
-      blocks: p.blocks,
-      occupancy: p.occupancy,
-    }));
-  }, [day, byRoom]);
-  const inColumn = (appointment: Appointment, column: DayColumn) => (column.kind === 'room' ? appointment.room?.id === column.id : appointment.professional?.id === column.id);
-  const countFor = (columnId: string) => {
-    const column = professionals.find((c) => c.id === columnId);
+    });
+  }, [dayParts, byRoom]);
+  const inColumn = (appointment: Appointment, column: DayColumn) => (!column.branchName || appointment.branch?.id === column.branchId)
+    && (column.kind === 'room' ? appointment.room?.id === column.id : appointment.professional?.id === column.id);
+  const countFor = (columnKey: string) => {
+    const column = professionals.find((c) => c.key === columnKey);
     return column ? visible.filter((a) => inColumn(a, column)).length : 0;
   };
-  const focused = professionals.find((p) => p.id === focusPro)
+  const focused = professionals.find((p) => p.key === focusPro || p.id === focusPro)
     ?? professionals.find((p) => p.id === day?.my_professional_id)
-    ?? professionals.find((p) => countFor(p.id) > 0)
+    ?? professionals.find((p) => countFor(p.key) > 0)
     ?? professionals[0];
   const phoneList = isPhone && phoneView === 'list';
   const columns = isPhone && focused ? [focused] : professionals;
@@ -409,7 +535,7 @@ export default function AgendaDay() {
 
     const offset = event.clientY - event.currentTarget.getBoundingClientRect().top;
     const minutes = range.start + Math.floor(offset / PX / slotInterval) * slotInterval;
-    openNew({ date, time: fromMinutes(minutes), ...(column.kind === 'pro' ? { professional_id: column.id } : {}), branch_id: branchId });
+    openNew({ date, time: fromMinutes(minutes), ...(column.kind === 'pro' ? { professional_id: column.id } : {}), branch_id: column.branchId });
   };
 
   const dropMinutes = (event: React.DragEvent<HTMLDivElement>) => {
@@ -435,14 +561,27 @@ export default function AgendaDay() {
     if (!dragged) return;
     const professional = column.kind === 'pro' ? { id: column.id, display_name: column.name } : dragged.professional;
     if (!professional) return;
-    if (dragged.professional?.id === professional.id && timeOf(dragged.starts_at) === time) return;
+    if (dragged.professional?.id === professional.id && timeOf(dragged.starts_at) === time && (dragged.branch?.id ?? column.branchId) === column.branchId) return;
 
     setMoveError('');
-    setPendingMove({ appointment: dragged, professional, date, time });
+    setMoveForceable(false);
+    setMoveReason('');
+    setPendingMove({ appointment: dragged, professional, date, time, branchId: column.branchId });
+  };
+
+  const closeMove = () => {
+    setPendingMove(null);
+    setMoveError('');
+    setMoveForceable(false);
+    setMoveReason('');
   };
 
   const confirmMove = async () => {
     if (!pendingMove) return;
+    if (moveForceable && !moveReason.trim()) {
+      setMoveError('Escribe el motivo para moverla de todos modos.');
+      return;
+    }
 
     try {
       setMoving(true);
@@ -450,11 +589,15 @@ export default function AgendaDay() {
       await api.post(`/appointments/${pendingMove.appointment.id}/reschedule`, {
         starts_at: `${pendingMove.date}T${pendingMove.time}`,
         professional_id: pendingMove.professional.id,
-        branch_id: branchId,
+        ...(pendingMove.duration ? { duration_minutes: pendingMove.duration } : {}),
+        branch_id: pendingMove.branchId,
+        ...(moveForceable && moveReason.trim() ? { override_reason: moveReason.trim() } : {}),
       });
-      setPendingMove(null);
+      closeMove();
       load();
     } catch (err) {
+      const data = (err as { response?: { data?: { code?: string; overridable?: boolean } } })?.response?.data;
+      setMoveForceable(Boolean(data?.code === 'SLOT_UNAVAILABLE' && data?.overridable && canOverride));
       setMoveError(apiError(err, 'No se pudo mover la cita.'));
     } finally {
       setMoving(false);
@@ -491,8 +634,8 @@ export default function AgendaDay() {
                 ariaLabel="Sede"
                 clearable={false}
                 value={branchId}
-                onChange={(e) => setBranchId(String(e.target.value))}
-                options={branches.map((branch) => ({ value: branch.id, label: branch.name }))}
+                onChange={(e) => { const next = String(e.target.value); setBranchId(next); try { localStorage.setItem(BRANCH_KEY, next); } catch {} }}
+                options={[{ value: ALL, label: 'Todas las sedes' }, ...branches.map((branch) => ({ value: branch.id, label: branch.name }))]}
               />
             </div>
           )}
@@ -580,7 +723,7 @@ export default function AgendaDay() {
 
           <Can permission="agenda.create" what="agendar citas"><button
             type="button"
-            onClick={() => openNew({ date, branch_id: branchId })}
+            onClick={() => openNew({ date, ...(allBranches ? {} : { branch_id: branchId }) })}
             className="flex items-center gap-2 px-4 py-2 text-sm font-bold bg-brand text-white rounded-lg hover:bg-brand-hover shadow-sm transition-colors"
           >
             <Plus size={16} className="text-brand-soft stroke-[2.5]" /> Nueva cita
@@ -627,7 +770,7 @@ export default function AgendaDay() {
           className={`text-sm rounded-lg px-3 py-2 border ${holiday.closed ? 'text-rose-700 bg-rose-50 border-rose-200' : 'text-sky-700 bg-sky-50 border-sky-200'}`}
         >
           <span className="font-semibold">Feriado: {holiday.name}.</span>{' '}
-          {holiday.closed ? 'La sede cierra este día: no se ofrecen horarios ni se puede agendar.' : 'Se atiende con normalidad.'}
+          {!holiday.closed ? 'Se atiende con normalidad.' : holiday.open_from ? `Solo se atiende de ${holiday.open_from} a ${holiday.open_until}: fuera de esas horas no se puede agendar.` : 'La sede cierra este día: no se ofrecen horarios ni se puede agendar.'}
         </p>
       ))}
 
@@ -647,11 +790,11 @@ export default function AgendaDay() {
               slotInterval={slotInterval}
               onOpen={openDetail}
               onDay={openDay}
-              onNew={(newDate, time) => openNew({ date: newDate, time, branch_id: branchId, ...(proFilter ? { professional_id: proFilter } : {}) })}
+              onNew={(newDate, time) => openNew({ date: newDate, time, ...(allBranches ? {} : { branch_id: branchId }), ...(proFilter ? { professional_id: proFilter } : {}) })}
               onMove={(appointment, newDate, time) => {
                 if (!appointment.professional) return;
                 setMoveError('');
-                setPendingMove({ appointment, professional: appointment.professional, date: newDate, time });
+                setPendingMove({ appointment, professional: appointment.professional, date: newDate, time, branchId: appointment.branch?.id ?? branchId });
               }}
             />
           ) : (
@@ -702,18 +845,18 @@ export default function AgendaDay() {
               {!phoneList && (
                 <div className="flex gap-1.5 overflow-x-auto -mx-2.5 px-2.5 pb-0.5" data-phone-pros>
                   {professionals.map((professional) => {
-                    const selected = focused?.id === professional.id;
+                    const selected = focused?.key === professional.key;
                     return (
                       <button
-                        key={professional.id}
+                        key={professional.key}
                         type="button"
                         data-phone-pro={professional.id}
                         aria-pressed={selected}
-                        onClick={() => setFocusPro(professional.id)}
+                        onClick={() => setFocusPro(professional.key)}
                         className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap ${selected ? 'border-brand bg-brand-soft/20 text-brand-ink' : 'border-slate-200 bg-white text-slate-600'}`}
                       >
-                        {professional.name}
-                        <span className={`px-1.5 rounded-full text-[11px] ${selected ? 'bg-brand text-white' : 'bg-slate-100 text-slate-600'}`}>{countFor(professional.id)}</span>
+                        {professional.name}{professional.branchName ? ` · ${professional.branchName}` : ''}
+                        <span className={`px-1.5 rounded-full text-[11px] ${selected ? 'bg-brand text-white' : 'bg-slate-100 text-slate-600'}`}>{countFor(professional.key)}</span>
                       </button>
                     );
                   })}
@@ -733,6 +876,7 @@ export default function AgendaDay() {
                       <span className="w-12 shrink-0 text-sm font-bold text-brand-ink tabular-nums">{timeOf(appointment.starts_at)}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold text-slate-800 truncate">{appointment.dependent?.name ?? appointment.customer?.name}</span>
+                        {appointment.confirmation_overdue && <span className="block text-[11px] font-semibold text-rose-700" data-overdue>Sin confirmar a tiempo</span>}
                         <span className="block text-xs text-slate-500 truncate">{appointment.service?.name}{appointment.professional ? ` · ${appointment.professional.display_name}` : ''}{appointment.room ? ` · ${appointment.room.name}` : ''}</span>
                       </span>
                       <span className={`shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${style.block}`}>
@@ -749,12 +893,13 @@ export default function AgendaDay() {
               <div className="flex border-b border-slate-200 bg-slate-50">
                 <div className="w-11 sm:w-16 shrink-0" />
                 {columns.map((professional) => (
-                  <div key={professional.id} className="flex-1 min-w-[200px] px-3 py-3 border-l border-slate-200">
+                  <div key={professional.key} className="flex-1 min-w-[200px] px-3 py-3 border-l border-slate-200">
+                    {professional.branchName && <span className="block text-[11px] font-bold uppercase tracking-wider text-brand-accent truncate" data-column-branch>{professional.branchName}</span>}
                     {professional.kind === 'pro'
                       ? <ProfessionalLink id={professional.id} className="block text-sm font-bold text-slate-800 truncate">{professional.name}</ProfessionalLink>
                       : <span className="block text-sm font-bold text-slate-800 truncate" data-room-column={professional.id}>{professional.name}</span>}
                     <span className="block text-xs text-slate-500">
-                      {professional.sub}{professional.kind === 'room' ? ` · ${countFor(professional.id)} ${countFor(professional.id) === 1 ? 'cita' : 'citas'}` : ''}
+                      {professional.sub}{professional.kind === 'room' ? ` · ${countFor(professional.key)} ${countFor(professional.key) === 1 ? 'cita' : 'citas'}` : ''}
                     </span>
                     {professional.occupancy?.percent !== null && professional.occupancy?.percent !== undefined && (
                       <div className="mt-1.5 flex items-center gap-2" data-occupancy={professional.occupancy.percent} title={`${professional.occupancy.booked_minutes} de ${professional.occupancy.scheduled_minutes} ${professional.occupancy.scheduled_minutes === 1 ? 'minuto' : 'minutos'} de su horario tienen citas`}>
@@ -779,18 +924,20 @@ export default function AgendaDay() {
 
                 {columns.map((professional) => (
                   <div
-                    key={professional.id}
+                    key={professional.key}
                     data-column={professional.id}
+                    data-column-branch-id={professional.branchId}
                     onClick={(event) => newAt(professional, event)}
                     onDragOver={(event) => {
                       if (!dragging.current) return;
                       event.preventDefault();
                       const minutes = dropMinutes(event);
                       setDropTarget((current) =>
-                        current?.professionalId === professional.id && current.minutes === minutes ? current : { professionalId: professional.id, minutes });
+                        current?.professionalId === professional.key && current.minutes === minutes ? current : { professionalId: professional.key, minutes });
                     }}
                     onDrop={(event) => handleDrop(professional, event)}
                     title={can('agenda.create') ? 'Clic en un espacio libre para agendar' : undefined}
+                    data-off-hours
                     className={`flex-1 min-w-[200px] relative border-l border-slate-200 bg-slate-100 ${can('agenda.create') ? 'cursor-pointer' : ''}`}
                     style={{ height }}
                   >
@@ -821,17 +968,18 @@ export default function AgendaDay() {
                           data-block
                           onClick={(event) => event.stopPropagation()}
                           title={block.kind === 'held' ? 'Horario apartado mientras revisan el comprobante del adelanto' : block.reason ?? undefined}
-                          className={`absolute inset-x-0 border-y px-2 py-1 overflow-hidden cursor-not-allowed ${block.kind === 'held' ? 'bg-amber-50 border-amber-300 border-dashed' : 'bg-slate-200 border-slate-300'}`}
-                          style={{ top: from, height: to - from, ...(block.kind === 'held' ? {} : { backgroundImage: HATCH }) }}
+                          data-block-overridable={block.overridable ? '' : undefined}
+                          className={`absolute inset-x-0 border-y px-2 py-1 overflow-hidden cursor-not-allowed ${block.kind === 'held' ? 'bg-amber-50 border-amber-300 border-dashed' : block.overridable ? 'bg-sky-50 border-sky-200 border-dashed' : 'bg-slate-200 border-slate-300'}`}
+                          style={{ top: from, height: to - from, ...(block.kind === 'held' || block.overridable ? {} : { backgroundImage: HATCH }) }}
                         >
                           {block.kind === 'held'
                             ? <span className="text-[11px] font-semibold text-amber-700">Reserva por confirmar{block.reason ? ` · ${block.reason}` : ''}</span>
-                            : <span className="text-[11px] font-semibold text-slate-500">{professional.kind === 'room' ? 'Sala bloqueada' : 'No atiende'}{block.reason ? ` · ${block.reason}` : ''}</span>}
+                            : <span className={`text-[11px] font-semibold ${block.overridable ? 'text-sky-800' : 'text-slate-500'}`}>{professional.kind === 'room' ? 'Sala bloqueada' : 'No atiende'}{block.reason ? ` · ${block.reason}` : ''}{block.overridable ? ' · se puede forzar' : ''}</span>}
                         </div>
                       );
                     })}
 
-                    {dropTarget?.professionalId === professional.id && dragging.current && (
+                    {dropTarget?.professionalId === professional.key && dragging.current && (
                       <div
                         data-drop-target
                         className="absolute inset-x-1 rounded-lg border-2 border-dashed border-brand-accent bg-sky-50/70 px-2 py-0.5 pointer-events-none z-20"
@@ -856,7 +1004,8 @@ export default function AgendaDay() {
                       const from = top(toMinutes(timeOf(appointment.starts_at)));
                       const occupiedMinutes = Math.max(0, toMinutes(timeOf(appointment.occupied_until)) - toMinutes(timeOf(appointment.starts_at)))
                         || appointment.duration_minutes;
-                      const blockHeight = Math.max(22, Math.min(occupiedMinutes, appointment.duration_minutes) * PX - 2);
+                      const stretched = stretch?.id === appointment.id ? stretch.minutes : null;
+                      const blockHeight = Math.max(22, (stretched ?? Math.min(occupiedMinutes, appointment.duration_minutes)) * PX - 2);
                       const timing = appointment.timing;
                       const style = statusStyle(appointment.status);
 
@@ -867,13 +1016,14 @@ export default function AgendaDay() {
                           data-appointment={appointment.id}
                           draggable={appointment.can_reschedule}
                           onDragStart={(event) => {
+                            if (resizing.current) { event.preventDefault(); return; }
                             dragging.current = { appointment, grabOffset: event.clientY - event.currentTarget.getBoundingClientRect().top };
                             event.dataTransfer.effectAllowed = 'move';
                             event.dataTransfer.setData('text/plain', appointment.code);
                             setIsDragging(true);
                           }}
                           onDragEnd={endDrag}
-                          onClick={(event) => { event.stopPropagation(); openDetail(appointment.id); }}
+                          onClick={(event) => { event.stopPropagation(); if (justResized.current) return; openDetail(appointment.id); }}
                           title={`${appointment.code} · ${appointment.customer?.name ?? ''} · ${appointment.service?.name ?? ''}${appointment.room ? ` · ${appointment.room.name}` : ''} · ${appointment.status_name}${MARKS.filter((mark) => mark.test(appointment)).map((mark) => ` · ${mark.label}`).join('')}`}
                           className={`absolute rounded-lg border px-2 py-1 text-left overflow-hidden shadow-xs hover:shadow-md transition-shadow ${
                             appointment.can_reschedule ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
@@ -910,8 +1060,28 @@ export default function AgendaDay() {
                           {blockHeight >= 36 && MARKS.some((mark) => mark.test(appointment)) && (
                             <span className="flex flex-wrap gap-1 mt-0.5" data-marks>
                               {MARKS.filter((mark) => mark.test(appointment)).map((mark) => (
-                                <span key={mark.label} className="px-1 rounded bg-white/70 text-[10px] font-bold leading-tight">{mark.label}</span>
+                                <span key={mark.label} data-mark={mark.label} className={`px-1 rounded bg-white/70 text-[10px] font-bold leading-tight ${mark.tone ?? ''}`}>{mark.label}</span>
                               ))}
+                            </span>
+                          )}
+                          {stretched !== null && (
+                            <span data-stretch-label className="absolute right-1 bottom-2 px-1.5 rounded bg-white/90 text-[11px] font-bold text-brand-ink">
+                              Hasta {fromMinutes(toMinutes(timeOf(appointment.starts_at)) + stretched)} · {stretched} min
+                            </span>
+                          )}
+                          {appointment.can_reschedule && !RELEASED.includes(appointment.status) && (
+                            <span
+                              data-resize-handle
+                              aria-hidden
+                              title="Estira para cambiar la duración"
+                              onPointerDown={(event) => startStretch(appointment, professional, event)}
+                              onPointerMove={moveStretch}
+                              onPointerUp={endStretch}
+                              onPointerCancel={() => { resizing.current = null; setStretch(null); }}
+                              onClick={(event) => event.stopPropagation()}
+                              className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize touch-none flex items-end justify-center"
+                            >
+                              <span className="mb-0.5 w-6 h-0.5 rounded-full bg-current opacity-30" />
                             </span>
                           )}
                         </button>
@@ -919,7 +1089,7 @@ export default function AgendaDay() {
                     })}
 
                     {isToday && nowMinutes >= range.start && nowMinutes <= range.end && (
-                      <div ref={professional.id === columns[0]?.id ? nowLine : undefined} className="absolute inset-x-0 border-t-2 border-rose-500 pointer-events-none z-10" style={{ top: top(nowMinutes) }} />
+                      <div ref={professional.key === columns[0]?.key ? nowLine : undefined} className="absolute inset-x-0 border-t-2 border-rose-500 pointer-events-none z-10" style={{ top: top(nowMinutes) }} />
                     )}
                   </div>
                 ))}
@@ -949,7 +1119,7 @@ export default function AgendaDay() {
           Bloqueo, ausencia o preparación y limpieza
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-5 h-3 rounded border border-slate-200 bg-slate-100" />
+          <span data-off-hours className="w-5 h-3 rounded border border-slate-200 bg-slate-100" />
           Fuera de horario
         </span>
       </div>
@@ -968,7 +1138,7 @@ export default function AgendaDay() {
       <AppModal
         isOpen={pendingMove !== null}
         type="confirm"
-        title="¿Mover la cita?"
+        title={pendingMove?.duration ? '¿Cambiar la duración?' : '¿Mover la cita?'}
         message={pendingMove ? (
           <div className="space-y-3 pt-1">
             <p className="text-sm text-slate-600">
@@ -976,20 +1146,35 @@ export default function AgendaDay() {
             </p>
             <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-sm space-y-1">
               <p className="text-slate-500">
-                Ahora: <span className="font-semibold text-slate-700">{pendingMove.date !== pendingMove.appointment.starts_at.slice(0, 10) ? `${formatDate(pendingMove.appointment.starts_at.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' })}, ` : ''}{timeOf(pendingMove.appointment.starts_at)} con {pendingMove.appointment.professional?.display_name}</span>
+                Ahora: <span className="font-semibold text-slate-700">{pendingMove.date !== pendingMove.appointment.starts_at.slice(0, 10) ? `${formatDate(pendingMove.appointment.starts_at.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' })}, ` : ''}{pendingMove.duration ? `${timeOf(pendingMove.appointment.starts_at)} a ${timeOf(pendingMove.appointment.ends_at)} · ${pendingMove.appointment.duration_minutes} min` : `${timeOf(pendingMove.appointment.starts_at)} con ${pendingMove.appointment.professional?.display_name}`}</span>
               </p>
               <p className="text-slate-500">
-                Pasa a: <span className="font-semibold text-slate-900" data-move-to>{pendingMove.date !== pendingMove.appointment.starts_at.slice(0, 10) ? `${formatDate(pendingMove.date, { weekday: 'short', day: 'numeric', month: 'short' })}, ` : ''}{pendingMove.time} con {pendingMove.professional.display_name}</span>
+                Pasa a: <span className="font-semibold text-slate-900" data-move-to>{pendingMove.date !== pendingMove.appointment.starts_at.slice(0, 10) ? `${formatDate(pendingMove.date, { weekday: 'short', day: 'numeric', month: 'short' })}, ` : ''}{pendingMove.duration ? `${pendingMove.time} a ${fromMinutes(toMinutes(pendingMove.time) + pendingMove.duration)} · ${pendingMove.duration} min` : `${pendingMove.time} con ${pendingMove.professional.display_name}`}</span>
               </p>
             </div>
             <ErrorAlert message={moveError} />
+            {moveForceable && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2" data-move-force>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-amber-700">Mover de todos modos</label>
+                <p className="text-xs text-amber-700">Ese horario no está libre, pero puedes forzarlo indicando el motivo. Queda registrado en la cita.</p>
+                <input
+                  type="text"
+                  maxLength={255}
+                  aria-label="Motivo para mover de todos modos"
+                  placeholder="Ej. Urgencia"
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-soft/40"
+                  value={moveReason}
+                  onChange={(e) => setMoveReason(e.target.value)}
+                />
+              </div>
+            )}
           </div>
         ) : ''}
-        confirmText="Sí, mover"
+        confirmText={moveForceable ? (pendingMove?.duration ? 'Cambiar de todos modos' : 'Mover de todos modos') : pendingMove?.duration ? 'Sí, cambiar' : 'Sí, mover'}
         cancelText="No mover"
         isLoading={moving}
         onConfirm={confirmMove}
-        onClose={() => { setPendingMove(null); setMoveError(''); }}
+        onClose={closeMove}
       />
     </div>
   );

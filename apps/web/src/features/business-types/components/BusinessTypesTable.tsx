@@ -5,13 +5,16 @@ import Link from 'next/link';
 import { Layers, Pencil, Trash2, CheckCircle, XCircle, Eye, Building2, CircleDashed, RefreshCw, FolderX } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import { MODULE_GROUPS, OPTIONAL_MODULE_KEYS } from '@/lib/modules';
+import { useModuleCatalog } from '@/lib/useModuleCatalog';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
 import ModulesBubble from './ModulesBubble';
 import FormBusinessType, { type BusinessType } from './FormBusinessType';
+import type { RubrosSchemas } from '@/types/panel';
 
 export default function BusinessTypesTable() {
+  useModuleCatalog();
   const [types, setTypes] = useState<BusinessType[]>([]);
   const [activeTab, setActiveTab] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -51,7 +54,7 @@ export default function BusinessTypesTable() {
 
   const fetchTypes = async (search = '', currentFilters = filters) => {
     try {
-      const res = await api.get('/admin/business-types', { params: { search, ...currentFilters } });
+      const res = await api.get<RubrosSchemas['BusinessType'][]>('/admin/business-types', { params: { search, ...currentFilters } });
       setTypes(Array.isArray(res.data) ? res.data : []);
     } catch (error) {
       console.error('Error al cargar rubros:', error);
@@ -86,7 +89,7 @@ export default function BusinessTypesTable() {
       onConfirm: async () => {
         try {
           setIsActionLoading(true);
-          await api.delete(`/admin/business-types/${type.id}`);
+          await api.delete<RubrosSchemas['Message']>(`/admin/business-types/${type.id}`);
           fetchTypes(searchTerm, filters);
           setModalConfig(prev => ({ ...prev, isOpen: false }));
         } catch (error: any) {

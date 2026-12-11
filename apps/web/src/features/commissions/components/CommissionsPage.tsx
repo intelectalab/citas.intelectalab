@@ -15,6 +15,7 @@ import { formatMoney } from '@/lib/currency';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 import { STATUS_TONES, percentText, type CommissionEntry, type CommissionsPayload } from '../commissions';
+import type { ComisionesSchemas } from '@/types/panel';
 
 const VIEWS = [
   { id: 'all', label: 'Todas' },
@@ -80,7 +81,7 @@ export default function CommissionsPage() {
     setBusy(true);
     setNotice('');
     try {
-      const res = await api.post<{ message: string }>('/commissions/transition', { ids, to });
+      const res = await api.post<ComisionesSchemas['CommissionTransitionResult']>('/commissions/transition', { ids, to });
       setNotice(res.data.message);
       setError('');
       clear();
@@ -96,7 +97,7 @@ export default function CommissionsPage() {
     if (!data) return;
     setBusy(true);
     try {
-      const res = await api.post<{ message: string }>('/commissions/recalculate', { period: data.period });
+      const res = await api.post<ComisionesSchemas['CommissionRecalculateResult']>('/commissions/recalculate', { period: data.period });
       setNotice(res.data.message);
       setError('');
       load(data.period);
@@ -165,7 +166,7 @@ export default function CommissionsPage() {
       <Link href="/commissions/rules" data-link="rules" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-brand-ink hover:bg-slate-50">
         <ListChecks size={16} /> Reglas
       </Link>
-      {data.can.rules && (
+      {data.can.calculate && (
         <button type="button" data-recalculate onClick={() => setRecalculating(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-brand-ink hover:bg-slate-50">
           <RefreshCw size={16} /> Recalcular el mes
         </button>

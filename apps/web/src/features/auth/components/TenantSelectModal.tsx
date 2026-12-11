@@ -3,14 +3,8 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { Building2, ChevronRight, X } from 'lucide-react';
 
-export interface LoginAccount {
-  account_id: string;
-  account_type: 'staff' | 'customer';
-  tenant_id: string | null;
-  tenant_name: string;
-  business_type: string | null;
-  color: string | null;
-}
+import type { AccesosSchemas } from '@/types/panel';
+export type LoginAccount = AccesosSchemas['LoginAccount'];
 
 interface TenantSelectModalProps {
   isOpen: boolean;
@@ -98,7 +92,7 @@ export function TenantSelectModal({
                           {account.tenant_name}
                         </span>
                         <span className="block text-[11px] text-slate-500 font-medium truncate">
-                          {[account.business_type, account.account_type === 'customer' ? 'Portal de cliente' : 'Panel de la empresa']
+                          {[account.person_name, account.business_type, account.account_type === 'customer' ? 'Portal de cliente' : 'Panel de la empresa']
                             .filter(Boolean)
                             .join(' · ')}
                         </span>

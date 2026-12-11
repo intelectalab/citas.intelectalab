@@ -5,6 +5,7 @@ import Badge from '@/app/components/common/Badge';
 import SectionTitle from '@/app/components/common/SectionTitle';
 import BackLink from '@/app/components/common/BackLink';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
+import DateField from '@/app/components/common/DateField';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -29,6 +30,12 @@ const EVENT_LABELS: Record<string, string> = {
 
 type Drawer = 'pause' | 'cancel' | null;
 
+const dayAfter = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export default function MembershipDetail() {
   const params = useParams();
   const id = String(params?.id ?? '');
@@ -40,6 +47,7 @@ export default function MembershipDetail() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [reason, setReason] = useState('');
+  const [resumeOn, setResumeOn] = useState('');
 
   const load = useCallback(() => {
     if (!id) return;
@@ -56,6 +64,7 @@ export default function MembershipDetail() {
     setFormError('');
     setNotice('');
     setReason('');
+    setResumeOn('');
     setDrawer(which);
   };
 
@@ -142,7 +151,7 @@ export default function MembershipDetail() {
           )}
           {data.status === 'paused' && (
             <p className="p-3 bg-sky-50 border border-sky-200 rounded-xl text-sm text-sky-800" data-paused-note>
-              Pausada desde el {shortDate(data.paused_at)}. Mientras está pausada no da beneficios. Al reactivarla, los días pausada se suman a su vencimiento.
+              Pausada desde el {shortDate(data.paused_at)}{data.resume_on ? ` y se reactiva sola el ${shortDate(data.resume_on)}` : ''}. Mientras está pausada no da beneficios. Al reactivarla, los días pausada se suman a su vencimiento.
             </p>
           )}
           {data.status === 'cancelled' && (
@@ -256,11 +265,22 @@ export default function MembershipDetail() {
       </div>
 
       <FormDrawer isOpen={drawer === 'pause'} onClose={() => setDrawer(null)} title={`Pausar ${data.code}`} subtitle={`${data.name} · ${data.customer?.name ?? ''}`} icon={<PauseCircle size={20} />}>
-        <form className="space-y-5" data-pause-form onSubmit={(e) => { e.preventDefault(); submit(`/memberships/${id}/pause`, { reason }, () => 'Membresía pausada. Mientras esté pausada no da beneficios.'); }}>
-          <p className="text-sm text-slate-600">Para cuando el socio no puede venir por un tiempo, por ejemplo por un viaje o por salud. Mientras está pausada no da beneficios. Cuando vuelva, pulsa &quot;Reactivar&quot;: los días pausada se suman a su vencimiento.</p>
+        <form className="space-y-5" data-pause-form onSubmit={(e) => { e.preventDefault(); submit(`/memberships/${id}/pause`, { reason, resume_on: resumeOn || null }, (fresh) => (fresh.resume_on ? `Membresía pausada. Se reactiva sola el ${shortDate(fresh.resume_on)}.` : 'Membresía pausada. Mientras esté pausada no da beneficios.')); }}>
+          <p className="text-sm text-slate-600">Para cuando el socio no puede venir por un tiempo, por ejemplo por un viaje o por salud. Mientras está pausada no da beneficios. Cuando vuelva, se reactiva sola en la fecha de regreso o pulsa &quot;Reactivar&quot;: los días pausada se suman a su vencimiento.</p>
           <div>
             <label className={labelClass} htmlFor="pause-reason">Motivo *</label>
             <input id="pause-reason" required minLength={3} maxLength={255} placeholder='Ej. "viaja por un mes"' className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </div>
+          <div data-resume-on>
+            <label className={labelClass} htmlFor="pause-resume-on">Fecha de regreso (opcional)</label>
+            <DateField id="pause-resume-on" ariaLabel="Fecha de regreso" value={resumeOn} min={dayAfter(0)} max={data.max_pause_days > 0 ? dayAfter(data.max_pause_days - 1) : undefined} clearable onChange={setResumeOn} />
+            <p className="mt-1.5 text-xs text-slate-500">
+              {resumeOn
+                ? 'Ese día se reactiva sola.'
+                : data.max_pause_days > 0
+                  ? `Tu empresa permite pausar hasta ${data.max_pause_days} días. Sin fecha, se reactiva sola el ${shortDate(dayAfter(data.max_pause_days - 1))}.`
+                  : 'Sin fecha, queda pausada hasta que alguien pulse "Reactivar".'}
+            </p>
           </div>
           <ErrorAlert message={formError} />
           <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">

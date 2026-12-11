@@ -12,12 +12,13 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { PagedList } from '@/app/components/common/Pager';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
+import type { EmpresaSchemas } from '@/types/panel';
 
-type Action = 'create' | 'update' | 'skip' | 'error';
+type Action = EmpresaSchemas['MigrationAction'];
 
-interface PreviewRow { row: number; label: string; external: string | null; action: Action; errors: string[]; exists: boolean }
-interface Preview { rows: PreviewRow[]; missing_columns: string[]; counts: Record<Action, number> }
-interface HistoryItem { id: string; kind: string; label: string; file: string | null; created: number; updated: number; skipped: number; rejected: number; details: { row: number; label: string; reason: string }[]; by: string | null; at: string }
+type PreviewRow = EmpresaSchemas['MigrationPreviewRow'];
+type Preview = EmpresaSchemas['MigrationPreview'];
+type HistoryItem = EmpresaSchemas['MigrationHistoryItem'];
 
 const ACTIONS: Record<Action, { label: string; tone: string }> = {
   create: { label: 'Nuevo', tone: 'bg-emerald-50 text-emerald-700' },
@@ -49,7 +50,7 @@ export default function DataMigration() {
   const [shown, setShown] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    api.get('/data-migration').then((res) => { setHistory(res.data.history ?? []); setReady(Boolean(res.data.ready)); }).catch(() => undefined);
+    api.get<EmpresaSchemas['MigrationIndex']>('/data-migration').then((res) => { setHistory(res.data.history ?? []); setReady(Boolean(res.data.ready)); }).catch(() => undefined);
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -85,7 +86,7 @@ export default function DataMigration() {
 
   const downloadTemplate = async () => {
     try {
-      const res = await api.get(`/data-migration/${kind}/template`);
+      const res = await api.get<EmpresaSchemas['MigrationTemplate']>(`/data-migration/${kind}/template`);
       const { default: writeExcelFile } = await import('write-excel-file/browser');
       const columns = res.data.columns as { header: string; example: string }[];
       const label = ORDER.find((o) => o.value === kind)?.label ?? 'Datos';

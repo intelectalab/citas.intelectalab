@@ -42,6 +42,7 @@ class WaitlistEntry extends Model
         'date_to',
         'time_from',
         'time_to',
+        'windows',
         'notes',
         'status',
         'priority',
@@ -55,6 +56,7 @@ class WaitlistEntry extends Model
         'date_from'   => 'date',
         'date_to'     => 'date',
         'priority'    => 'integer',
+        'windows'     => 'array',
         'notified_at' => 'datetime',
     ];
 

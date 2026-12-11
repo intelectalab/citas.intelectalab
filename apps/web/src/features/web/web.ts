@@ -1,73 +1,15 @@
 import type { PublicPlan } from '@/features/subscriptions/components/PlanCard';
 
-export interface SiteFaq {
-  q: string;
-  a: string;
-}
+import type { SitioSchemas } from '@/types/panel';
+export type SiteFaq = SitioSchemas['SiteFaq'];
 
-export interface SitePayload {
-  product_name: string;
-  allow_signup: boolean;
-  url: string | null;
-  phone: string | null;
-  whatsapp: string | null;
-  whatsapp_message: string;
-  email: string | null;
-  seo_title: string | null;
-  seo_description: string | null;
-  texts: { rubros_title: string; rubros_text: string; pricing_title: string; pricing_text: string; cta_title: string; cta_text: string };
-  contact_form: boolean;
-  chat?: { enabled: boolean; greeting: string };
-  faq: SiteFaq[];
-  analytics: { ga4_id: string | null; meta_pixel_id: string | null };
-  cookie_banner: boolean;
-  cookie_text: string;
-  legal_name: string | null;
-  legal_tax_id: string | null;
-  landing: {
-    tag?: string | null;
-    title?: string;
-    highlight?: string | null;
-    description?: string | null;
-    primary_button?: string;
-    secondary_button?: string;
-    plans_title?: string;
-    plans_text?: string | null;
-    image_url?: string | null;
-    cards?: { icon: string; title: string; text?: string | null }[];
-  } | null;
-  brand: { logo_url?: string | null; short_name?: string | null; made_by?: string | null; made_by_url?: string | null } | null;
-  content?: SiteContent;
-}
+export type SitePayload = SitioSchemas['SitePayload'];
 
-export interface SiteTestimonial {
-  text: string;
-  name: string;
-  business: string | null;
-  rubro: string | null;
-  result: string | null;
-}
+export type SiteTestimonial = SitioSchemas['SiteTestimonial'];
 
-export interface SiteContent {
-  promo: { text: string; coupon: string | null } | null;
-  hero_video: string | null;
-  video: { url: string; title: string | null; chapters: { time: string; label: string }[] } | null;
-  trust_badges: { label: string; detail: string | null }[];
-  results: { value: string; label: string }[];
-  testimonials: SiteTestimonial[];
-  partners: { title: string; text: string | null; conditions: string | null } | null;
-  popup: { title: string; text: string | null; delay: number } | null;
-  demo: boolean;
-}
+export type SiteContent = SitioSchemas['SiteContent'];
 
-export interface SiteAddon {
-  code: string;
-  name: string;
-  description: string | null;
-  monthly_price: number;
-  currency: string;
-  currency_symbol: string;
-}
+export type SiteAddon = SitioSchemas['SiteAddon'];
 
 export const EMPTY_CONTENT: SiteContent = {
   promo: null, hero_video: null, video: null, trust_badges: [], results: [], testimonials: [], partners: null, popup: null, demo: true,
@@ -86,67 +28,15 @@ export function secondsOf(time: string): number {
   return (m || 0) * 60 + (s || 0);
 }
 
-export interface WebPlan extends PublicPlan {
-  slug: string;
-  tagline?: string | null;
-  price_yearly: number;
-  currency: string;
-  updated_at?: string;
-}
+export type WebPlan = SitioSchemas['WebPlan'];
 
-export interface WebBusinessType {
-  slug: string;
-  name: string;
-  short_name: string;
-  description: string | null;
-  icon: string | null;
-  color: string | null;
-  vocabulary: Record<string, string>;
-  updated_at?: string;
-  categories?: { name: string; services: { name: string; minutes: number; price: number; virtual: boolean; kind: string }[] }[];
-  modules_off?: string[];
-  dependents?: Record<string, unknown>;
-  group?: string | null;
-  record?: { name: string; fields: string[] } | null;
-  content?: {
-    h1: string;
-    sub: string;
-    pains: { before: string; after: string }[];
-    feats: { title: string; text: string }[];
-    plan: string | null;
-    faq: SiteFaq[];
-  } | null;
-}
+export type WebBusinessType = SitioSchemas['WebBusinessType'];
 
-export interface WebPost {
-  id: string;
-  slug: string;
-  title: string;
-  excerpt: string | null;
-  business_type: string | null;
-  business_type_name: string | null;
-  seo_title: string | null;
-  seo_description: string | null;
-  cover_url: string | null;
-  status: 'draft' | 'published';
-  published_at: string | null;
-  updated_at: string;
-  author: string | null;
-  reading_minutes: number;
-  body: string | null;
-  keyword?: string | null;
-  views?: number;
-}
+export type WebPost = SitioSchemas['WebPost'];
 
-export interface SiteData {
-  site: SitePayload;
-  plans: WebPlan[];
-  business_types: WebBusinessType[];
-  posts: WebPost[];
-  addons?: SiteAddon[];
-  rubro_groups?: { name: string; benefits: string[] }[];
-  heard_from?: { value: string; label: string }[];
-}
+export type SiteData = SitioSchemas['SiteData'];
+
+export type WebMessage = SitioSchemas['WebMessage'];
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 

@@ -1,23 +1,7 @@
-export type RecallStatus = 'pending' | 'notified' | 'booked' | 'done' | 'cancelled';
+import type { ControlesSchemas } from '@/types/panel';
+export type RecallStatus = ControlesSchemas['RecallStatus'];
 
-export interface Recall {
-  id: string;
-  label: string;
-  due_date: string;
-  days_left: number;
-  status: RecallStatus;
-  status_name: string;
-  notified_at: string | null;
-  notes: string | null;
-  closed_reason: string | null;
-  origin: 'record' | 'service' | 'manual';
-  source_code: string | null;
-  customer: { id: string; code: string; name: string; first_name: string; last_name: string; phone: string | null; email: string | null } | null;
-  dependent: { id: string; name: string; species: string | null } | null;
-  service: { id: string; name: string } | null;
-  professional: { id: string; display_name: string } | null;
-  appointment: { id: string; code: string; status: string; status_name: string; starts_at: string } | null;
-}
+export type Recall = ControlesSchemas['Recall'];
 
 export const RECALL_STATUS_STYLES: Record<RecallStatus, string> = {
   pending: 'bg-amber-50 text-amber-700',

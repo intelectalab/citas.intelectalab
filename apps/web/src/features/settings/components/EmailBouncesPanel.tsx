@@ -10,21 +10,10 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 
-interface Suppression {
-  id: string;
-  email: string;
-  reason: 'bounce' | 'complaint';
-  reason_label: string;
-  provider: string;
-  hits: number;
-  at: string;
-}
+import type { CanalesSchemas } from '@/types/panel';
+type Suppression = CanalesSchemas['Suppression'];
 
-interface BouncesPayload {
-  ready: boolean;
-  url: string;
-  items: Suppression[];
-}
+type BouncesPayload = CanalesSchemas['EmailBounces'];
 
 export default function EmailBouncesPanel({ canSave, noNotices = false, endpoint = '/messaging/email/bounces', platform = false }: { canSave: boolean; noNotices?: boolean; endpoint?: string; platform?: boolean }) {
   const [data, setData] = useState<BouncesPayload | null>(null);
@@ -33,7 +22,7 @@ export default function EmailBouncesPanel({ canSave, noNotices = false, endpoint
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get(endpoint).then((res) => setData(res.data)).catch(() => setData(null));
+    api.get<CanalesSchemas['EmailBounces']>(endpoint).then((res) => setData(res.data)).catch(() => setData(null));
   }, [endpoint]);
 
   if (!data) return null;
@@ -52,7 +41,7 @@ export default function EmailBouncesPanel({ canSave, noNotices = false, endpoint
     try {
       setBusy(id);
       setError('');
-      const res = await api.delete(`${endpoint}/${id}`);
+      const res = await api.delete<CanalesSchemas['EmailBounces']>(`${endpoint}/${id}`);
       setData(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudo quitar de la lista.'));

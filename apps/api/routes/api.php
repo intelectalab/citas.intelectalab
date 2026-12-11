@@ -108,8 +108,10 @@ Route::get('/webhooks/whatsapp/{tenant}', [\App\Http\Controllers\Api\WhatsAppWeb
 Route::post('/webhooks/whatsapp/{tenant}', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'receive'])->whereUuid('tenant')->middleware('throttle:600,1');
 Route::post('/webhooks/email/platform/{token}', [\App\Http\Controllers\Api\PlatformMailController::class, 'bounceWebhook'])->middleware('throttle:600,1');
 Route::post('/webhooks/email/{tenant}/{token}', [\App\Http\Controllers\Api\SmsSettingsController::class, 'webhook'])->middleware('throttle:600,1');
+Route::post('/webhooks/inbound-mail/{token}', [\App\Http\Controllers\Api\EmailInboxController::class, 'inbound'])->middleware('throttle:600,1');
 Route::get('/promotions/unsubscribe/{recipient}', [CampaignController::class, 'unsubscribeShow'])->middleware('throttle:60,1');
 Route::post('/promotions/unsubscribe/{recipient}', [CampaignController::class, 'unsubscribe'])->middleware('throttle:20,1');
+Route::post('/promotions/unsubscribe/{recipient}/undo', [CampaignController::class, 'resubscribe'])->middleware('throttle:20,1');
 Route::get('/promotions/click/{recipient}', [CampaignController::class, 'click'])->whereUuid('recipient')->name('promotions.click')->middleware(['signed:relative', 'throttle:120,1']);
 Route::get('/promotions/open/{recipient}', [CampaignController::class, 'open'])->whereUuid('recipient')->name('promotions.open')->middleware(['signed:relative', 'throttle:240,1']);
 Route::prefix('/public/appointment/{token}')->group(function () {
@@ -123,9 +125,17 @@ Route::prefix('/public/booking/{slug}')->where(['slug' => '[a-z0-9-]+'])->group(
     Route::get('/catalog', [\App\Http\Controllers\Api\PublicBookingController::class, 'publicCatalog'])->middleware('throttle:public-booking-read');
     Route::get('/availability', [\App\Http\Controllers\Api\PublicBookingController::class, 'publicAvailability'])->middleware('throttle:public-booking-read');
     Route::post('/appointments', [\App\Http\Controllers\Api\PublicBookingController::class, 'publicBook'])->middleware('throttle:public-booking-write');
+    Route::post('/hold', [\App\Http\Controllers\Api\PublicBookingController::class, 'publicHold'])->middleware('throttle:20,1');
     Route::get('/classes', [\App\Http\Controllers\Api\PublicClassController::class, 'index'])->middleware('throttle:public-booking-read');
     Route::post('/classes/{class}/enroll', [\App\Http\Controllers\Api\PublicClassController::class, 'enroll'])->middleware('throttle:public-booking-write');
 });
+Route::prefix('/public/booking/{slug}')->where(['slug' => '[a-z0-9-]+', 'post' => '[a-z0-9-]+'])->group(function () {
+    Route::get('/blog', [\App\Http\Controllers\Api\BlogController::class, 'publicIndex'])->middleware('throttle:public-booking-read');
+    Route::get('/blog/{post}', [\App\Http\Controllers\Api\BlogController::class, 'publicShow'])->middleware('throttle:public-booking-read');
+    Route::post('/blog/{post}/view', [\App\Http\Controllers\Api\BlogController::class, 'publicView'])->middleware('throttle:60,1,blog-view');
+    Route::get('/blog-covers/{post}', [\App\Http\Controllers\Api\BlogController::class, 'publicCover'])->middleware('throttle:240,1,blog-cover');
+});
+Route::get('/blog-images/{file}', [\App\Http\Controllers\Api\BlogController::class, 'image'])->where('file', '[a-f0-9-]{36}\.(jpg|png|webp)')->middleware('throttle:600,1,blog-images');
 Route::get('/public/booking/{slug}/days', [\App\Http\Controllers\Api\PublicBookingController::class, 'publicDays'])->where(['slug' => '[a-z0-9-]+'])->middleware('throttle:public-booking-read');
 Route::get('/public/link/{slug}', [\App\Http\Controllers\Api\PublicLinkController::class, 'show'])->where(['slug' => '[a-z0-9-]+'])->middleware('throttle:public-booking-read');
 Route::post('/public/link/{slug}/visit', [\App\Http\Controllers\Api\PublicLinkController::class, 'visit'])->where(['slug' => '[a-z0-9-]+'])->middleware('throttle:60,1,link-visit');
@@ -158,7 +168,9 @@ Route::prefix('v1')->middleware(['throttle:public-api-ip', \App\Http\Middleware\
 });
 
 Route::get('/modules', function () {
-    return SaasModule::orderBy('sort_order')->get(['key', 'name', 'is_core']);
+    $full = \Illuminate\Support\Facades\Schema::hasColumn('saas_modules', 'group_key');
+
+    return SaasModule::orderBy('sort_order')->get($full ? ['key', 'name', 'is_core', 'sort_order', 'group_key', 'group_title', 'group_sort', 'hint', 'off_effect'] : ['key', 'name', 'is_core', 'sort_order']);
 });
 
 Route::get('/business-types', function () {
@@ -186,6 +198,7 @@ Route::prefix('web')->group(function () {
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', [AuthController::class, 'user']);
+    Route::put('/account/theme', [\App\Http\Controllers\Api\AccountThemeController::class, 'update'])->middleware('throttle:30,1');
     Route::post('/logout', [LoginController::class, 'logout']);
     Route::get('/session', [LoginController::class, 'ping'])->middleware('throttle:30,1');
     Route::post('/impersonation/stop', [ImpersonationController::class, 'stop']);
@@ -209,6 +222,7 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::post('/admin/backups/{backup}/restore', [\App\Http\Controllers\Api\AdminBackupController::class, 'restore'])->middleware('throttle:5,1')->whereUuid('backup');
         Route::delete('/admin/backups/{backup}', [\App\Http\Controllers\Api\AdminBackupController::class, 'destroy'])->whereUuid('backup');
         Route::post('/admin/data-exports', [DataExportController::class, 'platform'])->middleware('throttle:60,1');
+        Route::post('/admin/data-exports/pdf', [DataExportController::class, 'platformPdf'])->middleware('throttle:20,1');
         Route::post('/tenants', [TenantController::class, 'store']);
         Route::put('/tenants/{tenant}', [TenantController::class, 'update']);
         Route::delete('/tenants/{tenant}', [TenantController::class, 'destroy']);
@@ -218,9 +232,12 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::put('/tenants/{tenant}/plan', [TenantController::class, 'changePlan']);
         Route::put('/tenants/{tenant}/business-type', [TenantController::class, 'changeBusinessType']);
         Route::get('/tenants/{tenant}/business-type/preview', [\App\Http\Controllers\Api\BusinessTypeChangeController::class, 'preview']);
+        Route::get('/tenants/{tenant}/business-type/last-change', [\App\Http\Controllers\Api\BusinessTypeChangeController::class, 'lastChange']);
+        Route::post('/tenants/{tenant}/business-type/undo', [\App\Http\Controllers\Api\BusinessTypeChangeController::class, 'undo']);
         Route::put('/tenants/{tenant}/modules', [TenantController::class, 'updateModules']);
 
         Route::post('/tenants/{tenant}/subscription/payments', [TenantSubscriptionController::class, 'registerPayment']);
+        Route::post('/tenants/{tenant}/subscription/payments/{invoice}/void', [TenantSubscriptionController::class, 'voidPayment'])->whereUuid('invoice');
         Route::put('/tenants/{tenant}/subscription/extend', [TenantSubscriptionController::class, 'extend']);
         Route::post('/tenants/{tenant}/subscription/cancel', [TenantSubscriptionController::class, 'cancel']);
         Route::post('/tenants/{tenant}/subscription/past-due', [TenantSubscriptionController::class, 'markPastDue']);
@@ -281,6 +298,7 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::delete('/admin/web/posts/{post}', [\App\Http\Controllers\Api\PlatformWebController::class, 'destroyPost'])->whereUuid('post');
         Route::post('/admin/web/posts/{post}/cover', [\App\Http\Controllers\Api\PlatformWebController::class, 'uploadCover'])->whereUuid('post');
         Route::delete('/admin/web/posts/{post}/cover', [\App\Http\Controllers\Api\PlatformWebController::class, 'removeCover'])->whereUuid('post');
+        Route::post('/admin/web/images', [\App\Http\Controllers\Api\BlogController::class, 'uploadImage'])->middleware('throttle:60,1');
         Route::get('/admin/referrals', [\App\Http\Controllers\Api\AnnouncementController::class, 'referrals']);
         Route::put('/admin/referrals', [\App\Http\Controllers\Api\AnnouncementController::class, 'referralSettings']);
         Route::get('/admin/billing', [\App\Http\Controllers\Api\PlatformBillingController::class, 'show']);
@@ -332,6 +350,8 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::post('/admin/personalization/{section}/reset', [PlatformLookController::class, 'reset']);
         Route::post('/admin/personalization/files/{name}', [PlatformLookController::class, 'upload']);
         Route::delete('/admin/personalization/files/{name}', [PlatformLookController::class, 'remove']);
+        Route::get('/admin/business-type-rules', [BusinessTypeController::class, 'ruleCatalog']);
+        Route::get('/admin/business-type-roles', [BusinessTypeController::class, 'roleCatalog']);
         Route::apiResource('admin/business-types', BusinessTypeController::class);
         Route::get('/admin/business-types/{business_type}/tenants', [BusinessTypeController::class, 'tenants']);
         Route::post('/admin/business-types/{business_type}/apply', [BusinessTypeController::class, 'apply']);
@@ -345,23 +365,30 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
 
 Route::middleware(['auth:sanctum', 'customer', 'throttle:portal', 'idempotent'])->prefix('portal')->group(function () {
     Route::get('/overview', [PortalController::class, 'overview']);
+    Route::get('/appointments/older', [PortalController::class, 'olderAppointments']);
     Route::get('/surveys', [\App\Http\Controllers\Api\PortalSurveyController::class, 'index']);
     Route::get('/help', [\App\Http\Controllers\Api\PlanOperationsController::class, 'portalHelp']);
     Route::get('/privacy', [PortalController::class, 'privacy']);
     Route::post('/privacy/accept', [PortalController::class, 'acceptPrivacyNow']);
+    Route::post('/email', [PortalController::class, 'startEmail'])->middleware('throttle:5,1');
+    Route::post('/email/confirm', [PortalController::class, 'confirmEmail'])->middleware('throttle:10,1');
     Route::put('/profile', [PortalController::class, 'updateProfile']);
     Route::put('/consents', [PortalController::class, 'updateConsents']);
     Route::put('/password', [PortalController::class, 'updatePassword']);
     Route::post('/dependents', [PortalController::class, 'storeDependent']);
+    Route::put('/dependents/{dependent}', [PortalController::class, 'updateDependent']);
     Route::get('/packages', [PortalController::class, 'packages'])->middleware('module:packages|quotes');
     Route::get('/memberships', [PortalController::class, 'memberships'])->middleware('module:memberships');
     Route::get('/benefits', [PortalController::class, 'benefits']);
     Route::get('/purchases/{sale}', [PortalController::class, 'purchase']);
+    Route::get('/records', [\App\Http\Controllers\Api\PortalRecordController::class, 'index']);
+    Route::get('/records/{record}/pdf', [\App\Http\Controllers\Api\PortalRecordController::class, 'pdf'])->whereUuid('record');
 
     Route::middleware('module:quotes')->group(function () {
         Route::get('/quotes', [PortalQuoteController::class, 'index']);
         Route::get('/quotes/{quote}/pdf', [PortalQuoteController::class, 'pdf']);
         Route::post('/quotes/{quote}/accept', [PortalQuoteController::class, 'accept'])->middleware('plan:portal');
+        Route::post('/quotes/{quote}/installments/pay', [PortalQuoteController::class, 'payInstallment'])->middleware(['plan:portal', 'throttle:20,1'])->whereUuid('quote');
         Route::post('/quotes/{quote}/reject', [PortalQuoteController::class, 'reject']);
     });
 
@@ -374,12 +401,14 @@ Route::middleware(['auth:sanctum', 'customer', 'throttle:portal', 'idempotent'])
     Route::middleware('module:packages')->group(function () {
         Route::get('/shop', [PortalShopController::class, 'index']);
         Route::post('/shop/packages/{plan}', [PortalShopController::class, 'buy'])->middleware('plan:portal');
+        Route::post('/shop/packages/{plan}/coupon', [PortalShopController::class, 'quote'])->middleware('throttle:20,1');
     });
 
     Route::middleware('module:booking')->group(function () {
         Route::get('/catalog', [PortalController::class, 'catalog']);
         Route::get('/availability', [PortalController::class, 'portalAvailability']);
         Route::post('/appointments', [PortalController::class, 'book'])->middleware('plan:portal');
+        Route::post('/holds', [PortalController::class, 'hold'])->middleware(['plan:portal', 'throttle:30,1']);
         Route::post('/appointments/{appointment}/confirm', [PortalController::class, 'confirm']);
         Route::post('/appointments/{appointment}/cancel', [PortalController::class, 'cancel']);
         Route::post('/appointments/{appointment}/reschedule', [PortalController::class, 'move'])->middleware('plan:portal');
@@ -436,10 +465,12 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
     Route::get('/billing/transfers/{id}/voucher', [\App\Http\Controllers\Api\BillingController::class, 'transferVoucher'])->whereUuid('id');
 
     Route::get('/type-documents', [TypeDocumentController::class, 'index']);
-    Route::get('/users', [UserController::class, 'index']);
+    Route::get('/users', [UserController::class, 'index'])->middleware('perm:users.view');
 
     Route::get('/notifications', [\App\Http\Controllers\Api\NotificationController::class, 'index']);
     Route::post('/notifications/read-all', [\App\Http\Controllers\Api\NotificationController::class, 'readAll']);
+    Route::get('/notifications/settings', [\App\Http\Controllers\Api\NotificationController::class, 'settings']);
+    Route::put('/notifications/settings', [\App\Http\Controllers\Api\NotificationController::class, 'saveSettings']);
     Route::post('/notifications/{notification}/read', [\App\Http\Controllers\Api\NotificationController::class, 'read']);
 
     Route::get('/support/tickets', [\App\Http\Controllers\Api\SupportController::class, 'index']);
@@ -482,6 +513,8 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
     Route::get('/branches/{branch}', [BranchController::class, 'show']);
     Route::put('/branches/{branch}', [BranchController::class, 'update'])->middleware('perm:branches.edit');
     Route::post('/branches/{branch}/status', [BranchController::class, 'changeStatus'])->middleware('perm:branches.edit');
+    Route::post('/branches/{branch}/main', [BranchController::class, 'makeMain'])->middleware('perm:branches.edit');
+    Route::delete('/branches/{branch}', [BranchController::class, 'destroy'])->middleware('perm:branches.edit');
     Route::put('/branches/{branch}/hours', [BranchController::class, 'updateHours'])->middleware('perm:branches.edit');
 
     Route::middleware('module:resources')->group(function () {
@@ -508,6 +541,16 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
     Route::middleware('module:automations')->group(function () {
         Route::get('/automations', [AutomationController::class, 'index'])->middleware('perm:automations.view');
         Route::put('/automations/{automation}', [AutomationController::class, 'update'])->middleware('perm:automations.edit');
+    });
+
+    Route::middleware('module:blog')->group(function () {
+        Route::get('/blog-posts', [\App\Http\Controllers\Api\BlogController::class, 'index'])->middleware('perm:blog.view');
+        Route::post('/blog-posts', [\App\Http\Controllers\Api\BlogController::class, 'store'])->middleware('perm:blog.edit');
+        Route::post('/blog-posts/images', [\App\Http\Controllers\Api\BlogController::class, 'uploadImage'])->middleware(['perm:blog.edit', 'throttle:60,1']);
+        Route::put('/blog-posts/{post}', [\App\Http\Controllers\Api\BlogController::class, 'update'])->middleware('perm:blog.edit')->whereUuid('post');
+        Route::delete('/blog-posts/{post}', [\App\Http\Controllers\Api\BlogController::class, 'destroy'])->middleware('perm:blog.edit')->whereUuid('post');
+        Route::post('/blog-posts/{post}/cover', [\App\Http\Controllers\Api\BlogController::class, 'uploadCover'])->middleware('perm:blog.edit')->whereUuid('post');
+        Route::delete('/blog-posts/{post}/cover', [\App\Http\Controllers\Api\BlogController::class, 'removeCover'])->middleware('perm:blog.edit')->whereUuid('post');
     });
 
     Route::get('/surveys', [\App\Http\Controllers\Api\SurveyController::class, 'index'])->middleware(['module:surveys', 'perm:surveys.view']);
@@ -551,16 +594,24 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
         $guarded('service-categories', ServiceCategoryController::class, 'services', false, ['show', 'update', 'destroy']);
         $guarded('professionals', ProfessionalController::class, 'professionals');
         Route::get('/schedules', [ProfessionalScheduleController::class, 'index'])->middleware('perm:schedules.view');
+        Route::patch('/schedules/{schedule}', [ProfessionalScheduleController::class, 'moveRange'])->middleware('perm:schedules.edit')->whereUuid('schedule');
+        Route::get('/professionals/{professional}/transfer-preview', [ProfessionalController::class, 'transferPreview'])->middleware('perm:professionals.edit')->whereUuid('professional');
         Route::get('/professionals/{professional}/signature', [ProfessionalSignatureController::class, 'show'])->middleware('perm:professionals.view');
         Route::post('/professionals/{professional}/signature', [ProfessionalSignatureController::class, 'store'])->middleware('perm:professionals.edit');
         Route::delete('/professionals/{professional}/signature', [ProfessionalSignatureController::class, 'destroy'])->middleware('perm:professionals.edit');
+        Route::get('/professionals/{professional}/photo', [\App\Http\Controllers\Api\ProfessionalPhotoController::class, 'show'])->middleware('perm:professionals.view');
+        Route::post('/professionals/{professional}/photo', [\App\Http\Controllers\Api\ProfessionalPhotoController::class, 'store'])->middleware('perm:professionals.edit');
+        Route::delete('/professionals/{professional}/photo', [\App\Http\Controllers\Api\ProfessionalPhotoController::class, 'destroy'])->middleware('perm:professionals.edit');
         Route::get('/professionals/{professional}/schedule', [ProfessionalScheduleController::class, 'show']);
         Route::put('/professionals/{professional}/schedule', [ProfessionalScheduleController::class, 'update'])->middleware('perm:schedules.edit');
         Route::get('/availability-blocks/options', [AvailabilityBlockController::class, 'options']);
         Route::get('/availability-blocks/affected', [AvailabilityBlockController::class, 'affected']);
+        Route::post('/availability-blocks/{id}/notify-customers', [AvailabilityBlockController::class, 'notifyCustomers'])->middleware('perm:blocks.edit');
         $guarded('availability-blocks', AvailabilityBlockController::class, 'blocks');
 
         Route::post('/holidays/national', [HolidayController::class, 'loadNational'])->middleware('perm:holidays.create');
+        Route::get('/holidays/affected', [HolidayController::class, 'affected']);
+        Route::post('/holidays/bulk-delete', [HolidayController::class, 'bulkDestroy'])->middleware('perm:holidays.delete');
         $guarded('holidays', HolidayController::class, 'holidays');
 
         Route::middleware('perm:agenda.view')->group(function () {
@@ -578,12 +629,16 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
 
         Route::get('/dashboard', [\App\Http\Controllers\Api\DashboardController::class, 'show']);
         $guarded('appointments', AppointmentController::class, 'agenda', true, ['destroy']);
-        Route::post('/appointments/bulk-status', [AppointmentController::class, 'bulkStatus'])->middleware('perm:agenda.confirm|agenda.cancel');
+        Route::post('/appointments/bulk-status', [AppointmentController::class, 'bulkStatus'])->middleware('perm:agenda.confirm|agenda.cancel|agenda.noshow');
+        Route::post('/appointments/bulk-reschedule', [AppointmentController::class, 'bulkReschedule'])->middleware('perm:agenda.edit');
         Route::post('/appointments/{appointment}/status', [AppointmentController::class, 'changeStatus'])->middleware('perm:agenda.confirm|agenda.checkin|agenda.start|agenda.complete|agenda.noshow|agenda.cancel');
         Route::post('/appointments/{appointment}/remind', [AppointmentController::class, 'remind'])->middleware('perm:agenda.confirm');
         Route::post('/appointments/{appointment}/undo-no-show', [AppointmentController::class, 'undoNoShow'])->middleware('perm:agenda.noshow');
         Route::post('/appointments/{appointment}/reschedule', [AppointmentController::class, 'reschedule'])->middleware('perm:agenda.edit');
         Route::post('/appointments/{appointment}/room', [AppointmentController::class, 'changeRoom'])->middleware('perm:agenda.edit');
+        Route::post('/appointments/{appointment}/timing', [AppointmentController::class, 'correctTiming'])->middleware('perm:agenda.edit');
+        Route::get('/appointments/{appointment}/running-late', [\App\Http\Controllers\Api\AppointmentDelayController::class, 'preview'])->middleware('perm:agenda.edit')->whereUuid('appointment');
+        Route::post('/appointments/{appointment}/running-late', [\App\Http\Controllers\Api\AppointmentDelayController::class, 'notify'])->middleware('perm:agenda.edit')->whereUuid('appointment');
         Route::post('/appointments/series', [AppointmentController::class, 'series'])->middleware('perm:agenda.create');
 
         Route::get('/waitlist', [WaitlistController::class, 'index'])->middleware('perm:waitlist.view');
@@ -609,6 +664,11 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
         Route::post('/care-records/{careRecord}/addenda', [CareRecordController::class, 'addAddendum'])->middleware('perm:records.edit');
         Route::post('/care-records/{careRecord}/emergency-access', [CareRecordController::class, 'emergencyAccess'])->middleware('perm:records.emergency');
         Route::get('/care-records/{careRecord}/pdf', [CareRecordController::class, 'pdf'])->middleware('perm:records.view');
+        Route::get('/care-records/{careRecord}/customer-signature', [CareRecordController::class, 'customerSignature'])->whereUuid('careRecord')->middleware('perm:records.view');
+        Route::put('/care-records/{careRecord}/customer-signature', [CareRecordController::class, 'saveCustomerSignature'])->whereUuid('careRecord')->middleware(['perm:records.edit', 'throttle:30,1']);
+        Route::delete('/care-records/{careRecord}/customer-signature', [CareRecordController::class, 'removeCustomerSignature'])->whereUuid('careRecord')->middleware('perm:records.edit');
+        Route::post('/care-records/{careRecord}/share', [CareRecordController::class, 'share'])->middleware('perm:records.edit');
+        Route::get('/customers/{customer}/history-pdf', [CareRecordController::class, 'historyPdf'])->middleware('perm:records.view')->whereUuid('customer');
         Route::post('/care-records/{careRecord}/files', [CareRecordController::class, 'uploadFile'])->middleware(['perm:records.edit', 'throttle:30,1']);
         Route::get('/care-records/{careRecord}/files/{recordFile}/link', [CareRecordController::class, 'fileLink'])->middleware('perm:records.view');
         Route::delete('/care-records/{careRecord}/files/{recordFile}', [CareRecordController::class, 'deleteFile'])->middleware('perm:records.edit');
@@ -621,7 +681,7 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
     Route::middleware('module:commissions')->group(function () {
         Route::get('/commissions', [\App\Http\Controllers\Api\CommissionController::class, 'index'])->middleware('perm:commissions.view');
         Route::post('/commissions/transition', [\App\Http\Controllers\Api\CommissionController::class, 'transition'])->middleware('perm:commissions.approve|commissions.pay');
-        Route::post('/commissions/recalculate', [\App\Http\Controllers\Api\CommissionController::class, 'recalculate'])->middleware('perm:commissions.rules');
+        Route::post('/commissions/recalculate', [\App\Http\Controllers\Api\CommissionController::class, 'recalculate'])->middleware('perm:commissions.calculate');
         Route::get('/commission-rules', [\App\Http\Controllers\Api\CommissionRuleController::class, 'index'])->middleware('perm:commissions.view');
         Route::get('/professionals/{professional}/commissions', [\App\Http\Controllers\Api\CommissionRuleController::class, 'professional'])->whereUuid('professional');
         Route::get('/commission-rules/preview',[\App\Http\Controllers\Api\CommissionRuleController::class, 'preview'])->middleware('perm:commissions.view');
@@ -633,6 +693,9 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
     Route::middleware('module:pos')->group(function () use ($guarded) {
         Route::get('/cash', [CashController::class, 'index'])->middleware('perm:cash.view');
         Route::get('/cash/online', [CashController::class, 'online'])->middleware('perm:cash.view');
+        Route::get('/cash/reconciliation', [\App\Http\Controllers\Api\ReconciliationController::class, 'index'])->middleware('perm:cash.view');
+        Route::post('/cash/reconciliation', [\App\Http\Controllers\Api\ReconciliationController::class, 'mark'])->middleware('perm:cash.approve');
+        Route::post('/cash/reconciliation/undo', [\App\Http\Controllers\Api\ReconciliationController::class, 'unmark'])->middleware('perm:cash.approve');
         Route::post('/cash/registers', [CashController::class, 'storeRegister'])->middleware('perm:cash.create');
         Route::put('/cash/registers/{register}', [CashController::class, 'updateRegister'])->middleware('perm:cash.create');
         Route::post('/cash/registers/{register}/open', [CashController::class, 'open'])->middleware('perm:cash.edit');
@@ -640,6 +703,7 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
         Route::post('/cash/sessions/{session}/movements', [CashController::class, 'move'])->middleware('perm:cash.edit');
         Route::post('/cash/sessions/{session}/close', [CashController::class, 'close'])->middleware('perm:cash.edit');
         Route::post('/cash/sessions/{session}/review', [CashController::class, 'review'])->middleware('perm:cash.approve');
+        Route::post('/cash/sessions/{session}/reopen', [CashController::class, 'reopen'])->middleware('perm:cash.approve');
 
         Route::get('/appointments/{appointment}/sale', [SaleController::class, 'forAppointment'])->middleware('perm:sales.create|sales.view');
         Route::post('/appointments/{appointment}/charge', [SaleController::class, 'charge'])->middleware('perm:sales.create');
@@ -647,16 +711,19 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
 
         Route::get('/sales', [SalesController::class, 'index'])->middleware('perm:sales.view');
         Route::get('/sales/{sale}', [SalesController::class, 'show'])->middleware('perm:sales.view');
+        Route::get('/sales/{sale}/receipt-pdf', [SalesController::class, 'receiptPdf'])->middleware('perm:sales.view')->whereUuid('sale');
         Route::post('/sales/{sale}/void', [SalesController::class, 'void'])->middleware('perm:sales.delete');
         Route::get('/invoices', [\App\Http\Controllers\Api\InvoiceController::class, 'index'])->middleware('perm:sales.view');
         Route::post('/invoices/{invoice}/resend', [\App\Http\Controllers\Api\InvoiceController::class, 'resend'])->middleware('perm:sales.create');
         Route::post('/invoices/{invoice}/void', [\App\Http\Controllers\Api\InvoiceController::class, 'void'])->middleware('perm:sales.delete');
-        Route::post('/sales/{sale}/refunds', [SalesController::class, 'refund'])->middleware('perm:sales.delete');
+        Route::post('/sales/{sale}/refunds', [SalesController::class, 'refund'])->middleware('perm:sales.refund');
         Route::post('/refund-requests/{refundRequest}/approve', [SalesController::class, 'approveRefund'])->middleware('perm:sales.approve');
         Route::post('/refund-requests/{refundRequest}/reject', [SalesController::class, 'rejectRefund'])->middleware('perm:sales.approve');
         Route::get('/payments', [SalesController::class, 'payments'])->middleware('perm:payments.view');
 
         $guarded('coupons', CouponController::class, 'coupons', true, ['show']);
+        Route::get('/coupons/{coupon}/uses', [CouponController::class, 'uses'])->whereUuid('coupon')->middleware('perm:coupons.view');
+        Route::post('/coupons/{coupon}/send', [CouponController::class, 'send'])->whereUuid('coupon')->middleware(['perm:coupons.edit', 'throttle:10,1']);
         Route::get('/pos', [PosController::class, 'board'])->middleware('perm:pos.view');
         Route::post('/pos/preview', [PosController::class, 'preview'])->middleware('perm:pos.view');
         Route::get('/pos/customers/{customer}/summary', [PosController::class, 'customerSummary'])->whereUuid('customer')->middleware('perm:pos.view');
@@ -672,6 +739,7 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
 
         Route::post('/appointments/{appointment}/link', [SaleController::class, 'link'])->middleware('perm:sales.create');
         Route::post('/sales/{sale}/links', [PaymentController::class, 'createForSale'])->middleware('perm:sales.create');
+        Route::get('/payment-links', [PaymentController::class, 'index'])->middleware('perm:sales.view');
         Route::post('/payment-links/{link}/cancel', [PaymentController::class, 'cancel'])->middleware('perm:sales.create');
         Route::get('/integrations', [PaymentController::class, 'integrations']);
         Route::put('/integrations/payments', [PaymentController::class, 'savePayments']);
@@ -691,6 +759,7 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
     });
 
     Route::post('/data-exports', [DataExportController::class, 'store'])->middleware(['perm:data.export', 'throttle:60,1']);
+    Route::post('/data-exports/pdf', [DataExportController::class, 'pdf'])->middleware(['perm:data.export', 'throttle:20,1']);
     Route::get('/data-exports', [DataExportController::class, 'index']);
     Route::get('/backups', [BackupController::class, 'index'])->middleware('perm:backups.manage');
     Route::post('/backups', [BackupController::class, 'store'])->middleware(['perm:backups.manage', 'throttle:5,1', 'idempotent']);
@@ -725,6 +794,7 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
     Route::put('/messaging/whatsapp/rules', [\App\Http\Controllers\Api\WhatsAppController::class, 'saveRules']);
     Route::get('/whatsapp/conversations', [\App\Http\Controllers\Api\WhatsAppController::class, 'conversations'])->middleware('perm:messages.view');
     Route::get('/whatsapp/conversations/{conversation}', [\App\Http\Controllers\Api\WhatsAppController::class, 'conversation'])->middleware('perm:messages.view')->whereUuid('conversation');
+    Route::post('/whatsapp/email', [\App\Http\Controllers\Api\WhatsAppController::class, 'startEmail'])->middleware(['perm:messages.reply', 'throttle:30,1']);
     Route::post('/whatsapp/conversations/{conversation}/reply', [\App\Http\Controllers\Api\WhatsAppController::class, 'reply'])->middleware(['perm:messages.reply', 'throttle:60,1'])->whereUuid('conversation');
     Route::post('/whatsapp/conversations/{conversation}/resolve', [\App\Http\Controllers\Api\WhatsAppController::class, 'resolve'])->middleware('perm:messages.reply')->whereUuid('conversation');
     Route::post('/whatsapp/conversations/{conversation}/file', [\App\Http\Controllers\Api\WhatsAppController::class, 'sendFile'])->middleware(['perm:messages.reply', 'throttle:30,1'])->whereUuid('conversation');
@@ -847,6 +917,7 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
         Route::get('/quotes/{quote}/pdf', [QuoteController::class, 'pdf'])->middleware('perm:quotes.view');
         Route::put('/quotes/{quote}', [QuoteController::class, 'update'])->middleware('perm:quotes.edit');
         Route::post('/quotes/{quote}/status', [QuoteController::class, 'changeStatus'])->middleware('perm:quotes.edit|quotes.delete');
+        Route::post('/quotes/{quote}/resend', [QuoteController::class, 'resend'])->middleware(['perm:quotes.edit', 'throttle:10,1']);
         Route::post('/quotes/{quote}/items/{item}/sessions', [QuoteController::class, 'recordSession'])->middleware('perm:quotes.edit');
         Route::post('/quotes/{quote}/sale', [QuoteController::class, 'createSale'])->middleware('perm:quotes.edit|sales.create');
         Route::get('/quotes/{quote}/cancel', [QuoteController::class, 'cancelPreview'])->middleware('perm:quotes.delete');
@@ -905,7 +976,16 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
         Route::put('/currency', [CurrencyController::class, 'update']);
         Route::post('/currency/records/preview', [CurrencyController::class, 'preview']);
         Route::post('/currency/records', [CurrencyController::class, 'apply']);
+        Route::post('/currency/catalog/preview', [CurrencyController::class, 'catalogPreview']);
+        Route::post('/currency/catalog', [CurrencyController::class, 'catalog']);
+        Route::post('/currency/changes/{change}/undo', [CurrencyController::class, 'undo'])->whereUuid('change');
+        Route::post('/currency/rates', [\App\Http\Controllers\Api\ExchangeRateController::class, 'store']);
+        Route::post('/currency/rates/refresh', [\App\Http\Controllers\Api\ExchangeRateController::class, 'refresh'])->middleware('throttle:10,1');
+        Route::delete('/currency/rates/{rate}', [\App\Http\Controllers\Api\ExchangeRateController::class, 'destroy'])->whereUuid('rate');
+        Route::put('/tenant-settings/signup', [\App\Http\Controllers\Api\CompanyAccessController::class, 'signup']);
+        Route::post('/tenant-settings/code', [\App\Http\Controllers\Api\CompanyAccessController::class, 'regenerateCode'])->middleware('throttle:5,1');
     });
+    Route::get('/currency/rates', [\App\Http\Controllers\Api\ExchangeRateController::class, 'index'])->middleware('perm:settings.view');
     Route::put('/tenant-settings', [TenantSettingController::class, 'update'])->middleware('perm:settings.edit');
     Route::get('/settings/rules', [\App\Http\Controllers\Api\RuleCatalogController::class, 'index'])->middleware('perm:settings.view');
     Route::put('/settings/rules/{key}', [\App\Http\Controllers\Api\RuleCatalogController::class, 'update'])->middleware('perm:settings.edit')->where('key', '[a-z_]+\.[a-z_]+');
@@ -947,7 +1027,9 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
         });
 
         Route::middleware('perm:users.edit')->group(function () {
+            Route::post('/users/move-branch', [AccessController::class, 'moveBranch']);
             Route::put('/users/{user}', [AccessController::class, 'updateUser']);
+            Route::put('/users/{user}/branches', [AccessController::class, 'setUserBranches']);
             Route::post('/users/{user}/password', [AccessController::class, 'resetPassword']);
             Route::post('/users/{user}/security', [AccessController::class, 'security']);
             Route::put('/users/{user}/permissions', [AccessController::class, 'setUserPermission']);

@@ -1,0 +1,550 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Pagos
+  version: 1.0.0
+  description: Respuestas de la página pública de pago y de los comprobantes por transferencia. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /pay/{token}:
+    get:
+      operationId: publicPaymentLink
+      summary: Página pública de un link de pago
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Link de pago
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicPaymentLink'
+  /pay/{token}/check:
+    post:
+      operationId: checkPaymentLink
+      summary: Vuelve a consultar el pago con la pasarela
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Link de pago
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicPaymentLink'
+  /pay/{token}/simulate:
+    post:
+      operationId: simulatePayment
+      summary: Paga o rechaza un link de prueba
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resultado y link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAttempt'
+  /pay/{token}/culqi:
+    post:
+      operationId: payWithCulqi
+      summary: Cobra con la tarjeta tomada por Culqi
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resultado y link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAttempt'
+  /pay/{token}/start:
+    post:
+      operationId: startPayment
+      summary: Abre la pasarela
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Dirección de la pasarela
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentCheckout'
+  /pay/{token}/voucher:
+    post:
+      operationId: submitPaymentVoucher
+      summary: El cliente sube su comprobante de transferencia
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Link en revisión
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoucherSubmitted'
+  /pay/{token}/conversion:
+    post:
+      operationId: markDepositConversion
+      summary: Marca la conversión del adelanto como enviada
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Si hay que enviarla
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversionMark'
+  /payment-vouchers:
+    get:
+      operationId: paymentVouchers
+      summary: Comprobantes por revisar, aprobados y rechazados
+      responses:
+        '200':
+          description: Comprobantes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentVouchersData'
+  /payment-vouchers/{voucher}/approve:
+    post:
+      operationId: approvePaymentVoucher
+      summary: Aprueba un comprobante
+      parameters:
+        - in: path
+          name: voucher
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Comprobante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentVoucherResult'
+  /payment-vouchers/{voucher}/reject:
+    post:
+      operationId: rejectPaymentVoucher
+      summary: Rechaza un comprobante
+      parameters:
+        - in: path
+          name: voucher
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Comprobante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentVoucherResult'
+components:
+  schemas:
+    PublicPaymentLink:
+      type: object
+      required: [status, status_label, purpose, online_package, amount, currency, currency_info, description, expires_at, held_until, paid_at, reason, rejected, simulated, provider, gateway, locked, company, booking, appointment, culqi, transfer, voucher, conversion]
+      properties:
+        status:
+          type: string
+          enum: [pending, confirming, review, paid, expired, cancelled, failed]
+        status_label:
+          type: string
+        purpose:
+          type: string
+          enum: [sale, deposit]
+        online_package:
+          type: boolean
+        amount:
+          type: number
+        currency:
+          type: string
+        currency_info:
+          $ref: '#/components/schemas/CurrencyInfo'
+        description:
+          type: string
+        expires_at:
+          type: string
+        held_until:
+          type: string
+          nullable: true
+        paid_at:
+          type: string
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+        rejected:
+          type: boolean
+        simulated:
+          type: boolean
+        provider:
+          type: string
+        gateway:
+          type: string
+        locked:
+          type: boolean
+        company:
+          type: object
+          required: [name, color, logo]
+          properties:
+            name:
+              type: string
+            color:
+              type: string
+              nullable: true
+            logo:
+              type: string
+              nullable: true
+        booking:
+          type: object
+          required: [service, professional, branch, starts_at, price]
+          properties:
+            service:
+              type: string
+              nullable: true
+            professional:
+              type: string
+              nullable: true
+            branch:
+              type: string
+              nullable: true
+            starts_at:
+              type: string
+              nullable: true
+            price:
+              type: number
+              nullable: true
+          nullable: true
+        appointment:
+          type: string
+          nullable: true
+        culqi:
+          allOf:
+            -
+              $ref: '#/components/schemas/CulqiCheckoutConfig'
+          nullable: true
+        transfer:
+          allOf:
+            -
+              $ref: '#/components/schemas/TransferOptions'
+          nullable: true
+        voucher:
+          type: object
+          required: [status, reason, method, sent_at, held_until]
+          properties:
+            status:
+              type: string
+              enum: [review, approved, rejected]
+            reason:
+              type: string
+              nullable: true
+            method:
+              type: string
+              nullable: true
+            sent_at:
+              type: string
+            held_until:
+              type: string
+              nullable: true
+          nullable: true
+        conversion:
+          allOf:
+            -
+              $ref: '#/components/schemas/DepositConversion'
+          nullable: true
+    TransferMethod:
+      type: object
+      required: [id, method]
+      properties:
+        id:
+          type: string
+        method:
+          type: string
+          enum: [transfer, yape, plin]
+        bank:
+          type: string
+        holder:
+          type: string
+        account_number:
+          type: string
+        cci:
+          type: string
+        phone:
+          type: string
+        qr:
+          type: string
+    TransferOptions:
+      type: object
+      required: [methods, review_text, hold_hours]
+      properties:
+        methods:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferMethod'
+        review_text:
+          type: string
+        hold_hours:
+          type: number
+          nullable: true
+    PaymentVoucher:
+      type: object
+      required: [id, status, amount, currency, method, method_label, account, operation_number, paid_on, reason, sent_at, reviewed_at, reviewer, branch, customer, purpose, purpose_label, description, link_status, held_until, sale, appointment, voucher_type]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [review, approved, rejected]
+        amount:
+          type: number
+        currency:
+          type: string
+        method:
+          type: string
+          enum: [transfer, yape, plin]
+        method_label:
+          type: string
+        account:
+          type: string
+          nullable: true
+        operation_number:
+          type: string
+        paid_on:
+          type: string
+        reason:
+          type: string
+          nullable: true
+        sent_at:
+          type: string
+        reviewed_at:
+          type: string
+          nullable: true
+        reviewer:
+          type: string
+          nullable: true
+        branch:
+          type: string
+          nullable: true
+        customer:
+          type: object
+          required: [id, name, phone, email]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            phone:
+              type: string
+              nullable: true
+            email:
+              type: string
+              nullable: true
+          nullable: true
+        purpose:
+          type: string
+          enum: [sale, deposit]
+          nullable: true
+        purpose_label:
+          type: string
+        description:
+          type: string
+          nullable: true
+        link_status:
+          type: string
+          nullable: true
+        held_until:
+          type: string
+          nullable: true
+        sale:
+          type: object
+          required: [id, code]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+          nullable: true
+        appointment:
+          type: string
+          nullable: true
+        voucher_type:
+          type: string
+          enum: [pdf, image]
+    CurrencyInfo:
+      type: object
+      required: [code, name, symbol, decimals]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        symbol:
+          type: string
+        decimals:
+          type: number
+        is_active:
+          type: boolean
+    CulqiCheckoutConfig:
+      type: object
+      required: [public_key, script, title, amount, currency]
+      properties:
+        public_key:
+          type: string
+        script:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        email:
+          type: string
+          nullable: true
+    DepositConversion:
+      type: object
+      required: [tracking, transaction_id, value, deposit, currency, service, sent]
+      properties:
+        tracking:
+          $ref: '#/components/schemas/Tracking'
+        transaction_id:
+          type: string
+        value:
+          type: number
+          nullable: true
+        deposit:
+          type: number
+        currency:
+          type: string
+        service:
+          type: string
+          nullable: true
+        sent:
+          type: boolean
+    Tracking:
+      type: object
+      required: [ga4_id, meta_pixel_id]
+      properties:
+        ga4_id:
+          type: string
+          nullable: true
+        meta_pixel_id:
+          type: string
+          nullable: true
+    PaymentResult:
+      type: object
+      required: [status, message]
+      properties:
+        status:
+          type: string
+        message:
+          type: string
+        checkout_url:
+          type: string
+        appointment:
+          type: string
+        three_ds:
+          $ref: '#/components/schemas/Culqi3dsConfig'
+    PaymentAttempt:
+      type: object
+      required: [result, link]
+      properties:
+        result:
+          $ref: '#/components/schemas/PaymentResult'
+        link:
+          $ref: '#/components/schemas/PublicPaymentLink'
+    PaymentCheckout:
+      type: object
+      required: [checkout_url]
+      properties:
+        checkout_url:
+          type: string
+    VoucherSubmitted:
+      type: object
+      required: [link, message]
+      properties:
+        link:
+          $ref: '#/components/schemas/PublicPaymentLink'
+        message:
+          type: string
+    ConversionMark:
+      type: object
+      required: [send]
+      properties:
+        send:
+          type: boolean
+    PaymentVouchersData:
+      type: object
+      required: [vouchers, counts, enabled]
+      properties:
+        vouchers:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentVoucher'
+        counts:
+          type: object
+          additionalProperties:
+            type: number
+        enabled:
+          type: boolean
+    PaymentVoucherResult:
+      type: object
+      required: [voucher, message]
+      properties:
+        voucher:
+          $ref: '#/components/schemas/PaymentVoucher'
+        message:
+          type: string
+    Culqi3dsConfig:
+      type: object
+      required: [script, public_key, amount, currency, return_url, token]
+      properties:
+        script:
+          type: string
+        public_key:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        email:
+          type: string
+          nullable: true
+        return_url:
+          type: string
+        token:
+          type: string

@@ -2,35 +2,30 @@
 
 import { ArrowRight, Building2, Check } from 'lucide-react';
 import { CORE_MODULE_LABELS, MODULE_LABELS, OPTIONAL_MODULE_KEYS } from '@/lib/modules';
+import { useModuleCatalog } from '@/lib/useModuleCatalog';
+import type { SitioSchemas } from '@/types/panel';
 
-export interface PublicPlan {
-  currency_symbol?: string;
-  id: string;
-  name: string;
-  description?: string | null;
-  price_monthly: number;
-  trial_config?: { has_trial?: boolean; trial_days?: number };
-  modules?: Record<string, string[]>;
-  limits?: Record<string, number>;
-  features?: Record<string, any> | string[];
-  is_popular?: boolean;
-  tagline?: string | null;
-  price_yearly?: number;
-}
+export type PublicPlan = SitioSchemas['PublicPlan'];
 
 export function planHighlights(plan: PublicPlan): string[] {
   const limits = plan.limits ?? {};
   const items = [...Object.values(CORE_MODULE_LABELS)];
 
-  if (limits.branches) items.push(limits.branches === 1 ? '1 sede' : `Hasta ${limits.branches} sedes`);
-  if (limits.professionals) items.push(limits.professionals === 1 ? '1 profesional' : `Hasta ${limits.professionals} profesionales`);
-  if (limits.appointments_month) items.push(`${limits.appointments_month.toLocaleString('es-PE')} citas al mes`);
+  const { branches, professionals, appointments_month: appointments } = limits;
+
+  if (branches === -1) items.push('Sedes sin límite');
+  else if (branches) items.push(branches === 1 ? '1 sede' : `Hasta ${branches} sedes`);
+  if (professionals === -1) items.push('Profesionales sin límite');
+  else if (professionals) items.push(professionals === 1 ? '1 profesional' : `Hasta ${professionals} profesionales`);
+  if (appointments === -1) items.push('Citas sin límite');
+  else if (appointments) items.push(`${appointments.toLocaleString('es-PE')} citas al mes`);
 
   const included = new Set(Object.values(plan.modules ?? {}).flat());
   return [...items, ...OPTIONAL_MODULE_KEYS.filter((key) => included.has(key)).map((key) => MODULE_LABELS[key])];
 }
 
 export default function PlanCard({ plan, onSelect, cycle = 'monthly', actionLabel = 'Elegir Plan y Registrarse' }: { plan: PublicPlan; onSelect: (plan: PublicPlan) => void; cycle?: 'monthly' | 'yearly'; actionLabel?: string }) {
+  useModuleCatalog();
   const yearly = cycle === 'yearly' && Boolean(plan.price_yearly);
   const saving = yearly ? Math.max(0, Math.round(plan.price_monthly * 12 - (plan.price_yearly ?? 0))) : 0;
   return (

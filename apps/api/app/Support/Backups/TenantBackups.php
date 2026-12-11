@@ -134,7 +134,17 @@ class TenantBackups
 
     public static function prune(Tenant $tenant): int
     {
-        return Rls::asTenant($tenant->id, fn () => self::pruneScope(Backup::TENANT));
+        return Rls::asTenant($tenant->id, function () use ($tenant) {
+            $count = self::pruneScope(Backup::TENANT);
+
+            try {
+                Attachments::sweep($tenant->id);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+
+            return $count;
+        });
     }
 
     public static function pruneScope(string $scope): int
@@ -173,6 +183,12 @@ class TenantBackups
 
     public static function erase(Backup $backup): void
     {
+        try {
+            Attachments::release($backup);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         try {
             Files::disk()->deleteDirectory(Snapshot::directory($backup));
         } catch (\Throwable $e) {

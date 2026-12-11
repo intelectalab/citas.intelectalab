@@ -9,25 +9,11 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 
-type SeriesKey = 'boleta' | 'factura' | 'nota_boleta' | 'nota_factura';
-type Series = Record<SeriesKey, string>;
+import type { CanalesSchemas } from '@/types/panel';
+type SeriesKey = CanalesSchemas['SeriesKey'];
+type Series = CanalesSchemas['Series'];
 
-interface InvoicingPayload {
-  module_on: boolean;
-  provider: 'simulated' | 'nubefact';
-  active: string;
-  mode: 'sandbox' | 'production' | null;
-  saved: { route: string | null; token: string | null; saved_at: string } | null;
-  test: { ok: boolean; message: string | null; at: string } | null;
-  series: Series;
-  defaults: Series;
-  branch_series_ready: boolean;
-  electronic_ready: boolean;
-  branches: { id: string; name: string; series: Partial<Series> }[];
-  pending: number;
-  void_days: number;
-  can_edit_all_branches: boolean;
-}
+type InvoicingPayload = CanalesSchemas['Invoicing'];
 
 const SERIES_FIELDS: { key: SeriesKey; label: string }[] = [
   { key: 'boleta', label: 'Boleta' },
@@ -61,7 +47,7 @@ export default function InvoicingSettings({ canSave }: { canSave: boolean }) {
   };
 
   useEffect(() => {
-    api.get('/integrations/invoicing')
+    api.get<CanalesSchemas['Invoicing']>('/integrations/invoicing')
       .then((res) => apply(res.data))
       .catch((err) => setError(apiError(err, 'No se pudo cargar la facturación electrónica.')));
   }, []);

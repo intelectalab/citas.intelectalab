@@ -9,8 +9,6 @@ import { es } from '@payloadcms/translations/languages/es';
 import { Users } from './cms/collections/Users';
 import { Media } from './cms/collections/Media';
 import { RubrosLanding } from './cms/collections/RubrosLanding';
-import { Posts } from './cms/collections/Posts';
-import { BlogCategories } from './cms/collections/BlogCategories';
 import { LandingHome } from './cms/globals/LandingHome';
 import { SearchSettings } from './cms/globals/SearchSettings';
 import { seedOnInit } from './cms/seed';
@@ -36,7 +34,7 @@ export default buildConfig({
       graphics: { Logo: '/cms/components/Logo', Icon: '/cms/components/Icon' },
     },
   },
-  collections: [Posts, BlogCategories, RubrosLanding, Media, Users],
+  collections: [RubrosLanding, Media, Users],
   globals: [LandingHome, SearchSettings],
   editor: lexicalEditor(),
   db: postgresAdapter({
@@ -48,7 +46,7 @@ export default buildConfig({
   upload: { limits: { fileSize: 5_000_000 } },
   plugins: [
     seoPlugin({
-      collections: [Posts.slug, RubrosLanding.slug],
+      collections: [RubrosLanding.slug],
       globals: [LandingHome.slug],
       uploadsCollection: Media.slug,
       tabbedUI: true,
@@ -56,8 +54,7 @@ export default buildConfig({
       generateDescription: ({ doc }) => String((doc as { excerpt?: string; sub?: string; description?: string })?.excerpt ?? (doc as { sub?: string })?.sub ?? (doc as { description?: string })?.description ?? ''),
       generateURL: ({ doc, collectionSlug }) => {
         const base = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '');
-        const item = doc as { slug?: string; rubro?: string };
-        if (collectionSlug === Posts.slug) return `${base}/blog/${item.slug ?? ''}`;
+        const item = doc as { rubro?: string };
         if (collectionSlug === RubrosLanding.slug) return `${base}/rubros/${item.rubro ?? ''}`;
         return `${base}/`;
       },

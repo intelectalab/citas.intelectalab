@@ -229,13 +229,17 @@ class PaymentLinks
         $sales = DB::table('sales')
             ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
             ->where('notes', Packages::ONLINE_NOTE)
-            ->where('status', 'pending')
-            ->where('paid', 0)
+            ->where(fn ($q) => $q->where(fn ($p) => $p->where('status', 'pending')->where('paid', 0))
+                ->orWhere(fn ($p) => $p->where('status', 'partial')->whereNotExists(fn ($x) => $x->from('payments')->whereColumn('payments.sale_id', 'sales.id')->where('payments.status', 'confirmed')->where('payments.method', '!=', 'points'))))
             ->whereNotExists(fn ($q) => $q->from('payment_links')->whereColumn('payment_links.sale_id', 'sales.id')->whereIn('payment_links.status', ['pending', 'confirming', 'review']))
             ->get();
 
         foreach ($sales as $sale) {
             try {
+                if ($sale->status === 'partial') {
+                    $sale = DB::transaction(fn () => Loyalty::returnOnlinePoints($sale));
+                }
+
                 Refunds::void($sale, 'El cliente no completó el pago en línea.');
             } catch (\Throwable $e) {
                 report($e);
@@ -268,7 +272,7 @@ class PaymentLinks
         return Str::lower(Str::random(40));
     }
 
-    public static function forSale(Tenant $tenant, object $sale, ?User $user): object
+    public static function forSale(Tenant $tenant, object $sale, ?User $user, ?float $amount = null): object
     {
         if (!in_array($sale->status, ['pending', 'partial'], true) || (float) $sale->balance <= 0) {
             throw ValidationException::withMessages(['link' => 'Esta venta no tiene saldo por cobrar.']);
@@ -286,9 +290,9 @@ class PaymentLinks
         return self::create($tenant, [
             'branch_id'   => $sale->branch_id,
             'purpose'     => 'sale',
-            'amount'      => round((float) $sale->balance, 2),
+            'amount'      => $amount !== null ? round(min($amount, (float) $sale->balance), 2) : round((float) $sale->balance, 2),
             'currency'    => $sale->currency ?? Currency::of($tenant),
-            'description' => mb_substr("Venta {$sale->code}" . ($items ? " · {$items}" : ''), 0, 255),
+            'description' => mb_substr(($amount !== null ? 'Adelanto · ' : '') . "Venta {$sale->code}" . ($items ? " · {$items}" : ''), 0, 255),
             'sale_id'     => $sale->id,
             'customer_id' => $sale->customer_id,
             'expires_at'  => now()->addHours($hours),
@@ -986,6 +990,12 @@ class PaymentLinks
 
     private static function refundUnexpected(Tenant $tenant, object $link, string $provider, array $event, string $why): array
     {
+        $sale = $link->sale_id ? DB::table('sales')->where('id', $link->sale_id)->first() : null;
+
+        if ($provider === 'culqi' && $sale && (in_array($sale->status, ['paid', 'partially_refunded', 'refunded'], true) || (float) $sale->balance + 0.001 < (float) $link->amount)) {
+            return self::refundByHand($tenant, $link, $sale, $provider, $event, $why);
+        }
+
         $gateway = self::providerFor($tenant->id, $provider);
         $refund = $gateway
             ? $gateway->refund((object) ['external_reference' => $event['external_id'] ?? $event['reference']], (float) ($event['amount'] ?? $link->amount))
@@ -994,6 +1004,33 @@ class PaymentLinks
         self::log($link, $provider, $event, 'refunded', $message . ($refund['ok'] ? '' : ' La pasarela no confirmó la devolución: devuélvelo desde tu cuenta de la pasarela.'));
 
         return ['status' => 'refunded', 'message' => $message];
+    }
+
+    private static function refundByHand(Tenant $tenant, object $link, object $sale, string $provider, array $event, string $why): array
+    {
+        $amount = round((float) ($event['amount'] ?? $link->amount), 2);
+        $label = GatewayWebhooks::PROVIDER_LABELS[$provider] ?? ucfirst($provider);
+        $money = Currency::format($amount, $link->currency);
+        $message = "{$why}: {$label} cobró {$money} de más en la venta {$sale->code}. Devolución por hacer desde tu cuenta de {$label}.";
+        self::log($link, $provider, $event, 'processed', $message);
+
+        $customer = $sale->customer_id ? DB::table('customers')->where('id', $sale->customer_id)->first(['first_name', 'last_name']) : null;
+
+        foreach (Notifier::staffWith($tenant->id, 'payments.view', $sale->branch_id) as $userId) {
+            Notifier::send(
+                $tenant->id,
+                $userId,
+                'payment.refund_by_hand',
+                'Devolución por hacer',
+                implode(' · ', array_filter(["Venta {$sale->code} ya estaba pagada", "{$label} cobró {$money} más", $customer ? \App\Support\Person::name($customer) : null, "Devuélvelo desde tu cuenta de {$label}"])),
+                "/sales?venta={$sale->id}",
+                'sale',
+                $sale->id,
+                "refund-by-hand:{$link->id}:" . mb_substr((string) $event['event_id'], 0, 80),
+            );
+        }
+
+        return ['status' => 'to_refund', 'message' => $message];
     }
 
     private static function gatewayPayment(Tenant $tenant, object $sale, object $link, string $method, array $event): string
@@ -1018,12 +1055,12 @@ class PaymentLinks
             'idempotency_key'    => 'link:' . $link->id,
             'created_by'         => $link->created_by,
             'created_at'         => now(),
-        ] + Currency::column($link->currency));
+        ] + Currency::column($link->currency) + (isset($event['fee']) && Reconciliation::ready() ? ['fee_amount' => max(0, round((float) $event['fee'], 2))] : []));
 
         return $paymentId;
     }
 
-    private static function applyPayment(Tenant $tenant, object $sale, float $amount): object
+    public static function applyPayment(Tenant $tenant, object $sale, float $amount): object
     {
         $paid = round((float) $sale->paid + $amount, 2);
         $balance = round((float) $sale->total - $paid, 2);
@@ -1045,9 +1082,14 @@ class PaymentLinks
             Memberships::issueForSale($tenant, $sale, null);
             Loyalty::issueForSale($tenant, $sale, null);
             Inventory::deductForSale($tenant, $sale, null);
+            Inventory::notifyShortForSale($tenant, $sale);
             Loyalty::earnForSale($tenant, $sale, null);
             Commissions::forSale($tenant, $sale);
             Webhooks::salePaid($tenant->id, $sale);
+        }
+
+        if (Quotes::ready() && ($quote = DB::table('quotes')->where('tenant_id', $tenant->id)->where('sale_id', $sale->id)->first())) {
+            Quotes::syncInstallmentsWithSale($tenant->id, $quote);
         }
 
         return $sale;
@@ -1063,18 +1105,21 @@ class PaymentLinks
             return self::refundUnexpected($tenant, $link, $provider, $event, 'La venta ya no tenía ese saldo por cobrar');
         }
 
-        $paymentId = self::gatewayPayment($tenant, $sale, $link, 'link', $event);
+        $method = $sale->appointment_id && (float) $link->amount + 0.001 < (float) $sale->balance ? 'deposit' : 'link';
+        $paymentId = self::gatewayPayment($tenant, $sale, $link, $method, $event);
         $sale = self::applyPayment($tenant, $sale, (float) $link->amount);
-        Sales::auditPayment($tenant->id, $sale, 'link', round((float) $link->amount, 2), mb_substr((string) $event['reference'], 0, 190), ['actor' => null]);
+        Sales::auditPayment($tenant->id, $sale, $method, round((float) $link->amount, 2), mb_substr((string) $event['reference'], 0, 190), ['actor' => null]);
 
         DB::table('payment_links')->where('id', $link->id)->update(['status' => 'paid', 'paid_at' => now(), 'payment_id' => $paymentId, 'updated_at' => now()]);
         self::log($link, $provider, $event, 'processed', "Pago confirmado de la venta {$sale->code}.");
 
-        if ($link->created_by) {
-            $customer = $sale->customer_id ? DB::table('customers')->where('id', $sale->customer_id)->first(['first_name', 'last_name']) : null;
+        $paidTo = array_values(array_unique(array_filter([$link->created_by, ...Notifier::frontDeskIds($tenant->id, $sale->branch_id, ['cashier'])])));
+        $customer = $paidTo && $sale->customer_id ? DB::table('customers')->where('id', $sale->customer_id)->first(['first_name', 'last_name']) : null;
+
+        foreach ($paidTo as $userId) {
             Notifier::send(
                 $tenant->id,
-                $link->created_by,
+                $userId,
                 'payment.link_paid',
                 'Pago recibido por link',
                 implode(' · ', array_filter(["Venta {$sale->code}", Currency::format((float) $link->amount, $link->currency), $customer ? \App\Support\Person::name($customer) : null])),
@@ -1121,6 +1166,7 @@ class PaymentLinks
         ]);
 
         AppointmentEvents::record($appointment, null, AppointmentFlow::CONFIRMED, $customer, 'Reserva en línea con adelanto pagado', ['payment_links', 'packages']);
+        Waitlist::bookMatching($appointment);
 
         $sale = Sales::createForAppointment($tenant, $appointment->load('service'), null);
         $paymentId = self::gatewayPayment($tenant, $sale, $link, 'deposit', $event);
@@ -1190,11 +1236,13 @@ class PaymentLinks
             }
 
             $hours = max(0, (int) AppointmentFlow::rule($tenant, 'booking.deposit_refund_hours'));
-            $noShowReturns = $to === AppointmentFlow::NO_SHOW && !(bool) AppointmentFlow::rule($tenant, 'noshow.keep_deposit');
-            $onTime = $noShowReturns || ($to === AppointmentFlow::CANCELLED && now()->lte($appointment->starts_at->copy()->subHours($hours)));
+            $cancelledOnTime = $to === AppointmentFlow::CANCELLED && now()->lte($appointment->starts_at->copy()->subHours($hours));
+            $noShowReturns = !$cancelledOnTime && !(bool) AppointmentFlow::rule($tenant, 'noshow.keep_deposit');
+            $onTime = $noShowReturns || $cancelledOnTime;
+            $why = $cancelledOnTime ? 'canceló a tiempo' : ($to === AppointmentFlow::NO_SHOW ? 'no asistió' : 'canceló tarde');
 
             if ($onTime && $sale->customer_id && self::onCancel($tenant) === 'credit') {
-                CustomerCredit::fromDeposit($tenant, $sale, $appointment, $deposit, $noShowReturns ? 'no asistió' : 'canceló a tiempo');
+                CustomerCredit::fromDeposit($tenant, $sale, $appointment, $deposit, $why);
 
                 return;
             }
@@ -1210,7 +1258,7 @@ class PaymentLinks
                         $userId,
                         'payment.deposit_refund_due',
                         'Adelanto por devolver',
-                        "{$who} " . ($noShowReturns ? 'no asistió a' : 'canceló a tiempo') . " la cita {$appointment->code}. Devuélvele " . Currency::format($deposit, $sale->currency ?? null) . " desde la venta {$sale->code}.",
+                        "{$who} " . ($why === 'no asistió' ? 'no asistió a' : $why) . " la cita {$appointment->code}. Devuélvele " . Currency::format($deposit, $sale->currency ?? null) . " desde la venta {$sale->code}.",
                         '/sales',
                         'sale',
                         $sale->id,
@@ -1225,6 +1273,53 @@ class PaymentLinks
         } catch (\Throwable $e) {
             report($e);
         }
+    }
+
+    public static function staffDeposit(Tenant $tenant, Appointment $appointment, ?object $sale): ?float
+    {
+        if (!self::ready() || !self::available($tenant) || !in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true) || !$appointment->starts_at->isFuture() || ($sale && (float) $sale->paid > 0)) {
+            return null;
+        }
+
+        $service = $appointment->service;
+        $amount = $service ? self::depositAmount($service, $appointment->branch_id) : 0.0;
+
+        return $amount > 0 && $amount + 0.001 < (float) $appointment->price ? $amount : null;
+    }
+
+    public static function releaseNotice(Tenant $tenant, Appointment $appointment): ?array
+    {
+        if (!Sales::ready() || in_array($appointment->status, [...AppointmentFlow::RELEASED, AppointmentFlow::COMPLETED], true)) {
+            return null;
+        }
+
+        $sale = Sales::ofAppointment($tenant->id, $appointment->id);
+
+        if (!$sale || (float) $sale->paid <= 0 || !in_array($sale->status, ['partial', 'paid', 'partially_refunded'], true)) {
+            return null;
+        }
+
+        $currency = $sale->currency ?? Currency::of($tenant);
+        $deposit = self::ready() ? self::depositPaid($sale->id) : 0.0;
+        $plain = 'Esta cita ya tiene pagado ' . Currency::format((float) $sale->paid, $currency) . " (venta {$sale->code}). Si la ";
+        $after = ', la venta no cambia sola: si corresponde, haz la devolución desde Ventas.';
+
+        if ($deposit <= 0 || $sale->deposit_outcome) {
+            return ['cancel' => $plain . 'cancelas' . $after, 'no_show' => $plain . 'marcas como no asistida' . $after];
+        }
+
+        $amount = Currency::format($deposit, $currency);
+        $hours = max(0, (int) AppointmentFlow::rule($tenant, 'booking.deposit_refund_hours'));
+        $onTime = now()->lte($appointment->starts_at->copy()->subHours($hours));
+        $back = $sale->customer_id && self::onCancel($tenant) === 'credit'
+            ? "el adelanto de {$amount} queda como saldo a favor del cliente."
+            : "el adelanto de {$amount} queda por devolver: hazlo desde Ventas (venta {$sale->code}).";
+        $kept = "el adelanto de {$amount} se retiene y no se devuelve.";
+
+        return [
+            'cancel'  => 'Si la cancelas ahora, ' . ($onTime ? $back : $kept . ($hours > 0 ? " Ya pasó el plazo de {$hours} " . ($hours === 1 ? 'hora' : 'horas') . ' antes de la cita.' : '')),
+            'no_show' => 'Si marcas que no asistió, ' . ((bool) AppointmentFlow::rule($tenant, 'noshow.keep_deposit') ? $kept : $back),
+        ];
     }
 
     public static function onCancel(Tenant $tenant): string

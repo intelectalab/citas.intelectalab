@@ -95,6 +95,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AttentionMetrics'
+  /appointments/{appointment}/running-late:
+    get:
+      operationId: appointmentRunningLate
+      summary: Citas que se retrasan si la atención se alarga
+      parameters:
+        - name: appointment
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Citas afectadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunningLate'
+    post:
+      operationId: notifyRunningLate
+      summary: Avisar y correr las citas siguientes
+      parameters:
+        - name: appointment
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunningLate'
   /appointments/customer-notes:
     get:
       operationId: appointmentCustomerNotes
@@ -128,8 +161,54 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BulkStatusResult'
+  /appointments/bulk-reschedule:
+    post:
+      operationId: appointmentBulkReschedule
+      summary: Reprogramar varias citas a la vez
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkRescheduleResult'
 components:
   schemas:
+    BulkRescheduleResult:
+      type: object
+      required: [done, moved, failed, message]
+      properties:
+        done:
+          type: number
+        moved:
+          type: array
+          items:
+            type: object
+            required: [id, code, from, to]
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+              from:
+                type: string
+              to:
+                type: string
+        failed:
+          type: array
+          items:
+            type: object
+            required: [id, code, message]
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+                nullable: true
+              message:
+                type: string
+        message:
+          type: string
     Availability:
       type: object
       required: [date, duration_minutes, professionals]
@@ -364,6 +443,17 @@ components:
           type: boolean
         reschedule_count:
           type: number
+        with_package:
+          type: boolean
+        release_notice:
+          type: object
+          nullable: true
+          required: [cancel, no_show]
+          properties:
+            cancel:
+              type: string
+            no_show:
+              type: string
         series:
           type: object
           required: [id, number]
@@ -381,6 +471,12 @@ components:
               type: number
           nullable: true
         override_reason:
+          type: string
+          nullable: true
+        started_at:
+          type: string
+          nullable: true
+        completed_at:
           type: string
           nullable: true
         cancel_reason:
@@ -626,12 +722,14 @@ components:
           type: array
           items:
             type: object
-            required: [id, name]
+            required: [id, name, is_main]
             properties:
               id:
                 type: string
               name:
                 type: string
+              is_main:
+                type: boolean
         professionals:
           type: array
           items:
@@ -805,6 +903,8 @@ components:
                 type: string
               class_id:
                 type: string
+              overridable:
+                type: boolean
     AgendaDayRoom:
       type: object
       required: [id, name, description, active, blocks]
@@ -851,6 +951,10 @@ components:
                 type: string
               closed:
                 type: boolean
+              open_from:
+                type: string
+              open_until:
+                type: string
         professionals:
           type: array
           items:
@@ -915,6 +1019,10 @@ components:
                 type: string
               closed:
                 type: boolean
+              open_from:
+                type: string
+              open_until:
+                type: string
         professionals:
           type: array
           items:
@@ -1029,9 +1137,12 @@ components:
               type: string
             name:
               type: string
+            relative_minutes:
+              type: number
+              nullable: true
     AttentionMetrics:
       type: object
-      required: [from, to, summary, by_professional, by_service, by_customer]
+      required: [from, to, summary, by_professional, by_service, by_customer, detail, options]
       properties:
         from:
           type: string
@@ -1039,6 +1150,26 @@ components:
           type: string
         summary:
           $ref: '#/components/schemas/TimingSummary'
+        detail:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimingDetailRow'
+        options:
+          type: object
+          required: [branches, professionals, services]
+          properties:
+            branches:
+              type: array
+              items:
+                $ref: '#/components/schemas/NamedOption'
+            professionals:
+              type: array
+              items:
+                $ref: '#/components/schemas/NamedOption'
+            services:
+              type: array
+              items:
+                $ref: '#/components/schemas/NamedOption'
         by_professional:
           type: array
           items:
@@ -1051,6 +1182,89 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TimingRow'
+    NamedOption:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    TimingDetailRow:
+      type: object
+      required: [id, code, starts_at, customer, professional, service, branch, measured, actual_minutes, planned_minutes, diff_minutes, wait_minutes]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        starts_at:
+          type: string
+        customer:
+          allOf:
+            - $ref: '#/components/schemas/NamedOption'
+          nullable: true
+        professional:
+          allOf:
+            - $ref: '#/components/schemas/NamedOption'
+          nullable: true
+        service:
+          type: string
+          nullable: true
+        branch:
+          type: string
+          nullable: true
+        measured:
+          type: boolean
+        actual_minutes:
+          type: number
+          nullable: true
+        planned_minutes:
+          type: number
+          nullable: true
+        diff_minutes:
+          type: number
+          nullable: true
+        wait_minutes:
+          type: number
+          nullable: true
+    RunningLate:
+      type: object
+      required: [minutes, expected_end, planned_end, affected]
+      properties:
+        minutes:
+          type: integer
+        expected_end:
+          type: string
+        planned_end:
+          type: string
+        message:
+          type: string
+        affected:
+          type: array
+          items:
+            type: object
+            required: [id, code, customer, status, here, starts_at, new_starts_at, delay_minutes, notified]
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+              customer:
+                type: string
+              status:
+                type: string
+              here:
+                type: boolean
+              starts_at:
+                type: string
+              new_starts_at:
+                type: string
+              delay_minutes:
+                type: integer
+              notified:
+                type: boolean
+                nullable: true
     CustomerDuplicate:
       allOf:
         -

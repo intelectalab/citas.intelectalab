@@ -125,6 +125,18 @@ Artisan::command('appointments:confirmations', function () {
 
 Schedule::command('appointments:confirmations')->everyFiveMinutes()->withoutOverlapping();
 
+Artisan::command('waitlist:advance', function () {
+    \App\Support\SlotHolds::prune();
+
+    $count = \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->whereNotIn('id', \App\Support\Backups\Restorer::pausedTenants())->with('settings')->get(), function ($tenant) {
+        \App\Support\Waitlist::advance($tenant);
+    });
+
+    $this->info("Empresas revisadas: {$count}.");
+})->purpose('Pasa la oferta de la lista de espera a la siguiente persona cuando la anterior no respondió a tiempo, y borra los horarios apartados que vencieron');
+
+Schedule::command('waitlist:advance')->everyFiveMinutes()->withoutOverlapping();
+
 Artisan::command('customers:stages', function () {
     if (!\App\Support\CustomerStages::automatic()) {
         $this->warn('Falta actualizar la base de datos: ejecuta php artisan migrate.');
@@ -149,6 +161,30 @@ Artisan::command('notifications:due', function () {
 })->purpose('Avisa controles por vencer, fichas en borrador, tope del plan y suscripción por vencer');
 
 Schedule::command('notifications:due')->hourlyAt(7)->withoutOverlapping();
+
+Artisan::command('notifications:prune', function () {
+    $deleted = \App\Support\Notifier::prune();
+    $this->info("Avisos antiguos borrados: {$deleted}.");
+})->purpose('Borra los avisos de la campana leídos hace más de 90 días y los no leídos de más de 180 días');
+
+Schedule::command('notifications:prune')->dailyAt('03:50')->withoutOverlapping();
+
+Artisan::command('exchange-rates:fetch', function () {
+    if (!\App\Support\ExchangeRates::ready() || !\App\Support\ExchangeRates::provider()) {
+        $this->warn('No hay un proveedor del tipo de cambio conectado: cada empresa lo escribe a mano en Configuración → Moneda.');
+
+        return;
+    }
+
+    $saved = 0;
+    \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->get(), function ($tenant) use (&$saved) {
+        $saved += \App\Support\ExchangeRates::fetch($tenant);
+    });
+
+    $this->info("Tipos de cambio guardados: {$saved}.");
+})->purpose('Trae el tipo de cambio del día de cada moneda para cada empresa, si hay un proveedor conectado');
+
+Schedule::command('exchange-rates:fetch')->dailyAt('09:05')->timezone('America/Lima')->withoutOverlapping();
 
 Artisan::command('sessions:prune', function () {
     $deleted = \App\Support\Sessions::prune();
@@ -190,6 +226,34 @@ Artisan::command('db:demo {--agregar : Solo suma los ejemplos nuevos, sin borrar
     $this->call('migrate:fresh', ['--force' => true, '--seed' => true]);
     $this->info('Base lista con los datos de muestra.');
 })->purpose('Vuelve a crear la base local con los datos de muestra (migrate:fresh --seed, borra todo), o con --agregar solo suma los ejemplos nuevos');
+
+Artisan::command('plataforma:clave {--revisar : Solo avisa si alguna cuenta sigue con la contraseña de prueba}', function () {
+    $pending = \App\Support\PlatformPassword::pending();
+
+    if (!$pending) {
+        $this->info('Las cuentas de la plataforma ya tienen su propia contraseña.');
+
+        return 0;
+    }
+
+    if ($this->option('revisar')) {
+        $this->warn("{$pending} cuenta(s) de la plataforma siguen con la contraseña de prueba. Cámbiala con: php artisan plataforma:clave");
+
+        return 1;
+    }
+
+    try {
+        $changed = \App\Support\PlatformPassword::ensure($this, true);
+    } catch (\RuntimeException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    $this->info("Listo: se cambió la contraseña de {$changed} cuenta(s) de la plataforma.");
+
+    return 0;
+})->purpose('Cambia la contraseña de prueba de las cuentas de la plataforma (la toma de PLATFORM_ADMIN_PASSWORD o la pide)');
 
 Artisan::command('seguridad:sin-codigo', function () {
     \App\Models\PlatformSetting::put(['mfa_platform' => false]);
@@ -284,6 +348,11 @@ Artisan::command('tenants:backup', function () {
     }
 
     $copia = 'apagada';
+    $avisoClave = \App\Support\Backups\OffsiteCopy::keyWarning();
+
+    if ($avisoClave) {
+        $this->warn($avisoClave);
+    }
 
     try {
         if (\App\Support\Backups\OffsiteCopy::enabled()) {
@@ -298,11 +367,36 @@ Artisan::command('tenants:backup', function () {
     $this->info("Respaldos automáticos hechos: {$hechos}. Empresas saltadas porque ya tenían un respaldo en curso: {$saltados}. Con error: {$fallidos}. Respaldo de la plataforma: {$plataforma}. Copia fuera del servidor: {$copia}.");
 })->purpose('Hace el respaldo automático de cada empresa activa y de la plataforma, y borra los que pasan del límite');
 
-Artisan::command('backups:restore-from-copy {--list : Muestra las copias que hay fuera del servidor} {--id= : Número de la copia que se va a restaurar} {--key= : Clave de la aplicación (APP_KEY) con la que se hizo la copia, si este servidor tiene otra} {--force : No pide confirmación}', function () {
-    if (!\App\Support\Backups\OffsiteCopy::enabled()) {
-        $this->error(\App\Support\Backups\OffsiteCopy::OFF);
+Artisan::command('backups:restore-from-copy {--list : Muestra las copias que hay fuera del servidor} {--id= : Número de la copia que se va a restaurar} {--key= : Clave de la aplicación (APP_KEY) con la que se hizo la copia, si este servidor tiene otra} {--force : No pide confirmación} {--bucket= : Bucket del almacenamiento, si este servidor todavía no tiene las claves (o BACKUPS_S3_BUCKET)} {--region= : Región del almacenamiento (o BACKUPS_S3_REGION)} {--endpoint= : Dirección del almacenamiento si no es Amazon (o BACKUPS_S3_ENDPOINT)} {--path-style : El almacenamiento usa rutas tipo MinIO (o BACKUPS_S3_PATH_STYLE=true)} {--access-key= : Clave de acceso del almacenamiento (o BACKUPS_S3_KEY)} {--secret-key= : Clave secreta del almacenamiento (o BACKUPS_S3_SECRET)}', function () {
+    try {
+        $guardadas = \App\Support\Backups\OffsiteCopy::ensure([
+            'bucket'     => $this->option('bucket'),
+            'region'     => $this->option('region'),
+            'endpoint'   => $this->option('endpoint'),
+            'path_style' => $this->option('path-style') ? 'true' : null,
+            'key'        => $this->option('access-key'),
+            'secret'     => $this->option('secret-key'),
+        ]);
+    } catch (\RuntimeException $e) {
+        $this->error($e->getMessage());
 
         return 1;
+    }
+
+    if ($guardadas) {
+        $this->info($guardadas);
+    }
+
+    if (!\App\Support\Backups\OffsiteCopy::enabled()) {
+        $this->error(\App\Support\Backups\OffsiteCopy::locked() ? \App\Support\Backups\OffsiteCopy::LOCKED : \App\Support\Backups\OffsiteCopy::OFF . ' O pásalas aquí con --bucket, --access-key y --secret-key (o con las variables BACKUPS_S3_BUCKET, BACKUPS_S3_KEY y BACKUPS_S3_SECRET).');
+
+        return 1;
+    }
+
+    $aviso = \App\Support\Backups\OffsiteCopy::keyWarning();
+
+    if ($aviso) {
+        $this->warn($aviso);
     }
 
     try {
@@ -315,11 +409,17 @@ Artisan::command('backups:restore-from-copy {--list : Muestra las copias que hay
                 return 0;
             }
 
-            $this->table(['Fecha', 'De', 'Número', 'Tamaño'], array_map(fn ($c) => [
+            $this->table(['Fecha', 'De', 'Número', 'Tamaño', 'Se abre con'], array_map(fn ($c) => [
                 \Illuminate\Support\Carbon::parse($c['created_at'])->timezone('America/Lima')->format('d/m/Y H:i'),
                 $c['scope'] === 'platform' ? 'Plataforma' : ($c['tenant_name'] ?? $c['tenant_id']),
                 $c['id'],
                 \App\Support\Backups\TenantBackups::size((int) ($c['size_bytes'] ?? 0)),
+                match (true) {
+                    empty($c['key_id'])                                          => 'sin dato',
+                    $c['key_id'] === \App\Support\Backups\Vault::keyId()          => 'la clave de hoy',
+                    \App\Support\Backups\Vault::opens($c['key_id']) === true      => 'la clave anterior (APP_PREVIOUS_KEYS)',
+                    default                                                        => 'otra clave: pásala con --key',
+                },
             ], $copias));
 
             return 0;
@@ -441,3 +541,14 @@ Artisan::command('pitr:s3-env {--dias=14 : Días hacia atrás que se guardan}', 
 
     return 0;
 })->purpose('Escribe la configuración de la copia continua fuera del servidor con las claves del almacenamiento de Respaldos (para instalar.sh)');
+
+Artisan::command('memberships:resume', function () {
+    $resumed = 0;
+    \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->with('settings')->get(), function ($tenant) use (&$resumed) {
+        $resumed += \App\Support\Memberships::resumeDue($tenant);
+    });
+
+    $this->info("Membresías reactivadas: {$resumed}.");
+})->purpose('Reactiva las membresías pausadas cuya fecha de regreso ya llegó');
+
+Schedule::command('memberships:resume')->hourlyAt(12)->withoutOverlapping();

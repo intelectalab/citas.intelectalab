@@ -8,8 +8,9 @@ import Switch from '@/app/components/common/Switch';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { apiError } from '@/features/appointments/appointments';
 
-type Account = { id?: string; bank: string; holder: string; account_number: string; cci?: string };
-type Config = { enabled: boolean; accounts: Account[]; yape_phone: string | null; plin_phone: string | null; hold_hours: number; review_text: string };
+import type { CanalesSchemas } from '@/types/panel';
+type Account = CanalesSchemas['TransferAccount'];
+type Config = CanalesSchemas['TransferConfig'];
 
 const input = 'w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand text-slate-800 disabled:bg-slate-50';
 const label = 'block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1';
@@ -22,7 +23,7 @@ export default function TransferSettings({ canSave, hasQr }: { canSave: boolean;
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    api.get('/integrations/transfer')
+    api.get<CanalesSchemas['TransferSettings']>('/integrations/transfer')
       .then((res) => { setConfig(res.data.transfer); setGateway(res.data.gateway); })
       .catch((err) => setError(apiError(err, 'No se pudo cargar la configuración de transferencias.')));
   }, []);
@@ -36,7 +37,7 @@ export default function TransferSettings({ canSave, hasQr }: { canSave: boolean;
     try {
       setBusy(true);
       setError('');
-      const res = await api.put('/integrations/transfer', config);
+      const res = await api.put<CanalesSchemas['TransferSaved']>('/integrations/transfer', config);
       setConfig(res.data.transfer);
       setNotice(res.data.message);
     } catch (err) {

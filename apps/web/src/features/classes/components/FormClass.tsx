@@ -16,6 +16,7 @@ import { formatMoney } from '@/lib/currency';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { apiError } from '@/features/appointments/appointments';
 import type { ClassOptions, ClassSession } from '../classes';
+import type { ClasesSchemas } from '@/types/panel';
 
 interface FormClassProps {
   isOpen: boolean;
@@ -101,11 +102,11 @@ export default function FormClass({ isOpen, onClose, initialData, options, maxWe
     try {
       setSaving(true);
       if (initialData) {
-        const res = await api.put(`/classes/${initialData.id}`, payload);
+        const res = await api.put<ClasesSchemas['ClassDetailData']>(`/classes/${initialData.id}`, payload);
         const promoted = Number(res.data?.result?.promoted ?? 0);
         onSaved(promoted > 0 ? `Clase actualizada. ${promoted === 1 ? 'Entró 1 persona' : `Entraron ${promoted} personas`} de la lista de espera.` : 'Clase actualizada.', initialData.id);
       } else {
-        const res = await api.post('/classes', { ...payload, repeat_weeks: Number(weeks) });
+        const res = await api.post<ClasesSchemas['ClassCreated']>('/classes', { ...payload, repeat_weeks: Number(weeks) });
         const created = Number(res.data?.created ?? 1);
         const skipped: { date: string; reason: string }[] = res.data?.skipped ?? [];
         const skippedText = skipped.length ? ` No se programó: ${skipped.map((s) => `${s.date.split('-').reverse().slice(0, 2).join('/')} (${s.reason})`).join('; ')}.` : '';

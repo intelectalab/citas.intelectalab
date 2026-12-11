@@ -404,6 +404,7 @@ class WhatsAppController extends Controller
             'conversations' => $rows->map(fn ($c) => WhatsApp::presentConversation($c, $customers[$c->customer_id] ?? null, $last[$c->id] ?? null))->values(),
             'status'        => self::status($tenant),
             'can'           => ['reply' => $request->user()->allows('messages.reply'), 'settings' => $request->user()->allows('settings.edit')],
+            'email'         => \App\Support\EmailInbox::status($tenant->id),
         ]);
     }
 
@@ -449,14 +450,16 @@ class WhatsAppController extends Controller
         $tenant = $this->tenant($request);
         $row = $this->find($tenant, $conversation);
         $body = $request->validate(['body' => 'required|string|max:4000'], ['body.required' => 'Escribe el mensaje.'])['body'];
-        $sent = WhatsApp::reply($tenant, $row, $body, $request->user());
+        $sent = ($row->channel ?? 'whatsapp') === 'email'
+            ? \App\Support\EmailInbox::reply($tenant, $row, $body, $request->user())
+            : WhatsApp::reply($tenant, $row, $body, $request->user());
         $customer = $row->customer_id ? DB::table('customers')->where('id', $row->customer_id)->first(['first_name', 'last_name']) : null;
 
         Audit::log($request, 'whatsapp.replied', [
             'tenant'       => $tenant->id,
             'entity_type'  => 'whatsapp_conversation',
             'entity_id'    => $row->id,
-            'entity_label' => $customer ? Person::name($customer) : $row->phone,
+            'entity_label' => $customer ? Person::name($customer) : ($row->phone ?: ($row->email ?? null)),
             'after'        => ['status' => WhatsApp::STATUS_LABELS[$sent->status] ?? $sent->status],
         ]);
 
@@ -469,10 +472,37 @@ class WhatsAppController extends Controller
         return response()->json($payload);
     }
 
+    public function startEmail(Request $request)
+    {
+        $tenant = $this->tenant($request);
+        $data = $request->validate([
+            'customer_id' => ['required', 'uuid'],
+            'subject'     => 'required|string|max:200',
+            'body'        => 'required|string|max:4000',
+        ], [
+            'customer_id.required' => 'Elige a quién le escribes.',
+            'subject.required'     => 'Escribe el asunto.',
+            'body.required'        => 'Escribe el mensaje.',
+        ]);
+
+        $row = \App\Support\EmailInbox::start($tenant, $data['customer_id'], trim($data['subject']), $data['body'], $request->user());
+
+        Audit::log($request, 'whatsapp.replied', [
+            'tenant'       => $tenant->id,
+            'entity_type'  => 'whatsapp_conversation',
+            'entity_id'    => $row->id,
+            'entity_label' => $row->contact_name ?: $row->email,
+            'after'        => ['status' => 'Correo enviado'],
+        ]);
+
+        return response()->json($this->thread($request, $tenant, $row));
+    }
+
     public function sendFile(Request $request, string $conversation)
     {
         $tenant = $this->tenant($request);
         $row = $this->find($tenant, $conversation);
+        abort_if(($row->channel ?? 'whatsapp') === 'email', 422, 'Por correo todavía no se mandan archivos desde la bandeja: escribe el mensaje y adjunta el archivo desde tu correo.');
         abort_unless(WhatsApp::mediaReady(), 503, 'Falta actualizar la base de datos para mandar archivos por WhatsApp: ejecuta php artisan migrate.');
         $data = $request->validate([
             'file'    => 'required|file|max:5120|mimetypes:image/jpeg,image/png,application/pdf',

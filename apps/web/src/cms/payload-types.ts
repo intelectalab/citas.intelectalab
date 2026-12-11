@@ -67,8 +67,6 @@ export interface Config {
   };
   blocks: {};
   collections: {
-    posts: Post;
-    'blog-categories': BlogCategory;
     'rubros-landing': RubrosLanding;
     media: Media;
     users: User;
@@ -79,8 +77,6 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
-    posts: PostsSelect<false> | PostsSelect<true>;
-    'blog-categories': BlogCategoriesSelect<false> | BlogCategoriesSelect<true>;
     'rubros-landing': RubrosLandingSelect<false> | RubrosLandingSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
@@ -127,114 +123,6 @@ export interface UserAuthOperations {
   unlock: {
     email: string;
     password: string;
-  };
-}
-/**
- * Los artículos del blog del sitio. Guarda como borrador mientras escribes y usa «Publicar» cuando esté listo.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "posts".
- */
-export interface Post {
-  id: number;
-  title: string;
-  /**
-   * Dos o tres líneas. Se muestra en la lista del blog y debajo del título.
-   */
-  excerpt?: string | null;
-  /**
-   * Ideal 1200 × 630 px.
-   */
-  cover?: (number | null) | Media;
-  content?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  /**
-   * Se arma sola con el título, sin tildes. Puedes cambiarla.
-   */
-  slug?: string | null;
-  /**
-   * Vacío: sirve para todos los rubros.
-   */
-  rubro?: (number | null) | RubrosLanding;
-  category?: (number | null) | BlogCategory;
-  /**
-   * Vacío: sale el nombre del producto.
-   */
-  author?: string | null;
-  /**
-   * Se pone sola al publicar.
-   */
-  publishedAt?: string | null;
-  /**
-   * La búsqueda principal en Google para la que escribes este artículo.
-   */
-  keyword?: string | null;
-  views?: number | null;
-  meta?: {
-    title?: string | null;
-    description?: string | null;
-    /**
-     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
-     */
-    image?: (number | null) | Media;
-  };
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * Imágenes del sitio: portada, rubros y artículos. Ideal 1200 × 630 px para que se vean bien al compartir en redes.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media".
- */
-export interface Media {
-  id: number;
-  /**
-   * Qué muestra la imagen, en pocas palabras. Lo leen los buscadores y las personas con lector de pantalla.
-   */
-  alt: string;
-  updatedAt: string;
-  createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
-  sizes?: {
-    card?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-    social?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
   };
 }
 /**
@@ -292,18 +180,46 @@ export interface RubrosLanding {
   createdAt: string;
 }
 /**
+ * Imágenes del sitio: portada, rubros y artículos. Ideal 1200 × 630 px para que se vean bien al compartir en redes.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "blog-categories".
+ * via the `definition` "media".
  */
-export interface BlogCategory {
+export interface Media {
   id: number;
-  name: string;
   /**
-   * Se arma sola con el título, sin tildes. Puedes cambiarla.
+   * Qué muestra la imagen, en pocas palabras. Lo leen los buscadores y las personas con lector de pantalla.
    */
-  slug?: string | null;
+  alt: string;
   updatedAt: string;
   createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+  sizes?: {
+    card?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    social?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+  };
 }
 /**
  * Se agregan solas al entrar desde la consola de la plataforma. Para quitar el acceso a alguien, quítale el permiso de administrador en la consola.
@@ -343,14 +259,6 @@ export interface PayloadKv {
 export interface PayloadLockedDocument {
   id: number;
   document?:
-    | ({
-        relationTo: 'posts';
-        value: number | Post;
-      } | null)
-    | ({
-        relationTo: 'blog-categories';
-        value: number | BlogCategory;
-      } | null)
     | ({
         relationTo: 'rubros-landing';
         value: number | RubrosLanding;
@@ -404,43 +312,6 @@ export interface PayloadMigration {
   batch?: number | null;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "posts_select".
- */
-export interface PostsSelect<T extends boolean = true> {
-  title?: T;
-  excerpt?: T;
-  cover?: T;
-  content?: T;
-  slug?: T;
-  rubro?: T;
-  category?: T;
-  author?: T;
-  publishedAt?: T;
-  keyword?: T;
-  views?: T;
-  meta?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-        image?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "blog-categories_select".
- */
-export interface BlogCategoriesSelect<T extends boolean = true> {
-  name?: T;
-  slug?: T;
-  updatedAt?: T;
-  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

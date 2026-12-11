@@ -6,20 +6,10 @@ import Button from '@/app/components/common/Button';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { api } from '@/lib/axios';
+import type { EmpresasConsolaSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
 
-interface Change { key: string; label: string; from: string | null; to: string | null }
-
-interface Preview {
-  from: string | null;
-  to: string;
-  words: Change[];
-  modules: { turn_off: string[]; turn_on: string[] };
-  rules: Change[];
-  dependents: { from: boolean; to: boolean; kind: string | null } | null;
-  catalog: { blocked: boolean; categories: number; services: number; record_template: string | null; rooms: number; packages: number; memberships: number } | null;
-  untouched: string;
-}
+type Preview = EmpresasConsolaSchemas['BusinessTypeChangePreview'];
 
 interface Props {
   tenantId: string;
@@ -42,7 +32,7 @@ export default function BusinessTypeChangePreview({ tenantId, businessTypeId, in
     if (!open) return;
     setPreview(null);
     setError('');
-    api.get(`/tenants/${tenantId}/business-type/preview`, { params: { business_type_id: businessTypeId, install_template: installTemplate ? 1 : 0 } })
+    api.get<Preview>(`/tenants/${tenantId}/business-type/preview`, { params: { business_type_id: businessTypeId, install_template: installTemplate ? 1 : 0 } })
       .then((res) => setPreview(res.data))
       .catch((err) => setError(apiError(err, 'No se pudo armar el resumen del cambio.')));
   }, [open, tenantId, businessTypeId, installTemplate]);

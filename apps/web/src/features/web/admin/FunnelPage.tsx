@@ -15,40 +15,14 @@ import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 import { STAGE_TONE, when, type Lead } from './leads';
 
-interface Option {
-  value: string;
-  label: string;
-}
+import type { SitioSchemas } from '@/types/panel';
+type Option = SitioSchemas['Option'];
 
-interface Group {
-  key: string;
-  label: string;
-  leads: number;
-  trials: number;
-  paid: number;
-  trial_rate: number | null;
-  paid_rate: number | null;
-}
+type Group = SitioSchemas['FunnelGroup'];
 
-interface Funnel {
-  ready: boolean;
-  message?: string;
-  from: string;
-  to: string;
-  steps: { key: string; label: string; value: number; rate: number | null }[];
-  lost: number;
-  by_source: Group[];
-  by_business_type: Group[];
-  visits_by_source: { source: string; visits: number }[];
-  visits_by_page: { page: string; visits: number }[];
-}
+type Funnel = SitioSchemas['WebFunnel'];
 
-interface Extras {
-  days: number;
-  expiring: { tenant_id: string; name: string; plan: string; ends_on: string; days_left: number; owner: string | null; email: string | null; phone: string | null }[];
-  chatbot: number;
-  coupon: number;
-}
+type Extras = SitioSchemas['FunnelExtras'];
 
 const waLink = (phone: string) => {
   const digits = phone.replace(/\D/g, '');
@@ -115,12 +89,12 @@ export default function FunnelPage() {
   const [form, setForm] = useState({ name: '', phone: '', email: '', business: '', business_type: '', note: '' });
 
   const loadFunnel = useCallback(() => {
-    api.get('/admin/web/funnel', { params: range }).then((res) => setFunnel(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar el embudo.')));
+    api.get<Funnel>('/admin/web/funnel', { params: range }).then((res) => setFunnel(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar el embudo.')));
     api.get<Extras>('/admin/funnel/extras', { params: range }).then((res) => setExtras(res.data)).catch(() => setExtras(null));
   }, [range]);
 
   const loadLeads = useCallback(() => {
-    api.get('/admin/web/leads').then((res) => {
+    api.get<SitioSchemas['WebLeadsList']>('/admin/web/leads').then((res) => {
       setLeads(res.data.items);
       setOptions({ stages: res.data.stages, sources: res.data.sources, business_types: res.data.business_types });
     }).catch((err) => setError(apiError(err, 'No se pudieron cargar los interesados.')));

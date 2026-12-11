@@ -27,6 +27,12 @@ interface SelectProps {
   align?: 'left' | 'right';
 }
 
+const SEARCH_FROM = 8;
+
+function normalize(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
 export default function Select({
   label,
   options,
@@ -34,6 +40,7 @@ export default function Select({
   icon,
   value,
   onChange,
+  required = false,
   error,
   clearable = true,
   disabled = false,
@@ -45,19 +52,28 @@ export default function Select({
 }: SelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [query, setQuery] = useState('');
+  const [invalid, setInvalid] = useState(false);
   const triggerRef = useRef<HTMLDivElement>(null);
+  const typed = useRef({ text: '', at: 0 });
   const listId = useId();
 
+  const searchable = options.length >= SEARCH_FROM;
+  const needle = normalize(query.trim());
+  const visible = needle ? options.filter((opt) => normalize(opt.label).includes(needle)) : options;
+  const showEmpty = clearable && !needle;
   const selectedOption = options.find((opt) => opt.value === value);
-  const choices: (string | number)[] = [...(clearable ? [''] : []), ...options.map((opt) => opt.value)];
+  const choices: (string | number)[] = [...(showEmpty ? [''] : []), ...visible.map((opt) => opt.value)];
 
   const handleSelect = (optionValue: string | number) => {
     onChange({ target: { value: optionValue } });
+    setInvalid(false);
     setIsOpen(false);
     triggerRef.current?.focus();
   };
 
   const open = () => {
+    setQuery('');
     setActive(Math.max(0, choices.indexOf(selectedOption ? selectedOption.value : '')));
     setIsOpen(true);
   };
@@ -82,10 +98,30 @@ export default function Select({
     else if (event.key === 'ArrowUp') { event.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
     else if (event.key === 'Home') { event.preventDefault(); setActive(0); }
     else if (event.key === 'End') { event.preventDefault(); setActive(last); }
-    else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (active >= 0 && active <= last) handleSelect(choices[active]); }
+    else if (event.key === 'Enter' || (event.key === ' ' && !searchable)) { event.preventDefault(); if (active >= 0 && active <= last) handleSelect(choices[active]); }
+    else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setIsOpen(false); triggerRef.current?.focus(); }
     else if (event.key === 'Tab') setIsOpen(false);
+    else if (!searchable && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) jumpTo(event.key);
   };
 
+  const jumpTo = (key: string) => {
+    const now = Date.now();
+    typed.current = { text: now - typed.current.at > 700 ? key : typed.current.text + key, at: now };
+    const start = normalize(typed.current.text);
+    const index = choices.findIndex((choice) => {
+      const option = options.find((opt) => opt.value === choice);
+      return option ? normalize(option.label).startsWith(start) : false;
+    });
+    if (index >= 0) setActive(index);
+  };
+
+  const changeQuery = (text: string) => {
+    setQuery(text);
+    const at = options.findIndex((opt) => opt.value === value);
+    setActive(text.trim() || at < 0 ? 0 : at + (clearable ? 1 : 0));
+  };
+
+  const missing = invalid && required && (value === '' || value === null || value === undefined);
   const optionId = (index: number) => `${listId}-${index}`;
   const keyboard = {
     tabIndex: disabled ? -1 : 0,
@@ -93,9 +129,21 @@ export default function Select({
     'aria-haspopup': 'listbox' as const,
     'aria-controls': isOpen ? listId : undefined,
     'aria-activedescendant': isOpen && active >= 0 ? optionId(active) : undefined,
-    'aria-invalid': error ? true : undefined,
+    'aria-invalid': error || missing ? true : undefined,
   };
   const isChip = variant === 'chip';
+  const hiddenRequired = (
+    <input
+      tabIndex={-1}
+      aria-hidden="true"
+      required
+      data-select-required
+      value={value === null || value === undefined ? '' : String(value)}
+      onChange={() => {}}
+      onInvalid={(e) => { e.preventDefault(); triggerRef.current?.focus(); setInvalid(true); }}
+      className="absolute left-3 bottom-0 h-px w-px opacity-0 pointer-events-none"
+    />
+  );
 
   const menu = (
     <Floating
@@ -110,8 +158,23 @@ export default function Select({
         isChip ? 'min-w-44 w-max max-w-72' : ''
       }`}
     >
+      {searchable && (
+        <div className="p-1.5 border-b border-slate-100">
+          <input
+            autoFocus
+            type="text"
+            data-select-search
+            aria-label="Buscar en la lista"
+            placeholder="Buscar..."
+            value={query}
+            onChange={(e) => changeQuery(e.target.value)}
+            onKeyDown={onKeyDown}
+            className="w-full px-2.5 py-1.5 text-sm text-slate-800 border border-slate-200 rounded-md outline-none focus:border-brand"
+          />
+        </div>
+      )}
       <div className="max-h-60 min-h-0 overflow-y-auto select-scroll py-1">
-      {clearable && (
+      {showEmpty && (
         <div
           role="option"
           id={optionId(0)}
@@ -122,9 +185,12 @@ export default function Select({
           {placeholder}
         </div>
       )}
-      {options.map((opt, index) => {
+      {visible.length === 0 && (
+        <div className="px-3.5 py-2 text-sm text-slate-500">Nada coincide con «{query.trim()}»</div>
+      )}
+      {visible.map((opt, index) => {
         const isSelected = opt.value === value;
-        const position = index + (clearable ? 1 : 0);
+        const position = index + (showEmpty ? 1 : 0);
         return (
           <div
             key={opt.value}
@@ -166,6 +232,7 @@ export default function Select({
           <ChevronDown size={13} className={`text-slate-500 transition-transform duration-200 ${isOpen ? 'transform rotate-180' : ''}`} />
         </div>
         {menu}
+        {required && hiddenRequired}
       </div>
     );
   }
@@ -197,7 +264,7 @@ export default function Select({
             isOpen
               ? 'border-brand ring-2 ring-brand/20'
               : 'border-slate-200 hover:border-slate-300'
-          } ${error ? 'border-red-500 ring-red-200' : ''}`}
+          } ${error || missing ? 'border-red-500 ring-red-200' : ''}`}
         >
           {icon && (
             <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-500 mt-6">
@@ -230,8 +297,10 @@ export default function Select({
       </div>
 
       {menu}
+      {required && hiddenRequired}
 
       {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
+      {!error && missing && <p className="mt-1 text-xs text-red-600" data-select-missing>Elige una opción de la lista.</p>}
     </div>
   );
 }

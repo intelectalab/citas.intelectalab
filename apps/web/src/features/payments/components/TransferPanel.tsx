@@ -7,18 +7,10 @@ import DateField from '@/app/components/common/DateField';
 import { addDays, apiError, todayISO } from '@/features/appointments/appointments';
 import { inkOn } from '@/lib/brand';
 
-export type TransferMethod = {
-  id: string;
-  method: 'transfer' | 'yape' | 'plin';
-  bank?: string;
-  holder?: string;
-  account_number?: string;
-  cci?: string;
-  phone?: string;
-  qr?: string;
-};
+import type { PagosSchemas } from '@/types/panel';
+export type TransferMethod = PagosSchemas['TransferMethod'];
 
-export type TransferOptions = { methods: TransferMethod[]; review_text: string; hold_hours: number | null };
+export type TransferOptions = PagosSchemas['TransferOptions'];
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const NAMES = { transfer: 'Transferencia', yape: 'Yape', plin: 'Plin' } as const;
@@ -67,7 +59,7 @@ export default function TransferPanel({ token, options, accent, amountLabel, onS
     try {
       setBusy(true);
       setError('');
-      const res = await api.post(`/pay/${token}/voucher`, { method_id: methodId, operation_number: operation.trim(), paid_on: paidOn, voucher: file.data });
+      const res = await api.post<PagosSchemas['VoucherSubmitted']>(`/pay/${token}/voucher`, { method_id: methodId, operation_number: operation.trim(), paid_on: paidOn, voucher: file.data });
       onSent(res.data.link, res.data.message);
     } catch (err) {
       setError(apiError(err, 'No se pudo enviar el comprobante. Inténtalo de nuevo.'));

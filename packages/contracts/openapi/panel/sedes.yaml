@@ -1,0 +1,1012 @@
+openapi: 3.0.3
+info:
+  title: "ErpSaas - Panel - Sedes, salas y bloqueos"
+  version: 1.0.0
+  description: "Respuestas de sedes, salas y equipos, bloqueos y feriados que usa el panel. Los tipos se generan con npm run contracts en la raíz."
+servers:
+  - url: /api
+paths:
+  /branches:
+    get:
+      operationId: getBranches
+      summary: Sedes con su horario de hoy y lo que tienen
+      responses:
+        '200':
+          description: Sedes con su horario de hoy y lo que tienen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchList'
+    post:
+      operationId: postBranches
+      summary: Crear una sede
+      responses:
+        '201':
+          description: Crear una sede
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branch'
+  /branches/{branch}:
+    get:
+      operationId: getBranchesBybranch
+      summary: "Detalle de una sede con horario, profesionales y salas"
+      parameters:
+        - in: path
+          name: branch
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: "Detalle de una sede con horario, profesionales y salas"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchDetailData'
+    put:
+      operationId: putBranchesBybranch
+      summary: Cambiar una sede
+      parameters:
+        - in: path
+          name: branch
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambiar una sede
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branch'
+    delete:
+      operationId: deleteBranchesBybranch
+      summary: Eliminar una sede que no tiene historia
+      parameters:
+        - in: path
+          name: branch
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Eliminar una sede que no tiene historia
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /branches/{branch}/main:
+    post:
+      operationId: postBranchesBybranchMain
+      summary: Marcar la sede principal
+      parameters:
+        - in: path
+          name: branch
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Marcar la sede principal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branch'
+  /branches/{branch}/status:
+    post:
+      operationId: postBranchesBybranchStatus
+      summary: Activar o desactivar una sede
+      parameters:
+        - in: path
+          name: branch
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Activar o desactivar una sede
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branch'
+  /branches/{branch}/hours:
+    put:
+      operationId: putBranchesBybranchHours
+      summary: Guardar el horario de una sede
+      parameters:
+        - in: path
+          name: branch
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Guardar el horario de una sede
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HoursSaved'
+  /rooms:
+    get:
+      operationId: getRooms
+      summary: Salas y equipos
+      responses:
+        '200':
+          description: Salas y equipos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomList'
+  /branches/{branch}/rooms:
+    post:
+      operationId: postBranchesBybranchRooms
+      summary: Crear una sala o equipo
+      parameters:
+        - in: path
+          name: branch
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Crear una sala o equipo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomSaved'
+  /rooms/{room}:
+    put:
+      operationId: putRoomsByroom
+      summary: Cambiar una sala o equipo
+      parameters:
+        - in: path
+          name: room
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambiar una sala o equipo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomSaved'
+    delete:
+      operationId: deleteRoomsByroom
+      summary: Eliminar una sala o equipo o dejarlo inactivo
+      parameters:
+        - in: path
+          name: room
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Eliminar una sala o equipo o dejarlo inactivo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomDeleted'
+  /rooms/{room}/maintenance:
+    post:
+      operationId: postRoomsByroomMaintenance
+      summary: Poner o quitar el mantenimiento
+      parameters:
+        - in: path
+          name: room
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Poner o quitar el mantenimiento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomSaved'
+  /availability-blocks:
+    get:
+      operationId: getAvailabilityBlocks
+      summary: Bloqueos de agenda
+      responses:
+        '200':
+          description: Bloqueos de agenda
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Block'
+    post:
+      operationId: postAvailabilityBlocks
+      summary: Crear un bloqueo
+      responses:
+        '201':
+          description: Crear un bloqueo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Block'
+  /availability-blocks/options:
+    get:
+      operationId: getAvailabilityBlocksOptions
+      summary: "Sedes, profesionales, salas y tipos para bloquear"
+      responses:
+        '200':
+          description: "Sedes, profesionales, salas y tipos para bloquear"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockOptions'
+  /availability-blocks/affected:
+    get:
+      operationId: getAvailabilityBlocksAffected
+      summary: Citas que caen dentro de un bloqueo
+      responses:
+        '200':
+          description: Citas que caen dentro de un bloqueo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AffectedAppointment'
+  /availability-blocks/{availability_block}:
+    get:
+      operationId: getAvailabilityBlocksByavailabilityBlock
+      summary: Detalle de un bloqueo con sus citas afectadas
+      parameters:
+        - in: path
+          name: availability_block
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de un bloqueo con sus citas afectadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Block'
+    put:
+      operationId: putAvailabilityBlocksByavailabilityBlock
+      summary: Cambiar un bloqueo
+      parameters:
+        - in: path
+          name: availability_block
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambiar un bloqueo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Block'
+    delete:
+      operationId: deleteAvailabilityBlocksByavailabilityBlock
+      summary: Eliminar un bloqueo
+      parameters:
+        - in: path
+          name: availability_block
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Eliminar un bloqueo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /holidays:
+    get:
+      operationId: getHolidays
+      summary: Feriados
+      responses:
+        '200':
+          description: Feriados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HolidayList'
+    post:
+      operationId: postHolidays
+      summary: Crear un feriado
+      responses:
+        '201':
+          description: Crear un feriado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Holiday'
+  /availability-blocks/{id}/notify-customers:
+    post:
+      operationId: postAvailabilityBlocksByidNotifyCustomers
+      summary: Avisar a los clientes de las citas dentro de un bloqueo
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Avisar a los clientes de las citas dentro de un bloqueo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockCustomersNotified'
+  /holidays/affected:
+    get:
+      operationId: getHolidaysAffected
+      summary: Citas que caen en un día antes de registrarlo como feriado
+      responses:
+        '200':
+          description: Citas que caen en un día antes de registrarlo como feriado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HolidayAffected'
+  /holidays/bulk-delete:
+    post:
+      operationId: postHolidaysBulkDelete
+      summary: Eliminar varios feriados a la vez
+      responses:
+        '200':
+          description: Eliminar varios feriados a la vez
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HolidaysDeleted'
+  /holidays/national:
+    post:
+      operationId: postHolidaysNational
+      summary: Cargar los feriados nacionales de un año
+      responses:
+        '200':
+          description: Cargar los feriados nacionales de un año
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NationalHolidaysLoaded'
+  /holidays/{holiday}:
+    get:
+      operationId: getHolidaysByholiday
+      summary: Detalle de un feriado con sus citas afectadas
+      parameters:
+        - in: path
+          name: holiday
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de un feriado con sus citas afectadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Holiday'
+    put:
+      operationId: putHolidaysByholiday
+      summary: Cambiar un feriado
+      parameters:
+        - in: path
+          name: holiday
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambiar un feriado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Holiday'
+    delete:
+      operationId: deleteHolidaysByholiday
+      summary: Eliminar un feriado
+      parameters:
+        - in: path
+          name: holiday
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Eliminar un feriado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+components:
+  schemas:
+    HourRange:
+      type: object
+      required: [opens, closes]
+      properties:
+        opens:
+          type: string
+        closes:
+          type: string
+    Branch:
+      type: object
+      required: [id, name, address, district, department, phone, timezone, status, is_main, has_hours, today, open_days, professionals_count, rooms_count, appointments_today, upcoming]
+      properties:
+        id:
+          type: string
+        without_cash:
+          type: boolean
+        name:
+          type: string
+        is_main:
+          type: boolean
+        address:
+          type: string
+          nullable: true
+        district:
+          type: string
+          nullable: true
+        department:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        timezone:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        has_hours:
+          type: boolean
+        today:
+          type: array
+          items:
+            $ref: '#/components/schemas/HourRange'
+          nullable: true
+        open_days:
+          type: number
+        professionals_count:
+          type: number
+        rooms_count:
+          type: number
+        appointments_today:
+          type: number
+        upcoming:
+          type: number
+    BranchProfessional:
+      type: object
+      required: [id, display_name, inactive, ranges]
+      properties:
+        id:
+          type: string
+        display_name:
+          type: string
+        inactive:
+          type: boolean
+        ranges:
+          type: array
+          items:
+            type: object
+            required: [weekday, starts, ends, outside]
+            properties:
+              weekday:
+                type: number
+              starts:
+                type: string
+              ends:
+                type: string
+              outside:
+                type: boolean
+    Room:
+      type: object
+      required: [id, name, description, kind, status, branch_id, branch_name, effective_status, auto_down, down_equipment, parent_id, parent_name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        kind:
+          type: string
+          enum: [room, equipment]
+        type:
+          type: string
+        type_label:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        branch_id:
+          type: string
+        branch_name:
+          type: string
+          nullable: true
+        effective_status:
+          type: string
+          enum: [active, inactive]
+        auto_down:
+          type: boolean
+        down_equipment:
+          type: array
+          items:
+            type: string
+        parent_id:
+          type: string
+          nullable: true
+        parent_name:
+          type: string
+          nullable: true
+    BranchDetailData:
+      allOf:
+        -
+          $ref: '#/components/schemas/Branch'
+        -
+          type: object
+          required: [hours, professionals, rooms, uses_rooms, can_manage]
+          properties:
+            hours:
+              $ref: '#/components/schemas/BranchHoursMap'
+            professionals:
+              type: array
+              items:
+                $ref: '#/components/schemas/BranchProfessional'
+            rooms:
+              type: array
+              items:
+                $ref: '#/components/schemas/Room'
+            links_equipment:
+              type: boolean
+            uses_rooms:
+              type: boolean
+            can_manage:
+              type: boolean
+    BranchList:
+      type: object
+      required: [branches, active, limit, multi_branch, can_add, can_manage, uses_rooms]
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/Branch'
+        active:
+          type: number
+        limit:
+          type: number
+          nullable: true
+        multi_branch:
+          type: boolean
+        can_add:
+          type: boolean
+        can_manage:
+          type: boolean
+        uses_rooms:
+          type: boolean
+    BranchHoursMap:
+      type: object
+      additionalProperties:
+        type: array
+        items:
+          $ref: '#/components/schemas/HourRange'
+    HoursOutside:
+      type: object
+      required: [professional, weekday, starts, ends]
+      properties:
+        professional:
+          type: string
+          nullable: true
+        weekday:
+          type: number
+        starts:
+          type: string
+        ends:
+          type: string
+    RoomRow:
+      allOf:
+        -
+          $ref: '#/components/schemas/Room'
+        -
+          type: object
+          properties:
+            created_at:
+              type: string
+            capacity:
+              type: number
+            services:
+              type: array
+              items:
+                type: string
+            minutes_today:
+              type: number
+            maintenance_reason:
+              type: string
+              nullable: true
+            block_now:
+              type: object
+              nullable: true
+              required: [id, reason, ends_at]
+              properties:
+                id:
+                  type: string
+                reason:
+                  type: string
+                  nullable: true
+                ends_at:
+                  type: string
+    RoomList:
+      type: object
+      required: [can_manage, branches, rooms]
+      properties:
+        can_manage:
+          type: boolean
+        equipment_down:
+          type: string
+          enum: [none, observe, disable]
+        links_equipment:
+          type: boolean
+        types:
+          type: array
+          items:
+            type: object
+            required: [value, label, kind]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              kind:
+                type: string
+                enum: [room, equipment]
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        rooms:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoomRow'
+    Block:
+      type: object
+      required: [id, professional_id, branch_id, professional, branch, scope, kind, kind_label, overridable, reason, starts_at, ends_at, state, affected_count, can_manage]
+      properties:
+        id:
+          type: string
+        professional_id:
+          type: string
+          nullable: true
+        branch_id:
+          type: string
+          nullable: true
+        professional:
+          type: object
+          required: [id, display_name]
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+          nullable: true
+        branch:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        scope:
+          type: string
+          enum: [professional, branch, room]
+        room_id:
+          type: string
+          nullable: true
+        room:
+          type: object
+          required: [id, name, kind]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            kind:
+              type: string
+          nullable: true
+        created_by_name:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          nullable: true
+        kind:
+          $ref: '#/components/schemas/BlockKind'
+        kind_label:
+          type: string
+        overridable:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
+        starts_at:
+          type: string
+        ends_at:
+          type: string
+        state:
+          type: string
+          enum: [current, upcoming, past]
+        affected_count:
+          type: number
+        can_manage:
+          type: boolean
+        timezone:
+          type: string
+        series_id:
+          type: string
+          nullable: true
+        repeat_label:
+          type: string
+          nullable: true
+        series_following:
+          type: number
+        created_count:
+          type: number
+        affected:
+          type: array
+          items:
+            $ref: '#/components/schemas/AffectedAppointment'
+    AffectedAppointment:
+      type: object
+      required: [id, code, status, status_name, starts_at, ends_at, customer, service, professional]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        status:
+          type: string
+        status_name:
+          type: string
+        starts_at:
+          type: string
+        ends_at:
+          type: string
+        customer:
+          type: string
+          nullable: true
+        service:
+          type: string
+          nullable: true
+        professional:
+          type: string
+          nullable: true
+        package:
+          type: string
+          nullable: true
+    Holiday:
+      type: object
+      required: [id, name, date, days_left, branch_id, branch, closed, affected_count, can_manage]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        date:
+          type: string
+        days_left:
+          type: number
+        branch_id:
+          type: string
+          nullable: true
+        branch:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        closed:
+          type: boolean
+        open_from:
+          type: string
+          nullable: true
+        open_until:
+          type: string
+          nullable: true
+        affected_count:
+          type: number
+        can_manage:
+          type: boolean
+        affected:
+          type: array
+          items:
+            $ref: '#/components/schemas/AffectedAppointment'
+    BlockOptions:
+      type: object
+      required: [branches, professionals, professional_kinds, branch_kinds, can_block_branch]
+      properties:
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        professionals:
+          type: array
+          items:
+            type: object
+            required: [id, display_name]
+            properties:
+              id:
+                type: string
+              display_name:
+                type: string
+        professional_kinds:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key:
+                $ref: '#/components/schemas/BlockKind'
+              label:
+                type: string
+        branch_kinds:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key:
+                $ref: '#/components/schemas/BlockKind'
+              label:
+                type: string
+        can_block_branch:
+          type: boolean
+        rooms:
+          type: array
+          items:
+            type: object
+            required: [id, name, kind, branch_id, branch_name, parent_name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              kind:
+                type: string
+                enum: [room, equipment]
+              branch_id:
+                type: string
+              branch_name:
+                type: string
+              parent_name:
+                type: string
+                nullable: true
+    BlockKind:
+      type: string
+      enum: [vacation, leave, closure, other, room]
+    HoursSaved:
+      type: object
+      required: [hours, outside]
+      properties:
+        hours:
+          $ref: '#/components/schemas/BranchHoursMap'
+        outside:
+          type: array
+          items:
+            $ref: '#/components/schemas/HoursOutside'
+    RoomSaved:
+      type: object
+      required: [id, branch_id, name, description, kind, status]
+      properties:
+        id:
+          type: string
+        branch_id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        kind:
+          type: string
+          enum: [room, equipment]
+        type:
+          type: string
+        type_label:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        capacity:
+          type: number
+        maintenance_reason:
+          type: string
+          nullable: true
+        maintenance_since:
+          type: string
+          nullable: true
+    RoomDeleted:
+      type: object
+      required: [message, deactivated]
+      properties:
+        message:
+          type: string
+        deactivated:
+          type: boolean
+    HolidayList:
+      type: object
+      required: [holidays, years, missing, can_manage]
+      properties:
+        holidays:
+          type: array
+          items:
+            $ref: '#/components/schemas/Holiday'
+        years:
+          type: array
+          items:
+            type: number
+        missing:
+          type: array
+          items:
+            type: number
+        can_manage:
+          type: boolean
+    BlockCustomersNotified:
+      type: object
+      required: [sent, skipped, message]
+      properties:
+        sent:
+          type: number
+        skipped:
+          type: number
+        message:
+          type: string
+    HolidayAffected:
+      type: object
+      required: [count, existing]
+      properties:
+        count:
+          type: number
+        existing:
+          type: string
+          nullable: true
+    HolidaysDeleted:
+      type: object
+      required: [deleted, message]
+      properties:
+        deleted:
+          type: number
+        message:
+          type: string
+    NationalHolidaysLoaded:
+      type: object
+      required: [added, message]
+      properties:
+        added:
+          type: number
+        message:
+          type: string
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string

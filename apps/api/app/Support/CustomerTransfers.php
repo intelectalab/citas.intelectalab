@@ -90,10 +90,10 @@ class CustomerTransfers
         ];
     }
 
-    public static function methods(string $tenantId): array
+    public static function methods(string $tenantId, ?string $branchId = null): array
     {
         $config = self::config($tenantId);
-        $qr = Schema::hasTable('payment_qr_codes') ? DB::table('payment_qr_codes')->where('tenant_id', $tenantId)->get()->keyBy('method') : collect();
+        $qr = \App\Http\Controllers\Api\PaymentController::qrRows($tenantId, $branchId);
         $methods = [];
 
         foreach ($config['accounts'] as $account) {
@@ -185,7 +185,7 @@ class CustomerTransfers
         $config = self::config($link->tenant_id);
 
         return [
-            'methods'     => self::methods($link->tenant_id),
+            'methods'     => self::methods($link->tenant_id, $link->branch_id ?? null),
             'review_text' => $config['review_text'],
             'hold_hours'  => $link->purpose === 'deposit' ? $config['hold_hours'] : null,
         ];
@@ -241,7 +241,7 @@ class CustomerTransfers
                 }
             }
 
-            $method = collect(self::methods($link->tenant_id))->firstWhere('id', $values['method_id'] ?? null);
+            $method = collect(self::methods($link->tenant_id, $link->branch_id ?? null))->firstWhere('id', $values['method_id'] ?? null);
 
             if (!$method) {
                 throw ValidationException::withMessages(['method_id' => 'Elige a dónde pagaste.']);
@@ -340,7 +340,7 @@ class CustomerTransfers
 
     public static function approve(string $id, User $reviewer): object
     {
-        return DB::transaction(function () use ($id, $reviewer) {
+        $voucher = DB::transaction(function () use ($id, $reviewer) {
             $voucher = self::scoped($reviewer)->where('v.id', $id)->lockForUpdate()->first(['v.*']);
             abort_unless($voucher, 404);
             abort_unless($voucher->status === 'review', 422, 'Este comprobante ya fue revisado.');
@@ -364,11 +364,15 @@ class CustomerTransfers
 
             return DB::table('payment_vouchers')->where('id', $voucher->id)->first();
         });
+
+        Messaging::transferReviewed($voucher, $reviewer);
+
+        return $voucher;
     }
 
     public static function reject(string $id, User $reviewer, string $reason): object
     {
-        return DB::transaction(function () use ($id, $reviewer, $reason) {
+        $voucher = DB::transaction(function () use ($id, $reviewer, $reason) {
             $voucher = self::scoped($reviewer)->where('v.id', $id)->lockForUpdate()->first(['v.*']);
             abort_unless($voucher, 404);
             abort_unless($voucher->status === 'review', 422, 'Este comprobante ya fue revisado.');
@@ -389,6 +393,10 @@ class CustomerTransfers
 
             return DB::table('payment_vouchers')->where('id', $voucher->id)->first();
         });
+
+        Messaging::transferReviewed($voucher, $reviewer);
+
+        return $voucher;
     }
 
     public static function present(object $row): array

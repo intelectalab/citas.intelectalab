@@ -2,84 +2,25 @@
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { api } from '@/lib/axios';
-import { setCurrencies, type CurrencyInfo } from '@/lib/currency';
-import type { TenantBranding } from '@/lib/brand';
-import type { Billing } from '@/features/billing/billing';
+import { setCurrencies } from '@/lib/currency';
+import { setFilterZone } from '@/app/components/ui/table/dateFilters';
+import type { AccesosSchemas } from '@/types/panel';
+import { linkThemeToAccount } from '@/hooks/useTheme';
 
-export interface UserFeatures {
-  crm?: boolean;
-  pos?: boolean;
-  reports_basic?: boolean;
-  reports_advanced?: boolean;
-  audit?: boolean;
-  [key: string]: boolean | undefined;
-}
+export type User = AccesosSchemas['AuthUser'];
 
-export interface TenantVocabulary {
-  client: string;
-  clients: string;
-  pro: string;
-  pros: string;
-  dependent: string;
-  dependents: string;
-  [key: string]: string;
-}
+export type UserFeatures = User['features'];
 
-export interface UserTenant {
-  id: string;
-  name: string;
-  code: string | null;
-  business_type: string | null;
-  business_type_name: string | null;
-  color: string | null;
-  vocabulary: TenantVocabulary;
-  modules?: string[];
-  rules?: Record<string, string | number | boolean>;
-  dependents?: { enabled: boolean; kind: string | null; required: boolean };
-  appointment_statuses?: AppointmentStatus[];
-  currency?: CurrencyInfo;
-  branding?: TenantBranding | null;
-  billing?: Billing | null;
-}
+export type TenantVocabulary = AccesosSchemas['TenantVocabulary'];
 
-export interface AppointmentStatus {
-  key: string;
-  name: string;
-  default_name: string;
-  tone: 'warn' | 'info' | 'accent' | 'ok' | 'muted' | 'bad';
-}
+export type UserTenant = AccesosSchemas['AuthTenant'];
 
-export interface User {
-  id: number | string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  is_owner?: boolean;
-  is_saas_admin?: boolean;
-  is_saas_support?: boolean;
-  impersonator?: { name: string } | null;
-  is_tenant_admin?: boolean;
-  account_type?: 'staff' | 'customer';
-  idle_minutes?: number;
-  help_enabled?: boolean;
-  must_change_password?: boolean;
-  platform_pending?: { transfers: number } | null;
-  pending_vouchers?: number;
-  tenant?: UserTenant | null;
-  customer?: { id: string; code: string } | null;
-  roles?: string[];
-  permissions?: string[];
-  role_name?: string | null;
-  plan_slug?: string | null;
-  features?: UserFeatures;
-  currencies?: CurrencyInfo[];
-  branch_choices?: { id: string; name: string }[];
-}
+export type AppointmentStatus = AccesosSchemas['AppointmentStatusInfo'];
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: (token: string, userData: User) => void;
+  login: (token: string, userData: User | AccesosSchemas['SessionUser']) => void;
   logout: () => Promise<void>;
   refetchUser: () => Promise<void>;
   hasFeature: (featureKey: string) => boolean;
@@ -122,30 +63,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setStoredUser] = useState<User | null>(null);
   const setUser = (value: User | null) => {
     if (value) setCurrencies(value.currencies, value.tenant?.currency?.code);
+    setFilterZone(value?.tenant?.timezone);
     setStoredUser(value);
   };
   const [loading, setLoading] = useState(true);
 
   const fetchUser = async () => {
     const tokenGuardado = localStorage.getItem('auth_token');
-    console.log('[useAuth] Intentando obtener usuario. Token actual en storage:', tokenGuardado);
 
     if (!tokenGuardado) {
-      console.warn('[useAuth] Abortando GET /api/user porque el token es nulo.');
-      setUser(null);
+        setUser(null);
       localStorage.removeItem('user');
       setLoading(false);
       return;
     }
 
     try {
-      const response = await api.get('/user');
-      const userData = response.data.user || response.data.data || response.data;
+      const response = await api.get<User>('/user');
+      const userData = response.data;
 
       setUser(userData);
       localStorage.setItem('user', JSON.stringify(userData));
+      linkThemeToAccount(userData.theme, userData.impersonator ? null : (theme) => { api.put('/account/theme', { theme }).catch(() => undefined); });
     } catch (error: any) {
-      console.error('[useAuth] Error 401/Falló la petición con token:', tokenGuardado);
       setUser(null);
 
       if (error.response?.status === 401) {
@@ -178,12 +118,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     fetchUser();
   }, []);
 
-  const login = (token: string, userData: User) => {
+  const login = (token: string, userData: User | AccesosSchemas['SessionUser']) => {
     localStorage.setItem('last_activity', String(Date.now()));
     localStorage.setItem('auth_token', token);
     localStorage.setItem('user', JSON.stringify(userData));
-    setUser(userData);
-    setLoading(false);
+    setLoading(true);
+    void fetchUser();
   };
 
   const logout = async () => {

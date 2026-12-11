@@ -78,9 +78,9 @@ it('el respaldo trae las citas, los clientes y los adjuntos de la empresa, y nad
         ->and($backup->excel_path)->toBe("backups/{$a->tenant->id}/{$backup->id}/datos.xlsx")
         ->and(Files::disk()->exists($backup->path))->toBeTrue()
         ->and(Files::disk()->exists($backup->excel_path))->toBeTrue()
-        ->and($backup->files_path)->toBe("backups/{$a->tenant->id}/{$backup->id}/files")
-        ->and(Files::disk()->get("backups/{$a->tenant->id}/{$backup->id}/files/ficha1/foto.txt"))->toBe('adjunto de A')
-        ->and(Files::disk()->allFiles($backup->files_path))->toHaveCount(1);
+        ->and($backup->files_path)->toBe("backups/{$a->tenant->id}/{$backup->id}/files.json")
+        ->and(array_keys(\App\Support\Backups\Attachments::files($backup)))->toBe(['ficha1/foto.txt'])
+        ->and(Files::disk()->get(\App\Support\Backups\Attachments::files($backup)['ficha1/foto.txt']))->toBe('adjunto de A');
 
     $leido = Snapshot::read($backup);
 

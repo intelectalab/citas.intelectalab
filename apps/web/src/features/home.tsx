@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
+import Select from '@/app/components/common/Select';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import PlanSelection from '@/features/subscriptions/PlanSelection';
 import PlatformHomeCards from '@/features/platform/components/PlatformHomeCards';
@@ -50,41 +51,8 @@ import {
   Settings,
 } from 'lucide-react';
 
-interface DashboardData {
-  scope: 'own' | 'company';
-  today: {
-    total: number;
-    last_week: number;
-    completed: number;
-    value: number | null;
-    waiting: number;
-    in_progress: number;
-    to_confirm: number;
-    released: number;
-    occupancy: number | null;
-    branches: { name: string | null; count: number }[];
-    upcoming: { id: string; starts_at: string; who: string | null; service: string | null; professional: string | null; branch: string | null; status: string; status_name: string; source?: string | null }[];
-  };
-  month: {
-    attended: number;
-    no_show: number;
-    cancelled: number;
-    attendance: number | null;
-    value: number | null;
-    new_customers: number;
-    new_customers_before: number;
-    top_services: { name: string; count: number }[];
-    ticket?: number | null;
-    sales?: number | null;
-  };
-  revenue?: RevenueDay[] | null;
-  low_stock?: LowStockItem[];
-  marketing?: MarketingData | null;
-  assistant?: AssistantData | null;
-  my_day?: MyDayData | null;
-  pending: { key: string; count: number; href: string; names?: string[] }[];
-  activity: { at: string; from: string | null; to: string; to_name: string; by: string | null; by_customer: boolean; code: string | null; who: string | null; customer_id?: string | null; service: string | null }[];
-}
+import type { ConfiguracionSchemas } from '@/types/panel';
+type DashboardData = ConfiguracionSchemas['DashboardData'];
 
 const money = (value: number) => formatMoney(value, null, 0);
 
@@ -99,6 +67,8 @@ export default function HomePage() {
   const [taskFilter, setTaskFilter] = useState<'pending' | 'completed'>('pending');
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
+  const [periodDays, setPeriodDays] = useState(30);
+  const [branchId, setBranchId] = useState('');
 
   const currentUser = user as any;
   const hasTenant = Boolean(currentUser?.tenant);
@@ -111,10 +81,10 @@ export default function HomePage() {
   const showsDashboard = hasTenant && hasActiveSubscription && hasModule('agenda');
 
   const load = useCallback(() => {
-    api.get('/dashboard')
+    api.get<ConfiguracionSchemas['DashboardData']>('/dashboard', { params: { days: periodDays, ...(branchId ? { branch_id: branchId } : {}) } })
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(err?.response?.data?.message || 'No se pudo cargar el resumen de tu empresa.'));
-  }, []);
+  }, [periodDays, branchId]);
 
   const { openNew, openDetail, panels } = useAppointmentPanels(load);
 
@@ -189,6 +159,8 @@ export default function HomePage() {
     missing_records: { label: 'Atenciones sin ficha', detail: 'Atendidas en los últimos 7 días y su ficha no se empezó' },
     quotes_sent: { label: 'Presupuestos sin respuesta', detail: `Se enviaron y ${vocab.pick('client', 'el', 'la')} ${client} aún no responde` },
     uncharged: { label: 'Atenciones sin cobrar', detail: 'Atendidas en los últimos 7 días y todavía sin venta' },
+    sales_open: { label: 'Ventas por cobrar', detail: 'Quedaron sin pagar, como una cita agendada desde el carrito que no se cobró' },
+    sales_old: { label: 'Ventas por cobrar hace más de 7 días', detail: 'Cóbralas o anúlalas si ya no corresponden' },
     cash_closed: { label: 'Caja cerrada', detail: 'Ábrela para cobrar en efectivo' },
     cash_stale: { label: 'Caja abierta desde otro día', detail: 'Cierra el turno anterior con su arqueo' },
     cash_review: { label: 'Cierres de caja con diferencia', detail: 'Revisa la explicación y apruébalos u obsérvalos' },
@@ -425,13 +397,46 @@ export default function HomePage() {
                 <span>{data.today.occupancy === null ? 'Sin horario hoy' : `Agenda ocupada: ${data.today.occupancy}%`}</span>
                 {data.today.value !== null && <span className="font-bold text-brand-soft">{money(data.today.value)} {own ? 'atendido' : 'cobrado hoy'}</span>}
               </div>
+              {!own && (data.today.occupancy_by_professional?.length ?? 0) > 1 && (
+                <ul className="relative z-10 mt-3 space-y-1.5" data-occupancy-by-pro>
+                  {data.today.occupancy_by_professional!.slice(0, 6).map((row) => (
+                    <li key={row.id} className="flex items-center gap-2 text-[11px] text-slate-300">
+                      <span className="w-28 truncate">{row.name}</span>
+                      <span className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                        <span className="block h-full bg-brand-soft" style={{ width: `${row.occupancy ?? 0}%` }} />
+                      </span>
+                      <span className="w-14 text-right font-semibold tabular-nums">{row.occupancy === null ? 'Sin horario' : `${row.occupancy}%`}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <div className="lg:col-span-8 bg-white rounded-tr-[2rem] rounded-bl-[2rem] rounded-tl-md rounded-bl-md border border-slate-200/80 shadow-xs p-6 flex flex-col justify-between" data-card="month">
-              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
                 <h2 className="text-xs font-bold text-brand-ink uppercase tracking-wider flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-brand-accent" /> {own ? 'Tus últimos 30 días' : 'Últimos 30 días'}
+                  <Layers className="w-4 h-4 text-brand-accent" /> {own ? `Tus últimos ${periodDays} días` : `Últimos ${periodDays} días`}
                 </h2>
+                <span className="flex flex-wrap items-center gap-2 text-xs text-slate-500" data-home-period>
+                  <Select
+                    variant="chip"
+                    ariaLabel="Periodo del resumen"
+                    clearable={false}
+                    value={periodDays}
+                    onChange={(e) => setPeriodDays(Number(e.target.value))}
+                    options={[7, 30, 90].map((days) => ({ value: days, label: `${days} días` }))}
+                  />
+                  {!own && !data.branch_locked && (currentUser?.branch_choices?.length ?? 0) > 1 && (
+                    <Select
+                      variant="chip"
+                      ariaLabel="Sede del resumen"
+                      placeholder="Todas las sedes"
+                      value={branchId}
+                      onChange={(e) => setBranchId(String(e.target.value))}
+                      options={(currentUser.branch_choices as { id: string; name: string }[]).map((branch) => ({ value: branch.id, label: branch.name }))}
+                    />
+                  )}
+                </span>
                 {can('attention.view') && (
                   <Link href="/attention-times" className="text-xs font-bold text-brand-accent hover:text-brand-ink flex items-center gap-1">
                     Tiempos de atención <ExternalLink className="w-3 h-3" />
@@ -472,7 +477,7 @@ export default function HomePage() {
 
                 <div className="pt-4 sm:pt-0 sm:pl-4 space-y-3" data-metric="value">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-600">{own ? 'Tu producción' : 'Valor de lo atendido'}</span>
+                    <span className="text-xs font-bold text-slate-600">{own ? 'Tu producción' : 'Cobrado'}</span>
                     <div className="p-2 bg-slate-100 text-slate-600 rounded-xl">
                       <Wallet className="w-4 h-4" />
                     </div>
@@ -482,6 +487,11 @@ export default function HomePage() {
                     <div className="mt-2 inline-flex items-center gap-1.5 text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg text-[11px] font-semibold">
                       <CheckCircle2 className="w-3 h-3 text-emerald-500" /> {data.month.attended} {data.month.attended === 1 ? 'cita' : 'citas'} atendidas
                     </div>
+                    {(data.month.other_currencies ?? []).length > 0 && (
+                      <span className="block mt-2 text-[11px] text-slate-600" data-other-currencies>
+                        Además: {(data.month.other_currencies ?? []).map((c) => `${formatMoney(c.amount, c.code)}${c.equivalent !== null ? ` (≈ ${money(c.equivalent)})` : ''}`).join(' · ')}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -491,7 +501,7 @@ export default function HomePage() {
                   <span className="font-bold text-brand-ink">Lo más pedido:</span>{' '}
                   {data.month.top_services.length ? data.month.top_services.map((service) => `${service.name} (${service.count})`).join(' · ') : 'aún no hay citas'}
                 </span>
-                <span className="text-slate-500">{own ? 'Tu producción' : 'El valor'} suma el precio de las citas atendidas; no es lo cobrado.</span>
+                <span className="text-slate-500">{own ? 'Tu producción suma el precio de las citas atendidas; no es lo cobrado.' : `Cobrado suma los pagos recibidos en los últimos ${periodDays} días.`}</span>
                 {own && can('reports.own') && (
                   <Link href="/reports" data-link="my-numbers" className="font-bold text-brand-accent hover:text-brand-ink">Ver mis números →</Link>
                 )}

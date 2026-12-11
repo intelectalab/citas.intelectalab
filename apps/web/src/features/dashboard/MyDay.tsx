@@ -11,19 +11,10 @@ import FormBlock from '@/features/blocks/components/FormBlock';
 import type { BlockOptions } from '@/features/blocks/blocks';
 import { apiError, formatDate, statusStyle, timeOf } from '@/features/appointments/appointments';
 import { CustomerLink } from '@/app/components/common/PersonLink';
+import type { SedesSchemas } from '@/types/panel';
 
-export interface MyDayData {
-  professional: { id: string; name: string };
-  appointments: {
-    id: string; code: string | null; starts_at: string; ends_at: string; who: string | null; customer_id: string | null;
-    service: string | null; branch: string | null; status: string; status_name: string; source: string | null;
-    alert: string | null; notes: string | null; advance: { to: string; label: string } | null; record: boolean; record_done: boolean;
-  }[];
-  classes: { id: string; title: string; starts_at: string; ends_at: string; enrolled: number; capacity: number }[];
-  production: { value: number; goal: number | null; progress: number | null };
-  next_days: { day: string; count: number }[];
-  can_block: boolean;
-}
+import type { ConfiguracionSchemas } from '@/types/panel';
+export type MyDayData = ConfiguracionSchemas['MyDayData'];
 
 const cardClass = 'bg-white rounded-tr-[2rem] rounded-bl-[2rem] rounded-tl-md rounded-br-md border border-slate-200/80 shadow-xs p-6';
 
@@ -37,7 +28,7 @@ export function BlockMyTimeButton({ onSaved }: { onSaved: () => void }) {
     setError('');
     if (options) { setOpen(true); return; }
     setLoading(true);
-    api.get('/availability-blocks/options')
+    api.get<SedesSchemas['BlockOptions']>('/availability-blocks/options')
       .then((res) => { setOptions(res.data); setOpen(true); })
       .catch((err) => setError(apiError(err, 'No se pudo abrir el bloqueo.')))
       .finally(() => setLoading(false));
@@ -84,7 +75,7 @@ export default function MyDay({ data, onOpen, onChanged }: { data: MyDayData; on
   ].sort((a, b) => a.at.localeCompare(b.at));
 
   const done = data.appointments.filter((a) => a.status === 'completed').length;
-  const { value, goal, progress } = data.production;
+  const { value, goal, progress, commissions } = data.production;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6" data-card="my-day">
@@ -195,6 +186,12 @@ export default function MyDay({ data, onOpen, onChanged }: { data: MyDayData; on
             <p className="text-[11px] text-slate-500 mt-1">Aún no tienes una meta del mes.</p>
           )}
           <p className="text-[11px] text-slate-500 mt-3">Suma lo atendido y los productos que vendiste este mes.</p>
+          {commissions !== null && commissions !== undefined && (
+            <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between gap-3" data-my-commissions>
+              <span className="text-sm text-slate-600">Mis comisiones del mes</span>
+              <span className="text-lg font-extrabold text-violet-600 tabular-nums">{formatMoney(commissions)}</span>
+            </div>
+          )}
         </div>
 
         <div className={cardClass} data-card="next-days">

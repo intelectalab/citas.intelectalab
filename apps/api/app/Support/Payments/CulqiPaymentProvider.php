@@ -60,6 +60,19 @@ class CulqiPaymentProvider implements PaymentProvider
         );
     }
 
+    public static function fee(array $data): ?float
+    {
+        if (is_numeric($data['total_fee'] ?? null)) {
+            return round(((int) $data['total_fee']) / 100, 2);
+        }
+
+        if (is_numeric($data['net_amount'] ?? null) && is_numeric($data['amount'] ?? null) && (int) $data['net_amount'] <= (int) $data['amount']) {
+            return round(((int) $data['amount'] - (int) $data['net_amount']) / 100, 2);
+        }
+
+        return null;
+    }
+
     public static function event(array $result, string $fallbackReference): array
     {
         $data = $result['data'] ?? [];
@@ -71,6 +84,7 @@ class CulqiPaymentProvider implements PaymentProvider
             'reference'   => (string) ($data['id'] ?? $fallbackReference),
             'external_id' => $data['id'] ?? null,
             'amount'      => isset($data['amount']) ? round(((int) $data['amount']) / 100, 2) : null,
+            'fee'         => $approved ? self::fee($data) : null,
             'payload'     => ['id' => $data['id'] ?? null, 'outcome' => $data['outcome'] ?? null, 'message' => $result['message'] ?? null],
         ];
     }

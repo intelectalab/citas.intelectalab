@@ -851,6 +851,52 @@ class QuoteController extends Controller
         return $this->index($request);
     }
 
+    public function resend(Request $request, string $quote)
+    {
+        $tenant = $this->tenant($request);
+        $user = $request->user();
+        $row = DB::table('quotes')->where('tenant_id', $tenant->id)->where('id', $quote)->first();
+        abort_if($row === null, 404);
+        Access::assertBranch($user, $row->branch_id, true);
+
+        if ($row->status !== 'sent') {
+            throw ValidationException::withMessages(['quote' => 'Solo se reenvía un presupuesto que ya está enviado y esperando respuesta.']);
+        }
+
+        if ($row->valid_until && (string) $row->valid_until < Quotes::today($tenant->id)) {
+            throw ValidationException::withMessages(['quote' => 'Este presupuesto ya venció: reábrelo como borrador, ajusta la fecha y envíalo de nuevo.']);
+        }
+
+        $message = \App\Support\Messaging::quoteSent($tenant, $row, $user, true);
+        $sent = $message && ($message->status ?? '') !== 'not_sent';
+
+        if ($sent) {
+            DB::table('quote_status_history')->insert([
+                'id'            => (string) Str::uuid(),
+                'tenant_id'     => $tenant->id,
+                'quote_id'      => $row->id,
+                'from_status'   => 'sent',
+                'to_status'     => 'sent',
+                'actor_user_id' => $user->id,
+                'note'          => 'Presupuesto reenviado al cliente.',
+                'created_at'    => now(),
+            ]);
+
+            $this->auditQuote($request, $tenant, 'quote.resent', $row->id, ['note' => 'Reenviado al cliente']);
+        }
+
+        $channel = match ($message->channel ?? 'email') { 'whatsapp' => 'por WhatsApp', 'sms' => 'por SMS', default => 'por correo' };
+
+        return response()->json([
+            'sent'    => $sent,
+            'message' => match (true) {
+                $sent => "Listo: le reenviamos el presupuesto {$channel}.",
+                $message !== null => 'No se pudo reenviar: ' . lcfirst(preg_replace('/^No enviado:\s*/u', '', (string) ($message->error ?: 'inténtalo otra vez.'))),
+                default => 'No se pudo reenviar: el cliente no tiene cómo recibirlo o falta configurar el correo.',
+            },
+        ], $sent ? 200 : 422);
+    }
+
     public function recordSession(Request $request, string $quote, string $item)
     {
         $tenant = $this->tenant($request);
@@ -965,7 +1011,7 @@ class QuoteController extends Controller
         $branchId = $preview['sale']['branch_id'] ?? $row->branch_id;
 
         return response()->json($preview + [
-            'can_refund' => $request->user()->allows('sales.delete'),
+            'can_refund' => $request->user()->allows('sales.refund'),
             'methods'    => collect(Sales::METHODS)->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values(),
             'cash'       => $branchId ? Cash::openSessions($tenant->id, $branchId)->map(fn ($s) => ['id' => $s->id, 'register_name' => $s->register_name])->values() : [],
         ]);
@@ -986,8 +1032,8 @@ class QuoteController extends Controller
             'reason.required' => 'Escribe por qué se anula el presupuesto.',
         ]);
 
-        if ((float) ($validated['refund_amount'] ?? 0) > 0 && !$user->allows('sales.delete')) {
-            abort(403, Access::denial('sales.delete', $tenant));
+        if ((float) ($validated['refund_amount'] ?? 0) > 0 && !$user->allows('sales.refund')) {
+            abort(403, Access::denial('sales.refund', $tenant));
         }
 
         $result = DB::transaction(function () use ($request, $tenant, $user, $quote, $validated) {

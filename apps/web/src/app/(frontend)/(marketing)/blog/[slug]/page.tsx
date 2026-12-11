@@ -6,19 +6,14 @@ import { PostCards, SignupBand } from '@/features/web/components/Sections';
 import { jsonLd, shortDate, siteUrl, webGet, type WebPost } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
 import { sanitizeHtml } from '@/lib/richText';
-import { cmsPost } from '@/cms/read';
 
+import type { SitioSchemas } from '@/types/panel';
 export const revalidate = 60;
 
-interface Payload {
-  post: WebPost;
-  related: WebPost[];
-}
+type Payload = SitioSchemas['BlogPostPage'];
 
 async function load(slug: string): Promise<Payload | null> {
-  const fromCms = await cmsPost(slug, (await getSite()).business_types);
-  if (fromCms === 'missing') return null;
-  return fromCms ?? webGet<Payload>(`/web/blog/${encodeURIComponent(slug)}`);
+  return webGet<Payload>(`/web/blog/${encodeURIComponent(slug)}`);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

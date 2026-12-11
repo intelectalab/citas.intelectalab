@@ -19,38 +19,12 @@ import { api } from '@/lib/axios';
 import { initials } from '@/lib/brand';
 import { usePlatform } from '@/hooks/usePlatform';
 
-type KioskData = {
-  tenant: {
-    name: string;
-    logo_url: string | null;
-    vocabulary: { client: string; pro: string };
-  };
-  branch: {
-    id: string;
-    name: string;
-    address: string | null;
-  };
-  branches: { id: string; name: string }[];
-  services: { id: string; name: string; duration_minutes: number; price_label: string }[];
-  waiting_count: number;
-  max_wait: number;
-  booking_url?: string | null;
-};
+import type { SinCitaSchemas } from '@/types/panel';
+type KioskData = SinCitaSchemas['KioskData'];
 
-type KioskChoices = {
-  first_free: { wait_minutes: number | null };
-  professionals: { id: string; display_name: string; wait_minutes: number | null; estimated_at: string | null }[];
-};
+type KioskChoices = SinCitaSchemas['KioskChoices'];
 
-type SuccessTicket = {
-  ticket: string;
-  position: number | null;
-  wait_minutes: number | null;
-  estimated_at: string | null;
-  service_name: string;
-  branch_name: string;
-  message_sent?: boolean;
-};
+type SuccessTicket = SinCitaSchemas['KioskTicket'];
 
 const waitText = (minutes: number | null) => {
   if (minutes === null) return 'Sin espacio hoy';
@@ -149,22 +123,31 @@ export default function KioskPage() {
     setChoices(null);
   };
 
+  const phoneReady = (value: string) => {
+    const digits = value.replace(/\D/g, '');
+    return value.trim().startsWith('+') ? digits.length >= 8 && digits.length <= 15 : digits.length === 9;
+  };
+
   const handlePhoneLookup = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError('');
-    const cleanPhone = phone.replace(/\D/g, '');
-    if (cleanPhone.length !== 9) {
-      setSubmitError('Ingresa los 9 dígitos de tu celular.');
+    if (!phoneReady(phone)) {
+      setSubmitError(phone.trim().startsWith('+') ? 'Escribe el código del país y tu número completo.' : 'Ingresa los 9 dígitos de tu celular.');
       return;
     }
 
     try {
-      const res = await api.post<{ found: boolean }>(`/kiosk/${code}/lookup`, {
-        phone: cleanPhone,
+      const res = await api.post<SinCitaSchemas['KioskLookup']>(`/kiosk/${code}/lookup`, {
+        phone: phone.trim(),
       });
       setKnownCustomer(Boolean(res.data.found));
       setStep('service');
-    } catch {
+    } catch (err) {
+      const resp = (err as { response?: { status?: number; data?: { errors?: { phone?: string[] }; message?: string } } }).response;
+      if (resp?.status === 422) {
+        setSubmitError(resp.data?.errors?.phone?.[0] ?? resp.data?.message ?? 'Revisa tu celular.');
+        return;
+      }
       setStep('service');
     }
   };
@@ -184,10 +167,9 @@ export default function KioskPage() {
     setBookingLink(null);
 
     try {
-      const cleanPhone = phone.replace(/\D/g, '');
       const res = await api.post<SuccessTicket>(`/kiosk/${code}/queue`, {
         branch_id: data?.branch.id,
-        phone: cleanPhone,
+        phone: phone.trim(),
         name: knownCustomer ? null : name.trim(),
         service_id: selectedServiceId,
         professional_id: selectedProId || null,
@@ -373,26 +355,30 @@ export default function KioskPage() {
               <form onSubmit={handlePhoneLookup} className="space-y-6">
                 <div>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-slate-500">
-                      +51
-                    </span>
+                    {!phone.trim().startsWith('+') && (
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-slate-500">
+                        +51
+                      </span>
+                    )}
                     <input
                       type="tel"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={9}
+                      inputMode="tel"
+                      maxLength={20}
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                      onChange={(e) => setPhone(e.target.value.replace(/[^\d+ ]/g, '').replace(/(?!^)\+/g, ''))}
                       placeholder="987 654 321"
                       autoFocus
                       className="w-full rounded-2xl border border-slate-700 bg-slate-950 py-4 pl-16 pr-4 text-center font-mono text-2xl font-bold tracking-widest text-white placeholder-slate-600 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
                     />
                   </div>
+                  <p className="mt-2 text-center text-xs text-slate-400">
+                    ¿Tu número es de otro país? Empieza con + y el código del país, por ejemplo +57 300 123 4567.
+                  </p>
                 </div>
 
                 <button
                   type="submit"
-                  disabled={phone.replace(/\D/g, '').length !== 9}
+                  disabled={!phoneReady(phone)}
                   className="flex w-full items-center justify-center gap-2 rounded-2xl bg-teal-600 py-4 text-base font-bold text-white shadow-lg shadow-teal-900/40 transition hover:bg-teal-500 disabled:opacity-40"
                 >
                   <span>Continuar</span>

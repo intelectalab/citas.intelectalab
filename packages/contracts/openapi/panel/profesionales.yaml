@@ -235,6 +235,9 @@ components:
         signature_url:
           type: string
           nullable: true
+        photo_url:
+          type: string
+          nullable: true
         bio:
           type: string
           nullable: true
@@ -282,13 +285,15 @@ components:
                 $ref: '#/components/schemas/NamedItem'
     CreatedProfessional:
       type: object
-      required: [professional, temporary_password]
+      required: [professional, temporary_password, invited]
       properties:
         professional:
           $ref: '#/components/schemas/Professional'
         temporary_password:
           type: string
           nullable: true
+        invited:
+          type: boolean
     UpdatedProfessional:
       allOf:
         - $ref: '#/components/schemas/Professional'
@@ -531,8 +536,10 @@ components:
         $ref: '#/components/schemas/ProfessionalOverview'
     TeamRange:
       type: object
-      required: [weekday, starts, ends]
+      required: [id, weekday, starts, ends]
       properties:
+        id:
+          type: string
         weekday:
           type: number
         starts:
@@ -580,6 +587,58 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TeamMember'
+        week:
+          $ref: '#/components/schemas/TeamWeek'
+    TeamWeek:
+      type: object
+      nullable: true
+      required: [start, days, absences]
+      properties:
+        start:
+          type: string
+        days:
+          type: array
+          items:
+            type: object
+            required: [weekday, date, holiday]
+            properties:
+              weekday:
+                type: number
+              date:
+                type: string
+              holiday:
+                type: object
+                nullable: true
+                required: [name, open_from, open_until]
+                properties:
+                  name:
+                    type: string
+                  open_from:
+                    type: string
+                    nullable: true
+                  open_until:
+                    type: string
+                    nullable: true
+        absences:
+          type: array
+          items:
+            type: object
+            required: [professional_id, weekday, starts, ends, kind_label, reason]
+            properties:
+              professional_id:
+                type: string
+                nullable: true
+              weekday:
+                type: number
+              starts:
+                type: string
+              ends:
+                type: string
+              kind_label:
+                type: string
+              reason:
+                type: string
+                nullable: true
     TeamSchedules:
       type: object
       required: [can_edit, branches, without_schedule]

@@ -13,8 +13,12 @@ interface PortalWaitlistProps {
   onChanged: (notice: string) => void;
 }
 
+const DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
 const timeLabel = (entry: PortalWaitlistEntry) =>
-  entry.time_from && entry.time_to ? `entre las ${entry.time_from} y las ${entry.time_to}`
+  entry.windows && entry.windows.length > 0
+    ? `los ${entry.windows.map((w) => `${DAY_NAMES[w.day]}${w.to && !w.from ? ' por la mañana' : w.from && !w.to ? ' por la tarde' : w.from && w.to ? ` de ${w.from} a ${w.to}` : ''}`).join(', ')}`
+  : entry.time_from && entry.time_to ? `entre las ${entry.time_from} y las ${entry.time_to}`
     : entry.time_to ? `hasta las ${entry.time_to}`
     : entry.time_from ? `desde las ${entry.time_from}`
     : 'a cualquier hora';

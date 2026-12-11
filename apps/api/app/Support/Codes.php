@@ -90,9 +90,21 @@ class Codes
         $config = self::TYPES[$type];
         $number = isset($config['sequence'])
             ? Sales::nextNumber($tenantId, $config['sequence'])
-            : self::highest($tenantId, $type) + 1;
+            : self::claim($tenantId, $type);
 
         return self::format(self::prefix($tenantId, $type), $number, $config['digits']);
+    }
+
+    private static function claim(string $tenantId, string $type): int
+    {
+        $floor = self::highest($tenantId, $type) + 1;
+
+        return (int) DB::selectOne(
+            'INSERT INTO tenant_sequences (tenant_id, key, next_value) VALUES (?, ?, ?)
+             ON CONFLICT (tenant_id, key) DO UPDATE SET next_value = GREATEST(tenant_sequences.next_value, EXCLUDED.next_value - 1) + 1
+             RETURNING next_value - 1 AS value',
+            [$tenantId, 'code:' . $type, $floor + 1],
+        )->value;
     }
 
     public static function preview(string $tenantId, string $type, ?string $prefix = null): string
@@ -105,7 +117,7 @@ class Codes
 
         $number = isset($config['sequence'])
             ? (int) (DB::table('tenant_sequences')->where('tenant_id', $tenantId)->where('key', $config['sequence'])->value('next_value') ?? 1)
-            : self::highest($tenantId, $type) + 1;
+            : max(self::highest($tenantId, $type) + 1, (int) (DB::table('tenant_sequences')->where('tenant_id', $tenantId)->where('key', 'code:' . $type)->value('next_value') ?? 1));
 
         return self::format($prefix ?? self::prefix($tenantId, $type), $number, $config['digits']);
     }

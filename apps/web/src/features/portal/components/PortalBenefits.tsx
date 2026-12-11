@@ -8,65 +8,10 @@ import { PagedList } from '@/app/components/common/Pager';
 import { money, momentOf } from '@/features/sales/sales';
 import { shortDate } from '@/features/memberships/memberships';
 
-export interface PortalPointMovement {
-  id: string;
-  type: string;
-  type_label: string;
-  points: number;
-  balance_after: number;
-  reason: string | null;
-  sale_code: string | null;
-  expires_at: string | null;
-  expired_points: number;
-  created_at: string;
-}
+import type { PortalSchemas } from '@/types/panel';
+export type PortalPointMovement = PortalSchemas['PortalPointMovement'];
 
-export interface PortalBenefitsData {
-  currency?: string;
-  points: {
-    balance: number;
-    value: number;
-    amount_per_point: number;
-    point_value: number;
-    min_redeem_points: number;
-    expiring: { expires_at: string; points: number }[];
-    movements: PortalPointMovement[];
-  } | null;
-  gift_cards: {
-    id: string;
-    code: string;
-    initial_amount: number;
-    balance: number;
-    status: 'active' | 'redeemed' | 'expired' | 'cancelled';
-    status_label: string;
-    recipient_name: string | null;
-    for_me: boolean;
-    expires_at: string | null;
-  }[] | null;
-  purchases: {
-    id: string;
-    code: string;
-    created_at: string;
-    status: string;
-    status_label: string;
-    detail: string;
-    total: number;
-    paid?: number;
-    balance?: number;
-    currency: string;
-    invoice_number: string | null;
-    invoice_label: string | null;
-  }[];
-  summary?: {
-    points: number | null;
-    points_value: number | null;
-    gift_balance: number | null;
-    balance_due: number;
-    credit_balance?: number;
-    memberships: { id: string; name: string | null; ends_at: string | null }[];
-    packages: { id: string; name: string; available: number; expires_at: string | null }[];
-  };
-}
+export type PortalBenefitsData = PortalSchemas['PortalBenefitsData'];
 
 export function BenefitsSummary({ data, currency, onOpen }: { data: PortalBenefitsData; currency?: string | null; onOpen?: () => void }) {
   const s = data.summary;

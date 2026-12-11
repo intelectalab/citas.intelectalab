@@ -5,41 +5,17 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { AlertTriangle, CalendarCheck, CheckCircle2, Clock, CreditCard, Loader2, ShieldCheck, XCircle } from 'lucide-react';
 import { api } from '@/lib/axios';
-import { setCurrencies, type CurrencyInfo } from '@/lib/currency';
+import { setCurrencies } from '@/lib/currency';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
 import { CulqiClosed, openCulqi, runCulqi3ds, type CulqiCheckoutConfig } from '@/features/billing/culqi';
-import TransferPanel, { type TransferOptions } from './TransferPanel';
+import TransferPanel from './TransferPanel';
 import { TrackingConsent } from '@/features/booking/components/BookingExtras';
-import { loadTrackers, purchaseAlreadySent, readConsent, trackDepositPurchase, type DepositConversion } from '@/features/booking/tracking';
+import { loadTrackers, purchaseAlreadySent, readConsent, trackDepositPurchase } from '@/features/booking/tracking';
 import { inkOn } from '@/lib/brand';
 
-interface PublicLink {
-  status: 'pending' | 'confirming' | 'review' | 'paid' | 'expired' | 'cancelled' | 'failed';
-  status_label: string;
-  purpose: 'sale' | 'deposit';
-  online_package?: boolean;
-  amount: number;
-  currency: string;
-  currency_info: CurrencyInfo;
-  description: string;
-  expires_at: string;
-  held_until?: string | null;
-  paid_at: string | null;
-  reason: string | null;
-  rejected: boolean;
-  simulated: boolean;
-  provider: string;
-  gateway?: string;
-  locked?: boolean;
-  company: { name: string; color: string | null; logo: string | null };
-  booking: { service: string | null; professional: string | null; branch: string | null; starts_at: string | null; price: number | null } | null;
-  appointment: string | null;
-  culqi?: CulqiCheckoutConfig | null;
-  transfer?: TransferOptions | null;
-  voucher?: { status: 'review' | 'approved' | 'rejected'; reason: string | null; method: string | null; sent_at: string; held_until: string | null } | null;
-  conversion?: DepositConversion | null;
-}
+import type { PagosSchemas } from '@/types/panel';
+type PublicLink = PagosSchemas['PublicPaymentLink'];
 
 const minutesLeft = (iso: string) => Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 60000));
 
@@ -64,7 +40,7 @@ export default function PayPage() {
   };
 
   const load = useCallback((check = false) => {
-    (check ? api.post(`/pay/${params.token}/check`) : api.get(`/pay/${params.token}`))
+    (check ? api.post<PagosSchemas['PublicPaymentLink']>(`/pay/${params.token}/check`) : api.get<PagosSchemas['PublicPaymentLink']>(`/pay/${params.token}`))
       .then((res) => { apply(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudo abrir este link de pago.')));
   }, [params.token]);
@@ -112,7 +88,7 @@ export default function PayPage() {
     }
     try {
       setNotice('');
-      let res = await api.post(`/pay/${params.token}/culqi`, { token });
+      let res = await api.post<PagosSchemas['PaymentAttempt']>(`/pay/${params.token}/culqi`, { token });
       if (res.data.result?.status === 'needs_3ds' && res.data.result.three_ds) {
         setNotice(res.data.result.message);
         let verified;
@@ -124,7 +100,7 @@ export default function PayPage() {
           return;
         }
         setNotice('');
-        res = await api.post(`/pay/${params.token}/culqi`, { token, authentication_3ds: verified.parameters, device: verified.device });
+        res = await api.post<PagosSchemas['PaymentAttempt']>(`/pay/${params.token}/culqi`, { token, authentication_3ds: verified.parameters, device: verified.device });
       }
       if (res.data.result?.checkout_url) {
         window.location.href = res.data.result.checkout_url;
@@ -148,7 +124,7 @@ export default function PayPage() {
         await payWithCulqi(link.culqi);
         return;
       }
-      const res = await api.post(`/pay/${params.token}/start`);
+      const res = await api.post<PagosSchemas['PaymentCheckout']>(`/pay/${params.token}/start`);
       window.location.href = res.data.checkout_url;
     } catch (err) {
       setError(apiError(err, 'No se pudo abrir el pago. Inténtalo de nuevo.'));
@@ -167,7 +143,7 @@ export default function PayPage() {
     if (purchaseAlreadySent(conversion.transaction_id)) return;
     conversionDone.current = true;
     loadTrackers(conversion.tracking);
-    api.post(`/pay/${params.token}/conversion`)
+    api.post<PagosSchemas['ConversionMark']>(`/pay/${params.token}/conversion`)
       .then((res) => { if (res.data?.send) trackDepositPurchase(conversion); })
       .catch(() => { conversionDone.current = false; });
   }, [link, consent, params.token]);
@@ -182,7 +158,7 @@ export default function PayPage() {
       setBusy(result);
       setError('');
       setNotice('');
-      const res = await api.post(`/pay/${params.token}/simulate`, { result });
+      const res = await api.post<PagosSchemas['PaymentAttempt']>(`/pay/${params.token}/simulate`, { result });
       apply(res.data.link);
       if (res.data.result?.status === 'rejected') setNotice(res.data.result.message);
       if (res.data.result?.status === 'refunded') setError(res.data.result.message);

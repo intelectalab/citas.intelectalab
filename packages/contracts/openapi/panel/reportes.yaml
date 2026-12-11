@@ -1,0 +1,647 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Reportes
+  version: 1.0.0
+  description: Respuestas de reportes que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /reports:
+    get:
+      operationId: reportShow
+      summary: Pestaña de reportes con filtros, periodo y datos
+      responses:
+        '200':
+          description: Reporte
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportData'
+  /reports/export:
+    post:
+      operationId: reportExport
+      summary: Pide el reporte en Excel (al momento o en cola)
+      responses:
+        '201':
+          description: Reporte listo o fallido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportExportResult'
+        '202':
+          description: Reporte en cola
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportExportResult'
+  /reports/exports:
+    get:
+      operationId: reportExports
+      summary: Últimas descargas de reportes de la persona
+      responses:
+        '200':
+          description: Descargas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportExportsList'
+components:
+  schemas:
+    ReportExportResult:
+      type: object
+      required: [queued, export, message, items]
+      properties:
+        queued:
+          type: boolean
+        export:
+          $ref: '#/components/schemas/ReportDownload'
+        message:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportDownload'
+    ReportExportsList:
+      type: object
+      required: [items, ready]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportDownload'
+        ready:
+          type: boolean
+    ReportData:
+      type: object
+      required: [tab, tabs, periods, branches, branch_id, branch_locked, range, advanced, money, own_only, currency, locked, data]
+      properties:
+        tab:
+          $ref: '#/components/schemas/ReportTab'
+        tabs:
+          type: array
+          items:
+            type: object
+            required: [key, label, locked]
+            properties:
+              key:
+                $ref: '#/components/schemas/ReportTab'
+              label:
+                type: string
+              locked:
+                type: boolean
+        periods:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        branch_id:
+          type: string
+          nullable: true
+        branch_locked:
+          type: boolean
+        range:
+          type: object
+          required: [period, from, to, prev_from, prev_to, days]
+          properties:
+            period:
+              type: string
+            from:
+              type: string
+            to:
+              type: string
+            prev_from:
+              type: string
+            prev_to:
+              type: string
+            days:
+              type: number
+        advanced:
+          type: boolean
+        money:
+          type: boolean
+        own_only:
+          type: boolean
+        currency:
+          type: string
+        locked:
+          type: boolean
+        data:
+          type: object
+          properties:
+            summary:
+              oneOf:
+                -
+                  $ref: '#/components/schemas/SalesSummary'
+                -
+                  $ref: '#/components/schemas/AppointmentsSummary'
+                -
+                  $ref: '#/components/schemas/CustomersSummary'
+                -
+                  $ref: '#/components/schemas/MineSummary'
+                -
+                  $ref: '#/components/schemas/CashSummary'
+                -
+                  $ref: '#/components/schemas/InventorySummary'
+            previous:
+              oneOf:
+                -
+                  $ref: '#/components/schemas/SalesSummary'
+                -
+                  $ref: '#/components/schemas/AppointmentsSummary'
+                -
+                  $ref: '#/components/schemas/CustomersSummary'
+                -
+                  $ref: '#/components/schemas/MineSummary'
+                -
+                  $ref: '#/components/schemas/CashSummary'
+                -
+                  $ref: '#/components/schemas/InventorySummary'
+              nullable: true
+            by_day:
+              type: array
+              items:
+                type: object
+                required: [day, value]
+                properties:
+                  day:
+                    type: string
+                  value:
+                    type: number
+                    nullable: true
+            customers:
+              type: array
+              items:
+                $ref: '#/components/schemas/ReportMyCustomer'
+            by_currency:
+              type: array
+              nullable: true
+              items:
+                $ref: '#/components/schemas/ReportCurrencyRow'
+            detail:
+              type: object
+              properties:
+                by_day:
+                  type: array
+                  items:
+                    type: object
+                    required: [day, value]
+                    properties:
+                      day:
+                        type: string
+                      value:
+                        type: number
+                by_method:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ReportSerie'
+                by_branch:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ReportSerie'
+                by_type:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ReportSerie'
+                by_tax:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ReportSerie'
+                occupancy_by_day:
+                  type: array
+                  items:
+                    type: object
+                    required: [day, value]
+                    properties:
+                      day:
+                        type: string
+                      value:
+                        type: number
+                        nullable: true
+                by_source:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ReportSerie'
+                by_channel:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ReportSerie'
+                  nullable: true
+                heatmap:
+                  type: array
+                  items:
+                    type: object
+                    required: [weekday, hour, value]
+                    properties:
+                      weekday:
+                        type: number
+                      hour:
+                        type: number
+                      value:
+                        type: number
+                  nullable: true
+              nullable: true
+            top:
+              type: array
+              items:
+                $ref: '#/components/schemas/ReportTopCustomer'
+              nullable: true
+            rows:
+              type: array
+              items:
+                $ref: '#/components/schemas/ReportProRow'
+            services:
+              type: array
+              items:
+                $ref: '#/components/schemas/ReportCatalogRow'
+            products:
+              type: array
+              items:
+                $ref: '#/components/schemas/ReportCatalogRow'
+              nullable: true
+            registers:
+              type: array
+              items:
+                $ref: '#/components/schemas/CashRegisterRow'
+              nullable: true
+            differences:
+              type: array
+              items:
+                $ref: '#/components/schemas/CashDifferenceRow'
+              nullable: true
+            by_type:
+              type: array
+              items:
+                $ref: '#/components/schemas/ReportSerie'
+            moved:
+              type: array
+              items:
+                $ref: '#/components/schemas/MovedProduct'
+            low:
+              type: array
+              items:
+                $ref: '#/components/schemas/LowStockRow'
+          nullable: true
+    CashSummary:
+      type: object
+      required: [sessions, closed, with_difference, sales, income, expense, withdrawal, refund, short, over]
+      properties:
+        sessions:
+          type: number
+        closed:
+          type: number
+        with_difference:
+          type: number
+        sales:
+          type: number
+          nullable: true
+        income:
+          type: number
+          nullable: true
+        expense:
+          type: number
+          nullable: true
+        withdrawal:
+          type: number
+          nullable: true
+        refund:
+          type: number
+          nullable: true
+        short:
+          type: number
+          nullable: true
+        over:
+          type: number
+          nullable: true
+        online:
+          type: number
+          nullable: true
+    CashRegisterRow:
+      type: object
+      required: [id, name, branch, sessions, sales, net, difference]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        branch:
+          type: string
+          nullable: true
+        sessions:
+          type: number
+        sales:
+          type: number
+        net:
+          type: number
+        difference:
+          type: number
+        online:
+          type: boolean
+    CashDifferenceRow:
+      type: object
+      required: [id, register, closed_at, closed_by, difference, notes]
+      properties:
+        id:
+          type: string
+        register:
+          type: string
+        closed_at:
+          type: string
+          nullable: true
+        closed_by:
+          type: string
+          nullable: true
+        difference:
+          type: number
+        notes:
+          type: string
+          nullable: true
+    InventorySummary:
+      type: object
+      required: [products, value, low, empty, in_value, out_value, adjust]
+      properties:
+        products:
+          type: number
+        value:
+          type: number
+          nullable: true
+        low:
+          type: number
+        empty:
+          type: number
+        in_value:
+          type: number
+          nullable: true
+        out_value:
+          type: number
+          nullable: true
+        adjust:
+          type: number
+    MovedProduct:
+      type: object
+      required: [id, name, sku, sold, used, quantity, value]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        sku:
+          type: string
+        sold:
+          type: number
+        used:
+          type: number
+        quantity:
+          type: number
+        value:
+          type: number
+          nullable: true
+    LowStockRow:
+      type: object
+      required: [id, name, sku, quantity, min_stock]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        sku:
+          type: string
+        quantity:
+          type: number
+        min_stock:
+          type: number
+    ReportSerie:
+      type: object
+      required: [label, value]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        value:
+          type: number
+        count:
+          type: number
+    ReportCurrencyRow:
+      type: object
+      required: [code, name, symbol, decimals, main, sales, sold, income, rate, equivalent]
+      properties:
+        code: {type: string}
+        name: {type: string}
+        symbol: {type: string}
+        decimals: {type: number}
+        main: {type: boolean}
+        sales: {type: number}
+        sold: {type: number}
+        income: {type: number}
+        rate: {type: number, nullable: true}
+        equivalent: {type: number, nullable: true}
+    SalesSummary:
+      type: object
+      required: [income, sales, ticket, discount, tips, refunds]
+      properties:
+        income:
+          type: number
+          nullable: true
+        sales:
+          type: number
+        ticket:
+          type: number
+          nullable: true
+        discount:
+          type: number
+          nullable: true
+        tips:
+          type: number
+          nullable: true
+        refunds:
+          type: number
+          nullable: true
+    AppointmentsSummary:
+      type: object
+      required: [appointments, completed, occupancy, cancelled, no_show, online]
+      properties:
+        appointments:
+          type: number
+        completed:
+          type: number
+        occupancy:
+          type: number
+          nullable: true
+        cancelled:
+          type: number
+        no_show:
+          type: number
+        online:
+          type: number
+        online_percent:
+          type: number
+        no_show_alert:
+          type: number
+          nullable: true
+        class_attendees:
+          type: number
+          nullable: true
+    CustomersSummary:
+      type: object
+      required: [attended, new, returning, rebooked]
+      properties:
+        avg_spend:
+          type: number
+        rebook_days:
+          type: number
+        attended:
+          type: number
+        new:
+          type: number
+        returning:
+          type: number
+        rebooked:
+          type: number
+    ReportProRow:
+      type: object
+      required: [id, name, completed, income, occupancy, no_show, minutes]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        completed:
+          type: number
+        income:
+          type: number
+          nullable: true
+        collected:
+          type: number
+          nullable: true
+        commissions:
+          type: number
+          nullable: true
+        goal:
+          type: number
+          nullable: true
+        goal_progress:
+          type: number
+          nullable: true
+        occupancy:
+          type: number
+          nullable: true
+        no_show:
+          type: number
+        minutes:
+          type: number
+          nullable: true
+    ReportCatalogRow:
+      type: object
+      required: [id, name, quantity, income]
+      properties:
+        id:
+          type: string
+          nullable: true
+        name:
+          type: string
+        quantity:
+          type: number
+        income:
+          type: number
+          nullable: true
+        collected:
+          type: number
+          nullable: true
+    MineSummary:
+      type: object
+      required: [completed, income, occupancy, no_show, minutes, customers]
+      properties:
+        completed:
+          type: number
+        income:
+          type: number
+          nullable: true
+        occupancy:
+          type: number
+          nullable: true
+        no_show:
+          type: number
+        minutes:
+          type: number
+          nullable: true
+        customers:
+          type: number
+        commissions:
+          type: number
+          nullable: true
+    ReportMyCustomer:
+      type: object
+      required: [id, name, visits, income, last_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        visits:
+          type: number
+        income:
+          type: number
+          nullable: true
+        last_at:
+          type: string
+    ReportTopCustomer:
+      type: object
+      required: [id, name, spent, sales, visits]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        spent:
+          type: number
+        sales:
+          type: number
+        visits:
+          type: number
+    ReportTab:
+      type: string
+      enum: [sales, appointments, customers, pros, catalog, cash, inventory, mine]
+    ReportDownload:
+      type: object
+      required: [id, status, label, title, rows, created_at, expires_at, expired, url, error]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [queued, running, ready, failed]
+        label:
+          type: string
+        title:
+          type: string
+          nullable: true
+        rows:
+          type: number
+        created_at:
+          type: string
+        expires_at:
+          type: string
+          nullable: true
+        expired:
+          type: boolean
+        url:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true

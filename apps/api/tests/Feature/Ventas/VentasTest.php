@@ -184,13 +184,15 @@ describe('cupones', function () {
         'compra mínima' => [['min_purchase' => 500], 'compra mínima'],
     ]);
 
-    it('no acepta un cupón que dejaría la venta en cero', function () {
+    it('un cupón que deja la venta en cero la cierra como venta sin cobro', function () {
         cupon($this->co->tenant->id, ['code' => 'TODO', 'discount_type' => 'amount', 'discount_value' => 500]);
 
-        $this->as($this->co->owner)
+        $venta = $this->as($this->co->owner)
             ->postJson('/api/pos/sales', ['branch_id' => $this->co->branch->id, 'items' => [$this->linea], 'coupon_code' => 'TODO'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('coupon_code');
+            ->assertCreated()
+            ->json('sale');
+
+        expect($venta['status'])->toBe('paid')->and((float) $venta['total'])->toBe(0.0);
     });
 
     it('el cupón de una empresa no sirve en otra', function () {

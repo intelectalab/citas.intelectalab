@@ -197,7 +197,7 @@ components:
           $ref: '#/components/schemas/CustomerMembership'
         -
           type: object
-          required: [customer, plan_id, plan_on_sale, discount_percent, discount_scope_label, period_start, grace_days, sale, branch, usages, events, history_ready, can]
+          required: [customer, plan_id, plan_on_sale, discount_percent, discount_scope_label, period_start, grace_days, max_pause_days, sale, branch, usages, events, history_ready, can]
           properties:
             customer:
               type: object
@@ -229,6 +229,8 @@ components:
               type: string
               nullable: true
             grace_days:
+              type: number
+            max_pause_days:
               type: number
             sale:
               type: object
@@ -280,7 +282,7 @@ components:
                   type: number
     CustomerMembership:
       type: object
-      required: [auto_renew, id, code, name, status, status_label, customer, price, currency, period_label, months, starts_at, ends_at, days_left, benefits_text, included, period_end, uses, grace_until, paused_at, paused_days, cancel_reason, cancelled_at]
+      required: [auto_renew, id, code, name, status, status_label, customer, price, currency, period_label, months, starts_at, ends_at, days_left, benefits_text, included, period_end, uses, grace_until, paused_at, paused_days, resume_on, cancel_reason, cancelled_at]
       properties:
         auto_renew:
           type: boolean
@@ -336,6 +338,9 @@ components:
           nullable: true
         paused_days:
           type: number
+        resume_on:
+          type: string
+          nullable: true
         cancel_reason:
           type: string
           nullable: true

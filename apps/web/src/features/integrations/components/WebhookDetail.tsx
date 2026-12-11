@@ -15,6 +15,7 @@ import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import { SecretBox, WebhookDrawer } from './ApiSettings';
 import { DELIVERY_TONES, type Delivery, type Webhook } from '../integrations';
+import type { IntegracionesSchemas } from '@/types/panel';
 
 function DeliveryRow({ delivery, canEdit, onResend }: { delivery: Delivery; canEdit: boolean; onResend: (d: Delivery) => Promise<void> }) {
   const [open, setOpen] = useState(false);
@@ -66,13 +67,13 @@ export default function WebhookDetail({ id }: { id: string }) {
   const [asking, setAsking] = useState<'' | 'secret' | 'delete'>('');
 
   const load = useCallback(() => {
-    api.get(`/integrations/api/webhooks/${id}/deliveries`, { params: status ? { status } : {} })
+    api.get<IntegracionesSchemas['WebhookDeliveries']>(`/integrations/api/webhooks/${id}/deliveries`, { params: status ? { status } : {} })
       .then((res) => { setWebhook(res.data.webhook); setDeliveries(res.data.deliveries); })
       .catch((err) => setError(apiError(err, 'No se pudo cargar el webhook.')));
   }, [id, status]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { api.get('/integrations/api').then((res) => setEvents(res.data.events ?? [])).catch(() => setEvents([])); }, []);
+  useEffect(() => { api.get<IntegracionesSchemas['ApiOverviewResponse']>('/integrations/api').then((res) => setEvents(res.data.ready ? res.data.events : [])).catch(() => setEvents([])); }, []);
 
   const act = async (fn: () => Promise<void>) => {
     try {
@@ -86,9 +87,9 @@ export default function WebhookDetail({ id }: { id: string }) {
     }
   };
 
-  const resend = (d: Delivery) => act(async () => { const res = await api.post(`/integrations/api/webhooks/${id}/deliveries/${d.id}/resend`); setNotice(res.data.message); load(); });
-  const test = () => act(async () => { const res = await api.post(`/integrations/api/webhooks/${id}/test`); setNotice(res.data.message); load(); });
-  const rotate = () => act(async () => { const res = await api.post(`/integrations/api/webhooks/${id}/secret`); setSecret(res.data.secret); setNotice(res.data.message); });
+  const resend = (d: Delivery) => act(async () => { const res = await api.post<IntegracionesSchemas['DeliveryResent']>(`/integrations/api/webhooks/${id}/deliveries/${d.id}/resend`); setNotice(res.data.message); load(); });
+  const test = () => act(async () => { const res = await api.post<IntegracionesSchemas['WebhookTested']>(`/integrations/api/webhooks/${id}/test`); setNotice(res.data.message); load(); });
+  const rotate = () => act(async () => { const res = await api.post<IntegracionesSchemas['WebhookSecret']>(`/integrations/api/webhooks/${id}/secret`); setSecret(res.data.secret); setNotice(res.data.message); });
   const remove = () => act(async () => { await api.delete(`/integrations/api/webhooks/${id}`); router.push('/settings#integraciones'); });
 
   return (

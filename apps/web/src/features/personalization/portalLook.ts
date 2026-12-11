@@ -1,53 +1,17 @@
 import type { TenantBranding } from '@/lib/brand';
 
-export type PortalTextKey = 'subtitle' | 'welcome' | 'book_title' | 'book_text' | 'no_booking_text' | 'profile_note';
+import type { ConfiguracionSchemas } from '@/types/panel';
+export type PortalTextKey = ConfiguracionSchemas['PortalTextKey'];
 
-export type PortalTexts = Record<PortalTextKey, string>;
+export type PortalTexts = ConfiguracionSchemas['PortalTexts'];
 
-export interface PortalLookData {
-  texts: PortalTexts;
-  defaults: PortalTexts;
-  show_contact: boolean;
-  privacy: {
-    body: string;
-    custom: boolean;
-    email: string;
-    updated_at: string | null;
-    template: string;
-    tokens: { token: string; label: string }[];
-    company: Record<string, string>;
-    missing: string[];
-  };
-}
+export type PortalLookData = ConfiguracionSchemas['PortalLookData'];
 
-export interface DocumentsLook {
-  show_logo: boolean;
-  footer: string;
-  footer_auto: boolean;
-  auto_footer: string;
-  quote_terms: string;
-  default_terms: string;
-  signature: { name: string; role: string; has_image: boolean; version: number | null };
-}
+export type DocumentsLook = ConfiguracionSchemas['DocumentsLook'];
 
-export interface CodeType {
-  type: string;
-  label: string;
-  prefix: string;
-  default: string;
-  next: string;
-  digits: number;
-  daily?: boolean;
-}
+export type CodeType = ConfiguracionSchemas['CodeType'];
 
-export interface BrandPayload {
-  branding: TenantBranding;
-  tenant: { name: string };
-  portal: PortalLookData;
-  documents: DocumentsLook;
-  codes: CodeType[];
-  can_edit: boolean;
-}
+export type BrandPayload = ConfiguracionSchemas['BrandPayload'];
 
 export const TEXT_FIELDS: { key: PortalTextKey; label: string; hint: string; max: number; long?: boolean }[] = [
   { key: 'subtitle', label: 'Debajo del nombre de tu empresa', hint: 'Se ve arriba, junto a tu logo.', max: 60 },

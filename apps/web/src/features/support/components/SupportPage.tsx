@@ -16,26 +16,11 @@ import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 import { AttachmentPicker } from './TicketDetail';
 import { PRIORITY_TONE, STATUS_TONE, dateTime, type Option, type Ticket } from '../support';
+import type { SoporteSchemas } from '@/types/panel';
 
-interface Payload {
-  ready: boolean;
-  message?: string;
-  tickets: Ticket[];
-  topics: Option[];
-  hours?: number;
-  urgent_hours?: number;
-  access_hours?: number;
-}
+type Payload = SoporteSchemas['SupportTenantList'];
 
-interface Referral {
-  ready: boolean;
-  enabled: boolean;
-  code?: string | null;
-  reward?: string;
-  rows?: { id: string; name: string; status: string; status_label: string; note: string | null; created_at: string }[];
-  stats?: { referred: number; subscribed: number; days: number; discounts: number };
-  share_text?: string;
-}
+type Referral = SoporteSchemas['SupportReferral'];
 
 const TABS = [
   { id: 'open', label: 'En curso' },
@@ -160,7 +145,7 @@ export default function SupportPage() {
       body.append('body', form.body);
       body.append('allow_access', form.allow_access ? '1' : '0');
       if (file) body.append('attachment', file);
-      const res = await api.post('/support/tickets', body);
+      const res = await api.post<SoporteSchemas['SupportTicketCreated']>('/support/tickets', body);
       setNotice(res.data.message);
       setOpen(false);
       setForm(EMPTY);
@@ -199,6 +184,7 @@ export default function SupportPage() {
       <DataTable<Ticket>
         title="Mis pedidos de ayuda"
         primaryActionLabel={data?.ready ? 'Nuevo pedido' : undefined}
+        allowWhenReadOnly
         onPrimaryAction={data?.ready ? () => { setOpen(true); setFormError(''); } : undefined}
         tabs={TABS.map((t) => ({ ...t, count: counts[t.id as keyof typeof counts] }))}
         activeTab={tab}

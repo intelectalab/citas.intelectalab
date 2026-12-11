@@ -54,10 +54,10 @@ class SaleController extends AppointmentController
     private function payload(Tenant $tenant, Appointment $appointment, ?string $couponCode = null): array
     {
         $sale = Sales::ofAppointment($tenant->id, $appointment->id);
-        $applied = !$sale && $couponCode ? Coupons::check($tenant->id, $couponCode, (float) $appointment->price, Currency::of($tenant)) : null;
+        $applied = !$sale && $couponCode ? Coupons::check($tenant->id, $couponCode, (float) $appointment->price, Currency::of($tenant), Sales::couponContext($appointment)) : null;
 
         return $this->chargeContext($tenant, $sale, $appointment->branch_id, $appointment->customer, $appointment->service?->name, (float) $appointment->price, $applied, $sale ? null : $this->blocked($tenant, $appointment), [['amount' => (float) $appointment->price] + \App\Support\Taxes::forLine($tenant->id, 'service', $appointment->service_id, (float) Sales::rules($tenant)['tax_rate'])])
-            + ['package' => $this->packageContext($tenant, $appointment, $sale), 'membership' => $sale ? null : $this->membershipContext($tenant, $appointment)];
+            + ['package' => $this->packageContext($tenant, $appointment, $sale), 'membership' => $sale ? null : $this->membershipContext($tenant, $appointment), 'deposit_link' => \App\Support\PaymentLinks::staffDeposit($tenant, $appointment, $sale)];
     }
 
     private function membershipContext(Tenant $tenant, Appointment $appointment): ?array
@@ -176,7 +176,7 @@ class SaleController extends AppointmentController
                 'simulated'  => \App\Support\PaymentLinks::ready() && (bool) \App\Support\PaymentLinks::provider($tenant)?->simulated(),
                 'current'    => $sale && \App\Support\PaymentLinks::ready() ? \App\Support\PaymentLinks::present(\App\Support\PaymentLinks::latestForSale($sale->id)) : null,
             ],
-            'qr'               => PaymentController::qrCodes($tenant->id),
+            'qr'               => PaymentController::qrCodes($tenant->id, $branchId),
         ];
     }
 
@@ -187,9 +187,11 @@ class SaleController extends AppointmentController
         $appointment = $this->find($request, $appointment);
         $tenant = $this->tenant($request);
         $user = $request->user();
-        $coupon = $request->validate(['coupon_code' => 'nullable|string|max:40'])['coupon_code'] ?? null;
+        $input = $request->validate(['coupon_code' => 'nullable|string|max:40', 'deposit' => 'nullable|boolean']);
+        $coupon = $input['coupon_code'] ?? null;
+        $wantsDeposit = (bool) ($input['deposit'] ?? false);
 
-        DB::transaction(function () use ($tenant, $appointment, $user, $coupon) {
+        DB::transaction(function () use ($tenant, $appointment, $user, $coupon, $wantsDeposit) {
             Appointment::where('id', $appointment->id)->lockForUpdate()->first();
             $sale = Sales::ofAppointment($tenant->id, $appointment->id);
 
@@ -198,7 +200,14 @@ class SaleController extends AppointmentController
                 $sale = Sales::createForAppointment($tenant, $appointment, $user, $coupon);
             }
 
-            \App\Support\PaymentLinks::forSale($tenant, DB::table('sales')->where('id', $sale->id)->lockForUpdate()->first(), $user);
+            $locked = DB::table('sales')->where('id', $sale->id)->lockForUpdate()->first();
+            $deposit = $wantsDeposit ? \App\Support\PaymentLinks::staffDeposit($tenant, $appointment, $locked) : null;
+
+            if ($wantsDeposit && $deposit === null) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['link' => 'Esta cita no lleva adelanto: crea el link por el total.']);
+            }
+
+            \App\Support\PaymentLinks::forSale($tenant, $locked, $user, $deposit);
         });
 
         return response()->json($this->payload($tenant, $appointment), 201);

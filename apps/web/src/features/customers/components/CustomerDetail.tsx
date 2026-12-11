@@ -6,7 +6,7 @@ import BackLink from '@/app/components/common/BackLink';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { CalendarPlus, ClipboardPlus, FileText, ShoppingCart } from 'lucide-react';
+import { CalendarPlus, ClipboardPlus, Download, FileText, ShoppingCart } from 'lucide-react';
 import NewRecordDrawer from '@/features/records/components/NewRecordDrawer';
 import { AlertTriangle, Building2, Megaphone, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ClipboardList, EyeOff, Hash, IdCard, Loader2, Mail, MapPin, PawPrint, Pencil, Phone, Stethoscope, Timer, User, Users } from 'lucide-react';
 import { formatPhone } from '@/lib/phone';
@@ -38,8 +38,8 @@ type CustomerData = ClientesSchemas['CustomerDetail'];
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 
-const CLICKABLE = ['completed', 'upcoming', 'missed', 'records'];
-const FOCUS_TITLES: Record<string, string> = { completed: 'Atenciones', upcoming: 'Citas próximas', missed: 'Canceladas y ausencias' };
+const CLICKABLE = ['completed', 'upcoming', 'missed', 'records', 'time'];
+const FOCUS_TITLES: Record<string, string> = { completed: 'Atenciones', upcoming: 'Citas próximas', missed: 'Canceladas y ausencias', time: 'Atenciones con tiempo medido' };
 
 const ageFrom = (birthDate?: string | null): string | null => {
   if (!birthDate) return null;
@@ -57,9 +57,12 @@ export default function CustomerDetail() {
   const [customer, setCustomer] = useState<CustomerData | null>(null);
   const [canForgive, setCanForgive] = useState(false);
   const [consents, setConsents] = useState<Consents | null>(null);
+  const [privacy, setPrivacy] = useState<ClientesSchemas['CustomerShow']['privacy']>(null);
   const [forgiving, setForgiving] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [records, setRecords] = useState<CareRecord[]>([]);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyError, setHistoryError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
@@ -89,9 +92,32 @@ export default function CustomerDetail() {
     }
   }, [params.id, usesAgenda, usesRecords]);
 
+  const downloadHistory = async () => {
+    try {
+      setHistoryBusy(true);
+      setHistoryError('');
+      const res = await api.get(`/customers/${params.id}/history-pdf`, { responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Historia ${customer ? `${customer.first_name} ${customer.last_name}` : ''}`.trim() + '.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      const text = err?.response?.data instanceof Blob ? await err.response.data.text().catch(() => '') : '';
+      let message = '';
+      try { message = text ? JSON.parse(text).message ?? '' : ''; } catch { message = ''; }
+      setHistoryError(message || 'No se pudo descargar la historia.');
+    } finally {
+      setHistoryBusy(false);
+    }
+  };
+
   const loadCustomer = useCallback(() => {
     api.get<ClientesSchemas['CustomerShow']>(`/customers/${params.id}`)
-      .then((res) => { setCustomer(res.data.customer); setCanForgive(Boolean(res.data.can_forgive_booking)); setConsents(res.data.consents ?? null); setError(''); })
+      .then((res) => { setCustomer(res.data.customer); setCanForgive(Boolean(res.data.can_forgive_booking)); setConsents(res.data.consents ?? null); setPrivacy(res.data.privacy ?? null); setError(''); })
       .catch((err) => setError(err?.response?.status === 404 ? `${vocab.pick('client', 'Este', 'Esta')} ${vocab.client.toLowerCase()} no existe.` : 'No se pudo cargar la información.'))
       .finally(() => setLoading(false));
   }, [params.id, vocab.client]);
@@ -127,6 +153,7 @@ export default function CustomerDetail() {
   const focused = focus === 'completed' ? [...completed].reverse()
     : focus === 'upcoming' ? upcoming
     : focus === 'missed' ? appointments.filter((a) => RELEASED.includes(a.status)).reverse()
+    : focus === 'time' ? [...measured].reverse()
     : [];
 
   const pickStat = (id: string) => {
@@ -338,7 +365,7 @@ export default function CustomerDetail() {
 
           <CustomerStage customerId={customer.id} refreshKey={stageKey} onChanged={loadCustomer} />
 
-          <CustomerPortalAccess customer={customer} clientWord={vocab.client} onChanged={loadCustomer} />
+          <CustomerPortalAccess customer={customer} privacy={privacy ?? null} clientWord={vocab.client} onChanged={loadCustomer} />
 
           {customer.online_booking && (
             <div data-online-booking={customer.online_booking.blocked ? 'blocked' : 'note'} className={`rounded-xl border px-4 py-3 space-y-2 ${customer.online_booking.blocked ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'}`}>
@@ -420,7 +447,7 @@ export default function CustomerDetail() {
             <div className="px-6 pt-5 pb-3">
               <SectionTitle><ClipboardList className="w-4 h-4 text-brand-accent" /> Historia de atenciones</SectionTitle>
               <p className="text-xs text-slate-500 font-medium mt-1">Las fichas llenadas en cada atención, de la más reciente a la más antigua.</p>
-              {(can('records.edit') || recordDependents.length > 0) && (
+              {(can('records.edit') || recordDependents.length > 0 || records.length > 0) && (
                 <div className="flex flex-wrap items-center gap-2 mt-3">
                   {recordDependents.length > 0 && (
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Filtrar por ${vocab.dependent.toLowerCase()}`} data-record-dependent-filter>
@@ -429,13 +456,19 @@ export default function CustomerDetail() {
                       ))}
                     </div>
                   )}
+                  {records.length > 0 && (
+                    <button type="button" data-action="download-history" disabled={historyBusy} onClick={downloadHistory} className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-brand-ink bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50">
+                      <Download size={14} className="text-brand-accent" /> {historyBusy ? 'Preparando...' : 'Descargar historia completa'}
+                    </button>
+                  )}
                   <Can permission="records.edit" what="escribir fichas">
-                    <button type="button" data-action="new-record-sheet" onClick={() => setNewSheet(true)} className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-brand-ink bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
+                    <button type="button" data-action="new-record-sheet" onClick={() => setNewSheet(true)} className={`${records.length > 0 ? '' : 'ml-auto '}inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-brand-ink bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors`}>
                       <ClipboardPlus size={14} className="text-brand-accent" /> Nueva ficha sin cita
                     </button>
                   </Can>
                 </div>
               )}
+              {historyError && <p role="alert" className="mt-2 text-xs text-red-600">{historyError}</p>}
             </div>
             {records.length === 0 ? (
               <p className="px-6 pb-6 text-sm text-slate-500">Aún no tiene fichas de atención.</p>

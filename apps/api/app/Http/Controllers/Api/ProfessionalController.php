@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Professional;
@@ -204,11 +205,15 @@ class ProfessionalController extends Controller
             'phone' => $request->phone ?: null,
         ]);
 
+        if (!self::asksLicense(self::tenantOf($currentUser))) {
+            $request->merge(['license_number' => null]);
+        }
+
         $validated = $request->validate([
             'display_name' => 'required|string|max:150',
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
-            'email' => 'required|email|max:150|unique:users,email',
+            'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->where('tenant_id', $currentUser->tenant_id)],
             'type_document_id' => 'nullable|exists:type_documents,id',
             'document_number' => 'nullable|string|max:30',
             'license_number' => 'nullable|string|max:50',
@@ -288,6 +293,7 @@ class ProfessionalController extends Controller
         return response()->json([
             'professional' => $professional->refresh()->load(['status', 'specialties', 'user', 'typeDocument']),
             'temporary_password' => $rawPassword,
+            'invited' => ($tenant = self::tenantOf($currentUser)) !== null && \App\Support\AccountSecurity::invite($user, $tenant, false),
         ], 201);
     }
 
@@ -299,6 +305,7 @@ class ProfessionalController extends Controller
             ->with(['status', 'specialties', 'user', 'schedules', 'services', 'typeDocument'])
             ->findOrFail($id);
 
+        abort_unless($currentUser->allows('professionals.view') || $professional->user_id === $currentUser->id, 403, Access::denial('professionals.view', self::tenantOf($currentUser)));
         \App\Support\Access::outOfScopeIf(Access::scopeOf($currentUser) === 'own' && $professional->user_id !== $currentUser->id, 'Con tu rol solo puedes ver tu propia página.');
 
         return response()->json($professional);
@@ -318,11 +325,15 @@ class ProfessionalController extends Controller
             ->mapWithKeys(fn (string $key) => [$key => $request->input($key) ?: null])
             ->all());
 
+        if (!self::asksLicense(self::tenantOf($currentUser))) {
+            $request->offsetUnset('license_number');
+        }
+
         $validated = $request->validate([
             'display_name' => 'sometimes|required|string|max:150',
             'first_name' => 'sometimes|required|string|max:100',
             'last_name' => 'sometimes|required|string|max:100',
-            'email' => 'sometimes|required|email|max:150|unique:users,email,' . optional($professional->user)->id,
+            'email' => ['sometimes', 'required', 'email', 'max:150', Rule::unique('users', 'email')->where('tenant_id', $currentUser->tenant_id)->ignore(optional($professional->user)->id)],
             'type_document_id' => 'nullable|exists:type_documents,id',
             'document_number' => 'nullable|string|max:30',
             'license_number' => 'nullable|string|max:50',
@@ -337,7 +348,8 @@ class ProfessionalController extends Controller
             'bio' => 'sometimes|nullable|string|max:1000',
             'service_ids' => 'sometimes|array|max:500',
             'service_ids.*' => ['uuid', \Illuminate\Validation\Rule::exists('services', 'id')->where('tenant_id', $currentUser->tenant_id)],
-            'future_action' => 'sometimes|nullable|in:keep',
+            'future_action' => 'sometimes|nullable|in:keep,transfer',
+            'transfer_to' => ['nullable', 'required_if:future_action,transfer', 'uuid', \Illuminate\Validation\Rule::exists('professionals', 'id')->where('tenant_id', $currentUser->tenant_id)],
         ], ['commission_percent.max' => 'La comisión no puede pasar de 100 %.', 'goal_month.min' => 'La meta no puede ser negativa.']);
         $commission = $this->commissionFields($request, $validated);
 
@@ -346,13 +358,24 @@ class ProfessionalController extends Controller
             && \App\Models\Status::where('id', $validated['status_id'])->value('slug') === 'inactive';
         $future = $deactivating ? \App\Support\ProfessionalHistory::future($professional)->count() : 0;
 
-        if ($future > 0 && ($validated['future_action'] ?? null) !== 'keep') {
+        if ($future > 0 && !in_array($validated['future_action'] ?? null, ['keep', 'transfer'], true)) {
             return response()->json([
                 'code'         => 'HAS_FUTURE',
                 'message'      => "{$professional->display_name} tiene {$future} " . ($future === 1 ? 'cita por venir' : 'citas por venir') . '. Pásalas a otra persona o confirma que quieres desactivarlo igual.',
                 'future_count' => $future,
                 'appointments' => \App\Support\ProfessionalHistory::futureList($professional),
+                'transfer_options' => $currentUser->allows('agenda.edit') ? \App\Support\ProfessionalHistory::transferOptions($professional) : [],
             ], 422);
+        }
+
+        $transfer = null;
+
+        if ($future > 0 && ($validated['future_action'] ?? null) === 'transfer') {
+            abort_unless($currentUser->allows('agenda.edit'), 403, 'Tu cuenta no tiene permiso para cambiar citas de profesional.');
+            abort_if($validated['transfer_to'] === $professional->id, 422, 'Elige a otra persona.');
+            $target = Professional::where('tenant_id', $currentUser->tenant_id)->findOrFail($validated['transfer_to']);
+            $transfer = \App\Support\ProfessionalHistory::transfer(\App\Models\Tenant::findOrFail($currentUser->tenant_id), $professional, $target, $currentUser, true);
+            $future = count($transfer['blocked']);
         }
 
         $auditBefore = $this->auditProfessional($professional);
@@ -396,10 +419,35 @@ class ProfessionalController extends Controller
             $this->audit($request, 'professional.updated', $professional, $from, $to + ($future > 0 ? ['future_kept' => $future] : []));
         }
 
+        if ($transfer) {
+            $moved = count($transfer['moved']);
+            $name = $transfer['to']['display_name'];
+            $notice = $moved > 0 ? "Quedó inactivo. Se " . ($moved === 1 ? 'pasó 1 cita' : "pasaron {$moved} citas") . " a {$name}." : 'Quedó inactivo.';
+
+            if ($transfer['blocked']) {
+                $notice .= ' No se ' . ($future === 1 ? 'pudo pasar 1 cita' : "pudieron pasar {$future} citas") . ', que siguen a su nombre: ' . collect($transfer['blocked'])->map(fn (array $row) => "{$row['code']} ({$row['reason']})")->join('; ') . '. Pásalas a otra persona desde Citas.';
+            }
+
+            return response()->json($professional->toArray() + ['future_appointments' => $future, 'transfer' => $transfer, 'notice' => $notice]);
+        }
+
         return response()->json($professional->toArray() + ($future > 0 ? [
             'future_appointments' => $future,
             'notice'              => "Quedó inactivo. Sus {$future} " . ($future === 1 ? 'cita por venir sigue agendada' : 'citas por venir siguen agendadas') . ': pásalas a otra persona desde Citas.',
         ] : []));
+    }
+
+    public function transferPreview(Request $request, string $id)
+    {
+        $currentUser = $request->user();
+        abort_unless($currentUser->allows('agenda.edit'), 403, 'Tu cuenta no tiene permiso para cambiar citas de profesional.');
+        $professional = Professional::where('tenant_id', $currentUser->tenant_id)->findOrFail($id);
+        $this->assertOwnBranch($currentUser, $professional->id);
+        $validated = $request->validate(['to' => ['required', 'uuid', \Illuminate\Validation\Rule::exists('professionals', 'id')->where('tenant_id', $currentUser->tenant_id)]]);
+        abort_if($validated['to'] === $professional->id, 422, 'Elige a otra persona.');
+        $target = Professional::where('tenant_id', $currentUser->tenant_id)->findOrFail($validated['to']);
+
+        return response()->json(\App\Support\ProfessionalHistory::transfer(\App\Models\Tenant::findOrFail($currentUser->tenant_id), $professional, $target, $currentUser, false));
     }
 
     public function destroy(Request $request, $id)
@@ -426,5 +474,17 @@ class ProfessionalController extends Controller
         $this->audit($request, 'professional.deleted', $professional, $auditBefore);
 
         return response()->json(['message' => 'Se eliminó correctamente.']);
+    }
+
+    private static function tenantOf(\App\Models\User $user): ?\App\Models\Tenant
+    {
+        $tenant = $user->tenant;
+
+        return $tenant instanceof \App\Models\Tenant ? $tenant : null;
+    }
+
+    private static function asksLicense(?\App\Models\Tenant $tenant): bool
+    {
+        return (bool) ($tenant?->rules()['professionals.license'] ?? false);
     }
 }

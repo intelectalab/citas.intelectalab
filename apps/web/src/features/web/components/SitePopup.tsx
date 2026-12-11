@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Loader2, PhoneCall, X } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { WebMessage } from '../web';
 import Switch from '@/app/components/common/Switch';
 
 const KEY = 'site_popup_seen';
@@ -49,7 +50,7 @@ export default function SitePopup({ popup }: { popup: { title: string; text: str
     try {
       let utm: Record<string, string> = {};
       try { utm = JSON.parse(localStorage.getItem('site_utm') ?? '{}') ?? {}; } catch {}
-      const res = await api.post('/web/leads', { ...form, utm });
+      const res = await api.post<WebMessage>('/web/leads', { ...form, utm });
       setDone(res.data.message ?? '¡Gracias! Te llamaremos pronto.');
       try { localStorage.setItem(KEY, new Date().toISOString()); } catch {}
     } catch (err: any) {

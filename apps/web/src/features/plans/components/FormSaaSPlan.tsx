@@ -5,60 +5,16 @@ import Select from '@/app/components/common/Select';
 import { Package, ChevronDown, Check } from 'lucide-react';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { api } from '@/lib/axios';
+import type { PlanesSchemas } from '@/types/panel';
 import { MODULE_GROUPS, OPTIONAL_MODULE_KEYS } from '@/lib/modules';
+import { useModuleCatalog } from '@/lib/useModuleCatalog';
 import InfoTip from '@/app/components/common/InfoTip';
-
-interface SaaSPlan {
-  id?: string;
-  name?: string;
-  slug?: string;
-  code_internal?: string;
-  description?: string;
-  price_monthly?: number;
-  price_yearly?: number;
-  currency?: string;
-  status?: string;
-  presentation_order?: number;
-  is_public_catalog?: boolean;
-  is_popular?: boolean;
-  tagline?: string | null;
-  trial_config?: {
-    has_trial?: boolean;
-    trial_days?: number;
-    require_payment_at_start?: boolean;
-  };
-  subscription_config?: {
-    auto_renew?: boolean;
-    default_period?: string;
-  };
-  modules?: Record<string, any>;
-  limits?: {
-    users?: number;
-    branches?: number;
-    professionals?: number;
-    appointments_month?: number;
-    whatsapp_month?: number;
-    campaign_emails_month?: number | null;
-    [key: string]: number | null | undefined;
-  };
-  consumption?: {
-    storage_gb?: number;
-    api_requests_monthly?: number;
-    [key: string]: number | undefined;
-  };
-  support?: {
-    level?: string;
-    tickets_monthly?: number;
-    [key: string]: any;
-  };
-  features?: Record<string, boolean>;
-}
 
 interface FormSaaSPlanProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (data: any) => Promise<void>;
-  initialData?: SaaSPlan | null;
+  initialData?: PlanesSchemas['SaaSPlan'] | null;
   totalPlansCount?: number;
 }
 
@@ -90,6 +46,7 @@ const defaultFormState = {
     appointments_month: 0,
     whatsapp_month: 0,
     campaign_emails_month: '' as number | '',
+    sms_month: 0 as number | '',
   },
 
   consumption: {
@@ -123,6 +80,7 @@ export default function FormSaaSPlan({
   initialData,
   totalPlansCount = 0,
 }: FormSaaSPlanProps) {
+  useModuleCatalog();
   const [activeAccordion, setActiveAccordion] = useState<number>(1);
   const [loading, setLoading] = useState(false);
 
@@ -166,7 +124,7 @@ export default function FormSaaSPlan({
       Object.values(rawModules).forEach((val) => {
         if (Array.isArray(val)) {
           val.forEach((modName) => {
-            if (modName in flattenedModules) flattenedModules[modName] = true;
+            flattenedModules[modName] = true;
           });
         }
       });
@@ -214,6 +172,7 @@ export default function FormSaaSPlan({
           appointments_month: initialData.limits?.appointments_month ?? 0,
           whatsapp_month: initialData.limits?.whatsapp_month ?? 0,
           campaign_emails_month: typeof initialData.limits?.campaign_emails_month === 'number' ? initialData.limits.campaign_emails_month : ('' as number | ''),
+          sms_month: typeof initialData.limits?.sms_month === 'number' ? initialData.limits.sms_month : initialData.limits?.sms_month === null ? ('' as number | '') : 0,
         },
 
         consumption: {
@@ -286,6 +245,7 @@ export default function FormSaaSPlan({
           appointments_month: Number(formData.limits.appointments_month),
           whatsapp_month: Number(formData.limits.whatsapp_month),
           campaign_emails_month: formData.limits.campaign_emails_month === '' ? null : Number(formData.limits.campaign_emails_month),
+          sms_month: formData.limits.sms_month === '' ? null : Number(formData.limits.sms_month),
         },
         consumption: {
           storage_gb: Number(formData.consumption.storage_gb),
@@ -633,6 +593,24 @@ export default function FormSaaSPlan({
                                 setFormData({
                                   ...formData,
                                   limits: { ...formData.limits, campaign_emails_month: e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value) || 0) },
+                                })
+                              }
+                              className="w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2 bg-white text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none"
+                            />
+                          </div>
+                          <div data-limit-field="sms_month">
+                            <label className="block text-xs text-slate-600 mb-1" htmlFor="plan-sms-month">SMS del mes</label>
+                            <p className="text-[11px] text-slate-500 -mt-0.5 mb-1">SMS de respaldo para avisar a clientes sin correo, si la empresa conectó su SMS. Con 0 no sale ninguno; al llegar al tope dejan de salir y se avisa a la empresa. Déjalo vacío para no poner tope.</p>
+                            <input
+                              id="plan-sms-month"
+                              type="number"
+                              min={0}
+                              placeholder="Sin tope"
+                              value={formData.limits.sms_month}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  limits: { ...formData.limits, sms_month: e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value) || 0) },
                                 })
                               }
                               className="w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2 bg-white text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none"

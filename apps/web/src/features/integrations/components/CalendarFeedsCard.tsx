@@ -9,6 +9,7 @@ import { PagedList } from '@/app/components/common/Pager';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import { copyText, type CalendarOwner, type CalendarPayload } from '../integrations';
+import type { IntegracionesSchemas } from '@/types/panel';
 
 type Kind = 'professional' | 'branch';
 
@@ -32,7 +33,7 @@ function FeedRow({ owner, kind, details, canEdit, onChanged, onMessage }: { owne
     }
   };
 
-  const createCall = () => api.post<{ message: string }>('/integrations/api/calendars', kind === 'professional' ? { professional_id: owner.id } : { branch_id: owner.id });
+  const createCall = () => api.post<IntegracionesSchemas['CalendarFeedSaved']>('/integrations/api/calendars', kind === 'professional' ? { professional_id: owner.id } : { branch_id: owner.id });
   const create = () => run(createCall);
 
   return (
@@ -54,7 +55,7 @@ function FeedRow({ owner, kind, details, canEdit, onChanged, onMessage }: { owne
             <div className="sm:w-80">
               <Select ariaLabel="Qué muestra cada cita" disabled={!canEdit || busy} value={feed.detail}
                 options={Object.entries(details).map(([value, label]) => ({ value, label }))}
-                onChange={(e) => run(() => api.put(`/integrations/api/calendars/${feed.id}`, { detail: e.target.value }))} />
+                onChange={(e) => run(() => api.put<IntegracionesSchemas['CalendarFeedSaved']>(`/integrations/api/calendars/${feed.id}`, { detail: e.target.value }))} />
             </div>
             <span className="text-xs text-slate-500 flex-1">{feed.last_accessed_at ? `Consultado por última vez: ${momentOf(feed.last_accessed_at)}` : 'Todavía nadie se suscribió'}</span>
             {canEdit && (asking ? (
@@ -81,7 +82,7 @@ export default function CalendarFeedsCard({ canEdit }: { canEdit: boolean }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const load = useCallback(() => {
-    api.get('/integrations/api/calendars').then((res) => setData(res.data)).catch((err) => setMessage({ ok: false, text: apiError(err, 'No se pudieron cargar los calendarios.') }));
+    api.get<IntegracionesSchemas['CalendarPayload']>('/integrations/api/calendars').then((res) => setData(res.data)).catch((err) => setMessage({ ok: false, text: apiError(err, 'No se pudieron cargar los calendarios.') }));
   }, []);
 
   useEffect(() => { load(); }, [load]);

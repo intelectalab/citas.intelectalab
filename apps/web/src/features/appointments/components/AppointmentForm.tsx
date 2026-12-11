@@ -4,7 +4,7 @@ import Button from '@/app/components/common/Button';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CalendarPlus, CalendarClock, CircleCheck, Info, Plus, Search, Wallet, X } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, CalendarClock, CircleCheck, Info, Wallet } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
@@ -13,6 +13,7 @@ import Select from '@/app/components/common/Select';
 import DateField from '@/app/components/common/DateField';
 import TimeField from '@/app/components/common/TimeField';
 import FormCustomer from '@/features/customers/components/FormCustomer';
+import CustomerPicker from '@/features/customers/components/CustomerPicker';
 import QuickDependent from '@/features/customers/components/QuickDependent';
 import QuickService from '@/features/services/components/QuickService';
 import RepeatFields, { REPEAT_OFF, repeatPayload, type RepeatValue, type SeriesDate } from './RepeatFields';
@@ -73,8 +74,6 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
   const [addingDependent, setAddingDependent] = useState(false);
   const [serviceFormOpen, setServiceFormOpen] = useState(false);
   const [customerQuery, setCustomerQuery] = useState('');
-  const [customerResults, setCustomerResults] = useState<CustomerOption[]>([]);
-  const [searching, setSearching] = useState(false);
   const [customer, setCustomer] = useState<CustomerOption | null>(null);
   const [dependentId, setDependentId] = useState('');
   const [serviceId, setServiceId] = useState('');
@@ -124,7 +123,6 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
     setReason('');
     setCustomer(null);
     setCustomerQuery('');
-    setCustomerResults([]);
     setDependentId('');
     setNotes('');
     setSlotGroups([]);
@@ -161,23 +159,6 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
       })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los datos para agendar.')));
   }, [isOpen, reschedule, initial]);
-
-  useEffect(() => {
-    if (!isOpen || customer || customerQuery.trim().length < 2) {
-      setCustomerResults([]);
-      return;
-    }
-
-    setSearching(true);
-    const timer = setTimeout(() => {
-      api.get('/customers', { params: { search: customerQuery.trim(), pick: 1 } })
-        .then((res) => setCustomerResults(res.data?.data ?? []))
-        .catch(() => setCustomerResults([]))
-        .finally(() => setSearching(false));
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [customerQuery, customer, isOpen]);
 
   useEffect(() => {
     if (!isOpen || isReschedule || !customer) {
@@ -389,30 +370,19 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
         <form id={formId} onSubmit={handleSubmit} className="space-y-4 overflow-y-auto flex-1 pr-1 pb-4">
           {!isReschedule && (
             <div>
-              <label className={labelClass}>{vocab.client} *</label>
-              {customer ? (
-                <div className="flex items-center justify-between gap-3 border border-slate-200 rounded-lg px-3.5 py-2.5 bg-slate-50">
-                  <div>
-                    <span className="block text-sm font-semibold text-slate-800">{customer.first_name} {customer.last_name}</span>
-                    <span className="block text-xs text-slate-500 font-mono">{customer.code}{customer.phone ? ` · ${customer.phone}` : ''}</span>
-                    {customerSegments.length > 0 && (
-                      <span className="flex flex-wrap gap-1 mt-1" data-customer-segments>
-                        {customerSegments.map((segment) => (
-                          <span key={segment.key} className="px-1.5 py-0.5 rounded-full bg-brand-soft/25 text-brand-ink text-[10px] font-bold">{segment.label}</span>
-                        ))}
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    title={`Cambiar ${vocab.client.toLowerCase()}`}
-                    onClick={() => { setCustomer(null); setDependentId(''); }}
-                    className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-              ) : null}
+              <CustomerPicker
+                value={customer}
+                active={isOpen}
+                onChange={(picked) => { if (picked) chooseCustomer(picked); else { setCustomer(null); setDependentId(''); } }}
+                onCreate={(text) => { setCustomerQuery(text); setQuickOpen(true); }}
+                details={customerSegments.length > 0 ? (
+                  <span className="flex flex-wrap gap-1 mt-1" data-customer-segments>
+                    {customerSegments.map((segment) => (
+                      <span key={segment.key} className="px-1.5 py-0.5 rounded-full bg-brand-soft/25 text-brand-ink text-[10px] font-bold">{segment.label}</span>
+                    ))}
+                  </span>
+                ) : undefined}
+              />
               {customer && customerNotes.length > 0 && (
                 <ul className="mt-2 space-y-1.5" data-customer-notes>
                   {customerNotes.map((note) => {
@@ -425,62 +395,6 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
                     );
                   })}
                 </ul>
-              )}
-              {customer ? null : (
-                <>
-                  <div className="flex items-center gap-2">
-                    <div className="relative flex-1">
-                      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                      <input
-                        type="text"
-                        aria-label={`Buscar ${vocab.client.toLowerCase()}`}
-                        placeholder="Nombre, documento, celular o código"
-                        className={`${inputClass} pl-9`}
-                        value={customerQuery}
-                        onChange={(e) => setCustomerQuery(e.target.value)}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      data-new-customer
-                      title={`${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client.toLowerCase()}`}
-                      aria-label={`${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client.toLowerCase()}`}
-                      onClick={() => setQuickOpen(true)}
-                      className="shrink-0 p-2.5 bg-brand text-white rounded-lg hover:bg-brand-hover shadow-sm transition-colors"
-                    >
-                      <Plus size={18} className="stroke-[2.5]" />
-                    </button>
-                  </div>
-                  {customerQuery.trim().length >= 2 && (
-                    <div className="mt-1.5 border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-56 overflow-y-auto bg-white">
-                      {searching && customerResults.length === 0 ? (
-                        <p className="px-3.5 py-2.5 text-sm text-slate-500">Buscando...</p>
-                      ) : customerResults.length === 0 ? (
-                        <p className="px-3.5 py-2.5 text-sm text-slate-500">
-                          Sin resultados.{' '}
-                          <button type="button" data-register-query onClick={() => setQuickOpen(true)} className="font-semibold text-brand-accent hover:text-brand-ink">
-                            Registrar «{customerQuery.trim()}»
-                          </button>
-                        </p>
-                      ) : (
-                        customerResults.map((option) => (
-                          <button
-                            key={option.id}
-                            type="button"
-                            data-customer={option.id}
-                            onClick={() => chooseCustomer(option)}
-                            className="w-full text-left px-3.5 py-2 hover:bg-slate-50 transition-colors"
-                          >
-                            <span className="block text-sm font-semibold text-slate-800">{option.first_name} {option.last_name}</span>
-                            <span className="block text-xs text-slate-500 font-mono">
-                              {option.code}{option.document_number ? ` · ${option.document_number}` : ''}{option.phone ? ` · ${option.phone}` : ''}
-                            </span>
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </>
               )}
             </div>
           )}

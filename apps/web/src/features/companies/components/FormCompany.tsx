@@ -9,6 +9,8 @@ import { api } from '@/lib/axios';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { apiError } from '@/features/appointments/appointments';
 import type { CompanyProfileData } from '../companies';
+import Select from '@/app/components/common/Select';
+import { TIMEZONES } from '@/features/branches/branches';
 
 interface FormCompanyProps {
   isOpen: boolean;
@@ -19,7 +21,7 @@ interface FormCompanyProps {
 
 const formId = 'company-form';
 
-const empty = { name: '', legal_name: '', tax_id: '', phone: '', address: '', district: '', department: '' };
+const empty = { name: '', legal_name: '', tax_id: '', phone: '', address: '', district: '', department: '', timezone: '' };
 
 export default function FormCompany({ isOpen, onClose, initialData, onSaved }: FormCompanyProps) {
   const [form, setForm] = useState(empty);
@@ -38,6 +40,7 @@ export default function FormCompany({ isOpen, onClose, initialData, onSaved }: F
       address: initialData.company.address ?? '',
       district: initialData.company.district ?? '',
       department: initialData.company.department ?? '',
+      timezone: initialData.tenant.timezone ?? '',
     });
   }, [isOpen, initialData]);
 
@@ -54,12 +57,13 @@ export default function FormCompany({ isOpen, onClose, initialData, onSaved }: F
       address: form.address.trim() || null,
       district: form.district.trim() || null,
       department: form.department.trim() || null,
+      timezone: form.timezone || null,
     };
 
     try {
       setSaving(true);
       setError('');
-      const res = await api.put('/company', payload);
+      const res = await api.put<CompanyProfileData>('/company', payload);
       onSaved(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudieron guardar los datos.'));
@@ -115,6 +119,16 @@ export default function FormCompany({ isOpen, onClose, initialData, onSaved }: F
               <label className={labelClass} htmlFor="company-department">Departamento</label>
               <input id="company-department" type="text" maxLength={100} className={inputClass} value={form.department} onChange={(e) => set({ department: e.target.value })} />
             </div>
+          </div>
+
+          <div>
+            <Select
+              label="Zona horaria"
+              value={form.timezone}
+              onChange={(e) => set({ timezone: String(e.target.value) })}
+              options={[...TIMEZONES, ...(TIMEZONES.some((z) => z.value === form.timezone) || !form.timezone ? [] : [{ value: form.timezone, label: form.timezone.replace(/_/g, ' ') }])]}
+            />
+            <p className="text-xs text-slate-500 mt-1.5">Se usa en los reportes, los avisos y los horarios de la empresa. Cada sucursal guarda su propia zona en Sucursales.</p>
           </div>
 
           <ErrorAlert message={error} />

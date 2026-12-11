@@ -2,7 +2,8 @@
 
 import Badge from '@/app/components/common/Badge';
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Building2, CalendarClock, CalendarOff, ChevronRight, DoorOpen, Edit2, PlayCircle, Trash2, UserRound } from 'lucide-react';
+import { AlertTriangle, Building2, CalendarClock, CalendarOff, ChevronRight, DoorOpen, Edit2, PlayCircle, Send, Trash2, UserRound } from 'lucide-react';
+import type { DateRange } from '@/app/components/ui/table/dateFilters';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
@@ -10,12 +11,15 @@ import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { useAppointmentPanels } from '@/features/appointments/components/useAppointmentPanels';
-import { addDays, apiError, dateOf, formatDateTime, statusStyle } from '@/features/appointments/appointments';
+import { addDays, apiError, dateOf, formatDateTime, statusStyle, timeOf } from '@/features/appointments/appointments';
+import ResolveAffected from './ResolveAffected';
 import FormBlock from './FormBlock';
 import HolidaysTable from './HolidaysTable';
 import { KIND_STYLES, STATE_LABELS, durationLabel, isAllDay, rangeLabel, type Block, type BlockOptions } from '../blocks';
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
 import Can from '@/app/components/common/Can';
+import Switch from '@/app/components/common/Switch';
+import type { SedesSchemas } from '@/types/panel';
 
 const PERIODS = [
   { id: 'current', label: 'Vigentes y próximos' },
@@ -42,31 +46,49 @@ export default function BlocksTable() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState<Record<string, any>>({ kind: '', professional_id: '', branch_id: '' });
   const [activeCard, setActiveCard] = useState('');
+  const [pastRange, setPastRange] = useState<DateRange | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Block | null>(null);
   const [deleting, setDeleting] = useState<Block | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [deleteSeries, setDeleteSeries] = useState(false);
   const [reviewing, setReviewing] = useState<Block | null>(null);
   const [reviewLoading, setReviewLoading] = useState(false);
+  const [notifyBusy, setNotifyBusy] = useState(false);
+  const [notifyResult, setNotifyResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [holidayCount, setHolidayCount] = useState<number | undefined>(undefined);
 
   const load = useCallback(() => {
     if (period === HOLIDAYS_TAB) return;
 
-    api.get('/availability-blocks', { params: { period } })
+    api.get<SedesSchemas['Block'][]>('/availability-blocks', { params: { period, ...(period === 'past' && pastRange ? { from: pastRange.from, to: addDays(pastRange.to, 1) } : {}) } })
       .then((res) => setBlocks(Array.isArray(res.data) ? res.data : []))
       .catch((error) => { console.error('Error al cargar bloqueos:', error); setBlocks([]); });
-  }, [period]);
+  }, [period, pastRange]);
 
   const openReview = useCallback((id: string) => {
     setReviewLoading(true);
-    api.get(`/availability-blocks/${id}`)
-      .then((res) => setReviewing(res.data))
+    api.get<SedesSchemas['Block']>(`/availability-blocks/${id}`)
+      .then((res) => { setReviewing(res.data); })
       .catch(() => setReviewing(null))
       .finally(() => setReviewLoading(false));
   }, []);
+
+  const notifyCustomers = async () => {
+    if (!reviewing) return;
+
+    try {
+      setNotifyBusy(true);
+      const res = await api.post<SedesSchemas['BlockCustomersNotified']>(`/availability-blocks/${reviewing.id}/notify-customers`);
+      setNotifyResult({ ok: res.data.sent > 0, text: res.data.message });
+    } catch (err) {
+      setNotifyResult({ ok: false, text: apiError(err, 'No se pudo avisar a los clientes.') });
+    } finally {
+      setNotifyBusy(false);
+    }
+  };
 
   const reviewingId = reviewing?.id;
   const refresh = useCallback(() => {
@@ -79,11 +101,11 @@ export default function BlocksTable() {
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    api.get('/availability-blocks/options')
+    api.get<SedesSchemas['BlockOptions']>('/availability-blocks/options')
       .then((res) => setOptions(res.data))
       .catch(() => setOptions(null));
 
-    api.get('/holidays')
+    api.get<SedesSchemas['HolidayList']>('/holidays')
       .then((res) => setHolidayCount((res.data.holidays ?? []).length))
       .catch(() => setHolidayCount(undefined));
   }, []);
@@ -102,7 +124,7 @@ export default function BlocksTable() {
     try {
       setDeleteBusy(true);
       setDeleteError('');
-      await api.delete(`/availability-blocks/${deleting.id}`);
+      await api.delete(`/availability-blocks/${deleting.id}`, { params: deleting.series_id && deleteSeries ? { scope: 'following' } : undefined });
       setDeleting(null);
       load();
     } catch (err) {
@@ -205,6 +227,7 @@ export default function BlocksTable() {
       cell: (b) => (
         <div key={`reason-${b.id}`}>
           <span className="block text-sm text-slate-700">{b.reason || '—'}</span>
+          {b.repeat_label && <span data-repeat-label className="block text-[11px] text-slate-500">{b.repeat_label}</span>}
           <span className={`inline-block mt-1 px-2 py-0.5 text-[11px] rounded-full font-medium ${KIND_STYLES[b.kind] ?? KIND_STYLES.other}`}>{b.kind_label}</span>
           {b.created_by_name && <span className="block mt-1 text-[11px] text-slate-500" data-created-by>Registrado por {b.created_by_name}</span>}
         </div>
@@ -257,7 +280,7 @@ export default function BlocksTable() {
           </button></Can>
           <Can permission="blocks.delete" what="eliminar bloqueos"><button
             data-delete={b.id}
-            onClick={() => { setDeleteError(''); setDeleting(b); }}
+            onClick={() => { setDeleteError(''); setDeleteSeries(false); setDeleting(b); }}
             title="Eliminar"
             className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
           >
@@ -298,7 +321,7 @@ export default function BlocksTable() {
           exportScreen="blocks"
           exportColumns={exportColumns}
           dateFilters={[
-            { id: 'when', label: 'Cuándo', future: true, value: (b) => b.starts_at, end: (b) => b.ends_at },
+            { id: 'when', label: 'Cuándo', future: true, value: (b) => b.starts_at, end: (b) => b.ends_at, onRange: setPastRange, clearOnTab: true },
           ]}
           sortOptions={[
             { id: 'starts_at', label: 'Inicio', type: 'date', value: (b) => b.starts_at },
@@ -324,7 +347,7 @@ export default function BlocksTable() {
 
       <FormDrawer
         isOpen={Boolean(reviewing) && !appointmentOpen}
-        onClose={() => setReviewing(null)}
+        onClose={() => { setReviewing(null); setNotifyResult(null); }}
         title={`Citas dentro del bloqueo: ${reviewing?.professional?.display_name ?? reviewing?.room?.name ?? reviewing?.branch?.name ?? ''}`}
         subtitle={reviewing ? `${reviewing.reason ?? reviewing.kind_label} · ${rangeLabel(reviewing)}${reviewing.created_by_name ? ` · Registrado por ${reviewing.created_by_name}` : ''}` : ''}
         icon={<AlertTriangle size={20} />}
@@ -340,8 +363,29 @@ export default function BlocksTable() {
             ) : (
               <>
                 <p className="text-sm text-slate-600">
-                  Estas citas siguen en la agenda aunque el horario esté bloqueado. Abre cada una para reprogramarla o cancelarla.
+                  Estas citas siguen en la agenda aunque el horario esté bloqueado. Muévelas o cancélalas todas juntas, o abre cada una.
                 </p>
+                <ResolveAffected
+                  key={reviewing.id}
+                  ids={(reviewing.affected ?? []).map((a) => a.id)}
+                  defaultDate={timeOf(reviewing.ends_at) === '00:00' ? dateOf(reviewing.ends_at) : addDays(dateOf(reviewing.ends_at), 1)}
+                  onDone={refresh}
+                />
+                <div className="flex flex-wrap items-center gap-3">
+                  <Can permission="blocks.edit" what="avisar a los clientes"><button
+                    type="button"
+                    data-notify-customers
+                    disabled={notifyBusy}
+                    onClick={notifyCustomers}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                  >
+                    <Send size={15} /> {notifyBusy ? 'Avisando...' : 'Avisar a los clientes'}
+                  </button></Can>
+                  <span className="text-xs text-slate-500">Les llega un mensaje de que hay que mover su cita.</span>
+                </div>
+                {notifyResult && (
+                  <p data-notify-result className={`text-sm rounded-lg px-3 py-2 border ${notifyResult.ok ? 'text-emerald-700 bg-emerald-50 border-emerald-100' : 'text-amber-800 bg-amber-50 border-amber-200'}`}>{notifyResult.text}</p>
+                )}
                 <ul className="border border-slate-200 rounded-xl divide-y divide-slate-100">
                   {(reviewing.affected ?? []).map((a) => (
                     <li key={a.id}>
@@ -385,6 +429,12 @@ export default function BlocksTable() {
               Se eliminará <strong>{deleting?.reason || deleting?.kind_label}</strong> de <strong>{deletingWho}</strong>
               {deleting ? ` (${rangeLabel(deleting).toLowerCase()})` : ''}. Ese horario volverá a estar disponible para agendar.
             </p>
+            {deleting?.series_id && (
+              <label className="mt-3 flex items-center justify-between gap-3 px-3 py-2 border border-slate-200 rounded-lg cursor-pointer" data-delete-series>
+                <span className="text-sm text-slate-700">Eliminar también las fechas siguientes ({deleting.repeat_label ?? 'se repite'})</span>
+                <Switch checked={deleteSeries} onChange={setDeleteSeries} label="Eliminar también las fechas siguientes" />
+              </label>
+            )}
             {deleteError && <p role="alert" className="mt-2 text-red-600">{deleteError}</p>}
           </>
         }

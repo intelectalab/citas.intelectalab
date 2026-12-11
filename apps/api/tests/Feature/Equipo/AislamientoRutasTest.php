@@ -153,6 +153,7 @@ function otherTenantExtras($test, object $co, object $servicio, object $pro, obj
     fillRow('stock_transfers', $tenantId, 0, ['from_warehouse_id' => $almacenes[0], 'to_warehouse_id' => $almacenes[1]]);
     fillRow('commission_rules', $tenantId, 0, ['kind' => 'service', 'service_id' => $servicio->id]);
     fillRow('calendar_feeds', $tenantId, 0, ['branch_id' => $co->branch->id]);
+    fillRow('currency_changes', $tenantId, 0, ['kind' => 'setting', 'from_currency' => 'PEN', 'to_currency' => 'USD']);
 
     $subscription = DB::table('subscriptions')->where('tenant_id', $tenantId)->first();
 
@@ -264,7 +265,8 @@ it('ninguna ruta del portal deja ver, cambiar ni cancelar registros de otra empr
     $this->pay($other, $venta['id'], ['method' => 'cash', 'amount' => $venta['total']])->assertOk();
     $extras = otherTenantExtras($this, $other, $servicio, $pro, $clienta);
 
-    $tables = ['appointment' => 'appointments', 'class' => 'class_sessions', 'link' => 'payment_links', 'sale' => 'sales', 'quote' => 'quotes', 'plan' => 'package_plans', 'entry' => 'waitlist_entries'];
+    \App\Models\CustomerDependent::create(['tenant_id' => $other->tenant->id, 'customer_id' => $clienta->id, 'name' => 'Mascota ajena', 'kind' => 'pet', 'status' => 'active']);
+    $tables = ['appointment' => 'appointments', 'class' => 'class_sessions', 'link' => 'payment_links', 'sale' => 'sales', 'quote' => 'quotes', 'plan' => 'package_plans', 'entry' => 'waitlist_entries', 'dependent' => 'customer_dependents', 'record' => 'care_records'];
     $foreign = [$cita, $venta['id'], $clienta->id, $servicio->id, $extras['quote'], $extras['class']];
     $leaks = [];
     $uncovered = [];
@@ -348,6 +350,7 @@ it('el portal tampoco deja tocar citas, compras ni presupuestos de otra clienta 
 });
 
 it('las rutas de la plataforma no responden a usuarios de una empresa ni a clientas del portal', function () {
+    $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
     $co = $this->company();
     $clienta = $this->customer($co->tenant);
     $values = ['code' => 'PEN', 'action' => 'remind', 'tenant_contact' => fillRow('tenant_contacts', $co->tenant->id), 'tenant' => $co->tenant->id, 'user' => $co->owner->id];

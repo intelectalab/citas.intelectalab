@@ -155,6 +155,14 @@ components:
           type: number
         per_page:
           type: number
+        sex_counts:
+          type: object
+          required: [M, F]
+          properties:
+            M: {type: number}
+            F: {type: number}
+        stage_spend:
+          type: number
     CustomerShow:
       type: object
       required: [customer, can_forgive_booking, consents]
@@ -166,6 +174,19 @@ components:
         consents:
           allOf:
             - $ref: '#/components/schemas/Consents'
+          nullable: true
+        privacy:
+          type: object
+          required: [accepted_at, updated_at, pending]
+          properties:
+            accepted_at:
+              type: string
+              nullable: true
+            updated_at:
+              type: string
+              nullable: true
+            pending:
+              type: boolean
           nullable: true
     CustomerNotes:
       type: object
@@ -502,6 +523,15 @@ components:
           type: string
         portal_access:
           $ref: '#/components/schemas/PortalAccess'
+        email_verified_at:
+          type: string
+          nullable: true
+        pending_email:
+          type: string
+          nullable: true
+        portal_invited_at:
+          type: string
+          nullable: true
         online_booking:
           allOf:
             -
@@ -654,7 +684,7 @@ components:
                 nullable: true
     PortalAccess:
       type: string
-      enum: [no_email, no_document, pending, active, disabled]
+      enum: [no_email, no_document, pending, not_invited, invited, active, disabled]
     PendingRecall:
       type: object
       required: [id, label, due_date, overdue, status, service_id, service, dependent_id, dependent]
@@ -745,7 +775,7 @@ components:
           type: string
     CustomerProfile:
       type: object
-      required: [currency, money, points, points_value, preferences, recalls, memberships, quotes, loyalty, messages, segments, tags, tags_ready, purchases, notes_ready, consent_history, consent_history_ready, fields_ready, can]
+      required: [currency, money, points, points_value, preferences, recalls, waitlist, memberships, quotes, loyalty, messages, segments, tags, tags_ready, purchases, notes_ready, consent_history, consent_history_ready, fields_ready, can]
       properties:
         currency:
           type: object
@@ -842,6 +872,34 @@ components:
           items:
             $ref: '#/components/schemas/PendingRecall'
           nullable: true
+        waitlist:
+          type: array
+          nullable: true
+          items:
+            type: object
+            required: [id, service, professional, branch, dependent, date_from, date_to, status]
+            properties:
+              id:
+                type: string
+              service:
+                type: string
+                nullable: true
+              professional:
+                type: string
+                nullable: true
+              branch:
+                type: string
+                nullable: true
+              dependent:
+                type: string
+                nullable: true
+              date_from:
+                type: string
+              date_to:
+                type: string
+                nullable: true
+              status:
+                type: string
         memberships:
           type: array
           items:

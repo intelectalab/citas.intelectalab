@@ -26,6 +26,9 @@ interface PortalAppointmentsProps {
   policies?: PortalPolicies;
   proWord: string;
   actions: CardActions;
+  hasOlder?: boolean;
+  loadingOlder?: boolean;
+  onLoadOlder?: () => void;
 }
 
 const chip = 'flex items-center gap-1 bg-white pl-3 pr-1.5 py-1 rounded-lg border border-slate-300 shadow-xs';
@@ -54,7 +57,7 @@ function CardList({ items, empty, actions }: { items: PortalAppointment[]; empty
   );
 }
 
-export default function PortalAppointments({ upcoming, past, policies, proWord, actions }: PortalAppointmentsProps) {
+export default function PortalAppointments({ upcoming, past, policies, proWord, actions, hasOlder, loadingOlder, onLoadOlder }: PortalAppointmentsProps) {
   const [status, setStatus] = useState('');
   const [serviceId, setServiceId] = useState('');
   const [professionalId, setProfessionalId] = useState('');
@@ -169,6 +172,17 @@ export default function PortalAppointments({ upcoming, past, policies, proWord, 
           items={shownPast}
           empty={active ? 'Ninguna cita anterior coincide con el filtro.' : 'Aquí verás tus citas pasadas.'}
         />
+        {hasOlder && onLoadOlder && (
+          <button
+            type="button"
+            data-load-older
+            disabled={loadingOlder}
+            onClick={onLoadOlder}
+            className="w-full px-4 py-2.5 text-sm font-bold text-brand-ink bg-white border border-slate-200 rounded-xl hover:border-brand-accent transition-colors disabled:opacity-50"
+          >
+            {loadingOlder ? 'Cargando...' : 'Ver citas más antiguas'}
+          </button>
+        )}
       </section>
     </>
   );

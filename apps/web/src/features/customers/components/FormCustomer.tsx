@@ -12,6 +12,7 @@ import DateField from '@/app/components/common/DateField';
 import { AUTO_STAGE, stageOf, type BoardInfo } from '../board';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { apiError } from '@/features/appointments/appointments';
+import type { SedesSchemas, ConfiguracionSchemas } from '@/types/panel';
 
 interface FormCustomerProps {
   isOpen: boolean;
@@ -134,9 +135,9 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
         .then(res => setBoard(res.data?.ready ? res.data : null))
         .catch(() => setBoard(null));
 
-      api.get('/branches')
+      api.get<SedesSchemas['BranchList']>('/branches')
         .then((res) => {
-          const list = (Array.isArray(res.data) ? res.data : res.data?.branches ?? []) as { id: string; name: string; status?: string }[];
+          const list = res.data.branches;
           setBranches(list.filter((b) => b.status !== 'inactive').map((b) => ({ id: b.id, name: b.name })));
         })
         .catch(() => setBranches([]));
@@ -149,7 +150,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
         .then((res) => setHeardFrom({ ready: Boolean(res.data?.ready), options: res.data?.options ?? [] }))
         .catch(() => setHeardFrom({ ready: false, options: [] }));
 
-      api.get('/type-documents')
+      api.get<ConfiguracionSchemas['TypeDocument'][]>('/type-documents')
         .then(res => {
           setDocumentTypes(res.data);
           if (!form.type_document_id && res.data.length > 0) {
@@ -440,7 +441,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                             options={professionals.map((p) => ({ value: p.id, label: p.display_name }))}
                           />
                         </div>
-                        {seesHealth && (
+                        {(seesHealth || !clinical) && (
                         <div data-field="medical-notes">
                           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">{clinical ? 'Antecedentes y observaciones' : 'Observaciones'}</label>
                           <textarea

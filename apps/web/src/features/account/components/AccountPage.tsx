@@ -8,7 +8,8 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { apiError } from '@/features/appointments/appointments';
 import PasswordRules, { PASSWORD_WEAK, strongPassword } from '@/features/auth/components/PasswordRules';
 
-type Device = { id: string; label: string; ip: string | null; created_at: string; expires_at: string; current: boolean };
+import type { AccesosSchemas } from '@/types/panel';
+type Device = AccesosSchemas['Device'];
 
 const inputClass = 'w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 font-medium placeholder-slate-400 focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all';
 const cardClass = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
@@ -26,13 +27,13 @@ const readDevice = (email?: string) => {
 
 const strong = strongPassword;
 
-type Profile = { name: string; email: string; phone: string | null; company: string | null; role: string; scope: string | null; branch: string | null; code_required: boolean; last_login_at: string | null };
+type Profile = AccesosSchemas['AccountProfile'];
 
 function ProfileCard() {
   const [profile, setProfile] = useState<Profile | null>(null);
 
   useEffect(() => {
-    api.get<Profile>('/account/profile').then((res) => setProfile(res.data)).catch(() => setProfile(null));
+    api.get<AccesosSchemas['AccountProfile']>('/account/profile').then((res) => setProfile(res.data)).catch(() => setProfile(null));
   }, []);
 
   if (!profile) return null;
@@ -153,7 +154,7 @@ function DevicesCard({ email, reload }: { email?: string; reload: number }) {
     const request = ++lastRequest.current;
     try {
       const device = readDevice(email);
-      const res = await api.get('/account/devices', { headers: device ? { 'X-Trusted-Device': device } : {} });
+      const res = await api.get<AccesosSchemas['AccountDevices']>('/account/devices', { headers: device ? { 'X-Trusted-Device': device } : {} });
       if (request !== lastRequest.current) return;
       setDevices(res.data.devices ?? []);
       setReady(res.data.ready !== false);
@@ -173,7 +174,7 @@ function DevicesCard({ email, reload }: { email?: string; reload: number }) {
     try {
       setBusyId(device.id);
       setNotice('');
-      const res = await api.delete(`/account/devices/${device.id}`);
+      const res = await api.delete<AccesosSchemas['Message']>(`/account/devices/${device.id}`);
       if (device.current && email) {
         try { localStorage.removeItem(`trusted_device:${email.trim().toLowerCase()}`); } catch {}
       }

@@ -1,0 +1,1539 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Reserva en línea
+  version: 1.0.0
+  description: Respuestas de la página pública de reservas, la página de enlaces y el enlace de cada cita. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /public/booking/{slug}:
+    get:
+      operationId: publicBookingInfo
+      summary: Datos de la página pública de reservas
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Datos de la página pública de reservas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicBookingInfo'
+  /public/booking/{slug}/catalog:
+    get:
+      operationId: publicCatalog
+      summary: Sedes, servicios y profesionales para reservar
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Sedes, servicios y profesionales para reservar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalCatalog'
+  /public/booking/{slug}/availability:
+    get:
+      operationId: publicAvailability
+      summary: Horarios libres de un día
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Horarios libres de un día
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalAvailability'
+  /public/booking/{slug}/days:
+    get:
+      operationId: publicDays
+      summary: Días con cupo
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Días con cupo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalDaysData'
+  /public/booking/{slug}/appointments:
+    post:
+      operationId: publicBook
+      summary: Reserva como invitado (202 si pide adelanto)
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Reserva como invitado (202 si pide adelanto)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicBooked'
+        '202':
+          description: Reserva como invitado (202 si pide adelanto)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicDepositHold'
+  /public/booking/{slug}/classes:
+    get:
+      operationId: publicClasses
+      summary: Clases abiertas al público
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Clases abiertas al público
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicClassesData'
+  /public/booking/{slug}/classes/{class}/enroll:
+    post:
+      operationId: publicEnrollClass
+      summary: Inscribe a un invitado en una clase
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: class
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Inscribe a un invitado en una clase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicClassEnrolled'
+  /public/link/{slug}:
+    get:
+      operationId: publicLinkPage
+      summary: Página de enlaces de la empresa
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Página de enlaces de la empresa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkPageData'
+  /public/link/{slug}/visit:
+    post:
+      operationId: publicLinkVisit
+      summary: Cuenta una visita a la página de enlaces
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Cuenta una visita a la página de enlaces
+  /public/appointment/{token}:
+    get:
+      operationId: appointmentLink
+      summary: Cita abierta desde el enlace del mensaje (410 si venció)
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cita abierta desde el enlace del mensaje (410 si venció)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentLinkData'
+        '410':
+          description: Cita abierta desde el enlace del mensaje (410 si venció)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpiredLink'
+  /public/appointment/{token}/confirm:
+    post:
+      operationId: appointmentLinkConfirm
+      summary: Confirma la cita desde el enlace
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Confirma la cita desde el enlace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalAppointment'
+  /public/appointment/{token}/cancel:
+    post:
+      operationId: appointmentLinkCancel
+      summary: Cancela la cita desde el enlace
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cancela la cita desde el enlace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalAppointment'
+components:
+  schemas:
+    PublicBookingInfo:
+      type: object
+      required:
+        - captcha_site_key
+        - name
+        - code
+        - open
+        - message
+        - brand
+        - page
+        - vocabulary
+        - currency
+        - currencies
+        - contact
+        - privacy
+        - portal_signup
+        - document_types
+        - policies
+        - dependents
+        - classes
+        - reviews
+        - blog
+        - tracking
+        - business_type
+        - initials
+        - services_online
+        - branches
+      properties:
+        captcha_site_key:
+          type: string
+          nullable: true
+        name:
+          type: string
+        code:
+          type: string
+        open:
+          type: boolean
+        message:
+          type: string
+          nullable: true
+        brand:
+          type: object
+          required:
+            - primary
+            - accent
+            - logo
+          properties:
+            primary:
+              type: string
+              nullable: true
+            accent:
+              type: string
+              nullable: true
+            logo:
+              type: string
+              nullable: true
+        page:
+          type: object
+          required:
+            - title
+            - description
+            - cover_url
+            - socials
+            - show_policies
+          properties:
+            title:
+              type: string
+            description:
+              type: string
+              nullable: true
+            cover_url:
+              type: string
+              nullable: true
+            socials:
+              type: object
+              additionalProperties:
+                type: string
+                nullable: true
+            show_policies:
+              type: boolean
+        vocabulary:
+          type: object
+          additionalProperties:
+            type: string
+        currency:
+          $ref: '#/components/schemas/CurrencyInfo'
+        currencies:
+          type: array
+          items:
+            $ref: '#/components/schemas/CurrencyInfo'
+        contact:
+          type: object
+          required:
+            - phone
+            - email
+            - branches
+          properties:
+            phone:
+              type: string
+              nullable: true
+            email:
+              type: string
+              nullable: true
+            branches:
+              type: array
+              items:
+                type: object
+                required:
+                  - id
+                  - name
+                  - address
+                  - phone
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+                  address:
+                    type: string
+                    nullable: true
+                  phone:
+                    type: string
+                    nullable: true
+          nullable: true
+        privacy:
+          type: object
+          required:
+            - html
+          properties:
+            html:
+              type: string
+              nullable: true
+        portal_signup:
+          type: boolean
+        document_types:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - name
+              - value
+              - length
+              - minimum
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              value:
+                type: string
+                nullable: true
+              length:
+                type: number
+                nullable: true
+              minimum:
+                type: number
+                nullable: true
+        policies:
+          $ref: '#/components/schemas/PortalPolicies'
+        dependents:
+          type: object
+          required:
+            - enabled
+            - required
+            - items
+          properties:
+            enabled:
+              type: boolean
+            required:
+              type: boolean
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/PortalDependent'
+        classes:
+          type: boolean
+        blog:
+          type: boolean
+        reviews:
+          allOf:
+            - $ref: '#/components/schemas/PublicReviews'
+          nullable: true
+        tracking:
+          $ref: '#/components/schemas/Tracking'
+        business_type:
+          type: string
+          nullable: true
+        initials:
+          type: string
+        services_online:
+          type: number
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicBranch'
+    PublicBranch:
+      type: object
+      required:
+        - id
+        - name
+        - address
+        - phone
+        - map_url
+        - hours
+        - state
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        map_url:
+          type: string
+          nullable: true
+        hours:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              required:
+                - opens
+                - closes
+              properties:
+                opens:
+                  type: string
+                closes:
+                  type: string
+        state:
+          type: object
+          required:
+            - open
+            - text
+          properties:
+            open:
+              type: boolean
+            text:
+              type: string
+          nullable: true
+    PublicReviews:
+      type: object
+      required:
+        - count
+        - average
+        - items
+      properties:
+        count:
+          type: number
+        average:
+          type: number
+          nullable: true
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - name
+              - stars
+              - comment
+              - reply
+              - service
+              - date
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              stars:
+                type: number
+              comment:
+                type: string
+                nullable: true
+              reply:
+                type: string
+                nullable: true
+              service:
+                type: string
+                nullable: true
+              date:
+                type: string
+    Tracking:
+      type: object
+      required:
+        - ga4_id
+        - meta_pixel_id
+      properties:
+        ga4_id:
+          type: string
+          nullable: true
+        meta_pixel_id:
+          type: string
+          nullable: true
+    DepositConversion:
+      type: object
+      required:
+        - tracking
+        - transaction_id
+        - value
+        - deposit
+        - currency
+        - service
+        - sent
+      properties:
+        tracking:
+          $ref: '#/components/schemas/Tracking'
+        transaction_id:
+          type: string
+        value:
+          type: number
+          nullable: true
+        deposit:
+          type: number
+        currency:
+          type: string
+        service:
+          type: string
+          nullable: true
+        sent:
+          type: boolean
+    CurrencyInfo:
+      type: object
+      required:
+        - code
+        - name
+        - symbol
+        - decimals
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        symbol:
+          type: string
+        decimals:
+          type: number
+        is_active:
+          type: boolean
+    LinkPageData:
+      type: object
+      required:
+        - name
+        - code
+        - title
+        - bio
+        - brand
+        - cover_url
+        - open
+        - booking_url
+        - whatsapp
+        - socials
+        - links
+        - branches
+        - reviews
+        - tracking
+        - promotions
+        - gift_cards
+        - phone
+        - business_type
+      properties:
+        name:
+          type: string
+        code:
+          type: string
+        title:
+          type: string
+        bio:
+          type: string
+          nullable: true
+        brand:
+          type: object
+          required:
+            - primary
+            - accent
+            - logo
+          properties:
+            primary:
+              type: string
+              nullable: true
+            accent:
+              type: string
+              nullable: true
+            logo:
+              type: string
+              nullable: true
+        cover_url:
+          type: string
+          nullable: true
+        open:
+          type: boolean
+        booking_url:
+          type: string
+        whatsapp:
+          type: string
+          nullable: true
+        socials:
+          type: object
+          additionalProperties:
+            type: string
+            nullable: true
+        links:
+          type: array
+          items:
+            type: object
+            required:
+              - label
+              - url
+            properties:
+              label:
+                type: string
+              url:
+                type: string
+        branches:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - name
+              - address
+              - phone
+              - map_url
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              address:
+                type: string
+                nullable: true
+              phone:
+                type: string
+                nullable: true
+              map_url:
+                type: string
+                nullable: true
+        reviews:
+          allOf:
+            - $ref: '#/components/schemas/PublicReviews'
+          nullable: true
+        tracking:
+          $ref: '#/components/schemas/Tracking'
+        promotions:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - name
+              - description
+              - price
+              - currency
+              - sessions
+              - savings
+              - savings_percent
+              - validity_days
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              description:
+                type: string
+                nullable: true
+              price:
+                type: number
+              currency:
+                type: string
+              sessions:
+                type: number
+              savings:
+                type: number
+              savings_percent:
+                type: number
+              validity_days:
+                type: number
+                nullable: true
+        gift_cards:
+          type: boolean
+        phone:
+          type: string
+          nullable: true
+        business_type:
+          type: string
+          nullable: true
+    AppointmentLinkData:
+      type: object
+      required:
+        - company
+        - contact
+        - customer
+        - cancel_window_hours
+        - cancel_allowed
+        - appointment
+        - link_expires_at
+      properties:
+        company:
+          type: object
+          required:
+            - name
+            - logo
+            - primary
+            - accent
+            - slug
+          properties:
+            name:
+              type: string
+            logo:
+              type: string
+              nullable: true
+            primary:
+              type: string
+              nullable: true
+            accent:
+              type: string
+              nullable: true
+            slug:
+              type: string
+        contact:
+          type: object
+          required:
+            - phone
+            - email
+          properties:
+            phone:
+              type: string
+              nullable: true
+            email:
+              type: string
+              nullable: true
+          nullable: true
+        customer:
+          type: string
+        cancel_window_hours:
+          type: number
+        cancel_allowed:
+          type: boolean
+        appointment:
+          $ref: '#/components/schemas/PortalAppointment'
+        link_expires_at:
+          type: string
+          nullable: true
+    ExpiredLink:
+      type: object
+      required:
+        - message
+        - reason
+        - company
+      properties:
+        message:
+          type: string
+        reason:
+          type: string
+          enum:
+            - cancelled
+            - past
+        company:
+          type: object
+          required:
+            - name
+            - slug
+          properties:
+            name:
+              type: string
+            slug:
+              type: string
+    PortalAppointment:
+      type: object
+      required:
+        - id
+        - source
+        - code
+        - status
+        - status_name
+        - starts_at
+        - ends_at
+        - duration_minutes
+        - price
+        - service
+        - professional
+        - branch
+        - dependent
+        - cancel_reason
+        - confirm_by
+        - confirmation_overdue
+        - is_upcoming
+        - pay_on_arrival
+        - deposit
+        - package
+        - is_virtual
+        - video_url
+        - can_confirm
+        - can_cancel
+        - can_reschedule
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+        code:
+          type: string
+        status:
+          type: string
+        status_name:
+          type: string
+        starts_at:
+          type: string
+        ends_at:
+          type: string
+        duration_minutes:
+          type: number
+        price:
+          type: string
+        service:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        professional:
+          type: object
+          required:
+            - id
+            - display_name
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+          nullable: true
+        branch:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        dependent:
+          type: object
+          required:
+            - id
+            - name
+            - species
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            species:
+              type: string
+              nullable: true
+          nullable: true
+        cancel_reason:
+          type: string
+          nullable: true
+        confirm_by:
+          type: string
+          nullable: true
+        confirmation_overdue:
+          type: boolean
+        is_upcoming:
+          type: boolean
+        pay_on_arrival:
+          type: boolean
+        deposit:
+          type: object
+          required:
+            - amount
+            - currency
+            - balance
+            - outcome
+            - refund_hours
+          properties:
+            amount:
+              type: number
+            currency:
+              type: string
+            balance:
+              type: number
+            outcome:
+              type: string
+              enum:
+                - refund_due
+                - retained
+                - refunded
+                - credited
+              nullable: true
+            refund_hours:
+              type: number
+            on_cancel:
+              type: string
+              enum:
+                - credit
+                - refund
+          nullable: true
+        package:
+          type: object
+          required:
+            - id
+            - code
+            - name
+            - status
+            - late_policy
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            name:
+              type: string
+            status:
+              type: string
+            late_policy:
+              type: string
+          nullable: true
+        is_virtual:
+          type: boolean
+        video_url:
+          type: string
+          nullable: true
+        can_confirm:
+          type: boolean
+        can_cancel:
+          type: boolean
+        can_reschedule:
+          type: boolean
+        late_cancel:
+          type: object
+          required:
+            - fee
+            - currency
+            - deposit_kept
+          properties:
+            fee:
+              type: number
+            currency:
+              type: string
+            deposit_kept:
+              type: boolean
+          nullable: true
+    PortalPolicies:
+      type: object
+      required:
+        - waitlist_enabled
+        - booking_enabled
+        - choose_professional
+        - min_lead_minutes
+        - max_days_ahead
+        - auto_confirm
+        - cancel_allowed
+        - cancel_window_hours
+        - late_cancel_counts
+        - reschedule_max
+        - confirm_deadline_hours
+        - confirm_on_miss
+        - confirm_release_hours
+        - pay_before_service
+        - arrive_minutes
+        - deposit_minutes
+        - deposit_refund_hours
+        - deposit_on_cancel
+        - miss
+        - late_fee_percent
+        - noshow_fee_percent
+        - noshow_keep_deposit
+        - dedupe_clients
+        - ask_email
+        - ask_document
+        - heard_from_options
+        - cancel_reason_required
+      properties:
+        waitlist_enabled:
+          type: boolean
+        booking_enabled:
+          type: boolean
+        choose_professional:
+          type: boolean
+        min_lead_minutes:
+          type: number
+        max_days_ahead:
+          type: number
+        auto_confirm:
+          type: boolean
+        cancel_allowed:
+          type: boolean
+        cancel_window_hours:
+          type: number
+        late_cancel_counts:
+          type: boolean
+        reschedule_max:
+          type: number
+        confirm_deadline_hours:
+          type: number
+        confirm_on_miss:
+          type: string
+          enum:
+            - notify
+            - notify_release
+            - release
+        confirm_release_hours:
+          type: number
+        pay_before_service:
+          type: boolean
+        arrive_minutes:
+          type: number
+        deposit_minutes:
+          type: number
+        deposit_refund_hours:
+          type: number
+        deposit_on_cancel:
+          type: string
+          enum:
+            - credit
+            - refund
+        miss:
+          type: object
+          required:
+            - action
+            - limit
+            - block_days
+          properties:
+            action:
+              type: string
+              enum:
+                - none
+                - note
+                - block
+                - deposit
+            limit:
+              type: number
+            block_days:
+              type: number
+        late_fee_percent:
+          type: number
+        noshow_fee_percent:
+          type: number
+        noshow_keep_deposit:
+          type: boolean
+        dedupe_clients:
+          type: boolean
+        ask_email:
+          type: boolean
+        ask_document:
+          type: boolean
+        heard_from_options:
+          type: array
+          items:
+            type: string
+        cancel_reason_required:
+          type: boolean
+        late_cancel_online:
+          type: boolean
+        hold_minutes:
+          type: number
+    PortalCatalog:
+      type: object
+      required:
+        - branches
+        - services
+        - professionals
+      properties:
+        branches:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - name
+              - address
+              - hours
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              address:
+                type: string
+                nullable: true
+              hours:
+                type: string
+                nullable: true
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalService'
+        professionals:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - display_name
+              - bio
+              - branch_ids
+            properties:
+              id:
+                type: string
+              display_name:
+                type: string
+              bio:
+                type: string
+                nullable: true
+              branch_ids:
+                type: array
+                items:
+                  type: string
+    PortalService:
+      type: object
+      required:
+        - id
+        - branch_ids
+        - name
+        - category
+        - description
+        - duration_minutes
+        - price
+        - is_virtual
+        - needs_deposit
+        - package
+        - deposit_amount
+        - deposit_amounts
+        - deposit_label
+        - deposit_for_misses
+        - branch_prices
+        - professional_ids
+      properties:
+        id:
+          type: string
+        branch_ids:
+          type: array
+          items:
+            type: string
+        name:
+          type: string
+        category:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        duration_minutes:
+          type: number
+        price:
+          type: string
+        is_virtual:
+          type: boolean
+        needs_deposit:
+          type: boolean
+        package:
+          type: object
+          required:
+            - code
+            - name
+            - available
+          properties:
+            code:
+              type: string
+            name:
+              type: string
+            available:
+              type: number
+          nullable: true
+        deposit_amount:
+          type: number
+        deposit_amounts:
+          type: object
+          additionalProperties:
+            type: number
+        deposit_label:
+          type: string
+          nullable: true
+        deposit_for_misses:
+          type: boolean
+        branch_prices:
+          type: object
+          additionalProperties:
+            type: number
+        professional_ids:
+          type: array
+          items:
+            type: string
+    PortalAvailability:
+      type: object
+      required:
+        - date
+        - times
+        - professionals
+      properties:
+        date:
+          type: string
+        holiday:
+          type: string
+          nullable: true
+        times:
+          type: array
+          items:
+            type: string
+        professionals:
+          type: array
+          items:
+            type: object
+            required:
+              - professional
+              - slots
+            properties:
+              professional:
+                type: object
+                required:
+                  - id
+                  - display_name
+                properties:
+                  id:
+                    type: string
+                  display_name:
+                    type: string
+              slots:
+                type: array
+                items:
+                  type: string
+    PortalDay:
+      type: object
+      required:
+        - date
+        - free
+        - state
+      properties:
+        date:
+          type: string
+        free:
+          type: number
+        state:
+          type: string
+          enum:
+            - free
+            - full
+            - closed
+            - out
+        holiday:
+          type: string
+          nullable: true
+    PublicClass:
+      type: object
+      required:
+        - id
+        - title
+        - status
+        - state
+        - state_label
+        - date
+        - time
+        - end_time
+        - starts_at
+        - capacity
+        - taken
+        - free
+        - waitlist
+        - professional
+        - branch
+        - room
+        - service
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+        state:
+          type: string
+        state_label:
+          type: string
+        date:
+          type: string
+        time:
+          type: string
+        end_time:
+          type: string
+        starts_at:
+          type: string
+        capacity:
+          type: number
+        taken:
+          type: number
+        free:
+          type: number
+        waitlist:
+          type: number
+        professional:
+          type: object
+          required:
+            - id
+            - display_name
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+          nullable: true
+        branch:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        room:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        service:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            price:
+              type: number
+    PaymentLink:
+      type: object
+      required:
+        - id
+        - url
+        - purpose
+        - status
+        - status_label
+        - amount
+        - currency
+        - description
+        - expires_at
+        - paid_at
+        - cancel_reason
+        - provider
+        - simulated
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+        purpose:
+          type: string
+          enum:
+            - sale
+            - deposit
+        status:
+          type: string
+          enum:
+            - pending
+            - paid
+            - expired
+            - cancelled
+            - failed
+        status_label:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        description:
+          type: string
+        expires_at:
+          type: string
+        paid_at:
+          type: string
+          nullable: true
+        cancel_reason:
+          type: string
+          nullable: true
+        provider:
+          type: string
+        simulated:
+          type: boolean
+        token:
+          type: string
+        minutes:
+          type: number
+        can_drop:
+          type: boolean
+    PortalDaysData:
+      type: object
+      required:
+        - days
+      properties:
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalDay'
+    PortalDependent:
+      type: object
+      required:
+        - id
+        - name
+        - species
+        - breed
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        species:
+          type: string
+          nullable: true
+        breed:
+          type: string
+          nullable: true
+    PublicBooked:
+      allOf:
+        - $ref: '#/components/schemas/PortalAppointment'
+        - type: object
+          required:
+            - portal
+          properties:
+            portal:
+              type: object
+              required:
+                - email
+                - first_use
+                - known
+              properties:
+                email:
+                  type: string
+                  nullable: true
+                first_use:
+                  type: boolean
+                known:
+                  type: boolean
+    PublicDepositHold:
+      type: object
+      required:
+        - deposit
+        - portal
+      properties:
+        deposit:
+          allOf:
+            - $ref: '#/components/schemas/PaymentLink'
+            - type: object
+              required:
+                - token
+                - minutes
+              properties:
+                token:
+                  type: string
+                minutes:
+                  type: number
+        portal:
+          type: object
+          required:
+            - email
+            - first_use
+            - known
+          properties:
+            email:
+              type: string
+              nullable: true
+            first_use:
+              type: boolean
+            known:
+              type: boolean
+    PublicClassesData:
+      type: object
+      required:
+        - classes
+      properties:
+        classes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicClass'
+    PublicClassEnrolled:
+      type: object
+      required:
+        - status
+        - message
+        - class
+      properties:
+        status:
+          type: string
+          enum:
+            - enrolled
+            - waitlist
+        message:
+          type: string
+        class:
+          type: string

@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { cancelTimeline } from '@/features/portal/cancelTimeline';
 import type { PortalPolicies } from '@/features/portal/portal';
 
-const base: PortalPolicies = {
+const base = {
   booking_enabled: true, choose_professional: true, min_lead_minutes: 0, max_days_ahead: 30, auto_confirm: true,
   cancel_allowed: true, cancel_window_hours: 12, reschedule_max: 2, deposit_refund_hours: 24, deposit_on_cancel: 'credit',
-};
+} as PortalPolicies;
 
 describe('Cancelar con fechas reales', () => {
   it('con adelanto arma los tres tramos con las horas de la cita', () => {

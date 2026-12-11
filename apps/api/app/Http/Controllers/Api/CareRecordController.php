@@ -217,22 +217,13 @@ class CareRecordController extends Controller
         abort_unless($this->canRead($record, $user), 403, 'Esta ficha es privada: solo la ve quien la escribió.');
         $this->logRead($request, $record, 'pdf');
 
-        $data = $this->present($record, $tenant, $user);
-        $tenant->loadMissing(['company', 'businessType']);
+        $part = $this->pdfPart($record, $tenant, $user);
+        $data = $part['record'];
+        $document = self::pdfDocument($tenant);
 
-        $document = \App\Support\Documents::forPdf($tenant);
-        $professional = $record->professional;
-        $signed = $data['status'] !== CareRecord::DRAFT;
-
-        $html = view('records.pdf', [
-            'record'  => $data,
-            'values'  => (array) $data['data'],
+        $html = view('records.pdf', $part + [
             'company' => $tenant->name,
             'document' => $document,
-            'signer'  => [
-                'image'   => $signed && $professional ? \App\Support\Documents::dataUri(\App\Support\Documents::professionalSignaturePath($professional)) : null,
-                'license' => $professional?->license_number,
-            ],
             'color'   => $document['color'],
             'client'  => $tenant->vocabulary()['client'],
             'pro'     => $tenant->vocabulary()['pro'],
@@ -247,6 +238,275 @@ class CareRecordController extends Controller
         return response(\App\Support\Documents::pdf($html), 200, [
             'Content-Type'        => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="' . \Illuminate\Support\Str::ascii($name) . '.pdf"',
+        ]);
+    }
+
+    public function share(Request $request, string $careRecord)
+    {
+        abort_unless(CareRecord::sharingReady(), 503, 'Falta actualizar la base de datos para compartir fichas: ejecuta php artisan migrate.');
+        $tenant = $this->tenant($request);
+        $user = $request->user();
+        $record = $this->find($request, $careRecord);
+        $shared = $request->validate(['shared' => 'required|boolean'])['shared'];
+
+        abort_unless($this->canRead($record, $user) && $this->isOwn($record, $user), 403, 'Esta ficha es privada: solo la comparte quien la escribió.');
+
+        if ($record->status === CareRecord::DRAFT) {
+            throw ValidationException::withMessages(['shared' => 'Firma la ficha antes de compartirla con el cliente.']);
+        }
+
+        $record->forceFill(['shared_with_customer' => (bool) $shared, 'shared_at' => $shared ? now() : null])->save();
+        $this->audit($request, $shared ? 'record.shared_with_customer' : 'record.unshared_with_customer', $record, $record->appointment instanceof Appointment ? $record->appointment : null);
+
+        return response()->json($this->present($record->fresh(self::RELATIONS), $tenant, $user));
+    }
+
+    public static function forCustomer(Tenant $tenant, CareRecord $record, bool $full): array
+    {
+        $local = fn (?\Carbon\CarbonInterface $date) => $date?->copy()->setTimezone($tenant->zone())->format(self::LOCAL_FORMAT);
+        $fields = collect((array) ($record->template_snapshot ?? []))->filter(fn (array $f) => $full || !empty($f['for_customer']))->values()->all();
+        $data = (array) ($record->data ?? []);
+        $appointment = $record->appointment instanceof Appointment ? $record->appointment : null;
+        $customer = $record->customer instanceof \App\Models\Customer ? $record->customer : null;
+        $dependent = $record->dependent instanceof \App\Models\CustomerDependent ? $record->dependent : null;
+
+        return [
+            'id'            => $record->id,
+            'status'        => CareRecord::SIGNED,
+            'template_name' => $record->template_name,
+            'created_at'    => $local($record->created_at),
+            'signed_at'     => $local($record->signed_at),
+            'author'        => $record->author ? \App\Support\Person::name($record->author) : null,
+            'appointment'   => $appointment ? [
+                'code'      => $appointment->code,
+                'starts_at' => $local($appointment->starts_at),
+                'service'   => $appointment->service instanceof \App\Models\Service ? $appointment->service->name : null,
+            ] : null,
+            'customer'      => $customer ? ['id' => $customer->id, 'code' => $customer->code, 'name' => \App\Support\Person::name($customer)] : null,
+            'dependent'     => $dependent ? ['id' => $dependent->id, 'name' => $dependent->name] : null,
+            'professional'  => $record->professional instanceof Professional ? $record->professional->display_name : null,
+            'consent_accepted' => $record->consent_accepted,
+            'consent_text'  => $full ? $record->consent_text : null,
+            'customer_signed_at' => CareRecord::customerSignatureReady() && $record->customer_signature_path ? $local($record->customer_signed_at) : null,
+            'fields'        => $fields,
+            'data'          => $data,
+            'addenda'       => $full ? self::customerAddenda($record, $local) : [],
+        ];
+    }
+
+    private static function customerAddenda(CareRecord $record, callable $local): array
+    {
+        $list = [];
+
+        foreach ($record->addenda as $note) {
+            if ($note instanceof CareRecordAddendum) {
+                $list[] = [
+                    'note' => $note->note,
+                    'by'   => $note->author ? \App\Support\Person::name($note->author) : null,
+                    'at'   => $local($note->created_at),
+                ];
+            }
+        }
+
+        return $list;
+    }
+
+    private static function pdfDocument(Tenant $tenant): array
+    {
+        $tenant->loadMissing(['company', 'businessType']);
+
+        return \App\Support\Documents::forPdf($tenant);
+    }
+
+    public static function portalPdf(Tenant $tenant, CareRecord $record): \Illuminate\Http\Response
+    {
+        $data = self::forCustomer($tenant, $record->loadMissing(self::RELATIONS), true);
+        $document = self::pdfDocument($tenant);
+        $professional = $record->professional instanceof Professional ? $record->professional : null;
+
+        $html = view('records.pdf', [
+            'record'   => $data,
+            'values'   => $data['data'],
+            'signer'   => [
+                'image'   => $professional ? \App\Support\Documents::dataUri(\App\Support\Documents::professionalSignaturePath($professional)) : null,
+                'license' => $professional?->license_number,
+                'customer_image' => self::customerSignatureImage($record),
+            ],
+            'company'  => $tenant->name,
+            'document' => $document,
+            'color'    => $document['color'],
+            'client'   => $tenant->vocabulary()['client'],
+            'pro'      => $tenant->vocabulary()['pro'],
+            'dependentLabel' => $tenant->vocabulary()['dependent'],
+            'printedAt' => now($tenant->zone())->format('d/m/Y H:i'),
+            'printedBy' => $data['customer']['name'] ?? 'el cliente',
+        ])->render();
+
+        $name = trim(preg_replace('/[^\pL\pN \-]+/u', '', 'Ficha ' . ($data['template_name'] ?? '') . ' ' . substr((string) ($data['signed_at'] ?? ''), 0, 10))) ?: 'Ficha';
+
+        return response(\App\Support\Documents::pdf($html), 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . \Illuminate\Support\Str::ascii($name) . '.pdf"',
+        ]);
+    }
+    private const SIGNATURE_NOT_READY = 'Falta actualizar la base de datos para la firma del cliente: ejecuta php artisan migrate.';
+
+    public static function customerSignatureImage(CareRecord $record): ?string
+    {
+        return CareRecord::customerSignatureReady() && $record->customer_signature_path
+            ? \App\Support\Documents::dataUri($record->customer_signature_path)
+            : null;
+    }
+
+    private static function dropCustomerSignature(CareRecord $record): void
+    {
+        if (!CareRecord::customerSignatureReady() || !$record->customer_signature_path) {
+            return;
+        }
+
+        \App\Support\Files::disk()->delete($record->customer_signature_path);
+        $record->customer_signature_path = null;
+        $record->customer_signed_at = null;
+    }
+
+    public function customerSignature(Request $request, string $careRecord)
+    {
+        abort_unless(CareRecord::customerSignatureReady(), 503, self::SIGNATURE_NOT_READY);
+        $record = $this->find($request, $careRecord);
+        abort_unless($this->canRead($record, $request->user()), 403, 'Esta ficha es privada: solo la ve quien la escribió.');
+        abort_unless($record->customer_signature_path && \App\Support\Files::disk()->exists($record->customer_signature_path), 404);
+
+        return \App\Support\Files::serve($record->customer_signature_path, ['Cache-Control' => 'private, no-store']);
+    }
+
+    public function saveCustomerSignature(Request $request, string $careRecord)
+    {
+        abort_unless(CareRecord::customerSignatureReady(), 503, self::SIGNATURE_NOT_READY);
+        $tenant = $this->tenant($request);
+        $user = $request->user();
+        $record = $this->find($request, $careRecord);
+        abort_unless($this->canRead($record, $user), 403, 'Esta ficha es privada: solo la ve quien la escribió.');
+
+        $validated = $request->validate(['signature' => 'required|string|max:700000'], [
+            'signature.required' => 'Falta la firma: pídele que firme en el recuadro.',
+            'signature.max'      => 'La firma es demasiado grande. Bórrala y vuelve a firmar.',
+        ]);
+
+        if ($record->currentStatus() === CareRecord::LOCKED) {
+            throw ValidationException::withMessages(['signature' => 'La ficha ya está cerrada: no se puede cambiar la firma.']);
+        }
+
+        if ($record->customer_signature_path && $record->status !== CareRecord::DRAFT) {
+            throw ValidationException::withMessages(['signature' => 'La ficha ya está firmada con la firma del cliente: no se puede cambiar.']);
+        }
+
+        $raw = preg_match('/^data:image\/png;base64,([A-Za-z0-9+\/=]+)$/', $validated['signature'], $match) ? base64_decode($match[1], true) : false;
+        $size = $raw ? @getimagesizefromstring($raw) : false;
+
+        if (!$raw || !$size || $size['mime'] !== 'image/png' || $size[0] < 50 || $size[1] < 20 || $size[0] > 3000 || $size[1] > 2000) {
+            throw ValidationException::withMessages(['signature' => 'No se pudo leer la firma. Bórrala y vuelve a firmar.']);
+        }
+
+        self::dropCustomerSignature($record);
+        $path = "records/{$record->tenant_id}/signatures/{$record->id}-" . now()->format('YmdHis') . '.png';
+        \App\Support\Files::disk()->put($path, $raw);
+        $record->forceFill(['customer_signature_path' => $path, 'customer_signed_at' => now()])->save();
+        $this->audit($request, 'record.customer_signed', $record);
+
+        return response()->json($this->present($record->fresh(self::RELATIONS), $tenant, $user));
+    }
+
+    public function removeCustomerSignature(Request $request, string $careRecord)
+    {
+        abort_unless(CareRecord::customerSignatureReady(), 503, self::SIGNATURE_NOT_READY);
+        $tenant = $this->tenant($request);
+        $user = $request->user();
+        $record = $this->find($request, $careRecord);
+        abort_unless($this->canRead($record, $user), 403, 'Esta ficha es privada: solo la ve quien la escribió.');
+
+        if ($record->status !== CareRecord::DRAFT) {
+            throw ValidationException::withMessages(['signature' => 'La ficha ya está firmada: la firma del cliente queda guardada.']);
+        }
+
+        if ($record->customer_signature_path) {
+            self::dropCustomerSignature($record);
+            $record->save();
+            $this->audit($request, 'record.customer_signature_removed', $record);
+        }
+
+        return response()->json($this->present($record->fresh(self::RELATIONS), $tenant, $user));
+    }
+
+    private function pdfPart(CareRecord $record, Tenant $tenant, User $user): array
+    {
+        $data = $this->present($record, $tenant, $user);
+        $professional = $record->professional instanceof Professional ? $record->professional : null;
+        $signed = $data['status'] !== CareRecord::DRAFT;
+
+        return [
+            'record' => $data,
+            'values' => (array) $data['data'],
+            'signer' => [
+                'image'   => $signed && $professional ? \App\Support\Documents::dataUri(\App\Support\Documents::professionalSignaturePath($professional)) : null,
+                'license' => $professional?->license_number,
+                'customer_image' => $data['hidden'] ? null : self::customerSignatureImage($record),
+            ],
+        ];
+    }
+
+    public function historyPdf(Request $request, string $customer)
+    {
+        $tenant = $this->tenant($request);
+        $user = $request->user();
+        $client = \App\Models\Customer::where('tenant_id', $tenant->id)->findOrFail($customer);
+        $own = $this->ownProfessionalId($user);
+
+        $records = CareRecord::where('tenant_id', $tenant->id)
+            ->where('customer_id', $client->id)
+            ->with(self::RELATIONS)
+            ->when($own, fn ($q) => $q->where('professional_id', $own))
+            ->when(Access::branchLimit($user), fn ($q, $id) => $q->where('branch_id', $id))
+            ->orderBy('created_at')
+            ->limit(500)
+            ->get();
+
+        $readable = $records->filter(fn (CareRecord $r) => $this->canRead($r, $user))->values();
+        abort_if($readable->isEmpty(), 404, $records->isEmpty() ? 'Este cliente aún no tiene fichas.' : 'Las fichas de este cliente son privadas: solo las ve quien las escribió.');
+
+        foreach ($readable as $record) {
+            $this->logRead($request, $record, 'pdf');
+        }
+
+        $document = self::pdfDocument($tenant);
+        $name = \App\Support\Person::name($client);
+
+        \App\Support\Audit::log($request, 'customer.history_downloaded', [
+            'tenant'       => $tenant->id,
+            'entity_type'  => 'customer',
+            'entity_id'    => $client->id,
+            'entity_label' => $name,
+            'after'        => ['fichas' => $readable->count()],
+        ]);
+
+        $html = view('records.history', [
+            'items'    => $readable->map(fn (CareRecord $r) => $this->pdfPart($r, $tenant, $user))->all(),
+            'hidden'   => $records->count() - $readable->count(),
+            'customer' => ['name' => $name, 'code' => $client->code],
+            'company'  => $tenant->name,
+            'document' => $document,
+            'color'    => $document['color'],
+            'client'   => $tenant->vocabulary()['client'],
+            'pro'      => $tenant->vocabulary()['pro'],
+            'dependentLabel' => $tenant->vocabulary()['dependent'],
+            'printedAt' => now($this->timezone($tenant))->format('d/m/Y H:i'),
+            'printedBy' => \App\Support\Person::name($user),
+        ])->render();
+
+        $file = trim(preg_replace('/[^\pL\pN \-]+/u', '', 'Historia ' . $name)) ?: 'Historia';
+
+        return response(\App\Support\Documents::pdf($html), 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . \Illuminate\Support\Str::ascii($file) . '.pdf"',
         ]);
     }
 
@@ -287,12 +547,17 @@ class CareRecordController extends Controller
             if ($record->consent_text !== $template->consent_text) {
                 $record->consent_accepted = false;
                 $record->consent_accepted_at = null;
+                self::dropCustomerSignature($record);
             }
 
             $record->record_template_id = $template->id;
             $record->template_snapshot = $template->fields ?? [];
             $record->template_name = $template->name;
             $record->consent_text = $template->consent_text;
+
+            if (CareRecord::versionReady()) {
+                $record->template_version = (int) $template->version;
+            }
             $record->data = $values;
 
             if ($this->storesRequireConsent($record)) {
@@ -387,6 +652,7 @@ class CareRecordController extends Controller
             'lock_hours'           => (int) AppointmentFlow::rule($tenant, 'records.lock_hours'),
             'previous'             => $previous->map(fn (CareRecord $r) => $this->present($r, $tenant, $user)),
             'template_update'      => $record ? $this->templateUpdate($record, $appointment, $user) : null,
+            'template_missing'     => $record && $record->status === CareRecord::DRAFT && !$this->templateFor($appointment),
         ];
     }
 
@@ -440,6 +706,10 @@ class CareRecordController extends Controller
 
                 if (Schema::hasColumn('care_records', 'require_consent')) {
                     $record->require_consent = $requireConsent;
+                }
+
+                if (CareRecord::versionReady()) {
+                    $record->template_version = (int) $template->version;
                 }
             } else {
                 abort_unless($this->isOwn($record, $user), 403, 'Esta ficha es privada: solo la cambia quien la escribió.');
@@ -809,6 +1079,10 @@ class CareRecordController extends Controller
             $record->require_consent = (bool) $template->require_consent;
         }
 
+        if (CareRecord::versionReady()) {
+            $record->template_version = (int) $template->version;
+        }
+
         $record->save();
         $this->audit($request, 'record.created_without_appointment', $record);
 
@@ -859,6 +1133,7 @@ class CareRecordController extends Controller
             'lock_hours'           => (int) AppointmentFlow::rule($tenant, 'records.lock_hours'),
             'previous'             => $previous->map(fn (CareRecord $r) => $this->present($r, $tenant, $user)),
             'template_update'      => null,
+            'template_missing'     => false,
         ];
     }
 
@@ -1050,7 +1325,7 @@ class CareRecordController extends Controller
     private function present(CareRecord $record, Tenant $tenant, User $user): array
     {
         $timezone = $this->timezone($tenant);
-        $local = fn (?Carbon $date) => $date?->copy()->setTimezone($timezone)->format(self::LOCAL_FORMAT);
+        $local = fn (?\Carbon\CarbonInterface $date) => $date?->copy()->setTimezone($timezone)->format(self::LOCAL_FORMAT);
         $status = $record->currentStatus();
         $readable = $this->canRead($record, $user);
         $customer = $record->customer;
@@ -1059,6 +1334,7 @@ class CareRecordController extends Controller
             'id'             => $record->id,
             'status'         => $status,
             'template_name'  => $record->template_name,
+            'template_version' => CareRecord::versionReady() ? $record->template_version : null,
             'is_private'     => $record->is_private,
             'hidden'         => !$readable,
             'reading_by_emergency' => $readable && !$this->isOwn($record, $user),
@@ -1066,6 +1342,8 @@ class CareRecordController extends Controller
             'emergency_accesses' => $record->is_private && $readable ? $this->emergencyAccesses($record, $local) : [],
             'can_edit'       => $readable && $status !== CareRecord::LOCKED && $this->isOwn($record, $user),
             'can_add_note'   => $readable && $status !== CareRecord::DRAFT && $this->isOwn($record, $user),
+            'shared_with_customer' => CareRecord::sharingReady() && (bool) $record->getAttribute('shared_with_customer'),
+            'can_share'      => CareRecord::sharingReady() && $readable && $status !== CareRecord::DRAFT && $this->isOwn($record, $user) && $user->allows('records.edit'),
             'created_at'     => $local($record->created_at),
             'signed_at'      => $local($record->signed_at),
             'locked_at'      => $local($record->locked_at),
@@ -1083,6 +1361,8 @@ class CareRecordController extends Controller
             'consent_accepted' => $record->consent_accepted,
             'consent_text'   => $readable ? $record->consent_text : null,
             'require_consent' => (bool) $record->require_consent,
+            'customer_signed_at' => $readable && CareRecord::customerSignatureReady() && $record->customer_signature_path ? $local($record->customer_signed_at) : null,
+            'can_customer_sign' => $readable && CareRecord::customerSignatureReady() && $status !== CareRecord::LOCKED && $user->allows('records.edit') && (!$record->customer_signature_path || $status === CareRecord::DRAFT),
             'fields'         => $readable ? ($record->template_snapshot ?? []) : [],
             'data'           => $readable ? (object) ($record->data ?? []) : (object) [],
             'files_ready'    => self::filesReady(),

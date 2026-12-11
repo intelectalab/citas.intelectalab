@@ -52,7 +52,7 @@ class PublicHours
         $time = $now->format('H:i');
 
         if (!self::closedOn($tenant, $branch, $now->toDateString())) {
-            foreach ($hours[$now->dayOfWeek] ?? [] as $range) {
+            foreach (Holidays::clip($hours[$now->dayOfWeek] ?? [], Holidays::closure($tenant, $branch->id, $now->toDateString())) as $range) {
                 if ($range['opens'] <= $time && $time < $range['closes']) {
                     return ['open' => true, 'text' => "Abierto ahora · cierra a las {$range['closes']}"];
                 }
@@ -66,7 +66,7 @@ class PublicHours
                 continue;
             }
 
-            foreach ($hours[$day->dayOfWeek] ?? [] as $range) {
+            foreach (Holidays::clip($hours[$day->dayOfWeek] ?? [], Holidays::closure($tenant, $branch->id, $day->toDateString())) as $range) {
                 if ($offset > 0 || $time < $range['opens']) {
                     $when = $offset === 0 ? 'hoy' : ($offset === 1 ? 'mañana' : self::DAY_NAMES[$day->dayOfWeek]);
 
@@ -80,7 +80,7 @@ class PublicHours
 
     public static function closedOn(Tenant $tenant, Branch $branch, string $date): bool
     {
-        return Holidays::on($tenant, $branch->id, $date, true)->isNotEmpty();
+        return Holidays::fullDay(Holidays::closure($tenant, $branch->id, $date));
     }
 
     public static function opensOn(Tenant $tenant, Branch $branch, Carbon $date): bool

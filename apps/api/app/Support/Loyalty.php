@@ -389,6 +389,65 @@ class Loyalty
         return "{$pointsNeeded} pts";
     }
 
+    public static function payOnlineWithPoints(Tenant $tenant, object $sale): object
+    {
+        $context = self::chargeContext($tenant, (object) ['id' => $sale->customer_id], (float) $sale->balance);
+        $points = $context['points'] ?? null;
+
+        if (!$points) {
+            throw ValidationException::withMessages(['use_points' => 'El canje de puntos no está activo.']);
+        }
+
+        if (!$points['can_redeem']) {
+            throw ValidationException::withMessages(['use_points' => "Necesitas al menos {$points['min_redeem_points']} puntos para canjear (tienes {$points['balance']})."]);
+        }
+
+        $amount = round((float) $points['max_amount'], 2);
+        $pointsNeeded = (int) ceil(round($amount / $points['point_value'], 4));
+
+        if ($pointsNeeded > $points['balance']) {
+            $pointsNeeded = $points['balance'];
+            $amount = round($pointsNeeded * $points['point_value'], 2);
+        }
+
+        if ($amount <= 0) {
+            throw ValidationException::withMessages(['use_points' => 'Tus puntos no alcanzan para descontar nada.']);
+        }
+
+        self::recordPoints(tenant: $tenant, customerId: $sale->customer_id, type: 'redeem', points: -$pointsNeeded, reason: "Canje en la compra en línea {$sale->code}", saleId: $sale->id, errorField: 'use_points');
+
+        DB::table('payments')->insert([
+            'id'                 => (string) Str::uuid(),
+            'tenant_id'          => $tenant->id,
+            'branch_id'          => $sale->branch_id,
+            'sale_id'            => $sale->id,
+            'appointment_id'     => $sale->appointment_id,
+            'customer_id'        => $sale->customer_id,
+            'method'             => 'points',
+            'status'             => 'confirmed',
+            'amount'             => $amount,
+            'change_amount'      => 0,
+            'external_reference' => "{$pointsNeeded} pts",
+            'confirmed_at'       => now(),
+            'created_by'         => null,
+            'created_at'         => now(),
+        ] + Currency::column($sale->currency ?? Currency::of($tenant)));
+
+        $sale = PaymentLinks::applyPayment($tenant, $sale, $amount);
+        Sales::auditPayment($tenant->id, $sale, 'points', $amount, "{$pointsNeeded} pts", ['actor' => null]);
+
+        return $sale;
+    }
+
+    public static function returnOnlinePoints(object $sale): object
+    {
+        $tenant = Tenant::findOrFail($sale->tenant_id);
+        self::giveBack($tenant, $sale, 1.0);
+        DB::table('payments')->where('sale_id', $sale->id)->where('method', 'points')->where('status', 'confirmed')->update(['status' => 'refunded']);
+        DB::table('sales')->where('id', $sale->id)->update(['paid' => 0, 'balance' => $sale->total, 'status' => 'pending', 'paid_at' => null, 'updated_at' => now()]);
+
+        return DB::table('sales')->where('id', $sale->id)->first();
+    }
     public static function earnForSale(Tenant $tenant, object $sale, ?User $actor = null): int
     {
         $rules = self::rules($tenant);

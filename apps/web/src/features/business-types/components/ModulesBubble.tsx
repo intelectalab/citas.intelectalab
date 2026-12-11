@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Minus } from 'lucide-react';
 import { MODULE_GROUPS, OPTIONAL_MODULE_KEYS } from '@/lib/modules';
+import { useModuleCatalog } from '@/lib/useModuleCatalog';
 
 interface ModulesBubbleProps {
   modulesOff: string[];
@@ -13,6 +14,7 @@ const GAP = 10;
 const MARGIN = 12;
 
 export default function ModulesBubble({ modulesOff }: ModulesBubbleProps) {
+  useModuleCatalog();
   const anchorRef = useRef<HTMLButtonElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);

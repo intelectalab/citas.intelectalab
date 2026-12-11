@@ -1,0 +1,400 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Libro de Reclamaciones
+  version: 1.0.0
+  description: Libro de Reclamaciones público (de la plataforma y de cada empresa) y la bandeja para responder, en el panel y en la consola. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /complaints-book:
+    get:
+      operationId: platformComplaintBook
+      summary: Datos del Libro de Reclamaciones de la plataforma
+      responses:
+        '200':
+          description: Libro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintBook'
+    post:
+      operationId: storePlatformComplaint
+      summary: Registrar un reclamo o queja a la plataforma
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComplaintInput'
+      responses:
+        '201':
+          description: Registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintCreated'
+  /complaints-book/{code}:
+    parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: companyComplaintBook
+      summary: Datos del Libro de Reclamaciones de una empresa
+      responses:
+        '200':
+          description: Libro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintBook'
+    post:
+      operationId: storeCompanyComplaint
+      summary: Registrar un reclamo o queja a una empresa
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComplaintInput'
+      responses:
+        '201':
+          description: Registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintCreated'
+  /complaints:
+    get:
+      operationId: listComplaints
+      summary: Reclamos de la empresa por pestaña
+      parameters:
+        - $ref: '#/components/parameters/ComplaintTab'
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintList'
+  /complaints/{complaint}:
+    parameters:
+      - $ref: '#/components/parameters/ComplaintId'
+    get:
+      operationId: showComplaint
+      summary: Un reclamo de la empresa
+      responses:
+        '200':
+          description: Reclamo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintShow'
+    put:
+      operationId: answerComplaint
+      summary: Responder un reclamo de la empresa
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComplaintAnswer'
+      responses:
+        '200':
+          description: Respondido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintAnswered'
+  /admin/complaints:
+    get:
+      operationId: listPlatformComplaints
+      summary: Reclamos de la plataforma por pestaña
+      parameters:
+        - $ref: '#/components/parameters/ComplaintTab'
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintList'
+  /admin/complaints/{complaint}:
+    parameters:
+      - $ref: '#/components/parameters/ComplaintId'
+    get:
+      operationId: showPlatformComplaint
+      summary: Un reclamo de la plataforma
+      responses:
+        '200':
+          description: Reclamo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintShow'
+    put:
+      operationId: answerPlatformComplaint
+      summary: Responder un reclamo de la plataforma
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComplaintAnswer'
+      responses:
+        '200':
+          description: Respondido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintAnswered'
+components:
+  parameters:
+    ComplaintTab:
+      in: query
+      name: tab
+      schema:
+        type: string
+        enum: [pending, due, answered]
+    ComplaintId:
+      in: path
+      name: complaint
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    ComplaintState:
+      type: string
+      enum: [open, soon, late, answered]
+    Issuer:
+      type: object
+      required: [name, legal_name, tax_id, address]
+      properties:
+        name:
+          type: string
+        legal_name:
+          type: string
+          nullable: true
+        tax_id:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+    ComplaintConsumer:
+      type: object
+      required: [name, document_type, document_number, address, phone, email, is_minor]
+      properties:
+        name:
+          type: string
+        document_type:
+          type: string
+        document_number:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        is_minor:
+          type: boolean
+    ComplaintGuardian:
+      type: object
+      required: [name, document_type, document_number]
+      properties:
+        name:
+          type: string
+        document_type:
+          type: string
+        document_number:
+          type: string
+    Complaint:
+      type: object
+      required: [id, code, kind, kind_label, consumer, guardian, good_type, good_description, amount, currency, detail, request, company, created_on, created_at, due_on, days_left, state, status, response, responded_at, responder]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        kind:
+          type: string
+          enum: [reclamo, queja]
+        kind_label:
+          type: string
+        consumer:
+          $ref: '#/components/schemas/ComplaintConsumer'
+        guardian:
+          allOf:
+            - $ref: '#/components/schemas/ComplaintGuardian'
+          nullable: true
+        good_type:
+          type: string
+          enum: [producto, servicio]
+        good_description:
+          type: string
+        amount:
+          type: number
+          nullable: true
+        currency:
+          type: string
+        detail:
+          type: string
+        request:
+          type: string
+        company:
+          $ref: '#/components/schemas/Issuer'
+        created_on:
+          type: string
+        created_at:
+          type: string
+        due_on:
+          type: string
+        days_left:
+          type: integer
+          nullable: true
+        state:
+          $ref: '#/components/schemas/ComplaintState'
+        status:
+          type: string
+          enum: [open, answered]
+        response:
+          type: string
+          nullable: true
+        responded_at:
+          type: string
+          nullable: true
+        responder:
+          type: string
+          nullable: true
+    ComplaintBook:
+      type: object
+      required: [issuer, logo, vocabulary, currency, days, documents, captcha_site_key]
+      properties:
+        issuer:
+          $ref: '#/components/schemas/Issuer'
+        logo:
+          type: string
+          nullable: true
+        vocabulary:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: string
+        currency:
+          type: string
+        days:
+          type: integer
+        documents:
+          type: array
+          items:
+            type: string
+        captcha_site_key:
+          type: string
+          nullable: true
+    ComplaintInput:
+      type: object
+      required: [name, document_type, document_number, address, phone, email, good_type, good_description, kind, detail, request, accepted]
+      properties:
+        name:
+          type: string
+        document_type:
+          type: string
+        document_number:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        is_minor:
+          type: boolean
+        guardian_name:
+          type: string
+          nullable: true
+        guardian_document_type:
+          type: string
+          nullable: true
+        guardian_document_number:
+          type: string
+          nullable: true
+        good_type:
+          type: string
+          enum: [producto, servicio]
+        good_description:
+          type: string
+        amount:
+          type: number
+          nullable: true
+        kind:
+          type: string
+          enum: [reclamo, queja]
+        detail:
+          type: string
+        request:
+          type: string
+        accepted:
+          type: boolean
+        turnstile_token:
+          type: string
+    ComplaintCreated:
+      type: object
+      required: [complaint]
+      properties:
+        complaint:
+          $ref: '#/components/schemas/Complaint'
+    ComplaintCounts:
+      type: object
+      properties:
+        pending:
+          type: integer
+        due:
+          type: integer
+        answered:
+          type: integer
+    ComplaintList:
+      type: object
+      required: [complaints, counts, issuer, can_answer]
+      properties:
+        complaints:
+          type: array
+          items:
+            $ref: '#/components/schemas/Complaint'
+        counts:
+          $ref: '#/components/schemas/ComplaintCounts'
+        issuer:
+          $ref: '#/components/schemas/Issuer'
+        can_answer:
+          type: boolean
+        code:
+          type: string
+          nullable: true
+          description: Solo para una empresa, el código de su libro público
+    ComplaintShow:
+      type: object
+      required: [complaint, can_answer]
+      properties:
+        complaint:
+          $ref: '#/components/schemas/Complaint'
+        can_answer:
+          type: boolean
+    ComplaintAnswer:
+      type: object
+      required: [response]
+      properties:
+        response:
+          type: string
+    ComplaintAnswered:
+      type: object
+      required: [complaint, mailed, message]
+      properties:
+        complaint:
+          $ref: '#/components/schemas/Complaint'
+        mailed:
+          type: boolean
+        message:
+          type: string

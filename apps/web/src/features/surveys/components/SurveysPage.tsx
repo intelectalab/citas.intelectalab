@@ -13,21 +13,11 @@ import { CustomerLink, ProfessionalLink } from '@/app/components/common/PersonLi
 import { DataTable, type Column } from '@/app/components/ui/table/DataTable';
 import { apiError } from '@/features/appointments/appointments';
 import SurveySettingsDrawer from './SurveySettingsDrawer';
-import { FOLLOW_TONE, npsText, scoreTone, shortDate, type Breakdown, type Survey, type SurveyConfig, type SurveySummary } from '../surveys';
+import { FOLLOW_TONE, npsText, scoreTone, shortDate, type Breakdown, type Survey } from '../surveys';
 import Can from '@/app/components/common/Can';
 
-interface Payload {
-  config: SurveyConfig;
-  can_edit: boolean;
-  summary: SurveySummary;
-  by_professional: Breakdown[];
-  by_service: Breakdown[];
-  by_branch: Breakdown[];
-  surveys: Survey[];
-  periods: { value: string; label: string }[];
-  options: { branches: { id: string; name: string }[]; professionals: { id: string; name: string }[]; services: { id: string; name: string }[] };
-  branch_locked: boolean;
-}
+import type { EncuestasSchemas } from '@/types/panel';
+type Payload = EncuestasSchemas['SurveysBoard'];
 
 const TABS = [
   { id: 'answered', label: 'Respuestas' },

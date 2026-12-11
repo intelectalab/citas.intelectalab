@@ -23,6 +23,8 @@ use App\Support\Currency;
 
 class DashboardController extends Controller
 {
+    public const PERIODS = [7, 30, 90];
+
     private const LOCAL_FORMAT = 'Y-m-d\TH:i';
     private const OPEN = [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED, AppointmentFlow::CHECKED_IN, AppointmentFlow::IN_PROGRESS];
 
@@ -30,12 +32,17 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         $tenant = $user->tenant;
-        abort_unless($tenant, 403, 'Esta cuenta no pertenece a una empresa.');
+        abort_unless($tenant instanceof Tenant, 403, 'Esta cuenta no pertenece a una empresa.');
         $tenant->loadMissing(['settings', 'activeSubscription.plan']);
 
         $timezone = $tenant->zone();
         $own = $this->ownProfessionalId($user);
         $limit = Access::branchLimit($user);
+        $requested = $request->query('branch_id');
+        if (!$limit && is_string($requested) && \Illuminate\Support\Str::isUuid($requested) && \App\Models\Branch::where('tenant_id', $tenant->id)->whereKey($requested)->exists()) {
+            $limit = $requested;
+        }
+        $days = in_array((int) $request->query('days'), self::PERIODS, true) ? (int) $request->query('days') : 30;
         $now = now($timezone);
         $dayStart = $now->copy()->startOfDay();
         $dayEnd = $dayStart->copy()->addDay();
@@ -52,13 +59,31 @@ class DashboardController extends Controller
         $completed = $today->where('status', AppointmentFlow::COMPLETED);
         $lastWeek = $between($appointments(), $dayStart->copy()->subWeek(), $dayEnd->copy()->subWeek())->whereNotIn('status', AppointmentFlow::RELEASED)->count();
 
-        $scheduled = \App\Support\WorkMinutes::compute($tenant, $dayStart, $dayStart->copy()->addDay(), $limit, $own)['total'];
+        $work = \App\Support\WorkMinutes::compute($tenant, $dayStart, $dayStart->copy()->addDay(), $limit, $own);
+        $scheduled = $work['total'];
         $booked = $active->sum(fn (Appointment $a) => $a->starts_at->diffInMinutes($a->ends_at));
+        $bookedByPro = [];
+
+        foreach ($active as $a) {
+            if ($a instanceof Appointment) {
+                $bookedByPro[$a->professional_id] = ($bookedByPro[$a->professional_id] ?? 0) + $a->starts_at->diffInMinutes($a->ends_at);
+            }
+        }
+
+        $proIds = collect(array_keys($work['by_pro']))->merge(array_keys($bookedByPro))->filter()->unique()->values();
+        $proNames = $own ? collect() : \App\Models\Professional::where('tenant_id', $tenant->id)->whereIn('id', $proIds)->pluck('display_name', 'id');
+        $byProfessional = $own ? [] : $proIds->map(fn ($id) => [
+            'id'        => $id,
+            'name'      => $proNames[$id] ?? null,
+            'scheduled' => (int) ($work['by_pro'][$id] ?? 0),
+            'booked'    => (int) ($bookedByPro[$id] ?? 0),
+            'occupancy' => ($work['by_pro'][$id] ?? 0) > 0 ? min(100, (int) round(($bookedByPro[$id] ?? 0) * 100 / $work['by_pro'][$id])) : null,
+        ])->filter(fn ($row) => $row['name'] !== null)->sortByDesc(fn ($row) => $row['occupancy'] ?? -1)->values()->all();
 
         $upcoming = $today->filter(fn (Appointment $a) => in_array($a->status, self::OPEN, true) && $a->ends_at->gte($now))->take(8)->values();
         $branches = $own ? collect() : $active->groupBy('branch_id')->map(fn ($group) => ['name' => $group->first()->branch?->name, 'count' => $group->count()])->sortByDesc('count')->values();
 
-        $monthAgo = $dayStart->copy()->subDays(29);
+        $monthAgo = $dayStart->copy()->subDays($days - 1);
         $currency = Currency::of($tenant);
         $value = Currency::ready() ? "coalesce(sum(price) filter (where appointments.currency = '{$currency}'), 0) as value" : 'coalesce(sum(price), 0) as value';
         $byStatus = $between($appointments(), $monthAgo, $now)->select('appointments.status', DB::raw('count(*) as total'), DB::raw($value))->groupBy('status')->get()->keyBy('status');
@@ -141,6 +166,9 @@ class DashboardController extends Controller
 
         return response()->json([
             'scope' => $own ? 'own' : 'company',
+            'period_days' => $days,
+            'branch_id' => $limit,
+            'branch_locked' => Access::branchLimit($user) !== null,
             'agenda' => $agenda,
             'money' => $money,
             'today' => [
@@ -153,6 +181,7 @@ class DashboardController extends Controller
                 'to_confirm'   => $today->where('status', AppointmentFlow::PENDING)->filter(fn (Appointment $a) => $a->starts_at->gte($now))->count(),
                 'released'     => $today->whereIn('status', AppointmentFlow::RELEASED)->count(),
                 'occupancy'    => $scheduled > 0 ? min(100, (int) round($booked * 100 / $scheduled)) : null,
+                'occupancy_by_professional' => $byProfessional,
                 'branches'     => $branches,
                 'upcoming'     => ($agenda ? $upcoming : $upcoming->take(0))->map(fn (Appointment $a) => [
                     'id'           => $a->id,
@@ -172,12 +201,13 @@ class DashboardController extends Controller
                 'no_show'              => $noShow,
                 'cancelled'            => $cancelled,
                 'attendance'           => $attended + $noShow > 0 ? (int) round($attended * 100 / ($attended + $noShow)) : null,
-                'value'                => $money ? round((float) ($byStatus[AppointmentFlow::COMPLETED]->value ?? 0), 2) : null,
+                'value'                => !$money ? null : ($own ? round((float) ($byStatus[AppointmentFlow::COMPLETED]->value ?? 0), 2) : $this->collected($tenant->id, $currency, $limit, $monthAgo, $dayEnd)),
                 'new_customers'        => $newCustomers,
                 'new_customers_before' => $newCustomersBefore,
                 'top_services'         => $topServices->map(fn ($row) => ['name' => $row->name, 'count' => (int) $row->total]),
                 'ticket'               => $revenue['ticket'] ?? null,
                 'sales'                => $revenue['sales'] ?? null,
+                'other_currencies'     => $money && !$own ? $this->otherCollected((string) $user->tenant_id, $currency, $limit, $monthAgo, $dayEnd) : [],
             ],
             'revenue'   => $revenue['days'] ?? null,
             'low_stock' => $stockList,
@@ -233,6 +263,30 @@ class DashboardController extends Controller
             ->whereRaw('coalesce(confirmed_at, created_at) >= ?', [$from->copy()->utc()->toIso8601String()])
             ->whereRaw('coalesce(confirmed_at, created_at) < ?', [$to->copy()->utc()->toIso8601String()])
             ->sum('amount'), 2);
+    }
+
+    private function otherCollected(string $tenantId, string $currency, ?string $branchId, Carbon $from, Carbon $to): array
+    {
+        if (!Currency::ready()) {
+            return [];
+        }
+
+        return DB::table('payments')
+            ->where('tenant_id', $tenantId)
+            ->whereIn('status', ['confirmed', 'refunded'])
+            ->where('currency', '!=', $currency)
+            ->when($branchId, fn ($q, $id) => $q->where('branch_id', $id))
+            ->whereRaw('coalesce(confirmed_at, created_at) >= ?', [$from->copy()->utc()->toIso8601String()])
+            ->whereRaw('coalesce(confirmed_at, created_at) < ?', [$to->copy()->utc()->toIso8601String()])
+            ->groupBy('currency')->selectRaw('currency, sum(amount) AS amount')->get()
+            ->filter(fn ($row) => round((float) $row->amount, 2) != 0)
+            ->map(function ($row) use ($tenantId, $currency) {
+                $code = trim($row->currency);
+                $rate = Currency::rateBetween($tenantId, $code, $currency);
+                $amount = round((float) $row->amount, 2);
+
+                return Currency::present($code) + ['amount' => $amount, 'equivalent' => $rate !== null ? round($amount * $rate, 2) : null];
+            })->values()->all();
     }
 
     private function ownProfessionalId(User $user): ?string

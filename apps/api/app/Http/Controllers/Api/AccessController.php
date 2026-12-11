@@ -154,11 +154,11 @@ class AccessController extends Controller
         }
 
         $current = Access::rolePermissions($role->id);
-        $factory = Access::factoryPermissions($role->slug);
+        $factory = Access::factoryPermissions($role->slug, Tenant::find($role->tenant_id));
         sort($current);
         sort($factory);
 
-        return $current !== $factory || (Access::scopeReady() && $role->scope !== Access::FACTORY[$role->slug]['scope']);
+        return $current !== $factory || (Access::scopeReady() && $role->scope !== Access::factoryScope($role->slug, Tenant::find($role->tenant_id)));
     }
 
     private function assertNotLastAdmin(Tenant $tenant, User $target): void
@@ -241,6 +241,7 @@ class AccessController extends Controller
                     'is_self'         => $u->id === $actor->id,
                     'role'            => $this->presentRole($role),
                     'branch'          => $u->branch_id ? ['id' => $u->branch_id, 'name' => $branches[$u->branch_id] ?? ''] : null,
+                    'extra_branches'  => array_values(array_map(fn ($id) => ['id' => $id, 'name' => $branches[$id] ?? ''], array_diff(Access::branchesOf($u), [$u->branch_id]))),
                     'professional_id' => $professionals[$u->id] ?? null,
                     'last_login_at'   => $u->last_login_at ?? null,
                     'security'        => \App\Support\AccountSecurity::present($u),
@@ -274,6 +275,7 @@ class AccessController extends Controller
                 'is_self'         => $target->id === $actor->id,
                 'role'            => $this->presentRole($role),
                 'branch'          => $target->branch_id ? ['id' => $target->branch_id, 'name' => DB::table('branches')->where('id', $target->branch_id)->value('name')] : null,
+                'extra_branches'  => $this->extraBranches($target),
                 'professional_id' => DB::table('professionals')->where('tenant_id', $tenant->id)->where('user_id', $target->id)->value('id'),
                 'created_at'      => $target->created_at,
                 'last_login_at'   => $target->last_login_at ?? null,
@@ -379,7 +381,54 @@ class AccessController extends Controller
         Access::logChange($request, $tenant, 'user', $user->id, "Creó la cuenta con el rol {$role->name}.");
         $this->audit($request, $tenant, 'user.created', 'user', $user->id, trim("{$user->first_name} {$user->last_name}"), [], array_filter($this->auditUser($user, $role->name), fn ($value) => $value !== null && $value !== ''), $user->branch_id);
 
-        return response()->json(['id' => $user->id, 'email' => $user->email, 'temporary_password' => $password], 201);
+        return response()->json(['id' => $user->id, 'email' => $user->email, 'temporary_password' => $password, 'invited' => \App\Support\AccountSecurity::invite($user, $tenant, false)], 201);
+    }
+
+    public function moveBranch(Request $request)
+    {
+        $tenant = $this->tenant($request);
+        $actor = $request->user();
+        \App\Support\Access::outOfScopeIf(Access::ownBranchLimit($actor) !== null, 'Mover personas entre sedes lo hace quien administra toda la empresa. ' . Access::onlyBranch($actor));
+
+        $validated = $request->validate([
+            'user_ids'   => 'required|array|min:1|max:200',
+            'user_ids.*' => ['uuid', Rule::exists('users', 'id')->where('tenant_id', $tenant->id)],
+            'branch_id'  => ['required', 'uuid', Rule::exists('branches', 'id')->where('tenant_id', $tenant->id)->where('status', 'active')],
+        ], [
+            'branch_id.required' => 'Elige la sede a la que pasan.',
+            'branch_id.exists'   => 'Elige una sede activa.',
+            'user_ids.required'  => 'Elige al menos a una persona.',
+        ]);
+
+        $branchName = DB::table('branches')->where('id', $validated['branch_id'])->value('name');
+        $targets = User::where('tenant_id', $tenant->id)->whereIn('id', array_unique($validated['user_ids']))->get()
+            ->reject(fn (User $user) => $user->branch_id === $validated['branch_id'])
+            ->values();
+
+        $busy = $targets->map(fn (User $user) => ($cash = $this->openCashOf($user)) ? "{$user->first_name} ({$cash->register_name} de {$cash->branch_name})" : null)->filter()->values();
+
+        if ($busy->isNotEmpty()) {
+            return response()->json([
+                'message' => 'Tienen una caja abierta: ' . $busy->implode(', ') . '. Que cierren su turno en Caja antes de cambiarles la sede.',
+                'code'    => 'OPEN_CASH',
+            ], 422);
+        }
+
+        DB::transaction(function () use ($targets, $validated) {
+            User::whereIn('id', $targets->pluck('id'))->update(['branch_id' => $validated['branch_id'], 'updated_at' => now()]);
+        });
+
+        foreach ($targets as $target) {
+            Access::logChange($request, $tenant, 'user', $target->id, "Le cambió la sede a {$branchName}.");
+            $this->audit($request, $tenant, 'user.updated', 'user', $target->id, trim("{$target->first_name} {$target->last_name}"), ['branch' => $target->branch_id ? DB::table('branches')->where('id', $target->branch_id)->value('name') : null], ['branch' => $branchName], $validated['branch_id']);
+        }
+
+        return response()->json([
+            'moved'   => $targets->count(),
+            'message' => $targets->count() === 0
+                ? "Ya estaban todos en {$branchName}."
+                : ($targets->count() === 1 ? "Listo: 1 persona pasó a {$branchName}." : "Listo: {$targets->count()} personas pasaron a {$branchName}."),
+        ]);
     }
 
     public function updateUser(Request $request, string $user)
@@ -476,6 +525,45 @@ class AccessController extends Controller
         }
 
         return response()->json(['id' => $target->id]);
+    }
+
+    public function setUserBranches(Request $request, string $user)
+    {
+        $tenant = $this->tenant($request);
+        $actor = $request->user();
+        $target = $this->findUser($tenant, $user);
+        $this->assertMyStaff($actor, $target);
+
+        abort_unless(Access::multiBranchReady(), 422, 'Falta actualizar la base de datos para que una persona trabaje en varias sedes.');
+        Access::outOfScopeIf(Access::ownBranchLimit($actor) !== null, 'Solo quien ve toda la empresa puede darle a una persona otra sede más.');
+
+        $validated = $request->validate([
+            'extra_branch_ids'   => 'present|array|max:20',
+            'extra_branch_ids.*' => ['uuid', 'distinct', Rule::exists('branches', 'id')->where('tenant_id', $tenant->id)->where('status', 'active')],
+        ], [
+            'extra_branch_ids.*.exists' => 'Elige sedes activas de tu empresa.',
+        ]);
+
+        abort_if(!$target->branch_id && $validated['extra_branch_ids'] !== [], 422, 'Primero elige su sede principal.');
+
+        $before = Access::branchNames($target);
+        $extra = array_values(array_diff($validated['extra_branch_ids'], [$target->branch_id]));
+        $target->forceFill(['extra_branch_ids' => $extra])->save();
+        $after = Access::branchNames($target->refresh());
+
+        if ($before !== $after) {
+            Access::logChange($request, $tenant, 'user', $target->id, "Ahora trabaja en: {$after}.");
+            $this->audit($request, $tenant, 'user.updated', 'user', $target->id, \App\Support\Person::name($target), ['branches' => $before], ['branches' => $after], $target->branch_id);
+        }
+
+        return response()->json(['id' => $target->id, 'extra_branches' => $this->extraBranches($target), 'message' => "Listo: trabaja en {$after}."]);
+    }
+
+    private function extraBranches(User $user): array
+    {
+        $ids = array_values(array_diff(Access::branchesOf($user), [$user->branch_id]));
+
+        return $ids ? DB::table('branches')->whereIn('id', $ids)->orderBy('name')->get(['id', 'name'])->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->all() : [];
     }
 
     public function resetPassword(Request $request, string $user)
@@ -832,9 +920,9 @@ class AccessController extends Controller
         abort_unless($role->is_system && isset(Access::FACTORY[$role->slug]) && !$this->isAdminRole($role), 422, 'Solo los roles de fábrica se pueden restablecer.');
         abort_unless($request->user()->isTenantAdmin(), 403, 'Solo un administrador restablece un rol de fábrica.');
 
-        Access::setRolePermissions($role->id, Access::factoryPermissions($role->slug));
+        Access::setRolePermissions($role->id, Access::factoryPermissions($role->slug, $tenant));
         if (Access::scopeReady()) {
-            $role->update(['scope' => Access::FACTORY[$role->slug]['scope']]);
+            $role->update(['scope' => Access::factoryScope($role->slug, $tenant)]);
         }
         Access::logChange($request, $tenant, 'role', $role->id, 'Lo volvió a como viene de fábrica.');
 

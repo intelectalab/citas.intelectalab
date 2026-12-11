@@ -114,6 +114,61 @@ class OnlineBooking
         return $amount > 0 ? $amount : max(0, round(PaymentLinks::priceAt($service, $branchId) * self::policy($tenant)['deposit_percent'] / 100, 2));
     }
 
+    public static function afterMiss(Tenant $tenant, \App\Models\Appointment $appointment, ?string $from, string $to, array $skip = []): void
+    {
+        try {
+            if ($from === $to || $appointment->source !== 'online' || !$appointment->customer_id) {
+                return;
+            }
+
+            $policy = self::policy($tenant);
+
+            if ($policy['action'] === self::NONE) {
+                return;
+            }
+
+            $late = $to === AppointmentFlow::CANCELLED && $policy['count_late_cancel'] && $appointment->cancelled_by === 'customer'
+                && $appointment->cancelled_at && $appointment->cancelled_at->gt($appointment->starts_at->copy()->subHours($policy['window_hours']));
+
+            if ($to !== AppointmentFlow::NO_SHOW && !$late) {
+                return;
+            }
+
+            $state = self::state($tenant, $appointment->customer_id);
+
+            if (!$state) {
+                return;
+            }
+
+            $reached = $state['blocked'] || $state['deposit_required'];
+
+            if (!in_array('messaging', $skip, true)) {
+                $detail = $state['blocked'] ? self::blockedMessage($tenant, $state)
+                    : ($state['deposit_required'] ? self::depositMessage($tenant, $state)
+                    : ($state['limit'] ? 'Llevas ' . $state['misses'] . ' de ' . $state['limit'] . ' faltas permitidas a citas reservadas en línea. Si ya no puedes venir, cancela con tiempo desde el portal.' : 'Si ya no puedes venir a una cita, cancélala con tiempo desde el portal para darle el horario a otra persona.'));
+
+                $customer = $appointment->customer()->first();
+
+                Messaging::queue($tenant, 'booking_strike', $customer instanceof \App\Models\Customer ? $customer : null, ['Detalle' => $detail] + Messaging::appointmentVars($tenant, $appointment), [
+                    'branch_id' => $appointment->branch_id, 'entity_type' => 'appointment', 'entity_id' => $appointment->id, 'dedupe_key' => "strike:{$appointment->id}",
+                ]);
+            }
+
+            if ($reached && !in_array('notify', $skip, true) && Notifier::available()) {
+                $customer = $appointment->customer()->first();
+                $title = Person::name($customer) . ($state['blocked'] ? ' ya no puede reservar en línea' : ' deberá pagar adelanto para reservar en línea');
+                $body = "Llegó a {$state['misses']} " . ($state['misses'] === 1 ? 'falta' : 'faltas') . ' en citas reservadas en línea. Puedes perdonarlas desde su ficha.';
+                $users = array_unique([...Notifier::adminIds($tenant->id), ...Notifier::managerIds($tenant->id, $appointment->branch_id)]);
+
+                foreach ($users as $userId) {
+                    Notifier::send($tenant->id, $userId, 'customer.booking_blocked', $title, $body, "/customers/{$appointment->customer_id}", 'customer', $appointment->customer_id, "booking-blocked:{$appointment->customer_id}:{$state['misses']}");
+                }
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
     public static function depositMessage(Tenant $tenant, array $state): string
     {
         return 'Por ' . ($state['misses'] === 1 ? 'una inasistencia' : "{$state['misses']} inasistencias") . ' a citas reservadas en línea, para reservar por aquí debes pagar un adelanto. Se descuenta del total el día de tu cita.';

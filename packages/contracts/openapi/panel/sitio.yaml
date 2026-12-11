@@ -1,0 +1,1546 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Sitio
+  version: 1.0.0
+  description: Respuestas del sitio web público y de su administración en la consola. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /web/site:
+    get:
+      operationId: webSite
+      summary: Datos del sitio con textos, planes, rubros, artículos, complementos
+      responses:
+        '200':
+          description: Datos del sitio con textos, planes, rubros, artículos, complementos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteData'
+  /web/rubros/{slug}:
+    get:
+      operationId: webBusinessType
+      summary: Página de un rubro con testimonios, otros rubros y artículos
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Página de un rubro con testimonios, otros rubros y artículos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessTypePage'
+  /web/posts:
+    get:
+      operationId: webPosts
+      summary: Artículos publicados del blog
+      responses:
+        '200':
+          description: Artículos publicados del blog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogPostsPage'
+  /web/blog/{slug}:
+    get:
+      operationId: webPost
+      summary: Un artículo publicado con sus relacionados
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Un artículo publicado con sus relacionados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogPostPage'
+  /web/sitemap:
+    get:
+      operationId: webSitemap
+      summary: Fechas para el mapa del sitio
+      responses:
+        '200':
+          description: Fechas para el mapa del sitio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SitemapData'
+  /web/legal/{page}:
+    get:
+      operationId: webLegal
+      summary: Página legal
+      parameters:
+        - in: path
+          name: page
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Página legal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalPage'
+  /web/leads:
+    post:
+      operationId: webLead
+      summary: Deja los datos de un interesado
+      responses:
+        '201':
+          description: Deja los datos de un interesado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebMessage'
+  /web/coupon:
+    post:
+      operationId: webCoupon
+      summary: Revisa un cupón de plan
+      responses:
+        '200':
+          description: Revisa un cupón de plan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebCouponCheck'
+  /web/chat:
+    post:
+      operationId: webChatLead
+      summary: Deja los datos desde el chat del sitio
+      responses:
+        '201':
+          description: Deja los datos desde el chat del sitio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebMessage'
+  /admin/web/settings:
+    get:
+      operationId: adminWebSettings
+      summary: Ajustes del sitio para la consola
+      responses:
+        '200':
+          description: Ajustes del sitio para la consola
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteSettingsData'
+    put:
+      operationId: adminWebSettingsUpdate
+      summary: Guarda los ajustes del sitio
+      responses:
+        '200':
+          description: Guarda los ajustes del sitio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteSettingsData'
+  /admin/web/posts:
+    get:
+      operationId: adminWebPosts
+      summary: Artículos del blog para la consola
+      responses:
+        '200':
+          description: Artículos del blog para la consola
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPostsList'
+    post:
+      operationId: adminWebPostStore
+      summary: Crea un artículo
+      responses:
+        '201':
+          description: Crea un artículo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPostItem'
+  /admin/web/posts/{post}:
+    put:
+      operationId: adminWebPostUpdate
+      summary: Cambia un artículo
+      parameters:
+        - in: path
+          name: post
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambia un artículo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPostItem'
+  /admin/web/posts/{post}/cover:
+    post:
+      operationId: adminWebPostCover
+      summary: Sube la portada del artículo
+      parameters:
+        - in: path
+          name: post
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Sube la portada del artículo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPostItem'
+    delete:
+      operationId: adminWebPostCoverRemove
+      summary: Quita la portada del artículo
+      parameters:
+        - in: path
+          name: post
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quita la portada del artículo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPostItem'
+  /admin/web/coupons:
+    get:
+      operationId: adminWebCoupons
+      summary: Cupones de planes
+      responses:
+        '200':
+          description: Cupones de planes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanCouponsList'
+    post:
+      operationId: adminWebCouponStore
+      summary: Crea un cupón de plan
+      responses:
+        '201':
+          description: Crea un cupón de plan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanCouponItem'
+  /admin/web/coupons/{coupon}:
+    put:
+      operationId: adminWebCouponUpdate
+      summary: Cambia un cupón de plan
+      parameters:
+        - in: path
+          name: coupon
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambia un cupón de plan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanCouponItem'
+  /admin/web/funnel:
+    get:
+      operationId: adminWebFunnel
+      summary: Embudo de interesados
+      responses:
+        '200':
+          description: Embudo de interesados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebFunnel'
+  /admin/funnel/extras:
+    get:
+      operationId: adminFunnelExtras
+      summary: Pruebas por vencer y atajos del embudo
+      responses:
+        '200':
+          description: Pruebas por vencer y atajos del embudo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FunnelExtras'
+  /admin/web/leads:
+    get:
+      operationId: adminWebLeads
+      summary: Interesados
+      responses:
+        '200':
+          description: Interesados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebLeadsList'
+    post:
+      operationId: adminWebLeadStore
+      summary: Agrega un interesado a mano
+      responses:
+        '201':
+          description: Agrega un interesado a mano
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebLeadDetail'
+  /admin/web/leads/{lead}:
+    get:
+      operationId: adminWebLead
+      summary: Un interesado con su historial
+      parameters:
+        - in: path
+          name: lead
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Un interesado con su historial
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebLeadDetail'
+  /admin/web/leads/{lead}/stage:
+    put:
+      operationId: adminWebLeadStage
+      summary: Cambia la etapa del interesado
+      parameters:
+        - in: path
+          name: lead
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambia la etapa del interesado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebLeadDetail'
+  /admin/web/leads/{lead}/notes:
+    post:
+      operationId: adminWebLeadNote
+      summary: Agrega una nota al interesado
+      parameters:
+        - in: path
+          name: lead
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Agrega una nota al interesado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebLeadDetail'
+components:
+  schemas:
+    WebMessage:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    WebCouponCheck:
+      type: object
+      required: [code, text, preview]
+      properties:
+        code:
+          type: string
+        text:
+          type: string
+        preview:
+          type: object
+          nullable: true
+          required: [price, first_charge, currency, symbol]
+          properties:
+            price:
+              type: number
+            first_charge:
+              type: number
+            currency:
+              type: string
+              nullable: true
+            symbol:
+              type: string
+    SiteSettingsData:
+      type: object
+      required: [values, defaults, legal_pages, cms_enabled]
+      properties:
+        values:
+          $ref: '#/components/schemas/SiteSettings'
+        defaults:
+          type: object
+        legal_pages:
+          type: object
+          additionalProperties:
+            type: string
+        cms_enabled:
+          type: boolean
+    AdminPostsList:
+      type: object
+      required: [ready, items, business_types]
+      properties:
+        ready:
+          type: boolean
+        message:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminPost'
+        business_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+    AdminPostItem:
+      type: object
+      required: [item]
+      properties:
+        item:
+          $ref: '#/components/schemas/AdminPost'
+    PlanCouponsList:
+      type: object
+      required: [ready, plans, items]
+      properties:
+        ready:
+          type: boolean
+        message:
+          type: string
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanCouponRow'
+    PlanCouponRow:
+      allOf:
+        - $ref: '#/components/schemas/PlanCoupon'
+        - type: object
+          required: [tenants]
+          properties:
+            tenants:
+              type: array
+              items:
+                type: object
+                required: [id, name, at, cycles_left]
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+                  at:
+                    type: string
+                  cycles_left:
+                    type: number
+    PlanCouponItem:
+      type: object
+      required: [item]
+      properties:
+        item:
+          $ref: '#/components/schemas/PlanCoupon'
+    WebLeadsList:
+      type: object
+      required: [ready, items, stages, sources, business_types]
+      properties:
+        ready:
+          type: boolean
+        message:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebLead'
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        business_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+    WebLeadDetail:
+      type: object
+      required: [lead, events]
+      properties:
+        lead:
+          $ref: '#/components/schemas/WebLead'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadEvent'
+    PublicPlan:
+      type: object
+      required: [id, name, price_monthly]
+      properties:
+        currency_symbol:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        price_monthly:
+          type: number
+        trial_config:
+          type: object
+          properties:
+            has_trial:
+              type: boolean
+            trial_days:
+              type: number
+        modules:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        limits:
+          type: object
+          additionalProperties:
+            type: number
+            nullable: true
+        features:
+          oneOf:
+            -
+              type: object
+              additionalProperties: {}
+            -
+              type: array
+              items:
+                type: string
+        is_popular:
+          type: boolean
+        tagline:
+          type: string
+          nullable: true
+        price_yearly:
+          type: number
+    SiteFaq:
+      type: object
+      required: [q, a]
+      properties:
+        q:
+          type: string
+        a:
+          type: string
+    SitePayload:
+      type: object
+      required: [product_name, allow_signup, url, phone, whatsapp, whatsapp_message, email, seo_title, seo_description, texts, contact_form, faq, analytics, cookie_banner, cookie_text, legal_name, legal_tax_id, landing, brand]
+      properties:
+        product_name:
+          type: string
+        allow_signup:
+          type: boolean
+        url:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        whatsapp:
+          type: string
+          nullable: true
+        whatsapp_message:
+          type: string
+        email:
+          type: string
+          nullable: true
+        seo_title:
+          type: string
+          nullable: true
+        seo_description:
+          type: string
+          nullable: true
+        texts:
+          type: object
+          required: [rubros_title, rubros_text, pricing_title, pricing_text, cta_title, cta_text]
+          properties:
+            rubros_title:
+              type: string
+            rubros_text:
+              type: string
+            pricing_title:
+              type: string
+            pricing_text:
+              type: string
+            cta_title:
+              type: string
+            cta_text:
+              type: string
+        contact_form:
+          type: boolean
+        chat:
+          type: object
+          required: [enabled, greeting]
+          properties:
+            enabled:
+              type: boolean
+            greeting:
+              type: string
+        faq:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteFaq'
+        analytics:
+          type: object
+          required: [ga4_id, meta_pixel_id]
+          properties:
+            ga4_id:
+              type: string
+              nullable: true
+            meta_pixel_id:
+              type: string
+              nullable: true
+        cookie_banner:
+          type: boolean
+        cookie_text:
+          type: string
+        legal_name:
+          type: string
+          nullable: true
+        legal_tax_id:
+          type: string
+          nullable: true
+        landing:
+          type: object
+          properties:
+            tag:
+              type: string
+              nullable: true
+            title:
+              type: string
+            highlight:
+              type: string
+              nullable: true
+            description:
+              type: string
+              nullable: true
+            primary_button:
+              type: string
+            secondary_button:
+              type: string
+            plans_title:
+              type: string
+            plans_text:
+              type: string
+              nullable: true
+            image_url:
+              type: string
+              nullable: true
+            cards:
+              type: array
+              items:
+                type: object
+                required: [icon, title]
+                properties:
+                  icon:
+                    type: string
+                  title:
+                    type: string
+                  text:
+                    type: string
+                    nullable: true
+          nullable: true
+        brand:
+          type: object
+          properties:
+            logo_url:
+              type: string
+              nullable: true
+            short_name:
+              type: string
+              nullable: true
+            made_by:
+              type: string
+              nullable: true
+            made_by_url:
+              type: string
+              nullable: true
+          nullable: true
+        content:
+          $ref: '#/components/schemas/SiteContent'
+    SiteTestimonial:
+      type: object
+      required: [text, name, business, rubro, result]
+      properties:
+        text:
+          type: string
+        name:
+          type: string
+        business:
+          type: string
+          nullable: true
+        rubro:
+          type: string
+          nullable: true
+        result:
+          type: string
+          nullable: true
+    SiteContent:
+      type: object
+      required: [promo, hero_video, video, trust_badges, results, testimonials, partners, popup, demo]
+      properties:
+        promo:
+          type: object
+          required: [text, coupon]
+          properties:
+            text:
+              type: string
+            coupon:
+              type: string
+              nullable: true
+          nullable: true
+        hero_video:
+          type: string
+          nullable: true
+        video:
+          type: object
+          required: [url, title, chapters]
+          properties:
+            url:
+              type: string
+            title:
+              type: string
+              nullable: true
+            chapters:
+              type: array
+              items:
+                type: object
+                required: [time, label]
+                properties:
+                  time:
+                    type: string
+                  label:
+                    type: string
+          nullable: true
+        trust_badges:
+          type: array
+          items:
+            type: object
+            required: [label, detail]
+            properties:
+              label:
+                type: string
+              detail:
+                type: string
+                nullable: true
+        results:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+        testimonials:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteTestimonial'
+        partners:
+          type: object
+          required: [title, text, conditions]
+          properties:
+            title:
+              type: string
+            text:
+              type: string
+              nullable: true
+            conditions:
+              type: string
+              nullable: true
+          nullable: true
+        popup:
+          type: object
+          required: [title, text, delay]
+          properties:
+            title:
+              type: string
+            text:
+              type: string
+              nullable: true
+            delay:
+              type: number
+          nullable: true
+        demo:
+          type: boolean
+    SiteAddon:
+      type: object
+      required: [code, name, description, monthly_price, currency, currency_symbol]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        monthly_price:
+          type: number
+        currency:
+          type: string
+        currency_symbol:
+          type: string
+    WebPlan:
+      allOf:
+        -
+          $ref: '#/components/schemas/PublicPlan'
+        -
+          type: object
+          required: [slug, price_yearly, currency]
+          properties:
+            slug:
+              type: string
+            tagline:
+              type: string
+              nullable: true
+            price_yearly:
+              type: number
+            currency:
+              type: string
+            updated_at:
+              type: string
+    WebBusinessType:
+      type: object
+      required: [slug, name, short_name, description, icon, color, vocabulary]
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        short_name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        icon:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        vocabulary:
+          type: object
+          additionalProperties:
+            type: string
+        updated_at:
+          type: string
+        categories:
+          type: array
+          items:
+            type: object
+            required: [name, services]
+            properties:
+              name:
+                type: string
+              services:
+                type: array
+                items:
+                  type: object
+                  required: [name, minutes, price, virtual, kind]
+                  properties:
+                    name:
+                      type: string
+                    minutes:
+                      type: number
+                    price:
+                      type: number
+                    virtual:
+                      type: boolean
+                    kind:
+                      type: string
+        modules_off:
+          type: array
+          items:
+            type: string
+        dependents:
+          type: object
+          additionalProperties: {}
+        group:
+          type: string
+          nullable: true
+        record:
+          type: object
+          required: [name, fields]
+          properties:
+            name:
+              type: string
+            fields:
+              type: array
+              items:
+                type: string
+          nullable: true
+        content:
+          type: object
+          required: [h1, sub, pains, feats, plan, faq]
+          properties:
+            h1:
+              type: string
+            sub:
+              type: string
+            pains:
+              type: array
+              items:
+                type: object
+                required: [before, after]
+                properties:
+                  before:
+                    type: string
+                  after:
+                    type: string
+            feats:
+              type: array
+              items:
+                type: object
+                required: [title, text]
+                properties:
+                  title:
+                    type: string
+                  text:
+                    type: string
+            plan:
+              type: string
+              nullable: true
+            faq:
+              type: array
+              items:
+                $ref: '#/components/schemas/SiteFaq'
+          nullable: true
+    WebPost:
+      type: object
+      required: [id, slug, title, excerpt, business_type, business_type_name, seo_title, seo_description, cover_url, status, published_at, updated_at, author, reading_minutes, body, keyword, views]
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        title:
+          type: string
+        excerpt:
+          type: string
+          nullable: true
+        business_type:
+          type: string
+          nullable: true
+        business_type_name:
+          type: string
+          nullable: true
+        seo_title:
+          type: string
+          nullable: true
+        seo_description:
+          type: string
+          nullable: true
+        cover_url:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [draft, published]
+        published_at:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+        author:
+          type: string
+          nullable: true
+        reading_minutes:
+          type: number
+        body:
+          type: string
+          nullable: true
+        keyword:
+          type: string
+          nullable: true
+        views:
+          type: number
+    SiteData:
+      type: object
+      required: [site, plans, business_types, posts]
+      properties:
+        site:
+          $ref: '#/components/schemas/SitePayload'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebPlan'
+        business_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebBusinessType'
+        posts:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebPost'
+        addons:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteAddon'
+        rubro_groups:
+          type: array
+          items:
+            type: object
+            required: [name, benefits]
+            properties:
+              name:
+                type: string
+              benefits:
+                type: array
+                items:
+                  type: string
+        heard_from:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+    WebLead:
+      type: object
+      required: [id, name, email, phone, business, business_type, business_type_name, professionals, source, source_label, utm, stage, stage_label, coupon, lost_reason, tenant_id, tenant_name, trial_at, paid_at, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        business:
+          type: string
+          nullable: true
+        business_type:
+          type: string
+          nullable: true
+        business_type_name:
+          type: string
+          nullable: true
+        professionals:
+          type: number
+          nullable: true
+        source:
+          type: string
+        source_label:
+          type: string
+        utm:
+          type: object
+          additionalProperties:
+            type: string
+        heard_from_label:
+          type: string
+          nullable: true
+        stage:
+          type: string
+          enum: [new, contacted, trial, paid, lost]
+        stage_label:
+          type: string
+        coupon:
+          type: string
+          nullable: true
+        lost_reason:
+          type: string
+          nullable: true
+        tenant_id:
+          type: string
+          nullable: true
+        tenant_name:
+          type: string
+          nullable: true
+        trial_at:
+          type: string
+          nullable: true
+        paid_at:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        notes:
+          type: number
+    LeadEvent:
+      type: object
+      required: [id, kind, from, to, from_label, to_label, body, user_name, at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [stage, note, chat]
+        from:
+          type: string
+          nullable: true
+        to:
+          type: string
+          nullable: true
+        from_label:
+          type: string
+          nullable: true
+        to_label:
+          type: string
+          nullable: true
+        body:
+          type: string
+          nullable: true
+        user_name:
+          type: string
+          nullable: true
+        at:
+          type: string
+    Option:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+    FunnelGroup:
+      type: object
+      required: [key, label, leads, trials, paid, trial_rate, paid_rate]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        leads:
+          type: number
+        trials:
+          type: number
+        paid:
+          type: number
+        trial_rate:
+          type: number
+          nullable: true
+        paid_rate:
+          type: number
+          nullable: true
+    WebFunnel:
+      type: object
+      required: [ready, from, to, steps, lost, by_source, by_business_type, visits_by_source, visits_by_page]
+      properties:
+        ready:
+          type: boolean
+        message:
+          type: string
+        from:
+          type: string
+        to:
+          type: string
+        steps:
+          type: array
+          items:
+            type: object
+            required: [key, label, value, rate]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              value:
+                type: number
+              rate:
+                type: number
+                nullable: true
+        lost:
+          type: number
+        by_source:
+          type: array
+          items:
+            $ref: '#/components/schemas/FunnelGroup'
+        by_business_type:
+          type: array
+          items:
+            $ref: '#/components/schemas/FunnelGroup'
+        visits_by_source:
+          type: array
+          items:
+            type: object
+            required: [source, visits]
+            properties:
+              source:
+                type: string
+              visits:
+                type: number
+        visits_by_page:
+          type: array
+          items:
+            type: object
+            required: [page, visits]
+            properties:
+              page:
+                type: string
+              visits:
+                type: number
+    FunnelExtras:
+      type: object
+      required: [days, expiring, chatbot, coupon]
+      properties:
+        days:
+          type: number
+        expiring:
+          type: array
+          items:
+            type: object
+            required: [tenant_id, name, plan, ends_on, days_left, owner, email, phone]
+            properties:
+              tenant_id:
+                type: string
+              name:
+                type: string
+              plan:
+                type: string
+              ends_on:
+                type: string
+              days_left:
+                type: number
+              owner:
+                type: string
+                nullable: true
+              email:
+                type: string
+                nullable: true
+              phone:
+                type: string
+                nullable: true
+        chatbot:
+          type: number
+        coupon:
+          type: number
+    PlanCoupon:
+      type: object
+      required: [id, code, description, kind, value, months, max_uses, used, valid_until, active, plan_ids, plan_names, state, text]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        description:
+          type: string
+          nullable: true
+        kind:
+          type: string
+          enum: [percent, amount]
+        value:
+          type: number
+        months:
+          type: number
+        max_uses:
+          type: number
+          nullable: true
+        used:
+          type: number
+        valid_until:
+          type: string
+          nullable: true
+        active:
+          type: boolean
+        plan_ids:
+          type: array
+          items:
+            type: string
+        plan_names:
+          type: array
+          items:
+            type: string
+        state:
+          type: string
+          enum: [active, inactive, expired, exhausted]
+        text:
+          type: string
+    AdminPost:
+      allOf:
+        -
+          $ref: '#/components/schemas/WebPost'
+        -
+          type: object
+          required: [seo_warnings]
+          properties:
+            seo_warnings:
+              type: array
+              items:
+                type: string
+            leads:
+              type: number
+            signups:
+              type: number
+    ContentValues:
+      type: object
+      properties:
+        promo_enabled:
+          type: boolean
+        promo_text:
+          type: string
+          nullable: true
+        promo_coupon:
+          type: string
+          nullable: true
+        hero_video_url:
+          type: string
+          nullable: true
+        video_url:
+          type: string
+          nullable: true
+        video_title:
+          type: string
+          nullable: true
+        video_chapters:
+          type: array
+          items:
+            type: object
+            required: [time, label]
+            properties:
+              time:
+                type: string
+              label:
+                type: string
+        trust_badges:
+          type: array
+          items:
+            type: object
+            required: [label, detail]
+            properties:
+              label:
+                type: string
+              detail:
+                type: string
+                nullable: true
+        results:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+        testimonials:
+          type: array
+          items:
+            type: object
+            required: [text, name, business, rubro, result]
+            properties:
+              text:
+                type: string
+              name:
+                type: string
+              business:
+                type: string
+                nullable: true
+              rubro:
+                type: string
+                nullable: true
+              result:
+                type: string
+                nullable: true
+        partners_enabled:
+          type: boolean
+        partners_title:
+          type: string
+          nullable: true
+        partners_text:
+          type: string
+          nullable: true
+        partners_conditions:
+          type: string
+          nullable: true
+        popup_enabled:
+          type: boolean
+        popup_title:
+          type: string
+          nullable: true
+        popup_text:
+          type: string
+          nullable: true
+        popup_delay:
+          type: number
+        demo_enabled:
+          type: boolean
+    SiteSettings:
+      allOf:
+        -
+          $ref: '#/components/schemas/ContentValues'
+        -
+          type: object
+          required: [url, phone, whatsapp, whatsapp_message, email, seo_title, seo_description, rubros_title, rubros_text, pricing_title, pricing_text, cta_title, cta_text, contact_form, faq, ga4_id, meta_pixel_id, cookie_banner, cookie_text, legal, legal_updated_at]
+          properties:
+            url:
+              type: string
+              nullable: true
+            phone:
+              type: string
+              nullable: true
+            whatsapp:
+              type: string
+              nullable: true
+            whatsapp_message:
+              type: string
+            email:
+              type: string
+              nullable: true
+            seo_title:
+              type: string
+              nullable: true
+            seo_description:
+              type: string
+              nullable: true
+            rubros_title:
+              type: string
+            rubros_text:
+              type: string
+            pricing_title:
+              type: string
+            pricing_text:
+              type: string
+            cta_title:
+              type: string
+            cta_text:
+              type: string
+            contact_form:
+              type: boolean
+            chat_enabled:
+              type: boolean
+            chat_greeting:
+              type: string
+              nullable: true
+            faq:
+              type: array
+              items:
+                type: object
+                required: [q, a]
+                properties:
+                  q:
+                    type: string
+                  a:
+                    type: string
+            ga4_id:
+              type: string
+              nullable: true
+            meta_pixel_id:
+              type: string
+              nullable: true
+            cookie_banner:
+              type: boolean
+            cookie_text:
+              type: string
+            legal:
+              type: object
+              additionalProperties:
+                type: string
+            legal_updated_at:
+              type: string
+              nullable: true
+    BlogPostsPage:
+      type: object
+      required: [items, business_types]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebPost'
+        business_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebBusinessType'
+    BlogPostPage:
+      type: object
+      required: [post, related]
+      properties:
+        post:
+          $ref: '#/components/schemas/WebPost'
+        related:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebPost'
+    LegalPage:
+      type: object
+      required: [title, html, updated_at]
+      properties:
+        title:
+          type: string
+        html:
+          type: string
+        updated_at:
+          type: string
+          nullable: true
+    BusinessTypePage:
+      type: object
+      required: [business_type, others, posts]
+      properties:
+        business_type:
+          $ref: '#/components/schemas/WebBusinessType'
+        others:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebBusinessType'
+        posts:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebPost'
+        testimonials:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteTestimonial'
+    SitemapData:
+      type: object
+      required: [plans_updated_at, business_types, posts, legal_updated_at]
+      properties:
+        plans_updated_at:
+          type: string
+          nullable: true
+        business_types:
+          type: array
+          items:
+            type: object
+            required: [slug, updated_at]
+            properties:
+              slug:
+                type: string
+              updated_at:
+                type: string
+                nullable: true
+        posts:
+          type: array
+          items:
+            type: object
+            required: [slug, published_at, updated_at]
+            properties:
+              slug:
+                type: string
+              published_at:
+                type: string
+              updated_at:
+                type: string
+        legal_updated_at:
+          type: string
+          nullable: true

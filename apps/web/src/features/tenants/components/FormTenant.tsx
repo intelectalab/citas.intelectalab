@@ -7,6 +7,7 @@ import Select from '@/app/components/common/Select';
 import { Building2 } from 'lucide-react';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { api } from '@/lib/axios';
+import type { EmpresasConsolaSchemas, PlanesSchemas, RubrosSchemas } from '@/types/panel';
 
 interface Tenant {
   id?: string;
@@ -84,15 +85,7 @@ const SETUP_ITEMS: { key: 'cash' | 'warehouse' | 'series' | 'booking'; label: st
   { key: 'booking', label: 'Dejar encendida la reserva en línea', hint: 'Sus clientes podrán reservar desde su página apenas tenga servicios y horarios.' },
 ];
 
-interface CreationPreview {
-  company: { name: string; legal_name: string; tax_id: string };
-  business_type: { name: string | null; services: number; rooms: number; packages: number; memberships: number };
-  plan: { name: string | null; price: string; start: string };
-  branch: { name: string; address: string | null; hours: { days: string[]; opens: string; closes: string } | null };
-  setup: string[];
-  owner: { name: string; email: string };
-  duplicates: string[];
-}
+type CreationPreview = EmpresasConsolaSchemas['TenantCreationPreview'];
 
 export const rucCheck = (ruc: string) => {
   if (!/^\d{11}$/.test(ruc)) return false;
@@ -115,8 +108,8 @@ export default function FormTenant({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [businessTypes, setBusinessTypes] = useState<any[]>([]);
-  const [plans, setPlans] = useState<any[]>([]);
+  const [businessTypes, setBusinessTypes] = useState<RubrosSchemas['BusinessType'][]>([]);
+  const [plans, setPlans] = useState<PlanesSchemas['SaaSPlanListed'][]>([]);
   const [duplicates, setDuplicates] = useState<string[]>([]);
   const [preview, setPreview] = useState<CreationPreview | null>(null);
 
@@ -143,11 +136,11 @@ export default function FormTenant({
   useEffect(() => {
     if (!isOpen || isEditing) return;
 
-    api.get('/admin/business-types')
-      .then((res) => setBusinessTypes((res.data ?? []).filter((type: any) => type.status === 'active')))
+    api.get<RubrosSchemas['BusinessType'][]>('/admin/business-types')
+      .then((res) => setBusinessTypes((res.data ?? []).filter((type) => type.status === 'active')))
       .catch(() => setBusinessTypes([]));
-    api.get('/saas-plans')
-      .then((res) => setPlans((res.data?.data ?? res.data ?? []).filter((plan: any) => plan.status === 'active')))
+    api.get<PlanesSchemas['SaaSPlanList']>('/saas-plans')
+      .then((res) => setPlans((res.data?.data ?? []).filter((plan) => plan.status === 'active')))
       .catch(() => setPlans([]));
   }, [isOpen, isEditing]);
 
@@ -179,7 +172,7 @@ export default function FormTenant({
       setError(null);
       setErrorKey(null);
       if (!isEditing && !preview) {
-        const res = await api.post('/tenants', { ...formData, preview: true });
+        const res = await api.post<EmpresasConsolaSchemas['TenantCreationPreviewResult']>('/tenants', { ...formData, preview: true });
         setPreview(res.data.preview);
         setDuplicates(res.data.preview?.duplicates ?? []);
         return;
@@ -240,6 +233,7 @@ export default function FormTenant({
               <label className={labelClass}>Rubro *</label>
               <Select
                 ariaLabel="Rubro"
+                required
                 clearable={false}
                 placeholder="Selecciona el rubro"
                 value={formData.business_type_id}
@@ -262,6 +256,7 @@ export default function FormTenant({
               <label className={labelClass}>Plan *</label>
               <Select
                 ariaLabel="Plan"
+                required
                 clearable={false}
                 placeholder="Selecciona el plan"
                 value={formData.plan_id}

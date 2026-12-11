@@ -1,0 +1,305 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Mi empresa
+  version: 1.0.0
+  description: Catálogo de servicios de un rubro y migración de datos desde otro sistema (los datos de la empresa en /company están en configuracion.yaml). Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /company/catalog-import:
+    get:
+      operationId: previewCatalogImport
+      summary: Cuántos servicios del rubro se agregarían
+      parameters:
+        - in: query
+          name: business_type_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Vista previa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogPreview'
+    post:
+      operationId: importCatalog
+      summary: Agregar los servicios del rubro que aún no tiene
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [business_type_id]
+              properties:
+                business_type_id:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogImported'
+  /data-migration:
+    get:
+      operationId: dataMigrationHistory
+      summary: Qué se puede migrar y lo que ya se migró
+      responses:
+        '200':
+          description: Historial
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MigrationIndex'
+  /data-migration/{kind}/template:
+    parameters:
+      - $ref: '#/components/parameters/MigrationKind'
+    get:
+      operationId: dataMigrationTemplate
+      summary: Columnas y notas para armar la plantilla
+      responses:
+        '200':
+          description: Plantilla
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MigrationTemplate'
+  /data-migration/{kind}/preview:
+    parameters:
+      - $ref: '#/components/parameters/MigrationKind'
+    post:
+      operationId: previewDataMigration
+      summary: Revisar el archivo antes de migrar
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MigrationFile'
+      responses:
+        '200':
+          description: Vista previa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MigrationPreview'
+  /data-migration/{kind}:
+    parameters:
+      - $ref: '#/components/parameters/MigrationKind'
+    post:
+      operationId: runDataMigration
+      summary: Migrar el archivo
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MigrationFile'
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MigrationDone'
+components:
+  parameters:
+    MigrationKind:
+      in: path
+      name: kind
+      required: true
+      schema:
+        type: string
+        enum: [services, professionals, appointments, balances]
+  schemas:
+    CatalogPreview:
+      type: object
+      required: [new, skipped, categories, name]
+      properties:
+        new:
+          type: integer
+        skipped:
+          type: integer
+        categories:
+          type: integer
+        name:
+          type: string
+    CatalogImported:
+      type: object
+      required: [categories, services, skipped, message]
+      properties:
+        categories:
+          type: integer
+        services:
+          type: integer
+        skipped:
+          type: integer
+        message:
+          type: string
+    MigrationAction:
+      type: string
+      enum: [create, update, skip, error]
+    Option:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+    MigrationRejected:
+      type: object
+      required: [row, label, reason]
+      properties:
+        row:
+          type: integer
+        label:
+          type: string
+        reason:
+          type: string
+    MigrationHistoryItem:
+      type: object
+      required: [id, kind, label, file, created, updated, skipped, rejected, details, by, at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        label:
+          type: string
+        file:
+          type: string
+          nullable: true
+        created:
+          type: integer
+        updated:
+          type: integer
+        skipped:
+          type: integer
+        rejected:
+          type: integer
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/MigrationRejected'
+        by:
+          type: string
+          nullable: true
+        at:
+          type: string
+    MigrationIndex:
+      type: object
+      required: [ready, kinds, history]
+      properties:
+        ready:
+          type: boolean
+        kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/MigrationHistoryItem'
+    MigrationTemplate:
+      type: object
+      required: [columns, notes]
+      properties:
+        columns:
+          type: array
+          items:
+            type: object
+            required: [header, example]
+            properties:
+              header:
+                type: string
+              example:
+                type: string
+        notes:
+          type: array
+          items:
+            type: string
+    MigrationFile:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+        mode:
+          type: string
+          enum: [update, skip]
+    MigrationPreviewRow:
+      type: object
+      required: [row, label, external, action, errors, exists]
+      properties:
+        row:
+          type: integer
+        label:
+          type: string
+        external:
+          type: string
+          nullable: true
+        action:
+          $ref: '#/components/schemas/MigrationAction'
+        errors:
+          type: array
+          items:
+            type: string
+        exists:
+          type: boolean
+    MigrationCounts:
+      type: object
+      required: [create, update, skip, error]
+      properties:
+        create:
+          type: integer
+        update:
+          type: integer
+        skip:
+          type: integer
+        error:
+          type: integer
+    MigrationPreview:
+      type: object
+      required: [rows, columns, missing_columns, counts]
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/MigrationPreviewRow'
+        columns:
+          type: array
+          items:
+            type: string
+        missing_columns:
+          type: array
+          items:
+            type: string
+        counts:
+          $ref: '#/components/schemas/MigrationCounts'
+    MigrationDone:
+      type: object
+      required: [message, result]
+      properties:
+        message:
+          type: string
+        result:
+          type: object
+          required: [created, updated, skipped, rejected]
+          properties:
+            created:
+              type: integer
+            updated:
+              type: integer
+            skipped:
+              type: integer
+            rejected:
+              type: array
+              items:
+                $ref: '#/components/schemas/MigrationRejected'

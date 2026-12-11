@@ -18,7 +18,7 @@ import {
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Button from '@/app/components/common/Button';
 import Badge from '@/app/components/common/Badge';
-import { ErrorAlert } from '@/app/components/common/Alert';
+import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass } from '@/app/components/ui/forms/styles';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
@@ -81,6 +81,7 @@ export default function QuoteDetailDrawer({
   const [error, setError] = useState('');
   const [manual, setManual] = useState<{ itemId: string; note: string } | null>(null);
   const [rejecting, setRejecting] = useState<string | null>(null);
+  const [resent, setResent] = useState<{ id: string; text: string } | null>(null);
 
   if (!quote) {
     return (
@@ -99,6 +100,20 @@ export default function QuoteDetailDrawer({
       onUpdated(res.data, label);
     } catch (err) {
       setError(apiError(err, 'No se pudo cambiar el estado del presupuesto.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resend = async () => {
+    try {
+      setBusy(true);
+      setError('');
+      setResent(null);
+      const res = await api.post<{ sent: boolean; message: string }>(`/quotes/${quote.id}/resend`);
+      setResent({ id: quote.id, text: res.data.message });
+    } catch (err) {
+      setError(apiError(err, 'No se pudo reenviar el presupuesto.'));
     } finally {
       setBusy(false);
     }
@@ -182,6 +197,7 @@ export default function QuoteDetailDrawer({
     >
       <div className="space-y-5 pb-4">
         <ErrorAlert message={error} />
+        <SuccessAlert message={resent?.id === quote.id ? resent.text : ''} />
 
         {step >= 0 ? (
           <ol className="flex items-start" data-quote-steps aria-label="Pasos del presupuesto">
@@ -261,6 +277,18 @@ export default function QuoteDetailDrawer({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 transition-colors disabled:opacity-50"
                 >
                   <Send size={13} /> Marcar enviado
+                </button>
+              )}
+
+              {quote.status === 'sent' && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  data-action="resend-quote"
+                  onClick={resend}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 transition-colors disabled:opacity-50"
+                >
+                  <Send size={13} /> Reenviar
                 </button>
               )}
 

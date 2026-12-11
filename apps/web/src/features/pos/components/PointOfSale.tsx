@@ -22,11 +22,11 @@ import { AppModal } from '@/app/components/ui/modals/AppModal';
 import CustomerPicker, { type PickedCustomer } from '@/features/customers/components/CustomerPicker';
 import { apiError } from '@/features/appointments/appointments';
 import ChargePanel from '@/features/sales/components/ChargePanel';
-import { money, momentOf, nextVisitHint, type ChargeContext } from '@/features/sales/sales';
+import { cleanAmount, money, momentOf, nextVisitHint, type ChargeContext } from '@/features/sales/sales';
 import { emptyCart, whenOf, type Cart, type CartItem, type CartPreview, type LoadedCart, type PendingAppointment, type PendingSale, type PosBoard } from '../pos';
 import WalkInPanel, { type BookedWalkIn } from './WalkInPanel';
 
-type Tab = 'pending' | 'services' | 'products' | 'packages' | 'memberships' | 'gift_cards';
+type Tab = 'pending' | 'services' | 'products' | 'packages' | 'memberships' | 'gift_cards' | 'custom';
 
 type NextVisit = NonNullable<ChargeContext['next_visit']>;
 
@@ -85,7 +85,7 @@ const store = (cart: Cart) => {
 
 const fullName = (customer: PickedCustomer | null) => (customer ? `${customer.first_name} ${customer.last_name}` : '');
 
-const toLine = ({ type, id, quantity, professional_id, details, gift, no_membership, discount_percent }: CartItem) => ({
+const toLine = ({ type, id, quantity, professional_id, details, gift, no_membership, discount_percent, price, description }: CartItem) => ({
   type,
   id,
   quantity,
@@ -94,9 +94,13 @@ const toLine = ({ type, id, quantity, professional_id, details, gift, no_members
   ...(type === 'gift_card' && gift ? { details: gift } : {}),
   ...(no_membership ? { no_membership: true } : {}),
   ...(discount_percent && discount_percent > 0 ? { discount_percent } : {}),
+  ...(price !== undefined && price !== null ? { price } : {}),
+  ...(type === 'custom' ? { description } : {}),
 });
 
-const LINE_DISCOUNT_TYPES = ['service', 'product', 'appointment'];
+const LINE_DISCOUNT_TYPES = ['service', 'product', 'appointment', 'custom'];
+
+const PRICED_TYPES = ['service', 'product', 'appointment'];
 
 export default function PointOfSale() {
   const { hasModule } = useAuth();
@@ -123,6 +127,8 @@ export default function PointOfSale() {
   const [scheduleInitial, setScheduleInitial] = useState<ScheduleDetails | null>(null);
   const [giftForm, setGiftForm] = useState({ amount: '', name: '', email: '' });
   const [giftError, setGiftError] = useState('');
+  const [customForm, setCustomForm] = useState({ description: '', price: '' });
+  const [customError, setCustomError] = useState('');
   const [nextVisit, setNextVisit] = useState<NextVisit | null>(null);
   const [approval, setApproval] = useState<{ token: string; name: string } | null>(null);
   const [approvalOpen, setApprovalOpen] = useState(false);
@@ -160,9 +166,10 @@ export default function PointOfSale() {
         discount: data.manual_discount ? String(data.manual_discount) : '',
         discountReason: data.discount_reason ?? '',
         tip: data.tip ? String(data.tip) : '',
+        tipProfessional: data.tip_professional_id ?? '',
         items: data.items.map((item) => (item.type === 'gift_card'
           ? { ...item, label: 'Gift card', unit_price: Number(item.details?.amount ?? 0), details: null, gift: { amount: Number(item.details?.amount ?? 0), recipient_name: item.details?.recipient_name ?? null, recipient_email: item.details?.recipient_email ?? null } }
-          : { ...item, label: '', unit_price: 0, details: item.details ?? null })),
+          : { ...item, label: item.description ?? '', description: item.description ?? undefined, price: item.price ?? null, unit_price: item.price ?? 0, details: item.details ?? null })),
       });
       setCouponInput('');
       setCouponError('');
@@ -260,6 +267,7 @@ export default function PointOfSale() {
         coupon_code: cart.coupon || null,
         manual_discount: Number(cart.discount || 0) || null,
         tip: Number(cart.tip || 0) || null,
+        tip_professional_id: cart.tipProfessional || null,
         discount_approval: approval?.token ?? null,
         items: cart.items.map(toLine),
       })
@@ -287,7 +295,7 @@ export default function PointOfSale() {
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [branchId, cart.items, cart.customer, cart.coupon, cart.saleId, cart.discount, cart.tip, approval]);
+  }, [branchId, cart.items, cart.customer, cart.coupon, cart.saleId, cart.discount, cart.tip, cart.tipProfessional, approval]);
 
   const can = board?.can;
   const currency = board?.currency;
@@ -305,7 +313,7 @@ export default function PointOfSale() {
   [board, cart.saleId, term]);
 
   const services = (board?.services ?? []).filter((s) => !term || `${s.name} ${s.category ?? ''}`.toLowerCase().includes(term));
-  const products = (board?.products ?? []).filter((p) => !term || `${p.name} ${p.sku} ${p.category ?? ''}`.toLowerCase().includes(term));
+  const products = (board?.products ?? []).filter((p) => !term || `${p.name} ${p.sku} ${p.barcode ?? ''} ${p.category ?? ''}`.toLowerCase().includes(term));
   const plans = (board?.packages ?? []).filter((p) => !term || `${p.name} ${p.items.map((i) => i.name).join(' ')}`.toLowerCase().includes(term));
   const membershipPlans = (board?.memberships ?? []).filter((p) => !term || `${p.name} ${p.benefits_text}`.toLowerCase().includes(term));
 
@@ -360,6 +368,16 @@ export default function PointOfSale() {
     setGiftForm({ amount: '', name: '', email: '' });
   };
 
+  const addCustom = () => {
+    const description = customForm.description.trim();
+    const price = Number(customForm.price || 0);
+    if (!description) { setCustomError('Escribe qué estás cobrando.'); return; }
+    if (!(price > 0)) { setCustomError('Escribe el precio.'); return; }
+    setCustomError('');
+    setCart((current) => ({ ...current, items: [...current.items, { type: 'custom', id: newLineId(), quantity: 1, label: description, description, unit_price: price, price }] }));
+    setCustomForm({ description: '', price: '' });
+  };
+
   const addItem = (item: CartItem, customer?: PickedCustomer | null) => {
     setNotice('');
     setCart((current) => {
@@ -370,6 +388,15 @@ export default function PointOfSale() {
         : [...current.items, item];
       return { ...current, items, customer: customer ?? current.customer };
     });
+  };
+
+  const scanProduct = () => {
+    const code = query.trim().toUpperCase();
+    if (!code || cart.editBlocked) return;
+    const product = (board?.products ?? []).find((p) => (p.barcode ?? '').toUpperCase() === code || (p.sku ?? '').toUpperCase() === code);
+    if (!product) return;
+    addItem({ type: 'product', id: product.id, quantity: 1, label: product.name, unit_price: product.price });
+    setQuery('');
   };
 
   const addAppointment = (appointment: PendingAppointment) => {
@@ -457,6 +484,7 @@ export default function PointOfSale() {
     manual_discount: Number(cart.discount || 0) || null,
     discount_reason: cart.discountReason.trim() || null,
     tip: Number(cart.tip || 0) || null,
+    tip_professional_id: cart.tipProfessional || null,
     discount_approval: approval?.token ?? null,
     items: cart.items.map(toLine),
   });
@@ -468,7 +496,7 @@ export default function PointOfSale() {
       const res = cart.saleId ? await api.put(`/pos/sales/${cart.saleId}`, payload()) : await api.post('/pos/sales', payload());
       const loaded: LoadedCart = res.data.cart;
       if (res.data.sale?.status === 'paid') {
-        resetCart(`Venta ${loaded.code} registrada sin cobro: lo cubrió la membresía.`);
+        resetCart(coveredFree ? `Venta ${loaded.code} registrada sin cobro: lo cubrió la membresía.` : `Venta ${loaded.code} registrada como venta sin cobro: no lleva boleta ni factura.`);
         load(branchId);
         return null;
       }
@@ -555,6 +583,7 @@ export default function PointOfSale() {
     ...(board?.packages_enabled ? [{ id: 'packages' as Tab, label: 'Paquetes' }] : []),
     ...(board?.memberships_enabled ? [{ id: 'memberships' as Tab, label: 'Membresías' }] : []),
     ...(board?.gift_cards_enabled ? [{ id: 'gift_cards' as Tab, label: 'Gift cards' }] : []),
+    ...(board?.can?.price ? [{ id: 'custom' as Tab, label: 'Otro cobro' }] : []),
   ];
 
   return (
@@ -626,14 +655,15 @@ export default function PointOfSale() {
                 </button>
               ))}
             </div>
-            <div className={`relative w-full sm:w-64 ${tab === 'gift_cards' ? 'hidden' : ''}`}>
+            <div className={`relative w-full sm:w-64 ${tab === 'gift_cards' || tab === 'custom' ? 'hidden' : ''}`}>
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
               <input
                 aria-label="Buscar en el catálogo"
-                placeholder={tab === 'pending' ? 'Cliente, cita o venta' : tab === 'services' ? 'Buscar servicio' : tab === 'packages' ? 'Buscar paquete' : tab === 'memberships' ? 'Buscar membresía' : 'Nombre o código'}
+                placeholder={tab === 'pending' ? 'Cliente, cita o venta' : tab === 'services' ? 'Buscar servicio' : tab === 'packages' ? 'Buscar paquete' : tab === 'memberships' ? 'Buscar membresía' : 'Nombre, código o lector'}
                 className={`${inputClass} pl-9`}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); scanProduct(); } }}
               />
             </div>
           </div>
@@ -844,6 +874,33 @@ export default function PointOfSale() {
             </>
           )}
 
+          {tab === 'custom' && (
+            <form
+              className="rounded-2xl border border-slate-200/80 bg-white p-4 space-y-4 max-w-xl"
+              data-custom-line-form
+              onSubmit={(e) => { e.preventDefault(); addCustom(); }}
+            >
+              <div>
+                <span className="flex items-center gap-1.5 text-sm font-bold text-brand-ink"><Sparkles size={15} className="text-brand-accent" /> Cobrar algo que no está en el catálogo</span>
+                <p className="text-xs text-slate-500 mt-1">Por ejemplo, un arreglo extra o un recargo. Va en la venta y en el comprobante con el nombre que escribas.</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_9rem] gap-3">
+                <div>
+                  <label className={labelClass} htmlFor="custom-description">Qué se cobra *</label>
+                  <input id="custom-description" maxLength={120} className={inputClass} placeholder="Ej. Arreglo extra" value={customForm.description} onChange={(e) => { setCustomForm({ ...customForm, description: e.target.value }); setCustomError(''); }} />
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="custom-price">Precio *</label>
+                  <input id="custom-price" inputMode="decimal" className={`${inputClass} tabular-nums`} placeholder="0.00" value={customForm.price} onChange={(e) => { setCustomForm({ ...customForm, price: cleanAmount(e.target.value) }); setCustomError(''); }} />
+                </div>
+              </div>
+              {customError && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{customError}</p>}
+              <button type="submit" data-add-custom-line disabled={!!cart.editBlocked} className={addButton}>
+                <Plus size={13} /> Agregar al carrito
+              </button>
+            </form>
+          )}
+
           {tab === 'gift_cards' && (
             <form
               className="rounded-2xl border border-slate-200/80 bg-white p-4 space-y-4 max-w-xl"
@@ -950,7 +1007,7 @@ export default function PointOfSale() {
                       {item.type === 'appointment'
                         ? <>Cita {line?.appointment?.code ?? ''}{line?.appointment ? ` · ${line.appointment.starts_at.slice(11)}` : ''}{line?.professional ? <> · <ProfessionalLink id={line.professional.id}>{line.professional.name}</ProfessionalLink></> : ''}</>
                         : item.type === 'membership'
-                          ? `Membresía${line?.membership_plan ? ` · ${line.membership_plan.period_label} · ${line.membership_plan.benefits_text}` : ''}${line?.membership_plan?.replaces ? `. Reemplaza a ${line.membership_plan.replaces.code} (${line.membership_plan.replaces.name}), que deja de valer desde hoy` : ''}`
+                          ? `Membresía${line?.membership_plan ? ` · ${line.membership_plan.period_label} · ${line.membership_plan.benefits_text}` : ''}${line?.membership_plan?.replaces ? `. Reemplaza a ${line.membership_plan.replaces.code} (${line.membership_plan.replaces.name}), que deja de valer desde hoy${line.membership_plan.replaces.credit > 0 ? `. Se descuenta ${money(line.membership_plan.replaces.credit, board?.currency)} de lo que le quedaba pagado` : ''}` : ''}`
                         : item.type === 'gift_card'
                           ? `Gift card · se activa al pagar${item.gift?.recipient_email ? ` · ${item.gift.recipient_email}` : ''}`
                         : item.type === 'package'
@@ -960,7 +1017,10 @@ export default function PointOfSale() {
                             const label = line?.package?.schedule_label ?? plan?.schedule_label;
                             return `Paquete${sessions ? ` · ${sessionsLabel(sessions)}` : ''}${label ? ` · ${label}` : ''}`;
                           })()
+                          : item.type === 'custom'
+                            ? `Fuera del catálogo · ${money(line?.unit_price ?? item.unit_price, currency)} c/u`
                           : `${item.type === 'service' ? 'Servicio' : 'Producto'} · ${money(line?.unit_price ?? item.unit_price, currency)} c/u`}
+                      {line?.list_price != null && <span className="block text-amber-800" data-price-changed>Precio cambiado a mano · antes {money(line.list_price, currency)}</span>}
                     </span>
                   </div>
                   <div className="text-right shrink-0">
@@ -1001,7 +1061,24 @@ export default function PointOfSale() {
                       <button type="button" aria-label="Uno más" data-qty-plus disabled={item.quantity >= (item.type === 'service' ? 99 : 999) || !!cart.editBlocked} onClick={() => changeItem(index, { quantity: item.quantity + 1 })} className={stepButton}><Plus size={13} /></button>
                     </div>
                   )}
-                  {(item.type === 'service' || (item.type === 'product' && commissionsOn)) && professionals.length > 0 && (
+                  {can?.price && PRICED_TYPES.includes(item.type) && (!cart.editBlocked || item.price != null) && (
+                    <label className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-600" data-line-price>
+                      <span>Precio</span>
+                      <input
+                        inputMode="decimal"
+                        aria-label="Precio de la línea"
+                        placeholder={String(line?.list_price ?? line?.unit_price ?? '')}
+                        disabled={!!cart.editBlocked}
+                        className="w-16 bg-transparent text-right font-semibold tabular-nums outline-none"
+                        value={item.price != null ? String(item.price) : ''}
+                        onChange={(e) => {
+                          const raw = cleanAmount(e.target.value);
+                          changeItem(index, { price: raw === '' ? null : Number(raw) });
+                        }}
+                      />
+                    </label>
+                  )}
+                  {(item.type === 'service' || item.type === 'custom' || (item.type === 'product' && commissionsOn)) && professionals.length > 0 && (
                     <div className="flex-1 min-w-[9rem]">
                       <Select
                         variant="chip"
@@ -1136,6 +1213,18 @@ export default function PointOfSale() {
                 onChange={(e) => setCart((current) => ({ ...current, tip: e.target.value }))}
               />
               <p className="text-xs text-slate-500 mt-1.5">Se suma al total que paga el cliente. No lleva IGV ni va en la boleta.</p>
+              {Number(cart.tip || 0) > 0 && professionals.length > 0 && (
+                <div className="mt-3" data-tip-professional>
+                  <Select
+                    label="Para quién es la propina"
+                    placeholder={preview?.tip_professional?.name ? `${preview.tip_professional.name} (quien atendió)` : 'Para el negocio'}
+                    value={cart.tipProfessional}
+                    onChange={(e) => setCart((current) => ({ ...current, tipProfessional: String(e.target.value) }))}
+                    options={professionals.map((p) => ({ value: p.id, label: p.display_name }))}
+                  />
+                  <p className="text-xs text-slate-500 mt-1.5">Le llega completa en sus comisiones del mes.</p>
+                </div>
+              )}
             </div>
           )}
 

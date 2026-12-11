@@ -38,6 +38,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cash/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pagos que no son en efectivo para conciliar con el banco o el POS */
+        get: operations["getReconciliation"];
+        put?: never;
+        /** Marcar pagos como conciliados */
+        post: operations["markReconciled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cash/reconciliation/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Quitar la conciliación de pagos */
+        post: operations["unmarkReconciled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cash/sessions/{session}": {
         parameters: {
             query?: never;
@@ -191,6 +226,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/payment-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Links de pago de la empresa */
+        get: operations["listPaymentLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices": {
         parameters: {
             query?: never;
@@ -212,6 +264,70 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ReconciliationSaved: {
+            ok: boolean;
+            count: number;
+        };
+        ReconciliationSummary: {
+            method: string;
+            method_label: string;
+            currency: string;
+            count: number;
+            amount: number;
+            fees: number;
+            net: number;
+            reconciled_count: number;
+            pending: number;
+            received: number;
+            difference: number;
+        };
+        ReconciliationPayment: {
+            id: string;
+            at: string;
+            method: string;
+            method_label: string;
+            provider: string | null;
+            reference: string | null;
+            currency: string;
+            amount: number;
+            fee: number | null;
+            net: number;
+            reconciled: boolean;
+            reconciled_at: string | null;
+            reconciled_by: string | null;
+            received: number | null;
+            difference: number | null;
+            note: string | null;
+            sale_id: string | null;
+            sale_code: string | null;
+            customer: string | null;
+            branch: string | null;
+        };
+        Reconciliation: {
+            from: string;
+            to: string;
+            branch_id: string | null;
+            branch_locked: boolean;
+            method: string | null;
+            /** @enum {string} */
+            status: "pending" | "reconciled" | "difference" | "all";
+            currency: string;
+            methods: {
+                value: string;
+                label: string;
+            }[];
+            statuses: {
+                value: string;
+                label: string;
+            }[];
+            branches: {
+                id: string;
+                name: string;
+            }[];
+            summary: components["schemas"]["ReconciliationSummary"][];
+            payments: components["schemas"]["ReconciliationPayment"][];
+            can_edit: boolean;
+        };
         SalesList: {
             sales: components["schemas"]["SaleRow"][];
             refunded_30d?: {
@@ -226,6 +342,66 @@ export interface components {
                 value: string;
                 label: string;
             }[];
+        };
+        ListOption: {
+            value: string;
+            label: string;
+        };
+        SalesPage: {
+            data: (components["schemas"]["SaleRow"] | components["schemas"]["UnbilledAppointment"])[];
+            total: number;
+            current_page: number;
+            per_page: number;
+            last_page: number;
+            counts: {
+                all: number;
+                open: number;
+                paid: number;
+                refunded: number;
+                void: number;
+                unbilled: number;
+            };
+            unbilled_tab: boolean;
+            today: {
+                count: number;
+                total: number;
+            };
+            open: {
+                count: number;
+                total: number;
+            };
+            branches: components["schemas"]["ListOption"][];
+            item_types: string[];
+            can_manage: boolean;
+            refunded_30d: {
+                total: number;
+                count: number;
+            };
+        };
+        PaymentsPage: {
+            data: components["schemas"]["PaymentRow"][];
+            total: number;
+            current_page: number;
+            per_page: number;
+            last_page: number;
+            counts: {
+                all: number;
+                payment: number;
+                refund: number;
+            };
+            today: {
+                paid: number;
+                refunded: number;
+                by_method: {
+                    method: string;
+                    label: string;
+                    total: number;
+                    count: number;
+                }[];
+            };
+            used_methods: string[];
+            branches: components["schemas"]["ListOption"][];
+            methods: components["schemas"]["ListOption"][];
         };
         InvoicesList: {
             invoices: components["schemas"]["Invoice"][];
@@ -304,6 +480,29 @@ export interface components {
             deposit?: number;
             /** @enum {string|null} */
             deposit_outcome?: "refund_due" | "retained" | "refunded" | "credited" | null;
+            free?: boolean;
+            tip_professional?: components["schemas"]["NamedRef"] | null;
+        };
+        NamedRef: {
+            id: string;
+            name: string | null;
+        };
+        PaymentLinksList: {
+            can_cancel: boolean;
+            links: components["schemas"]["PaymentLinkRow"][];
+        };
+        PaymentLinkRow: components["schemas"]["PaymentLink"] & {
+            purpose_label: string;
+            created_at: string;
+            sale: components["schemas"]["SaleRef"] | null;
+            customer: components["schemas"]["NamedRef"] | null;
+            branch_id: string | null;
+            branch_name: string | null;
+            by: string | null;
+        };
+        SaleRef: {
+            id: string;
+            code: string;
         };
         PaymentLink: {
             id: string;
@@ -329,6 +528,7 @@ export interface components {
             image: string;
             holder: string | null;
             updated_at?: string;
+            branch?: boolean;
         };
         AppliedCoupon: {
             code: string;
@@ -417,6 +617,7 @@ export interface components {
             qr?: {
                 [key: string]: components["schemas"]["PaymentQr"];
             };
+            deposit_link?: number | null;
             packages?: {
                 id: string;
                 code: string;
@@ -573,6 +774,7 @@ export interface components {
             reviewed_at?: string | null;
             review_notes?: string | null;
             can_review?: boolean;
+            can_reopen?: boolean;
         };
         CashRegister: {
             id: string;
@@ -610,6 +812,7 @@ export interface components {
             count: number;
         };
         OnlineCashPayment: {
+            fee: number | null;
             id: string;
             at: string;
             method: string;
@@ -630,6 +833,8 @@ export interface components {
                 refunded: number;
                 net: number;
                 count: number;
+                fees: number;
+                after_fees: number;
             };
             payments: components["schemas"]["OnlineCashPayment"][];
         };
@@ -658,6 +863,8 @@ export interface components {
             invoice_label: string | null;
             unbilled?: boolean;
             appointment_id?: string;
+            /** @enum {string|null} */
+            deposit_outcome?: "refund_due" | "retained" | "refunded" | "credited" | null;
         };
         UnbilledAppointment: {
             currency?: string;
@@ -710,6 +917,7 @@ export interface components {
             };
             refunds: components["schemas"]["SaleRefund"][];
             can_manage: boolean;
+            can_refund: boolean;
             void_blocked: string | null;
             refund_available: number;
             refund_to_loyalty?: number;
@@ -723,6 +931,7 @@ export interface components {
                 value: string;
                 label: string;
             }[];
+            refund_suggested?: string;
             cash_sessions: {
                 id: string;
                 register_name: string;
@@ -784,7 +993,7 @@ export interface components {
             by: string | null;
         };
         /** @enum {string} */
-        CartItemType: "appointment" | "service" | "product" | "package" | "membership" | "gift_card";
+        CartItemType: "appointment" | "service" | "product" | "package" | "membership" | "gift_card" | "custom";
         GiftCardDetails: {
             amount: number;
             recipient_name?: string | null;
@@ -839,6 +1048,7 @@ export interface components {
             id: string;
             name: string;
             sku: string;
+            barcode?: string | null;
             price: number;
             category: string | null;
             track_stock?: boolean;
@@ -869,6 +1079,7 @@ export interface components {
                 walk_in: boolean;
                 products: boolean;
                 packages?: boolean;
+                price?: boolean;
             };
             packages_enabled?: boolean;
             memberships_enabled?: boolean;
@@ -894,6 +1105,7 @@ export interface components {
             description: string;
             quantity: number;
             unit_price: number;
+            list_price?: number | null;
             discount?: number;
             discount_percent?: number | null;
             total: number;
@@ -910,6 +1122,7 @@ export interface components {
                     code: string;
                     name: string;
                     ends_at: string;
+                    credit: number;
                 } | null;
             } | null;
             no_membership?: boolean;
@@ -949,6 +1162,8 @@ export interface components {
             };
             coupon: components["schemas"]["AppliedCoupon"] | null;
             membership?: components["schemas"]["MembershipSummary"] | null;
+            tip_professional?: components["schemas"]["NamedRef"] | null;
+            free?: boolean;
         };
         LoadedCart: {
             sale_id: string;
@@ -960,6 +1175,7 @@ export interface components {
             manual_discount?: number;
             discount_reason?: string | null;
             tip?: number;
+            tip_professional_id?: string | null;
             edit_blocked: string | null;
             items: {
                 type: components["schemas"]["CartItemType"];
@@ -968,6 +1184,8 @@ export interface components {
                 professional_id: string | null;
                 no_membership?: boolean;
                 discount_percent?: number | null;
+                price?: number | null;
+                description?: string | null;
                 details?: (components["schemas"]["ScheduleDetails"] & {
                     amount?: number;
                     recipient_name?: string | null;
@@ -1238,6 +1456,66 @@ export interface operations {
             };
         };
     };
+    getReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conciliación */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reconciliation"];
+                };
+            };
+        };
+    };
+    markReconciled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marcados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationSaved"];
+                };
+            };
+        };
+    };
+    unmarkReconciled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Desmarcados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationSaved"];
+                };
+            };
+        };
+    };
     cashSession: {
         parameters: {
             query?: never;
@@ -1379,7 +1657,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SalesList"];
+                    "application/json": components["schemas"]["SalesList"] | components["schemas"]["SalesPage"];
                 };
             };
         };
@@ -1421,7 +1699,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaymentsList"];
+                    "application/json": components["schemas"]["PaymentsList"] | components["schemas"]["PaymentsPage"];
+                };
+            };
+        };
+    };
+    listPaymentLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Links de pago */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentLinksList"];
                 };
             };
         };

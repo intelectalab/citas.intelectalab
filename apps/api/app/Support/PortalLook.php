@@ -44,7 +44,7 @@ class PortalLook
             'book_title'      => 'Reserva cuando quieras',
             'book_text'       => 'Elige el servicio, el día y la hora que te acomoden.',
             'no_booking_text' => "Para agendar una cita, comunícate con {$tenant->name}. Aquí verás las que tengas.",
-            'profile_note'    => "Para corregir tu nombre, tu correo o tu documento, comunícate con {$tenant->name}.",
+            'profile_note'    => "Para corregir tu nombre o tu documento, comunícate con {$tenant->name}.",
         ];
     }
 

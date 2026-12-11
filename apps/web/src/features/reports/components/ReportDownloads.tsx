@@ -7,18 +7,8 @@ import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import { cardClass } from './ReportParts';
 
-export interface ReportDownload {
-  id: string;
-  status: 'queued' | 'running' | 'ready' | 'failed';
-  label: string;
-  title: string | null;
-  rows: number;
-  created_at: string;
-  expires_at: string | null;
-  expired: boolean;
-  url: string | null;
-  error: string | null;
-}
+import type { ReportesSchemas } from '@/types/panel';
+export type ReportDownload = ReportesSchemas['ReportDownload'];
 
 export interface ReportDownloadFilters {
   tab: string;
@@ -45,7 +35,7 @@ export function useReportDownloads(enabled: boolean) {
 
   const load = useCallback(() => {
     if (!enabled) return;
-    api.get<{ items: ReportDownload[] }>('/reports/exports').then((res) => setItems(res.data.items ?? [])).catch(() => undefined);
+    api.get<ReportesSchemas['ReportExportsList']>('/reports/exports').then((res) => setItems(res.data.items ?? [])).catch(() => undefined);
   }, [enabled]);
 
   useEffect(() => { load(); }, [load]);
@@ -63,7 +53,7 @@ export function useReportDownloads(enabled: boolean) {
       setBusy(true);
       setError('');
       setMessage('');
-      const res = await api.post('/reports/export', filters);
+      const res = await api.post<ReportesSchemas['ReportExportResult']>('/reports/export', filters);
       setItems(res.data.items ?? []);
       if (!res.data.queued && res.data.export?.url) openFile(res.data.export.url);
       if (res.data.export?.status === 'failed') setError(res.data.message);

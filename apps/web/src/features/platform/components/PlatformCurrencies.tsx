@@ -4,16 +4,12 @@ import SectionTitle from '@/app/components/common/SectionTitle';
 import { useCallback, useEffect, useState } from 'react';
 import { Coins } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import Switch from '@/app/components/common/Switch';
 import { PagedList } from '@/app/components/common/Pager';
 import { apiError } from '@/features/appointments/appointments';
-import type { CurrencyInfo } from '@/lib/currency';
 
-interface PlatformCurrency extends CurrencyInfo {
-  is_active: boolean;
-  tenants: number;
-  plans: number;
-}
+type PlatformCurrency = PlataformaSchemas['PlatformCurrency'];
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -24,7 +20,7 @@ export default function PlatformCurrencies() {
   const [notice, setNotice] = useState('');
 
   const load = useCallback(() => {
-    api.get('/admin/currencies')
+    api.get<PlataformaSchemas['CurrencyList']>('/admin/currencies')
       .then((res) => { setList(res.data.currencies); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar las monedas.')));
   }, []);
@@ -36,7 +32,7 @@ export default function PlatformCurrencies() {
       setBusy(currency.code);
       setError('');
       setNotice('');
-      const res = await api.put(`/admin/currencies/${currency.code}`, { is_active: !currency.is_active });
+      const res = await api.put<PlataformaSchemas['CurrencyList']>(`/admin/currencies/${currency.code}`, { is_active: !currency.is_active });
       setList(res.data.currencies);
       setNotice(currency.is_active ? `${currency.name} ya no se ofrece a las empresas.` : `${currency.name} ya se puede elegir.`);
     } catch (err) {

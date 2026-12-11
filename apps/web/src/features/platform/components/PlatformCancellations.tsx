@@ -7,11 +7,12 @@ import Switch from '@/app/components/common/Switch';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { PagedList } from '@/app/components/common/Pager';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 
-type Offer = { enabled: boolean; percent: number; months: number; reasons: string[]; reason_list: { key: string; label: string }[] };
-type Row = { id: string; tenant: { id: string; name: string }; reason: string; details: string | null; status: 'scheduled' | 'done' | 'resumed' | 'kept'; offer: string | null; offer_accepted: boolean; effective_at: string | null; requested_by: string | null; created_at: string };
+type Offer = PlataformaSchemas['CancelOfferConfig'];
+type Row = PlataformaSchemas['Cancellation'];
 
 const STATUS: Record<Row['status'], { label: string; tone: string }> = {
   scheduled: { label: 'Termina pronto', tone: 'bg-amber-50 text-amber-800' },
@@ -31,8 +32,8 @@ export default function PlatformCancellations() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.get('/admin/billing').then((res) => setOffer(res.data.cancel_offer)).catch((err) => setError(apiError(err, 'No se pudo cargar la oferta.')));
-    api.get('/admin/billing/cancellations').then((res) => setRows(res.data.cancellations)).catch((err) => setError(apiError(err, 'No se pudieron cargar las bajas.')));
+    api.get<PlataformaSchemas['PlatformBilling']>('/admin/billing').then((res) => setOffer(res.data.cancel_offer)).catch((err) => setError(apiError(err, 'No se pudo cargar la oferta.')));
+    api.get<PlataformaSchemas['CancellationList']>('/admin/billing/cancellations').then((res) => setRows(res.data.cancellations)).catch((err) => setError(apiError(err, 'No se pudieron cargar las bajas.')));
   }, []);
 
   const save = async () => {
@@ -40,7 +41,7 @@ export default function PlatformCancellations() {
     try {
       setBusy(true);
       setError('');
-      const res = await api.put('/admin/billing/cancel-offer', { enabled: offer.enabled, percent: offer.percent, months: offer.months, reasons: offer.reasons });
+      const res = await api.put<PlataformaSchemas['PlatformBilling']>('/admin/billing/cancel-offer', { enabled: offer.enabled, percent: offer.percent, months: offer.months, reasons: offer.reasons });
       setOffer(res.data.cancel_offer);
       setNotice('Listo: se guardó la oferta para quedarse.');
     } catch (err) {

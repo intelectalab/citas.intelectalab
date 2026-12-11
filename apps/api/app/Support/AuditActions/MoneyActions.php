@@ -6,6 +6,8 @@ class MoneyActions
 {
     public const ACTIONS = [
         'payment.registered'      => ['Registró un cobro', 'money'],
+        'payment.reconciled'      => ['Marcó pagos como conciliados', 'money'],
+        'payment.unreconciled'    => ['Quitó la conciliación de pagos', 'money'],
         'sale.refunded'           => ['Devolvió dinero de una venta', 'money'],
         'sale.voided'             => ['Anuló la venta', 'money'],
         'sale.penalty'            => ['Cargó una penalidad', 'money'],
@@ -14,6 +16,7 @@ class MoneyActions
         'cash.closed'             => ['Cerró la caja', 'money'],
         'cash.movement'           => ['Registró un movimiento de caja', 'money'],
         'cash.reviewed'           => ['Revisó un cierre de caja', 'money'],
+        'cash.reopened'           => ['Reabrió un turno de caja', 'money'],
         'refund.requested'        => ['Pidió aprobar una devolución', 'money'],
         'refund.rejected'         => ['Rechazó una devolución pedida', 'money'],
         'cash_register.created'   => ['Creó una caja', 'money'],
@@ -28,6 +31,7 @@ class MoneyActions
         'coupon.updated'          => ['Cambió un cupón', 'money'],
         'coupon.deactivated'      => ['Desactivó un cupón que ya se había usado', 'money'],
         'coupon.deleted'          => ['Eliminó un cupón', 'money'],
+        'coupon.sent'             => ['Envió un cupón a clientes', 'money'],
         'package.cancelled'       => ['Anuló un paquete vendido', 'money'],
         'package.extended'        => ['Extendió la vigencia de un paquete', 'money'],
         'package.used_manually'   => ['Descontó una sesión de un paquete sin cita', 'money'],
@@ -42,8 +46,10 @@ class MoneyActions
         'membership.resumed'      => ['Reactivó una membresía', 'money'],
         'membership.cancelled'    => ['Canceló una membresía', 'money'],
         'quote.approved'          => ['Aprobó un presupuesto', 'money'],
+        'quote.installment_link'  => ['El cliente pidió pagar una cuota en línea', 'money'],
         'quote.rejected'          => ['Rechazó un presupuesto', 'money'],
         'quote.cancelled'         => ['Anuló un presupuesto', 'money'],
+        'quote.resent'            => ['Reenvió un presupuesto al cliente', 'money'],
         'quote.session_deducted'  => ['Descontó una sesión del plan de tratamiento sin cita', 'money'],
         'loyalty.points_adjusted' => ['Registró un movimiento de puntos', 'money'],
         'gift_card.issued'        => ['Emitió una gift card', 'money'],
@@ -56,11 +62,12 @@ class MoneyActions
     ];
 
     public const FIELDS = [
+        'reconciled_count' => 'Pagos', 'received_amount' => 'Monto que llegó', 'fee_amount' => 'Comisión',
         'invoicing_provider' => 'Facturación electrónica', 'invoicing_route' => 'Ruta de Nubefact', 'invoicing_token' => 'Token de Nubefact', 'invoicing_mode' => 'Modo de facturación', 'invoice_series' => 'Series de comprobantes', 'void_method' => 'Cómo se anuló',
         'count' => 'Cantidad', 'period' => 'Mes', 'created' => 'Calculadas', 'removed' => 'Quitadas', 'percent' => 'Porcentaje', 'fixed' => 'Monto fijo', 'active' => 'Estado', 'name' => 'Nombre',
         'method' => 'Medio de pago', 'customer' => 'Cliente', 'reference' => 'Operación', 'balance' => 'Saldo', 'total' => 'Total',
         'counted' => 'Contado', 'expected' => 'Esperado', 'difference' => 'Diferencia', 'notes' => 'Notas', 'type' => 'Tipo',
-        'points' => 'Puntos', 'code' => 'Código', 'discount' => 'Descuento', 'min_purchase' => 'Compra mínima', 'max_uses' => 'Usos máximos',
+        'points' => 'Puntos', 'code' => 'Código', 'discount' => 'Descuento', 'min_purchase' => 'Compra mínima', 'max_uses' => 'Usos máximos', 'per_customer_limit' => 'Usos por cliente', 'new_customers_only' => 'Solo clientes nuevos', 'branches' => 'Sedes',
         'starts_on' => 'Desde', 'ends_on' => 'Hasta', 'price' => 'Precio', 'validity_days' => 'Días de vigencia', 'booking_mode' => 'Cómo se reserva',
         'frequency' => 'Frecuencia', 'professional_mode' => 'Profesional', 'late_policy' => 'Si avisa tarde o no llega', 'refund_policy' => 'Devolución',
         'terms' => 'Condiciones', 'services' => 'Servicios', 'service' => 'Servicio', 'days' => 'Días', 'package' => 'Paquete',

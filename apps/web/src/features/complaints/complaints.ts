@@ -1,31 +1,10 @@
-export type ComplaintState = 'open' | 'soon' | 'late' | 'answered';
+import type { ReclamacionesSchemas } from '@/types/panel';
 
-export type Issuer = { name: string; legal_name: string | null; tax_id: string | null; address: string | null };
+export type ComplaintState = ReclamacionesSchemas['ComplaintState'];
 
-export type Complaint = {
-  id: string;
-  code: string;
-  kind: 'reclamo' | 'queja';
-  kind_label: string;
-  consumer: { name: string; document_type: string; document_number: string; address: string; phone: string; email: string; is_minor: boolean };
-  guardian: { name: string; document_type: string; document_number: string } | null;
-  good_type: 'producto' | 'servicio';
-  good_description: string;
-  amount: number | null;
-  currency: string;
-  detail: string;
-  request: string;
-  company: Issuer;
-  created_on: string;
-  created_at: string;
-  due_on: string;
-  days_left: number | null;
-  state: ComplaintState;
-  status: 'open' | 'answered';
-  response: string | null;
-  responded_at: string | null;
-  responder: string | null;
-};
+export type Issuer = ReclamacionesSchemas['Issuer'];
+
+export type Complaint = ReclamacionesSchemas['Complaint'];
 
 export const KIND_HELP = {
   reclamo: 'No estás de acuerdo con el producto o servicio que recibiste. Por ejemplo: te cobraron algo que no te hicieron o el resultado no fue el acordado.',

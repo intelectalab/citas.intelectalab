@@ -12,10 +12,12 @@ import Switch from '@/app/components/common/Switch';
 import { apiError } from '@/features/appointments/appointments';
 import FormRole from './FormRole';
 import { type BranchOption, type RoleOption, type StaffUser } from '../access';
+import type { AccesosSchemas } from '@/types/panel';
 
 export interface NewCredentials {
   email: string;
   password: string;
+  invited?: boolean;
 }
 
 interface FormUserProps {
@@ -99,8 +101,8 @@ export default function FormUser({ isOpen, onClose, initialData, roles, branches
         await api.put(`/access/users/${initialData.id}`, payload);
         onSaved();
       } else {
-        const res = await api.post('/access/users', payload);
-        onSaved({ email: res.data.email, password: res.data.temporary_password });
+        const res = await api.post<AccesosSchemas['UserCreated']>('/access/users', payload);
+        onSaved({ email: res.data.email, password: res.data.temporary_password, invited: res.data.invited });
       }
 
       onClose();

@@ -18,6 +18,8 @@ interface Draft {
   description: string;
   color: string;
   customers: number;
+  after?: string | null;
+  at?: number;
 }
 
 interface BoardColumnsEditorProps {
@@ -75,7 +77,8 @@ export default function BoardColumnsEditor({ isOpen, info, clientsWord, onClose,
     setError('');
     setColumns((current) => current.filter((item) => item.key !== column.key));
     if (!column.id) return;
-    setRemoved((current) => [...current, column]);
+    const at = columns.findIndex((item) => item.key === column.key);
+    setRemoved((current) => [...current, { ...column, at, after: at > 0 ? columns[at - 1].key : null }]);
     if (column.customers > 0) setMoves((current) => ({ ...current, [column.id as string]: suggested(column.id as string) }));
   };
 
@@ -86,7 +89,13 @@ export default function BoardColumnsEditor({ isOpen, info, clientsWord, onClose,
       delete next[column.id as string];
       return next;
     });
-    setColumns((current) => [...current, column]);
+    setColumns((current) => {
+      const anchor = column.after ? current.findIndex((item) => item.key === column.after) : -1;
+      const index = anchor >= 0 ? anchor + 1 : column.after === null ? 0 : Math.min(column.at ?? current.length, current.length);
+      const next = [...current];
+      next.splice(index, 0, column);
+      return next;
+    });
   };
 
   const add = () => {

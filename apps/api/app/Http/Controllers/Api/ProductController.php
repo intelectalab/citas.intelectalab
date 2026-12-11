@@ -161,7 +161,7 @@ class ProductController extends Controller
 
         $validated = $request->validate([
             'name'        => 'required|string|max:200',
-            'sku'         => ['nullable', 'string', 'max:60', Rule::unique('products', 'sku')->where('tenant_id', $tenantId)->ignore($ignoreId)],
+            'sku'         => ['nullable', 'string', 'max:60', Rule::unique('products', 'sku')->where('tenant_id', $tenantId)->whereNull('deleted_at')->ignore($ignoreId)],
             'price'       => 'required|numeric|min:0|max:9999999',
             'cost'        => 'nullable|numeric|min:0|max:9999999',
             'min_stock'   => 'nullable|numeric|min:0|max:999999',

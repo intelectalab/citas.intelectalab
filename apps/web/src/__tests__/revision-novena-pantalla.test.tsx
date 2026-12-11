@@ -31,10 +31,10 @@ vi.mock('@/hooks/useAuth', () => ({
   useAuth: () => ({ can: () => true, user: { id: 'u1', roles: [] }, hasModule: () => true }),
 }));
 
-const base: PortalPolicies = {
+const base = {
   booking_enabled: true, choose_professional: true, min_lead_minutes: 0, max_days_ahead: 30, auto_confirm: true,
   cancel_allowed: true, cancel_window_hours: 12, reschedule_max: 2, deposit_refund_hours: 24, deposit_on_cancel: 'credit',
-};
+} as PortalPolicies;
 const deposit = { amount: 60, on_cancel: 'credit' as const, refund_hours: 24 };
 
 describe('Si no vienes: el adelanto según la regla «Quedarse con el adelanto si no asiste»', () => {

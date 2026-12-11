@@ -7,19 +7,9 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import { cycleLabel } from '../billing';
+import type { FacturacionSchemas } from '@/types/panel';
 
-interface SimulatedPayment {
-  id: string;
-  kind: 'link' | 'card';
-  intent?: string | null;
-  status: 'pending' | 'paid' | 'failed' | 'cancelled' | 'expired';
-  amount: number;
-  currency: string;
-  plan: string | null;
-  billing_cycle: string;
-  company: string | null;
-  back: string;
-}
+type SimulatedPayment = FacturacionSchemas['SimulatedPayment'];
 
 export default function PlanPaySimulator() {
   const params = useParams<{ id: string }>();
@@ -29,7 +19,7 @@ export default function PlanPaySimulator() {
   const [busy, setBusy] = useState<'' | 'approved' | 'rejected' | 'nofunds'>('');
 
   useEffect(() => {
-    api.get(`/plan-payments/${params.id}`)
+    api.get<SimulatedPayment>(`/plan-payments/${params.id}`)
       .then((res) => setView(res.data))
       .catch((err) => setError(apiError(err, 'Este pago no existe.')));
   }, [params.id]);
@@ -38,7 +28,7 @@ export default function PlanPaySimulator() {
     try {
       setBusy(result);
       setError('');
-      const res = await api.post(`/plan-payments/${params.id}/simulate`, { result });
+      const res = await api.post<FacturacionSchemas['SimulatedResult']>(`/plan-payments/${params.id}/simulate`, { result });
       setView(res.data.view);
       setMessage(res.data.message);
       if (res.data.status === 'paid' || res.data.status === 'failed') setTimeout(() => { window.location.href = res.data.view.back; }, res.data.status === 'paid' ? 1500 : 3000);

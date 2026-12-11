@@ -1,0 +1,215 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Consola - Anuncios
+  version: 1.0.0
+  description: Anuncios que la plataforma publica para las empresas (el aviso que ve cada empresa está en panel.yaml). Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /admin/announcements:
+    get:
+      operationId: listAnnouncements
+      summary: Anuncios con las opciones para escribir uno
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnouncementList'
+    post:
+      operationId: createAnnouncement
+      summary: Publicar o programar un anuncio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnouncementInput'
+      responses:
+        '201':
+          description: Anuncio creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Announcement'
+  /admin/announcements/{announcement}:
+    parameters:
+      - in: path
+        name: announcement
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateAnnouncement
+      summary: Cambiar un anuncio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnouncementInput'
+      responses:
+        '200':
+          description: Anuncio cambiado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Announcement'
+    delete:
+      operationId: deleteAnnouncement
+      summary: Borrar un anuncio
+      responses:
+        '204':
+          description: Borrado
+  /announcements/{announcement}/dismiss:
+    parameters:
+      - in: path
+        name: announcement
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: dismissAnnouncement
+      summary: Ocultar un anuncio para esta persona
+      responses:
+        '200':
+          description: Anuncios que le quedan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnouncementDismissed'
+components:
+  schemas:
+    AnnouncementKind:
+      type: string
+      enum: [news, maintenance, important]
+    AnnouncementAudience:
+      type: string
+      enum: [all, plans, business_types]
+    Option:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+    Announcement:
+      type: object
+      required: [id, title, body, kind, kind_label, audience, audience_label, plan_ids, business_type_ids, starts_at, ends_at, state, published, link_url, link_label, reach, dismissals]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        kind:
+          $ref: '#/components/schemas/AnnouncementKind'
+        kind_label:
+          type: string
+        audience:
+          $ref: '#/components/schemas/AnnouncementAudience'
+        audience_label:
+          type: string
+        plan_ids:
+          type: array
+          items:
+            type: string
+        business_type_ids:
+          type: array
+          items:
+            type: string
+        starts_at:
+          type: string
+        ends_at:
+          type: string
+          nullable: true
+        state:
+          type: string
+          enum: [scheduled, live, ended]
+        published:
+          type: boolean
+        link_url:
+          type: string
+          nullable: true
+        link_label:
+          type: string
+          nullable: true
+        reach:
+          type: integer
+        dismissals:
+          type: integer
+    AnnouncementList:
+      type: object
+      required: [ready, items, kinds, audiences, plans, business_types]
+      properties:
+        ready:
+          type: boolean
+        message:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Announcement'
+        kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        audiences:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        business_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+    AnnouncementInput:
+      type: object
+      required: [title, body, kind, audience, starts_on]
+      properties:
+        title:
+          type: string
+        body:
+          type: string
+        kind:
+          $ref: '#/components/schemas/AnnouncementKind'
+        audience:
+          $ref: '#/components/schemas/AnnouncementAudience'
+        plan_ids:
+          type: array
+          items:
+            type: string
+        business_type_ids:
+          type: array
+          items:
+            type: string
+        starts_on:
+          type: string
+        ends_on:
+          type: string
+          nullable: true
+        link_url:
+          type: string
+          nullable: true
+        link_label:
+          type: string
+          nullable: true
+        published:
+          type: boolean
+    AnnouncementDismissed:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: true

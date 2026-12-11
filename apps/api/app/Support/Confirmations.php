@@ -145,6 +145,15 @@ class Confirmations
 
         if ($released) {
             Notifier::released($tenant, $appointment);
+
+            if ($appointment->customer_id) {
+                Messaging::queue($tenant, 'appointment_released', $appointment->customer instanceof \App\Models\Customer ? $appointment->customer : null, Messaging::appointmentVars($tenant, $appointment), [
+                    'branch_id'   => $appointment->branch_id,
+                    'entity_type' => 'appointment',
+                    'entity_id'   => $appointment->id,
+                    'dedupe_key'  => "released:{$appointment->id}",
+                ]);
+            }
         }
     }
 }

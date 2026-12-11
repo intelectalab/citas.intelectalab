@@ -202,7 +202,10 @@ it('con --id restaura la empresa desde la copia usando una clave distinta a la d
     $otra = 'base64:' . base64_encode(random_bytes(32));
     $encrypter = new Encrypter(base64_decode(substr($otra, 7)), config('app.cipher'));
     $ruta = "tenant/{$tenantId}/{$respaldo->id}/data.json.gz.enc";
-    Storage::disk('s3')->put($ruta, $encrypter->encryptString(Crypt::decryptString(Storage::disk('s3')->get($ruta))));
+    $lineas = explode("\n", rtrim(substr((string) Storage::disk('s3')->get($ruta), strlen(App\Support\Backups\Vault::MAGIC)), "\n"));
+    Storage::disk('s3')->put($ruta, App\Support\Backups\Vault::MAGIC . implode('', array_map(fn ($l) => $encrypter->encryptString(Crypt::decryptString($l)) . "\n", $lineas)));
+    $manifiesto = "tenant/{$tenantId}/{$respaldo->id}/manifest.json";
+    Storage::disk('s3')->put($manifiesto, json_encode(['key_id' => App\Support\Backups\Vault::keyId($encrypter->getKey())] + json_decode(Storage::disk('s3')->get($manifiesto), true)));
 
     DB::table('customers')->where('id', $cliente)->delete();
     DB::table('backups')->where('tenant_id', $tenantId)->delete();

@@ -1,32 +1,6 @@
-export interface CompanyProfileData {
-  can_edit: boolean;
-  tenant: {
-    name: string;
-    code: string;
-    timezone: string;
-    business_type: string | null;
-    member_since: string | null;
-    contact_email?: string | null;
-    currency?: { code: string; name: string; symbol: string } | null;
-  };
-  company: {
-    legal_name: string | null;
-    tax_id: string | null;
-    phone: string | null;
-    address: string | null;
-    district: string | null;
-    department: string | null;
-  };
-  subscription: {
-    plan: string | null;
-    status: string;
-    billing_cycle: string;
-    trial_ends_at: string | null;
-    ends_at: string | null;
-  } | null;
-  usage: { key: string; used: number; limit: number | null }[];
-  totals: { customers: number; services: number };
-}
+import type { ConfiguracionSchemas } from '@/types/panel';
+
+export type CompanyProfileData = ConfiguracionSchemas['CompanyProfileData'];
 
 export const SUBSCRIPTION_STATUS: Record<string, { label: string; badge: string }> = {
   active: { label: 'Activo', badge: 'bg-emerald-50 text-emerald-700' },

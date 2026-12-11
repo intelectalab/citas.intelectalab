@@ -66,6 +66,12 @@ export default function OnlineCashPanel({ branch, date, onClose }: OnlineCashPan
           </div>
         )}
 
+        {totals && totals.fees > 0 && (
+          <p className="text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3" data-online-fees>
+            La pasarela cobró {money(totals.fees, currency)} de comisión: a tu cuenta llegan {money(totals.after_fees, currency)}.
+          </p>
+        )}
+
         {data && (
           <section className="rounded-2xl border border-slate-200 overflow-hidden flex flex-col">
             <div className="px-5 py-3 bg-slate-50/80 border-b border-slate-100">
@@ -81,7 +87,7 @@ export default function OnlineCashPanel({ branch, date, onClose }: OnlineCashPan
                       {payment.method_label}{payment.sale_code ? ` · ${payment.sale_code}` : ''}
                     </span>
                     <span className="block text-xs text-slate-500 truncate">
-                      {[timeOf(payment.at), payment.customer, payment.provider].filter(Boolean).join(' · ')}
+                      {[timeOf(payment.at), payment.customer, payment.provider, payment.fee ? `comisión ${money(payment.fee, currency)}` : null].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                   <span className={`text-sm font-bold tabular-nums ${payment.amount < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>

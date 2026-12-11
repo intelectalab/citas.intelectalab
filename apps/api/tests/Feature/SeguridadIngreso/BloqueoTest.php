@@ -18,7 +18,7 @@ it('bloquea la cuenta 15 minutos al quinto error y avisa por correo', function (
 
     $this->co->owner->refresh();
     expect($this->co->owner->locked_until)->not->toBeNull()
-        ->and(collect(PlatformMail::$outbox)->pluck('subject'))->toContain('Bloqueamos tu cuenta por 15 minutos');
+        ->and(collect(PlatformMail::$outbox)->pluck('subject'))->toContain('Bloqueamos un equipo por 15 minutos');
 });
 
 it('con la cuenta bloqueada tampoco entra con la contraseña correcta', function () {

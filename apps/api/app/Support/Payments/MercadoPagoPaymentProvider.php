@@ -120,6 +120,34 @@ class MercadoPagoPaymentProvider implements PaymentProvider
         return self::event($result['data']);
     }
 
+    public static function fee(array $order, float $paid): ?float
+    {
+        $payments = array_values(array_filter((array) ($order['transactions']['payments'] ?? []), 'is_array'));
+        $sources = array_merge([$order], $payments);
+        $fees = [];
+        $net = null;
+
+        foreach ($sources as $source) {
+            foreach ((array) ($source['fee_details'] ?? []) as $detail) {
+                if (is_array($detail) && is_numeric($detail['amount'] ?? null)) {
+                    $fees[] = (float) $detail['amount'];
+                }
+            }
+
+            $received = $source['transaction_details']['net_received_amount'] ?? $source['net_received_amount'] ?? null;
+
+            if (is_numeric($received)) {
+                $net = ($net ?? 0) + (float) $received;
+            }
+        }
+
+        if ($fees) {
+            return round(array_sum($fees), 2);
+        }
+
+        return $net !== null && $net <= $paid ? round($paid - $net, 2) : null;
+    }
+
     public static function event(array $order): array
     {
         $status = (string) ($order['status'] ?? '');
@@ -133,6 +161,7 @@ class MercadoPagoPaymentProvider implements PaymentProvider
             'reference'   => (string) ($order['external_reference'] ?? ''),
             'external_id' => (string) ($order['id'] ?? ''),
             'amount'      => $approved ? $paid : null,
+            'fee'         => $approved ? self::fee($order, $paid) : null,
             'payload'     => ['id' => $order['id'] ?? null, 'status' => $status, 'status_detail' => $order['status_detail'] ?? null, 'total_amount' => $order['total_amount'] ?? null, 'total_paid_amount' => $order['total_paid_amount'] ?? null],
         ];
     }

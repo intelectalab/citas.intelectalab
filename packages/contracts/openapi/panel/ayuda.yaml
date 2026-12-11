@@ -1,0 +1,182 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Autoayuda
+  version: 1.0.0
+  description: Artículos de ayuda que escribe la plataforma y los que ve cada persona en la Autoayuda del panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /help/articles:
+    get:
+      operationId: publishedHelpArticles
+      summary: Artículos que esta persona puede ver y los temas de ayuda que reemplazan
+      responses:
+        '200':
+          description: Artículos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpArticlesPublished'
+  /admin/help-articles:
+    get:
+      operationId: listHelpArticles
+      summary: Todos los artículos con las opciones de permiso y rol
+      responses:
+        '200':
+          description: Artículos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpArticleList'
+    post:
+      operationId: createHelpArticle
+      summary: Escribir un artículo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpArticleInput'
+      responses:
+        '201':
+          description: Artículo creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpArticleAdmin'
+  /admin/help-articles/{article}:
+    parameters:
+      - in: path
+        name: article
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateHelpArticle
+      summary: Cambiar un artículo (también solo activarlo o apagarlo)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpArticleInput'
+      responses:
+        '200':
+          description: Artículo cambiado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpArticleAdmin'
+components:
+  schemas:
+    Option:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+    HelpArticle:
+      type: object
+      required: [id, slug, title, category, summary, body, link, replaces_topic]
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        title:
+          type: string
+        category:
+          type: string
+        summary:
+          type: string
+          nullable: true
+        body:
+          type: string
+        link:
+          type: string
+          nullable: true
+        replaces_topic:
+          type: string
+          nullable: true
+    HelpArticleAdmin:
+      allOf:
+        - $ref: '#/components/schemas/HelpArticle'
+        - type: object
+          required: [permission, roles, is_active, sort_order, updated_at]
+          properties:
+            permission:
+              type: string
+              nullable: true
+            roles:
+              type: array
+              items:
+                type: string
+            is_active:
+              type: boolean
+            sort_order:
+              type: integer
+            updated_at:
+              type: string
+    HelpArticleList:
+      type: object
+      required: [items, roles, permissions]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HelpArticleAdmin'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+    HelpArticlesPublished:
+      type: object
+      required: [ready, items, hidden]
+      properties:
+        ready:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HelpArticle'
+        hidden:
+          type: array
+          items:
+            type: string
+    HelpArticleInput:
+      type: object
+      properties:
+        title:
+          type: string
+        category:
+          type: string
+        summary:
+          type: string
+          nullable: true
+        body:
+          type: string
+        permission:
+          type: string
+          nullable: true
+        link:
+          type: string
+          nullable: true
+        replaces_topic:
+          type: string
+          nullable: true
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          nullable: true
+        roles:
+          type: array
+          items:
+            type: string

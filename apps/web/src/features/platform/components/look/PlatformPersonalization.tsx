@@ -12,6 +12,7 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
 import { DEFAULT_BRAND, checkAccent, checkPrimary, initials, paletteFromImage, resolveColors, textOn, type LogoPalette } from '@/lib/brand';
 import { LOOK_DEFAULTS, PLATFORM_DEFAULTS, usePlatform, type PlatformConfig, type PlatformLook } from '@/hooks/usePlatform';
@@ -24,11 +25,7 @@ import CmsLink from '@/features/web/admin/CmsLink';
 type Section = 'brand' | 'landing' | 'login' | 'maintenance';
 type FileName = 'logo' | 'logo-dark' | 'landing' | 'login';
 
-interface LookData {
-  look: PlatformLook & { maintenance: { message: string | null; starts_at: string | null; ends_at: string | null } };
-  product: { product_name: string; accent_color: string };
-  cms_enabled?: boolean;
-}
+type LookData = PlataformaSchemas['LookPayload'];
 
 type BrandDraft = Omit<PlatformLook['brand'], 'logo_url' | 'logo_dark_url'> & { product_name: string; accent_color: string };
 type LandingDraft = Omit<PlatformLook['landing'], 'image_url'>;
@@ -202,11 +199,11 @@ export default function PlatformPersonalization() {
       setNotice('');
       for (const name of section.files) {
         const change = pending[name];
-        if (change === null) await api.delete(`/admin/personalization/files/${name}`);
+        if (change === null) await api.delete<LookData>(`/admin/personalization/files/${name}`);
         else if (change) {
           const form = new FormData();
           form.append('file', change);
-          await api.post(`/admin/personalization/files/${name}`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+          await api.post<LookData>(`/admin/personalization/files/${name}`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
         }
       }
       const body = current === 'brand' ? brand

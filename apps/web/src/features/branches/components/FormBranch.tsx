@@ -10,6 +10,7 @@ import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Select from '@/app/components/common/Select';
 import { apiError } from '@/features/appointments/appointments';
 import { TIMEZONES, type Branch } from '../branches';
+import type { SedesSchemas } from '@/types/panel';
 
 interface FormBranchProps {
   isOpen: boolean;
@@ -57,7 +58,7 @@ export default function FormBranch({ isOpen, onClose, initialData, onSaved }: Fo
     try {
       setSaving(true);
       setError('');
-      const res = initialData ? await api.put(`/branches/${initialData.id}`, payload) : await api.post('/branches', payload);
+      const res = initialData ? await api.put<SedesSchemas['Branch']>(`/branches/${initialData.id}`, payload) : await api.post<SedesSchemas['Branch']>('/branches', payload);
       onSaved(res.data);
       onClose();
     } catch (err) {

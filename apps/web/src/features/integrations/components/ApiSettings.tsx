@@ -16,7 +16,8 @@ import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import CalendarFeedsCard from './CalendarFeedsCard';
-import { copyText, DELIVERY_TONES, type ApiKey, type ApiOverview, type Level, type Webhook } from '../integrations';
+import { copyText, DELIVERY_TONES, type ApiKey, type ApiOverview, type ApiOverviewResponse, type Level, type Webhook } from '../integrations';
+import type { IntegracionesSchemas } from '@/types/panel';
 
 const cardClass = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4';
 
@@ -51,7 +52,7 @@ function KeyDrawer({ data, open, onClose, onCreated }: { data: ApiOverview; open
     try {
       setBusy(true);
       setError('');
-      const res = await api.post('/integrations/api/keys', { name, scopes });
+      const res = await api.post<IntegracionesSchemas['ApiKeyCreated']>('/integrations/api/keys', { name, scopes });
       setPlain(res.data.plain);
       onCreated();
     } catch (err) {
@@ -134,11 +135,11 @@ export function WebhookDrawer({ data, webhook, open, onClose, onSaved }: { data:
       setError('');
       const payload = { url, description: description || null, events, active };
       if (webhook) {
-        await api.put(`/integrations/api/webhooks/${webhook.id}`, payload);
+        await api.put<IntegracionesSchemas['WebhookSaved']>(`/integrations/api/webhooks/${webhook.id}`, payload);
         onSaved();
         onClose();
       } else {
-        const res = await api.post('/integrations/api/webhooks', payload);
+        const res = await api.post<IntegracionesSchemas['WebhookCreated']>('/integrations/api/webhooks', payload);
         setSecret(res.data.secret);
         onSaved();
       }
@@ -199,7 +200,7 @@ function KeyRow({ apiKey, data, canEdit, onRevoked }: { apiKey: ApiKey; data: Ap
   const revoke = async () => {
     try {
       setBusy(true);
-      await api.post(`/integrations/api/keys/${apiKey.id}/revoke`);
+      await api.post<IntegracionesSchemas['ApiKeyRevoked']>(`/integrations/api/keys/${apiKey.id}/revoke`);
       onRevoked();
     } finally {
       setBusy(false);
@@ -239,7 +240,7 @@ export default function ApiSettings() {
   const canView = can('integrations.view');
   const canEdit = can('integrations.edit');
   const enabled = hasModule('api');
-  const [data, setData] = useState<ApiOverview | null>(null);
+  const [data, setData] = useState<ApiOverviewResponse | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [keyOpen, setKeyOpen] = useState(false);
@@ -248,7 +249,7 @@ export default function ApiSettings() {
   const [copied, setCopied] = useState(false);
 
   const load = useCallback(() => {
-    api.get('/integrations/api').then((res) => setData(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar la API y los webhooks.')));
+    api.get<ApiOverviewResponse>('/integrations/api').then((res) => setData(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar la API y los webhooks.')));
   }, []);
 
   useEffect(() => { if (canView && enabled) load(); }, [canView, enabled, load]);
@@ -273,7 +274,7 @@ export default function ApiSettings() {
 
   const test = async (hook: Webhook) => {
     try {
-      const res = await api.post(`/integrations/api/webhooks/${hook.id}/test`);
+      const res = await api.post<IntegracionesSchemas['WebhookTested']>(`/integrations/api/webhooks/${hook.id}/test`);
       setNotice(res.data.message);
       load();
     } catch (err) {

@@ -9,6 +9,7 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 import { matchesPath, useMenu } from '@/app/components/layout/menu';
 import { helpTopics } from './content';
 import type { HelpNeeds, HelpPoint, HelpRule, HelpTask, HelpTopic } from './types';
+import type { AyudaSchemas } from '@/types/panel';
 
 export interface ShapedTopic {
   summary: string;
@@ -18,16 +19,7 @@ export interface ShapedTopic {
   article?: string;
 }
 
-export interface HelpArticle {
-  id: string;
-  slug: string;
-  title: string;
-  category: string;
-  summary: string | null;
-  body: string;
-  link: string | null;
-  replaces_topic: string | null;
-}
+export type HelpArticle = AyudaSchemas['HelpArticle'];
 
 const textOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -37,7 +29,7 @@ function useHelpArticles(enabled: boolean) {
   const [data, setData] = useState(cachedArticles);
   useEffect(() => {
     if (!enabled || cachedArticles) return;
-    api.get('/help/articles').then((res) => { cachedArticles = { items: res.data.items ?? [], hidden: res.data.hidden ?? [] }; setData(cachedArticles); }).catch(() => undefined);
+    api.get<AyudaSchemas['HelpArticlesPublished']>('/help/articles').then((res) => { cachedArticles = { items: res.data.items ?? [], hidden: res.data.hidden ?? [] }; setData(cachedArticles); }).catch(() => undefined);
   }, [enabled]);
   return data ?? { items: [], hidden: [] };
 }

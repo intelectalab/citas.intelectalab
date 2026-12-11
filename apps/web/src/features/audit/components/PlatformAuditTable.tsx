@@ -11,6 +11,7 @@ import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import { ALERT_ACTIONS, changeSummary, type AuditRow } from '../audit';
 import AuditDetailPanel from './AuditDetailPanel';
+import type { AccesosSchemas } from '@/types/panel';
 
 const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -41,7 +42,7 @@ export default function PlatformAuditTable() {
 
   const load = useCallback(() => {
     const current = ++request.current;
-    api.get('/admin/audit', { params: { ...(range ?? {}), ...(filters.tenant_id ? { tenant_id: filters.tenant_id } : {}) } })
+    api.get<AccesosSchemas['PlatformAudit']>('/admin/audit', { params: { ...(range ?? {}), ...(filters.tenant_id ? { tenant_id: filters.tenant_id } : {}) } })
       .then((res) => {
         if (current !== request.current) return;
         setRows(res.data.events);

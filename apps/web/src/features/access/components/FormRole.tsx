@@ -10,6 +10,7 @@ import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Select from '@/app/components/common/Select';
 import { apiError } from '@/features/appointments/appointments';
 import type { RoleOption } from '../access';
+import type { AccesosSchemas } from '@/types/panel';
 
 interface FormRoleProps {
   isOpen: boolean;
@@ -47,8 +48,8 @@ export default function FormRole({ isOpen, onClose, initialData, roles, onSaved,
       setError('');
 
       const res = initialData
-        ? await api.put(`/access/roles/${initialData.id}`, { name: name.trim(), description: description.trim() || null })
-        : await api.post('/access/roles', { name: name.trim(), description: description.trim() || null, copy_from: copyFrom || null });
+        ? await api.put<AccesosSchemas['SavedId']>(`/access/roles/${initialData.id}`, { name: name.trim(), description: description.trim() || null })
+        : await api.post<AccesosSchemas['SavedId']>('/access/roles', { name: name.trim(), description: description.trim() || null, copy_from: copyFrom || null });
 
       onSaved(res.data.id);
       onClose();

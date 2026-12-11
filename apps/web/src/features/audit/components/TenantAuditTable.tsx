@@ -11,6 +11,7 @@ import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import { ACTOR_TYPES, ALERT_ACTIONS, changeSummary, isDeletion, type AuditRow } from '../audit';
 import AuditDetailPanel from './AuditDetailPanel';
+import type { AccesosSchemas } from '@/types/panel';
 
 const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -45,7 +46,7 @@ export default function TenantAuditTable() {
 
   const load = useCallback(() => {
     const current = ++request.current;
-    api.get('/audit', { params: { ...(range ?? {}), ...(actorId ? { actor_id: actorId } : {}), ...(filters.entity ? { entity: filters.entity } : {}), ...(filters.action ? { action: filters.action } : {}) } })
+    api.get<AccesosSchemas['TenantAudit']>('/audit', { params: { ...(range ?? {}), ...(actorId ? { actor_id: actorId } : {}), ...(filters.entity ? { entity: filters.entity } : {}), ...(filters.action ? { action: filters.action } : {}) } })
       .then((res) => {
         if (current !== request.current) return;
         setRows(res.data.events);

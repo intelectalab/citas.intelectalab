@@ -1,16 +1,14 @@
 'use client';
 
 import { ErrorAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useServerList } from '@/app/components/ui/table/useServerList';
 import { Banknote, Coins, CreditCard, Landmark, RotateCcw, Smartphone, Wallet } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { CustomerLink } from '@/app/components/common/PersonLink';
-import { api } from '@/lib/axios';
 import type { VentasSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
-import { dayOf, toISO } from '@/app/components/ui/table/dateFilters';
-import { currentCurrency } from '@/lib/currency';
 import { money, momentOf, type PaymentRow } from '../sales';
 import SaleDetailPanel from './SaleDetailPanel';
 import { useVocabulary } from '@/hooks/useVocabulary';
@@ -29,7 +27,6 @@ const METHOD_ICONS: Record<string, React.ReactNode> = {
   plin: <Smartphone size={16} />,
 };
 
-const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export interface PaymentsFilter {
   method?: string;
@@ -40,8 +37,6 @@ export interface PaymentsFilter {
 
 export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } = {}) {
   const vocab = useVocabulary();
-  const [payments, setPayments] = useState<PaymentRow[] | null>(null);
-  const [methods, setMethods] = useState<{ value: string; label: string }[]>([]);
   const [view, setView] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState<Record<string, string>>({ method: initial?.method ?? '', branch_id: initial?.branch_id ?? '' });
@@ -49,38 +44,24 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
   const [viewing, setViewing] = useState<string | null>(null);
   const [error, setError] = useState('');
 
-  const load = useCallback(() => {
-    api.get<VentasSchemas['PaymentsList']>('/payments')
-      .then((res) => { setPayments(res.data.payments); setMethods(res.data.methods); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudieron cargar los pagos.')));
-  }, []);
+  const list = useServerList<PaymentRow, VentasSchemas['PaymentsPage']>({
+    url: '/payments',
+    params: { view, search: searchTerm.trim(), ...filters },
+    onError: (err) => setError(apiError(err, 'No se pudieron cargar los pagos.')),
+    onSuccess: () => setError(''),
+  });
+  const page = list.response;
+  const load = list.reload;
+  const rows = list.rows;
+  const methods = page?.methods ?? [];
 
-  useEffect(() => { load(); }, [load]);
 
-  const all = payments ?? [];
-  const term = normalize(searchTerm.trim());
-
-  const rows = all.filter((payment) =>
-    (view === 'all' || payment.kind === view) &&
-    (!filters.method || payment.method === filters.method) &&
-    (!filters.branch_id || payment.branch_id === filters.branch_id) &&
-    (!term || normalize(`${payment.sale_code ?? ''} ${payment.customer?.name ?? ''} ${payment.reference ?? ''} ${payment.method_label} ${payment.by ?? ''}`).includes(term)),
-  );
-
-  const today = toISO(new Date());
-  const current = currentCurrency();
-  const todays = all.filter((p) => dayOf(p.at) === today && (!p.currency || p.currency === current));
-  const sum = (list: PaymentRow[]) => list.reduce((total, p) => total + p.amount, 0);
-  const byMethod = [...todays.filter((p) => p.kind === 'payment').reduce((acc, p) => {
-    const row = acc.get(p.method) ?? { method: p.method, label: p.method_label, total: 0, count: 0 };
-    row.total += p.amount;
-    row.count += 1;
-    return acc.set(p.method, row);
-  }, new Map<string, { method: string; label: string; total: number; count: number }>()).values()].sort((a, b) => b.total - a.total);
+  const today = page?.today ?? { paid: 0, refunded: 0, by_method: [] };
+  const byMethod = today.by_method;
   const topMethod = Math.max(1, ...byMethod.map((m) => m.total));
 
-  const used = new Set(all.map((p) => p.method));
-  const branchOptions = [...new Map(all.filter((p) => p.branch_id).map((p) => [p.branch_id as string, p.branch_name ?? 'Sede'])).entries()].map(([value, label]) => ({ value, label }));
+  const used = new Set(page?.used_methods ?? []);
+  const branchOptions = page?.branches ?? [];
 
   const filterConfigs: FilterConfig[] = [
     { id: 'method', label: 'Medio', type: 'select', options: methods.filter((m) => used.has(m.value)) },
@@ -90,7 +71,7 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
   const metricCards: MetricCardItem[] = [
     {
       title: 'Cobrado hoy',
-      value: money(sum(todays.filter((p) => p.kind === 'payment'))),
+      value: money(today.paid),
       icon: <Coins size={18} />,
       iconColorClass: 'text-emerald-600',
       borderColorClass: view === 'payment' ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'hover:border-slate-300',
@@ -98,7 +79,7 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
     },
     {
       title: 'Devuelto hoy',
-      value: money(Math.abs(sum(todays.filter((p) => p.kind === 'refund')))),
+      value: money(today.refunded),
       icon: <RotateCcw size={18} />,
       iconColorClass: 'text-rose-600',
       borderColorClass: view === 'refund' ? 'border-rose-500 ring-2 ring-rose-500/20' : 'hover:border-slate-300',
@@ -106,7 +87,7 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
     },
     {
       title: 'Neto de hoy',
-      value: money(sum(todays)),
+      value: money(today.paid - today.refunded),
       icon: <Wallet size={18} />,
       iconColorClass: 'text-brand-accent',
       borderColorClass: view === 'all' ? 'border-brand-accent ring-2 ring-brand-accent/20' : 'hover:border-slate-300',
@@ -203,7 +184,7 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
 
       <DataTable<PaymentRow>
         title="Pagos"
-        tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === 'all' ? all.length : all.filter((p) => p.kind === v.id).length }))}
+        tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: page?.counts[v.id as 'all' | 'payment' | 'refund'] }))}
         activeTab={view}
         onTabChange={setView}
         searchTerm={searchTerm}
@@ -222,15 +203,16 @@ export default function PaymentsTable({ initial }: { initial?: PaymentsFilter } 
         ]}
         columns={columns}
         data={rows}
+        server={list.server}
         exportTitle="Pagos"
         exportScreen="payments"
         exportColumns={exportColumns}
         getItemKey={(p) => p.id}
-        entityLabel={rows.length === 1 ? 'movimiento' : 'movimientos'}
+        entityLabel={list.server.total === 1 ? 'movimiento' : 'movimientos'}
         metricCards={metricCards}
       />
 
-      {payments && all.length === 0 && (
+      {page && page.counts.all === 0 && (
         <p className="text-sm text-slate-500 px-1">Aún no hay pagos. Aparecen aquí al cobrar una cita.</p>
       )}
 

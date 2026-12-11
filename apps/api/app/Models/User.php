@@ -33,16 +33,21 @@ class User extends Authenticatable
         'is_owner',
         'status',
         'email_verified_at',
+        'extra_branch_ids',
     ];
 
     protected $hidden = [
         'password_hash',
+        'notice_settings',
+        'extra_branch_ids',
     ];
 
     protected $casts = [
         'email_verified_at' => 'datetime',
         'last_login_at'     => 'datetime',
         'is_owner'          => 'boolean',
+        'notice_settings'   => 'array',
+        'extra_branch_ids'  => 'array',
     ];
 
     public ?array $accessCache = null;

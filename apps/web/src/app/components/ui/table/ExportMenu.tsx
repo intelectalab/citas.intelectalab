@@ -1,14 +1,15 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Download, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
+import { Download, FileSpreadsheet, FileText, FileType2, Loader2 } from 'lucide-react';
 import Floating from '@/app/components/common/Floating';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlatform } from '@/hooks/usePlatform';
 import { apiError } from '@/features/appointments/appointments';
 import { isLight, resolveColors } from '@/lib/brand';
-import { downloadCsv, downloadXlsx, exportFileName, type ExportColumn } from './exportTable';
+import { downloadBlob, downloadCsv, downloadXlsx, exportFileName, pdfTable, type ExportColumn } from './exportTable';
+import { EXPORT_MAX } from './useServerList';
 import styles from './DataTable.module.css';
 
 interface ExportMenuProps<T> {
@@ -19,7 +20,11 @@ interface ExportMenuProps<T> {
   selected: T[];
   filters: string[];
   notice?: string;
+  total?: number;
+  fetchAll?: (limit: number, onProgress?: (done: number) => void) => Promise<T[]>;
 }
+
+export const PDF_MAX = 2000;
 
 type Amount = 'all' | 'selected' | number;
 
@@ -46,20 +51,23 @@ const saveHidden = (screen: string, hidden: string[]) => {
   }
 };
 
-export default function ExportMenu<T>({ title, screen, columns, filtered, selected, filters, notice }: ExportMenuProps<T>) {
+export default function ExportMenu<T>({ title, screen, columns, filtered, selected, filters, notice, total, fetchAll }: ExportMenuProps<T>) {
   const { user } = useAuth();
   const { platform } = usePlatform();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState<Amount>('all');
   const [hidden, setHidden] = useState<string[]>([]);
-  const [busy, setBusy] = useState<'' | 'xlsx' | 'csv'>('');
+  const [busy, setBusy] = useState<'' | 'xlsx' | 'csv' | 'pdf'>('');
+  const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const isPlatform = !user?.tenant && Boolean(user?.is_saas_admin);
-  const limits = LIMITS.filter((limit) => limit < filtered.length);
+  const count = fetchAll && total !== undefined ? total : filtered.length;
+  const limits = LIMITS.filter((limit) => limit < count);
   const chosen: Amount = amount === 'selected' && selected.length === 0 ? 'all' : typeof amount === 'number' && !limits.includes(amount) ? 'all' : amount;
-  const rows = chosen === 'selected' ? selected : typeof chosen === 'number' ? filtered.slice(0, chosen) : filtered;
+  const rowCount = chosen === 'selected' ? selected.length : typeof chosen === 'number' ? chosen : Math.min(count, fetchAll ? EXPORT_MAX : count);
+  const tooMany = Boolean(fetchAll) && chosen === 'all' && count > EXPORT_MAX;
   const shown = columns.filter((column) => !hidden.includes(column.header));
   const company = isPlatform ? platform.product_name : user?.tenant?.name ?? 'Empresa';
   const color = resolveColors(isPlatform ? platform.look.brand : user?.tenant?.branding).primary;
@@ -79,8 +87,21 @@ export default function ExportMenu<T>({ title, screen, columns, filtered, select
     setError('');
   };
 
-  const run = async (format: 'xlsx' | 'csv') => {
-    if (rows.length === 0) {
+  const gather = async (): Promise<T[]> => {
+    if (chosen === 'selected') return selected;
+    if (!fetchAll) return typeof chosen === 'number' ? filtered.slice(0, chosen) : filtered;
+    const wanted = typeof chosen === 'number' ? chosen : count;
+    if (wanted <= filtered.length && filtered.length >= count) return filtered.slice(0, wanted);
+    setProgress(`Preparando 0 de ${Math.min(wanted, EXPORT_MAX)} filas…`);
+    try {
+      return await fetchAll(wanted, (done) => setProgress(`Preparando ${done} de ${Math.min(wanted, EXPORT_MAX)} filas…`));
+    } finally {
+      setProgress('');
+    }
+  };
+
+  const run = async (format: 'xlsx' | 'csv' | 'pdf') => {
+    if (rowCount === 0) {
       setError('No hay filas para exportar con estos filtros.');
       return;
     }
@@ -88,16 +109,26 @@ export default function ExportMenu<T>({ title, screen, columns, filtered, select
       setError('Marca al menos una columna.');
       return;
     }
-    const scopeText = chosen === 'selected'
-      ? `Solo las filas seleccionadas (${rows.length})`
-      : typeof chosen === 'number'
-        ? `Las primeras ${rows.length} de ${filtered.length}, en el orden de la lista`
-        : `Todo lo que muestra la lista con sus filtros (${rows.length})`;
+    if (format === 'pdf' && rowCount > PDF_MAX) {
+      setError(`El PDF admite hasta ${PDF_MAX} filas para que se pueda leer e imprimir. Elige menos filas, filtra la lista o usa Excel.`);
+      return;
+    }
     const columnsNote = hidden.length ? `${shown.length} de ${columns.length}: ${shown.map((column) => column.header).join(', ')}` : undefined;
     try {
       setBusy(format);
       setError('');
-      await api.post(isPlatform ? '/admin/data-exports' : '/data-exports', {
+      const rows = await gather();
+      if (rows.length === 0) {
+        setError('No hay filas para exportar con estos filtros.');
+        return;
+      }
+      const scopeText = chosen === 'selected'
+        ? `Solo las filas seleccionadas (${rows.length})`
+        : typeof chosen === 'number'
+          ? `Las primeras ${rows.length} de ${count}, en el orden de la lista`
+          : `Todo lo que muestra la lista con sus filtros (${rows.length}${count > rows.length ? ` de ${count}` : ''})`;
+      const fileName = exportFileName(title, company, format);
+      const audit = {
         screen,
         title,
         format,
@@ -106,8 +137,18 @@ export default function ExportMenu<T>({ title, screen, columns, filtered, select
         limit: typeof chosen === 'number' ? chosen : null,
         columns: hidden.length ? shown.map((column) => column.header) : [],
         filters: [...filters, ...(notice ? [notice] : [])],
-      });
-      const fileName = exportFileName(title, company, format);
+      };
+      if (format === 'pdf') {
+        const res = await api.post(isPlatform ? '/admin/data-exports/pdf' : '/data-exports/pdf', {
+          ...audit,
+          scope_text: scopeText,
+          table: pdfTable(rows, shown, user?.tenant?.currency?.symbol ?? 'S/', user?.tenant?.currency?.decimals ?? 2),
+        }, { responseType: 'blob' });
+        downloadBlob(res.data as Blob, fileName);
+        setOpen(false);
+        return;
+      }
+      await api.post(isPlatform ? '/admin/data-exports' : '/data-exports', audit);
       if (format === 'csv') {
         downloadCsv(rows, shown, fileName);
       } else {
@@ -135,7 +176,7 @@ export default function ExportMenu<T>({ title, screen, columns, filtered, select
   };
 
   const amounts: [Amount, string, boolean][] = [
-    ['all', `Todas (${filtered.length})`, false],
+    ['all', `Todas (${count})`, false],
     ...limits.map((limit) => [limit, `Primeras ${limit}`, false] as [Amount, string, boolean]),
     ['selected', `Seleccionadas (${selected.length})`, selected.length === 0],
   ];
@@ -197,8 +238,9 @@ export default function ExportMenu<T>({ title, screen, columns, filtered, select
           </div>
 
           {notice && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-export-notice>{notice}</p>}
+          {tooMany && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-export-too-many>Se exportan las primeras {EXPORT_MAX.toLocaleString('es-PE')} de {count.toLocaleString('es-PE')}. Para el resto, filtra por fecha y exporta por partes.</p>}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <button type="button" data-export-format="xlsx" disabled={busy !== ''} onClick={() => run('xlsx')}
               className="flex items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2.5 text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-60">
               {busy === 'xlsx' ? <Loader2 size={15} className="animate-spin" /> : <FileSpreadsheet size={15} />} Excel
@@ -207,10 +249,15 @@ export default function ExportMenu<T>({ title, screen, columns, filtered, select
               className="flex items-center justify-center gap-1.5 rounded-xl border border-brand px-3 py-2.5 text-sm font-bold text-brand-ink hover:bg-brand-soft/15 disabled:opacity-60">
               {busy === 'csv' ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} CSV
             </button>
+            <button type="button" data-export-format="pdf" disabled={busy !== ''} onClick={() => run('pdf')}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-brand px-3 py-2.5 text-sm font-bold text-brand-ink hover:bg-brand-soft/15 disabled:opacity-60">
+              {busy === 'pdf' ? <Loader2 size={15} className="animate-spin" /> : <FileType2 size={15} />} PDF
+            </button>
           </div>
 
+          {progress && <p className="text-xs text-slate-600" data-export-progress>{progress}</p>}
           {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
-          <p className="text-[11px] text-slate-500">{plural(rows.length, 'fila', 'filas')} · La descarga queda registrada con tu nombre.</p>
+          <p className="text-[11px] text-slate-500">{plural(rowCount, 'fila', 'filas')} · La descarga queda registrada con tu nombre.</p>
         </div>
       </Floating>
     </>

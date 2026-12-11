@@ -118,8 +118,10 @@ describe('entrar como la empresa y suspender', function () {
         $co = $this->company();
         $agente = plataforma(true);
 
+        $permiso = pedido($this, $co->owner, ['allow_access' => true])->json('ticket.id');
+
         $this->as($agente)->postJson("/api/tenants/{$co->tenant->id}/impersonate", [])->assertStatus(422)->assertJsonValidationErrors('reason');
-        $token = $this->as($agente)->postJson("/api/tenants/{$co->tenant->id}/impersonate", ['reason' => 'Revisar el error al cobrar'])->assertOk()->json('access_token');
+        $token = $this->as($agente)->postJson("/api/tenants/{$co->tenant->id}/impersonate", ['reason' => 'Revisar el error al cobrar', 'ticket_id' => $permiso])->assertOk()->json('access_token');
 
         $event = DB::table('audit_events')->where('tenant_id', $co->tenant->id)->where('action', 'impersonation.started')->first();
         expect(json_decode($event->after_data, true)['reason'])->toBe('Revisar el error al cobrar')
@@ -135,15 +137,23 @@ describe('entrar como la empresa y suspender', function () {
         expect($this->as($staff)->getJson('/api/support/access')->json('sessions'))->toBe([]);
     });
 
-    it('si la plataforma lo exige, solo entra con el permiso de la empresa', function () {
+    it('de fábrica soporte solo entra con el permiso vigente de la empresa', function () {
         $co = $this->company();
         $admin = plataforma();
-        $this->as($admin)->putJson('/api/admin/support-settings', ['consent_required' => true])->assertOk();
+        expect(\App\Support\SupportDesk::settings()['consent_required'])->toBeTrue();
 
         $this->as($admin)->postJson("/api/tenants/{$co->tenant->id}/impersonate", ['reason' => 'Revisar la agenda'])->assertStatus(422)->assertJsonValidationErrors('reason');
 
         $id = pedido($this, $co->owner, ['allow_access' => true])->json('ticket.id');
         $this->as($admin)->postJson("/api/tenants/{$co->tenant->id}/impersonate", ['reason' => 'Revisar la agenda', 'ticket_id' => $id])->assertOk();
+    });
+
+    it('si la plataforma apaga el permiso, soporte entra sin pedirlo', function () {
+        $co = $this->company();
+        $admin = plataforma();
+        $this->as($admin)->putJson('/api/admin/support-settings', ['consent_required' => false])->assertOk();
+
+        $this->as($admin)->postJson("/api/tenants/{$co->tenant->id}/impersonate", ['reason' => 'Revisar la agenda'])->assertOk();
     });
 
     it('suspender exige motivo', function () {

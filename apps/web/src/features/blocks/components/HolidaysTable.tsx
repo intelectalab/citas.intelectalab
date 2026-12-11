@@ -10,9 +10,11 @@ import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
 import { useAppointmentPanels } from '@/features/appointments/components/useAppointmentPanels';
-import { apiError, formatDate, formatDateTime, statusStyle } from '@/features/appointments/appointments';
+import { addDays, apiError, formatDate, formatDateTime, statusStyle } from '@/features/appointments/appointments';
+import ResolveAffected from './ResolveAffected';
 import FormHoliday from './FormHoliday';
 import { holidayDueLabel, type Holiday } from '../blocks';
+import type { SedesSchemas } from '@/types/panel';
 
 interface HolidaysTableProps {
   tabs: TabOption[];
@@ -42,6 +44,7 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Holiday | null>(null);
   const [deleting, setDeleting] = useState<Holiday | null>(null);
+  const [bulkDeleting, setBulkDeleting] = useState<{ rows: Holiday[]; clear: () => void } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -50,7 +53,7 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
   const year = filters.year ? Number(filters.year) : null;
 
   const load = useCallback(() => {
-    api.get('/holidays', { params: year ? { year } : {} })
+    api.get<SedesSchemas['HolidayList']>('/holidays', { params: year ? { year } : {} })
       .then((res) => {
         const list: Holiday[] = res.data.holidays ?? [];
         setHolidays(list);
@@ -63,7 +66,7 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
   }, [year, onCount]);
 
   const openReview = useCallback((id: string) => {
-    api.get(`/holidays/${id}`)
+    api.get<SedesSchemas['Holiday']>(`/holidays/${id}`)
       .then((res) => setReviewing(res.data))
       .catch(() => setReviewing(null));
   }, []);
@@ -82,7 +85,7 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
     try {
       setBusy(true);
       setError('');
-      const res = await api.post('/holidays/national', { year: target });
+      const res = await api.post<SedesSchemas['NationalHolidaysLoaded']>('/holidays/national', { year: target });
       setNotice(res.data.message ?? '');
       load();
     } catch (err) {
@@ -106,6 +109,24 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
       setDeleting(null);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const confirmBulkDelete = async () => {
+    if (!bulkDeleting) return;
+
+    try {
+      setBusy(true);
+      setError('');
+      const res = await api.post<SedesSchemas['HolidaysDeleted']>('/holidays/bulk-delete', { ids: bulkDeleting.rows.map((h) => h.id) });
+      setNotice(res.data.message ?? '');
+      bulkDeleting.clear();
+      load();
+    } catch (err) {
+      setError(apiError(err, 'No se pudieron eliminar los feriados.'));
+    } finally {
+      setBusy(false);
+      setBulkDeleting(null);
     }
   };
 
@@ -143,7 +164,7 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
     { header: 'Cuánto falta', value: (h) => holidayDueLabel(h.days_left) },
     { header: 'Feriado', value: (h) => h.name },
     ...(branches.length > 1 ? [{ header: 'Sedes', value: (h: Holiday) => h.branch?.name ?? 'Todas las sedes' }] : []),
-    { header: 'Ese día', value: (h) => (h.closed ? 'La sede cierra' : 'Se atiende') },
+    { header: 'Ese día', value: (h) => (!h.closed ? 'Se atiende' : h.open_from ? `Solo de ${h.open_from} a ${h.open_until}` : 'La sede cierra') },
     { header: 'Citas ese día', type: 'number', value: (h) => h.affected_count },
   ];
 
@@ -186,7 +207,7 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
       header: 'Ese día',
       cell: (h) => (
         <Badge key={`closed-${h.id}`} data-closed={h.closed} tone={h.closed ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'} nowrap>
-          {h.closed ? 'La sede cierra' : 'Se atiende'}
+          {!h.closed ? 'Se atiende' : h.open_from ? `Solo de ${h.open_from} a ${h.open_until}` : 'La sede cierra'}
         </Badge>
       ),
     },
@@ -277,6 +298,16 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
           getItemKey={(h) => h.id}
           entityLabel="feriados"
           metricCards={metricCards}
+          selectionActions={canManage ? (selected, clear) => (
+            <button
+              type="button"
+              data-bulk-delete
+              onClick={() => setBulkDeleting({ rows: selected.filter((h) => h.can_manage), clear })}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-red-200 text-red-700 hover:bg-red-50 transition-colors"
+            >
+              <Trash2 size={14} /> Eliminar {selected.length === 1 ? 'el feriado elegido' : `los ${selected.length} feriados elegidos`}
+            </button>
+          ) : undefined}
         />
       </div>
 
@@ -298,8 +329,11 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
             ) : (
               <>
                 <p className="text-sm text-slate-600">
-                  Estas citas siguen en la agenda aunque ese día la sede cierra. Abre cada una para reprogramarla o cancelarla.
+                  {reviewing.open_from
+                    ? `Estas citas caen fuera del horario de ese día (solo se atiende de ${reviewing.open_from} a ${reviewing.open_until}).`
+                    : 'Estas citas siguen en la agenda aunque ese día la sede cierra.'} Muévelas o cancélalas todas juntas, o abre cada una.
                 </p>
+                <ResolveAffected key={reviewing.id} ids={(reviewing.affected ?? []).map((a) => a.id)} defaultDate={addDays(reviewing.date, 1)} onDone={refresh} />
                 <ul className="border border-slate-200 rounded-xl divide-y divide-slate-100">
                   {(reviewing.affected ?? []).map((a) => (
                     <li key={a.id}>
@@ -343,6 +377,18 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
         isLoading={busy}
         onConfirm={confirmDelete}
         onClose={() => setDeleting(null)}
+      />
+
+      <AppModal
+        isOpen={Boolean(bulkDeleting)}
+        variant="danger"
+        title="Eliminar feriados"
+        message={`Se eliminarán ${bulkDeleting?.rows.length ?? 0} ${bulkDeleting?.rows.length === 1 ? 'feriado' : 'feriados'}. Si alguno es de una fecha que aún no pasa, ese día la agenda volverá a ofrecer horarios.`}
+        confirmText="Sí, eliminar"
+        cancelText="No, mantenerlos"
+        isLoading={busy}
+        onConfirm={confirmBulkDelete}
+        onClose={() => setBulkDeleting(null)}
       />
     </div>
   );

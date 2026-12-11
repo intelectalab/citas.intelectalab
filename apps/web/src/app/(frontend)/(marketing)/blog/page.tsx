@@ -4,14 +4,11 @@ import { Rss } from 'lucide-react';
 import { PostCards, SignupBand } from '@/features/web/components/Sections';
 import { clip, webGet, type WebBusinessType, type WebPost } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
-import { cmsPosts } from '@/cms/read';
 
+import type { SitioSchemas } from '@/types/panel';
 export const revalidate = 60;
 
-interface Payload {
-  items: WebPost[];
-  business_types: WebBusinessType[];
-}
+type Payload = SitioSchemas['BlogPostsPage'];
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ rubro?: string }> }): Promise<Metadata> {
   const { site } = await getSite();
@@ -25,10 +22,9 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 export default async function BlogPage({ searchParams }: { searchParams: Promise<{ rubro?: string }> }) {
   const { rubro } = await searchParams;
   const { site, business_types } = await getSite();
-  const fromCms = await cmsPosts({ rubro: rubro || null, types: business_types });
-  const data = fromCms ? null : await webGet<Payload>(`/web/posts${rubro ? `?rubro=${encodeURIComponent(rubro)}` : ''}`);
-  const posts = fromCms ?? data?.items ?? [];
-  const types = fromCms ? business_types : (data?.business_types ?? []);
+  const data = await webGet<Payload>(`/web/posts${rubro ? `?rubro=${encodeURIComponent(rubro)}` : ''}`);
+  const posts = data?.items ?? [];
+  const types = data?.business_types ?? business_types;
 
   return (
     <>

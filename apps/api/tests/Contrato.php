@@ -21,6 +21,12 @@ final class Contrato
 
     private static function revisar(mixed $valor, array $schema, array $schemas, string $ruta): array
     {
+        if (isset($schema['$ref']) && preg_match('#^\./([\w-]+)\.yaml\#/components/schemas/(\w+)$#', $schema['$ref'], $otro)) {
+            $doc = self::$docs[$otro[1]] ??= Yaml::parseFile(base_path("../../packages/contracts/openapi/panel/{$otro[1]}.yaml"));
+            $ajenos = $doc['components']['schemas'] ?? [];
+
+            return isset($ajenos[$otro[2]]) ? self::revisar($valor, $ajenos[$otro[2]], $ajenos, $ruta) : ["{$ruta}: falta {$otro[2]} en el contrato {$otro[1]}"];
+        }
         if (isset($schema['$ref'])) {
             $nombre = substr($schema['$ref'], strrpos($schema['$ref'], '/') + 1);
 

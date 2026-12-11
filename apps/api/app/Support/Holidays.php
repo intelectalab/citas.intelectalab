@@ -25,6 +25,18 @@ class Holidays
         '12-25' => 'Navidad',
     ];
 
+    public static function national(int $year): array
+    {
+        $easter = Complaints::easter($year);
+        $days = self::NATIONAL + [
+            $easter->copy()->subDays(3)->format('m-d') => 'Jueves Santo',
+            $easter->copy()->subDays(2)->format('m-d') => 'Viernes Santo',
+        ];
+        ksort($days);
+
+        return $days;
+    }
+
     public static function available(): bool
     {
         static $has = null;
@@ -47,7 +59,7 @@ class Holidays
 
         $added = 0;
 
-        foreach (self::NATIONAL as $day => $name) {
+        foreach (self::national($year) as $day => $name) {
             if (in_array($day, $existing, true)) {
                 continue;
             }
@@ -78,5 +90,74 @@ class Holidays
             ->when($closedOnly, fn ($q) => $q->where('closed', true))
             ->orderBy('name')
             ->get();
+    }
+
+    public static function hasHours(): bool
+    {
+        static $has = null;
+
+        return $has ??= self::available() && Schema::hasColumn('holidays', 'open_from');
+    }
+
+    public static function hours(?Holiday $holiday): ?array
+    {
+        if (!$holiday || !self::hasHours() || !$holiday->open_from || !$holiday->open_until) {
+            return null;
+        }
+
+        return ['from' => substr((string) $holiday->open_from, 0, 5), 'until' => substr((string) $holiday->open_until, 0, 5)];
+    }
+
+    public static function closure(Tenant $tenant, string $branchId, string $date): ?array
+    {
+        $holidays = self::on($tenant, $branchId, $date, true);
+
+        if ($holidays->isEmpty()) {
+            return null;
+        }
+
+        $full = $holidays->first(fn (Holiday $h) => self::hours($h) === null);
+        $holiday = $full ?? $holidays->first();
+
+        return ['name' => $holiday->name] + (self::hours($holiday) ?? ['from' => null, 'until' => null]);
+    }
+
+    public static function fullDay(?array $closure): bool
+    {
+        return $closure !== null && $closure['from'] === null;
+    }
+
+    public static function allows(?array $closure, string $start, string $end): bool
+    {
+        if ($closure === null) {
+            return true;
+        }
+
+        return $closure['from'] !== null && $closure['from'] <= $start && $end <= $closure['until'];
+    }
+
+    public static function clip(array $ranges, ?array $closure, string $startKey = 'opens', string $endKey = 'closes'): array
+    {
+        if ($closure === null) {
+            return $ranges;
+        }
+
+        if ($closure['from'] === null) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(fn (array $range) => array_merge($range, [
+            $startKey => max($range[$startKey], $closure['from']),
+            $endKey   => min($range[$endKey], $closure['until']),
+        ]), $ranges), fn (array $range) => $range[$startKey] < $range[$endKey]));
+    }
+
+    public static function describe(?array $closure): string
+    {
+        if ($closure === null) {
+            return '';
+        }
+
+        return $closure['from'] === null ? $closure['name'] : "{$closure['name']}: solo se atiende de {$closure['from']} a {$closure['until']}";
     }
 }

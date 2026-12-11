@@ -67,6 +67,75 @@ class NotificationController extends Controller
         ]);
     }
 
+    public function settings(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user->tenant_id !== null, 404);
+
+        return response()->json(Notifier::settingsOf($user));
+    }
+
+    public function saveSettings(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user->tenant_id !== null, 404);
+        abort_unless(Notifier::personalReady(), 422, 'Falta actualizar la base de datos para guardar qué avisos recibes.');
+
+        $validated = $request->validate([
+            'categories'   => 'sometimes|array',
+            'categories.*' => 'nullable|boolean',
+            'emails'       => 'sometimes|array',
+            'emails.*'     => 'nullable|boolean',
+            'absence_days' => 'sometimes|nullable|integer|min:0|max:30',
+        ], [
+            'absence_days.max' => 'Elige hasta 30 días de anticipación.',
+        ]);
+
+        $saved = $user->getAttribute('notice_settings');
+        $current = is_array($saved) ? $saved : [];
+        $on = $current['on'] ?? [];
+
+        foreach ($validated['categories'] ?? [] as $key => $value) {
+            if (!isset(Notifier::CATEGORIES[$key])) {
+                continue;
+            }
+
+            if ($value === null) {
+                unset($on[$key]);
+            } else {
+                $on[$key] = (bool) $value;
+            }
+        }
+
+        $email = $current['email'] ?? [];
+
+        foreach ($validated['emails'] ?? [] as $key => $value) {
+            if (!isset(Notifier::CATEGORIES[$key])) {
+                continue;
+            }
+
+            if ($value === null) {
+                unset($email[$key]);
+            } else {
+                $email[$key] = (bool) $value;
+            }
+        }
+
+        $settings = ['on' => (object) $on, 'email' => (object) $email];
+
+        if (array_key_exists('absence_days', $validated)) {
+            if ($validated['absence_days'] !== null) {
+                $settings['absence_days'] = (int) $validated['absence_days'];
+            }
+        } elseif (isset($current['absence_days'])) {
+            $settings['absence_days'] = $current['absence_days'];
+        }
+
+        $user->forceFill(['notice_settings' => $settings])->save();
+
+        return response()->json(Notifier::settingsOf($user->refresh()) + ['message' => 'Listo: se guardó qué avisos recibes.']);
+    }
+
     private function mine($user)
     {
         return UserNotification::where('user_id', $user->id)

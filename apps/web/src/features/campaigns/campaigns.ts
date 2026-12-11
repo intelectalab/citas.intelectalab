@@ -1,57 +1,19 @@
-export type CampaignStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'blocked';
+import type { CampanasSchemas } from '@/types/panel';
+export type CampaignStatus = CampanasSchemas['CampaignStatus'];
 
-export type EmailState = 'none' | 'simulated' | 'ok';
+export type EmailState = CampanasSchemas['EmailState'];
 
-export type WhatsAppState = 'not_ready' | 'none' | 'simulated' | 'ok';
+export type WhatsAppState = CampanasSchemas['WhatsAppState'];
 
-export type CampaignChannel = 'email' | 'whatsapp' | 'both';
+export type CampaignChannel = CampanasSchemas['CampaignChannel'];
 
-export interface ChannelResults {
-  sent: number;
-  pending: number;
-  failed: number;
-  skipped: number;
-  simulated: number;
-  delivered: number;
-  read: number;
-  reached?: number;
-  opened?: number;
-  clicked?: number;
-}
+export type ChannelResults = CampanasSchemas['ChannelResults'];
 
-export interface CampaignResults {
-  delivered?: number;
-  read?: number;
-  reached?: number;
-  opened?: number;
-  clicked?: number;
-  buyers?: number;
-  revenue?: number;
-  sent: number;
-  pending: number;
-  failed: number;
-  skipped: number;
-  simulated: number;
-  by_channel?: Partial<Record<'email' | 'whatsapp', ChannelResults>>;
-  booked: { customers: number; appointments: number };
-}
+export type CampaignResults = CampanasSchemas['CampaignResults'];
 
-export interface QuotaState {
-  kind: 'whatsapp' | 'campaign_email';
-  label: string;
-  limit: number | null;
-  used: number;
-  pending: number;
-  remaining: number | null;
-  needed: number;
-  enough: boolean;
-}
+export type QuotaState = CampanasSchemas['QuotaState'];
 
-export interface WhatsAppTemplate {
-  template: string;
-  language: string;
-  params: string[];
-}
+export type WhatsAppTemplate = CampanasSchemas['WhatsAppTemplate'];
 
 export const CHANNEL_LABELS: Record<CampaignChannel, string> = {
   email: 'Correo',
@@ -74,112 +36,29 @@ export const WA_REASON_LABELS: Record<string, string> = {
   no_consent: 'no aceptaron mensajes por WhatsApp',
 };
 
-export interface Segment {
-  group: string;
-  service_id?: string;
-  branch_id?: string;
-  tag_id?: string;
-  only_branch?: string;
-}
+export type Segment = CampanasSchemas['Segment'];
 
-export interface Campaign {
-  id: string;
-  name: string;
-  status: CampaignStatus;
-  status_label: string;
-  segment: Segment;
-  channel?: CampaignChannel;
-  channel_label?: string;
-  whatsapp?: WhatsAppTemplate | null;
-  blocked?: string | null;
-  audience: string;
-  subject: string;
-  body: string;
-  coupon: { id: string; code: string; description: string | null } | null;
-  scheduled_at: string | null;
-  sent_at: string | null;
-  created_at: string;
-  by: string | null;
-  stats: { audience?: number; eligible?: number; no_consent?: number; no_email?: number };
-  results: CampaignResults | null;
-  editable: boolean;
-}
+export type Campaign = CampanasSchemas['Campaign'];
 
-export interface Recipient {
-  id: string;
-  customer: { id: string; name: string };
-  channel?: 'email' | 'whatsapp';
-  email: string | null;
-  to?: string | null;
-  state: 'skipped' | 'sent' | 'simulated' | 'delivered' | 'read' | 'pending' | 'failed';
-  label: string;
-  reason: string | null;
-  sent_at: string | null;
-}
+export type Recipient = CampanasSchemas['Recipient'];
 
-export interface BookedAppointment {
-  id: string;
-  code: string;
-  customer: { id: string; name: string };
-  service: string | null;
-  starts_at: string;
-  created_at: string;
-}
+export type BookedAppointment = CampanasSchemas['BookedAppointment'];
 
-export interface CampaignDetail extends Campaign {
-  recipients: Recipient[];
-  booked_list: BookedAppointment[];
-  booked_days: number;
-  email: { state: EmailState; label: string };
-  whatsapp_state?: { state: WhatsAppState; label: string };
-}
+export type CampaignDetail = CampanasSchemas['CampaignDetail'];
 
-export interface Group {
-  key: string;
-  label: string;
-  hint: string;
-  needs: 'service' | 'branch' | 'tag' | null;
-}
+export type Group = CampanasSchemas['Group'];
 
-export interface Variable {
-  token: string;
-  label: string;
-}
+export type Variable = CampanasSchemas['Variable'];
 
-export interface CampaignOptions {
-  groups: Group[];
-  services: { id: string; name: string }[];
-  branches: { id: string; name: string }[];
-  tags?: { id: string; name: string; color: string | null; customers: number }[];
-  coupons: { id: string; code: string; description: string | null; benefit: string }[];
-  variables: Variable[];
-  volume_warning: number;
-  email: { state: EmailState; label: string };
-  whatsapp?: { state: WhatsAppState; label: string };
-  channels?: { key: CampaignChannel; label: string }[];
-  wa_variables?: { key: string; label: string }[];
-  wa_max_params?: number;
-  quota?: { email: QuotaState; whatsapp: QuotaState };
-  branch_scope?: { branch_id: string; branch_name: string | null; can_choose: boolean } | null;
-}
+export type CampaignOptions = CampanasSchemas['CampaignOptions'];
 
-export interface Audience {
-  total: number;
-  eligible: number;
-  no_consent: number;
-  no_email: number;
-  channel?: CampaignChannel;
-  channels?: Partial<Record<'email' | 'whatsapp', Record<string, number>>>;
-  quota?: Partial<Record<'email' | 'whatsapp', QuotaState>>;
-  sample?: { first_name: string; name: string } | null;
-}
+export type Audience = CampanasSchemas['Audience'];
 
-export interface SegmentCount {
-  key: string;
-  label: string;
-  hint: string;
-  count: number;
-}
+export type SegmentCount = CampanasSchemas['SegmentCount'];
+
+export type CampaignList = CampanasSchemas['CampaignList'];
+
+export type SegmentsList = CampanasSchemas['SegmentsList'];
 
 export const COUPON_TOKEN = '[Cupón]';
 

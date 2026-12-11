@@ -76,6 +76,18 @@ class DataBackup
                     ->map(fn ($p) => [$p->name, $p->sku ?? null, self::num($p->price)]), ['Precio']);
         }
 
+        if (Schema::hasTable('care_records')) {
+            $sheets[] = self::sheet('Fichas firmadas', ['Firmada', 'Código del cliente', 'Cliente', 'Dependiente', 'Ficha', 'Profesional', 'Cita', 'Privada', 'Contenido', 'Notas agregadas'],
+                \App\Platform\AllTenants::query(\App\Models\CareRecord::class, fn ($q) => $q->where('tenant_id', $tenant->id)->where('status', \App\Models\CareRecord::SIGNED)
+                    ->with(['customer', 'dependent', 'professional', 'appointment', 'addenda'])->orderBy('signed_at')->limit(self::LIMIT)->get())
+                    ->map(fn (\App\Models\CareRecord $r) => [
+                        $when($r->signed_at), $r->customer instanceof \App\Models\Customer ? $r->customer->code : null, $r->customer ? Person::name($r->customer) : null, $r->dependent instanceof \App\Models\CustomerDependent ? $r->dependent->name : null, $r->template_name,
+                        $r->professional instanceof \App\Models\Professional ? $r->professional->display_name : null, $r->appointment instanceof \App\Models\Appointment ? $r->appointment->code : null, $r->is_private ? 'Sí' : 'No',
+                        RecordFields::asText((array) ($r->template_snapshot ?? []), (array) ($r->data ?? [])),
+                        $r->addenda->map(fn ($note) => $note instanceof \App\Models\CareRecordAddendum ? $when($note->created_at) . ' · ' . $note->note : null)->filter()->implode("\n") ?: null,
+                    ]));
+        }
+
         return $sheets;
     }
 

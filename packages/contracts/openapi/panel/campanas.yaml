@@ -1,0 +1,684 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Campanas
+  version: 1.0.0
+  description: Respuestas de campañas que usa el panel (y la baja de promociones pública). Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /campaigns:
+    get:
+      operationId: campaignsList
+      summary: Campañas de la empresa con el estado del correo, de WhatsApp y del cupo del mes
+      responses:
+        '200':
+          description: Campañas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignList'
+    post:
+      operationId: storeCampaign
+      summary: Crea una campaña (envío ahora, programado o borrador)
+      responses:
+        '201':
+          description: Campaña creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+  /campaigns/options:
+    get:
+      operationId: campaignOptions
+      summary: Grupos, servicios, sedes, etiquetas, cupones, variables, canales y cupos para armar una campaña
+      responses:
+        '200':
+          description: Opciones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignOptions'
+  /campaigns/audience:
+    post:
+      operationId: campaignAudience
+      summary: Cuenta a quién le llegaría la campaña por canal y el cupo que usaría
+      responses:
+        '200':
+          description: Público de la campaña
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Audience'
+  /campaigns/segments:
+    get:
+      operationId: campaignSegments
+      summary: Grupos de clientes con cuántos hay en cada uno
+      responses:
+        '200':
+          description: Grupos con conteo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SegmentsList'
+  /campaigns/{campaign}:
+    get:
+      operationId: showCampaign
+      summary: Detalle de la campaña con destinatarios y citas agendadas después
+      parameters:
+        - in: path
+          name: campaign
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de la campaña
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignDetail'
+    put:
+      operationId: updateCampaign
+      summary: Cambia una campaña programada o en borrador
+      parameters:
+        - in: path
+          name: campaign
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Campaña cambiada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+  /campaigns/{campaign}/cancel:
+    post:
+      operationId: cancelCampaign
+      summary: Cancela una campaña programada
+      parameters:
+        - in: path
+          name: campaign
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Campaña cancelada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campaign'
+  /promotions/unsubscribe/{recipient}:
+    get:
+      operationId: unsubscribeShow
+      summary: Página pública para dejar de recibir promociones
+      parameters:
+        - in: path
+          name: recipient
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Estado de la baja
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsubscribeState'
+    post:
+      operationId: unsubscribe
+      summary: Da de baja las promociones del cliente
+      parameters:
+        - in: path
+          name: recipient
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Baja hecha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsubscribeState'
+  /promotions/unsubscribe/{recipient}/undo:
+    post:
+      operationId: resubscribe
+      summary: Deshace la baja de promociones hecha desde el mismo enlace
+      parameters:
+        - in: path
+          name: recipient
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Baja deshecha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsubscribeState'
+components:
+  schemas:
+    CampaignList:
+      type: object
+      required: [campaigns, email, whatsapp, quota]
+      properties:
+        campaigns:
+          type: array
+          items:
+            $ref: '#/components/schemas/Campaign'
+        email:
+          $ref: '#/components/schemas/EmailStatus'
+        whatsapp:
+          $ref: '#/components/schemas/WhatsAppStatus'
+        quota:
+          $ref: '#/components/schemas/QuotaPair'
+    QuotaPair:
+      type: object
+      required: [email, whatsapp]
+      properties:
+        email:
+          $ref: '#/components/schemas/QuotaState'
+        whatsapp:
+          $ref: '#/components/schemas/QuotaState'
+    EmailStatus:
+      type: object
+      required: [state, label]
+      properties:
+        state:
+          $ref: '#/components/schemas/EmailState'
+        label:
+          type: string
+    WhatsAppStatus:
+      type: object
+      required: [state, label]
+      properties:
+        state:
+          $ref: '#/components/schemas/WhatsAppState'
+        label:
+          type: string
+    SegmentsList:
+      type: object
+      required: [segments, branch]
+      properties:
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SegmentCount'
+        branch:
+          type: string
+          nullable: true
+    CampaignStatus:
+      type: string
+      enum: [draft, scheduled, sending, sent, cancelled, blocked]
+    EmailState:
+      type: string
+      enum: [none, simulated, ok]
+    WhatsAppState:
+      type: string
+      enum: [not_ready, none, simulated, ok]
+    CampaignChannel:
+      type: string
+      enum: [email, whatsapp, both]
+    ChannelResults:
+      type: object
+      required: [sent, pending, failed, skipped, simulated, delivered, read, reached, opened, clicked]
+      properties:
+        sent:
+          type: number
+        pending:
+          type: number
+        failed:
+          type: number
+        skipped:
+          type: number
+        simulated:
+          type: number
+        delivered:
+          type: number
+        read:
+          type: number
+        reached:
+          type: number
+        opened:
+          type: number
+        clicked:
+          type: number
+    CampaignResults:
+      type: object
+      required: [delivered, read, reached, opened, clicked, buyers, revenue, sent, pending, failed, skipped, simulated, by_channel, booked]
+      properties:
+        delivered:
+          type: number
+        read:
+          type: number
+        reached:
+          type: number
+        opened:
+          type: number
+        clicked:
+          type: number
+        buyers:
+          type: number
+        revenue:
+          type: number
+        sent:
+          type: number
+        pending:
+          type: number
+        failed:
+          type: number
+        skipped:
+          type: number
+        simulated:
+          type: number
+        by_channel:
+          type: object
+          properties:
+            email:
+              $ref: '#/components/schemas/ChannelResults'
+            whatsapp:
+              $ref: '#/components/schemas/ChannelResults'
+        booked:
+          type: object
+          required: [customers, appointments]
+          properties:
+            customers:
+              type: number
+            appointments:
+              type: number
+    QuotaState:
+      type: object
+      required: [kind, label, limit, used, pending, remaining, needed, enough]
+      properties:
+        kind:
+          type: string
+          enum: [whatsapp, campaign_email]
+        label:
+          type: string
+        limit:
+          type: number
+          nullable: true
+        used:
+          type: number
+        pending:
+          type: number
+        remaining:
+          type: number
+          nullable: true
+        needed:
+          type: number
+        enough:
+          type: boolean
+    WhatsAppTemplate:
+      type: object
+      required: [template, language, params]
+      properties:
+        template:
+          type: string
+        language:
+          type: string
+        params:
+          type: array
+          items:
+            type: string
+    Segment:
+      type: object
+      required: [group]
+      properties:
+        group:
+          type: string
+        service_id:
+          type: string
+        branch_id:
+          type: string
+        tag_id:
+          type: string
+        only_branch:
+          type: string
+    Campaign:
+      type: object
+      required: [id, name, status, status_label, segment, channel, channel_label, whatsapp, blocked, audience, subject, body, coupon, scheduled_at, sent_at, created_at, by, stats, results, editable]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/CampaignStatus'
+        status_label:
+          type: string
+        segment:
+          $ref: '#/components/schemas/Segment'
+        channel:
+          $ref: '#/components/schemas/CampaignChannel'
+        channel_label:
+          type: string
+        whatsapp:
+          allOf:
+            -
+              $ref: '#/components/schemas/WhatsAppTemplate'
+          nullable: true
+        blocked:
+          type: string
+          nullable: true
+        audience:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+        coupon:
+          type: object
+          required: [id, code, description]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            description:
+              type: string
+              nullable: true
+          nullable: true
+        scheduled_at:
+          type: string
+          nullable: true
+        sent_at:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        by:
+          type: string
+          nullable: true
+        stats:
+          type: object
+          properties:
+            audience:
+              type: number
+            eligible:
+              type: number
+            no_consent:
+              type: number
+            no_email:
+              type: number
+        results:
+          allOf:
+            -
+              $ref: '#/components/schemas/CampaignResults'
+          nullable: true
+        editable:
+          type: boolean
+    Recipient:
+      type: object
+      required: [id, customer, channel, email, to, state, label, reason, sent_at]
+      properties:
+        id:
+          type: string
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        channel:
+          type: string
+          enum: [email, whatsapp]
+        email:
+          type: string
+          nullable: true
+        to:
+          type: string
+          nullable: true
+        state:
+          type: string
+          enum: [skipped, sent, simulated, delivered, read, pending, failed]
+        label:
+          type: string
+        reason:
+          type: string
+          nullable: true
+        sent_at:
+          type: string
+          nullable: true
+    BookedAppointment:
+      type: object
+      required: [id, code, customer, service, starts_at, created_at]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        service:
+          type: string
+          nullable: true
+        starts_at:
+          type: string
+        created_at:
+          type: string
+    CampaignDetail:
+      allOf:
+        -
+          $ref: '#/components/schemas/Campaign'
+        -
+          type: object
+          required: [recipients, booked_list, booked_days, email, whatsapp_state]
+          properties:
+            recipients:
+              type: array
+              items:
+                $ref: '#/components/schemas/Recipient'
+            booked_list:
+              type: array
+              items:
+                $ref: '#/components/schemas/BookedAppointment'
+            booked_days:
+              type: number
+            email:
+              $ref: '#/components/schemas/EmailStatus'
+            whatsapp_state:
+              $ref: '#/components/schemas/WhatsAppStatus'
+    Group:
+      type: object
+      required: [key, label, hint, needs]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        hint:
+          type: string
+        needs:
+          type: string
+          enum: [service, branch, tag]
+          nullable: true
+    Variable:
+      type: object
+      required: [token, label]
+      properties:
+        token:
+          type: string
+        label:
+          type: string
+    CampaignOptions:
+      type: object
+      required: [groups, services, branches, tags, coupons, variables, volume_warning, email, whatsapp, channels, wa_variables, wa_max_params, quota, branch_scope]
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/Group'
+        services:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        tags:
+          type: array
+          items:
+            type: object
+            required: [id, name, color, customers]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              color:
+                type: string
+                nullable: true
+              customers:
+                type: number
+        coupons:
+          type: array
+          items:
+            type: object
+            required: [id, code, description, benefit]
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+              description:
+                type: string
+                nullable: true
+              benefit:
+                type: string
+        variables:
+          type: array
+          items:
+            $ref: '#/components/schemas/Variable'
+        volume_warning:
+          type: number
+        email:
+          $ref: '#/components/schemas/EmailStatus'
+        whatsapp:
+          $ref: '#/components/schemas/WhatsAppStatus'
+        channels:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key:
+                $ref: '#/components/schemas/CampaignChannel'
+              label:
+                type: string
+        wa_variables:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+        wa_max_params:
+          type: number
+        quota:
+          $ref: '#/components/schemas/QuotaPair'
+        branch_scope:
+          type: object
+          required: [branch_id, branch_name, can_choose]
+          properties:
+            branch_id:
+              type: string
+            branch_name:
+              type: string
+              nullable: true
+            can_choose:
+              type: boolean
+          nullable: true
+    Audience:
+      type: object
+      required: [total, eligible, no_consent, no_email, channel, channels, quota, sample]
+      properties:
+        total:
+          type: number
+        eligible:
+          type: number
+        no_consent:
+          type: number
+        no_email:
+          type: number
+        channel:
+          $ref: '#/components/schemas/CampaignChannel'
+        channels:
+          type: object
+          properties:
+            email:
+              type: object
+              additionalProperties:
+                type: number
+            whatsapp:
+              type: object
+              additionalProperties:
+                type: number
+        quota:
+          type: object
+          properties:
+            email:
+              $ref: '#/components/schemas/QuotaState'
+            whatsapp:
+              $ref: '#/components/schemas/QuotaState'
+        sample:
+          type: object
+          required: [first_name, name]
+          properties:
+            first_name:
+              type: string
+            name:
+              type: string
+          nullable: true
+    SegmentCount:
+      type: object
+      required: [key, label, hint, count]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        hint:
+          type: string
+        count:
+          type: number
+    UnsubscribeState:
+      type: object
+      required: [company, name, unsubscribed, can_undo]
+      properties:
+        company:
+          type: string
+        name:
+          type: string
+        unsubscribed:
+          type: boolean
+        can_undo:
+          type: boolean

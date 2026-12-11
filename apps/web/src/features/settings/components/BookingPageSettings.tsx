@@ -12,27 +12,10 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 
-type Social = 'instagram' | 'facebook' | 'tiktok' | 'whatsapp';
+import type { CanalesSchemas } from '@/types/panel';
+type Social = CanalesSchemas['Social'];
 
-interface PageData {
-  url: string;
-  slug: string;
-  open: boolean;
-  module: boolean;
-  enabled: boolean;
-  published?: boolean;
-  widget?: string;
-  button?: string;
-  policies?: string[];
-  message?: string;
-  page: {
-    title: string;
-    description: string | null;
-    cover_url: string | null;
-    socials: Record<Social, string | null>;
-    show_policies: boolean;
-  };
-}
+type PageData = CanalesSchemas['BookingPage'];
 
 const SOCIALS: { key: Social; label: string; placeholder: string }[] = [
   { key: 'instagram', label: 'Instagram', placeholder: '@tuempresa' },

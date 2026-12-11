@@ -7,12 +7,16 @@ import { ArrowLeft, ArrowRight, CalendarCheck, Check, ChevronLeft, ChevronRight,
 import { api } from '@/lib/axios';
 import { makeVocabulary, useVocabulary } from '@/hooks/useVocabulary';
 import Select from '@/app/components/common/Select';
+import TimeField from '@/app/components/common/TimeField';
 import { addDays, dateOf, formatDate, timeOf, todayISO } from '@/features/appointments/appointments';
 import { portalError, type PortalAppointment, type PortalAvailability, type PortalCatalog, type PortalDay, type PortalDependent, type PortalOverview, type PortalService } from '../portal';
 import { money } from '@/features/sales/sales';
 import GuestFields, { emptyGuest, guestAsk, guestReady, type GuestData } from './GuestFields';
 import CancelTimelineBox from './CancelTimelineBox';
 import { cancelTimeline } from '../cancelTimeline';
+import type { PortalSchemas, ReservaSchemas } from '@/types/panel';
+
+type Booked = PortalSchemas['PortalAppointment'] | PortalSchemas['PortalDepositHold'] | ReservaSchemas['PublicBooked'] | ReservaSchemas['PublicDepositHold'];
 
 export interface GuestBooking {
   slug: string;
@@ -56,6 +60,7 @@ const newKey = () =>
     : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
 const DAYS_PER_PAGE = 7;
+const WEEK: [number, string][] = [[1, 'Lunes'], [2, 'Martes'], [3, 'Miércoles'], [4, 'Jueves'], [5, 'Viernes'], [6, 'Sábado'], [0, 'Domingo']];
 const SEARCH_DAYS = 21;
 
 const optionClass = (active: boolean, disabled = false) =>
@@ -75,6 +80,8 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
   const base = guest ? `/public/booking/${guest.slug}` : '/portal';
   const [you, setYou] = useState<GuestData>(emptyGuest);
   const [requestKey, setRequestKey] = useState(newKey);
+  const [hold, setHold] = useState<{ token: string; held_until: string } | null>(null);
+  const [holding, setHolding] = useState(false);
   const [portalInfo, setPortalInfo] = useState<{ email: string | null; first_use: boolean; known?: boolean } | null>(null);
 
   const [dependentId, setDependentId] = useState(overview.dependents.items.length === 1 ? overview.dependents.items[0].id : '');
@@ -102,10 +109,16 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
 
   const [waitOpen, setWaitOpen] = useState(false);
   const [waitTime, setWaitTime] = useState('any');
+  const [waitFrom, setWaitFrom] = useState('');
+  const [waitTo, setWaitTo] = useState('');
   const [waitDays, setWaitDays] = useState('');
+  const [waitWeek, setWaitWeek] = useState<Record<number, string>>({});
   const [savingWait, setSavingWait] = useState(false);
 
   const joinWaitlist = async () => {
+    if (waitTime === 'custom' && (!waitFrom || !waitTo)) return setError('Indica desde qué hora y hasta qué hora te sirve.');
+    if (waitTime === 'custom' && waitTo <= waitFrom) return setError('La hora final debe ser posterior a la inicial.');
+    if (waitTime === 'days' && Object.keys(waitWeek).length === 0) return setError('Elige al menos un día de la semana.');
     try {
       setSavingWait(true);
       setError('');
@@ -115,6 +128,8 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
         professional_id: professionalId || null,
         customer_dependent_id: dependentId || null,
         time_of_day: waitTime,
+        ...(waitTime === 'custom' ? { time_from: waitFrom, time_to: waitTo } : {}),
+        ...(waitTime === 'days' ? { windows: Object.entries(waitWeek).map(([day, part]) => ({ day: Number(day), from: part === 'afternoon' ? '13:00' : null, to: part === 'morning' ? '13:00' : null })) } : {}),
         within_days: waitDays ? Number(waitDays) : null,
       });
       onWaitlisted();
@@ -177,15 +192,16 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
   const lastDay = addDays(todayISO(), Math.max(1, policies.max_days_ahead));
 
   const loadTimes = (day: string) =>
-    api.get(`${base}/availability`, {
+    api.get<PortalAvailability>(`${base}/availability`, {
       params: {
         service_id: serviceId,
         branch_id: branchId,
         date: day,
         ...(professionalId ? { professional_id: professionalId } : {}),
         ...(reschedule ? { ignore_id: reschedule.id } : {}),
+        ...(hold ? { hold_token: hold.token } : {}),
       },
-    }).then((res) => res.data as PortalAvailability);
+    }).then((res) => res.data);
 
   useEffect(() => {
     if (step !== 'when' || !serviceId || !branchId) return;
@@ -202,7 +218,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
   const daysUrl = guest ? `/public/booking/${guest.slug}/days` : '/portal/availability/days';
 
   const loadDays = (from: string, count = 7) =>
-    api.get(daysUrl, {
+    api.get<PortalSchemas['PortalDaysData']>(daysUrl, {
       params: {
         service_id: serviceId,
         branch_id: branchId,
@@ -210,8 +226,9 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
         days: count,
         ...(professionalId ? { professional_id: professionalId } : {}),
         ...(reschedule ? { ignore_id: reschedule.id } : {}),
+        ...(hold ? { hold_token: hold.token } : {}),
       },
-    }).then((res) => (res.data?.days ?? []) as PortalDay[]);
+    }).then((res) => res.data?.days ?? []);
 
   useEffect(() => {
     if (step !== 'when' || !serviceId || !branchId) return;
@@ -289,7 +306,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
     try {
       setSavingPet(true);
       setError('');
-      const res = await api.post('/portal/dependents', { name: pet.name, species: pet.species || null });
+      const res = await api.post<PortalDependent>('/portal/dependents', { name: pet.name, species: pet.species || null });
       onDependentAdded(res.data);
       setDependentId(res.data.id);
       setAddingPet(false);
@@ -313,7 +330,38 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
     }
   })();
 
-  const goNext = () => { setError(''); if (guest && stepIndex === 0) guest.onStart?.(); setStepIndex((index) => Math.min(index + 1, steps.length - 1)); };
+  const holdSlot = async (): Promise<boolean> => {
+    if (isReschedule || !policies.hold_minutes) return true;
+    try {
+      setHolding(true);
+      const res = await api.post<{ hold: { token: string; held_until: string } | null }>(guest ? `${base}/hold` : '/portal/holds', {
+        service_id: serviceId,
+        branch_id: branchId,
+        professional_id: professionalId || null,
+        starts_at: `${date}T${time}`,
+        ...(hold ? { hold_token: hold.token } : {}),
+      });
+      setHold(res.data?.hold ?? null);
+      return true;
+    } catch (err: any) {
+      setError(portalError(err, 'No se pudo apartar el horario.'));
+      if (err?.response?.data?.code === 'SLOT_UNAVAILABLE') {
+        setTime('');
+        setAvailability(null);
+        loadTimes(date).then(setAvailability).catch(() => undefined);
+      }
+      return false;
+    } finally {
+      setHolding(false);
+    }
+  };
+
+  const goNext = async () => {
+    setError('');
+    if (step === 'when' && !(await holdSlot())) return;
+    if (guest && stepIndex === 0) guest.onStart?.();
+    setStepIndex((index) => Math.min(index + 1, steps.length - 1));
+  };
   const goBack = () => { setError(''); if (stepIndex === 0) onExit(); else setStepIndex((index) => index - 1); };
   const goTo = (target: Step) => { const index = steps.indexOf(target); if (index >= 0) { setError(''); setStepIndex(index); } };
 
@@ -323,9 +371,9 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
       setError('');
       const startsAt = `${date}T${time}`;
       const res = reschedule
-        ? await api.post(`/portal/appointments/${reschedule.id}/reschedule`, { starts_at: startsAt })
+        ? await api.post<Booked>(`/portal/appointments/${reschedule.id}/reschedule`, { starts_at: startsAt })
         : guest
-          ? await api.post(`${base}/appointments`, {
+          ? await api.post<Booked>(`${base}/appointments`, {
               service_id: serviceId,
               branch_id: branchId,
               professional_id: professionalId || null,
@@ -345,25 +393,28 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
               website: you.website,
               request_key: requestKey,
               channel: guest.channel ?? null,
+              ...(hold ? { hold_token: hold.token } : {}),
               ...(captcha ? { turnstile_token: captcha } : {}),
             })
-          : await api.post('/portal/appointments', {
+          : await api.post<Booked>('/portal/appointments', {
               service_id: serviceId,
               branch_id: branchId,
               professional_id: professionalId || null,
               customer_dependent_id: dependentId || null,
               starts_at: startsAt,
               notes: notes.trim() || null,
+              ...(hold ? { hold_token: hold.token } : {}),
             });
-      if (res.status === 202 && res.data?.deposit?.token) {
-        router.push(`/pay/${res.data.deposit.token}`);
+      const deposit = res.data.deposit;
+      if (res.status === 202 && deposit && 'token' in deposit) {
+        router.push(`/pay/${deposit.token}`);
         return;
       }
       if (guest) {
-        setPortalInfo(res.data?.portal ?? null);
+        setPortalInfo('portal' in res.data ? res.data.portal : null);
         guest.onBooked?.({ value: service ? Number(service.price) : null, service: service?.name ?? null });
       }
-      setDone(res.data);
+      if ('id' in res.data) setDone(res.data);
     } catch (err: any) {
       setError(portalError(err, 'No se pudo completar la reserva.'));
       if (guest && err?.response?.status !== 409) setRequestKey(newKey());
@@ -629,9 +680,13 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
             ))
         )}
 
-        {step === 'branch' && catalog.branches.filter((item) => !service?.branch_ids?.length || service.branch_ids.includes(item.id)).map((item) => (
+        {step === 'branch' && catalog.branches.filter((item) => (!service?.branch_ids?.length || service.branch_ids.includes(item.id)) && (!service?.staffed_branch_ids || service.staffed_branch_ids.includes(item.id))).map((item) => (
           <button key={item.id} type="button" data-branch={item.name} aria-pressed={branchId === item.id} onClick={() => { setBranchId(item.id); setProfessionalId(''); setTime(''); }} className={optionClass(branchId === item.id)}>
-            <span className="flex-1 text-sm font-bold text-slate-800">{item.name}</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-bold text-slate-800">{item.name}</span>
+              {item.address && <span className="block text-xs text-slate-500 mt-0.5" data-branch-address>{item.address}</span>}
+              {item.hours && <span className="block text-xs text-slate-500 mt-0.5" data-branch-hours>Atiende: {item.hours}</span>}
+            </span>
             {service && Object.keys(service.branch_prices ?? {}).length > 0 && (
               <span className="text-sm font-extrabold text-brand-ink shrink-0" data-branch-price>{money(Number(service.branch_prices?.[item.id] ?? service.price))}</span>
             )}
@@ -675,7 +730,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
                 {days.map((day) => {
                   const info = dayCounts[day];
                   const empty = info ? info.free === 0 : false;
-                  const label = !info ? formatDate(day, { month: 'short' }).replace('.', '') : info.free > 0 ? `${info.free} ${info.free === 1 ? 'libre' : 'libres'}` : info.state === 'closed' ? 'Cerrado' : info.state === 'out' ? '—' : day === todayISO() ? 'Sin cupo' : 'Lleno';
+                  const label = !info ? formatDate(day, { month: 'short' }).replace('.', '') : info.free > 0 ? `${info.free} ${info.free === 1 ? 'libre' : 'libres'}` : info.holiday ? 'Feriado' : info.state === 'closed' ? 'Cerrado' : info.state === 'out' ? '—' : day === todayISO() ? 'Sin cupo' : 'Lleno';
                   return (
                     <button
                       key={day}
@@ -714,7 +769,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
               <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={15} className="animate-spin" /> Buscando horarios...</p>
             ) : times.length === 0 ? (
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3" data-no-times>
-                <p className="text-sm text-slate-600">No hay horarios libres este día.</p>
+                <p className="text-sm text-slate-600" data-holiday-note={(availability?.holiday ?? dayCounts[date]?.holiday) ? '' : undefined}>{(availability?.holiday ?? dayCounts[date]?.holiday) ? `Es feriado (${availability?.holiday ?? dayCounts[date]?.holiday}): ese día no se atiende.` : 'No hay horarios libres este día.'}</p>
                 <button
                   type="button"
                   data-action="next-day"
@@ -753,6 +808,11 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
             )}
 
             {!isReschedule && !guest && !loadingTimes && policies.waitlist_enabled !== false && (
+              times.length > 0 && !waitOpen ? (
+                <button type="button" data-action="open-waitlist" data-waitlist-link onClick={() => setWaitOpen(true)} className="text-xs font-semibold text-slate-500 hover:text-brand-ink underline underline-offset-2">
+                  ¿Ningún horario te sirve? Avísame si se libera otro
+                </button>
+              ) : (
               <div className="p-4 rounded-2xl border border-dashed border-slate-300 bg-white space-y-3" data-waitlist-box>
                 {!waitOpen ? (
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -781,6 +841,8 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
                           { value: 'any', label: 'A cualquier hora' },
                           { value: 'morning', label: 'Por la mañana (hasta la 1 p. m.)' },
                           { value: 'afternoon', label: 'Por la tarde (desde la 1 p. m.)' },
+                          { value: 'custom', label: 'Entre dos horas que yo elijo' },
+                          { value: 'days', label: 'Solo algunos días de la semana' },
                         ]}
                       />
                       <Select
@@ -795,6 +857,56 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
                         ]}
                       />
                     </div>
+                    {waitTime === 'days' && (
+                      <div className="space-y-2" data-wait-week>
+                        <div className="flex flex-wrap gap-1.5">
+                          {WEEK.map(([day, label]) => (
+                            <button
+                              key={day}
+                              type="button"
+                              data-wait-day={day}
+                              aria-pressed={day in waitWeek}
+                              onClick={() => setWaitWeek((current) => {
+                                const next = { ...current };
+                                if (day in next) delete next[day]; else next[day] = 'any';
+                                return next;
+                              })}
+                              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${day in waitWeek ? 'border-brand bg-brand text-white' : 'border-slate-200 text-slate-600 hover:border-slate-300'}`}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        {WEEK.filter(([day]) => day in waitWeek).map(([day, label]) => (
+                          <div key={day} className="grid grid-cols-[6rem_1fr] items-center gap-2" data-wait-day-part={day}>
+                            <span className="text-xs font-semibold text-slate-700">{label}</span>
+                            <Select
+                              ariaLabel={`Hora que te sirve el ${label.toLowerCase()}`}
+                              clearable={false}
+                              value={waitWeek[day]}
+                              onChange={(e) => setWaitWeek((current) => ({ ...current, [day]: String(e.target.value) }))}
+                              options={[
+                                { value: 'any', label: 'A cualquier hora' },
+                                { value: 'morning', label: 'Por la mañana' },
+                                { value: 'afternoon', label: 'Por la tarde' },
+                              ]}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {waitTime === 'custom' && (
+                      <div className="grid grid-cols-2 gap-3" data-wait-range>
+                        <div>
+                          <label className="block text-xs text-slate-500 mb-1" htmlFor="portal-wait-from">Desde las</label>
+                          <TimeField id="portal-wait-from" value={waitFrom} onChange={setWaitFrom} />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-slate-500 mb-1" htmlFor="portal-wait-to">Hasta las</label>
+                          <TimeField id="portal-wait-to" value={waitTo} onChange={setWaitTo} />
+                        </div>
+                      </div>
+                    )}
                     <p className="text-xs text-slate-500">
                       {professionalId ? 'Esperarás un horario con quien elegiste.' : `Te servirá un horario con cualquier ${vocab.pro.toLowerCase()}.`} Lo verás en "Mis citas" apenas haya uno libre.
                     </p>
@@ -815,12 +927,19 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
                   </>
                 )}
               </div>
+              )
             )}
           </div>
         )}
 
         {step === 'review' && (
           <div className="space-y-4">
+            {hold && (
+              <p data-slot-held className="flex items-start gap-2 text-xs font-medium text-brand-ink bg-brand-soft/20 rounded-xl px-3 py-2">
+                <Clock size={14} className="shrink-0 mt-0.5" />
+                Te guardamos este horario hasta las {new Date(hold.held_until).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}. Termina tu reserva antes de esa hora para no perderlo.
+              </p>
+            )}
             <dl className="rounded-2xl border border-slate-200 divide-y divide-slate-100" data-summary>
               {([
                 ['Servicio', reschedule?.service?.name ?? service?.name, 'service'],
@@ -967,7 +1086,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
           <button
             type="button"
             data-action="next"
-            disabled={!canContinue}
+            disabled={!canContinue || holding}
             onClick={goNext}
             className="flex items-center gap-1.5 px-5 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover transition-colors disabled:opacity-40"
           >

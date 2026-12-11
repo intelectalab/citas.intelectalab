@@ -1,0 +1,317 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Lista de espera
+  version: 1.0.0
+  description: Respuestas de lista de espera que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /waitlist:
+    get:
+      operationId: waitlist
+      summary: Lista de espera con filtros
+      responses:
+        '200':
+          description: Lista de espera con filtros. Con page llega una página con orden y conteos hechos en el servidor.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: '#/components/schemas/WaitlistEntry'
+                  - $ref: '#/components/schemas/WaitlistPage'
+    post:
+      operationId: storeWaitlist
+      summary: Anota a un cliente en la lista de espera
+      responses:
+        '201':
+          description: Anota a un cliente en la lista de espera
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaitlistEntry'
+        '409':
+          description: Anota a un cliente en la lista de espera
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaitlistError'
+  /waitlist/{entry}:
+    put:
+      operationId: updateWaitlist
+      summary: Cambia fechas, horario o notas
+      parameters:
+        - in: path
+          name: entry
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambia fechas, horario o notas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaitlistEntry'
+  /waitlist/{entry}/status:
+    post:
+      operationId: changeWaitlistStatus
+      summary: Avisa, vuelve a espera o quita de la lista
+      parameters:
+        - in: path
+          name: entry
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Avisa, vuelve a espera o quita de la lista
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaitlistStatusResult'
+  /waitlist/{entry}/slots:
+    get:
+      operationId: waitlistSlots
+      summary: Horarios libres que le sirven
+      parameters:
+        - in: path
+          name: entry
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Horarios libres que le sirven
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaitlistSlots'
+components:
+  schemas:
+    WaitlistEntry:
+      type: object
+      required: [id, status, status_name, priority, date_from, date_to, time_from, time_to, notes, notified_at, created_at, days_waiting, days_left, customer, dependent, service, professional, branch, appointment]
+      properties:
+        position:
+          type: number
+          nullable: true
+        id:
+          type: string
+        status:
+          $ref: '#/components/schemas/WaitlistStatus'
+        status_name:
+          type: string
+        priority:
+          type: boolean
+        date_from:
+          type: string
+        date_to:
+          type: string
+          nullable: true
+        time_from:
+          type: string
+          nullable: true
+        time_to:
+          type: string
+          nullable: true
+        windows:
+          type: array
+          items:
+            type: object
+            required: [day, from, to]
+            properties:
+              day:
+                type: number
+              from:
+                type: string
+                nullable: true
+              to:
+                type: string
+                nullable: true
+        notes:
+          type: string
+          nullable: true
+        notified_at:
+          type: string
+          nullable: true
+        offer_until:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        days_waiting:
+          type: number
+        days_left:
+          type: number
+          nullable: true
+        customer:
+          type: object
+          required: [id, code, name, phone, email]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            name:
+              type: string
+            phone:
+              type: string
+              nullable: true
+            email:
+              type: string
+              nullable: true
+          nullable: true
+        dependent:
+          type: object
+          required: [id, name, species]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            species:
+              type: string
+              nullable: true
+          nullable: true
+        service:
+          type: object
+          required: [id, name, duration_minutes]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            duration_minutes:
+              type: number
+          nullable: true
+        professional:
+          type: object
+          required: [id, display_name]
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+          nullable: true
+        branch:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        appointment:
+          type: object
+          required: [id, code, status, status_name, starts_at]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            status:
+              type: string
+            status_name:
+              type: string
+            starts_at:
+              type: string
+          nullable: true
+    WaitlistPage:
+      type: object
+      required: [data, total, current_page, per_page, last_page, counts]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WaitlistEntry'
+        total:
+          type: integer
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        last_page:
+          type: integer
+        counts:
+          type: object
+          required: [all, priority, ending, specific, notified]
+          properties:
+            all:
+              type: integer
+            priority:
+              type: integer
+            ending:
+              type: integer
+            specific:
+              type: integer
+            notified:
+              type: integer
+    WaitlistSlotDay:
+      type: object
+      required: [date, groups]
+      properties:
+        date:
+          type: string
+        groups:
+          type: array
+          items:
+            type: object
+            required: [professional, slots]
+            properties:
+              professional:
+                type: object
+                required: [id, display_name]
+                properties:
+                  id:
+                    type: string
+                  display_name:
+                    type: string
+              slots:
+                type: array
+                items:
+                  type: string
+    WaitlistStatus:
+      type: string
+      enum: [waiting, notified, booked, expired, cancelled]
+    WaitlistStatusResult:
+      allOf:
+        - $ref: '#/components/schemas/WaitlistEntry'
+        - type: object
+          properties:
+            notice:
+              $ref: '#/components/schemas/Notice'
+    WaitlistSlots:
+      type: object
+      required: [days, searched_until, more]
+      properties:
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/WaitlistSlotDay'
+        searched_until:
+          type: string
+        more:
+          type: boolean
+    WaitlistError:
+      type: object
+      required: [message, code]
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+    Notice:
+      type: object
+      required: [sent, message]
+      properties:
+        sent:
+          type: boolean
+        blocked:
+          type: boolean
+        channel:
+          type: string
+        message:
+          type: string

@@ -59,7 +59,7 @@ it('feriado: un feriado cerrado bloquea todo el día', function () {
 
     expect(($this->codigos)($resultado))->toContain('HOLIDAY')
         ->and(collect($resultado['reasons'])->firstWhere('code', 'HOLIDAY')['detail'])->toBe('Feriado de prueba')
-        ->and(($this->revisar)('2027-03-25 10:00')['ok'])->toBeTrue();
+        ->and(($this->revisar)('2027-03-23 10:00')['ok'])->toBeTrue();
 });
 
 it('bloqueo: una ausencia bloquea solo el tramo que cubre', function () {
@@ -160,10 +160,10 @@ it('zona horaria: una sede en otro país usa su hora local, también al cambiar 
     $motor = fn () => new AppointmentScheduler($this->co->tenant->fresh());
     $local = fn (string $cuando) => Carbon::parse($cuando, 'Europe/Madrid');
 
-    expect($motor()->check(($this->servicio)(), ($this->pro)(), $sede, $local('2027-03-26 09:00'), 60)['ok'])->toBeTrue()
-        ->and($motor()->check(($this->servicio)(), ($this->pro)(), $sede, $local('2027-03-26 08:00'), 60)['ok'])->toBeFalse()
+    expect($motor()->check(($this->servicio)(), ($this->pro)(), $sede, $local('2027-03-24 09:00'), 60)['ok'])->toBeTrue()
+        ->and($motor()->check(($this->servicio)(), ($this->pro)(), $sede, $local('2027-03-24 08:00'), 60)['ok'])->toBeFalse()
         ->and($motor()->check(($this->servicio)(), ($this->pro)(), $sede, $local('2027-03-29 09:00'), 60)['ok'])->toBeTrue()
-        ->and($local('2027-03-26 09:00')->utc()->format('H:i'))->toBe('08:00')
+        ->and($local('2027-03-24 09:00')->utc()->format('H:i'))->toBe('08:00')
         ->and($local('2027-03-29 09:00')->utc()->format('H:i'))->toBe('07:00');
 
     $antes = $motor()->slots(($this->servicio)(), $sede, $local('2027-03-27 00:00'), ($this->pro)())[0]['slots'];

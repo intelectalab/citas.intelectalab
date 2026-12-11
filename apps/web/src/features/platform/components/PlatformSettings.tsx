@@ -4,6 +4,7 @@ import SectionTitle from '@/app/components/common/SectionTitle';
 import { useEffect, useState } from 'react';
 import { BookOpenText, DoorOpen, Gauge, LifeBuoy, Loader2, Lock, Tag } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlatform } from '@/hooks/usePlatform';
 import Switch from '@/app/components/common/Switch';
@@ -64,7 +65,7 @@ export default function PlatformSettings() {
       return;
     }
 
-    api.get('/admin/platform-settings')
+    api.get<PlataformaSchemas['PlatformSettingsData']>('/admin/platform-settings')
       .then((res) => { setValues(res.data.values); setDefaults(res.data.defaults); })
       .catch(() => setMessage({ type: 'error', text: 'No se pudo cargar la configuración.' }))
       .finally(() => setLoading(false));
@@ -92,7 +93,7 @@ export default function PlatformSettings() {
         legal_tax_id: values.legal_tax_id?.trim() || null,
         legal_address: values.legal_address?.trim() || null,
       };
-      const res = await api.put('/admin/platform-settings', { ...general, support_email: values.support_email || null });
+      const res = await api.put<PlataformaSchemas['PlatformSettingsData']>('/admin/platform-settings', { ...general, support_email: values.support_email || null });
       setValues(res.data.values);
       applyPlatform(res.data.values);
       setMessage({ type: 'ok', text: 'Configuración guardada.' });

@@ -1,69 +1,15 @@
-export type WalkinStatus = 'waiting' | 'serving' | 'done' | 'left';
+import type { SinCitaSchemas } from '@/types/panel';
+export type WalkinStatus = SinCitaSchemas['WalkinStatus'];
 
-export interface WalkinEntry {
-  id: string;
-  ticket: string;
-  status: WalkinStatus;
-  status_label: string;
-  source: 'staff' | 'kiosk';
-  source_label: string;
-  notes: string | null;
-  waited_minutes: number | null;
-  elapsed_minutes: number | null;
-  arrived_at: string;
-  arrived_time: string | null;
-  served_time: string | null;
-  done_time: string | null;
-  left_time: string | null;
-  position: number | null;
-  wait_minutes: number | null;
-  estimated_at: string | null;
-  suggested_professional: { id: string; display_name: string } | null;
-  branch_id: string;
-  branch: { id: string; name: string } | null;
-  customer_id: string;
-  customer: { id: string; first_name: string; last_name: string; full_name: string; phone: string | null; no_show_count: number } | null;
-  customer_dependent_id: string | null;
-  dependent: { id: string; name: string } | null;
-  service_id: string;
-  service: { id: string; name: string; duration_minutes: number; price: number } | null;
-  professional_id: string | null;
-  professional: { id: string; display_name: string } | null;
-  appointment_id: string | null;
-  appointment: { id: string; code: string | null; status: string; status_name: string } | null;
-}
+export type WalkinEntry = SinCitaSchemas['WalkinEntry'];
 
-export interface WalkinSummary {
-  waiting: number;
-  serving: number;
-  done: number;
-  left: number;
-  avg_wait_minutes: number | null;
-}
+export type WalkinSummary = SinCitaSchemas['WalkinSummary'];
 
-export interface WalkinContext {
-  branches: { id: string; name: string }[];
-  services: { id: string; name: string; duration_minutes: number; price: number; branch_ids?: string[]; branch_prices?: Record<string, number> }[];
-  professionals: { id: string; display_name: string }[];
-  dependents: { enabled: boolean; kind: 'pet' | 'person' | null; required: boolean };
-  rules: { self_checkin: boolean; max_wait: number };
-  kiosk_url: string | null;
-  history_days: number;
-}
+export type WalkinContext = SinCitaSchemas['WalkinContext'];
 
-export interface WalkinChoices {
-  first_free: { wait_minutes: number | null; estimated_at: string | null; suggested_professional: { id: string; display_name: string } | null };
-  professionals: { id: string; display_name: string; wait_minutes: number | null; estimated_at: string | null }[];
-  waiting: number;
-}
+export type WalkinChoices = SinCitaSchemas['WalkinChoices'];
 
-export interface WalkinCandidate {
-  id: string;
-  display_name: string;
-  available: boolean;
-  overridable: boolean;
-  reason: string | null;
-}
+export type WalkinCandidate = SinCitaSchemas['WalkinCandidate'];
 
 export const WALKIN_STATUS_STYLES: Record<WalkinStatus, string> = {
   waiting: 'bg-amber-50 text-amber-700',

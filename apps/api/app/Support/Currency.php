@@ -132,7 +132,7 @@ class Currency
                 'from_currency' => $from,
                 'to_currency'   => $code,
                 'created_by'    => $user?->id,
-                'created_at'    => now(),
+                'created_at'    => DB::raw('clock_timestamp()'),
             ]);
         });
 
@@ -212,6 +212,34 @@ class Currency
             $nullable = fn (array $columns) => collect($columns)
                 ->mapWithKeys(fn ($column) => [$column => DB::raw("case when {$column} is null then null else round({$column} * {$factor}, {$decimals}) end")])
                 ->all();
+            $counts = self::counts($scope);
+            $changeId = (string) Str::uuid();
+
+            DB::table('currency_changes')->insert([
+                'id'            => $changeId,
+                'tenant_id'     => $tenant->id,
+                'kind'          => $convert ? 'convert' : 'relabel',
+                'from_currency' => $from,
+                'to_currency'   => $to,
+                'exchange_rate' => $convert ? (float) $factor : null,
+                'starts_on'     => $startsOn,
+                'ends_on'       => $endsOn,
+                'counts'        => json_encode($counts),
+                'excluded'      => $counts['excluded'],
+                'created_by'    => $user->id,
+                'created_at'    => DB::raw('clock_timestamp()'),
+            ]);
+
+            CurrencySnapshots::before($changeId, $tenant->id, 'sales', $scope['sales']);
+            CurrencySnapshots::before($changeId, $tenant->id, 'payments', $scope['payments']);
+            CurrencySnapshots::before($changeId, $tenant->id, 'appointments', $scope['appointments']);
+            CurrencySnapshots::before($changeId, $tenant->id, 'cash_sessions', $scope['sessions']);
+
+            if ($convert) {
+                CurrencySnapshots::before($changeId, $tenant->id, 'sale_items', $scope['sales'], 'sale_id');
+                CurrencySnapshots::before($changeId, $tenant->id, 'sale_refunds', $scope['sales'], 'sale_id');
+                CurrencySnapshots::before($changeId, $tenant->id, 'cash_movements', $scope['sessions'], 'cash_session_id');
+            }
 
             if ($scope['sales']) {
                 DB::table('sales')->whereIn('id', $scope['sales'])->update(['currency' => $to, 'updated_at' => now()]
@@ -226,7 +254,7 @@ class Currency
             }
 
             if ($scope['payments']) {
-                DB::table('payments')->whereIn('id', $scope['payments'])->update(['currency' => $to] + ($convert ? $scaled(['amount', 'change_amount']) : []));
+                DB::table('payments')->whereIn('id', $scope['payments'])->update(['currency' => $to] + ($convert ? $scaled(['amount', 'change_amount']) + (Reconciliation::ready() ? $nullable(['fee_amount', 'reconciled_amount']) : []) : []));
             }
 
             if ($scope['appointments']) {
@@ -242,36 +270,45 @@ class Currency
                 }
             }
 
-            $counts = self::counts($scope);
+            CurrencySnapshots::after($changeId);
 
-            DB::table('currency_changes')->insert([
-                'id'            => (string) Str::uuid(),
-                'tenant_id'     => $tenant->id,
-                'kind'          => $convert ? 'convert' : 'relabel',
-                'from_currency' => $from,
-                'to_currency'   => $to,
-                'exchange_rate' => $convert ? (float) $factor : null,
-                'starts_on'     => $startsOn,
-                'ends_on'       => $endsOn,
-                'counts'        => json_encode($counts),
-                'excluded'      => $counts['excluded'],
-                'created_by'    => $user->id,
-                'created_at'    => now(),
-            ]);
-
-            return $counts;
+            return $counts + ['id' => $changeId];
         });
     }
 
-    public static function history(Tenant $tenant, int $limit = 6): array
+    public static function rateBetween(Tenant|string $tenant, string $from, string $to): ?float
     {
+        $model = $tenant instanceof Tenant ? $tenant : Tenant::find($tenant);
+
+        if ($model && ($daily = ExchangeRates::between($model->id, self::of($model), $from, $to)) !== null) {
+            return $daily;
+        }
+
+        $change = DB::table('currency_changes')->where('tenant_id', $tenant instanceof Tenant ? $tenant->id : $tenant)->whereNotNull('exchange_rate')
+            ->whereIn('kind', ['convert', 'catalog'])
+            ->when(Schema::hasColumn('currency_changes', 'reverted_at'), fn ($q) => $q->whereNull('reverted_at'))
+            ->where(fn ($q) => $q->where(fn ($w) => $w->where('from_currency', $from)->where('to_currency', $to))->orWhere(fn ($w) => $w->where('from_currency', $to)->where('to_currency', $from)))
+            ->orderByDesc('created_at')->first();
+
+        if (!$change || (float) $change->exchange_rate <= 0) {
+            return null;
+        }
+
+        return trim($change->from_currency) === $from ? (float) $change->exchange_rate : 1 / (float) $change->exchange_rate;
+    }
+
+    public static function history(Tenant $tenant, int $limit = 12): array
+    {
+        $undo = CurrencySnapshots::ready();
+
         return DB::table('currency_changes as c')
             ->leftJoin('users as u', 'u.id', '=', 'c.created_by')
+            ->when($undo, fn ($q) => $q->leftJoin('users as r', 'r.id', '=', 'c.reverted_by'))
             ->where('c.tenant_id', $tenant->id)
             ->orderByDesc('c.created_at')
             ->limit($limit)
-            ->get(['c.*', 'u.first_name', 'u.last_name'])
-            ->map(fn ($c) => [
+            ->get(array_merge(['c.*', 'u.first_name', 'u.last_name'], $undo ? ['r.first_name as reverted_first', 'r.last_name as reverted_last'] : []))
+            ->map(fn ($c) => self::undoState($tenant, $c) + [
                 'id'            => $c->id,
                 'kind'          => $c->kind,
                 'from'          => self::present($c->from_currency),
@@ -284,5 +321,18 @@ class Currency
                 'by'            => trim(($c->first_name ?? '') . ' ' . ($c->last_name ?? '')) ?: null,
                 'created_at'    => Carbon::parse($c->created_at)->toIso8601String(),
             ])->all();
+    }
+
+    private static function undoState(Tenant $tenant, object $change): array
+    {
+        $reverted = isset($change->reverted_at) && $change->reverted_at;
+        $check = $reverted || !CurrencySnapshots::ready() ? ['can' => false, 'reason' => null, 'skipped' => []] : CurrencyUndo::check($tenant, $change);
+
+        return [
+            'reverted_at' => $reverted ? Carbon::parse($change->reverted_at)->toIso8601String() : null,
+            'reverted_by' => $reverted ? (trim(($change->reverted_first ?? '') . ' ' . ($change->reverted_last ?? '')) ?: null) : null,
+            'can_undo'    => $check['can'],
+            'undo_note'   => $check['can'] ? ($check['skipped'] ? 'Se cambiaron a mano después ' . CurrencyUndo::describe($check['skipped']) . ': esos se quedan como están.' : null) : $check['reason'],
+        ];
     }
 }

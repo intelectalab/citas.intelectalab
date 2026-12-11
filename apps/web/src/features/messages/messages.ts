@@ -1,95 +1,24 @@
 import type { ClientesSchemas } from '@/types/panel';
-export type MessageStatus = 'scheduled' | 'queued' | 'sent' | 'simulated' | 'delivered' | 'read' | 'failed' | 'not_sent' | 'cancelled';
+import type { MensajesSchemas } from '@/types/panel';
+export type MessageStatus = MensajesSchemas['MessageStatus'];
 
-export interface Message {
-  id: string;
-  kind: string;
-  kind_label: string;
-  channel: 'email' | 'whatsapp' | 'call';
-  status: MessageStatus;
-  status_label: string;
-  to: string | null;
-  to_name: string | null;
-  customer: { id: string; name: string } | null;
-  subject: string | null;
-  body: string;
-  scheduled_at: string | null;
-  sent_at: string | null;
-  delivered_at?: string | null;
-  read_at?: string | null;
-  created_at: string;
-  attempts: number;
-  error: string | null;
-  by: string | null;
-  editable: boolean;
-  retryable: boolean;
-}
+export type Message = MensajesSchemas['Message'];
 
-export type EmailState = 'none' | 'simulated' | 'untested' | 'ok' | 'error';
+export type EmailState = MensajesSchemas['EmailState'];
 
-export interface EmailConfig {
-  provider: 'smtp' | 'simulated';
-  preset?: string | null;
-  host?: string;
-  port?: number;
-  security?: 'tls' | 'ssl';
-  username?: string;
-  from_address?: string;
-  from_name?: string;
-  reply_to?: string;
-  password_saved?: string | null;
-  tested_at?: string | null;
-  test_message?: string | null;
-  saved_at?: string | null;
-}
+export type EmailConfig = MensajesSchemas['EmailConfig'];
 
-export interface EmailStatus {
-  state: EmailState;
-  label: string;
-  config: EmailConfig | null;
-}
+export type EmailStatus = MensajesSchemas['EmailStatus'];
 
-export interface MessagesBoard {
-  messages: Message[];
-  email: EmailStatus;
-  whatsapp?: WhatsAppStatus;
-  kinds: { value: string; label: string }[];
-  statuses: { value: string; label: string }[];
-  due: number;
-  can: { create: boolean; edit: boolean; reply?: boolean; settings: boolean };
-}
+export type MessagesBoard = MensajesSchemas['MessagesBoard'];
 
-export interface NoticeSetting {
-  kind: string;
-  label: string;
-  when: string;
-  manual: boolean;
-  enabled: boolean;
-  subject: string;
-  body: string;
-  custom: boolean;
-  options: { hours?: number; second?: boolean; days?: number };
-  variables: { token: string; label: string }[];
-}
+export type MessagesPage = MensajesSchemas['MessagesPage'];
 
-export interface MessagingSettingsData {
-  email: EmailStatus;
-  presets: { key: string; label: string; host: string; port: number; security: 'tls' | 'ssl'; hint: string }[];
-  own_email?: boolean;
-  notices: NoticeSetting[];
-  whatsapp: WhatsAppStatus;
-  design: EmailDesign;
-}
+export type NoticeSetting = MensajesSchemas['NoticeSetting'];
 
-export interface EmailDesign {
-  color: string;
-  show_name: boolean;
-  footer: string;
-  default_footer: string;
-  logo_url: string | null;
-  company: string;
-  colors: string[];
-}
+export type MessagingSettingsData = MensajesSchemas['MessagingSettingsData'];
+
+export type EmailDesign = MensajesSchemas['EmailDesign'];
 
 export type Consents = ClientesSchemas['Consents'];
 
@@ -131,58 +60,27 @@ export const STARTERS: { id: string; label: string; subject: string; body: (name
   { id: 'hours', label: 'Cambio de horario', subject: 'Cambio en nuestro horario de atención', body: (name, company) => `Hola ${name}:\n\nTe contamos que cambiará nuestro horario de atención. \n\nGracias por tu preferencia.\n\n${company}` },
 ];
 
-export type WhatsAppState = 'not_ready' | 'none' | 'simulated' | 'untested' | 'ok' | 'error';
+export type WhatsAppState = MensajesSchemas['WhatsAppState'];
 
-export interface WhatsAppStatus {
-  state: WhatsAppState;
-  label: string;
-  channel: 'email' | 'whatsapp' | 'both';
-}
+export type WhatsAppStatus = MensajesSchemas['WhatsAppStatus'];
 
-export type WhatsAppMessageStatus = 'received' | 'queued' | 'sent' | 'simulated' | 'delivered' | 'read' | 'failed';
+export type WhatsAppMessageStatus = MensajesSchemas['WhatsAppMessageStatus'];
 
-export interface WhatsAppConversation {
-  id: string;
-  phone: string;
-  contact_name: string | null;
-  customer: { id: string; name: string } | null;
-  status: 'open' | 'needs_human' | 'closed';
-  status_label: string;
-  handoff_reason: string | null;
-  handoff_summary?: string | null;
-  unread: number;
-  window_open: boolean;
-  window_ends_at: string | null;
-  last_inbound_at: string | null;
-  last_message_at: string | null;
-  last: { body: string; direction: 'in' | 'out'; status: WhatsAppMessageStatus } | null;
-}
+export type WhatsAppConversation = MensajesSchemas['WhatsAppConversation'];
 
-export interface WhatsAppMessage {
-  id: string;
-  direction: 'in' | 'out';
-  type: string;
-  body: string;
-  template: string | null;
-  status: WhatsAppMessageStatus;
-  status_label: string;
-  by: string | null;
-  by_assistant: boolean;
-  error: string | null;
-  at: string | null;
-  delivered_at: string | null;
-  read_at: string | null;
-  media?: { mime: string | null; name: string | null; image: boolean } | null;
-}
+export type WhatsAppMessage = MensajesSchemas['WhatsAppMessage'];
 
-export interface WhatsAppThread {
-  conversation: WhatsAppConversation;
-  messages: WhatsAppMessage[];
-  assistant: { id: string; action: string; label: string; reason: string | null; at: string }[];
-  consent: 'ok' | 'missing' | 'revoked' | 'unknown';
-  status: WhatsAppStatus;
-  can: { reply: boolean };
-}
+export type WhatsAppThread = MensajesSchemas['WhatsAppThread'];
+
+export type WhatsAppInbox = MensajesSchemas['WhatsAppInbox'];
+
+export type ProcessResult = MensajesSchemas['ProcessResult'];
+
+export type EmailPreviewData = MensajesSchemas['EmailPreview'];
+
+export type CustomerChannels = MensajesSchemas['CustomerChannels'];
+
+export type AssistantSimulation = MensajesSchemas['AssistantSimulation'];
 
 export const WHATSAPP_BADGES: Record<WhatsAppState, string> = {
   not_ready: 'bg-amber-50 text-amber-800 border-amber-200',

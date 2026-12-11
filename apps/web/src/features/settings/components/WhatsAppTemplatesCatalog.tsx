@@ -12,27 +12,10 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 
-export interface CatalogTemplate {
-  id: string;
-  name: string;
-  language: string;
-  status: 'APPROVED' | 'PENDING' | 'REJECTED' | 'PAUSED' | 'DISABLED' | 'DELETED' | 'UNKNOWN';
-  status_label: string;
-  category: string | null;
-  body: string;
-  params: number;
-  reason: string | null;
-  submitted_at: string | null;
-  synced_at: string | null;
-}
+import type { CanalesSchemas } from '@/types/panel';
+export type CatalogTemplate = CanalesSchemas['CatalogTemplate'];
 
-export interface MetaTemplatesInfo {
-  ready: boolean;
-  verifiable: boolean;
-  catalog: CatalogTemplate[];
-  synced_at: string | null;
-  categories: { value: string; label: string }[];
-}
+export type MetaTemplatesInfo = CanalesSchemas['MetaTemplatesInfo'];
 
 export const TEMPLATE_TONES: Record<CatalogTemplate['status'], string> = {
   APPROVED: 'bg-emerald-50 text-emerald-700',

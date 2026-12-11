@@ -57,7 +57,7 @@ class BusinessTypeChange
             $kit = isset(RuleCatalog::RULES[$key]) ? $key : (array_search($key, RuleCatalog::ALIASES, true) ?: null);
             $rules[] = [
                 'key'   => $key,
-                'label' => $kit ? RuleCatalog::RULES[$kit]['label'] : $key,
+                'label' => $kit ? RuleCatalog::RULES[$kit]['label'] : (RuleCatalog::TEMPLATE_RULES[$key]['label'] ?? $key),
                 'from'  => self::show($from),
                 'to'    => self::show($to),
             ];

@@ -5,6 +5,9 @@ import { UserPlus, Building2 } from 'lucide-react';
 import { api } from '@/lib/axios';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Select from '@/app/components/common/Select';
+import type { EmpresasConsolaSchemas } from '@/types/panel';
+
+type Tenant = EmpresasConsolaSchemas['TenantListed'];
 
 interface FormContactProps {
   isOpen: boolean;
@@ -23,12 +26,12 @@ export default function FormContact({ isOpen, onClose, onSubmit, initialData }: 
     position: '',
   });
 
-  const [tenants, setTenants] = useState<any[]>([]);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
 
   useEffect(() => {
     if (isOpen) {
-      api.get('/tenants')
-        .then(res => setTenants(res.data.data || res.data))
+      api.get<Tenant[]>('/tenants')
+        .then(res => setTenants(res.data))
         .catch(err => console.error('Error cargando tenants', err));
     }
   }, [isOpen]);
@@ -81,7 +84,7 @@ export default function FormContact({ isOpen, onClose, onSubmit, initialData }: 
           onChange={(e) => setForm({ ...form, tenant_id: String(e.target.value) })}
           options={tenants.map((tenant) => ({
             value: tenant.id,
-            label: tenant.name || tenant.company_name || tenant.id,
+            label: tenant.name || tenant.id,
           }))}
         />
 

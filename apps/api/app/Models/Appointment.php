@@ -69,7 +69,21 @@ class Appointment extends Model
             if (!$appointment->exists || $appointment->isDirty(['starts_at', 'ends_at', 'branch_id', 'service_id'])) {
                 $appointment->room_id = \App\Support\RoomBooking::pick($appointment);
             }
+
+            if (self::hasBufferGuard()) {
+                $moved = !$appointment->exists || $appointment->isDirty(['starts_at', 'ends_at', 'professional_id', 'service_id']);
+                $forced = $appointment->isDirty('override_reason') && filled($appointment->override_reason);
+                $tenant = $moved && !$forced && $appointment->tenant_id ? ($appointment->relationLoaded('tenant') && $appointment->tenant instanceof Tenant ? $appointment->tenant : Tenant::find($appointment->tenant_id)) : null;
+                $appointment->setAttribute('buffer_guard', $tenant !== null && (bool) \App\Support\AppointmentFlow::rule($tenant, 'agenda.respect_buffers'));
+            }
         });
+    }
+
+    public static function hasBufferGuard(): bool
+    {
+        static $has = null;
+
+        return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('appointments', 'buffer_guard');
     }
 
     public static function nextCode(string $tenantId): string

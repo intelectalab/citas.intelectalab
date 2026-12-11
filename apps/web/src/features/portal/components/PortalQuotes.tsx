@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Download, FileText, Loader2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Check, CreditCard, Download, FileText, Loader2 } from 'lucide-react';
 import Badge from '@/app/components/common/Badge';
 import SectionTitle from '@/app/components/common/SectionTitle';
 import { PagedList } from '@/app/components/common/Pager';
@@ -11,37 +12,10 @@ import { money } from '@/features/sales/sales';
 import { QUOTE_STATUS_BADGES } from '@/features/quotes/quotes';
 import { portalError } from '../portal';
 
-export interface PortalQuote {
-  id: string;
-  code: string;
-  title: string;
-  status: 'sent' | 'accepted' | 'rejected' | 'expired';
-  status_label: string;
-  valid_until: string | null;
-  created_at: string;
-  accepted_at: string | null;
-  accepted_via: string | null;
-  branch: string | null;
-  professional: string | null;
-  notes: string | null;
-  subtotal: number;
-  discount: number;
-  total: number;
-  currency: string;
-  items: { description: string; quantity: number; total: number; sessions: number }[];
-  installments: { number: number; due_date: string; amount: number; status: string; status_label: string }[];
-  paid: number | null;
-  balance: number | null;
-  plan: { code: string; status: string; status_label: string; expires_at: string; sessions_total: number; sessions_used: number } | null;
-  rejection: string | null;
-  can_answer: boolean;
-}
+import type { PortalSchemas } from '@/types/panel';
+export type PortalQuote = PortalSchemas['PortalQuote'];
 
-export interface PortalQuotesData {
-  enabled: boolean;
-  reasons: string[];
-  quotes: PortalQuote[];
-}
+export type PortalQuotesData = PortalSchemas['PortalQuotesData'];
 
 const day = (value: string) => new Date(value.length === 10 ? `${value}T12:00:00` : value).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -52,6 +26,8 @@ export default function PortalQuotes({ data, onChanged, onBook }: { data: Portal
   const [other, setOther] = useState('');
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [paying, setPaying] = useState<string | null>(null);
+  const router = useRouter();
   const [error, setError] = useState('');
 
   const pending = data.quotes.filter((q) => q.can_answer).length;
@@ -90,6 +66,18 @@ export default function PortalQuotes({ data, onChanged, onBook }: { data: Portal
       setError(portalError(err, 'No se pudo enviar tu respuesta.'));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const payInstallment = async (quote: PortalQuote) => {
+    try {
+      setPaying(quote.id);
+      setError('');
+      const res = await api.post<{ token: string }>(`/portal/quotes/${quote.id}/installments/pay`);
+      router.push(`/pay/${res.data.token}`);
+    } catch (err) {
+      setError(portalError(err, 'No se pudo preparar el pago de la cuota.'));
+      setPaying(null);
     }
   };
 
@@ -149,6 +137,7 @@ export default function PortalQuotes({ data, onChanged, onBook }: { data: Portal
                     <span className="text-slate-700">
                       {item.quantity > 1 ? `${item.quantity} × ` : ''}{item.description}
                       {item.sessions > 0 && <span className="text-slate-500"> · {item.sessions === 1 ? '1 sesión' : `${item.sessions} sesiones`}</span>}
+                      {item.type === 'product' && <span className="text-slate-500" data-product-note> · se cobra el día de tu atención</span>}
                     </span>
                     <span className="font-semibold text-slate-800 tabular-nums whitespace-nowrap">{money(item.total, q.currency)}</span>
                   </li>
@@ -158,6 +147,10 @@ export default function PortalQuotes({ data, onChanged, onBook }: { data: Portal
                   {q.discount > 0 && <span className="block text-right text-[11px] text-emerald-700 font-semibold">Ya incluye {money(q.discount, q.currency)} de descuento</span>}
                 </li>
               </ul>
+
+              {q.items.some((item) => item.type === 'product') && (
+                <p className="text-xs text-slate-600" data-portal-quote-products>Los productos no entran en tu plan de sesiones: se entregan y se cobran el día de tu atención.</p>
+              )}
 
               {q.notes && <p className="text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2 whitespace-pre-line">{q.notes}</p>}
 
@@ -179,6 +172,11 @@ export default function PortalQuotes({ data, onChanged, onBook }: { data: Portal
                   )}
                   {q.paid !== null && (
                     <span className="block text-slate-600">Pagado {money(q.paid, q.currency)}{q.balance ? ` · te falta ${money(q.balance, q.currency)}` : ' · pagado por completo'}</span>
+                  )}
+                  {q.next_installment && (
+                    <button type="button" data-action="pay-installment" disabled={paying !== null} onClick={() => payInstallment(q)} className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-brand text-white rounded-lg hover:bg-brand-hover disabled:opacity-50">
+                      {paying === q.id ? <Loader2 size={13} className="animate-spin" /> : <CreditCard size={13} />} Pagar la cuota {q.next_installment.number} · {money(q.next_installment.amount, q.currency)}
+                    </button>
                   )}
                   {q.plan?.status === 'active' && q.plan.sessions_used < q.plan.sessions_total && onBook && (
                     <button type="button" onClick={onBook} className="text-xs font-bold text-brand-accent underline underline-offset-2">Reservar una sesión</button>

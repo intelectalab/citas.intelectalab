@@ -45,7 +45,7 @@ class PortalQuoteController extends Controller
             ->orderByRaw("CASE q.status WHEN 'sent' THEN 0 WHEN 'accepted' THEN 1 ELSE 2 END")
             ->orderByDesc('q.created_at')
             ->limit(60)
-            ->get(['q.*', 'b.name as branch_name', 'p.display_name as professional_name', 's.paid as sale_paid', 's.balance as sale_balance', 's.status as sale_status']);
+            ->get(['q.*', 'b.name as branch_name', 'p.display_name as professional_name', 's.paid as sale_paid', 's.balance as sale_balance', 's.status as sale_status', 's.total as sale_total']);
 
         $ids = $rows->pluck('id')->all();
         $items = $ids ? DB::table('quote_items')->whereIn('quote_id', $ids)->orderBy('sort_order')->get()->groupBy('quote_id') : collect();
@@ -54,8 +54,9 @@ class PortalQuoteController extends Controller
         $rejections = $ids ? DB::table('quote_status_history')->whereIn('quote_id', $ids)->where('to_status', 'rejected')->orderByDesc('created_at')->get()->groupBy('quote_id') : collect();
         $currency = Currency::of($tenant);
         $today = Quotes::today($tenant->id);
+        $canPay = \App\Support\PaymentLinks::ready() && \App\Support\PaymentLinks::available($tenant);
 
-        $quotes = $rows->map(function ($q) use ($items, $installments, $plans, $rejections, $currency, $rules, $today) {
+        $quotes = $rows->map(function ($q) use ($items, $installments, $plans, $rejections, $currency, $rules, $today, $canPay) {
             $plan = $plans[$q->id] ?? null;
             $lines = $items[$q->id] ?? collect();
             $expired = $q->status === 'expired' || ($q->status === 'sent' && $q->valid_until && (string) $q->valid_until < $today);
@@ -79,6 +80,7 @@ class PortalQuoteController extends Controller
                 'total'        => round((float) $q->total, 2),
                 'currency'     => $currency,
                 'items'        => $lines->map(fn ($i) => [
+                    'type'        => $i->item_type,
                     'description' => $i->description,
                     'quantity'    => round((float) $i->quantity, 2),
                     'total'       => round((float) $i->total, 2),
@@ -103,6 +105,9 @@ class PortalQuoteController extends Controller
                 ] : null,
                 'rejection'    => $q->status === 'rejected' ? ($rejections[$q->id] ?? collect())->first()?->note : null,
                 'can_answer'   => $rules['portal_accept'] && $q->status === 'sent' && !$expired,
+                'next_installment' => $canPay && $q->status === 'accepted' && $q->sale_id && in_array($q->sale_status, ['pending', 'partial'], true)
+                    ? self::nextInstallment((float) $q->sale_total, ($installments[$q->id] ?? collect()), (float) $q->sale_paid, (float) $q->sale_balance)
+                    : null,
             ];
         })->values();
 
@@ -120,6 +125,79 @@ class PortalQuoteController extends Controller
         abort_unless(DB::table('quotes')->where('tenant_id', $tenant->id)->where('id', $quote)->where('customer_id', $customer->id)->whereIn('status', ['sent', 'accepted', 'rejected', 'expired'])->exists(), 404, 'No se encontró el presupuesto.');
 
         return Quotes::pdf($tenant, $quote, null, $customer->id);
+    }
+
+    private static function nextInstallment(float $total, $installments, float $paid, float $balance): ?array
+    {
+        $active = collect($installments)->reject(fn ($i) => $i->status === 'cancelled')->sortBy('number')->values();
+
+        if ($active->isEmpty() || $balance <= 0) {
+            return null;
+        }
+
+        $outside = max(0, round($total - (float) $active->sum('amount'), 2));
+        $covered = round($paid - $outside, 2);
+        $accumulated = 0.0;
+
+        foreach ($active as $inst) {
+            $accumulated = round($accumulated + (float) $inst->amount, 2);
+
+            if ($covered + 0.009 < $accumulated) {
+                return [
+                    'number'   => (int) $inst->number,
+                    'due_date' => $inst->due_date,
+                    'amount'   => round(min($balance, $accumulated - max(0, $covered)), 2),
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    public function payInstallment(Request $request, string $quote)
+    {
+        $tenant = $this->tenant($request);
+        $customer = $request->user();
+        abort_unless(\App\Support\PaymentLinks::ready() && \App\Support\PaymentLinks::available($tenant), 422, 'Por ahora las cuotas se pagan en la sede.');
+
+        $link = DB::transaction(function () use ($tenant, $customer, $quote) {
+            $row = DB::table('quotes')->where('tenant_id', $tenant->id)->where('id', $quote)->where('customer_id', $customer->id)->where('status', 'accepted')->lockForUpdate()->first();
+            abort_unless($row && $row->sale_id, 404, 'No se encontró el presupuesto.');
+            $sale = DB::table('sales')->where('tenant_id', $tenant->id)->where('id', $row->sale_id)->lockForUpdate()->first();
+
+            if (!$sale || !in_array($sale->status, ['pending', 'partial'], true)) {
+                throw ValidationException::withMessages(['quote' => 'Este presupuesto ya no tiene saldo por pagar.']);
+            }
+
+            $installments = DB::table('quote_installments')->where('quote_id', $row->id)->get();
+            $next = self::nextInstallment((float) $sale->total, $installments, (float) $sale->paid, (float) $sale->balance);
+
+            if (!$next) {
+                throw ValidationException::withMessages(['quote' => 'No tienes cuotas pendientes en este presupuesto.']);
+            }
+
+            $current = \App\Support\PaymentLinks::latestForSale($sale->id);
+
+            if ($current && $current->status === 'pending') {
+                if (abs((float) $current->amount - $next['amount']) < 0.01) {
+                    return $current;
+                }
+
+                \App\Support\PaymentLinks::cancel($current, 'El cliente pidió pagar otra cuota.');
+            }
+
+            $link = \App\Support\PaymentLinks::forSale($tenant, $sale, null, $next['amount']);
+            DB::table('payment_links')->where('id', $link->id)->update(['description' => mb_substr("Cuota {$next['number']} · Presupuesto {$row->code}", 0, 255)]);
+
+            return $link;
+        });
+
+        Audit::log($request, 'quote.installment_link', [
+            'tenant' => $tenant->id, 'entity_type' => 'quote', 'entity_id' => $quote, 'entity_label' => DB::table('quotes')->where('id', $quote)->value('code'),
+            'after' => ['amount' => Currency::format((float) $link->amount, $link->currency)],
+        ]);
+
+        return response()->json(['token' => $link->token]);
     }
 
     private function answerable(Tenant $tenant, string $quote, string $customerId): object

@@ -16,6 +16,7 @@ import BranchHoursPanel from './BranchHoursPanel';
 import FormRoom from '@/features/rooms/components/FormRoom';
 import { ROOM_KINDS, TIMEZONES, WEEK, addressLabel, rangesLabel, todayLabel, type BranchDetailData, type Room } from '../branches';
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
+import type { SedesSchemas } from '@/types/panel';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
@@ -35,7 +36,7 @@ export default function BranchDetail() {
   const [roomDeleting, setRoomDeleting] = useState<Room | null>(null);
 
   const load = useCallback(() => {
-    api.get(`/branches/${params.id}`)
+    api.get<SedesSchemas['BranchDetailData']>(`/branches/${params.id}`)
       .then((res) => { setBranch(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudo cargar la sucursal.')))
       .finally(() => setLoading(false));

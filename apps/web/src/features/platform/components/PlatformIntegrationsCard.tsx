@@ -9,34 +9,11 @@ import { Bot, CheckCircle2, DatabaseBackup, Plug, ShieldCheck } from 'lucide-rea
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
-import IntegrationLogList, { type IntegrationLogEntry } from '@/features/settings/components/IntegrationLogList';
+import IntegrationLogList from '@/features/settings/components/IntegrationLogList';
+import type { PlataformaSchemas } from '@/types/panel';
 import GatewayWebhookList from '@/features/settings/components/GatewayWebhookList';
 
-interface Payload {
-  ai: {
-    own: { provider: string; label: string; model: string | null; key_saved: string | null; saved_at: string | null } | null;
-    providers: { key: string; label: string; default_model: string }[];
-  };
-  captcha: {
-    on: boolean;
-    source: 'platform' | 'env';
-    site_key: string | null;
-    secret_saved: string | null;
-    places: string[];
-    all_places: { key: string; label: string }[];
-  };
-  backup_storage: {
-    on: boolean;
-    bucket: string | null;
-    region: string | null;
-    endpoint: string | null;
-    path_style: boolean;
-    key_saved: string | null;
-    secret_saved: string | null;
-    key_notice: string | null;
-  };
-  log: IntegrationLogEntry[];
-}
+type Payload = PlataformaSchemas['PlatformIntegrations'];
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 space-y-4';
 const labelClass = 'block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5';
@@ -60,7 +37,7 @@ export default function PlatformIntegrationsCard() {
   };
 
   useEffect(() => {
-    api.get('/admin/integrations').then((res) => apply(res.data)).catch((err) => setError(apiError(err, 'No se pudieron cargar las integraciones.')));
+    api.get<Payload>('/admin/integrations').then((res) => apply(res.data)).catch((err) => setError(apiError(err, 'No se pudieron cargar las integraciones.')));
   }, []);
 
   const loaded = data !== null;
@@ -79,7 +56,7 @@ export default function PlatformIntegrationsCard() {
       setWhere(key.startsWith('ai') ? 'ai' : key.startsWith('backup') ? 'backup' : 'captcha');
       const res = await call();
       if (res.data.ai) apply(res.data);
-      else api.get('/admin/integrations').then((fresh) => apply(fresh.data)).catch(() => undefined);
+      else api.get<Payload>('/admin/integrations').then((fresh) => apply(fresh.data)).catch(() => undefined);
       done(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudo guardar.'));
@@ -172,6 +149,7 @@ export default function PlatformIntegrationsCard() {
       <div className="rounded-2xl border border-slate-200 p-4 space-y-3" data-platform-backup-storage>
         <span className="flex items-center gap-2 text-sm font-bold text-brand-ink"><DatabaseBackup size={15} /> Copia de los respaldos fuera del servidor</span>
         <p className="text-xs text-slate-500">Cada noche se manda una copia cifrada de todos los respaldos a un almacenamiento externo (Amazon S3 o uno parecido), para no perderlos si el servidor se daña. {data.backup_storage.on ? 'Hoy está encendida.' : 'Hoy está apagada: los respaldos solo están en este servidor.'}</p>
+        {data.backup_storage.key_warning && <p role="alert" className="text-xs font-semibold text-rose-900 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2" data-backup-key-warning>{data.backup_storage.key_warning}</p>}
         {data.backup_storage.key_notice && <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2" data-backup-key-notice>{data.backup_storage.key_notice}</p>}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>

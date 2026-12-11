@@ -6,22 +6,12 @@ import { isAxiosError } from 'axios';
 import { api } from '@/lib/axios';
 import { previewStyle, resolveColors } from '@/lib/brand';
 import { dateOf, formatDate, timeOf } from '@/features/appointments/appointments';
-import { portalError, type PortalAppointment } from '@/features/portal/portal';
+import { portalError } from '@/features/portal/portal';
 
-interface LinkData {
-  company: { name: string; logo: string | null; primary: string | null; accent: string | null; slug: string };
-  contact: { phone: string | null; email: string | null } | null;
-  customer: string;
-  cancel_window_hours: number;
-  cancel_allowed: boolean;
-  appointment: PortalAppointment;
-}
+import type { ReservaSchemas } from '@/types/panel';
+type LinkData = ReservaSchemas['AppointmentLinkData'];
 
-interface ExpiredLink {
-  message: string;
-  reason: 'cancelled' | 'past';
-  company: { name: string; slug: string };
-}
+type ExpiredLink = ReservaSchemas['ExpiredLink'];
 
 export default function AppointmentLinkPage({ token }: { token: string }) {
   const [data, setData] = useState<LinkData | null>(null);
@@ -51,7 +41,7 @@ export default function AppointmentLinkPage({ token }: { token: string }) {
     try {
       setBusy(action);
       setError('');
-      const res = await api.post(`/public/appointment/${token}/${action}`, action === 'cancel' ? { reason: reason.trim() || null } : {});
+      const res = await api.post<ReservaSchemas['PortalAppointment']>(`/public/appointment/${token}/${action}`, action === 'cancel' ? { reason: reason.trim() || null } : {});
       setData({ ...data, appointment: res.data });
       setCancelling(false);
       setDone(action === 'confirm' ? '¡Gracias! Tu asistencia quedó confirmada.' : 'Tu cita quedó cancelada. El horario queda libre para otra persona.');

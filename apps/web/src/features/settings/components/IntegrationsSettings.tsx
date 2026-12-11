@@ -7,6 +7,7 @@ import TransferSettings from './TransferSettings';
 import InvoicingSettings from './InvoicingSettings';
 import SmsSettings from './SmsSettings';
 import { ErrorAlert } from '@/app/components/common/Alert';
+import Select from '@/app/components/common/Select';
 import { inputClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Copy, ImagePlus, MessageCircle, Plug, QrCode, ShieldCheck, Trash2 } from 'lucide-react';
@@ -17,30 +18,12 @@ import { money, momentOf, type PaymentQr } from '@/features/sales/sales';
 import IntegrationLogList, { type IntegrationLogEntry } from './IntegrationLogList';
 import GatewayWebhookList from './GatewayWebhookList';
 
-interface ProviderOption {
-  key: string;
-  label: string;
-  connectable: boolean;
-  saved: { public_key: string | null; secret_key: string | null; webhook_secret?: string | null; username?: string | null; saved_at: string; mode?: string | null } | null;
-}
+import type { CanalesSchemas } from '@/types/panel';
+type ProviderOption = CanalesSchemas['ProviderOption'];
 
-interface PaymentEvent {
-  id: string;
-  provider: string;
-  event: string;
-  status: 'processed' | 'duplicate' | 'ignored' | 'refunded' | 'error';
-  message: string | null;
-  description: string | null;
-  amount: number | null;
-  currency: string | null;
-  at: string;
-}
+type PaymentEvent = CanalesSchemas['PaymentEvent'];
 
-interface IntegrationsPayload {
-  payments: { active: string; chosen: string; status: string; mode: string | null; account: string | null; currency: string | null; simulation: boolean; webhook_url: string; culqi_webhook_url?: string; izipay_webhook_url?: string; log?: IntegrationLogEntry[]; connected?: string[]; providers: ProviderOption[]; link_hours: number };
-  events: PaymentEvent[];
-  qr: Partial<Record<'yape' | 'plin', PaymentQr>>;
-}
+type IntegrationsPayload = CanalesSchemas['CompanyIntegrations'];
 
 const cardClass = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4';
 const QR_MAX = 700 * 1024;
@@ -61,7 +44,9 @@ const EVENT_STATUS: Record<PaymentEvent['status'], string> = {
   error: 'Error',
 };
 
-function QrCard({ method, label, qr, canSave, onSaved }: { method: 'yape' | 'plin'; label: string; qr: PaymentQr | undefined; canSave: boolean; onSaved: (qr: IntegrationsPayload['qr']) => void }) {
+type QrSaved = CanalesSchemas['PaymentQrSaved'];
+
+function QrCard({ method, label, qr, canSave, onSaved, branchId }: { method: 'yape' | 'plin'; label: string; qr: PaymentQr | undefined; canSave: boolean; onSaved: (saved: QrSaved) => void; branchId?: string }) {
   const [image, setImage] = useState<string | null>(null);
   const [holder, setHolder] = useState(qr?.holder ?? '');
   const [busy, setBusy] = useState(false);
@@ -86,10 +71,10 @@ function QrCard({ method, label, qr, canSave, onSaved }: { method: 'yape' | 'pli
     try {
       setBusy(true);
       setError('');
-      const res = await api.put(`/payment-qr/${method}`, { image: image ?? qr?.image, holder: holder.trim() || null });
+      const res = await api.put<QrSaved>(`/payment-qr/${method}`, { image: image ?? qr?.image, holder: holder.trim() || null, branch_id: branchId ?? null });
       setImage(null);
-      setNotice(`QR de ${label} guardado: aparecerá al cobrar con ${label}.`);
-      onSaved(res.data.qr);
+      setNotice(branchId ? `QR de ${label} guardado: aparecerá al cobrar con ${label} en esta sede.` : `QR de ${label} guardado: aparecerá al cobrar con ${label}.`);
+      onSaved(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudo guardar el QR.'));
     } finally {
@@ -101,9 +86,9 @@ function QrCard({ method, label, qr, canSave, onSaved }: { method: 'yape' | 'pli
     try {
       setBusy(true);
       setError('');
-      const res = await api.delete(`/payment-qr/${method}`);
-      setNotice(`Se quitó el QR de ${label}.`);
-      onSaved(res.data.qr);
+      const res = await api.delete<QrSaved>(`/payment-qr/${method}`, { params: branchId ? { branch_id: branchId } : {} });
+      setNotice(branchId ? `Se quitó el QR de ${label} de esta sede: se usará el de la empresa.` : `Se quitó el QR de ${label}.`);
+      onSaved(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudo quitar el QR.'));
     } finally {
@@ -115,7 +100,7 @@ function QrCard({ method, label, qr, canSave, onSaved }: { method: 'yape' | 'pli
   const dirty = Boolean(image) || (qr && holder.trim() !== (qr.holder ?? ''));
 
   return (
-    <div className="rounded-xl border border-slate-200 p-4 flex gap-4" data-qr-card={method}>
+    <div className="rounded-xl border border-slate-200 p-4 flex gap-4" data-qr-card={branchId ? `${branchId}-${method}` : method}>
       <div className="w-28 h-28 shrink-0 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden">
         {shown ? <img src={shown} alt={`QR de ${label}`} className="w-full h-full object-contain bg-white" /> : <QrCode size={32} className="text-slate-300" />}
       </div>
@@ -149,6 +134,7 @@ function QrCard({ method, label, qr, canSave, onSaved }: { method: 'yape' | 'pli
 
 export default function IntegrationsSettings({ canSave, onDirtyChange }: { canSave: boolean; onDirtyChange?: (dirty: boolean) => void }) {
   const [data, setData] = useState<IntegrationsPayload | null>(null);
+  const [qrBranch, setQrBranch] = useState('');
   const [chosen, setChosen] = useState('none');
   const [keys, setKeys] = useState({ public_key: '', secret_key: '', webhook_secret: '', username: '' });
   const [mode, setMode] = useState<'sandbox' | 'production'>('sandbox');
@@ -165,7 +151,7 @@ export default function IntegrationsSettings({ canSave, onDirtyChange }: { canSa
   };
 
   useEffect(() => {
-    api.get('/integrations')
+    api.get<CanalesSchemas['CompanyIntegrations']>('/integrations')
       .then((res) => apply(res.data))
       .catch((err) => setError(apiError(err, 'No se pudieron cargar las integraciones.')));
   }, []);
@@ -208,7 +194,7 @@ export default function IntegrationsSettings({ canSave, onDirtyChange }: { canSa
       setBusy(true);
       setError('');
       setNotice('');
-      const res = await api.put('/integrations/payments', { provider: chosen, ...(isReal ? { ...keys, mode } : {}) });
+      const res = await api.put<CanalesSchemas['CompanyIntegrations']>('/integrations/payments', { provider: chosen, ...(isReal ? { ...keys, mode } : {}) });
       apply(res.data);
       const culqiSaved = (res.data as IntegrationsPayload).payments.providers.find((p) => p.key === 'culqi')?.saved;
       const withBackup = (res.data as IntegrationsPayload).payments.connected?.includes('mercadopago');
@@ -237,7 +223,7 @@ export default function IntegrationsSettings({ canSave, onDirtyChange }: { canSa
       setBusy(true);
       setError('');
       setNotice('');
-      const res = await api.put('/integrations/payments', { provider: chosen, disconnect: true });
+      const res = await api.put<CanalesSchemas['CompanyIntegrations']>('/integrations/payments', { provider: chosen, disconnect: true });
       apply(res.data);
       setNotice(`Listo: ${provider?.label} quedó desconectado.`);
     } catch (err) {
@@ -251,9 +237,9 @@ export default function IntegrationsSettings({ canSave, onDirtyChange }: { canSa
     try {
       setBusy(true);
       setError('');
-      const res = await api.post('/integrations/payments/test', connectable ? { provider: chosen } : {});
-      if (res.data.ok) setNotice(res.data.message);
-      else setError(res.data.message);
+      const res = await api.post<CanalesSchemas['IntegrationTest']>('/integrations/payments/test', connectable ? { provider: chosen } : {});
+      if (res.data.ok) setNotice(res.data.message ?? '');
+      else setError(res.data.message ?? '');
     } catch (err) {
       setError(apiError(err, 'La pasarela no respondió.'));
     } finally {
@@ -500,9 +486,27 @@ export default function IntegrationsSettings({ canSave, onDirtyChange }: { canSa
           <p className="text-xs text-slate-500 mt-1">Sube la imagen del QR de tu Yape o Plin: al cobrar con ese medio, el panel lo muestra para que el cliente lo escanee. Luego se anota el número de operación, como siempre.</p>
         </div>
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-          <QrCard method="yape" label="Yape" qr={data.qr.yape} canSave={canSave} onSaved={(qr) => setData({ ...data, qr })} />
-          <QrCard method="plin" label="Plin" qr={data.qr.plin} canSave={canSave} onSaved={(qr) => setData({ ...data, qr })} />
+          <QrCard method="yape" label="Yape" qr={data.qr.yape} canSave={canSave} onSaved={(saved) => setData({ ...data, qr: saved.qr, qr_branches: saved.qr_branches })} />
+          <QrCard method="plin" label="Plin" qr={data.qr.plin} canSave={canSave} onSaved={(saved) => setData({ ...data, qr: saved.qr, qr_branches: saved.qr_branches })} />
         </div>
+        {data.branches.length > 1 && (
+          <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/60 p-4" data-qr-branches>
+            <div>
+              <span className="block text-sm font-bold text-brand-ink">QR de una sede</span>
+              <p className="text-xs text-slate-500 mt-0.5">Si una sede cobra con otra cuenta de Yape o Plin, sube aquí su QR. Al cobrar en esa sede se muestra el suyo; las demás usan el de la empresa.</p>
+            </div>
+            <div className="max-w-xs">
+              <Select ariaLabel="Sede del QR" placeholder="Elige la sede" value={qrBranch} onChange={(e) => setQrBranch(String(e.target.value))} options={data.branches.map((b) => ({ label: b.name + (data.qr_branches.some((q) => q.branch_id === b.id) ? ' · con QR propio' : ''), value: b.id }))} />
+            </div>
+            {qrBranch && (
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+                {(['yape', 'plin'] as const).map((m) => (
+                  <QrCard key={`${qrBranch}-${m}`} branchId={qrBranch} method={m} label={m === 'yape' ? 'Yape' : 'Plin'} qr={data.qr_branches.find((q) => q.branch_id === qrBranch && q.method === m)} canSave={canSave} onSaved={(saved) => setData({ ...data, qr: saved.qr, qr_branches: saved.qr_branches })} />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <IntegrationLogList entries={data.payments.log} />

@@ -21,6 +21,7 @@ import PlanAddons from './PlanAddons';
 import { CulqiClosed, openCulqi } from '../culqi';
 import type { TransferTarget } from './PayPlanDrawer';
 import { BILLING_STATES, INVOICE_REASONS, PAYMENT_KINDS, PAYMENT_STATUS, cardLabel, cycleLabel, providerLabel, asClause, transferAllowed, type BillingPayload, type CulqiAction, type PlanPreview } from '../billing';
+import type { FacturacionSchemas } from '@/types/panel';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const shortDate = (date: string | null | undefined) => (date ? formatDate(date, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
@@ -40,7 +41,7 @@ export default function PlanCard({ onChanged }: { onChanged?: () => void } = {})
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   const load = useCallback((sync = false) => {
-    return api.get('/billing', { params: sync ? { sync: 1 } : {} })
+    return api.get<FacturacionSchemas['BillingPayload']>('/billing', { params: sync ? { sync: 1 } : {} })
       .then((res) => { setData(res.data); setError(''); return res.data as BillingPayload; })
       .catch((err) => { setError(apiError(err, 'No se pudo cargar tu plan.')); return null; });
   }, []);
@@ -151,7 +152,7 @@ export default function PlanCard({ onChanged }: { onChanged?: () => void } = {})
     try {
       setBusy('coupon');
       setCouponError('');
-      const res = await api.post('/billing/coupon', { code: couponCode });
+      const res = await api.post<FacturacionSchemas['BillingWithMessage']>('/billing/coupon', { code: couponCode });
       setData(res.data);
       setPanel('');
       setNotice(res.data.message);

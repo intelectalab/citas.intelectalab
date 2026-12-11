@@ -224,14 +224,14 @@ export default function SchedulePanel({ isOpen, onClose, source, branchId, custo
                 options={FREQUENCIES}
               />
             </div>
-            <p className="-mt-1 text-xs text-slate-500">{chosenMode ? 'Este paquete se atiende siempre con la misma persona.' : 'Si no eliges a nadie, cada fecha queda con quien esté libre.'} {FREQUENCY_HINTS[frequency]}.</p>
+            <p className="-mt-1 text-xs text-slate-500">{chosenMode ? 'Este paquete se atiende siempre con la misma persona.' : frequency === 'custom' ? 'Puedes elegir quién atiende cada día; si no eliges, va con quien esté libre.' : 'Si no eliges a nadie, cada fecha queda con quien esté libre.'} {FREQUENCY_HINTS[frequency]}.</p>
 
             {frequency === 'custom' && (
               <div className="rounded-xl border border-slate-200 divide-y divide-slate-100" data-schedule-days>
                 {[1, 2, 3, 4, 5, 6, 0].map((weekday) => {
                   const day = customDays.find((d) => d.weekday === weekday);
                   return (
-                    <div key={weekday} className="flex items-center gap-3 px-3.5 py-2" data-weekday={weekday}>
+                    <div key={weekday} className="flex flex-wrap sm:flex-nowrap items-center gap-3 px-3.5 py-2" data-weekday={weekday}>
                       <Switch checked={Boolean(day)} label={`Sesión los ${WEEKDAYS[weekday]}`}
                         onChange={(on) => setCustomDays((current) => (on ? [...current, { weekday, time: null }] : current.filter((d) => d.weekday !== weekday)).sort((a, b) => a.weekday - b.weekday))} />
                       <span className={`w-24 text-sm capitalize ${day ? 'font-semibold text-slate-800' : 'text-slate-500'}`}>{WEEKDAYS[weekday]}</span>
@@ -239,6 +239,17 @@ export default function SchedulePanel({ isOpen, onClose, source, branchId, custo
                         <div className="w-40">
                           <TimeField size="compact" ariaLabel={`Hora del ${WEEKDAYS[weekday]}`} placeholder="Hora" value={day.time ?? ''} clearable
                             onChange={(value) => setCustomDays((current) => current.map((d) => (d.weekday === weekday ? { ...d, time: value || null } : d)))} />
+                        </div>
+                      )}
+                      {day && !chosenMode && (preview?.professionals.length ?? 0) > 1 && (
+                        <div className="w-full sm:w-48" data-day-professional={weekday}>
+                          <Select
+                            ariaLabel={`${vocab.pro} del ${WEEKDAYS[weekday]}`}
+                            placeholder={professionalId ? (preview?.professionals.find((p) => p.id === professionalId)?.name ?? 'El elegido arriba') : 'El que esté libre'}
+                            value={day.professional_id ?? ''}
+                            onChange={(e) => setCustomDays((current) => current.map((d) => (d.weekday === weekday ? { ...d, professional_id: String(e.target.value) || null } : d)))}
+                            options={(preview?.professionals ?? []).map((p) => ({ value: p.id, label: p.name }))}
+                          />
                         </div>
                       )}
                     </div>

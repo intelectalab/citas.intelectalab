@@ -66,13 +66,13 @@ export const ventasTopics: HelpTopics = (vocab) => {
         { title: 'Cobrar el saldo', text: 'En una venta por cobrar o con pago parcial, cobra lo que falta.', perm: 'sales.create' },
         { title: 'Imprimir o enviar', text: 'Imprime el comprobante o lo manda por correo a quien compró.' },
         { title: 'Cambiar en el punto de venta', text: 'Una venta sin pagos se puede cambiar en el punto de venta.', perm: 'pos.edit' },
-        { title: 'Devolver', text: 'Devuelve todo o una parte de lo pagado, en efectivo desde la caja o por otro medio. Si tenía comprobante, se emite una nota de crédito.', perm: 'sales.delete' },
-        { title: 'Devoluciones que se aprueban', text: 'Si tu empresa lo pidió, una devolución de más de cierto monto queda pedida: otra persona con el permiso "Aprobar devoluciones" la aprueba (y se registra en ese momento) o la rechaza con un motivo. Quien la pidió recibe un aviso.', perm: 'sales.delete|sales.approve' },
+        { title: 'Devolver', text: 'Devuelve todo o una parte de lo pagado, en efectivo desde la caja o por otro medio. Si tenía comprobante, se emite una nota de crédito.', perm: 'sales.refund' },
+        { title: 'Devoluciones que se aprueban', text: 'Si tu empresa lo pidió, una devolución de más de cierto monto queda pedida: otra persona con el permiso "Aprobar devoluciones" la aprueba (y se registra en ese momento) o la rechaza con un motivo. Quien la pidió recibe un aviso.', perm: 'sales.refund|sales.approve' },
         { title: 'Anular', text: 'Solo una venta sin dinero cobrado. La cita vuelve a "por cobrar", el cupón recupera su uso y, si una cita de la venta había usado una sesión de un paquete, la sesión vuelve al paquete.', perm: 'sales.delete' },
         { title: 'Exportar', text: 'Descarga a Excel las ventas que estás viendo.', perm: 'data.export' },
       ],
       tasks: [
-        { title: 'Devolver dinero', perm: 'sales.delete', steps: ['Abre la venta.', 'Pulsa "Devolver".', 'Escribe el monto, el motivo y cómo se devuelve.', 'Pulsa "Devolver". Si es en efectivo, sale de la caja abierta.'] },
+        { title: 'Devolver dinero', perm: 'sales.refund', steps: ['Abre la venta.', 'Pulsa "Devolver".', 'Escribe el monto, el motivo y cómo se devuelve.', 'Pulsa "Devolver". Si es en efectivo, sale de la caja abierta.'] },
         { title: 'Anular una venta sin pagos', perm: 'sales.delete', steps: ['Abre la venta.', 'Pulsa "Anular venta", escribe el motivo y pulsa "Anular la venta".', 'Si ya tenía dinero cobrado, no se anula: se devuelve.'] },
       ],
       rules: [
@@ -106,6 +106,17 @@ export const ventasTopics: HelpTopics = (vocab) => {
       ],
       tasks: [
         { title: 'Corregir una boleta con datos mal escritos', perm: 'sales.delete', steps: ['Busca la boleta por su número o el nombre.', 'Ábrela y pulsa "Anular comprobante". Elige o escribe el motivo y confirma.', 'Corrige los datos del cliente y emite el comprobante otra vez desde la venta.'] },
+      ],
+    },
+
+    '/sales/links': {
+      summary: 'Todos los links de pago que se enviaron a los clientes, por venta o por adelanto de una reserva, con su estado: esperando pago, pagado, vencido o anulado.',
+      points: [
+        { title: 'Esperando pago', text: 'El link todavía se puede pagar hasta la hora de vencimiento. Puedes copiarlo para volver a mandarlo o anularlo si ya no corresponde.' },
+        { title: 'Vencidos', text: 'Pasaron las horas que elegiste en Configuración sin que se pagara. Para cobrar, crea uno nuevo desde la venta.' },
+      ],
+      tasks: [
+        { title: 'Volver a mandar un link', perm: 'sales.view', steps: ['Busca el link en «Esperando pago».', 'Pulsa el botón de copiar.', 'Pégalo en el chat con el cliente.'] },
       ],
     },
 
@@ -158,7 +169,7 @@ export const ventasTopics: HelpTopics = (vocab) => {
         { title: 'Por aprobar, aprobadas y pagadas', text: 'Cada comisión empieza por aprobar; el administrador la aprueba y, cuando le paga, la marca como pagada. Las tarjetas suman cada estado.' },
         { title: 'Devoluciones', text: 'Si se devuelve dinero de una venta, su comisión baja en la misma proporción: aparece una línea en negativo con "Devolución". Si ya estaba pagada, se descuenta en el mes siguiente.' },
         { title: 'Aprobar y marcar como pagadas', text: 'Marca las comisiones en la lista y usa los botones que aparecen abajo. El pago se hace por fuera del sistema; aquí solo queda anotado.', perm: 'commissions.approve|commissions.pay' },
-        { title: 'Recalcular el mes', text: 'Vuelve a calcular, con las reglas de hoy, las comisiones por aprobar del mes. Las aprobadas y pagadas no cambian.', perm: 'commissions.rules' },
+        { title: 'Recalcular el mes', text: 'Vuelve a calcular, con las reglas de hoy, las comisiones por aprobar del mes. Las aprobadas y pagadas no cambian.', perm: 'commissions.calculate' },
         { title: `Resumen por ${lower(vocab.pro)}`, text: 'Cuánto lleva cada uno en el mes. El nombre filtra la lista.' },
         { title: 'Solo lo suyo', text: `Un ${lower(vocab.pro)} con "solo lo suyo" ve solo sus comisiones, sin poder cambiarlas.` },
         { title: 'Exportar', text: 'Descarga a Excel o CSV lo que estás viendo.', perm: 'data.export' },

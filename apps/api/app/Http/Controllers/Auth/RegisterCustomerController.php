@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Tenant;
+use App\Support\AccountSecurity;
 use App\Support\PasswordRule;
+use App\Support\PlatformMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -40,17 +42,30 @@ class RegisterCustomerController extends Controller
 
         $email = trim($validated['email']);
 
-        $alreadyRegistered = Customer::where('tenant_id', $tenant->id)
+        $existing = Customer::where('tenant_id', $tenant->id)
             ->whereRaw('lower(email) = ?', [mb_strtolower($email)])
-            ->exists();
+            ->first();
 
-        if ($alreadyRegistered) {
+        $byCode = AccountSecurity::ready() && PlatformMail::ready();
+
+        if ($existing && !$byCode) {
             return response()->json([
                 'message' => 'Ya estás registrado en esta empresa. Ingresa con tu correo y tu contraseña; si es tu primer ingreso, tu contraseña es tu número de documento.',
             ], 409);
         }
 
-        return DB::transaction(function () use ($validated, $tenant, $email) {
+        if ($existing && !$existing->password_hash && $existing->portal_enabled !== false && AccountSecurity::inviteCustomer($existing, $tenant)) {
+            return response()->json([
+                'message'      => 'Ya estabas registrado en esta empresa. Te enviamos a ' . PlatformMail::mask($existing->email) . ' un enlace para crear tu contraseña.',
+                'invite_sent'  => true,
+            ], 202);
+        }
+
+        if ($existing) {
+            return self::checkEmail($request, $existing);
+        }
+
+        return DB::transaction(function () use ($request, $validated, $tenant, $email, $byCode) {
             $customer = Customer::create([
                 'tenant_id'  => $tenant->id,
                 'first_name' => $validated['first_name'],
@@ -66,7 +81,11 @@ class RegisterCustomerController extends Controller
                 'must_change_password' => false,
                 'password_changed_at'  => now(),
                 'last_login_at'        => now(),
-            ])->save();
+            ] + ($byCode && AccountSecurity::locksReady() ? ['verify_email_on_login' => true] : []))->save();
+
+            if ($byCode) {
+                return self::checkEmail($request, $customer);
+            }
 
             $token = $customer->createToken('auth_token')->plainTextToken;
 
@@ -77,5 +96,14 @@ class RegisterCustomerController extends Controller
                 'user'         => LoginController::sessionUser($customer),
             ], 201);
         });
+    }
+
+    private static function checkEmail(Request $request, Customer $customer)
+    {
+        $challenge = AccountSecurity::challenge($request, $customer);
+
+        return response()->json($challenge + [
+            'message' => 'Te enviamos un código a ' . $challenge['email_hint'] . '. Escríbelo para entrar a tu cuenta.',
+        ], 202);
     }
 }

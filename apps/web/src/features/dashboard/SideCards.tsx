@@ -3,25 +3,12 @@
 import Link from 'next/link';
 import { Bot, ExternalLink, Megaphone, Package, Zap } from 'lucide-react';
 
-export interface LowStockItem {
-  id: string;
-  name: string;
-  warehouse: string;
-  quantity: number;
-  min: number;
-}
+import type { ConfiguracionSchemas } from '@/types/panel';
+export type LowStockItem = ConfiguracionSchemas['LowStockItem'];
 
-export interface MarketingData {
-  campaigns: { id: string; name: string; channel: string; status: string; status_label: string; recipients: number }[] | null;
-  automations: { id: string; name: string; sent: number }[] | null;
-}
+export type MarketingData = ConfiguracionSchemas['MarketingData'];
 
-export interface AssistantData {
-  enabled: boolean;
-  conversations: number;
-  booked: number;
-  handoff: number;
-}
+export type AssistantData = ConfiguracionSchemas['AssistantData'];
 
 const cardClass = 'bg-white rounded-tr-[2rem] rounded-bl-[2rem] rounded-tl-md rounded-br-md border border-slate-200/80 shadow-xs p-6';
 

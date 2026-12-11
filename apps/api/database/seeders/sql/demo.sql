@@ -10,6 +10,10 @@ BEGIN
   IF EXISTS (SELECT 1 FROM tenants WHERE id = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11') THEN
     RAISE EXCEPTION 'Los datos de muestra ya están cargados. Para recargarlos desde cero: php artisan migrate:fresh --seed.';
   END IF;
+
+  IF coalesce(current_setting('demo.holidays', true), '') = '' THEN
+    RAISE EXCEPTION 'Carga los datos de muestra con php artisan db:seed: los feriados se toman de la aplicación.';
+  END IF;
 END
 $check$;
 
@@ -380,16 +384,10 @@ INSERT INTO record_template_services (tenant_id, record_template_id, service_id)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO holidays (tenant_id, date, name)
-SELECT t.id, make_date(y.year, v.month, v.day), v.name
+SELECT t.id, make_date(y.year, split_part(v.key, '-', 1)::int, split_part(v.key, '-', 2)::int), v.value
 FROM tenants t
 CROSS JOIN generate_series(extract(year FROM current_date)::int, extract(year FROM current_date)::int + 1) AS y(year)
-CROSS JOIN (VALUES
-  (1, 1, 'Año Nuevo'), (5, 1, 'Día del Trabajo'), (6, 7, 'Batalla de Arica y Día de la Bandera'),
-  (6, 29, 'San Pedro y San Pablo'), (7, 23, 'Día de la Fuerza Aérea'), (7, 28, 'Fiestas Patrias'),
-  (7, 29, 'Fiestas Patrias'), (8, 6, 'Batalla de Junín'), (8, 30, 'Santa Rosa de Lima'),
-  (10, 8, 'Combate de Angamos'), (11, 1, 'Todos los Santos'), (12, 8, 'Inmaculada Concepción'),
-  (12, 9, 'Batalla de Ayacucho'), (12, 25, 'Navidad')
-) AS v(month, day, name)
+CROSS JOIN jsonb_each_text(current_setting('demo.holidays')::jsonb) AS v
 ON CONFLICT DO NOTHING;
 
 INSERT INTO holidays (tenant_id, branch_id, date, name, closed) VALUES
@@ -479,65 +477,7 @@ FROM (VALUES
 ) AS v(tenant_id, category_id, name, minutes, price)
 WHERE NOT EXISTS (SELECT 1 FROM services s WHERE s.tenant_id = v.tenant_id::uuid AND s.name = v.name);
 
-INSERT INTO service_categories (tenant_id, name)
-SELECT t.id, c.item->>'name'
-FROM tenants t
-JOIN business_types b ON b.id = t.business_type_id
-CROSS JOIN LATERAL jsonb_array_elements(b.template->'categories') AS c(item)
-WHERE b.slug <> 'generic'
-ON CONFLICT (tenant_id, name) DO NOTHING;
-
-INSERT INTO services (
-    tenant_id, category_id, name, code, duration_minutes, buffer_after_minutes, price, requires_deposit, deposit_value,
-    online_booking, is_virtual, kind, capacity, recall_label, recall_days, status_id
-)
-SELECT t.id, sc.id, s.item->>'name', s.item->>'code', (s.item->>'duration_minutes')::int,
-       coalesce((s.item->>'buffer_after_minutes')::int, 0), coalesce((s.item->>'price')::numeric, 0),
-       coalesce((s.item->>'requires_deposit')::boolean, false), coalesce((b.default_rules->>'booking.deposit_percent')::numeric, 30),
-       coalesce((s.item->>'online_booking')::boolean, true),
-       coalesce((s.item->>'is_virtual')::boolean, false), coalesce(s.item->>'kind', 'individual'),
-       coalesce((s.item->>'capacity')::int, 1), s.item->'recall'->>'label', (s.item->'recall'->>'days')::int,
-       'f1eebc99-9c0b-4ef8-bb6d-6bb9bd380a41'
-FROM tenants t
-JOIN business_types b ON b.id = t.business_type_id
-CROSS JOIN LATERAL jsonb_array_elements(b.template->'categories') AS c(item)
-CROSS JOIN LATERAL jsonb_array_elements(c.item->'services') AS s(item)
-JOIN service_categories sc ON sc.tenant_id = t.id AND sc.name = c.item->>'name'
-WHERE b.slug <> 'generic'
-  AND NOT EXISTS (SELECT 1 FROM services x WHERE x.tenant_id = t.id AND (x.code = s.item->>'code' OR x.name = s.item->>'name'))
-  AND NOT (t.id = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11' AND s.item->>'code' = 'CON-01');
-
-UPDATE services AS s SET recall_service_id = r.id
-FROM tenants t
-JOIN business_types b ON b.id = t.business_type_id
-CROSS JOIN LATERAL jsonb_array_elements(b.template->'categories') AS c(item)
-CROSS JOIN LATERAL jsonb_array_elements(c.item->'services') AS j(item)
-JOIN services r ON r.tenant_id = t.id AND r.code = j.item->'recall'->>'service_code'
-WHERE b.slug <> 'generic'
-  AND s.tenant_id = t.id AND s.code = j.item->>'code' AND s.recall_service_id IS NULL;
-
-INSERT INTO record_templates (tenant_id, name, fields, consent_text, require_consent, is_default)
-SELECT t.id, b.template->'record_template'->>'name', b.template->'record_template'->'fields',
-       b.template->'record_template'->>'consent_text',
-       coalesce((b.template->'record_template'->>'require_consent')::boolean, false),
-       NOT EXISTS (SELECT 1 FROM record_templates x WHERE x.tenant_id = t.id AND x.is_default)
-FROM tenants t
-JOIN business_types b ON b.id = t.business_type_id
-WHERE b.slug <> 'generic'
-  AND b.template->'record_template' IS NOT NULL
-ON CONFLICT (tenant_id, name) DO NOTHING;
-
-INSERT INTO record_template_services (tenant_id, record_template_id, service_id)
-SELECT t.id, rt.id, sv.id
-FROM tenants t
-JOIN business_types b ON b.id = t.business_type_id
-JOIN record_templates rt ON rt.tenant_id = t.id AND rt.name = b.template->'record_template'->>'name'
-CROSS JOIN LATERAL jsonb_array_elements(b.template->'categories') AS c(item)
-CROSS JOIN LATERAL jsonb_array_elements(c.item->'services') AS s(item)
-JOIN services sv ON sv.tenant_id = t.id AND sv.code = s.item->>'code'
-WHERE b.slug <> 'generic'
-  AND coalesce((s.item->>'uses_record')::boolean, false)
-ON CONFLICT DO NOTHING;
+-- @catalogo-del-rubro
 
 CREATE TEMP TABLE demo_services (tenant_id uuid, category text, name text, minutes int, price numeric, kind text, capacity int) ON COMMIT DROP;
 INSERT INTO demo_services VALUES
@@ -937,6 +877,10 @@ DECLARE
   candidate uuid;
   dependent uuid;
   j int;
+  branches_ids uuid[];
+  idx int;
+  profile int;
+  old_pro uuid;
 BEGIN
   PERFORM setseed(0.42);
 
@@ -948,6 +892,11 @@ BEGIN
       INTO services_ids, durations, prices
       FROM services s WHERE s.tenant_id = t.id AND s.kind = 'individual';
     CONTINUE WHEN customers_ids IS NULL OR services_ids IS NULL;
+
+    SELECT array_agg(b.id ORDER BY b.name) INTO branches_ids
+      FROM branches b
+      WHERE b.tenant_id = t.id AND b.status = 'active'
+        AND EXISTS (SELECT 1 FROM professional_schedules s WHERE s.branch_id = b.id);
 
     seq := 0;
     pro_index := 0;
@@ -989,7 +938,14 @@ BEGIN
 
           customer := NULL;
           FOR j IN 0..array_length(customers_ids, 1) - 1 LOOP
-            candidate := customers_ids[1 + (day_off + 21 + k * 2 + pro_index + j) % array_length(customers_ids, 1)];
+            idx := 1 + (day_off + 21 + k * 2 + pro_index + j) % array_length(customers_ids, 1);
+            candidate := customers_ids[idx];
+            profile := idx % 10;
+            CONTINUE WHEN profile IN (0, 2);
+            CONTINUE WHEN profile = 1 AND starts < now();
+            CONTINUE WHEN coalesce(array_length(branches_ids, 1), 0) > 1 AND branches_ids[1 + (idx - 1) % array_length(branches_ids, 1)] <> branch;
+            CONTINUE WHEN profile BETWEEN 3 AND 5 AND status = 'completed'
+              AND (SELECT count(*) FROM appointments a WHERE a.customer_id = candidate AND a.status = 'completed') >= profile - 2;
             IF NOT EXISTS (SELECT 1 FROM appointments a WHERE a.customer_id = candidate AND a.starts_at < ends AND a.ends_at > starts) THEN
               customer := candidate;
               EXIT;
@@ -1035,6 +991,39 @@ BEGIN
           END IF;
         END LOOP;
       END LOOP;
+    END LOOP;
+
+    FOR idx IN 1..array_length(customers_ids, 1) LOOP
+      CONTINUE WHEN idx % 10 <> 2;
+
+      FOR j IN 0..6 LOOP
+        d := today - 75 - idx * 3 - j;
+        first_start := NULL;
+        SELECT s.professional_id, s.branch_id, s.starts_local INTO old_pro, branch, first_start
+          FROM professional_schedules s
+          WHERE s.tenant_id = t.id AND s.weekday = extract(dow FROM d)::int
+            AND (coalesce(array_length(branches_ids, 1), 0) <= 1 OR s.branch_id = branches_ids[1 + (idx - 1) % array_length(branches_ids, 1)])
+          ORDER BY s.professional_id, s.starts_local LIMIT 1;
+        EXIT WHEN first_start IS NOT NULL;
+      END LOOP;
+
+      CONTINUE WHEN first_start IS NULL;
+
+      seq := seq + 1;
+      starts := (d + first_start) AT TIME ZONE tz;
+      ends := starts + make_interval(mins => durations[1]);
+
+      INSERT INTO appointments (
+        tenant_id, code, branch_id, customer_id, service_id, professional_id, starts_at, ends_at, status, source, price,
+        confirmed_at, checked_in_at, started_at, completed_at, created_at, updated_at
+      ) VALUES (
+        t.id, 'C-' || lpad(seq::text, 4, '0'), branch, customers_ids[idx], services_ids[1], old_pro, starts, ends, 'completed', 'staff', prices[1],
+        starts - interval '1 day', starts - interval '5 minutes', starts, ends, starts - interval '4 days', ends
+      ) RETURNING id INTO appointment;
+
+      INSERT INTO appointment_status_history (tenant_id, appointment_id, from_status, to_status, created_at) VALUES
+        (t.id, appointment, NULL, 'pending', starts - interval '4 days'),
+        (t.id, appointment, 'pending', 'completed', ends);
     END LOOP;
 
     SELECT min(h.date) INTO holiday
@@ -1168,7 +1157,7 @@ FROM (VALUES
 ) AS p(slug, sku, name, price, cost)
 JOIN tenants t ON t.slug = p.slug
 JOIN product_categories pc ON pc.tenant_id = t.id AND pc.name = 'Venta al público'
-ON CONFLICT (tenant_id, sku) DO NOTHING;
+ON CONFLICT (tenant_id, sku) WHERE deleted_at IS NULL DO NOTHING;
 
 CREATE TEMP TABLE demo_package_plans (slug text, name text, description text, price numeric, days int, mode text, frequency text, custom_days jsonb, pro_mode text, late text, refund text, items jsonb, sold int) ON COMMIT DROP;
 INSERT INTO demo_package_plans VALUES

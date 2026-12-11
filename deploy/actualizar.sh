@@ -35,6 +35,7 @@ echo "== 3. API"
 cd $R/apps/api
 $AS php8.4 /usr/local/bin/composer install --no-dev --optimize-autoloader --no-interaction --quiet
 $AS php8.4 artisan migrate --force
+$AS php8.4 artisan plataforma:clave || echo "!! Las cuentas de la plataforma siguen con la contraseña de prueba: pon PLATFORM_ADMIN_PASSWORD en el .env o corre php8.4 artisan plataforma:clave"
 $AS php8.4 artisan optimize:clear >/dev/null
 
 echo "== 4. Web"

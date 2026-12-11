@@ -1,79 +1,16 @@
-export interface RecordField {
-  key: string;
-  label: string;
-  type: string;
-  required?: boolean;
-  options?: string[];
-  placeholder?: string;
-  days?: number | '';
-  step?: number;
-}
+import type { FichasSchemas } from '@/types/panel';
+export type RecordField = FichasSchemas['RecordField'];
 
-export interface RecordTemplate {
-  id: string;
-  name: string;
-  description: string | null;
-  fields: RecordField[];
-  consent_text: string | null;
-  require_consent: boolean;
-  is_default: boolean;
-  version: number;
-  service_ids: string[];
-  records_count: number;
-  is_confidential?: boolean;
-  active?: boolean;
-}
+export type RecordTemplate = FichasSchemas['RecordTemplate'];
 
-export interface TemplateService {
-  id: string;
-  name: string;
-  category: string | null;
-  template_id: string | null;
-}
+export type TemplateService = FichasSchemas['RecordTemplateService'];
 
-export type RecordValue = string | number | boolean | string[] | Record<string, string> | { date: string } | null | undefined;
+export type RecordValue = FichasSchemas['RecordValue'] | undefined;
 export type RecordData = Record<string, RecordValue>;
 
-export interface CareRecord {
-  id: string;
-  status: 'draft' | 'signed' | 'locked';
-  template_name: string | null;
-  is_private: boolean;
-  hidden: boolean;
-  can_edit: boolean;
-  can_add_note: boolean;
-  can_request_access?: boolean;
-  reading_by_emergency?: boolean;
-  emergency_accesses?: { by: string | null; at: string; reason: string | null }[];
-  created_at: string;
-  signed_at: string | null;
-  locked_at: string | null;
-  author: string | null;
-  appointment_id: string | null;
-  appointment: { code: string; starts_at: string; service: string | null } | null;
-  customer: { id: string; code: string; name: string } | null;
-  dependent: { id: string; name: string } | null;
-  professional: string | null;
-  professional_id?: string | null;
-  consent_accepted: boolean;
-  consent_text?: string | null;
-  require_consent?: boolean;
-  fields?: RecordField[];
-  data?: RecordData;
-  addenda?: { note: string; by: string | null; at: string }[];
-  files_ready?: boolean;
-  can_attach?: boolean;
-  files?: RecordFile[];
-  can_see_reads?: boolean;
-  reads?: RecordRead[];
-}
+export type CareRecord = FichasSchemas['CareRecord'];
 
-export interface RecordRead {
-  by: string;
-  action: 'view' | 'appointment' | 'previous' | 'pdf' | 'emergency' | 'file';
-  by_emergency: boolean;
-  at: string;
-}
+export type RecordRead = FichasSchemas['RecordRead'];
 
 export const READ_ACTIONS: Record<RecordRead['action'], string> = {
   view: 'Abrió la ficha',
@@ -84,27 +21,7 @@ export const READ_ACTIONS: Record<RecordRead['action'], string> = {
   file: 'Abrió un archivo adjunto',
 };
 
-export interface AppointmentRecord {
-  appointment: {
-    id: string;
-    code: string;
-    status: string;
-    starts_at: string;
-    customer: string | null;
-    dependent: string | null;
-    dependent_alert?: string | null;
-    service: string | null;
-    professional: string | null;
-  };
-  uses_record: boolean;
-  record: CareRecord | null;
-  template: { name: string; fields: RecordField[]; consent_text: string | null; require_consent: boolean } | null;
-  private_by_default: boolean;
-  required_to_complete: boolean;
-  lock_hours: number;
-  previous: CareRecord[];
-  template_update?: { name: string; fields: RecordField[]; consent_text: string | null; require_consent: boolean } | null;
-}
+export type AppointmentRecord = FichasSchemas['AppointmentRecord'];
 
 export const FIELD_TYPES: { value: string; label: string }[] = [
   { value: 'text', label: 'Texto corto' },
@@ -134,6 +51,15 @@ export const TEETH_ROWS: string[][] = [
   ['48', '47', '46', '45', '44', '43', '42', '41', '31', '32', '33', '34', '35', '36', '37', '38'],
 ];
 
+export const CHILD_TEETH_ROWS: string[][] = [
+  ['55', '54', '53', '52', '51', '61', '62', '63', '64', '65'],
+  ['85', '84', '83', '82', '81', '71', '72', '73', '74', '75'],
+];
+
+export const FACE_STATES = ['caries', 'restored', 'treatment'];
+
+export const FACE_NAMES: Record<string, string> = { V: 'vestibular', L: 'lingual o palatina', M: 'mesial', D: 'distal', O: 'oclusal o incisal' };
+
 export const RECORD_STATUS: Record<string, { label: string; badge: string }> = {
   draft: { label: 'Borrador', badge: 'bg-amber-50 text-amber-700' },
   signed: { label: 'Firmada', badge: 'bg-emerald-50 text-emerald-700' },
@@ -147,14 +73,6 @@ export const isEmptyValue = (value: RecordValue): boolean =>
 
 export const NEW_FIELD: RecordField = { key: '', label: '', type: 'text', required: false };
 
-export interface RecordFile {
-  id: string;
-  name: string;
-  size: number;
-  mime: string;
-  by: string | null;
-  at: string;
-  can_delete: boolean;
-}
+export type RecordFile = FichasSchemas['RecordFile'];
 
 export const fileSize = (bytes: number): string => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);

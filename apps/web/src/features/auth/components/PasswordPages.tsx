@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { AccesosSchemas } from '@/types/panel';
 import { usePlatform } from '@/hooks/usePlatform';
 import { useAuth } from '@/hooks/useAuth';
 import PasswordRules, { PASSWORD_HINT, PASSWORD_WEAK, strongPassword } from '@/features/auth/components/PasswordRules';
@@ -48,7 +49,7 @@ export function ForgotPasswordPage() {
     try {
       setBusy(true);
       setError('');
-      const res = await api.post('/password/forgot', { email });
+      const res = await api.post<AccesosSchemas['Message']>('/password/forgot', { email });
       setSent(res.data.message);
     } catch (err) {
       setError(errorOf(err, 'No se pudo enviar el enlace. Inténtalo de nuevo.'));
@@ -84,7 +85,7 @@ export function ResetPasswordPage() {
   const params = useParams<{ token: string }>();
   const router = useRouter();
   const { login } = useAuth();
-  const [info, setInfo] = useState<{ email: string; where: string; invite?: boolean; name?: string } | null>(null);
+  const [info, setInfo] = useState<AccesosSchemas['PasswordResetInfo'] | null>(null);
   const [invalid, setInvalid] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -94,7 +95,7 @@ export function ResetPasswordPage() {
   const [done, setDone] = useState('');
 
   useEffect(() => {
-    api.get(`/password/reset/${params.token}`)
+    api.get<AccesosSchemas['PasswordResetInfo']>(`/password/reset/${params.token}`)
       .then((res) => setInfo(res.data))
       .catch((err) => setInvalid(errorOf(err, 'Este enlace ya no sirve: venció o ya se usó. Pide uno nuevo.')));
   }, [params.token]);
@@ -112,9 +113,9 @@ export function ResetPasswordPage() {
     try {
       setBusy(true);
       setError('');
-      const res = await api.post('/password/reset', { token: params.token, password, password_confirmation: confirm });
+      const res = await api.post<AccesosSchemas['PasswordResetDone']>('/password/reset', { token: params.token, password, password_confirmation: confirm });
       setDone(res.data.message);
-      if (res.data.access_token) {
+      if (res.data.access_token && res.data.user) {
         try {
           localStorage.setItem('last_activity', String(Date.now()));
           localStorage.setItem('auth_token', res.data.access_token);

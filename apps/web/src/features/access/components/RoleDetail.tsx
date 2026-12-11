@@ -17,27 +17,10 @@ import AccessSummary from './AccessSummary';
 import AccessHistory from './AccessHistory';
 import { SCOPE_OPTIONS, entersModule, initialsOf, type AccessChange, type AdminOnlyScreen, type Scope, type GridAction, type GridModule, type RoleRow } from '../access';
 
-interface RolePerson {
-  id: string;
-  name: string;
-  email: string;
-  status: string;
-  is_owner: boolean;
-}
+import type { AccesosSchemas } from '@/types/panel';
+type RolePerson = AccesosSchemas['RolePerson'];
 
-interface Detail {
-  role: RoleRow;
-  can_edit: boolean;
-  can_delete: boolean;
-  can_restore: boolean;
-  can_copy?: boolean;
-  modified?: boolean;
-  grid: GridModule[];
-  users: RolePerson[];
-  scope_ready?: boolean;
-  admin_only?: AdminOnlyScreen[];
-  history?: AccessChange[];
-}
+type Detail = AccesosSchemas['RoleAccessDetail'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const cardTitle = 'flex items-center gap-2 text-sm font-extrabold text-brand-ink';
@@ -58,7 +41,7 @@ export default function RoleDetail() {
   const [confirm, setConfirm] = useState<'restore' | 'delete' | null>(null);
 
   const load = useCallback(() => {
-    api.get(`/access/roles/${params.id}`)
+    api.get<AccesosSchemas['RoleAccessDetail']>(`/access/roles/${params.id}`)
       .then((res) => { setDetail(res.data); setError(''); })
       .catch((err) => setError(err?.response?.status === 404 ? 'Este rol no existe.' : apiError(err, 'No se pudo cargar la información.')))
       .finally(() => setLoading(false));
@@ -73,7 +56,7 @@ export default function RoleDetail() {
       setBusy(action.name);
       setError('');
       setNotice('');
-      const res = await api.put(`/access/roles/${detail.role.id}/permissions`, { permission: action.name, on: !action.on });
+      const res = await api.put<AccesosSchemas['RoleAccessDetail']>(`/access/roles/${detail.role.id}/permissions`, { permission: action.name, on: !action.on });
       setDetail(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudo cambiar el permiso.'));
@@ -89,7 +72,7 @@ export default function RoleDetail() {
       setBusy('scope');
       setError('');
       setNotice('');
-      const res = await api.put(`/access/roles/${detail.role.id}/scope`, { scope, ...(branches ? { branches } : {}) });
+      const res = await api.put<AccesosSchemas['RoleScopeSaved']>(`/access/roles/${detail.role.id}/scope`, { scope, ...(branches ? { branches } : {}) });
       setDetail(res.data);
       setNeedsBranch(null);
       setAssign({});
@@ -118,7 +101,7 @@ export default function RoleDetail() {
       setError('');
 
       if (confirm === 'restore') {
-        const res = await api.post(`/access/roles/${detail.role.id}/restore`);
+        const res = await api.post<AccesosSchemas['RoleAccessDetail']>(`/access/roles/${detail.role.id}/restore`);
         setDetail(res.data);
         setNotice(`${detail.role.name} volvió a los permisos con que nació.`);
       } else {

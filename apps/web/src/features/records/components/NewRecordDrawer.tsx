@@ -10,6 +10,7 @@ import { ErrorAlert } from '@/app/components/common/Alert';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
+import type { FichasSchemas } from '@/types/panel';
 
 interface NewRecordDrawerProps {
   isOpen: boolean;
@@ -33,7 +34,7 @@ export default function NewRecordDrawer({ isOpen, customerId, customerName, depe
     if (!isOpen) return;
     setError('');
     setDependentId(dependents.length === 1 ? dependents[0].id : '');
-    api.get('/record-sheet-templates')
+    api.get<FichasSchemas['RecordSheetTemplates']>('/record-sheet-templates')
       .then((res) => { setTemplates(res.data.templates ?? []); setTemplateId(res.data.templates?.[0]?.id ?? ''); })
       .catch((err) => { setTemplates([]); setError(apiError(err, 'No se pudieron cargar las plantillas.')); });
   }, [isOpen, dependents]);
@@ -43,7 +44,7 @@ export default function NewRecordDrawer({ isOpen, customerId, customerName, depe
     try {
       setSaving(true);
       setError('');
-      const res = await api.post('/record-sheets', { customer_id: customerId, record_template_id: templateId, customer_dependent_id: dependentId || null });
+      const res = await api.post<FichasSchemas['RecordSheetCreated']>('/record-sheets', { customer_id: customerId, record_template_id: templateId, customer_dependent_id: dependentId || null });
       onCreated(res.data.id);
       onClose();
     } catch (err) {

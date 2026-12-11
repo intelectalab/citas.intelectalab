@@ -844,6 +844,9 @@ components:
         time:
           type: string
           nullable: true
+        professional_id:
+          type: string
+          nullable: true
     ProfessionalMode:
       type: string
       enum: [chosen, any]

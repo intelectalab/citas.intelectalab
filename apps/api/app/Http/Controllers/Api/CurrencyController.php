@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Audit;
 use App\Support\Currency;
+use App\Support\CurrencyCatalog;
+use App\Support\CurrencySnapshots;
+use App\Support\CurrencyUndo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -32,6 +35,7 @@ class CurrencyController extends Controller
             'records'    => collect(Currency::recordsByCurrency($tenant))->sortByDesc('sales')->values(),
             'history'    => Currency::history($tenant),
             'can_edit'   => $request->user()->allows('settings.edit'),
+            'catalog_groups' => collect(CurrencyCatalog::available())->map(fn ($key) => ['key' => $key, 'label' => CurrencyCatalog::GROUPS[$key]])->values(),
         ];
     }
 
@@ -148,9 +152,105 @@ class CurrencyController extends Controller
             ], fn ($value) => $value !== null),
         ]);
 
-        return response()->json($this->payload($request, $tenant) + ['applied' => $counts]);
+        return response()->json($this->payload($request, $tenant) + ['applied' => array_diff_key($counts, ['id' => 1])]);
     }
 
+    private function validatedCatalog(Request $request, Tenant $tenant, bool $applying): array
+    {
+        $current = Currency::of($tenant);
+
+        $validated = $request->validate([
+            'from'      => ['required', Rule::in(Currency::all()->pluck('code')->all()), Rule::notIn([$current])],
+            'rate'      => [$applying ? 'required' : 'nullable', 'nullable', 'numeric', 'gt:0', 'max:1000000'],
+            'direction' => ['nullable', Rule::in(['from_to', 'to_from'])],
+            'groups'    => [$applying ? 'required' : 'nullable', 'array', 'min:1'],
+            'groups.*'  => ['string', Rule::in(array_keys(CurrencyCatalog::GROUPS))],
+        ], [
+            'from.required'   => 'Elige en qué moneda estaban tus precios.',
+            'from.not_in'     => 'Tus precios ya están en la moneda de tu empresa.',
+            'rate.required'   => 'Escribe el tipo de cambio.',
+            'rate.gt'         => 'El tipo de cambio debe ser mayor que cero.',
+            'rate.numeric'    => 'Escribe el tipo de cambio como un número, por ejemplo 3.70.',
+            'groups.required' => 'Elige qué precios quieres convertir.',
+            'groups.min'      => 'Elige qué precios quieres convertir.',
+        ]);
+
+        $rate = (float) ($validated['rate'] ?? 0);
+        $factor = $rate > 0 ? (($validated['direction'] ?? 'to_from') === 'from_to' ? $rate : 1 / $rate) : 1.0;
+
+        return $validated + ['to' => $current, 'factor' => $factor, 'groups' => $validated['groups'] ?? array_keys(CurrencyCatalog::GROUPS)];
+    }
+
+    public function catalogPreview(Request $request)
+    {
+        $tenant = $this->tenant($request);
+        $data = $this->validatedCatalog($request, $tenant, false);
+
+        return response()->json([
+            'from'   => Currency::present($data['from']),
+            'to'     => Currency::present($data['to']),
+            'groups' => CurrencyCatalog::preview($tenant, $data['groups'], $data['from'], $data['to'], $data['factor']),
+        ]);
+    }
+
+    public function catalog(Request $request)
+    {
+        $tenant = $this->tenant($request);
+        abort_unless(CurrencySnapshots::ready(), 503, Currency::NOT_READY);
+        $data = $this->validatedCatalog($request, $tenant, true);
+        $total = collect(CurrencyCatalog::preview($tenant, $data['groups'], $data['from'], $data['to'], $data['factor']))->sum('count');
+
+        abort_if($total === 0, 422, 'No hay precios que convertir con lo que elegiste.');
+
+        $result = CurrencyCatalog::apply($tenant, $data['groups'], $data['from'], $data['to'], $data['factor'], $request->user());
+
+        Audit::log($request, 'currency.catalog_converted', [
+            'tenant'       => $tenant->id,
+            'entity_type'  => 'settings',
+            'entity_label' => 'Moneda',
+            'after'        => [
+                'currency_from' => Currency::present($data['from'])['name'],
+                'currency_to'   => Currency::present($data['to'])['name'],
+                'exchange_rate' => (float) $data['rate'],
+                'catalog_items' => collect($result['counts'])->map(fn ($n, $group) => CurrencyCatalog::GROUPS[$group] . ": {$n}")->implode(', '),
+            ],
+        ]);
+
+        return response()->json($this->payload($request, $tenant) + ['applied' => $result['counts']]);
+    }
+
+    public function undo(Request $request, string $change)
+    {
+        $tenant = $this->tenant($request);
+        abort_unless(CurrencySnapshots::ready(), 503, Currency::NOT_READY);
+        $row = DB::table('currency_changes')->where('tenant_id', $tenant->id)->where('id', $change)->first();
+        abort_if($row === null, 404);
+
+        $result = CurrencyUndo::undo($tenant, $row, $request->user());
+
+        Audit::log($request, 'currency.change_undone', [
+            'tenant'       => $tenant->id,
+            'entity_type'  => 'settings',
+            'entity_label' => 'Moneda',
+            'after'        => array_filter([
+                'currency_kind'  => match ($row->kind) {
+                    'setting' => 'Moneda de la empresa',
+                    'catalog' => 'Precios del catálogo',
+                    'relabel' => 'Solo cambiar la moneda',
+                    default   => 'Convertir con tipo de cambio',
+                },
+                'currency_from'  => Currency::present(trim($row->to_currency))['name'],
+                'currency_to'    => Currency::present(trim($row->from_currency))['name'],
+                'undone_items'   => $result['restored'] ? CurrencyUndo::describe($result['restored']) : null,
+                'skipped_items'  => $result['skipped'] ? CurrencyUndo::describe($result['skipped']) : null,
+            ]),
+        ]);
+
+        return response()->json($this->payload($request, $tenant->fresh('settings')) + ['undone' => [
+            'restored' => $result['restored'] ? CurrencyUndo::describe($result['restored']) : null,
+            'skipped'  => $result['skipped'] ? CurrencyUndo::describe($result['skipped']) : null,
+        ]]);
+    }
     public function platform()
     {
         abort_unless(Currency::ready(), 503, Currency::NOT_READY);

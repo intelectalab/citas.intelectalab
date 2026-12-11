@@ -13,22 +13,9 @@ import { DataTable, type Column } from '@/app/components/ui/table/DataTable';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
+import type { AyudaSchemas } from '@/types/panel';
 
-interface Article {
-  id: string;
-  slug: string;
-  title: string;
-  category: string;
-  summary: string | null;
-  body: string;
-  permission: string | null;
-  roles: string[];
-  link: string | null;
-  replaces_topic: string | null;
-  is_active: boolean;
-  sort_order: number;
-  updated_at: string;
-}
+type Article = AyudaSchemas['HelpArticleAdmin'];
 
 const empty = { title: '', category: '', summary: '', body: '', permission: '', roles: [] as string[], link: '', replaces_topic: '', is_active: true, sort_order: 0 };
 
@@ -47,7 +34,7 @@ export default function PlatformHelpArticles() {
   const [formError, setFormError] = useState('');
 
   const load = useCallback(() => {
-    api.get('/admin/help-articles')
+    api.get<AyudaSchemas['HelpArticleList']>('/admin/help-articles')
       .then((res) => { setRows(res.data.items); setPermissions(res.data.permissions); setRoleOptions(res.data.roles ?? []); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los artículos.')));
   }, []);
@@ -66,8 +53,8 @@ export default function PlatformHelpArticles() {
       setBusy(true);
       setFormError('');
       const body = { ...form, summary: form.summary || null, permission: form.permission || null, link: form.link || null, replaces_topic: form.replaces_topic || null };
-      if (editing) await api.put(`/admin/help-articles/${editing.id}`, body);
-      else await api.post('/admin/help-articles', body);
+      if (editing) await api.put<Article>(`/admin/help-articles/${editing.id}`, body);
+      else await api.post<Article>('/admin/help-articles', body);
       setOpen(false);
       setNotice(editing ? 'Artículo guardado.' : 'Artículo creado. Ya lo ve el equipo de cada empresa que tiene el permiso.');
       load();
@@ -80,7 +67,7 @@ export default function PlatformHelpArticles() {
 
   const toggle = async (article: Article) => {
     try {
-      await api.put(`/admin/help-articles/${article.id}`, { is_active: !article.is_active });
+      await api.put<Article>(`/admin/help-articles/${article.id}`, { is_active: !article.is_active });
       setNotice(article.is_active ? 'Artículo desactivado: ya no se ve en la autoayuda.' : 'Artículo activado.');
       load();
     } catch (err) {

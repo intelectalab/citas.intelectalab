@@ -8,6 +8,7 @@ import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import type { BillingDetails } from '../billing';
+import type { FacturacionSchemas } from '@/types/panel';
 
 const input = 'w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-brand-accent';
 const label = 'block text-sm font-semibold text-slate-700 mb-1.5';
@@ -25,7 +26,7 @@ export default function BillingDetailsDrawer({ open, details, onClose, onSaved }
     try {
       setBusy(true);
       setError('');
-      const res = await api.put('/billing/details', {
+      const res = await api.put<FacturacionSchemas['BillingDetailsSaved']>('/billing/details', {
         doc_type: form.doc_type, ruc: form.ruc || null, business_name: form.business_name || null,
         address: form.address || null, dni: form.dni || null, email: form.email || null,
       });

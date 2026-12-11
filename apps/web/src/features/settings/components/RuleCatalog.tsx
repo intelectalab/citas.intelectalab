@@ -13,26 +13,10 @@ import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 
-type RuleValue = boolean | number | string | string[];
+import type { ConfiguracionSchemas } from '@/types/panel';
+type RuleValue = ConfiguracionSchemas['RuleValue'];
 
-interface Rule {
-  key: string;
-  group: string;
-  group_label: string;
-  type: 'bool' | 'number' | 'select' | 'list';
-  label: string;
-  desc: string;
-  value: RuleValue;
-  factory: RuleValue;
-  changed: boolean;
-  stored_as: string | null;
-  managed_in: string | null;
-  admin_only?: boolean;
-  decimal: boolean;
-  min: number | null;
-  max: number | null;
-  options: { value: string | number; label: string }[] | null;
-}
+type Rule = ConfiguracionSchemas['CatalogRule'];
 
 const cardClass = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 
@@ -62,7 +46,7 @@ export default function RuleCatalog() {
   const [notice, setNotice] = useState('');
 
   const load = useCallback(() => {
-    api.get('/settings/rules')
+    api.get<ConfiguracionSchemas['CatalogRules']>('/settings/rules')
       .then((res) => { setRules(res.data.rules); setGroups(res.data.groups); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar las reglas.')));
   }, []);
@@ -82,7 +66,7 @@ export default function RuleCatalog() {
     setBusy(true);
     setFormError('');
     try {
-      const res = await api.put(`/settings/rules/${editing.key}`, { value: draft });
+      const res = await api.put<ConfiguracionSchemas['CatalogRuleSaved']>(`/settings/rules/${editing.key}`, { value: draft });
       replace(res.data.rule);
       setNotice(`Se guardó «${editing.label}».`);
       setEditing(null);
@@ -96,7 +80,7 @@ export default function RuleCatalog() {
   const reset = async (rule: Rule) => {
     setBusy(true);
     try {
-      const res = await api.post(`/settings/rules/${rule.key}/reset`);
+      const res = await api.post<ConfiguracionSchemas['CatalogRuleSaved']>(`/settings/rules/${rule.key}/reset`);
       replace(res.data.rule);
       setNotice(`«${rule.label}» volvió al valor de fábrica.`);
       setEditing(null);

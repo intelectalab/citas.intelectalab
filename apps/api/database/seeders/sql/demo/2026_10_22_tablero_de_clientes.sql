@@ -28,16 +28,7 @@ BEGIN
     SELECT id INTO board FROM pipelines WHERE tenant_id = t.id;
 
     IF board IS NULL THEN
-      board := gen_random_uuid();
-      INSERT INTO pipelines (id, tenant_id, name) VALUES (board, t.id, 'Clientes');
-      INSERT INTO pipeline_stages (pipeline_id, name, description, color, system_key, probability, stage_order) VALUES
-        (board, 'Nuevo contacto', 'Registrado, aún sin cita', '#64748B', 'lead', 0, 1),
-        (board, 'Contactado', 'Se le escribió o llamó', '#0EA5E9', 'contacted', 0, 2),
-        (board, 'Primera cita agendada', 'Ya reservó, aún no viene', '#6366F1', 'booked', 0, 3),
-        (board, 'Activo', 'Ya fue atendido y vuelve', '#10B981', 'active', 0, 4),
-        (board, 'Fidelizado', 'Viene seguido o gasta más', '#A855F7', 'loyal', 0, 5),
-        (board, 'Por recuperar', 'Hace tiempo que no viene y no tiene cita', '#F59E0B', 'recover', 0, 6),
-        (board, 'Perdido', 'No desea volver', '#EF4444', 'lost', 0, 7);
+      CONTINUE;
     END IF;
 
     SELECT id INTO owner FROM users WHERE tenant_id = t.id ORDER BY is_owner DESC, created_at LIMIT 1;

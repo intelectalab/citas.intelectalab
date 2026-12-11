@@ -10,6 +10,7 @@ import { api } from '@/lib/axios';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import { cycleLabel, transferAllowed, type Billing, type TransferAccount } from '../billing';
+import type { FacturacionSchemas } from '@/types/panel';
 
 export interface TransferTarget {
   plan_id: string;
@@ -58,7 +59,7 @@ export default function PayPlanDrawer({ open, billing, activate = false, target 
     setVoucher(null);
     setError('');
     if (target || transferAllowed(billing, billing.pending_plan?.billing_cycle ?? billing.billing_cycle)) {
-      api.get('/billing/transfer')
+      api.get<FacturacionSchemas['TransferOptions']>('/billing/transfer')
         .then((res) => { setAccounts(res.data.accounts); setReviewText(res.data.review_text); })
         .catch((err) => setError(apiError(err, 'No se pudieron cargar las cuentas.')));
     } else {
@@ -94,7 +95,7 @@ export default function PayPlanDrawer({ open, billing, activate = false, target 
     try {
       setBusy(true);
       setError('');
-      const res = await api.post('/billing/transfer', { method_id: chosen.id, operation_number: operation.trim(), paid_on: paidOn, voucher: voucher.data, ...(target ? { plan_id: target.plan_id, billing_cycle: target.billing_cycle, intent: target.intent } : {}) });
+      const res = await api.post<FacturacionSchemas['BillingWithMessage']>('/billing/transfer', { method_id: chosen.id, operation_number: operation.trim(), paid_on: paidOn, voucher: voucher.data, ...(target ? { plan_id: target.plan_id, billing_cycle: target.billing_cycle, intent: target.intent } : {}) });
       onSent(res.data.message);
     } catch (err) {
       setError(apiError(err, 'No se pudo enviar el comprobante.'));

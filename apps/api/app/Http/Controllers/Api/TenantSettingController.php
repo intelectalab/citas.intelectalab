@@ -206,6 +206,7 @@ class TenantSettingController extends Controller
         }
 
         $auditBefore = rescue(fn () => $this->auditSnapshot($tenant), null);
+        $roomsModeBefore = \App\Support\Rooms::mode($tenant);
         $settings = $tenant->settings ?? new TenantSetting(['tenant_id' => $tenant->id]);
 
         if (array_key_exists('modules_off', $validated)) {
@@ -403,6 +404,7 @@ class TenantSettingController extends Controller
         $settings->save();
 
         $fresh = $tenant->fresh(['businessType', 'settings', 'activeSubscription.plan']);
+        \App\Support\Rooms::modeChanged($fresh, $roomsModeBefore);
         $auditAfter = $auditBefore === null ? [] : rescue(fn () => $this->auditSnapshot($fresh), []);
 
         foreach ($auditAfter as $section => $values) {
@@ -466,6 +468,7 @@ class TenantSettingController extends Controller
                 'code'               => $tenant->code,
                 'business_type_name' => $tenant->businessType?->name,
                 'plan_name'          => $plan?->name,
+                'allow_customer_signup' => !$tenant->settings instanceof TenantSetting || $tenant->settings->allow_customer_signup !== false,
             ],
             'modules' => $modules,
             'vocabulary' => [
@@ -481,6 +484,7 @@ class TenantSettingController extends Controller
                 'confirm_release_hours'  => (int) AppointmentFlow::rule($tenant, 'confirm.release_hours'),
                 'cancel_window_hours'    => (int) AppointmentFlow::rule($tenant, 'cancel.window_hours'),
                 'uses_confirmation'      => (bool) AppointmentFlow::rule($tenant, 'agenda.require_confirmation'),
+                'pending_upcoming'       => \App\Models\Appointment::where('tenant_id', $tenant->id)->where('status', AppointmentFlow::PENDING)->where('starts_at', '>', now())->count(),
             ],
             'resources' => $tenant->hasModule('resources')
                 ? ['equipment_down' => in_array(AppointmentFlow::rule($tenant, 'resources.equipment_down'), ['observe', 'disable'], true) ? AppointmentFlow::rule($tenant, 'resources.equipment_down') : 'none']

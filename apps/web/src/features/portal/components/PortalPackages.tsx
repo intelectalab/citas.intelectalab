@@ -6,9 +6,10 @@ import { Boxes } from 'lucide-react';
 import { PagedList } from '@/app/components/common/Pager';
 import { money } from '@/features/sales/sales';
 import { UsageBar } from '@/features/packages/components/PackagesBoard';
-import { STATUS_BADGES, daysLeftLabel, shortDate, type CustomerPackage } from '@/features/packages/packages';
+import { STATUS_BADGES, daysLeftLabel, shortDate } from '@/features/packages/packages';
 
-export type PortalPackage = Omit<CustomerPackage, 'customer' | 'pending_value' | 'refunded_amount' | 'sale_id' | 'professional_id' | 'conditions'> & { terms_text: string };
+import type { PortalSchemas } from '@/types/panel';
+export type PortalPackage = PortalSchemas['PortalPackage'];
 
 export default function PortalPackages({ packages, onBook }: { packages: PortalPackage[]; onBook?: () => void }) {
   const active = packages.filter((p) => p.status === 'active');

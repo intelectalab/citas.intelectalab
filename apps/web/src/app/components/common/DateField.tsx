@@ -1,10 +1,11 @@
 'use client';
 
-import { WEEKDAY_LETTERS as WEEKDAYS } from '@/lib/dates';
-import { useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import Floating from './Floating';
-import { formatDay, fromISO, toISO } from '@/app/components/ui/table/dateFilters';
+import MonthDays, { monthGrid } from './MonthDays';
+import { formatDay, fromISO, toISO, todayISO } from '@/app/components/ui/table/dateFilters';
+import { parseTypedDate, shiftISO, TYPED_DATE_KEYS } from '@/lib/typedDateTime';
 
 interface DateFieldProps {
   value: string;
@@ -26,11 +27,8 @@ interface DateFieldProps {
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const YEARS_PER_PAGE = 12;
 
-const monthGrid = (year: number, month: number): Date[] => {
-  const first = new Date(year, month, 1);
-  const start = new Date(year, month, 1 - ((first.getDay() + 6) % 7));
-  return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
-};
+
+const longDay = (iso: string) => fromISO(iso).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 export default function DateField({
   value,
@@ -49,31 +47,135 @@ export default function DateField({
   className = '',
 }: DateFieldProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const daysRef = useRef<HTMLDivElement>(null);
+  const focusDay = useRef(false);
+  const hintId = useId();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<'days' | 'months' | 'years'>('days');
   const [cursor, setCursor] = useState(() => new Date());
+  const [active, setActive] = useState('');
+  const [typed, setTyped] = useState<string | null>(null);
+  const [problem, setProblem] = useState('');
 
-  const today = toISO(new Date());
+  const today = todayISO();
   const canClear = clearable ?? !required;
   const allowed = (iso: string) => (!min || iso >= min) && (!max || iso <= max);
+  const start = () => value || (min && min > today ? min : max && max < today ? max : today);
 
-  const toggle = () => {
-    if (disabled) return;
+  const show = (keyboard: boolean) => {
+    const iso = start();
     setView('days');
-    setCursor(value ? fromISO(value) : min && min > today ? fromISO(min) : max && max < today ? fromISO(max) : new Date());
-    setOpen((current) => !current);
+    setCursor(fromISO(iso));
+    setActive(iso);
+    focusDay.current = keyboard;
+    setOpen(true);
   };
+
+  const toggle = (event: MouseEvent) => {
+    if (disabled) return;
+    if (open) setOpen(false);
+    else show(event.detail === 0);
+  };
+
+  const close = () => setOpen(false);
 
   const pick = (iso: string) => {
     onChange(iso);
     setOpen(false);
+    triggerRef.current?.focus({ preventScroll: true });
+  };
+
+  const commitTyped = (text: string, quiet = false) => {
+    const iso = parseTypedDate(text);
+    if (iso && allowed(iso)) {
+      onChange(iso);
+      setTyped(null);
+      setProblem('');
+      setOpen(false);
+      return true;
+    }
+    if (quiet) {
+      setTyped(null);
+      setProblem('');
+    } else {
+      setProblem(iso ? 'Esa fecha no se puede elegir aquí.' : 'Fecha no válida. Escríbela como dd/mm/aaaa.');
+    }
+    return false;
+  };
+
+  const onTriggerKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (disabled || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (TYPED_DATE_KEYS.test(event.key)) {
+      event.preventDefault();
+      setTyped((current) => `${current ?? ''}${event.key}`.slice(0, 10));
+      setProblem('');
+      return;
+    }
+    if (typed !== null) {
+      if (event.key === 'Backspace') {
+        event.preventDefault();
+        setTyped(typed.length > 1 ? typed.slice(0, -1) : null);
+        setProblem('');
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        commitTyped(typed);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        setTyped(null);
+        setProblem('');
+      }
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!open) show(true);
+      else {
+        setView('days');
+        focusDay.current = true;
+        setActive((current) => current || start());
+      }
+    }
   };
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
   const firstYear = year - (year % YEARS_PER_PAGE);
+  const grid = monthGrid(year, month);
+  const roving = grid.includes(active) ? active : toISO(new Date(year, month, 1));
+
+  useEffect(() => {
+    if (!open || view !== 'days' || !focusDay.current) return;
+    daysRef.current?.querySelector<HTMLElement>(`[data-day="${roving}"]`)?.focus({ preventScroll: true });
+  }, [open, view, roving]);
+
+  const goTo = (iso: string) => {
+    focusDay.current = true;
+    setActive(iso);
+    const date = fromISO(iso);
+    if (date.getFullYear() !== year || date.getMonth() !== month) setCursor(new Date(date.getFullYear(), date.getMonth(), 1));
+  };
+
+  const onDaysKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const from = roving;
+    const weekday = (fromISO(from).getDay() + 6) % 7;
+    const moves: Record<string, () => string> = {
+      ArrowLeft: () => shiftISO(from, -1),
+      ArrowRight: () => shiftISO(from, 1),
+      ArrowUp: () => shiftISO(from, -7),
+      ArrowDown: () => shiftISO(from, 7),
+      Home: () => shiftISO(from, -weekday),
+      End: () => shiftISO(from, 6 - weekday),
+      PageUp: () => shiftISO(from, 0, event.shiftKey ? -12 : -1),
+      PageDown: () => shiftISO(from, 0, event.shiftKey ? 12 : 1),
+    };
+    const move = moves[event.key];
+    if (!move) return;
+    event.preventDefault();
+    goTo(move());
+  };
 
   const move = (direction: 1 | -1) => {
+    focusDay.current = false;
     if (view === 'days') setCursor(new Date(year, month + direction, 1));
     else if (view === 'months') setCursor(new Date(year + direction, month, 1));
     else setCursor(new Date(year + direction * YEARS_PER_PAGE, month, 1));
@@ -91,6 +193,8 @@ export default function DateField({
       selected ? 'bg-brand text-white font-semibold' : `${muted ? 'text-slate-300' : 'text-slate-700'} hover:bg-slate-100`
     }`;
 
+  const shown = typed ?? (value ? formatDay(value) : placeholder);
+
   return (
     <div className={`relative ${className || 'w-full'}`}>
       <button
@@ -101,19 +205,28 @@ export default function DateField({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={ariaLabel}
+        aria-describedby={hintId}
+        aria-invalid={problem ? true : undefined}
         disabled={disabled}
         onClick={toggle}
+        onKeyDown={onTriggerKey}
+        onBlur={() => typed !== null && commitTyped(typed, true)}
         className={`w-full flex items-center justify-between gap-2 text-sm border text-left transition-all select-none ${
           rounded === 'xl' ? 'rounded-xl' : 'rounded-lg'
         } ${size === 'compact' ? 'px-2.5 py-2' : 'px-3.5 py-2.5'} ${
           disabled ? 'bg-slate-50 text-slate-600 cursor-not-allowed' : 'bg-white cursor-pointer'
-        } ${open ? 'border-brand ring-2 ring-brand/20' : 'border-slate-200 hover:border-slate-300'}`}
+        } ${open ? 'border-brand ring-2 ring-brand/20' : problem ? 'border-rose-400 ring-2 ring-rose-100' : 'border-slate-200 hover:border-slate-300'}`}
       >
-        <span className={`truncate ${value ? (disabled ? 'text-slate-600' : 'text-slate-800') : 'text-slate-500'}`}>
-          {value ? formatDay(value) : placeholder}
+        <span data-date-typed={typed !== null || undefined} className={`truncate ${typed !== null || value ? (disabled ? 'text-slate-600' : 'text-slate-800') : 'text-slate-500'}`}>
+          {shown}
         </span>
-        <CalendarDays size={16} className="text-slate-500 shrink-0" />
+        <CalendarDays size={16} className="text-slate-500 shrink-0" aria-hidden="true" />
       </button>
+
+      <span id={hintId} className="sr-only">
+        {value ? `Fecha elegida: ${longDay(value)}. ` : ''}Escribe la fecha como dd/mm/aaaa y pulsa Enter, o pulsa la flecha hacia abajo para abrir el calendario.
+      </span>
+      <span role="status" aria-live="polite" className="sr-only" data-date-problem>{problem}</span>
 
       {required && (
         <input
@@ -129,19 +242,25 @@ export default function DateField({
       <Floating
         anchorRef={triggerRef}
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
         align={align}
         role="dialog"
+        ariaLabel={ariaLabel ? `Calendario: ${ariaLabel}` : 'Calendario'}
         className="w-72 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden animate-in fade-in duration-150 flex flex-col"
       >
-        <div className="p-3 min-h-0 overflow-y-auto select-scroll" data-date-calendar={view}>
+        <div
+          className="p-3 min-h-0 overflow-y-auto select-scroll"
+          data-date-calendar={view}
+          onKeyDown={(event) => event.key === 'Escape' && triggerRef.current?.focus({ preventScroll: true })}
+        >
           <div className="flex items-center justify-between">
             <button type="button" aria-label="Anterior" onClick={() => move(-1)} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors">
-              <ChevronLeft size={15} />
+              <ChevronLeft size={15} aria-hidden="true" />
             </button>
             <button
               type="button"
               data-date-title
+              aria-live="polite"
               title={view === 'years' ? undefined : view === 'days' ? 'Elegir mes y año' : 'Elegir año'}
               disabled={view === 'years'}
               onClick={() => setView(view === 'days' ? 'months' : 'years')}
@@ -150,38 +269,23 @@ export default function DateField({
               {title}
             </button>
             <button type="button" aria-label="Siguiente" onClick={() => move(1)} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors">
-              <ChevronRight size={15} />
+              <ChevronRight size={15} aria-hidden="true" />
             </button>
           </div>
 
           {view === 'days' && (
-            <div className="mt-2 grid grid-cols-7 gap-y-0.5 text-center">
-              {WEEKDAYS.map((day) => (
-                <span key={day} className="py-1 text-[11px] font-medium text-slate-500">{day}</span>
-              ))}
-
-              {monthGrid(year, month).map((date) => {
-                const iso = toISO(date);
-                const selected = iso === value;
-                const blocked = !allowed(iso);
-
-                return (
-                  <button
-                    key={iso}
-                    type="button"
-                    data-day={iso}
-                    aria-pressed={selected}
-                    disabled={blocked}
-                    onClick={() => pick(iso)}
-                    className={`h-8 ${
-                      blocked ? 'text-sm rounded-lg text-slate-300 line-through cursor-not-allowed' : cellClass(selected, date.getMonth() !== month)
-                    } ${iso === today && !selected ? 'ring-1 ring-inset ring-brand-accent' : ''}`}
-                  >
-                    {date.getDate()}
-                  </button>
-                );
-              })}
-            </div>
+            <MonthDays
+              innerRef={daysRef}
+              groupLabel={title}
+              onKeyDown={onDaysKey}
+              year={year}
+              month={month}
+              today={today}
+              roving={roving}
+              dayLabel={(iso) => `${longDay(iso)}${iso === today ? ', hoy' : ''}`}
+              tone={(iso) => (!allowed(iso) ? 'blocked' : iso === value ? 'selected' : null)}
+              onPick={pick}
+            />
           )}
 
           {view === 'months' && (

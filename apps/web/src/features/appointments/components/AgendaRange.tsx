@@ -72,7 +72,7 @@ const scheduleFor = (data: RangePayload, date: string, professionalId: string) =
     .flatMap((p) => p.schedules.filter((s) => (s.date ? s.date === date : s.weekday === weekday)));
 };
 
-const closedOn = (data: RangePayload, date: string) => data.holidays.find((h) => h.date === date && h.closed);
+const closedOn = (data: RangePayload, date: string) => data.holidays.find((h) => h.date === date && h.closed && !h.open_from);
 
 const occupancyOn = (data: RangePayload, day: string, professionalId: string, items: Appointment[]) => {
   if (closedOn(data, day)) return null;
@@ -362,7 +362,7 @@ export function AgendaMonth({ data, days, appointments, professionalId, colors, 
                 <span className={`text-sm font-bold ${day === today ? 'px-1.5 rounded-full bg-brand text-white' : 'text-slate-700'}`}>{Number(day.slice(8, 10))}</span>
                 {items.length > 0 && <span className="text-[11px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'cita' : 'citas'}</span>}
               </div>
-              {holiday && <span className={`block text-[10px] font-semibold truncate ${holiday.closed ? 'text-rose-700' : 'text-sky-700'}`}>{holiday.closed ? 'Cerrado' : 'Feriado'} · {holiday.name}</span>}
+              {holiday && <span className={`block text-[10px] font-semibold truncate ${holiday.closed ? 'text-rose-700' : 'text-sky-700'}`}>{!holiday.closed ? 'Feriado' : holiday.open_from ? `Hasta ${holiday.open_until}` : 'Cerrado'} · {holiday.name}</span>}
               {occ !== null && (
                 <span className="mt-1 block h-1 rounded-full bg-slate-100 overflow-hidden" title={`Ocupación ${occ} %`} data-occupancy={occ}>
                   <span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: `${Math.max(occ ? 4 : 0, occ)}%` }} />

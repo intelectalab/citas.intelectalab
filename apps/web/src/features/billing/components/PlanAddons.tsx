@@ -9,6 +9,7 @@ import { api } from '@/lib/axios';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import { cycleLabel, type AddonPreview, type PlanAddonsInfo } from '../billing';
+import type { FacturacionSchemas } from '@/types/panel';
 
 interface Props {
   info: PlanAddonsInfo;
@@ -32,7 +33,7 @@ export default function PlanAddons({ info, onDone }: Props) {
   useEffect(() => {
     if (!open || !choice) return;
     let alive = true;
-    api.post('/billing/addons/preview', { addon_id: choice, quantity })
+    api.post<FacturacionSchemas['AddonPreview']>('/billing/addons/preview', { addon_id: choice, quantity })
       .then((res) => { if (alive) { setPreview(res.data); setError(''); } })
       .catch((err) => { if (alive) setError(apiError(err, 'No se pudo calcular el monto.')); });
     return () => { alive = false; };

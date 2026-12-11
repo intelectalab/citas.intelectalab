@@ -7,18 +7,21 @@ import { CustomerLink } from '@/app/components/common/PersonLink';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
-import { Bot, Eye, Hand, MessageCircle, MessagesSquare } from 'lucide-react';
+import { Bot, Eye, Hand, Mail, MessageCircle, MessagesSquare } from 'lucide-react';
+import NewEmailDrawer from './NewEmailDrawer';
 import { DataTable, type Column, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
-import { WHATSAPP_BADGES, type WhatsAppConversation, type WhatsAppStatus } from '../messages';
+import { WHATSAPP_BADGES, type WhatsAppConversation, type WhatsAppInbox as InboxData, type WhatsAppStatus } from '../messages';
 import { useVocabulary } from '@/hooks/useVocabulary';
 
 type View = 'all' | 'needs_human' | 'unread' | 'open';
 
-export const nameOf = (c: WhatsAppConversation) => c.customer?.name ?? c.contact_name ?? `+${c.phone}`;
+export const nameOf = (c: WhatsAppConversation) => c.customer?.name ?? c.contact_name ?? (c.channel === 'email' ? c.email ?? '' : `+${c.phone}`);
+
+export const contactOf = (c: WhatsAppConversation) => (c.channel === 'email' ? c.email ?? '' : `+${c.phone}`);
 
 export default function WhatsAppInbox() {
   const { hasModule } = useAuth();
@@ -26,13 +29,16 @@ export default function WhatsAppInbox() {
   const [rows, setRows] = useState<WhatsAppConversation[] | null>(null);
   const [status, setStatus] = useState<WhatsAppStatus | null>(null);
   const [canSettings, setCanSettings] = useState(false);
+  const [canReply, setCanReply] = useState(false);
+  const [email, setEmail] = useState<InboxData['email'] | null>(null);
+  const [writing, setWriting] = useState(false);
   const [view, setView] = useState<View>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState('');
 
   const load = useCallback(() => {
-    api.get('/whatsapp/conversations')
-      .then((res) => { setRows(res.data.conversations); setStatus(res.data.status); setCanSettings(Boolean(res.data.can?.settings)); setError(''); })
+    api.get<InboxData>('/whatsapp/conversations')
+      .then((res) => { setRows(res.data.conversations); setStatus(res.data.status); setCanSettings(Boolean(res.data.can?.settings)); setCanReply(Boolean(res.data.can?.reply)); setEmail(res.data.email ?? null); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar las conversaciones.')));
   }, []);
 
@@ -48,7 +54,7 @@ export default function WhatsAppInbox() {
     || (view === 'needs_human' && c.status === 'needs_human')
     || (view === 'unread' && c.unread > 0)
     || (view === 'open' && c.window_open))
-    && (!term || `${nameOf(c)} ${c.phone} ${c.last?.body ?? ''}`.toLowerCase().includes(term)));
+    && (!term || `${nameOf(c)} ${contactOf(c)} ${c.last?.body ?? ''}`.toLowerCase().includes(term)));
 
   const card = (title: string, value: number, icon: React.ReactNode, id: View, color: string, ring: string): MetricCardItem => ({
     title, value, icon, iconColorClass: color,
@@ -68,7 +74,7 @@ export default function WhatsAppInbox() {
       cell: (c) => (
         <div key={`who-${c.id}`} className="text-sm">
           <span className="block font-semibold text-slate-700">{c.customer ? <CustomerLink id={c.customer.id}>{c.customer.name}</CustomerLink> : <Link href={`/messages/whatsapp/${c.id}`} className={styles.customerName}>{nameOf(c)}</Link>}</span>
-          <span className="block text-xs text-slate-500">+{c.phone}{!c.customer ? ' · sin cliente unido' : ''}</span>
+          <span className="block text-xs text-slate-500">{contactOf(c)}{!c.customer ? ' · sin cliente unido' : ''}</span>
         </div>
       ),
     },
@@ -85,6 +91,7 @@ export default function WhatsAppInbox() {
       header: 'Estado',
       cell: (c) => (
         <div key={`status-${c.id}`} className="flex flex-wrap items-center gap-1.5">
+          {c.channel === 'email' && <Badge tone="bg-sky-50 text-sky-700" nowrap>Correo</Badge>}
           <Badge data-conversation-status={c.status} tone={c.status === 'needs_human' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'} nowrap>{c.status_label}</Badge>
           {c.unread > 0 && <Badge tone="bg-sky-50 text-sky-700" bold nowrap>{c.unread} sin leer</Badge>}
         </div>
@@ -112,9 +119,27 @@ export default function WhatsAppInbox() {
           </span>
         </div>
       )}
+      {email?.ready && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3" data-email-inbox={email.inbound ? 'inbound' : 'outbound'}>
+          <span className="flex items-start gap-2 text-sm text-slate-600">
+            <Mail size={16} className="mt-0.5 shrink-0 text-sky-600" />
+            {!email.outbound
+              ? 'Conecta el correo de tu empresa para escribirle a tus clientes desde aquí.'
+              : email.inbound
+                ? 'Cuando un cliente responde un correo, su respuesta llega a esta bandeja.'
+                : 'Puedes escribir correos desde aquí. Por ahora, las respuestas de los clientes llegan al correo de tu empresa.'}
+          </span>
+          {email.outbound && canReply && (
+            <button type="button" data-action="new-email" onClick={() => setWriting(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-brand hover:bg-brand-hover rounded-xl transition-colors">
+              <Mail size={14} /> Escribir un correo
+            </button>
+          )}
+          {!email.outbound && canSettings && <Link href="/settings#correo" className="text-xs font-bold underline underline-offset-2 text-slate-700">Conectar el correo</Link>}
+        </div>
+      )}
       <ErrorAlert message={error} />
       <DataTable<WhatsAppConversation>
-        title="Conversaciones de WhatsApp"
+        title="Conversaciones"
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
         sortOptions={[
@@ -130,6 +155,7 @@ export default function WhatsAppInbox() {
       {rows && all.length === 0 && (
         <p className="text-sm text-slate-500 px-1">Aún no hay conversaciones. Aparecen aquí cuando un cliente le escribe al WhatsApp de tu empresa.</p>
       )}
+      <NewEmailDrawer isOpen={writing} onClose={() => setWriting(false)} />
     </div>
   );
 }

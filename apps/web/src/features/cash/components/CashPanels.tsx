@@ -364,6 +364,26 @@ export function CashSessionPanel({ sessionId, onClose, onChanged }: { sessionId:
   const [reviewNotes, setReviewNotes] = useState('');
   const [reviewError, setReviewError] = useState('');
   const [reviewing, setReviewing] = useState(false);
+  const [reopening, setReopening] = useState(false);
+  const [reopenReason, setReopenReason] = useState('');
+  const [reopenError, setReopenError] = useState('');
+
+  const reopen = async () => {
+    if (!session) return;
+    try {
+      setReviewing(true);
+      setReopenError('');
+      const res = await api.post(`/cash/sessions/${session.id}/reopen`, { reason: reopenReason.trim() });
+      setSession({ ...session, ...res.data, can_review: false, can_reopen: false });
+      setReopening(false);
+      setReopenReason('');
+      onChanged?.();
+    } catch (err) {
+      setReopenError(apiError(err, 'No se pudo reabrir el turno.'));
+    } finally {
+      setReviewing(false);
+    }
+  };
 
   const review = async (decision: 'approved' | 'observed') => {
     if (!session) return;
@@ -387,6 +407,8 @@ export function CashSessionPanel({ sessionId, onClose, onChanged }: { sessionId:
     setError('');
     setReviewNotes('');
     setReviewError('');
+    setReopening(false);
+    setReopenReason('');
     api.get<VentasSchemas['CashSession']>(`/cash/sessions/${sessionId}`)
       .then((res) => setSession(res.data))
       .catch((err) => setError(apiError(err, 'No se pudo cargar el turno.')));
@@ -470,6 +492,28 @@ export function CashSessionPanel({ sessionId, onClose, onChanged }: { sessionId:
                   <div className="flex flex-wrap justify-end gap-2">
                     <button type="button" data-review-action="observed" disabled={reviewing} onClick={() => review('observed')} className={cancelButton}>Observar</button>
                     <button type="button" data-review-action="approved" disabled={reviewing} onClick={() => review('approved')} className={primaryButton}>Aprobar</button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {session.can_reopen && (
+            <section className="rounded-2xl border border-slate-200 px-4 py-3 space-y-2" data-reopen>
+              {!reopening ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-slate-600">¿Se cerró por error o falta registrar algo? Puedes reabrir este turno.</p>
+                  <button type="button" data-action="reopen" onClick={() => setReopening(true)} className={cancelButton}>Reabrir turno</button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <label htmlFor="reopen-reason" className={labelClass}>Motivo para reabrir *</label>
+                  <input id="reopen-reason" maxLength={255} value={reopenReason} onChange={(e) => { setReopenReason(e.target.value); setReopenError(''); }} className={inputClass} placeholder="Por ejemplo: faltó registrar un gasto" />
+                  <p className="text-xs text-slate-500">El turno vuelve a quedar abierto y se borra el conteo del cierre: habrá que cerrarlo de nuevo. Queda registrado quién lo reabrió y por qué.</p>
+                  {reopenError && <p role="alert" className={errorClass}>{reopenError}</p>}
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button type="button" onClick={() => setReopening(false)} className={cancelButton}>Volver</button>
+                    <button type="button" data-action="confirm-reopen" disabled={reviewing || reopenReason.trim().length < 3} onClick={reopen} className={primaryButton}>Sí, reabrir</button>
                   </div>
                 </div>
               )}

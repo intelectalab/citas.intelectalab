@@ -1,0 +1,970 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Mensajes
+  version: 1.0.0
+  description: Respuestas de mensajes, WhatsApp y el asistente que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /messages:
+    get:
+      operationId: messagesBoard
+      summary: Mensajes de la empresa (o de un cliente) con el estado del correo y de WhatsApp
+      responses:
+        '200':
+          description: Mensajes de la empresa (o de un cliente) con el estado del correo y de WhatsApp. Con page llega una página con filtros, orden y conteos hechos en el servidor.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/MessagesBoard'
+                  - $ref: '#/components/schemas/MessagesPage'
+    post:
+      operationId: storeMessage
+      summary: Escribe un mensaje a un cliente (ahora o programado)
+      responses:
+        '201':
+          description: Escribe un mensaje a un cliente (ahora o programado)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /messages/process:
+    post:
+      operationId: processMessages
+      summary: Envía los mensajes pendientes y dice cuántos salieron
+      responses:
+        '200':
+          description: Envía los mensajes pendientes y dice cuántos salieron
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessResult'
+  /messages/{message}:
+    put:
+      operationId: updateMessage
+      summary: Cambia un mensaje programado
+      parameters:
+        - in: path
+          name: message
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambia un mensaje programado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /messages/{message}/cancel:
+    post:
+      operationId: cancelMessage
+      summary: Cancela un mensaje programado
+      parameters:
+        - in: path
+          name: message
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cancela un mensaje programado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /messages/{message}/retry:
+    post:
+      operationId: retryMessage
+      summary: Reintenta un mensaje que falló
+      parameters:
+        - in: path
+          name: message
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Reintenta un mensaje que falló
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /messaging/settings:
+    get:
+      operationId: messagingSettings
+      summary: Correo, avisos, diseño y WhatsApp de la empresa
+      responses:
+        '200':
+          description: Correo, avisos, diseño y WhatsApp de la empresa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagingSettingsData'
+  /messaging/preview:
+    post:
+      operationId: emailPreview
+      summary: Vista previa del correo con el diseño de la empresa
+      responses:
+        '200':
+          description: Vista previa del correo con el diseño de la empresa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailPreview'
+  /customers/{customer}/channels:
+    get:
+      operationId: customerChannels
+      summary: Por dónde se le puede escribir al cliente
+      parameters:
+        - in: path
+          name: customer
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Por dónde se le puede escribir al cliente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerChannels'
+  /customers/{customer}/calls:
+    post:
+      operationId: logCall
+      summary: Registra una llamada al cliente
+      parameters:
+        - in: path
+          name: customer
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Registra una llamada al cliente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /whatsapp/conversations:
+    get:
+      operationId: whatsappConversations
+      summary: Bandeja de conversaciones de WhatsApp
+      responses:
+        '200':
+          description: Bandeja de conversaciones de WhatsApp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppInbox'
+  /whatsapp/conversations/{conversation}:
+    get:
+      operationId: whatsappConversation
+      summary: Conversación de WhatsApp con sus mensajes
+      parameters:
+        - in: path
+          name: conversation
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Conversación de WhatsApp con sus mensajes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppThread'
+  /whatsapp/email:
+    post:
+      operationId: inboxStartEmail
+      summary: Escribe un correo a un cliente desde la bandeja
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_id, subject, body]
+              properties:
+                customer_id: {type: string}
+                subject: {type: string}
+                body: {type: string}
+      responses:
+        '200':
+          description: Conversación por correo con sus mensajes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppThread'
+  /whatsapp/conversations/{conversation}/reply:
+    post:
+      operationId: whatsappReply
+      summary: Responde en la conversación y la devuelve
+      parameters:
+        - in: path
+          name: conversation
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Responde en la conversación y la devuelve
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppThread'
+  /whatsapp/conversations/{conversation}/resolve:
+    post:
+      operationId: whatsappResolve
+      summary: Marca la conversación como atendida y la devuelve
+      parameters:
+        - in: path
+          name: conversation
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Marca la conversación como atendida y la devuelve
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppThread'
+  /whatsapp/conversations/{conversation}/file:
+    post:
+      operationId: whatsappFile
+      summary: Envía un archivo en la conversación y la devuelve
+      parameters:
+        - in: path
+          name: conversation
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Envía un archivo en la conversación y la devuelve
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppThread'
+  /assistant/board:
+    get:
+      operationId: assistantBoard
+      summary: Tablero del recepcionista con IA
+      responses:
+        '200':
+          description: Tablero del recepcionista con IA
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantBoard'
+  /assistant/simulate:
+    post:
+      operationId: assistantSimulate
+      summary: Prueba lo que respondería el asistente
+      responses:
+        '200':
+          description: Prueba lo que respondería el asistente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantSimulation'
+components:
+  schemas:
+    ProcessResult:
+      type: object
+      required: [sent, failed, not_sent, due]
+      properties:
+        sent:
+          type: number
+        failed:
+          type: number
+        not_sent:
+          type: number
+        due:
+          type: number
+    EmailPreview:
+      type: object
+      required: [subject, html]
+      properties:
+        subject:
+          type: string
+        html:
+          type: string
+    ChannelAvailability:
+      type: object
+      required: [available, to, reason]
+      properties:
+        available:
+          type: boolean
+        to:
+          type: string
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+    CustomerChannels:
+      type: object
+      required: [email, whatsapp, variables]
+      properties:
+        email:
+          $ref: '#/components/schemas/ChannelAvailability'
+        whatsapp:
+          $ref: '#/components/schemas/ChannelAvailability'
+        variables:
+          type: array
+          items:
+            type: object
+            required: [token, label]
+            properties:
+              token:
+                type: string
+              label:
+                type: string
+    WhatsAppInbox:
+      type: object
+      required: [conversations, status, can]
+      properties:
+        email:
+          type: object
+          required: [ready, outbound, inbound]
+          properties:
+            ready: {type: boolean}
+            outbound: {type: boolean}
+            inbound: {type: boolean}
+        conversations:
+          type: array
+          items:
+            $ref: '#/components/schemas/WhatsAppConversation'
+        status:
+          $ref: '#/components/schemas/WhatsAppStatus'
+        can:
+          type: object
+          required: [reply, settings]
+          properties:
+            reply:
+              type: boolean
+            settings:
+              type: boolean
+    AssistantSimulation:
+      type: object
+      required: [action, label, reply, reason, done]
+      properties:
+        action:
+          type: string
+          enum: [blocked, none, error, handoff, booking, reply]
+        label:
+          type: string
+        reply:
+          type: string
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+        done:
+          type: array
+          items:
+            type: object
+            required: [action, label]
+            properties:
+              action:
+                type: string
+              label:
+                type: string
+    MessageStatus:
+      type: string
+      enum: [scheduled, queued, sent, simulated, delivered, read, failed, not_sent, cancelled]
+    Message:
+      type: object
+      required: [id, kind, kind_label, channel, status, status_label, to, to_name, customer, subject, body, scheduled_at, sent_at, delivered_at, read_at, created_at, attempts, error, by, editable, retryable]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        kind_label:
+          type: string
+        channel:
+          type: string
+          enum: [email, whatsapp, call]
+        status:
+          $ref: '#/components/schemas/MessageStatus'
+        status_label:
+          type: string
+        to:
+          type: string
+          nullable: true
+        to_name:
+          type: string
+          nullable: true
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        subject:
+          type: string
+          nullable: true
+        body:
+          type: string
+        scheduled_at:
+          type: string
+          nullable: true
+        sent_at:
+          type: string
+          nullable: true
+        delivered_at:
+          type: string
+          nullable: true
+        read_at:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        attempts:
+          type: number
+        error:
+          type: string
+          nullable: true
+        by:
+          type: string
+          nullable: true
+        editable:
+          type: boolean
+        retryable:
+          type: boolean
+    EmailState:
+      type: string
+      enum: [none, simulated, untested, ok, error]
+    EmailConfig:
+      type: object
+      required: [provider]
+      properties:
+        provider:
+          type: string
+          enum: [smtp, simulated]
+        preset:
+          type: string
+          nullable: true
+        host:
+          type: string
+        port:
+          type: number
+        security:
+          type: string
+          enum: [tls, ssl]
+        username:
+          type: string
+        from_address:
+          type: string
+        from_name:
+          type: string
+        reply_to:
+          type: string
+        password_saved:
+          type: string
+          nullable: true
+        tested_at:
+          type: string
+          nullable: true
+        test_message:
+          type: string
+          nullable: true
+        saved_at:
+          type: string
+          nullable: true
+    EmailStatus:
+      type: object
+      required: [state, label, config]
+      properties:
+        state:
+          $ref: '#/components/schemas/EmailState'
+        label:
+          type: string
+        config:
+          allOf:
+            -
+              $ref: '#/components/schemas/EmailConfig'
+          nullable: true
+    MessagesBoard:
+      type: object
+      required: [messages, email, whatsapp, kinds, statuses, due, can]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        email:
+          $ref: '#/components/schemas/EmailStatus'
+        whatsapp:
+          $ref: '#/components/schemas/WhatsAppStatus'
+        kinds:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+        statuses:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+        due:
+          type: number
+        can:
+          type: object
+          required: [create, edit, reply, settings]
+          properties:
+            create:
+              type: boolean
+            edit:
+              type: boolean
+            reply:
+              type: boolean
+            settings:
+              type: boolean
+    MessagesPage:
+      type: object
+      required: [data, total, current_page, per_page, last_page, counts, channels, email, whatsapp, kinds, statuses, due, can]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        total:
+          type: integer
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        last_page:
+          type: integer
+        counts:
+          type: object
+          required: [all, sent, scheduled, pending, problems]
+          properties:
+            all:
+              type: integer
+            sent:
+              type: integer
+            scheduled:
+              type: integer
+            pending:
+              type: integer
+            problems:
+              type: integer
+        channels:
+          type: array
+          items:
+            type: string
+        email:
+          $ref: '#/components/schemas/EmailStatus'
+        whatsapp:
+          $ref: '#/components/schemas/WhatsAppStatus'
+        kinds:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+        statuses:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+        due:
+          type: number
+        can:
+          type: object
+          required: [create, edit, reply, settings]
+          properties:
+            create:
+              type: boolean
+            edit:
+              type: boolean
+            reply:
+              type: boolean
+            settings:
+              type: boolean
+    NoticeSetting:
+      type: object
+      required: [kind, label, when, manual, enabled, subject, body, custom, options, variables]
+      properties:
+        kind:
+          type: string
+        label:
+          type: string
+        when:
+          type: string
+        manual:
+          type: boolean
+        enabled:
+          type: boolean
+        subject:
+          type: string
+        body:
+          type: string
+        custom:
+          type: boolean
+        options:
+          type: object
+          properties:
+            hours:
+              type: number
+            second:
+              type: boolean
+            days:
+              type: number
+        variables:
+          type: array
+          items:
+            type: object
+            required: [token, label]
+            properties:
+              token:
+                type: string
+              label:
+                type: string
+    MessagingSettingsData:
+      type: object
+      required: [email, presets, own_email, notices, whatsapp, design]
+      properties:
+        email:
+          $ref: '#/components/schemas/EmailStatus'
+        presets:
+          type: array
+          items:
+            type: object
+            required: [key, label, host, port, security, hint]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              host:
+                type: string
+              port:
+                type: number
+              security:
+                type: string
+                enum: [tls, ssl]
+              hint:
+                type: string
+        own_email:
+          type: boolean
+        notices:
+          type: array
+          items:
+            $ref: '#/components/schemas/NoticeSetting'
+        whatsapp:
+          $ref: '#/components/schemas/WhatsAppStatus'
+        design:
+          $ref: '#/components/schemas/EmailDesign'
+    EmailDesign:
+      type: object
+      required: [color, show_name, footer, default_footer, logo_url, company, colors]
+      properties:
+        color:
+          type: string
+        show_name:
+          type: boolean
+        footer:
+          type: string
+        default_footer:
+          type: string
+        logo_url:
+          type: string
+          nullable: true
+        company:
+          type: string
+        colors:
+          type: array
+          items:
+            type: string
+    WhatsAppState:
+      type: string
+      enum: [not_ready, none, simulated, untested, ok, error]
+    WhatsAppStatus:
+      type: object
+      required: [state, label, channel]
+      properties:
+        state:
+          $ref: '#/components/schemas/WhatsAppState'
+        label:
+          type: string
+        channel:
+          type: string
+          enum: [email, whatsapp, both]
+    WhatsAppMessageStatus:
+      type: string
+      enum: [received, queued, sent, simulated, delivered, read, failed]
+    WhatsAppConversation:
+      type: object
+      required: [id, phone, contact_name, customer, status, status_label, handoff_reason, handoff_summary, unread, window_open, window_ends_at, last_inbound_at, last_message_at, last]
+      properties:
+        channel:
+          type: string
+          enum: [whatsapp, email]
+        email:
+          type: string
+          nullable: true
+        subject:
+          type: string
+          nullable: true
+        id:
+          type: string
+        phone:
+          type: string
+        contact_name:
+          type: string
+          nullable: true
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        status:
+          type: string
+          enum: [open, needs_human, closed]
+        status_label:
+          type: string
+        handoff_reason:
+          type: string
+          nullable: true
+        handoff_summary:
+          type: string
+          nullable: true
+        unread:
+          type: number
+        window_open:
+          type: boolean
+        window_ends_at:
+          type: string
+          nullable: true
+        last_inbound_at:
+          type: string
+          nullable: true
+        last_message_at:
+          type: string
+          nullable: true
+        last:
+          type: object
+          required: [body, direction, status]
+          properties:
+            body:
+              type: string
+            direction:
+              type: string
+              enum: [in, out]
+            status:
+              $ref: '#/components/schemas/WhatsAppMessageStatus'
+          nullable: true
+    WhatsAppMessage:
+      type: object
+      required: [id, direction, type, body, template, status, status_label, by, by_assistant, error, at, delivered_at, read_at, media]
+      properties:
+        subject:
+          type: string
+          nullable: true
+        id:
+          type: string
+        direction:
+          type: string
+          enum: [in, out]
+        type:
+          type: string
+        body:
+          type: string
+        template:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/WhatsAppMessageStatus'
+        status_label:
+          type: string
+        by:
+          type: string
+          nullable: true
+        by_assistant:
+          type: boolean
+        error:
+          type: string
+          nullable: true
+        at:
+          type: string
+          nullable: true
+        delivered_at:
+          type: string
+          nullable: true
+        read_at:
+          type: string
+          nullable: true
+        media:
+          type: object
+          required: [mime, name, image]
+          properties:
+            mime:
+              type: string
+              nullable: true
+            name:
+              type: string
+              nullable: true
+            image:
+              type: boolean
+          nullable: true
+    WhatsAppThread:
+      type: object
+      required: [conversation, messages, assistant, consent, status, can]
+      properties:
+        conversation:
+          $ref: '#/components/schemas/WhatsAppConversation'
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/WhatsAppMessage'
+        assistant:
+          type: array
+          items:
+            type: object
+            required: [id, action, label, reason, at]
+            properties:
+              id:
+                type: string
+              action:
+                type: string
+              label:
+                type: string
+              reason:
+                type: string
+                nullable: true
+              at:
+                type: string
+        consent:
+          type: string
+          enum: [ok, missing, revoked, unknown]
+        status:
+          $ref: '#/components/schemas/WhatsAppStatus'
+        can:
+          type: object
+          required: [reply]
+          properties:
+            reply:
+              type: boolean
+    AssistantOutcome:
+      type: string
+      enum: [booked, confirmed, rescheduled, cancelled, faq, handoff, open]
+    AssistantBoardRow:
+      type: object
+      required: [id, name, customer_id, phone, outcome, outcome_label, answers, last_text, at, needs_human]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        customer_id:
+          type: string
+          nullable: true
+        phone:
+          type: string
+        outcome:
+          $ref: '#/components/schemas/AssistantOutcome'
+        outcome_label:
+          type: string
+        answers:
+          type: number
+        last_text:
+          type: string
+        at:
+          type: string
+        needs_human:
+          type: boolean
+    AssistantBoard:
+      type: object
+      required: [days, enabled, connected, handoff_minutes, quota, kpis, conversations, errors, can, example_service]
+      properties:
+        days:
+          type: number
+        enabled:
+          type: boolean
+        connected:
+          type: boolean
+        handoff_minutes:
+          type: number
+        quota:
+          type: object
+          required: [limit, used, reached]
+          properties:
+            limit:
+              type: number
+              nullable: true
+            used:
+              type: number
+            reached:
+              type: boolean
+            unit:
+              type: string
+              enum: [replies, conversations]
+            source:
+              type: string
+              enum: [plan, addon]
+        kpis:
+          type: array
+          items:
+            type: object
+            required: [key, label, value, hint]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              value:
+                type: number
+              hint:
+                type: string
+                nullable: true
+        conversations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssistantBoardRow'
+        errors:
+          type: number
+        can:
+          type: object
+          required: [simulate, settings, reply]
+          properties:
+            simulate:
+              type: boolean
+            settings:
+              type: boolean
+            reply:
+              type: boolean
+        example_service:
+          type: string
+          nullable: true

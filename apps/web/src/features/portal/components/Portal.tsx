@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BadgeCheck, BellRing, Boxes, Building2, CalendarDays, CalendarPlus, CalendarX2, CreditCard, FileText, Gift, Home, KeyRound, Loader2, LogOut, Mail, PawPrint, Phone, UserRound, Users } from 'lucide-react';
+import { BadgeCheck, BellRing, Boxes, Building2, ClipboardList, CalendarDays, CalendarPlus, CalendarX2, CreditCard, FileText, Gift, Home, KeyRound, Loader2, LogOut, Mail, Moon, PawPrint, Phone, Sun, UserRound, Users } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
+import { useTheme } from '@/hooks/useTheme';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import BookingFlow from './BookingFlow';
 import Switch from '@/app/components/common/Switch';
@@ -24,12 +25,15 @@ import PortalProfileExtra from './PortalProfileExtra';
 import Select from '@/app/components/common/Select';
 import PortalQuotes, { type PortalQuotesData } from './PortalQuotes';
 import PortalShop, { type ShopData } from './PortalShop';
+import PortalRecords, { type PortalRecordsData } from './PortalRecords';
 import PortalPrivacy, { PortalContact } from './PortalPrivacy';
+import PortalEmail from './PortalEmail';
 import { portalError, type PortalAppointment, type PortalCatalog, type PortalOverview, type PortalWaitlistEntry } from '../portal';
 import { money, momentOf, type PaymentLink } from '@/features/sales/sales';
 import { inkOn } from '@/lib/brand';
+import type { PortalSchemas } from '@/types/panel';
 
-type Tab = 'home' | 'book' | 'appointments' | 'classes' | 'packages' | 'memberships' | 'benefits' | 'quotes' | 'profile' | 'privacy';
+type Tab = 'home' | 'book' | 'appointments' | 'classes' | 'packages' | 'memberships' | 'benefits' | 'quotes' | 'records' | 'profile' | 'privacy';
 
 const usesModule = (overview: PortalOverview, m: string) => !overview.modules || overview.modules.includes(m);
 
@@ -39,6 +43,7 @@ const CANCEL_REASONS = ['Tengo un inconveniente', 'Me siento mal', 'Estoy de via
 export default function Portal() {
   const { user, loading: authLoading, logout } = useAuth();
   const vocab = useVocabulary();
+  const { theme, toggleTheme } = useTheme();
   const isStaff = !!user && user.account_type !== 'customer';
 
   const [overview, setOverview] = useState<PortalOverview | null>(null);
@@ -56,15 +61,24 @@ export default function Portal() {
   const [editingPassword, setEditingPassword] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelOther, setCancelOther] = useState('');
+  const [older, setOlder] = useState<PortalAppointment[]>([]);
+  const [hasOlder, setHasOlder] = useState<boolean | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
 
   useEffect(() => {
     if (isStaff) window.location.replace('/home');
   }, [isStaff]);
 
   const load = useCallback(() => {
-    api.get('/portal/overview')
+    api.get<PortalOverview>('/portal/overview')
       .then((res) => { setOverview(res.data); setPhone(res.data.customer.phone ?? ''); setError(''); })
       .catch((err) => setError(portalError(err, 'No se pudo cargar tu información.')));
+  }, []);
+
+  const refresh = useCallback(() => {
+    api.get<PortalOverview>('/portal/overview')
+      .then((res) => setOverview((current) => (current && JSON.stringify(current) === JSON.stringify(res.data) ? current : res.data)))
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -73,15 +87,46 @@ export default function Portal() {
   }, [user, isStaff, load]);
 
   const loadWaiting = useCallback(() => {
-    api.get('/portal/waitlist')
+    api.get<PortalWaitlistEntry[]>('/portal/waitlist')
       .then((res) => setWaiting(Array.isArray(res.data) ? res.data : []))
       .catch(() => setWaiting([]));
   }, []);
 
+  useEffect(() => {
+    if (!overview || tab === 'book' || cancelling) return;
+
+    const tick = () => {
+      if (document.visibilityState !== 'visible') return;
+      refresh();
+      if (overview.policies.booking_enabled) loadWaiting();
+    };
+    const timer = window.setInterval(tick, 60000);
+    const onVisible = () => { if (document.visibilityState === 'visible') tick(); };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [overview, tab, cancelling, refresh, loadWaiting]);
+
+  const loadOlder = () => {
+    const list = [...(overview?.appointments ?? []), ...older];
+    const oldest = list.reduce<PortalAppointment | null>((min, a) => (!min || a.starts_at < min.starts_at ? a : min), null);
+    if (!oldest) return;
+    setLoadingOlder(true);
+    api.get<PortalSchemas['PortalOlderAppointments']>('/portal/appointments/older', { params: { before: oldest.id } })
+      .then((res) => { setOlder((current) => [...current, ...res.data.appointments.filter((a) => !current.some((c) => c.id === a.id))]); setHasOlder(res.data.older); })
+      .catch((err) => setError(portalError(err, 'No se pudieron cargar tus citas anteriores.')))
+      .finally(() => setLoadingOlder(false));
+  };
+
   const mustChangePassword = Boolean(overview?.customer.must_change_password);
+  const privacyPending = Boolean(overview?.privacy_pending);
+  const locked = mustChangePassword || privacyPending;
 
   const loadPayLinks = useCallback(() => {
-    api.get('/portal/payment-links')
+    api.get<PortalSchemas['PortalPaymentLinksData']>('/portal/payment-links')
       .then((res) => setPayLinks(res.data.links ?? []))
       .catch(() => setPayLinks([]));
   }, []);
@@ -97,6 +142,7 @@ export default function Portal() {
   const [quotes, setQuotes] = useState<PortalQuotesData | null>(null);
   const [shop, setShop] = useState<ShopData | null>(null);
   const [classes, setClasses] = useState<PortalClassesData | null>(null);
+  const [records, setRecords] = useState<PortalRecordsData | null>(null);
 
 
   const loadClasses = useCallback(() => {
@@ -111,7 +157,7 @@ export default function Portal() {
   }, [overview, mustChangePassword, loadClasses]);
 
   const loadPackages = useCallback(() => {
-    api.get('/portal/packages')
+    api.get<PortalSchemas['PortalPackagesData']>('/portal/packages')
       .then((res) => setPackages(res.data.packages ?? []))
       .catch(() => setPackages(null));
   }, []);
@@ -129,7 +175,7 @@ export default function Portal() {
         .catch(() => setQuotes(null));
     }
     if (usesModule(overview, 'memberships')) {
-      api.get('/portal/memberships')
+      api.get<PortalSchemas['PortalMembershipsData']>('/portal/memberships')
         .then((res) => setMemberships(res.data.memberships ?? []))
         .catch(() => setMemberships(null));
     }
@@ -139,9 +185,20 @@ export default function Portal() {
     api.get<ShopData>('/portal/shop')
       .then((res) => setShop(res.data))
       .catch(() => setShop(null));
+    if (usesModule(overview, 'records')) {
+      api.get<PortalRecordsData>('/portal/records')
+        .then((res) => setRecords(res.data))
+        .catch(() => setRecords(null));
+    }
   }, [overview, mustChangePassword]);
 
   const lateWarning = (appointment: PortalAppointment) => {
+    const lateCancel = appointment.late_cancel;
+    if (lateCancel) {
+      const fee = lateCancel.fee > 0 ? ` Se genera un cargo de ${money(lateCancel.fee, lateCancel.currency)} por cancelar tarde, que queda en tu cuenta y pagas en tu próxima visita.` : '';
+      const counts = overview?.policies?.late_cancel_counts && appointment.source === 'online' ? ' Además cuenta como una falta.' : '';
+      return ` Ya pasó el plazo para cancelar sin costo.${fee}${counts}`;
+    }
     const hours = overview?.policies?.cancel_window_hours ?? 24;
     const late = (new Date(appointment.starts_at).getTime() - Date.now()) / 3600000 < hours;
     return late && overview?.policies?.late_cancel_counts && appointment.source === 'online' ? ` Faltan menos de ${hours} ${hours === 1 ? 'hora' : 'horas'}: cancelar ahora cuenta como una falta.` : '';
@@ -158,14 +215,14 @@ export default function Portal() {
     const deposit = appointment.deposit;
     if (!deposit || deposit.outcome) return '';
     const hoursLeft = (new Date(appointment.starts_at).getTime() - Date.now()) / 3600000;
-    return hoursLeft >= deposit.refund_hours
+    return hoursLeft >= deposit.refund_hours || overview?.policies?.noshow_keep_deposit === false
       ? (deposit.on_cancel === 'refund' ? ` Se te devolverá el adelanto de ${money(deposit.amount, deposit.currency)}.` : ` El adelanto de ${money(deposit.amount, deposit.currency)} quedará como saldo a favor para tu próxima compra o cita.`)
       : ` Faltan menos de ${deposit.refund_hours} ${deposit.refund_hours === 1 ? 'hora' : 'horas'} para tu cita: el adelanto de ${money(deposit.amount, deposit.currency)} no se devuelve.`;
   };
 
   const dropPayLink = async (link: PaymentLink) => {
     try {
-      const res = await api.post(`/portal/payment-links/${link.id}/cancel`);
+      const res = await api.post<PortalSchemas['PortalPaymentLinksData']>(`/portal/payment-links/${link.id}/cancel`);
       setPayLinks(res.data.links ?? []);
       setNotice(link.purpose === 'deposit' ? 'Listo: no se reservó esa cita y no se te cobró nada.' : 'Listo: no se hizo la compra y no se te cobró nada.');
     } catch (err) {
@@ -176,7 +233,7 @@ export default function Portal() {
   useEffect(() => {
     if (!overview?.policies.booking_enabled || catalog || mustChangePassword) return;
 
-    api.get('/portal/catalog')
+    api.get<PortalCatalog>('/portal/catalog')
       .then((res) => setCatalog(res.data))
       .catch(() => setCatalog(null));
     loadWaiting();
@@ -195,7 +252,9 @@ export default function Portal() {
   const policies = overview?.policies;
   const appointments = overview?.appointments ?? [];
   const upcoming = appointments.filter((a) => a.is_upcoming).reverse();
-  const past = appointments.filter((a) => !a.is_upcoming);
+  const past = [...appointments.filter((a) => !a.is_upcoming), ...older.filter((a) => !appointments.some((b) => b.id === a.id))];
+  const moreOlder = hasOlder ?? Boolean(overview?.older);
+  const ownControls = overview?.controls ?? [];
   const next = upcoming[0] ?? null;
   const block = overview?.booking_block ?? null;
   const canBook = Boolean(policies?.booking_enabled) && !block?.blocked;
@@ -257,11 +316,12 @@ export default function Portal() {
     ...(memberships && memberships.length > 0 ? [{ id: 'memberships' as Tab, label: 'Membresías', icon: <BadgeCheck size={16} /> }] : []),
     ...(hasBenefits(benefits) ? [{ id: 'benefits' as Tab, label: 'Mis beneficios', icon: <Gift size={16} /> }] : []),
     ...(quotes && quotes.quotes.length > 0 ? [{ id: 'quotes' as Tab, label: 'Presupuestos', icon: <FileText size={16} /> }] : []),
+    ...(records && records.records.length > 0 ? [{ id: 'records' as Tab, label: 'Indicaciones', icon: <ClipboardList size={16} /> }] : []),
     { id: 'profile', label: 'Mis datos', icon: <UserRound size={16} /> },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-100/70 font-sans text-[#1F2937]">
+    <div className="theme-scope min-h-screen bg-slate-100/70 font-sans text-[#1F2937]">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
         <div className="px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4" data-portal-bar>
           <div className="flex items-center gap-3 min-w-0">
@@ -277,13 +337,25 @@ export default function Portal() {
               <p className="text-[11px] text-slate-500 font-medium truncate" data-portal-subtitle>{texts?.subtitle || `Portal de ${vocab.client.toLowerCase()}`}</p>
             </div>
           </div>
-          <button type="button" onClick={logout} className="inline-flex items-center gap-2 text-xs font-bold text-brand-accent hover:text-brand-ink transition-colors cursor-pointer shrink-0">
-            <LogOut className="w-4 h-4" /> Cerrar sesión
-          </button>
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              data-portal-theme={theme}
+              onClick={toggleTheme}
+              title={theme === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'}
+              aria-label={theme === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'}
+              className="p-2 rounded-xl text-slate-500 hover:text-brand-ink hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button type="button" onClick={logout} className="inline-flex items-center gap-2 text-xs font-bold text-brand-accent hover:text-brand-ink transition-colors cursor-pointer">
+              <LogOut className="w-4 h-4" /> Cerrar sesión
+            </button>
+          </div>
         </div>
 
         <nav className="max-w-3xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto select-scroll md:flex-wrap md:overflow-visible" aria-label="Secciones del portal">
-          {!mustChangePassword && tabs.map((item) => (
+          {!locked && tabs.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -304,7 +376,7 @@ export default function Portal() {
         {error && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">{error}</p>}
         {notice && <p data-notice className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3">{notice}</p>}
 
-        {overview && !mustChangePassword && tab !== 'book' && payLinks.map((link) => (
+        {overview && !locked && tab !== 'book' && payLinks.map((link) => (
           <section key={link.id} data-portal-pay-link className="bg-white rounded-2xl border border-brand-soft shadow-xs p-4 flex flex-wrap items-center gap-3">
             <span className="p-2.5 rounded-xl bg-brand-soft/20 text-brand-ink shrink-0"><CreditCard size={18} /></span>
             <span className="flex-1 min-w-[12rem]">
@@ -325,7 +397,7 @@ export default function Portal() {
           <PortalPassword forced onDone={() => { setNotice('Tu contraseña quedó guardada. Ya puedes usar tu portal.'); load(); }} />
         )}
 
-        {overview && !mustChangePassword && tab === 'home' && (
+        {overview && !locked && tab === 'home' && (
           <>
             <div className="space-y-1">
               <h1 className="text-2xl sm:text-3xl font-black text-brand-ink tracking-tight">Hola, {overview.customer.first_name}</h1>
@@ -371,6 +443,25 @@ export default function Portal() {
                         : `Al llegar a ${block.limit} ya no podrás reservar por aquí. Si no vas a poder asistir, cancela o cambia tu cita a tiempo.`}
                   </span>
                 </span>
+              </section>
+            )}
+
+            {ownControls.length > 0 && (
+              <section data-portal-controls className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 space-y-3">
+                <h2 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider">Tus próximos controles</h2>
+                <ul className="space-y-1.5">
+                  {ownControls.map((control) => (
+                    <li key={control.id} data-portal-control={control.id} className={`text-sm rounded-xl px-3.5 py-2 ${control.overdue ? 'bg-amber-50 text-amber-800' : 'bg-sky-50 text-sky-800'}`}>
+                      <span className="font-bold">{control.label}</span>: {new Date(`${control.due_date}T12:00:00`).toLocaleDateString('es-PE', { day: 'numeric', month: 'long' })}
+                      {control.status === 'booked' ? ' · ya está agendado' : control.overdue ? ' · ya toca' : ''}
+                    </li>
+                  ))}
+                </ul>
+                {canBook && ownControls.some((c) => c.status !== 'booked') && (
+                  <button type="button" data-action="book-own-control" onClick={() => openTab('book')} className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-accent hover:text-brand-ink">
+                    <CalendarPlus size={15} /> Reservar mi control
+                  </button>
+                )}
               </section>
             )}
 
@@ -429,7 +520,7 @@ export default function Portal() {
           </>
         )}
 
-        {overview && !mustChangePassword && tab === 'book' && (
+        {overview && !locked && tab === 'book' && (
           !catalog ? (
             <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={15} className="animate-spin" /> Cargando servicios...</p>
           ) : (
@@ -446,18 +537,18 @@ export default function Portal() {
           )
         )}
 
-        {overview && !mustChangePassword && tab === 'appointments' && (
+        {overview && !locked && tab === 'appointments' && (
           <>
             <PortalWaitlist
               entries={waiting}
               proWord={vocab.pro}
               onChanged={(text) => { loadWaiting(); load(); setError(''); setNotice(text); }}
             />
-            <PortalAppointments upcoming={upcoming} past={past} policies={policies} proWord={vocab.pro} actions={cardActions} />
+            <PortalAppointments upcoming={upcoming} past={past} policies={policies} proWord={vocab.pro} actions={cardActions} hasOlder={moreOlder} loadingOlder={loadingOlder} onLoadOlder={loadOlder} />
           </>
         )}
 
-        {overview && !mustChangePassword && tab === 'classes' && classes && (
+        {overview && !locked && tab === 'classes' && classes && (
           <PortalClasses
             data={classes}
             proWord={vocab.pro}
@@ -466,18 +557,18 @@ export default function Portal() {
           />
         )}
 
-        {overview && !mustChangePassword && tab === 'packages' && (
+        {overview && !locked && tab === 'packages' && (
           <>
             {packages && packages.length > 0 && <PortalPackages packages={packages} onBook={canBook ? () => setTab('book') : undefined} />}
-            {shop && shop.packages.length > 0 && <PortalShop data={shop} />}
+            {shop && shop.packages.length > 0 && <PortalShop data={shop} onPaid={(name) => { setError(''); setNotice(`Listo: pagaste ${name} con tus puntos y ya está a tu nombre.`); loadPackages(); api.get<ShopData>('/portal/shop').then((res) => setShop(res.data)).catch(() => undefined); }} />}
           </>
         )}
 
-        {overview && !mustChangePassword && tab === 'memberships' && memberships && <PortalMemberships memberships={memberships} />}
+        {overview && !locked && tab === 'memberships' && memberships && <PortalMemberships memberships={memberships} />}
 
-        {overview && !mustChangePassword && tab === 'benefits' && benefits && <PortalBenefits data={benefits} currency={benefits.currency} />}
+        {overview && !locked && tab === 'benefits' && benefits && <PortalBenefits data={benefits} currency={benefits.currency} />}
 
-        {overview && !mustChangePassword && tab === 'quotes' && quotes && (
+        {overview && !locked && tab === 'quotes' && quotes && (
           <PortalQuotes
             data={quotes}
             onBook={canBook ? () => setTab('book') : undefined}
@@ -485,7 +576,9 @@ export default function Portal() {
           />
         )}
 
-        {overview && !mustChangePassword && tab === 'profile' && (
+        {overview && !locked && tab === 'records' && records && <PortalRecords data={records} />}
+
+        {overview && !locked && tab === 'profile' && (
           <>
             {overview.consents && (
               <section className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 space-y-3" data-card="portal-consents">
@@ -497,7 +590,7 @@ export default function Portal() {
                     <Switch
                       checked={Boolean(overview.consents![channel]?.granted)}
                       label={label}
-                      onChange={(on) => api.put('/portal/consents', { [channel]: on })
+                      onChange={(on) => api.put<PortalSchemas['PortalConsentsData']>('/portal/consents', { [channel]: on })
                         .then((res) => { setOverview({ ...overview, consents: res.data.consents }); setNotice(on ? 'Listo: te avisaremos de nuestras promociones.' : 'Listo: ya no te enviaremos promociones por ese medio.'); })
                         .catch((err) => setError(portalError(err, 'No se pudo guardar.')))}
                     />
@@ -508,7 +601,7 @@ export default function Portal() {
 
             <section className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 space-y-3" data-card="profile">
               <h2 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider">Tus datos</h2>
-              <p className="text-xs text-slate-500 -mt-1.5">{texts?.profile_note || `Para corregir tu nombre, tu correo o tu documento, comunícate con ${tenant?.name}.`}</p>
+              <p className="text-xs text-slate-500 -mt-1.5">{texts?.profile_note || `Para corregir tu nombre o tu documento, comunícate con ${tenant?.name}.`}</p>
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                 <div>
                   <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Nombre</dt>
@@ -519,8 +612,12 @@ export default function Portal() {
                   <dd className="font-semibold text-slate-800 font-mono">{overview.customer.code}</dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Correo con el que ingresas</dt>
-                  <dd className="flex items-center gap-1.5 font-semibold text-slate-800 break-all"><Mail size={14} className="text-slate-500 shrink-0" /> {overview.customer.email || 'Sin registrar'}</dd>
+                  <PortalEmail
+                    email={overview.customer.email ?? null}
+                    verified={Boolean(overview.customer.email_verified)}
+                    canVerify={Boolean(overview.customer.can_verify_email)}
+                    onConfirmed={(email) => { setOverview({ ...overview, customer: { ...overview.customer, email, email_verified: true, pending_email: null } }); setError(''); setNotice('Listo: tu correo quedó confirmado.'); }}
+                  />
                 </div>
                 <div className="sm:col-span-2">
                   <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Celular</dt>
@@ -580,6 +677,7 @@ export default function Portal() {
               <PortalProfileExtra
                 birthDate={overview.customer.birth_date ?? null}
                 district={overview.customer.district ?? null}
+                address={overview.customer.address ?? null}
                 onSaved={(values) => { setOverview({ ...overview, customer: { ...overview.customer, ...values } }); setError(''); setNotice('Guardamos tus datos.'); }}
                 onError={(message) => { setNotice(''); setError(message); }}
               />
@@ -598,15 +696,25 @@ export default function Portal() {
           </>
         )}
 
-        {overview && !mustChangePassword && tab === 'privacy' && (
+        {overview && !mustChangePassword && privacyPending && (
           <PortalPrivacy
+            forced
+            pending
             acceptedAt={overview.privacy_accepted_at ?? null}
-            onAccepted={(at) => { setOverview({ ...overview, privacy_accepted_at: at }); setNotice('Gracias: quedó registrado que aceptaste la política de privacidad.'); }}
+            onAccepted={(at) => { setOverview({ ...overview, privacy_accepted_at: at, privacy_pending: false }); setNotice('Gracias: quedó registrado que aceptaste la política de privacidad. Ya puedes usar tu portal.'); }}
+          />
+        )}
+
+        {overview && !locked && tab === 'privacy' && (
+          <PortalPrivacy
+            pending={false}
+            acceptedAt={overview.privacy_accepted_at ?? null}
+            onAccepted={(at) => { setOverview({ ...overview, privacy_accepted_at: at, privacy_pending: false }); setNotice('Gracias: quedó registrado que aceptaste la política de privacidad.'); }}
             onBack={() => openTab('profile')}
           />
         )}
 
-        {overview && !mustChangePassword && (
+        {overview && !locked && (
           <footer className="pt-4 text-center text-xs text-slate-600" data-portal-footer>
             {tenant?.name} ·{' '}
             <button type="button" data-action="footer-privacy" onClick={() => openTab('privacy')} className="underline hover:text-brand-ink">Política de privacidad</button>

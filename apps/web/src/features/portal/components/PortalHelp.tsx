@@ -5,12 +5,8 @@ import { ChevronDown, LifeBuoy } from 'lucide-react';
 import { api } from '@/lib/axios';
 import RichTextView from '@/app/components/common/RichTextView';
 
-interface PortalArticle {
-  id: string;
-  title: string;
-  summary: string | null;
-  body: string;
-}
+import type { PortalSchemas } from '@/types/panel';
+type PortalArticle = PortalSchemas['PortalArticle'];
 
 export default function PortalHelp() {
   const [items, setItems] = useState<PortalArticle[]>([]);

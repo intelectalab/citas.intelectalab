@@ -17,7 +17,7 @@ import CustomerPicker, { type PickedCustomer } from '@/features/customers/compon
 import QuickDependent from '@/features/customers/components/QuickDependent';
 import QuickService, { type CreatedService } from '@/features/services/components/QuickService';
 import { apiError, todayISO, type AppointmentContext } from '@/features/appointments/appointments';
-import { TIME_PRESETS, type WaitlistEntry } from '../waitlist';
+import { TIME_PRESETS, WEEK_DAYS, type WaitlistEntry, type WaitlistWindow } from '../waitlist';
 
 interface FormWaitlistProps {
   isOpen: boolean;
@@ -42,6 +42,7 @@ export default function FormWaitlist({ isOpen, onClose, initialData, context, on
   const [dateTo, setDateTo] = useState('');
   const [timeFrom, setTimeFrom] = useState('');
   const [timeTo, setTimeTo] = useState('');
+  const [windows, setWindows] = useState<WaitlistWindow[]>([]);
   const [priority, setPriority] = useState(false);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
@@ -62,10 +63,12 @@ export default function FormWaitlist({ isOpen, onClose, initialData, context, on
     setServiceId(initialData?.service?.id ?? '');
     setBranchId(initialData?.branch?.id ?? context?.branches[0]?.id ?? '');
     setProfessionalId(initialData?.professional?.id ?? '');
-    setDateFrom(initialData?.date_from ?? todayISO());
-    setDateTo(initialData?.date_to ?? '');
+    const expired = initialData?.status === 'expired';
+    setDateFrom(expired ? todayISO() : initialData?.date_from ?? todayISO());
+    setDateTo(expired ? '' : initialData?.date_to ?? '');
     setTimeFrom(initialData?.time_from ?? '');
     setTimeTo(initialData?.time_to ?? '');
+    setWindows(initialData?.windows ?? []);
     setPriority(initialData?.priority ?? false);
     setNotes(initialData?.notes ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -90,7 +93,8 @@ export default function FormWaitlist({ isOpen, onClose, initialData, context, on
     if (!initialData && !customer) return setError('Elige a quién se anota.');
     if (!serviceId) return setError('Elige el servicio que espera.');
     if (dateTo && dateTo < dateFrom) return setError('La última fecha no puede ser anterior a la primera.');
-    if (timeFrom && timeTo && timeTo <= timeFrom) return setError('La hora final debe ser posterior a la inicial.');
+    if (windows.length === 0 && timeFrom && timeTo && timeTo <= timeFrom) return setError('La hora final debe ser posterior a la inicial.');
+    if (windows.some((w) => w.from && w.to && w.to <= w.from)) return setError('En cada día, la hora final debe ser posterior a la inicial.');
 
     const payload = {
       service_id: serviceId,
@@ -101,6 +105,7 @@ export default function FormWaitlist({ isOpen, onClose, initialData, context, on
       date_to: dateTo || null,
       time_from: timeFrom || null,
       time_to: timeTo || null,
+      windows: windows.length > 0 ? windows : null,
       priority,
       notes: notes.trim() || null,
     };
@@ -109,9 +114,9 @@ export default function FormWaitlist({ isOpen, onClose, initialData, context, on
       setSaving(true);
       setError('');
       if (initialData) {
-        await api.put(`/waitlist/${initialData.id}`, payload);
+        await api.put<WaitlistEntry>(`/waitlist/${initialData.id}`, payload);
       } else {
-        await api.post('/waitlist', { ...payload, customer_id: customer!.id });
+        await api.post<WaitlistEntry>('/waitlist', { ...payload, customer_id: customer!.id });
       }
       onSaved();
       onClose();
@@ -129,12 +134,17 @@ export default function FormWaitlist({ isOpen, onClose, initialData, context, on
     <FormDrawer
       isOpen={isOpen}
       onClose={onClose}
-      title={initialData ? `Editar espera: ${initialData.customer?.name ?? ''}` : 'Anotar en lista de espera'}
+      title={initialData ? `${initialData.status === 'expired' ? 'Extender espera' : 'Editar espera'}: ${initialData.customer?.name ?? ''}` : 'Anotar en lista de espera'}
       subtitle={initialData ? initialData.service?.name ?? '' : 'Para avisarle cuando se libere un horario'}
       icon={<Hourglass size={20} />}
     >
       <div className="flex flex-col h-full justify-between">
         <form id={formId} onSubmit={handleSubmit} className="space-y-5 overflow-y-auto flex-1 pr-1 pb-4">
+          {initialData?.status === 'expired' && (
+            <p data-extend-hint className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              Su última fecha ya pasó. Pon fechas nuevas y vuelve a la lista de espera con su puesto según la fecha en que se anotó.
+            </p>
+          )}
           {!initialData && (
             <CustomerPicker
               active={isOpen}
@@ -215,6 +225,53 @@ export default function FormWaitlist({ isOpen, onClose, initialData, context, on
             <p className="text-xs text-slate-500 mt-1.5">Sin fecha final, espera hasta que haya un horario. Con ella, sale de la lista al pasar ese día.</p>
           </div>
 
+          <div data-waitlist-week>
+            <span className={labelClass}>¿Qué días?</span>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                data-week-day="all"
+                aria-pressed={windows.length === 0}
+                onClick={() => setWindows([])}
+                className={`px-3 py-1.5 text-xs font-medium border rounded-full transition-colors ${windows.length === 0 ? 'border-brand bg-brand text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}
+              >
+                Todos
+              </button>
+              {WEEK_DAYS.map(([day, label]) => {
+                const on = windows.some((w) => w.day === day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    data-week-day={day}
+                    aria-pressed={on}
+                    onClick={() => setWindows((current) => (on ? current.filter((w) => w.day !== day) : [...current, { day, from: timeFrom || null, to: timeTo || null }]))}
+                    className={`px-3 py-1.5 text-xs font-medium border rounded-full transition-colors ${on ? 'border-brand bg-brand text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}
+                  >
+                    {label.slice(0, 3)}
+                  </button>
+                );
+              })}
+            </div>
+            {windows.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {WEEK_DAYS.filter(([day]) => windows.some((w) => w.day === day)).map(([day, label]) => {
+                  const w = windows.find((item) => item.day === day)!;
+                  const set = (patch: Partial<WaitlistWindow>) => setWindows((current) => current.map((item) => (item.day === day ? { ...item, ...patch } : item)));
+                  return (
+                    <div key={day} className="grid grid-cols-[5.5rem_1fr_1fr] items-center gap-2" data-week-row={day}>
+                      <span className="text-xs font-semibold text-slate-700">{label}</span>
+                      <TimeField id={`waitlist-day-${day}-from`} value={w.from ?? ''} onChange={(value) => set({ from: value || null })} />
+                      <TimeField id={`waitlist-day-${day}-to`} value={w.to ?? ''} onChange={(value) => set({ to: value || null })} />
+                    </div>
+                  );
+                })}
+                <p className="text-xs text-slate-500">Cada día con su propio horario, por ejemplo lunes en la mañana y jueves en la tarde. Deja las horas vacías si le sirve todo el día.</p>
+              </div>
+            )}
+          </div>
+
+          {windows.length === 0 && (
           <div>
             <span className={labelClass}>¿A qué hora?</span>
             <div className="flex flex-wrap gap-2">
@@ -244,6 +301,7 @@ export default function FormWaitlist({ isOpen, onClose, initialData, context, on
               </div>
             </div>
           </div>
+          )}
 
           <label className="flex items-center justify-between gap-3 px-4 py-3 border border-slate-200 rounded-xl cursor-pointer">
             <span>

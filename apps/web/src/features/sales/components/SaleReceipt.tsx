@@ -14,6 +14,11 @@ export default function SaleReceipt({ source = 'staff' }: { source?: 'staff' | '
   const params = useParams<{ id: string }>();
   const [sale, setSale] = useState<SaleDetail | null>(null);
   const [error, setError] = useState('');
+  const [noteId, setNoteId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNoteId(new URLSearchParams(window.location.search).get('nota'));
+  }, []);
 
   useEffect(() => {
     api.get(source === 'portal' ? `/portal/purchases/${params.id}` : `/sales/${params.id}`)
@@ -26,6 +31,8 @@ export default function SaleReceipt({ source = 'staff' }: { source?: 'staff' | '
   }
 
   const invoice = sale.invoice;
+  const refund = noteId ? sale.refunds?.find((r) => r.credit_note?.id === noteId) ?? null : null;
+  const note = refund?.credit_note ?? null;
 
   return (
     <div className="min-h-screen bg-[#F2F2F2] print:bg-white py-8 print:py-0">
@@ -44,6 +51,31 @@ export default function SaleReceipt({ source = 'staff' }: { source?: 'staff' | '
           <p>{sale.branch.name}</p>
         </header>
 
+        {note && refund ? (
+          <div data-credit-note-print>
+            <div className="my-4 py-3 border-y border-dashed border-slate-400 text-center">
+              <p className="font-extrabold uppercase">Nota de crédito{note.simulated || note.sunat_status === 'not_applicable' ? '' : ' electrónica'}</p>
+              <p className="text-base font-extrabold tabular-nums">{note.number}</p>
+            </div>
+            <dl className="space-y-0.5">
+              <div className={row}><dt>Fecha</dt><dd>{momentOf(note.issued_at ?? refund.at)}</dd></div>
+              <div className={row}><dt>Cliente</dt><dd className="text-right">{note.customer_name ?? sale.customer?.name ?? 'Cliente varios'}</dd></div>
+              {note.customer_doc_number && <div className={row}><dt>Documento</dt><dd>{note.customer_doc_number}</dd></div>}
+              <div className={row}><dt>Modifica a</dt><dd>{invoice?.number ?? sale.code}</dd></div>
+              <div className={row}><dt>Motivo</dt><dd className="text-right">{refund.reason}</dd></div>
+            </dl>
+            <dl className="space-y-0.5 mt-4 pt-3 border-t border-dashed border-slate-400">
+              <div className={row}><dt>Valor sin IGV</dt><dd className="tabular-nums">{money(Number(note.taxable), sale?.currency)}</dd></div>
+              <div className={row}><dt>IGV</dt><dd className="tabular-nums">{money(Number(note.tax), sale?.currency)}</dd></div>
+              <div className={`${row} text-base font-extrabold pt-1`}><dt>Total devuelto</dt><dd className="tabular-nums">{money(Number(note.total), sale?.currency)}</dd></div>
+              <div className={row}><dt>Devuelto por</dt><dd>{refund.method_label}</dd></div>
+            </dl>
+            <footer className="mt-5 text-center text-[11px] text-slate-600 space-y-1">
+              <p>{note.simulated ? 'Documento de prueba: no se envió a SUNAT y no tiene validez tributaria.' : note.sunat_status === 'not_applicable' ? 'Documento interno. No es un comprobante de pago electrónico.' : SUNAT_LABELS[note.sunat_status]}</p>
+            </footer>
+          </div>
+        ) : (
+        <>
         <div className="my-4 py-3 border-y border-dashed border-slate-400 text-center">
           <p className="font-extrabold uppercase">{invoice ? `${invoice.doc_type_label}${invoice.doc_type === 'ticket' ? '' : ' electrónica'}` : 'Detalle de venta'}</p>
           <p className="text-base font-extrabold tabular-nums">{invoice?.number ?? sale.code}</p>
@@ -110,6 +142,8 @@ export default function SaleReceipt({ source = 'staff' }: { source?: 'staff' | '
           {sale.issuer.footer && <p data-receipt-footer className="whitespace-pre-line pt-1">{sale.issuer.footer}</p>}
           <p>Gracias por su preferencia.</p>
         </footer>
+        </>
+        )}
       </article>
     </div>
   );

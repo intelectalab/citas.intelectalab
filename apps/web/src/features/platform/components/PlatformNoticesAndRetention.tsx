@@ -4,37 +4,19 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, MessageCircle, PlugZap, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
 import Select from '@/app/components/common/Select';
-import WhatsAppTemplatesCatalog, { type MetaTemplatesInfo } from '@/features/settings/components/WhatsAppTemplatesCatalog';
+import WhatsAppTemplatesCatalog from '@/features/settings/components/WhatsAppTemplatesCatalog';
 import OptionCard from '@/app/components/common/OptionCard';
 import SectionTitle from '@/app/components/common/SectionTitle';
 import Switch from '@/app/components/common/Switch';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 
-interface WhatsAppConfig {
-  enabled: boolean;
-  saved: boolean;
-  provider: string | null;
-  phone_number_id: string | null;
-  business_account_id?: string | null;
-  meta_templates?: MetaTemplatesInfo;
-  language: string;
-  templates: Record<string, string | null>;
-  active: boolean;
-  token_saved: string | null;
-  providers: { key: string; label: string }[];
-  kinds: { key: string; label: string }[];
-}
+type WhatsAppConfig = PlataformaSchemas['PlatformWhatsApp'];
 
-interface Retention {
-  enabled: boolean;
-  days: number;
-  warn_days: number[];
-  ready: boolean;
-  upcoming: { tenant: { id: string; name: string }; canceled: string; purge_on: string }[];
-}
+type Retention = PlataformaSchemas['DataRetention'];
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 space-y-4';
 const longDate = (date: string) => formatDate(date, { day: 'numeric', month: 'long', year: 'numeric' });
@@ -52,10 +34,10 @@ function WhatsAppCard() {
   };
 
   useEffect(() => {
-    api.get('/admin/billing/whatsapp').then((res) => fill(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar el WhatsApp de la plataforma.')));
+    api.get<WhatsAppConfig>('/admin/billing/whatsapp').then((res) => fill(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar el WhatsApp de la plataforma.')));
   }, []);
 
-  const run = async (key: string, call: () => Promise<{ data: Record<string, unknown> }>, done: (data: Record<string, unknown>) => void) => {
+  const run = async <T,>(key: string, call: () => Promise<{ data: T }>, done: (data: T) => void) => {
     try {
       setBusy(key);
       setError('');
@@ -69,9 +51,9 @@ function WhatsAppCard() {
     }
   };
 
-  const save = () => run('save', () => api.put('/admin/billing/whatsapp', { ...form, token: form.token || null }), (data) => {
-    fill(data as unknown as WhatsAppConfig);
-    setNotice((data as unknown as WhatsAppConfig).enabled ? 'Listo: los avisos de plan vencido también saldrán por WhatsApp a los administradores de cada empresa.' : 'Guardado. Los avisos por WhatsApp quedan apagados.');
+  const save = () => run('save', () => api.put<WhatsAppConfig>('/admin/billing/whatsapp', { ...form, token: form.token || null }), (data) => {
+    fill(data);
+    setNotice(data.enabled ? 'Listo: los avisos de plan vencido también saldrán por WhatsApp a los administradores de cada empresa.' : 'Guardado. Los avisos por WhatsApp quedan apagados.');
   });
 
   return (
@@ -129,7 +111,7 @@ function WhatsAppCard() {
             {config.saved && config.meta_templates && (
               <div className="space-y-2 pt-2" data-platform-catalog>
                 {config.provider !== 'simulated' && (
-                  <button type="button" data-platform-templates-sync disabled={busy !== ''} onClick={() => run('sync', () => api.post('/admin/billing/whatsapp/templates/sync'), (data) => { fill(data.whatsapp as unknown as WhatsAppConfig); setNotice(`Leímos ${Number(data.count ?? 0)} plantillas de Meta.`); })} className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50">
+                  <button type="button" data-platform-templates-sync disabled={busy !== ''} onClick={() => run('sync', () => api.post<PlataformaSchemas['WhatsAppSyncResult']>('/admin/billing/whatsapp/templates/sync'), (data) => { fill(data.whatsapp); setNotice(`Leímos ${data.count} plantillas de Meta.`); })} className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50">
                     {busy === 'sync' ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Traer las plantillas de Meta
                   </button>
                 )}
@@ -147,10 +129,10 @@ function WhatsAppCard() {
             </button>
             {config.saved && (
               <>
-                <button type="button" data-whatsapp-test disabled={busy !== ''} onClick={() => run('test', () => api.post('/admin/billing/whatsapp/test'), (data) => (data.ok ? setNotice(String(data.message)) : setError(String(data.message))))} className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-slate-700 border border-slate-200 rounded-xl hover:bg-slate-50">
+                <button type="button" data-whatsapp-test disabled={busy !== ''} onClick={() => run('test', () => api.post<PlataformaSchemas['OkMessage']>('/admin/billing/whatsapp/test'), (data) => (data.ok ? setNotice(data.message) : setError(data.message)))} className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-slate-700 border border-slate-200 rounded-xl hover:bg-slate-50">
                   {busy === 'test' ? <Loader2 size={15} className="animate-spin" /> : <PlugZap size={15} />} Probar conexión
                 </button>
-                <button type="button" data-whatsapp-remove disabled={busy !== ''} onClick={() => run('remove', () => api.delete('/admin/billing/whatsapp'), (data) => { fill(data as unknown as WhatsAppConfig); setNotice('Quitamos los datos de WhatsApp: los avisos salen solo por correo y en el sistema.'); })} className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-rose-700 border border-rose-200 rounded-xl hover:bg-rose-50">
+                <button type="button" data-whatsapp-remove disabled={busy !== ''} onClick={() => run('remove', () => api.delete<WhatsAppConfig>('/admin/billing/whatsapp'), (data) => { fill(data); setNotice('Quitamos los datos de WhatsApp: los avisos salen solo por correo y en el sistema.'); })} className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-rose-700 border border-rose-200 rounded-xl hover:bg-rose-50">
                   <Trash2 size={15} /> Quitar
                 </button>
               </>
@@ -176,7 +158,7 @@ function RetentionCard() {
   };
 
   useEffect(() => {
-    api.get('/admin/billing/retention').then((res) => fill(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar el borrado de datos.')));
+    api.get<Retention>('/admin/billing/retention').then((res) => fill(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar el borrado de datos.')));
   }, []);
 
   const save = async () => {
@@ -185,7 +167,7 @@ function RetentionCard() {
       setError('');
       setNotice('');
       const warn = [...new Set([Number(form.first), Number(form.last)].filter((d) => d > 0))];
-      const res = await api.put('/admin/billing/retention', { enabled: form.enabled, days: Number(form.days), warn_days: warn });
+      const res = await api.put<Retention>('/admin/billing/retention', { enabled: form.enabled, days: Number(form.days), warn_days: warn });
       fill(res.data);
       setNotice(res.data.enabled ? `Listo: a los ${res.data.days} ${res.data.days === 1 ? 'día' : 'días'} de la baja se borrarán los datos personales, con avisos antes.` : 'Listo: los datos de las empresas dadas de baja se conservan sin plazo.');
     } catch (err) {

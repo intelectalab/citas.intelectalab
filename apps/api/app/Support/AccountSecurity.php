@@ -108,12 +108,116 @@ class AccountSecurity
         return $hours === 1 ? '1 hora' : "{$hours} horas";
     }
 
+    public const ACCOUNT_FACTOR = 3;
+
+    public const WINDOW_HOURS = 24;
+
+    private const ALL_SOURCES = '*todos';
+
+    public static function locksReady(): bool
+    {
+        static $ready = null;
+
+        return $ready ??= self::ready() && Schema::hasColumn('customers', 'pending_email');
+    }
+
+    public static function source(Request $request): string
+    {
+        $device = (string) $request->input('device_id', '');
+
+        return preg_match('/^[A-Za-z0-9_-]{16,64}$/', $device) === 1
+            ? 'equipo:' . $device
+            : 'red:' . $request->ip() . '|' . mb_substr((string) $request->userAgent(), 0, 255);
+    }
+
+    private static function lockRows(User|Customer $account)
+    {
+        return DB::table('account_tokens')->where('kind', 'login_lock')->where('account_type', self::type($account))->where('account_id', $account->id);
+    }
+
+    public static function lockedFor(Request $request, User|Customer $account): ?int
+    {
+        if (!self::locksReady()) {
+            return self::lockedMinutes($account);
+        }
+
+        $until = self::lockRows($account)
+            ->whereIn('token_hash', [self::hash(self::source($request)), self::hash(self::ALL_SOURCES)])
+            ->whereNotNull('used_at')
+            ->where('expires_at', '>', now())
+            ->max('expires_at');
+
+        return $until ? max(1, (int) ceil(now()->diffInSeconds(Carbon::parse($until)) / 60)) : null;
+    }
+
     public static function failed(Request $request, User|Customer $account): void
     {
-        if (!self::ready() || self::lockedMinutes($account)) {
+        if (!self::ready() || self::lockedFor($request, $account)) {
             return;
         }
 
+        if (!self::locksReady()) {
+            self::failedWholeAccount($request, $account);
+
+            return;
+        }
+
+        $max = self::maxAttempts($account);
+        $hash = self::hash(self::source($request));
+        $row = self::lockRows($account)->where('token_hash', $hash)->first();
+
+        if ($row && ($row->used_at || Carbon::parse($row->expires_at)->isPast())) {
+            self::lockRows($account)->where('id', $row->id)->delete();
+            $row = null;
+        }
+
+        $attempts = (int) ($row->attempts ?? 0) + 1;
+        $total = (int) $account->failed_logins + 1;
+        $values = ['failed_logins' => $total];
+        $place = ['ip' => mb_substr((string) $request->ip(), 0, 45), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 255)];
+
+        if ($attempts >= $max) {
+            $minutes = self::lockMinutesFor($account);
+            $until = now()->addMinutes($minutes);
+            self::saveLock($account, $hash, $row?->id, ['attempts' => $attempts, 'used_at' => now(), 'expires_at' => $until] + $place);
+            $values['locked_until'] = $account->locked_until && Carbon::parse($account->locked_until)->gt($until) ? $account->locked_until : $until;
+            self::lockedNotice($request, $account, $max, $minutes, 'device');
+        } else {
+            self::saveLock($account, $hash, $row?->id, ['attempts' => $attempts, 'used_at' => null, 'expires_at' => now()->addHours(self::WINDOW_HOURS)] + $place);
+        }
+
+        if ($total >= $max * self::ACCOUNT_FACTOR) {
+            $minutes = self::lockMinutesFor($account);
+            $until = now()->addMinutes($minutes);
+            self::lockRows($account)->where('token_hash', self::hash(self::ALL_SOURCES))->delete();
+            self::saveLock($account, self::hash(self::ALL_SOURCES), null, ['attempts' => $total, 'used_at' => now(), 'expires_at' => $until] + $place);
+            $values = ['failed_logins' => 0, 'locked_until' => $until];
+            self::lockedNotice($request, $account, $total, $minutes, 'account');
+        }
+
+        $account->forceFill($values)->saveQuietly();
+    }
+
+    private static function saveLock(User|Customer $account, string $hash, ?string $id, array $values): void
+    {
+        if ($id) {
+            DB::table('account_tokens')->where('id', $id)->update($values);
+
+            return;
+        }
+
+        DB::table('account_tokens')->insert($values + [
+            'id'           => (string) Str::uuid(),
+            'kind'         => 'login_lock',
+            'account_type' => self::type($account),
+            'account_id'   => $account->id,
+            'token_hash'   => $hash,
+            'created_at'   => now(),
+        ]);
+    }
+
+    private static function failedWholeAccount(Request $request, User|Customer $account): void
+    {
         $count = (int) $account->failed_logins + 1;
         $values = ['failed_logins' => $count];
         $max = self::maxAttempts($account);
@@ -126,42 +230,79 @@ class AccountSecurity
         $account->forceFill($values)->saveQuietly();
 
         if ($count >= $max) {
-            Audit::log($request, 'auth.locked', [
-                'actor'        => $account,
-                'tenant'       => $account->tenant_id,
-                'impersonator' => null,
-                'entity_type'  => self::type($account),
-                'entity_id'    => $account->id,
-                'after'        => ['attempts' => $max, 'minutes' => $minutes],
-            ]);
-
-            $tenant = self::tenantOf($account);
-            $time = self::minutesText($minutes);
-            PlatformMail::trySend(
-                $account->email,
-                'Bloqueamos tu cuenta por ' . $time,
-                '<p>Hola ' . e($account->first_name) . ':</p><p>Alguien escribió mal la contraseña de tu cuenta ' . $max . ' veces seguidas' . ($tenant ? ' en <strong>' . e($tenant->name) . '</strong>' : '') . '. Por seguridad la bloqueamos ' . $time . '.' . ($minutes > self::LOCK_MINUTES ? ' Es más tiempo que la vez anterior porque se repitió en el mismo día.' : '') . '</p><p>Si fuiste tú, espera y vuelve a intentarlo, o usa "¿Olvidaste tu contraseña?". Si no fuiste tú, cambia tu contraseña cuando vuelvas a entrar.</p>',
-                $tenant,
-            );
+            self::lockedNotice($request, $account, $max, $minutes, 'account');
         }
     }
 
-    public static function succeeded(User|Customer $account): void
+    private static function lockedNotice(Request $request, User|Customer $account, int $attempts, int $minutes, string $scope): void
     {
-        if (self::ready() && ($account->failed_logins || $account->locked_until)) {
+        Audit::log($request, 'auth.locked', [
+            'actor'        => $account,
+            'tenant'       => $account->tenant_id,
+            'impersonator' => null,
+            'entity_type'  => self::type($account),
+            'entity_id'    => $account->id,
+            'after'        => ['attempts' => $attempts, 'minutes' => $minutes, 'scope' => $scope],
+        ]);
+
+        $tenant = self::tenantOf($account);
+        $time = self::minutesText($minutes);
+        $where = $tenant ? ' en <strong>' . e($tenant->name) . '</strong>' : '';
+        $longer = $minutes > self::LOCK_MINUTES ? ' Es más tiempo que la vez anterior porque se repitió en el mismo día.' : '';
+
+        if ($scope === 'device') {
+            $device = self::deviceLabel((string) $request->userAgent());
+            $subject = 'Bloqueamos un equipo por ' . $time;
+            $body = '<p>Hola ' . e($account->first_name) . ':</p><p>Alguien escribió mal la contraseña de tu cuenta ' . $attempts . ' veces seguidas' . $where . ' desde ' . e($device) . ' (dirección ' . e((string) $request->ip()) . '). Por seguridad bloqueamos el ingreso desde ese equipo ' . $time . '.' . $longer . '</p>'
+                . '<p>Desde tus otros equipos puedes seguir entrando como siempre. Si fuiste tú, espera y vuelve a intentarlo, o usa "¿Olvidaste tu contraseña?". Si no fuiste tú, cambia tu contraseña cuando vuelvas a entrar.</p>';
+        } else {
+            $subject = 'Bloqueamos tu cuenta por ' . $time;
+            $body = '<p>Hola ' . e($account->first_name) . ':</p><p>Escribieron mal la contraseña de tu cuenta ' . $attempts . ' veces' . $where . ', desde varios equipos. Por seguridad bloqueamos la cuenta ' . $time . '.' . $longer . '</p>'
+                . '<p>Si fuiste tú, espera y vuelve a intentarlo, o usa "¿Olvidaste tu contraseña?". Si no fuiste tú, cambia tu contraseña cuando vuelvas a entrar.</p>';
+        }
+
+        PlatformMail::trySend($account->email, $subject, $body, $tenant);
+    }
+
+    public static function succeeded(User|Customer $account, ?Request $request = null): void
+    {
+        if (!self::ready()) {
+            return;
+        }
+
+        if (self::locksReady() && $request) {
+            self::lockRows($account)->where('token_hash', self::hash(self::source($request)))->delete();
+            $until = self::lockRows($account)->whereNotNull('used_at')->where('expires_at', '>', now())->max('expires_at');
+
+            if ($account->failed_logins || $account->locked_until) {
+                $account->forceFill(['failed_logins' => 0, 'locked_until' => $until])->saveQuietly();
+            }
+
+            return;
+        }
+
+        if ($account->failed_logins || $account->locked_until) {
             $account->forceFill(['failed_logins' => 0, 'locked_until' => null])->saveQuietly();
         }
     }
 
     public static function unlock(User|Customer $account): void
     {
+        if (self::locksReady()) {
+            self::lockRows($account)->delete();
+        }
+
         $account->forceFill(['failed_logins' => 0, 'locked_until' => null])->saveQuietly();
     }
 
     public static function codeRequired(User|Customer $account): bool
     {
-        if (!self::ready() || $account instanceof Customer || !PlatformMail::ready()) {
+        if (!self::ready() || !PlatformMail::ready()) {
             return false;
+        }
+
+        if ($account instanceof Customer) {
+            return self::locksReady() && (bool) $account->verify_email_on_login && !$account->email_verified_at;
         }
 
         if ($account->mfa_mode === 'off') {
@@ -329,6 +470,10 @@ class AccountSecurity
 
         DB::table('account_tokens')->where('id', $row->id)->update(['used_at' => now()]);
 
+        if ($account instanceof Customer) {
+            self::markEmailVerified($account);
+        }
+
         return $account;
     }
 
@@ -428,7 +573,7 @@ class AccountSecurity
     {
         $email = mb_strtolower(trim($email));
         $accounts = User::with('tenant')->whereRaw('lower(email) = ?', [$email])->where('status', 'active')->get()
-            ->concat(Customer::with('tenant')->whereRaw('lower(email) = ?', [$email])->whereNotNull('password_hash')->where(fn ($q) => $q->whereNull('portal_enabled')->orWhere('portal_enabled', true))->get())
+            ->concat(Customer::with('tenant')->whereRaw('lower(email) = ?', [$email])->where(fn ($q) => $q->whereNull('portal_enabled')->orWhere('portal_enabled', true))->get()->filter(fn (Customer $c) => $c->password_hash || ($c->tenant instanceof Tenant && self::portalLink($c->tenant))))
             ->filter(fn ($account) => !$account->tenant_id || $account->tenant?->isActive())
             ->values();
 
@@ -545,6 +690,11 @@ class AccountSecurity
         });
 
         self::forgetDevices($account);
+        self::unlock($account);
+
+        if ($account instanceof Customer) {
+            self::markEmailVerified($account);
+        }
 
         Audit::log($request, $row->kind === 'invite' ? 'auth.invite_accepted' : 'auth.password_reset', [
             'actor'        => $account,
@@ -588,6 +738,167 @@ class AccountSecurity
                 . '<p>El enlace vale ' . self::INVITE_DAYS . ' días. Si vence, pídenos uno nuevo.</p>',
             $tenant,
         );
+    }
+
+    public const CUSTOMER_INVITE_DAYS = 7;
+
+    private static array $linkMemo = [];
+
+    public static function portalLink(?Tenant $tenant): bool
+    {
+        if (!$tenant || !self::locksReady() || !PlatformMail::ready()) {
+            return false;
+        }
+
+        return (bool) RuleCatalog::value($tenant, 'security.portal_link');
+    }
+
+    public static function portalLinkFor(?string $tenantId): bool
+    {
+        if (!$tenantId) {
+            return false;
+        }
+
+        return self::$linkMemo[$tenantId] ??= self::portalLink(Tenant::with(['settings', 'businessType'])->find($tenantId));
+    }
+
+    public static function markEmailVerified(Customer $customer): void
+    {
+        if (self::locksReady()) {
+            $customer->forceFill(['email_verified_at' => now(), 'verify_email_on_login' => false])->saveQuietly();
+        }
+    }
+
+    public static function inviteCustomer(Customer $customer, Tenant $tenant): bool
+    {
+        if (!$customer->email || !self::portalLink($tenant)) {
+            return false;
+        }
+
+        DB::table('account_tokens')->where('kind', 'invite')->where('account_type', 'customer')->where('account_id', $customer->id)->whereNull('used_at')->update(['used_at' => now()]);
+        $token = Str::random(64);
+        DB::table('account_tokens')->insert([
+            'id'           => (string) Str::uuid(),
+            'kind'         => 'invite',
+            'account_type' => 'customer',
+            'account_id'   => $customer->id,
+            'token_hash'   => self::hash($token),
+            'expires_at'   => now()->addDays(self::CUSTOMER_INVITE_DAYS),
+            'sent_at'      => now(),
+            'created_at'   => now(),
+        ]);
+
+        $url = rtrim((string) config('app.frontend_url'), '/') . '/restablecer/' . $token;
+        $tenant->loadMissing(['settings', 'businessType']);
+        $sent = PlatformMail::trySend(
+            $customer->email,
+            'Crea tu contraseña para el portal de ' . $tenant->name,
+            '<p>Hola ' . e($customer->first_name) . ':</p><p><strong>' . e($tenant->name) . '</strong> te dio acceso a su portal. Ahí ves tus citas, reservas en línea y revisas tus paquetes.</p>'
+                . '<p><a href="' . e($url) . '">Crear mi contraseña</a></p>'
+                . '<p>Entrarás con este correo y la contraseña que elijas. El enlace vale ' . self::CUSTOMER_INVITE_DAYS . ' días y sirve una sola vez. Si no eres ' . e($customer->first_name) . ' o no esperabas este correo, ignóralo: nadie podrá entrar sin este enlace.</p>',
+            $tenant,
+        );
+
+        if ($sent) {
+            $customer->forceFill(['portal_invited_at' => now()])->saveQuietly();
+        }
+
+        return $sent;
+    }
+
+    public static function startEmailChange(Request $request, Customer $customer, string $email): array
+    {
+        $email = trim($email);
+        $taken = Customer::where('tenant_id', $customer->tenant_id)->where('id', '!=', $customer->id)->whereRaw('lower(email) = ?', [mb_strtolower($email)])->exists();
+
+        if ($taken) {
+            throw ValidationException::withMessages(['email' => 'Ese correo ya lo usa otra cuenta en esta empresa. Si es tuyo, comunícate con la empresa.']);
+        }
+
+        DB::table('account_tokens')->where('kind', 'email_change')->where('account_type', 'customer')->where('account_id', $customer->id)->whereNull('used_at')->update(['used_at' => now()]);
+
+        $id = (string) Str::uuid();
+        $code = self::code();
+        DB::table('account_tokens')->insert([
+            'id'           => $id,
+            'kind'         => 'email_change',
+            'account_type' => 'customer',
+            'account_id'   => $customer->id,
+            'token_hash'   => self::hash($id . ':' . mb_strtolower($email) . ':' . $code),
+            'expires_at'   => now()->addMinutes(self::CODE_MINUTES),
+            'sent_at'      => now(),
+            'ip'           => mb_substr((string) $request->ip(), 0, 45),
+            'user_agent'   => mb_substr((string) $request->userAgent(), 0, 255),
+            'created_at'   => now(),
+        ]);
+
+        $customer->forceFill(['pending_email' => $email])->saveQuietly();
+        $tenant = self::tenantOf($customer);
+        $same = mb_strtolower($email) === mb_strtolower((string) $customer->email);
+
+        PlatformMail::send(
+            $email,
+            "{$code} es tu código para confirmar tu correo",
+            '<p>Hola ' . e($customer->first_name) . ':</p><p>' . ($same ? 'Para confirmar que este correo es tuyo' : 'Para usar este correo en tu cuenta') . ($tenant ? ' de <strong>' . e($tenant->name) . '</strong>' : '') . ', escribe este código en el portal:</p>'
+                . '<h2>' . $code . '</h2>'
+                . '<p>Vence en ' . self::CODE_MINUTES . ' minutos. Si no lo pediste, ignora este correo.</p>',
+            $tenant,
+        );
+
+        return ['challenge' => $id, 'email_hint' => PlatformMail::mask($email), 'minutes' => self::CODE_MINUTES];
+    }
+
+    public static function confirmEmailChange(Request $request, Customer $customer, string $challenge, string $code): Customer
+    {
+        $row = Str::isUuid($challenge) ? DB::table('account_tokens')->where('id', $challenge)->where('kind', 'email_change')->where('account_type', 'customer')->where('account_id', $customer->id)->first() : null;
+        $email = (string) $customer->pending_email;
+
+        if (!$row || $row->used_at || Carbon::parse($row->expires_at)->isPast() || $email === '') {
+            throw ValidationException::withMessages(['code' => 'El código venció. Pide uno nuevo.']);
+        }
+
+        if (!hash_equals($row->token_hash, self::hash($row->id . ':' . mb_strtolower($email) . ':' . preg_replace('/\D/', '', $code)))) {
+            $attempts = (int) $row->attempts + 1;
+            DB::table('account_tokens')->where('id', $row->id)->update(['attempts' => $attempts] + ($attempts >= self::CODE_ATTEMPTS ? ['used_at' => now()] : []));
+
+            if ($attempts >= self::CODE_ATTEMPTS) {
+                throw ValidationException::withMessages(['code' => 'Escribiste mal el código ' . self::CODE_ATTEMPTS . ' veces. Pide uno nuevo.']);
+            }
+
+            $left = self::CODE_ATTEMPTS - $attempts;
+            throw ValidationException::withMessages(['code' => "Ese código no es correcto. Te quedan {$left} " . ($left === 1 ? 'intento' : 'intentos') . '.']);
+        }
+
+        $taken = Customer::where('tenant_id', $customer->tenant_id)->where('id', '!=', $customer->id)->whereRaw('lower(email) = ?', [mb_strtolower($email)])->exists();
+
+        if ($taken) {
+            throw ValidationException::withMessages(['code' => 'Ese correo ya lo usa otra cuenta en esta empresa.']);
+        }
+
+        $before = (string) $customer->email;
+        DB::table('account_tokens')->where('id', $row->id)->update(['used_at' => now()]);
+        $customer->forceFill(['email' => $email, 'pending_email' => null, 'email_verified_at' => now(), 'verify_email_on_login' => false])->saveQuietly();
+
+        $changed = mb_strtolower($before) !== mb_strtolower($email);
+        Audit::log($request, $changed ? 'customer.email_changed' : 'customer.email_verified', [
+            'tenant'      => $customer->tenant_id,
+            'entity_type' => 'customer',
+            'entity_id'   => $customer->id,
+            'before'      => $changed ? ['correo' => PlatformMail::mask($before)] : [],
+            'after'       => ['correo' => PlatformMail::mask($email)],
+        ]);
+
+        if ($changed && $before !== '') {
+            $tenant = self::tenantOf($customer);
+            PlatformMail::trySend(
+                $before,
+                'Cambiaste el correo de tu cuenta',
+                '<p>Hola ' . e($customer->first_name) . ':</p><p>El correo de tu cuenta' . ($tenant ? ' de <strong>' . e($tenant->name) . '</strong>' : '') . ' ahora es ' . e(PlatformMail::mask($email)) . '. Desde hoy entras con ese correo.</p><p>Si no fuiste tú, comunícate con la empresa cuanto antes.</p>',
+                $tenant,
+            );
+        }
+
+        return $customer->refresh();
     }
 
     public static function present(User|Customer $account): array

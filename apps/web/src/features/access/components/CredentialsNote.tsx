@@ -1,9 +1,10 @@
 interface CredentialsNoteProps {
   email: string;
   password: string;
+  invited?: boolean;
 }
 
-export default function CredentialsNote({ email, password }: CredentialsNoteProps) {
+export default function CredentialsNote({ email, password, invited }: CredentialsNoteProps) {
   return (
     <div className="space-y-4 pt-1" data-credentials>
       <p className="text-sm text-slate-600">Entrégale estos datos para que entre al sistema:</p>
@@ -22,6 +23,11 @@ export default function CredentialsNote({ email, password }: CredentialsNoteProp
       <p className="text-xs text-slate-600 bg-slate-100/80 border border-slate-200/60 p-3 rounded-xl font-medium">
         Cópiala antes de cerrar: no se vuelve a mostrar. Al entrar con ella, el sistema le pedirá crear su propia contraseña.
       </p>
+      {invited && (
+        <p data-credentials-invited className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-100 p-3 rounded-xl font-medium">
+          También le enviamos un correo a {email} con un enlace para crear su contraseña, por si no le puedes entregar estos datos en persona.
+        </p>
+      )}
     </div>
   );
 }

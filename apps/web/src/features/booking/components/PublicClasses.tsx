@@ -7,7 +7,9 @@ import { PagedList } from '@/app/components/common/Pager';
 import Select from '@/app/components/common/Select';
 import GuestFields, { emptyGuest, guestReady, type GuestAsk, type GuestData } from '@/features/portal/components/GuestFields';
 import { portalError } from '@/features/portal/portal';
-import type { PortalClass } from '@/features/portal/components/PortalClasses';
+import type { ReservaSchemas } from '@/types/panel';
+
+type PortalClass = ReservaSchemas['PublicClass'];
 
 interface PublicClassesProps {
   slug: string;
@@ -37,7 +39,7 @@ export default function PublicClasses({ slug, documentTypes, privacyHtml, depend
   const [done, setDone] = useState('');
 
   const load = useCallback(() => {
-    api.get(`/public/booking/${slug}/classes`)
+    api.get<ReservaSchemas['PublicClassesData']>(`/public/booking/${slug}/classes`)
       .then((res) => setClasses(res.data.classes ?? []))
       .catch(() => setClasses([]));
   }, [slug]);
@@ -56,7 +58,7 @@ export default function PublicClasses({ slug, documentTypes, privacyHtml, depend
     setError('');
     try {
       setBusy(true);
-      const res = await api.post(`/public/booking/${slug}/classes/${chosen.id}/enroll`, { ...guest, marketing: guest.email.trim() !== '' && guest.marketing, type_document_id: guest.type_document_id || null, heard_from: guest.heard_from || null, request_key: requestKey });
+      const res = await api.post<ReservaSchemas['PublicClassEnrolled']>(`/public/booking/${slug}/classes/${chosen.id}/enroll`, { ...guest, marketing: guest.email.trim() !== '' && guest.marketing, type_document_id: guest.type_document_id || null, heard_from: guest.heard_from || null, request_key: requestKey });
       setDone(res.data?.message ?? 'Listo.');
       setChosen(null);
       setGuest(emptyGuest);

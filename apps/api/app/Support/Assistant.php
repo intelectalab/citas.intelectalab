@@ -439,6 +439,7 @@ class Assistant
         $done = 0;
         $rows = Rls::bypass(fn () => DB::table('whatsapp_conversations as c')
             ->where('c.status', 'open')
+            ->when(EmailInbox::ready(), fn ($q) => $q->where('c.channel', 'whatsapp'))
             ->whereNotNull('c.last_inbound_at')
             ->where('c.last_inbound_at', '<', now()->subMinute())
             ->where('c.last_inbound_at', '>', now()->subDay())

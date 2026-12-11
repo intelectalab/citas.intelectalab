@@ -56,6 +56,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quotes/{quote}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Vuelve a enviarle al cliente un presupuesto que ya está enviado */
+        post: operations["resendQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quotes/{quote}/items/{item}/sessions": {
         parameters: {
             query?: never;
@@ -112,6 +129,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        QuoteResent: {
+            sent?: boolean;
+            message: string;
+        };
         QuotesBoardData: {
             currency: string;
             rules: components["schemas"]["QuoteRules"];
@@ -391,6 +412,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuotesBoardData"];
+                };
+            };
+        };
+    };
+    resendQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quote: components["parameters"]["QuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Se reenvió */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteResent"];
+                };
+            };
+            /** @description No se pudo reenviar (sin correo, correo sin configurar o presupuesto vencido) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteResent"];
                 };
             };
         };

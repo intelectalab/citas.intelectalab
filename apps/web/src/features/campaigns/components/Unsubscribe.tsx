@@ -7,11 +7,8 @@ import { CheckCircle2, Loader2, MailX } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 
-interface State {
-  company: string;
-  name: string;
-  unsubscribed: boolean;
-}
+import type { CampanasSchemas } from '@/types/panel';
+type State = CampanasSchemas['UnsubscribeState'];
 
 export default function Unsubscribe() {
   const { token } = useParams<{ token: string }>();
@@ -20,15 +17,16 @@ export default function Unsubscribe() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get(`/promotions/unsubscribe/${token}`)
+    api.get<State>(`/promotions/unsubscribe/${token}`)
       .then((res) => setData(res.data))
       .catch((err) => setError(apiError(err, 'Este enlace no es válido o ya no existe.')));
   }, [token]);
 
-  const confirm = async () => {
+  const send = async (path: string) => {
     try {
       setBusy(true);
-      const res = await api.post(`/promotions/unsubscribe/${token}`);
+      setError('');
+      const res = await api.post<State>(path);
       setData(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudo completar. Inténtalo de nuevo.'));
@@ -58,7 +56,7 @@ export default function Unsubscribe() {
               Hola {data.name}: si confirmas, {data.company} ya no te enviará promociones por correo. Seguirás recibiendo los avisos de tus citas y tus comprobantes.
             </p>
             {error && <p className="text-sm text-red-600 mb-4">{error}</p>}
-            <Button type="button" variant="primary" data-confirm disabled={busy} onClick={confirm} className="w-full">
+            <Button type="button" variant="primary" data-confirm disabled={busy} onClick={() => send(`/promotions/unsubscribe/${token}`)} className="w-full">
               {busy ? 'Guardando...' : 'Sí, ya no quiero recibir promociones'}
             </Button>
           </>
@@ -71,6 +69,12 @@ export default function Unsubscribe() {
             <p className="text-sm text-slate-500 leading-relaxed">
               {data.company} ya no te enviará promociones por correo. Si cambias de opinión, puedes volver a aceptarlas desde tu portal o pidiéndolo en la sede.
             </p>
+            {error && <p className="text-sm text-red-600 mt-4">{error}</p>}
+            {data.can_undo && (
+              <Button type="button" variant="secondary" data-undo disabled={busy} onClick={() => send(`/promotions/unsubscribe/${token}/undo`)} className="w-full mt-6">
+                {busy ? 'Guardando...' : 'Me equivoqué, quiero seguir recibiéndolas'}
+              </Button>
+            )}
           </>
         )}
       </div>

@@ -5,19 +5,89 @@ import { useEffect, useState } from 'react';
 import { CalendarCheck, Clock, Hourglass, Scale, Timer } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useVocabulary } from '@/hooks/useVocabulary';
-import { addDays, apiError, formatDate, formatMinutes, todayISO, type TimingSummary } from '../appointments';
+import { addDays, apiError, formatDate, formatMinutes, timeOf, todayISO } from '../appointments';
+import Select from '@/app/components/common/Select';
+import DateField from '@/app/components/common/DateField';
 import { CustomerLink, ProfessionalLink } from '@/app/components/common/PersonLink';
+import ExportMenu from '@/app/components/ui/table/ExportMenu';
+import type { ExportColumn } from '@/app/components/ui/table/exportTable';
 
 import type { AgendaSchemas } from '@/types/panel';
 type TimingRow = AgendaSchemas['TimingRow'];
 
 type MetricsPayload = AgendaSchemas['AttentionMetrics'];
+type DetailRow = AgendaSchemas['TimingDetailRow'];
 
 const PERIODS: { id: string; label: string; days: number }[] = [
   { id: '7', label: 'Últimos 7 días', days: 7 },
   { id: '30', label: 'Últimos 30 días', days: 30 },
   { id: '90', label: 'Últimos 90 días', days: 90 },
+  { id: 'custom', label: 'Elegir fechas', days: 0 },
 ];
+
+const detailColumns: ExportColumn<DetailRow>[] = [
+  { header: 'Fecha', value: (row) => row.starts_at.replace('T', ' ') },
+  { header: 'Código', value: (row) => row.code },
+  { header: 'Cliente', value: (row) => row.customer?.name ?? '' },
+  { header: 'Atendió', value: (row) => row.professional?.name ?? '' },
+  { header: 'Servicio', value: (row) => row.service ?? '' },
+  { header: 'Sede', value: (row) => row.branch ?? '' },
+  { header: 'Duró (min)', type: 'number', value: (row) => (row.actual_minutes === null ? null : Math.round(row.actual_minutes)) },
+  { header: 'Asignado (min)', type: 'number', value: (row) => (row.planned_minutes === null ? null : Math.round(row.planned_minutes)) },
+  { header: 'Diferencia (min)', type: 'number', value: (row) => (row.diff_minutes === null ? null : Math.round(row.diff_minutes)) },
+  { header: 'Espera (min)', type: 'number', value: (row) => (row.wait_minutes === null ? null : Math.round(row.wait_minutes)) },
+];
+
+function DetailTable({ title, rows, period }: { title: string; rows: DetailRow[]; period: string }) {
+  const vocab = useVocabulary();
+  return (
+    <section className={`${cardClass} overflow-hidden`} data-table="detail">
+      <div className="px-6 pt-5 pb-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider">{title}</h2>
+          <p className="text-xs text-slate-500 font-medium mt-1">Cada atención del periodo, de la más reciente a la más antigua.</p>
+        </div>
+        {rows.length > 0 && (
+          <ExportMenu title={`Tiempos de atención · ${title}`} screen="attention-detail" columns={detailColumns} filtered={rows} selected={[]} filters={[period]} />
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <p className="px-6 pb-6 text-sm text-slate-500">Aún no hay atenciones en este periodo.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider border-y border-slate-100 bg-slate-50">
+                <th className="px-6 py-2.5">Fecha</th>
+                <th className="px-4 py-2.5">{vocab.client}</th>
+                <th className="px-4 py-2.5">{vocab.pro}</th>
+                <th className="px-4 py-2.5">Servicio</th>
+                <th className="px-4 py-2.5 text-right">Duró</th>
+                <th className="px-4 py-2.5 text-right">Asignado</th>
+                <th className="px-4 py-2.5">Frente a lo asignado</th>
+                <th className="px-4 py-2.5 text-right">Espera</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.map((row) => (
+                <tr key={row.id} data-detail-row={row.code}>
+                  <td className="px-6 py-3 text-slate-700 whitespace-nowrap">{formatDate(row.starts_at.slice(0, 10), { day: 'numeric', month: 'short' })} · {timeOf(row.starts_at)}</td>
+                  <td className="px-4 py-3 font-semibold text-slate-800">{row.customer ? <CustomerLink id={row.customer.id}>{row.customer.name}</CustomerLink> : '—'}</td>
+                  <td className="px-4 py-3 text-slate-700">{row.professional ? <ProfessionalLink id={row.professional.id}>{row.professional.name}</ProfessionalLink> : '—'}</td>
+                  <td className="px-4 py-3 text-slate-700">{row.service ?? '—'}{row.branch && <span className="block text-[11px] text-slate-500">{row.branch}</span>}</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-slate-800">{row.measured ? formatMinutes(row.actual_minutes) : <span className="text-slate-500">Sin medir</span>}</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-slate-600">{formatMinutes(row.planned_minutes)}</td>
+                  <td className="px-4 py-3"><Diff minutes={row.diff_minutes} /></td>
+                  <td className="px-4 py-3 text-right tabular-nums text-slate-600">{formatMinutes(row.wait_minutes)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
 
 const cardClass = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 
@@ -32,7 +102,20 @@ function Diff({ minutes }: { minutes: number | null }) {
   );
 }
 
-function TimingTable({ title, hint, firstColumn, rows, tableKey, showTotal = false }: {
+const exportColumns = (firstColumn: string, showTotal: boolean): ExportColumn<TimingRow>[] => [
+  { header: firstColumn, value: (row) => row.name },
+  { header: 'Atenciones', type: 'number', value: (row) => row.completed },
+  { header: 'Con tiempo medido', type: 'number', value: (row) => row.measured },
+  { header: 'Tiempo promedio (min)', type: 'number', value: (row) => (row.avg_minutes === null ? null : Math.round(row.avg_minutes)) },
+  { header: 'Asignado (min)', type: 'number', value: (row) => (row.planned_minutes === null ? null : Math.round(row.planned_minutes)) },
+  { header: 'Diferencia frente a lo asignado (min)', type: 'number', value: (row) => (row.diff_minutes === null ? null : Math.round(row.diff_minutes)) },
+  showTotal
+    ? { header: 'Tiempo total (min)', type: 'number', value: (row) => (row.total_minutes === null ? null : Math.round(row.total_minutes)) }
+    : { header: 'Espera promedio (min)', type: 'number', value: (row) => (row.avg_wait_minutes === null ? null : Math.round(row.avg_wait_minutes)) },
+];
+
+function TimingTable({ title, hint, firstColumn, rows, tableKey, showTotal = false, period }: {
+  period: string;
   title: string;
   hint: string;
   firstColumn: string;
@@ -40,15 +123,20 @@ function TimingTable({ title, hint, firstColumn, rows, tableKey, showTotal = fal
   tableKey: string;
   showTotal?: boolean;
 }) {
-  const measured = rows.filter((row) => row.diff_minutes !== null);
-  const best = measured.length > 1 ? measured.reduce((a, b) => ((a.diff_minutes as number) <= (b.diff_minutes as number) ? a : b)) : null;
+  const ranked = rows.filter((row) => row.relative_minutes != null);
+  const best = ranked.length > 1 ? ranked.reduce((a, b) => ((a.relative_minutes as number) <= (b.relative_minutes as number) ? a : b)) : null;
   const longest = Math.max(1, ...rows.map((row) => row.avg_minutes ?? 0));
 
   return (
     <section className={`${cardClass} overflow-hidden`} data-table={tableKey}>
-      <div className="px-6 pt-5 pb-3">
-        <h2 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider">{title}</h2>
-        <p className="text-xs text-slate-500 font-medium mt-1">{hint}</p>
+      <div className="px-6 pt-5 pb-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider">{title}</h2>
+          <p className="text-xs text-slate-500 font-medium mt-1">{hint}</p>
+        </div>
+        {rows.length > 0 && (
+          <ExportMenu title={`Tiempos de atención ${title.toLowerCase()}`} screen={`attention-${tableKey}`} columns={exportColumns(firstColumn, showTotal)} filtered={rows} selected={[]} filters={[period]} />
+        )}
       </div>
 
       {rows.length === 0 ? (
@@ -76,7 +164,7 @@ function TimingTable({ title, hint, firstColumn, rows, tableKey, showTotal = fal
                         ? <CustomerLink id={row.id}>{row.name}</CustomerLink>
                         : row.name}
                     {best?.id === row.id && tableKey === 'professional' && (
-                      <span className="ml-2 px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 rounded-full">Más ágil</span>
+                      <span className="ml-2 px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 rounded-full" title="Compara cada atención con lo que dura ese mismo servicio con todo el equipo. Solo cuenta a quien tiene al menos 5 atenciones medidas.">Más ágil</span>
                     )}
                   </td>
                   <td className="px-4 py-3 text-right text-slate-700 tabular-nums">
@@ -115,20 +203,38 @@ function TimingTable({ title, hint, firstColumn, rows, tableKey, showTotal = fal
 export default function AttentionTimes() {
   const vocab = useVocabulary();
   const [period, setPeriod] = useState('30');
+  const [customFrom, setCustomFrom] = useState(addDays(todayISO(), -29));
+  const [customTo, setCustomTo] = useState(todayISO());
+  const [branchId, setBranchId] = useState('');
+  const [professionalId, setProfessionalId] = useState('');
+  const [serviceId, setServiceId] = useState('');
   const [data, setData] = useState<MetricsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     const days = PERIODS.find((p) => p.id === period)!.days;
-    const to = todayISO();
+    const custom = period === 'custom';
+    const to = custom ? customTo : todayISO();
+    const from = custom ? customFrom : addDays(to, -(days - 1));
+    if (!from || !to || from > to) return;
 
     setLoading(true);
-    api.get<AgendaSchemas['AttentionMetrics']>('/appointments/metrics', { params: { from: addDays(to, -(days - 1)), to } })
+    api.get<AgendaSchemas['AttentionMetrics']>('/appointments/metrics', { params: { from, to, branch_id: branchId || undefined, professional_id: professionalId || undefined, service_id: serviceId || undefined } })
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los tiempos de atención.')))
       .finally(() => setLoading(false));
-  }, [period]);
+  }, [period, customFrom, customTo, branchId, professionalId, serviceId]);
+
+  const options = data?.options;
+  const periodLabel = period === 'custom' && data ? `Del ${data.from} al ${data.to}` : PERIODS.find((p) => p.id === period)?.label ?? '';
+  const filterLabels = [
+    periodLabel,
+    options?.branches.find((b) => b.id === branchId)?.name,
+    options?.professionals.find((p) => p.id === professionalId)?.name,
+    options?.services.find((s) => s.id === serviceId)?.name,
+  ].filter(Boolean).join(' · ');
+  const detailTitle = [options?.professionals.find((p) => p.id === professionalId)?.name, options?.services.find((s) => s.id === serviceId)?.name].filter(Boolean).join(' · ');
 
   const summary = data?.summary;
   const unmeasured = summary ? summary.completed - summary.measured : 0;
@@ -176,6 +282,29 @@ export default function AttentionTimes() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2" data-attention-filters>
+        {period === 'custom' && (
+          <>
+            <DateField ariaLabel="Desde" size="compact" clearable={false} className="w-40" value={customFrom} max={customTo} onChange={(value) => value && setCustomFrom(value)} />
+            <span className="text-sm text-slate-500">al</span>
+            <DateField ariaLabel="Hasta" size="compact" clearable={false} className="w-40" value={customTo} min={customFrom} onChange={(value) => value && setCustomTo(value)} />
+          </>
+        )}
+        {(options?.branches.length ?? 0) > 1 && (
+          <div className="w-52" data-attention-branch>
+            <Select ariaLabel="Sede" placeholder="Todas las sedes" value={branchId} onChange={(e) => setBranchId(String(e.target.value))} options={(options?.branches ?? []).map((b) => ({ value: b.id, label: b.name }))} />
+          </div>
+        )}
+        {(options?.professionals.length ?? 0) > 1 && (
+          <div className="w-56" data-attention-professional>
+            <Select ariaLabel={vocab.pro} placeholder={`${vocab.pick('pro', 'Todos los', 'Todas las')} ${vocab.pros.toLowerCase()}`} value={professionalId} onChange={(e) => setProfessionalId(String(e.target.value))} options={(options?.professionals ?? []).map((p) => ({ value: p.id, label: p.name }))} />
+          </div>
+        )}
+        <div className="w-56" data-attention-service>
+          <Select ariaLabel="Servicio" placeholder="Todos los servicios" value={serviceId} onChange={(e) => setServiceId(String(e.target.value))} options={(options?.services ?? []).map((s) => ({ value: s.id, label: s.name }))} />
+        </div>
+      </div>
+
       <ErrorAlert message={error} />
 
       {loading && !data ? (
@@ -197,6 +326,8 @@ export default function AttentionTimes() {
             ))}
           </div>
 
+          {detailTitle && <DetailTable title={detailTitle} rows={data.detail} period={filterLabels} />}
+
           {unmeasured > 0 && (
             <p className="text-xs text-slate-600 bg-slate-100 border border-slate-200/70 rounded-xl px-4 py-3" data-unmeasured>
               {unmeasured} {unmeasured === 1 ? 'atención no entra' : 'atenciones no entran'} en los promedios: no se marcó «Iniciar atención» y «Dar por atendida» en su momento,
@@ -205,14 +336,16 @@ export default function AttentionTimes() {
           )}
 
           <TimingTable
+            period={filterLabels}
             tableKey="professional"
             title={`Por ${vocab.pro.toLowerCase()}`}
-            hint="Cuánto tarda cada quien frente al tiempo que tenía asignado. Terminar antes no siempre es mejor: léelo junto con el tipo de servicio que atiende."
+            hint="Cuánto tarda cada quien frente al tiempo que tenía asignado. «Más ágil» compara cada atención con lo que dura ese mismo servicio con el resto del equipo, y solo cuenta a quien tiene al menos 5 atenciones medidas."
             firstColumn={vocab.pro}
             rows={data.by_professional}
           />
 
           <TimingTable
+            period={filterLabels}
             tableKey="service"
             title="Por servicio"
             hint="Si un servicio siempre dura más o menos de lo asignado, conviene ajustar su duración en Servicios."
@@ -221,6 +354,7 @@ export default function AttentionTimes() {
           />
 
           <TimingTable
+            period={filterLabels}
             tableKey="customer"
             title={`Por ${vocab.client.toLowerCase()}`}
             hint={`Cuánto tiempo ha ocupado cada ${vocab.client.toLowerCase()} en sus atenciones del periodo.`}

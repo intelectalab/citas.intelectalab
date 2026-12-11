@@ -1,0 +1,800 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Fichas
+  version: 1.0.0
+  description: Respuestas de fichas de atención y sus plantillas que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /record-templates:
+    get:
+      operationId: recordTemplatesIndex
+      summary: Plantillas de ficha con los servicios que las usan
+      responses:
+        '200':
+          description: Plantillas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordTemplatesData'
+    post:
+      operationId: recordTemplatesStore
+      summary: Crea una plantilla de ficha
+      responses:
+        '201':
+          description: Plantilla
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordTemplate'
+  /record-templates/{record_template}:
+    put:
+      operationId: recordTemplatesUpdate
+      summary: Cambia una plantilla de ficha
+      parameters:
+        - in: path
+          name: record_template
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Plantilla
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordTemplate'
+    delete:
+      operationId: recordTemplatesDestroy
+      summary: Elimina una plantilla de ficha
+      parameters:
+        - in: path
+          name: record_template
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Mensaje
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordMessage'
+  /appointments/{appointment}/record:
+    get:
+      operationId: appointmentRecord
+      summary: Ficha de una cita con plantilla y fichas anteriores
+      parameters:
+        - in: path
+          name: appointment
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ficha de la cita
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentRecord'
+    put:
+      operationId: appointmentRecordSave
+      summary: Guarda o firma la ficha de una cita
+      parameters:
+        - in: path
+          name: appointment
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareRecord'
+  /appointments/{appointment}/record/refresh-template:
+    post:
+      operationId: appointmentRecordRefresh
+      summary: Pasa la ficha a la versión nueva de su plantilla
+      parameters:
+        - in: path
+          name: appointment
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ficha de la cita
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentRecord'
+  /care-records:
+    get:
+      operationId: careRecordsIndex
+      summary: Fichas del periodo (sin el contenido)
+      responses:
+        '200':
+          description: Fichas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CareRecord'
+  /care-records/{careRecord}:
+    get:
+      operationId: careRecordsShow
+      summary: Una ficha con sus lecturas
+      parameters:
+        - in: path
+          name: careRecord
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareRecord'
+  /care-records/{careRecord}/addenda:
+    post:
+      operationId: careRecordsAddendum
+      summary: Agrega una nota a una ficha firmada
+      parameters:
+        - in: path
+          name: careRecord
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareRecord'
+  /care-records/{careRecord}/share:
+    post:
+      operationId: careRecordsShare
+      summary: Comparte o deja de compartir una ficha firmada con el cliente en su portal
+      parameters:
+        - in: path
+          name: careRecord
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareRecord'
+  /care-records/{careRecord}/customer-signature:
+    parameters:
+      - in: path
+        name: careRecord
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: careRecordCustomerSignature
+      summary: Imagen PNG de la firma del cliente
+      responses:
+        '200':
+          description: Imagen PNG
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+    put:
+      operationId: careRecordSaveCustomerSignature
+      summary: Guarda la firma del cliente dibujada en pantalla (PNG en base64)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signature]
+              properties:
+                signature:
+                  type: string
+                  description: data:image/png;base64,...
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareRecord'
+    delete:
+      operationId: careRecordRemoveCustomerSignature
+      summary: Borra la firma del cliente (solo en borrador)
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareRecord'
+  /customers/{customer}/history-pdf:
+    get:
+      operationId: customerHistoryPdf
+      summary: Historia completa del cliente en un solo PDF
+      parameters:
+        - in: path
+          name: customer
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Archivo PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+  /care-records/{careRecord}/emergency-access:
+    post:
+      operationId: careRecordsEmergency
+      summary: Abre una ficha privada por emergencia
+      parameters:
+        - in: path
+          name: careRecord
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareRecord'
+  /care-records/{careRecord}/files:
+    post:
+      operationId: careRecordsUpload
+      summary: Adjunta un archivo a la ficha
+      parameters:
+        - in: path
+          name: careRecord
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareRecord'
+  /care-records/{careRecord}/files/{recordFile}/link:
+    get:
+      operationId: careRecordsFileLink
+      summary: Enlace temporal para abrir un archivo
+      parameters:
+        - in: path
+          name: careRecord
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: recordFile
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Enlace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordFileLink'
+  /care-records/{careRecord}/files/{recordFile}:
+    delete:
+      operationId: careRecordsFileDelete
+      summary: Quita un archivo de la ficha
+      parameters:
+        - in: path
+          name: careRecord
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: recordFile
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareRecord'
+  /record-sheet-templates:
+    get:
+      operationId: recordSheetTemplates
+      summary: Plantillas activas para abrir una ficha suelta
+      responses:
+        '200':
+          description: Plantillas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordSheetTemplates'
+  /record-sheets:
+    post:
+      operationId: recordSheetsStore
+      summary: Abre una ficha suelta (sin cita)
+      responses:
+        '201':
+          description: Ficha creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordSheetCreated'
+  /record-sheets/{careRecord}:
+    get:
+      operationId: recordSheetShow
+      summary: Ficha suelta con sus fichas anteriores
+      parameters:
+        - in: path
+          name: careRecord
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ficha suelta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentRecord'
+    put:
+      operationId: recordSheetSave
+      summary: Guarda o firma una ficha suelta
+      parameters:
+        - in: path
+          name: careRecord
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareRecord'
+components:
+  schemas:
+    RecordMessage:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    RecordTemplatesData:
+      type: object
+      required: [can_edit, templates, services]
+      properties:
+        can_edit:
+          type: boolean
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecordTemplate'
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecordTemplateService'
+    RecordFileLink:
+      type: object
+      required: [url, expires_in]
+      properties:
+        url:
+          type: string
+        expires_in:
+          type: number
+    RecordSheetTemplates:
+      type: object
+      required: [templates]
+      properties:
+        templates:
+          type: array
+          items:
+            type: object
+            required: [id, name, description]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              description:
+                type: string
+                nullable: true
+    RecordSheetCreated:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+    RecordField:
+      type: object
+      required: [key, label, type]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+        required:
+          type: boolean
+        options:
+          type: array
+          items:
+            type: string
+        placeholder:
+          type: string
+        days:
+          oneOf:
+            -
+              type: number
+            -
+              type: string
+              enum: [""]
+        step:
+          type: number
+        for_customer:
+          type: boolean
+    RecordTemplate:
+      type: object
+      required: [id, name, description, fields, consent_text, require_consent, is_default, version, service_ids, records_count]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecordField'
+        consent_text:
+          type: string
+          nullable: true
+        require_consent:
+          type: boolean
+        is_default:
+          type: boolean
+        version:
+          type: number
+        service_ids:
+          type: array
+          items:
+            type: string
+        records_count:
+          type: number
+        is_confidential:
+          type: boolean
+        active:
+          type: boolean
+        outdated_drafts:
+          type: number
+    RecordTemplateService:
+      type: object
+      required: [id, name, category, template_id]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+          nullable: true
+        template_id:
+          type: string
+          nullable: true
+    RecordValue:
+      oneOf:
+        -
+          type: string
+        -
+          type: number
+        -
+          type: boolean
+        -
+          type: array
+          items:
+            type: string
+        -
+          type: object
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: object
+                additionalProperties:
+                  type: string
+        -
+          type: object
+          required: [date]
+          properties:
+            date:
+              type: string
+      nullable: true
+    RecordData:
+      type: object
+      additionalProperties:
+        $ref: '#/components/schemas/RecordValue'
+    CareRecord:
+      type: object
+      required: [id, status, template_name, is_private, hidden, can_edit, can_add_note, created_at, signed_at, locked_at, author, appointment_id, appointment, customer, dependent, professional, consent_accepted]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [draft, signed, locked]
+        template_name:
+          type: string
+          nullable: true
+        template_version:
+          type: number
+          nullable: true
+        is_private:
+          type: boolean
+        hidden:
+          type: boolean
+        can_edit:
+          type: boolean
+        can_add_note:
+          type: boolean
+        shared_with_customer:
+          type: boolean
+        can_share:
+          type: boolean
+        can_request_access:
+          type: boolean
+        reading_by_emergency:
+          type: boolean
+        emergency_accesses:
+          type: array
+          items:
+            type: object
+            required: [by, at, reason]
+            properties:
+              by:
+                type: string
+                nullable: true
+              at:
+                type: string
+              reason:
+                type: string
+                nullable: true
+        created_at:
+          type: string
+        signed_at:
+          type: string
+          nullable: true
+        locked_at:
+          type: string
+          nullable: true
+        author:
+          type: string
+          nullable: true
+        appointment_id:
+          type: string
+          nullable: true
+        appointment:
+          type: object
+          required: [code, starts_at, service]
+          properties:
+            code:
+              type: string
+            starts_at:
+              type: string
+            service:
+              type: string
+              nullable: true
+          nullable: true
+        customer:
+          type: object
+          required: [id, code, name]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            name:
+              type: string
+          nullable: true
+        dependent:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        professional:
+          type: string
+          nullable: true
+        professional_id:
+          type: string
+          nullable: true
+        consent_accepted:
+          type: boolean
+        consent_text:
+          type: string
+          nullable: true
+        require_consent:
+          type: boolean
+        customer_signed_at:
+          type: string
+          nullable: true
+          description: Cuándo firmó el cliente con el dedo o el mouse (vacío si no firmó)
+        can_customer_sign:
+          type: boolean
+          description: Se puede guardar o cambiar la firma del cliente
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecordField'
+        data:
+          $ref: '#/components/schemas/RecordData'
+        addenda:
+          type: array
+          items:
+            type: object
+            required: [note, by, at]
+            properties:
+              note:
+                type: string
+              by:
+                type: string
+                nullable: true
+              at:
+                type: string
+        files_ready:
+          type: boolean
+        can_attach:
+          type: boolean
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecordFile'
+        can_see_reads:
+          type: boolean
+        reads:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecordRead'
+    RecordRead:
+      type: object
+      required: [by, action, by_emergency, at]
+      properties:
+        by:
+          type: string
+        action:
+          type: string
+          enum: [view, appointment, previous, pdf, emergency, file]
+        by_emergency:
+          type: boolean
+        at:
+          type: string
+    AppointmentRecord:
+      type: object
+      required: [appointment, uses_record, record, template, private_by_default, required_to_complete, lock_hours, previous]
+      properties:
+        appointment:
+          type: object
+          required: [id, code, status, starts_at, customer, dependent, service, professional]
+          properties:
+            id:
+              type: string
+              nullable: true
+            code:
+              type: string
+              nullable: true
+            status:
+              type: string
+              nullable: true
+            starts_at:
+              type: string
+            customer:
+              type: string
+              nullable: true
+            dependent:
+              type: string
+              nullable: true
+            dependent_alert:
+              type: string
+              nullable: true
+            service:
+              type: string
+              nullable: true
+            professional:
+              type: string
+              nullable: true
+        uses_record:
+          type: boolean
+        record:
+          allOf:
+            -
+              $ref: '#/components/schemas/CareRecord'
+          nullable: true
+        template:
+          type: object
+          required: [name, fields, consent_text, require_consent]
+          properties:
+            name:
+              type: string
+            fields:
+              type: array
+              items:
+                $ref: '#/components/schemas/RecordField'
+            consent_text:
+              type: string
+              nullable: true
+            require_consent:
+              type: boolean
+          nullable: true
+        private_by_default:
+          type: boolean
+        required_to_complete:
+          type: boolean
+        lock_hours:
+          type: number
+        previous:
+          type: array
+          items:
+            $ref: '#/components/schemas/CareRecord'
+        template_update:
+          type: object
+          required: [name, fields, consent_text, require_consent]
+          properties:
+            name:
+              type: string
+            fields:
+              type: array
+              items:
+                $ref: '#/components/schemas/RecordField'
+            consent_text:
+              type: string
+              nullable: true
+            require_consent:
+              type: boolean
+          nullable: true
+        template_missing:
+          type: boolean
+    RecordFile:
+      type: object
+      required: [id, name, size, mime, by, at, can_delete]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        size:
+          type: number
+        mime:
+          type: string
+        by:
+          type: string
+          nullable: true
+        at:
+          type: string
+        can_delete:
+          type: boolean

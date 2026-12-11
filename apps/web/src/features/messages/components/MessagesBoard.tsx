@@ -3,7 +3,7 @@
 import RichTextView from '@/app/components/common/RichTextView';
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { AlertTriangle, Bot, CalendarClock, Eye, Mail, MailCheck, MessageCircle, RefreshCw, Send } from 'lucide-react';
@@ -15,7 +15,8 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import ComposePanel from './ComposePanel';
-import { EMAIL_BADGES, MESSAGE_BADGES, type Message, type MessagesBoard as Board } from '../messages';
+import { EMAIL_BADGES, MESSAGE_BADGES, type Message, type MessagesBoard as Board, type MessagesPage, type ProcessResult } from '../messages';
+import { useServerList } from '@/app/components/ui/table/useServerList';
 import { useVocabulary } from '@/hooks/useVocabulary';
 
 type View = 'all' | 'sent' | 'scheduled' | 'pending' | 'problems';
@@ -39,7 +40,7 @@ export function MessageDetail({ message, can, onClose, onChanged, onEdit }: {
     try {
       setBusy(true);
       setError('');
-      const res = await api.post(`/messages/${message.id}/${path}`);
+      const res = await api.post<Message>(`/messages/${message.id}/${path}`);
       onChanged(res.data, done(res.data));
     } catch (err) {
       setError(apiError(err, 'No se pudo hacer el cambio.'));
@@ -98,7 +99,6 @@ export function MessageDetail({ message, can, onClose, onChanged, onEdit }: {
 export default function MessagesBoard() {
   const { hasModule } = useAuth();
   const vocab = useVocabulary();
-  const [data, setData] = useState<Board | null>(null);
   const [view, setView] = useState<View>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState<Record<string, string>>({ kind: '', status: '', channel: '' });
@@ -109,33 +109,23 @@ export default function MessagesBoard() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = useCallback(() => {
-    api.get('/messages')
-      .then((res) => { setData(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudieron cargar los mensajes.')));
-  }, []);
+  const list = useServerList<Message, MessagesPage>({
+    url: '/messages',
+    params: { view, search: searchTerm.trim(), ...filters },
+    onError: (err) => setError(apiError(err, 'No se pudieron cargar los mensajes.')),
+    onSuccess: () => setError(''),
+  });
+  const data = list.response;
+  const load = list.reload;
+  const rows = list.rows;
+  const counts = data?.counts;
 
-  useEffect(() => { load(); }, [load]);
-
-  const all = data?.messages ?? [];
-  const term = searchTerm.trim().toLowerCase();
-  const inView = (m: Message) => view === 'all'
-    || (view === 'sent' && ['sent', 'simulated', 'delivered', 'read'].includes(m.status))
-    || (view === 'scheduled' && m.status === 'scheduled')
-    || (view === 'pending' && m.status === 'queued')
-    || (view === 'problems' && PROBLEMS.includes(m.status));
-
-  const rows = all.filter((m) => inView(m)
-    && (!filters.kind || m.kind === filters.kind)
-    && (!filters.status || m.status === filters.status)
-    && (!filters.channel || m.channel === filters.channel)
-    && (!term || `${m.subject ?? ''} ${m.to ?? ''} ${m.to_name ?? ''} ${m.kind_label}`.toLowerCase().includes(term)));
 
   const checkNow = async () => {
     try {
       setChecking(true);
       setError('');
-      const res = await api.post('/messages/process');
+      const res = await api.post<ProcessResult>('/messages/process');
       const { sent, failed, not_sent: notSent } = res.data;
       setNotice(sent + failed + notSent === 0 ? 'Revisado: no había nada por enviar en este momento.' : `Revisado: ${sent} ${data?.email.state === 'simulated' ? 'simulados (no salieron)' : 'enviados'}${failed ? `, ${failed} con error` : ''}${notSent ? `, ${notSent} no enviados` : ''}.`);
       load();
@@ -159,10 +149,10 @@ export default function MessagesBoard() {
   });
 
   const metricCards: MetricCardItem[] = [
-    card('Enviados', all.filter((m) => ['sent', 'simulated', 'delivered', 'read'].includes(m.status)).length, <MailCheck size={18} />, 'sent', 'text-emerald-600', 'border-emerald-500 ring-2 ring-emerald-500/20'),
-    card('Programados', all.filter((m) => m.status === 'scheduled').length, <CalendarClock size={18} />, 'scheduled', 'text-violet-600', 'border-violet-500 ring-2 ring-violet-500/20'),
-    card('Por enviar', all.filter((m) => m.status === 'queued').length, <Send size={18} />, 'pending', 'text-sky-600', 'border-sky-500 ring-2 ring-sky-500/20'),
-    card('Con problemas', all.filter((m) => PROBLEMS.includes(m.status)).length, <AlertTriangle size={18} />, 'problems', 'text-amber-600', 'border-amber-500 ring-2 ring-amber-500/20'),
+    card('Enviados', counts?.sent ?? 0, <MailCheck size={18} />, 'sent', 'text-emerald-600', 'border-emerald-500 ring-2 ring-emerald-500/20'),
+    card('Programados', counts?.scheduled ?? 0, <CalendarClock size={18} />, 'scheduled', 'text-violet-600', 'border-violet-500 ring-2 ring-violet-500/20'),
+    card('Por enviar', counts?.pending ?? 0, <Send size={18} />, 'pending', 'text-sky-600', 'border-sky-500 ring-2 ring-sky-500/20'),
+    card('Con problemas', counts?.problems ?? 0, <AlertTriangle size={18} />, 'problems', 'text-amber-600', 'border-amber-500 ring-2 ring-amber-500/20'),
   ];
 
   const columns: Column<Message>[] = [
@@ -230,7 +220,7 @@ export default function MessagesBoard() {
   const filterConfigs: FilterConfig[] = [
     { id: 'kind', label: 'Tipo', type: 'select', options: (data?.kinds ?? []).map((k) => ({ value: k.value, label: k.label })) },
     { id: 'status', label: 'Estado', type: 'select', options: (data?.statuses ?? []).map((s) => ({ value: s.value, label: s.label })) },
-    ...(new Set(all.map((m) => m.channel)).size > 1 || filters.channel ? [{ id: 'channel', label: 'Canal', type: 'select' as const, options: ([['email', 'Correo'], ['whatsapp', 'WhatsApp'], ['call', 'Llamada']] as const).filter(([value]) => all.some((m) => m.channel === value) || filters.channel === value).map(([value, label]) => ({ value, label })) }] : []),
+    ...((data?.channels.length ?? 0) > 1 || filters.channel ? [{ id: 'channel', label: 'Canal', type: 'select' as const, options: ([['email', 'Correo'], ['whatsapp', 'WhatsApp'], ['call', 'Llamada']] as const).filter(([value]) => data?.channels.includes(value) || filters.channel === value).map(([value, label]) => ({ value, label })) }] : []),
   ];
 
   const email = data?.email;
@@ -270,15 +260,16 @@ export default function MessagesBoard() {
         ]}
         columns={columns}
         data={rows}
+        server={list.server}
         exportTitle="Mensajes"
         exportScreen="messages"
         exportColumns={exportColumns}
         getItemKey={(m) => m.id}
-        entityLabel={rows.length === 1 ? 'mensaje' : 'mensajes'}
+        entityLabel={list.server.total === 1 ? 'mensaje' : 'mensajes'}
         metricCards={metricCards}
       />
 
-      {data && all.length === 0 && (
+      {data && (counts?.all ?? 0) === 0 && (
         <p className="text-sm text-slate-500 px-1">Aún no hay mensajes. Aparecen aquí cuando alguien agenda una cita, se cobra una venta o escribes uno con &quot;Nuevo mensaje&quot;.</p>
       )}
 

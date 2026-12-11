@@ -50,6 +50,7 @@ class CustomerProfileController extends Controller
             'points_value'    => $loyalty ? round($points * Loyalty::rules($tenant)['point_value'], 2) : null,
             'preferences'     => CustomerInsights::preferences($tenant, $row),
             'recalls'         => $user->allows('recalls.view') && $tenant->hasModule('agenda') ? CustomerInsights::recalls($tenant, $row) : null,
+            'waitlist'        => $user->allows('waitlist.view') && $tenant->hasModule('agenda') ? CustomerInsights::waitlist($tenant, $row) : null,
             'memberships'     => \App\Support\Memberships::enabled($tenant) && $user->allows('memberships.view') ? CustomerInsights::memberships($tenant, $row) : null,
             'quotes'          => \App\Support\Quotes::enabled($tenant) && $user->allows('quotes.view') ? CustomerInsights::quotes($tenant, $row, $user) : null,
             'loyalty'         => $loyalty && $user->allows('loyalty.view') ? CustomerInsights::loyalty($tenant, $row, $user) : null,

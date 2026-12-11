@@ -104,19 +104,28 @@ class MessageController extends Controller
 
         Messaging::generate($tenant);
 
-        $rows = DB::table('messages as m')
-            ->leftJoin('users as u', 'u.id', '=', 'm.created_by')
+        $base = fn () => DB::table('messages as m')
             ->where('m.tenant_id', $tenant->id)
             ->when($customerId, fn ($q, $id) => $q->where('m.customer_id', $id))
-            ->when(Access::branchLimit($user), fn ($q, $id) => $q->where(fn ($q) => $q->whereNull('m.branch_id')->orWhere('m.branch_id', $id)))
-            ->orderByDesc('m.created_at')
-            ->limit(500)
-            ->get(['m.*', 'u.first_name as by_first', 'u.last_name as by_last']);
+            ->when(Access::branchLimit($user), fn ($q, $id) => $q->where(fn ($q) => $q->whereNull('m.branch_id')->orWhere('m.branch_id', $id)));
+        $present = function ($rows) {
+            $customers = $this->customers($rows->pluck('customer_id')->all());
 
-        $customers = $this->customers($rows->pluck('customer_id')->all());
+            return $rows->map(fn ($m) => Messaging::present($m, $customers[$m->customer_id] ?? null, trim("{$m->by_first} {$m->by_last}") ?: null))->values()->all();
+        };
 
-        return response()->json([
-            'messages' => $rows->map(fn ($m) => Messaging::present($m, $customers[$m->customer_id] ?? null, trim("{$m->by_first} {$m->by_last}") ?: null))->values(),
+        if (\App\Support\ListPage::wanted($request)) {
+            $page = $this->messagesPage($request, $tenant, $base, $present);
+        } else {
+            $rows = $base()
+                ->leftJoin('users as u', 'u.id', '=', 'm.created_by')
+                ->orderByDesc('m.created_at')
+                ->limit(500)
+                ->get(['m.*', 'u.first_name as by_first', 'u.last_name as by_last']);
+            $page = ['messages' => $present($rows)];
+        }
+
+        return response()->json($page + [
             'email'    => $this->emailStatus($tenant),
             'whatsapp' => WhatsAppController::status($tenant),
             'kinds'    => collect(Messaging::KINDS)->map(fn ($k, $key) => ['value' => $key, 'label' => $k['label']])->values()->push(['value' => 'manual', 'label' => Messaging::MANUAL_LABEL])->push(['value' => 'campaign', 'label' => Messaging::kindLabel('campaign')]),
@@ -129,6 +138,43 @@ class MessageController extends Controller
                 'settings' => $user->allows('settings.edit'),
             ],
         ]);
+    }
+
+    private const VIEWS = [
+        'sent'      => ['sent', 'simulated', 'delivered', 'read'],
+        'scheduled' => ['scheduled'],
+        'pending'   => ['queued'],
+        'problems'  => ['failed', 'not_sent'],
+    ];
+
+    private function messagesPage(Request $request, Tenant $tenant, callable $base, callable $present): array
+    {
+        $filters = $request->validate([
+            'view'    => 'nullable|in:all,sent,scheduled,pending,problems',
+            'kind'    => 'nullable|string|max:60',
+            'status'  => 'nullable|string|max:30',
+            'channel' => 'nullable|in:email,whatsapp,call',
+            'search'  => 'nullable|string|max:200',
+        ]);
+
+        $query = $base()
+            ->leftJoin('users as u', 'u.id', '=', 'm.created_by')
+            ->leftJoin('customers as c', 'c.id', '=', 'm.customer_id')
+            ->when(self::VIEWS[$filters['view'] ?? ''] ?? null, fn ($q, $statuses) => $q->whereIn('m.status', $statuses))
+            ->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('m.kind', $kind))
+            ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('m.status', $status))
+            ->when($filters['channel'] ?? null, fn ($q, $channel) => $q->where('m.channel', $channel))
+            ->tap(fn ($q) => \App\Support\ListPage::dates($q, $request, 'created_at', 'm.created_at', $tenant->zone()))
+            ->tap(fn ($q) => \App\Support\ListPage::search($q, $request, ['m.subject', 'm.to_address', 'm.to_name', "c.first_name || ' ' || c.last_name"]));
+        \App\Support\ListPage::sort($query, $request, ['created_at' => 'm.created_at', 'scheduled_at' => 'm.scheduled_at', 'customer' => "coalesce(c.first_name || ' ' || c.last_name, m.to_name)"], 'm.created_at');
+        $query->select(['m.*', 'u.first_name as by_first', 'u.last_name as by_last']);
+
+        $counts = $base()->groupBy('m.status')->selectRaw('m.status, count(*) as n')->pluck('n', 'status');
+
+        return \App\Support\ListPage::run($query, $request, $present) + [
+            'counts'   => collect(self::VIEWS)->map(fn ($statuses) => (int) collect($statuses)->sum(fn ($st) => (int) ($counts[$st] ?? 0)))->all() + ['all' => (int) $counts->sum()],
+            'channels' => $base()->distinct()->pluck('m.channel')->values(),
+        ];
     }
 
     public function process(Request $request)
@@ -695,6 +741,10 @@ class MessageController extends Controller
 
         if (!in_array($row->status, ['paid', 'partially_refunded'], true)) {
             throw ValidationException::withMessages(['sale' => 'El comprobante se envía cuando la venta está pagada.']);
+        }
+
+        if (!\App\Support\Invoicing::ofSale($row->id)) {
+            throw ValidationException::withMessages(['sale' => 'Esta venta no tiene comprobante emitido: emítelo primero y luego envíalo.']);
         }
 
         $message = Messaging::receipt($tenant, $row, $request->user(), true);

@@ -53,6 +53,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/QuotesBoardData'
+  /quotes/{quote}/resend:
+    post:
+      operationId: resendQuote
+      summary: Vuelve a enviarle al cliente un presupuesto que ya está enviado
+      parameters:
+        - $ref: '#/components/parameters/QuoteId'
+      responses:
+        '200':
+          description: Se reenvió
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteResent'
+        '422':
+          description: No se pudo reenviar (sin correo, correo sin configurar o presupuesto vencido)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteResent'
   /quotes/{quote}/items/{item}/sessions:
     post:
       operationId: recordQuoteSession
@@ -118,6 +137,14 @@ components:
       schema:
         type: string
   schemas:
+    QuoteResent:
+      type: object
+      required: [message]
+      properties:
+        sent:
+          type: boolean
+        message:
+          type: string
     QuotesBoardData:
       type: object
       required: [currency, rules, tax, can, discount_limit, branches, professionals, services, products, packages, quotes]

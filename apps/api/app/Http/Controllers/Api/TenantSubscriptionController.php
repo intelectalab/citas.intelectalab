@@ -102,6 +102,41 @@ class TenantSubscriptionController extends Controller
         return response()->json(app(TenantController::class)->detail($tenant->fresh()));
     }
 
+    public function voidPayment(Request $request, string $tenant, string $invoice)
+    {
+        [$tenant, $subscription] = $this->subscription($tenant);
+        $reason = trim((string) $request->validate(['reason' => 'required|string|min:10|max:200'], ['reason.required' => 'Escribe por qué anulas el pago.', 'reason.min' => 'Cuenta el motivo con un poco más de detalle (al menos 10 letras).'])['reason']);
+
+        $invoice = SubscriptionInvoice::with('status')->where('subscription_id', $subscription->id)->findOrFail($invoice);
+        $latest = SubscriptionInvoice::where('subscription_id', $subscription->id)
+            ->whereHas('status', fn ($q) => $q->where('slug', 'paid'))
+            ->latest('invoice_date')->latest('created_at')->first();
+
+        abort_unless($invoice->status instanceof Status && $invoice->status->slug === 'paid', 422, 'Este pago ya está anulado.');
+        abort_unless($latest?->id === $invoice->id, 422, 'Solo se anula el último pago registrado. Si hay otro más nuevo, anula ese primero.');
+        abort_if(\Illuminate\Support\Facades\Schema::hasTable('plan_payments') && DB::table('plan_payments')->where('invoice_id', $invoice->id)->exists(), 422, 'Este pago entró por la pasarela. Devuélvelo desde la pasarela de pagos; aquí solo se anulan los pagos registrados a mano.');
+        abort_if($invoice->doc_type && !$invoice->simulated && $invoice->sunat_status === 'accepted', 422, 'Este pago ya tiene comprobante electrónico aceptado. Para anularlo hace falta una nota de crédito.');
+
+        $voidId = Status::whereHas('module', fn ($q) => $q->where('name', 'payments'))->whereNull('tenant_id')->where('slug', 'void')->value('id');
+        abort_unless($voidId, 500, 'Falta el estado "Anulado" del módulo de pagos.');
+
+        $before = $subscription->only(['status', 'ends_at']);
+
+        DB::transaction(function () use ($invoice, $subscription, $voidId, $reason) {
+            $invoice->update(['status_id' => $voidId, 'notes' => mb_substr('Anulado: ' . $reason, 0, 255)]);
+
+            if ($invoice->period_start && $invoice->period_end && $subscription->ends_at && $subscription->ends_at->equalTo($invoice->period_end)) {
+                $subscription->update(['ends_at' => $invoice->period_start]);
+            }
+        });
+
+        \App\Support\Subscriptions::forget($tenant->id);
+        AuditEvent::record($request, 'subscription.payment_voided', $tenant, $before + ['invoice_id' => $invoice->id, 'amount' => $invoice->amount], ['ends_at' => $subscription->fresh()->ends_at, 'reason' => $reason]);
+        \App\Support\SaasEvents::record($tenant->id);
+
+        return response()->json(app(TenantController::class)->detail($tenant->fresh()));
+    }
+
     public function cancel(Request $request, string $tenant)
     {
         [$tenant, $subscription] = $this->subscription($tenant);

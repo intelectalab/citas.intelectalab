@@ -4,7 +4,7 @@ import Badge from '@/app/components/common/Badge';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ArrowLeftRight, CheckCircle2, ClipboardCheck, Edit2, Eye, Globe, Lock, Plus, Unlock, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, CheckCircle2, ClipboardCheck, Edit2, Eye, Globe, Lock, Plus, Scale, Unlock, Wallet } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { api } from '@/lib/axios';
@@ -215,11 +215,16 @@ export default function CashBoard() {
               : `${openCount} de ${registers.length} ${registers.length === 1 ? 'caja abierta' : 'cajas abiertas'}. Cada turno se cierra contando el efectivo.`}
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <Link href="/cash/reconciliation" data-link="reconciliation" className={ghostButton}>
+          <Scale size={15} /> Conciliar pagos
+        </Link>
         {canManage && (
           <button type="button" data-new-register onClick={() => { setEditing(null); setRegisterOpen(true); }} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors">
             <Plus size={16} className="stroke-[2.5]" /> Nueva caja
           </button>
         )}
+        </div>
       </div>
 
       <ErrorAlert message={error} />

@@ -1,93 +1,25 @@
-export type Scope = 'tenant' | 'branch' | 'own';
+import type { AccesosSchemas } from '@/types/panel';
+export type Scope = AccesosSchemas['Scope'];
 
-export interface RoleOption {
-  id: string;
-  slug: string;
-  name: string;
-  description: string | null;
-  is_system: boolean;
-  scope: Scope;
-}
+export type RoleOption = AccesosSchemas['RoleOption'];
 
-export interface RoleRow extends RoleOption {
-  locked: boolean;
-  users: number;
-  permissions: number;
-  total: number;
-  created_at?: string;
-}
+export type RoleRow = AccesosSchemas['RoleRow'];
 
-export interface BranchOption {
-  id: string;
-  name: string;
-}
+export type BranchOption = AccesosSchemas['BranchOption'];
 
-export interface StaffUser {
-  id: string;
-  name: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  phone: string | null;
-  status: string;
-  is_owner: boolean;
-  is_self: boolean;
-  role: { id: string; slug: string; name: string; scope?: Scope } | null;
-  branch: BranchOption | null;
-  professional_id: string | null;
-  granted?: number;
-  revoked?: number;
-  created_at?: string;
-  last_login_at?: string | null;
-  security?: AccountSecurityInfo;
-}
+export type StaffUser = AccesosSchemas['StaffUser'];
 
-export interface AccountSecurityInfo {
-  mfa_mode: 'required' | 'off' | null;
-  mfa_active: boolean;
-  locked_until: string | null;
-  locked_minutes: number | null;
-  trusted_devices?: number;
-}
+export type AccountSecurityInfo = AccesosSchemas['AccountSecurityInfo'];
 
-export interface GridAction {
-  action: string;
-  special?: boolean;
-  name: string;
-  label: string;
-  short?: string;
-  hint: string;
-  role: boolean;
-  override: boolean | null;
-  on: boolean;
-}
+export type GridAction = AccesosSchemas['GridAction'];
 
-export interface GridModule {
-  key: string;
-  label: string;
-  section?: string;
-  section_label?: string;
-  screens?: string[];
-  note?: string | null;
-  building?: boolean;
-  actions: GridAction[];
-}
+export type GridModule = AccesosSchemas['GridModule'];
 
-export interface AdminOnlyScreen {
-  name: string;
-  section: string;
-  section_label: string;
-  before?: string | null;
-}
+export type AdminOnlyScreen = AccesosSchemas['AdminOnlyScreen'];
 
 export const titleOf = (module: GridModule) => ((module.screens ?? []).length > 0 ? (module.screens ?? []).join(' y ') : module.label);
 
-export interface AccessChange {
-  id: string;
-  at: string;
-  by: string;
-  text: string;
-}
+export type AccessChange = AccesosSchemas['AccessChange'];
 
 export const entersModule = (module: GridModule) => {
   const view = module.actions.find((a) => a.action === 'view');
@@ -105,10 +37,7 @@ export const levelOf = (module: GridModule): string => {
 
 export const specialsOf = (grid: GridModule[]) => grid.flatMap((m) => m.actions.filter((a) => a.special).map((a) => ({ module: m, action: a })));
 
-export interface PlanUsage {
-  used: number;
-  limit: number | null;
-}
+export type PlanUsage = AccesosSchemas['PlanUsage'];
 
 export const ACTION_ORDER = ['view', 'create', 'edit', 'delete'];
 export const ACTION_LABELS: Record<string, string> = { view: 'Ver', create: 'Crear', edit: 'Editar', delete: 'Eliminar' };

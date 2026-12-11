@@ -9,35 +9,12 @@ import FormSaaSPlan from './FormSaaSPlan';
 import Link from 'next/link';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
+import type { PlanesSchemas } from '@/types/panel';
 import { money } from '@/features/sales/sales';
 
-interface SaaSPlan {
-  id: string;
-  name: string;
-  slug: string;
-  price_monthly: number;
-  price_yearly: number;
-  currency?: string;
-  modules?: Record<string, any>;
-  limits?: {
-    usuarios?: number;
-    sucursales?: number;
-    sedes?: number;
-    professionals?: number;
-    appointments_month?: number;
-    [key: string]: any;
-  };
-  trial_config?: {
-    has_trial: boolean;
-    trial_days: number;
-    require_payment_at_start: boolean;
-  };
-  features: Record<string, any>;
-  status: string;
-  subscriptions_count?: number;
-  active_subscriptions_count?: number;
-  created_at?: string;
-}
+type SaaSPlan = PlanesSchemas['SaaSPlanListed'];
+
+const isUnlimited = (value: number | null | undefined) => value === null || value === undefined || value === -1;
 
 export default function SaaSPlansTable() {
   const [plans, setPlans] = useState<SaaSPlan[]>([]);
@@ -81,19 +58,10 @@ export default function SaaSPlansTable() {
   const fetchPlans = async (search = '', currentFilters = filters) => {
     try {
       setLoading(true);
-      const res = await api.get('/saas-plans', {
+      const res = await api.get<PlanesSchemas['SaaSPlanList']>('/saas-plans', {
         params: { search, ...currentFilters }
       });
-      const responseData = res.data;
-      if (Array.isArray(responseData)) {
-        setPlans(responseData);
-      } else if (responseData && Array.isArray(responseData.data)) {
-        setPlans(responseData.data);
-      } else if (responseData && Array.isArray(responseData.plans)) {
-        setPlans(responseData.plans);
-      } else {
-        setPlans([]);
-      }
+      setPlans(Array.isArray(res.data?.data) ? res.data.data : []);
     } catch (error) {
       console.error('Error al cargar planes:', error);
       setPlans([]);
@@ -120,9 +88,9 @@ export default function SaaSPlansTable() {
   const handleFormSubmit = async (formData: any) => {
     try {
       if (editingPlan) {
-        await api.put(`/saas-plans/${editingPlan.id}`, formData);
+        await api.put<PlanesSchemas['SaaSPlanSaved']>(`/saas-plans/${editingPlan.id}`, formData);
       } else {
-        await api.post('/saas-plans', formData);
+        await api.post<PlanesSchemas['SaaSPlanSaved']>('/saas-plans', formData);
       }
       setShowFormModal(false);
       fetchPlans(searchTerm, filters);
@@ -168,7 +136,7 @@ export default function SaaSPlansTable() {
       onConfirm: async () => {
         try {
           setIsActionLoading(true);
-          await api.delete(`/saas-plans/${id}`);
+          await api.delete<PlanesSchemas['Message']>(`/saas-plans/${id}`);
           fetchPlans(searchTerm, filters);
           setModalConfig(prev => ({ ...prev, isOpen: false }));
         } catch (error: any) {
@@ -225,7 +193,13 @@ export default function SaaSPlansTable() {
             <Link href={`/admin/plans/${plan.id}`} className={`${styles.customerName} hover:text-brand-accent hover:underline`}>
               {plan.name}
             </Link>
+            {!plan.is_public_catalog && (
+              <span data-plan-private className="ml-1.5 px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700 text-[11px] font-semibold align-middle">A medida</span>
+            )}
             <span className="block text-xs text-slate-500 font-mono">slug: {plan.slug}</span>
+            <span className="block text-xs text-slate-600">
+              {plan.active_subscriptions_count === 1 ? '1 empresa con este plan' : `${plan.active_subscriptions_count ?? 0} empresas con este plan`}
+            </span>
           </div>
         </div>
       ),
@@ -271,20 +245,20 @@ export default function SaaSPlansTable() {
     {
       header: 'Límites clave',
       cell: (plan) => {
-        const users = plan.limits?.users ?? plan.limits?.usuarios ?? 0;
-        const branches = plan.limits?.branches ?? plan.limits?.sucursales ?? plan.limits?.sedes ?? 0;
-        const professionals = plan.limits?.professionals ?? 0;
-        const appointments = plan.limits?.appointments_month ?? 0;
+        const users = plan.limits.users;
+        const branches = plan.limits.branches;
+        const professionals = plan.limits.professionals;
+        const appointments = plan.limits.appointments_month;
 
-        const renderLimitValue = (value: number) => {
-          if (value === -1) {
+        const renderLimitValue = (value: number | null | undefined) => {
+          if (isUnlimited(value)) {
             return (
               <span title="Ilimitado" className="inline-flex items-center">
                 <Infinity size={14} className="text-indigo-500" />
               </span>
             );
           }
-          return <span className="font-medium text-slate-800">{value.toLocaleString('es-PE')}</span>;
+          return <span className="font-medium text-slate-800">{Number(value).toLocaleString('es-PE')}</span>;
         };
 
         return (
@@ -365,7 +339,7 @@ export default function SaaSPlansTable() {
     },
   ];
 
-  const limitOf = (value: number | undefined) => (value === -1 ? 'Sin límite' : value ?? 0);
+  const limitOf = (value: number | null | undefined) => (isUnlimited(value) ? 'Sin límite' : Number(value));
   const modulesOf = (plan: SaaSPlan) => Object.values(plan.modules ?? {}).reduce((sum: number, items) => sum + (Array.isArray(items) ? items.length : 0), 0);
 
   const exportColumns: ExportColumn<SaaSPlan>[] = [
@@ -375,12 +349,12 @@ export default function SaaSPlansTable() {
     { header: 'Precio anual', type: 'number', value: (p) => Number(p.price_yearly) },
     { header: 'Moneda', value: (p) => p.currency || 'PEN' },
     { header: 'Módulos', type: 'number', value: modulesOf },
-    { header: 'Usuarios', value: (p) => limitOf(p.limits?.users ?? p.limits?.usuarios) },
-    { header: 'Profesionales', value: (p) => limitOf(p.limits?.professionals) },
-    { header: 'Sedes', value: (p) => limitOf(p.limits?.branches ?? p.limits?.sucursales ?? p.limits?.sedes) },
-    { header: 'Citas al mes', value: (p) => limitOf(p.limits?.appointments_month) },
+    { header: 'Usuarios', value: (p) => limitOf(p.limits.users) },
+    { header: 'Profesionales', value: (p) => limitOf(p.limits.professionals) },
+    { header: 'Sedes', value: (p) => limitOf(p.limits.branches) },
+    { header: 'Citas al mes', value: (p) => limitOf(p.limits.appointments_month) },
     { header: 'Días de prueba', value: (p) => (p.trial_config?.has_trial ? p.trial_config.trial_days : 'No') },
-    { header: 'Empresas suscritas', type: 'number', value: (p) => p.active_subscriptions_count ?? p.subscriptions_count ?? 0 },
+    { header: 'Empresas suscritas', type: 'number', value: (p) => p.active_subscriptions_count },
     { header: 'Estado', value: (p) => (p.status === 'active' ? 'Activo' : 'Inactivo') },
     { header: 'Fecha de creación', type: 'date', value: (p) => p.created_at },
   ];
@@ -410,7 +384,7 @@ export default function SaaSPlansTable() {
             { id: 'name', label: 'Nombre', value: (p) => p.name },
             { id: 'price_monthly', label: 'Precio mensual', type: 'number', value: (p) => Number(p.price_monthly) },
             { id: 'price_yearly', label: 'Precio anual', type: 'number', value: (p) => Number(p.price_yearly) },
-            { id: 'subscriptions', label: 'Empresas suscritas', type: 'number', value: (p) => p.active_subscriptions_count ?? p.subscriptions_count ?? 0 },
+            { id: 'subscriptions', label: 'Empresas suscritas', type: 'number', value: (p) => p.active_subscriptions_count },
             { id: 'status', label: 'Estado', value: (p) => p.status },
             { id: 'created_at', label: 'Fecha de creación', type: 'date', value: (p) => p.created_at },
           ]}

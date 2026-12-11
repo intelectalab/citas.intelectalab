@@ -6,31 +6,14 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { useEffect, useState } from 'react';
 import { Mail, Send } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import Switch from '@/app/components/common/Switch';
 import EmailBouncesPanel from '@/features/settings/components/EmailBouncesPanel';
 
-interface PlatformMailData {
-  transport?: 'smtp' | 'api';
-  service?: string | null;
-  region?: string | null;
-  services?: { key: string; label: string }[];
-  configured: boolean;
-  ready: boolean;
-  host: string | null;
-  port: number;
-  security: 'ssl' | 'tls';
-  username: string | null;
-  from_address: string | null;
-  from_name: string | null;
-  has_password: boolean;
-  tested_at: string | null;
-  test_ok: boolean;
-  test_message: string | null;
-  failed_at?: string | null;
-}
+type PlatformMailData = PlataformaSchemas['PlatformMail'];
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 space-y-4';
 const labelClass = 'block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5';
@@ -63,10 +46,10 @@ export default function PlatformMailCard() {
   };
 
   useEffect(() => {
-    api.get('/admin/platform-mail')
+    api.get<PlatformMailData>('/admin/platform-mail')
       .then((res) => apply(res.data))
       .catch((err) => setError(apiError(err, 'No se pudo cargar el correo de la plataforma.')));
-    api.get('/admin/platform-settings')
+    api.get<PlataformaSchemas['PlatformSettingsData']>('/admin/platform-settings')
       .then((res) => setCodes({ mfa_tenant_admins: Boolean(res.data.values.mfa_tenant_admins), mfa_platform: Boolean(res.data.values.mfa_platform) }))
       .catch(() => setCodes(null));
   }, []);
@@ -76,7 +59,7 @@ export default function PlatformMailCard() {
       setBusy(key);
       setError('');
       setNotice('');
-      const res = await api.put('/admin/platform-settings', { [key]: on });
+      const res = await api.put<PlataformaSchemas['PlatformSettingsData']>('/admin/platform-settings', { [key]: on });
       setCodes({ mfa_tenant_admins: Boolean(res.data.values.mfa_tenant_admins), mfa_platform: Boolean(res.data.values.mfa_platform) });
       setNotice(key === 'mfa_platform'
         ? (on ? 'Desde ahora las cuentas de la plataforma entran con código.' : 'Las cuentas de la plataforma entran sin código.')
@@ -106,7 +89,7 @@ export default function PlatformMailCard() {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const run = async (action: string, call: () => Promise<any>) => {
+  const run = async <T,>(action: string, call: () => Promise<{ data: T }>): Promise<T | null> => {
     try {
       setBusy(action);
       setError('');
@@ -122,7 +105,7 @@ export default function PlatformMailCard() {
   };
 
   const save = async () => {
-    const payload = await run('save', () => api.put('/admin/platform-mail', { ...form, service: form.transport === 'api' ? form.service : null, region: form.service === 'ses' ? (form.region || 'us-east-1') : null, username: form.username || null, password: form.password || null, from_name: form.from_name || null }));
+    const payload = await run('save', () => api.put<PlatformMailData>('/admin/platform-mail', { ...form, service: form.transport === 'api' ? form.service : null, region: form.service === 'ses' ? (form.region || 'us-east-1') : null, username: form.username || null, password: form.password || null, from_name: form.from_name || null }));
     if (payload) {
       apply(payload);
       setNotice(payload.ready ? 'Cambios guardados.' : 'Guardado. Ahora envía un correo de prueba: hasta que llegue, no se piden códigos al entrar.');
@@ -130,7 +113,7 @@ export default function PlatformMailCard() {
   };
 
   const test = async () => {
-    const payload = await run('test', () => api.post('/admin/platform-mail/test', { to: testTo }));
+    const payload = await run('test', () => api.post<PlataformaSchemas['PlatformMailTest']>('/admin/platform-mail/test', { to: testTo }));
     if (payload) {
       apply(payload.mail);
       if (payload.ok) setNotice(payload.message);
@@ -139,7 +122,7 @@ export default function PlatformMailCard() {
   };
 
   const remove = async () => {
-    const payload = await run('remove', () => api.delete('/admin/platform-mail'));
+    const payload = await run('remove', () => api.delete<PlatformMailData>('/admin/platform-mail'));
     if (payload) {
       apply(payload);
       setNotice('Se quitó el correo de la plataforma. Ya no se envían enlaces ni códigos.');

@@ -6,8 +6,10 @@ import { useParams, useRouter } from 'next/navigation';
 import { Construction, Loader2, Lock } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { MODULE_LABELS, PENDING_SECTIONS } from '@/lib/modules';
+import { useModuleCatalog } from '@/lib/useModuleCatalog';
 
 export default function ModulePage() {
+  useModuleCatalog();
   const params = useParams<{ key: string }>();
   const router = useRouter();
   const { hasModule, loading, can } = useAuth();

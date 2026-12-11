@@ -9,7 +9,6 @@ use App\Support\DataExports;
 use App\Support\Files;
 use App\Support\Rls;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -38,33 +37,23 @@ class Snapshot
                 $migrations = DB::table('migrations')->orderBy('id')->pluck('migration')->all();
                 $disk = Files::disk();
 
-                $payload = [
-                    'format'     => self::FORMAT,
-                    'tenant_id'  => $tenant->id,
-                    'created_at' => now()->toIso8601String(),
-                    'migrations' => $migrations,
-                    'tenant'     => (array) DB::table('tenants')->where('id', $tenant->id)->first(TenantTables::TENANT_CONFIG),
-                    'tables'     => self::tables($tenant->id),
-                ];
+                $writer = Vault::writer();
 
-                $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
-                $encrypted = Crypt::encryptString((string) gzencode($json, 6));
-                unset($json, $payload);
+                try {
+                    self::stream($writer, $tenant->id, $migrations);
+                    $file = $writer->finish();
+                } catch (\Throwable $e) {
+                    $writer->discard();
+
+                    throw $e;
+                }
 
                 $path = "{$directory}/data.json.gz.enc";
-                $disk->put($path, $encrypted);
-                $size = strlen($encrypted);
-                unset($encrypted);
+                $size = Vault::store($disk, $path, $file);
 
-                $filesPath = null;
-                $source = "care-records/{$tenant->id}";
-
-                foreach ($disk->allFiles($source) as $file) {
-                    $content = $disk->get($file);
-                    $disk->put("{$directory}/files/" . substr($file, strlen($source) + 1), $content);
-                    $size += strlen((string) $content);
-                    $filesPath = "{$directory}/files";
-                }
+                $files = Attachments::capture($backup, $directory);
+                $filesPath = $files['path'];
+                $size += $files['written'];
 
                 $excelPath = "{$directory}/datos.xlsx";
                 $excel = DataExports::xlsx(DataBackup::sheets($tenant));
@@ -107,8 +96,7 @@ class Snapshot
             throw new RuntimeException('El archivo de este respaldo ya no existe.');
         }
 
-        $raw = gzdecode(Crypt::decryptString((string) Files::disk()->get($backup->path)));
-        $data = $raw === false ? null : json_decode($raw, true);
+        $data = json_decode(Vault::open(Files::disk(), $backup->path), true);
 
         if (!is_array($data) || ($data['format'] ?? null) !== self::FORMAT || ($data['tenant_id'] ?? null) !== $backup->tenant_id) {
             throw new RuntimeException('Este respaldo no es de esta empresa o no se puede leer.');
@@ -158,10 +146,22 @@ class Snapshot
         return true;
     }
 
-    private static function tables(string $tenantId): array
+    public const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR;
+
+    public const PAGE = 1000;
+
+    private static function stream(Vault $writer, string $tenantId, array $migrations): void
     {
+        $writer->write('{"format":' . self::FORMAT
+            . ',"tenant_id":' . json_encode($tenantId, self::JSON)
+            . ',"created_at":' . json_encode(now()->toIso8601String(), self::JSON)
+            . ',"migrations":' . json_encode($migrations, self::JSON)
+            . ',"tenant":' . json_encode((array) DB::table('tenants')->where('id', $tenantId)->first(TenantTables::TENANT_CONFIG), self::JSON)
+            . ',"tables":{');
+
         $children = TenantTables::children();
-        $tables = [];
+        $withId = array_flip(array_map(fn ($row) => $row->table_name, DB::select("select table_name from information_schema.columns where table_schema = 'public' and column_name = 'id'")));
+        $firstTable = true;
 
         foreach (TenantTables::ordered()['tables'] as $table) {
             $query = DB::table($table);
@@ -172,16 +172,28 @@ class Snapshot
                 $query->where("{$table}.tenant_id", $tenantId);
             }
 
-            $rows = [];
+            $query->select("{$table}.*");
+            $rows = isset($withId[$table]) ? $query->lazyById(self::PAGE, "{$table}.id", 'id') : $query->cursor();
 
-            foreach ($query->select("{$table}.*")->cursor() as $row) {
-                $rows[] = (array) $row;
+            $writer->write(($firstTable ? '' : ',') . json_encode($table, self::JSON) . ':[');
+            $firstTable = false;
+            $firstRow = true;
+            $batch = '';
+
+            foreach ($rows as $row) {
+                $batch .= ($firstRow ? '' : ',') . json_encode((array) $row, self::JSON);
+                $firstRow = false;
+
+                if (strlen($batch) >= 262144) {
+                    $writer->write($batch);
+                    $batch = '';
+                }
             }
 
-            $tables[$table] = $rows;
+            $writer->write($batch . ']');
         }
 
-        return $tables;
+        $writer->write('}}');
     }
 
     private static function limit(Builder $query, string $table, array $children, string $tenantId): void

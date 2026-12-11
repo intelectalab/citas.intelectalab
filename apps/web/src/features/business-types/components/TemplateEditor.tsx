@@ -3,88 +3,27 @@
 import { useState } from 'react';
 import Select from '@/app/components/common/Select';
 import {
-  ArrowDown, ArrowUp, ChevronDown, ClipboardList, Clock, FolderOpen, Plus, Trash2,
+  ChevronDown, ClipboardList, Clock, FolderOpen, Plus, Trash2,
   Globe, HandCoins, Video, FileText, Users, CalendarClock, Power, DoorOpen
 } from 'lucide-react';
 import TemplateExtras, { roomTypeOf } from './TemplateExtras';
+import SheetFields from '@/features/records/components/SheetFields';
+import type { RecordField } from '@/features/records/records';
+import type { RubrosSchemas } from '@/types/panel';
 
-export interface TemplateService {
-  code?: string | null;
-  name: string;
-  duration_minutes: number;
-  price: number;
-  buffer_after_minutes?: number;
-  uses_record?: boolean;
-  requires_deposit?: boolean;
-  online_booking?: boolean;
-  is_virtual?: boolean;
-  kind?: 'individual' | 'group';
-  capacity?: number;
-  recall?: { label: string; days: number | ''; service_code?: string } | null;
-  [key: string]: any;
-}
+export type TemplateService = RubrosSchemas['TemplateService'];
 
-export interface TemplateCategory {
-  name: string;
-  services: TemplateService[];
-  [key: string]: any;
-}
+export type TemplateCategory = RubrosSchemas['TemplateCategory'];
 
-export interface TemplateField {
-  key: string;
-  label: string;
-  type: string;
-  required?: boolean;
-  options?: string[];
-  placeholder?: string;
-  days?: number | '';
-  [key: string]: any;
-}
+export type TemplateField = RubrosSchemas['TemplateField'];
 
-export interface TemplateRecord {
-  name: string;
-  consent_text?: string | null;
-  require_consent?: boolean;
-  fields: TemplateField[];
-  [key: string]: any;
-}
+export type TemplateRecord = RubrosSchemas['TemplateRecord'];
 
-export interface TemplateRoom {
-  name: string;
-  type?: string | null;
-  kind?: 'room' | 'equipment';
-}
+export type TemplateRoom = RubrosSchemas['TemplateRoom'];
 
-export interface TemplateBundle {
-  name: string;
-  price: number;
-  validity_days?: number;
-  discount_percent?: number;
-  items: { code: string; sessions: number }[];
-}
+export type TemplateBundle = RubrosSchemas['TemplateBundle'];
 
-export interface BusinessTemplate {
-  categories: TemplateCategory[];
-  record_template: TemplateRecord | null;
-  rooms?: TemplateRoom[];
-  packages?: TemplateBundle[];
-  memberships?: TemplateBundle[];
-}
-
-const FIELD_TYPES: { value: string; label: string }[] = [
-  { value: 'text', label: 'Texto corto' },
-  { value: 'textarea', label: 'Texto largo' },
-  { value: 'number', label: 'Número' },
-  { value: 'select', label: 'Lista (una opción)' },
-  { value: 'multiselect', label: 'Lista (varias opciones)' },
-  { value: 'boolean', label: 'Sí / No' },
-  { value: 'date', label: 'Fecha' },
-  { value: 'scale', label: 'Escala 0 a 10' },
-  { value: 'odontogram', label: 'Odontograma' },
-  { value: 'next_control', label: 'Próximo control' },
-];
-
-const FIELD_TYPE_LABELS = Object.fromEntries(FIELD_TYPES.map((type) => [type.value, type.label]));
+export type BusinessTemplate = RubrosSchemas['BusinessTemplate'];
 
 const NEW_SERVICE: TemplateService = {
   code: '',
@@ -191,6 +130,7 @@ export function cleanTemplate(template: BusinessTemplate): Record<string, any> {
   }));
   if (template.packages) result.packages = bundles(template.packages, false);
   if (template.memberships) result.memberships = bundles(template.memberships, true);
+  if (template.roles && Object.keys(template.roles).length > 0) result.roles = template.roles;
 
   if (template.record_template) {
     const record = template.record_template;
@@ -229,6 +169,7 @@ export function parseTemplate(raw: any): BusinessTemplate {
     ...(Array.isArray(raw?.rooms) ? { rooms: raw.rooms } : {}),
     ...(Array.isArray(raw?.packages) ? { packages: raw.packages } : {}),
     ...(Array.isArray(raw?.memberships) ? { memberships: raw.memberships } : {}),
+    ...(raw?.roles && typeof raw.roles === 'object' && !Array.isArray(raw.roles) && Object.keys(raw.roles).length ? { roles: raw.roles } : {}),
   };
 }
 
@@ -256,7 +197,6 @@ interface TemplateEditorProps {
 export default function TemplateEditor({ value, onChange, allowGroupClasses }: TemplateEditorProps) {
   const [openCategory, setOpenCategory] = useState<number | null>(value.categories.length === 1 ? 0 : null);
   const [openService, setOpenService] = useState<string | null>(null);
-  const [openField, setOpenField] = useState<number | null>(null);
 
   const totalServices = value.categories.reduce((total, category) => total + category.services.length, 0);
   const servicesWithCode = value.categories.flatMap((category) => category.services).filter((service) => service.code?.trim());
@@ -272,18 +212,6 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
 
   const record = value.record_template;
   const setRecord = (patch: Partial<TemplateRecord>) => record && onChange({ ...value, record_template: { ...record, ...patch } });
-  const updateField = (index: number, patch: Partial<TemplateField>) =>
-    record && setRecord({ fields: record.fields.map((field, i) => (i === index ? { ...field, ...patch } : field)) });
-
-  const moveField = (index: number, direction: -1 | 1) => {
-    if (!record) return;
-    const target = index + direction;
-    if (target < 0 || target >= record.fields.length) return;
-    const fields = [...record.fields];
-    [fields[index], fields[target]] = [fields[target], fields[index]];
-    setRecord({ fields });
-    setOpenField(openField === index ? target : openField === target ? index : openField);
-  };
 
   return (
     <div className="space-y-6">
@@ -372,7 +300,7 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
                               {service.recall?.label && <span title={`Control: ${service.recall.label}`}><CalendarClock size={11} /></span>}
                             </span>
                           </div>
-                          <span className="text-sm font-semibold text-slate-700 shrink-0">S/ {Number(service.price || 0).toFixed(2)}</span>
+                          <span className="text-sm font-semibold text-slate-700 shrink-0">{Number(service.price || 0).toFixed(2)}</span>
                           <ChevronDown size={14} className={`text-slate-500 shrink-0 transition-transform duration-200 ${isServiceOpen ? 'rotate-180' : ''}`} />
                         </button>
 
@@ -395,7 +323,7 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
                                 <input type="number" min="1" value={service.duration_minutes} onChange={(e) => updateService(categoryIndex, serviceIndex, { duration_minutes: Number(e.target.value) })} className={inputClass} />
                               </div>
                               <div>
-                                <label className={labelClass}>Precio (S/) *</label>
+                                <label className={labelClass}>Precio *</label>
                                 <input type="number" min="0" step="0.01" value={service.price} onChange={(e) => updateService(categoryIndex, serviceIndex, { price: Number(e.target.value) })} className={inputClass} />
                               </div>
                               <div>
@@ -533,7 +461,6 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
               checked={Boolean(record)}
               onChange={(e) => {
                 onChange({ ...value, record_template: e.target.checked ? { name: '', consent_text: '', require_consent: false, fields: [] } : null });
-                setOpenField(null);
               }}
               className="rounded border-slate-300 text-brand-ink focus:ring-brand"
             />
@@ -550,109 +477,7 @@ export default function TemplateEditor({ value, onChange, allowGroupClasses }: T
 
             <div className="space-y-2">
               <span className={labelClass}>Campos ({record.fields.length})</span>
-
-              {record.fields.map((field, index) => {
-                const isFieldOpen = openField === index;
-                const hasOptions = ['select', 'multiselect'].includes(field.type);
-
-                return (
-                  <div key={index} className={`border rounded-lg bg-white ${isFieldOpen ? 'border-brand-accent/50 shadow-sm' : 'border-slate-200'}`}>
-                    <div className="flex items-center gap-1 pl-3 pr-1.5 py-1.5">
-                      <button type="button" onClick={() => setOpenField(isFieldOpen ? null : index)} className="flex-1 min-w-0 flex items-center gap-2 text-left">
-                        <span className="text-[11px] font-mono text-slate-300 shrink-0">{index + 1}</span>
-                        <span className={`text-sm font-medium truncate ${field.label ? 'text-slate-800' : 'text-slate-500 italic'}`}>
-                          {field.label || 'Campo sin nombre'}
-                          {field.required && <span className="text-red-500"> *</span>}
-                        </span>
-                        <span className="px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-600 rounded-md shrink-0">
-                          {FIELD_TYPE_LABELS[field.type] ?? field.type}
-                        </span>
-                      </button>
-                      <button type="button" onClick={() => moveField(index, -1)} disabled={index === 0} className={`${iconButton} hover:text-slate-700 hover:bg-slate-100`} title="Subir">
-                        <ArrowUp size={14} />
-                      </button>
-                      <button type="button" onClick={() => moveField(index, 1)} disabled={index === record.fields.length - 1} className={`${iconButton} hover:text-slate-700 hover:bg-slate-100`} title="Bajar">
-                        <ArrowDown size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRecord({ fields: record.fields.filter((_, i) => i !== index) });
-                          setOpenField(null);
-                        }}
-                        className={`${iconButton} hover:text-red-600 hover:bg-red-50`}
-                        title="Quitar campo"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-
-                    {isFieldOpen && (
-                      <div className="px-3 pb-3 pt-2 space-y-3 border-t border-slate-100">
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label className={labelClass}>Nombre del campo *</label>
-                            <input type="text" maxLength={150} value={field.label} onChange={(e) => updateField(index, { label: e.target.value })} className={inputClass} placeholder="Ej. Motivo de consulta" />
-                          </div>
-                          <div>
-                            <label className={labelClass}>Tipo</label>
-                            <Select
-                              ariaLabel="Tipo de campo"
-                              clearable={false}
-                              value={field.type}
-                              onChange={(e) => updateField(index, { type: String(e.target.value) })}
-                              options={FIELD_TYPES}
-                            />
-                          </div>
-                        </div>
-
-                        {hasOptions && (
-                          <div>
-                            <label className={labelClass}>Opciones (una por línea)</label>
-                            <textarea
-                              rows={Math.min(6, Math.max(3, (field.options ?? []).length + 1))}
-                              value={(field.options ?? []).join('\n')}
-                              onChange={(e) => updateField(index, { options: e.target.value.split('\n') })}
-                              className={inputClass}
-                              placeholder={'Liso\nOndulado\nRizado'}
-                            />
-                          </div>
-                        )}
-
-                        {field.type === 'next_control' && (
-                          <div className="w-1/2">
-                            <label className={labelClass}>Días sugeridos</label>
-                            <input type="number" min="1" value={field.days ?? ''} onChange={(e) => updateField(index, { days: e.target.value === '' ? '' : Number(e.target.value) })} className={inputClass} placeholder="30" />
-                          </div>
-                        )}
-
-                        {['text', 'textarea'].includes(field.type) && (
-                          <div>
-                            <label className={labelClass}>Texto de ayuda</label>
-                            <input type="text" maxLength={150} value={field.placeholder ?? ''} onChange={(e) => updateField(index, { placeholder: e.target.value })} className={inputClass} placeholder="Ej.: 7.1 + 7.0 (1:1)" />
-                          </div>
-                        )}
-
-                        <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                          <input type="checkbox" checked={Boolean(field.required)} onChange={(e) => updateField(index, { required: e.target.checked })} className="rounded border-slate-300 text-brand-ink focus:ring-brand" />
-                          Obligatorio
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setRecord({ fields: [...record.fields, { key: '', label: '', type: 'text', required: false }] });
-                  setOpenField(record.fields.length);
-                }}
-                className={addLink}
-              >
-                <Plus size={14} /> Agregar campo
-              </button>
+              <SheetFields fields={record.fields as RecordField[]} onChange={(fields) => setRecord({ fields: fields as TemplateField[] })} />
             </div>
 
             <div className="space-y-2 pt-3 border-t border-slate-100">

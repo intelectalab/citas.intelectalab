@@ -4,11 +4,8 @@ import { useEffect, useState } from 'react';
 import { Cookie, Star } from 'lucide-react';
 import { loadTrackers, readConsent, saveConsent, type Tracking } from '../tracking';
 
-export interface PublicReviews {
-  count: number;
-  average: number | null;
-  items: { id: string; name: string; stars: number; comment: string | null; reply: string | null; service: string | null; date: string }[];
-}
+import type { ReservaSchemas } from '@/types/panel';
+export type PublicReviews = ReservaSchemas['PublicReviews'];
 
 const stars = (n: number) => Array.from({ length: 5 }, (_, i) => (
   <Star key={i} size={13} className={i < n ? 'text-amber-400 fill-amber-400' : 'text-slate-300'} />

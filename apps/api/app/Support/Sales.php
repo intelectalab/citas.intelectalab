@@ -135,6 +135,25 @@ class Sales
             ->exists();
     }
 
+    public static function paidAppointments(string $tenantId, array $appointmentIds): array
+    {
+        if ($appointmentIds === [] || !self::ready()) {
+            return [];
+        }
+
+        $byPackage = Packages::ready()
+            ? DB::table('appointments')->where('tenant_id', $tenantId)->whereIn('id', $appointmentIds)->whereNotNull('customer_package_id')->pluck('id')->all()
+            : [];
+
+        $bySale = DB::table('sale_items as i')->join('sales as s', 's.id', '=', 'i.sale_id')
+            ->where('s.tenant_id', $tenantId)
+            ->whereIn('i.appointment_id', $appointmentIds)
+            ->whereIn('s.status', ['paid', 'partially_refunded'])
+            ->distinct()->pluck('i.appointment_id')->all();
+
+        return array_values(array_unique([...$byPackage, ...$bySale]));
+    }
+
     public static function ofAppointment(string $tenantId, string $appointmentId): ?object
     {
         return DB::table('sales')
@@ -148,7 +167,7 @@ class Sales
     public static function createForAppointment(Tenant $tenant, Appointment $appointment, ?User $user, ?string $couponCode = null): object
     {
         $rules = self::rules($tenant);
-        $applied = $couponCode ? Coupons::check($tenant->id, $couponCode, (float) $appointment->price, Currency::of($tenant)) : null;
+        $applied = $couponCode ? Coupons::check($tenant->id, $couponCode, (float) $appointment->price, Currency::of($tenant), self::couponContext($appointment)) : null;
         $tax = Taxes::forLine($tenant->id, 'service', $appointment->service_id, (float) $rules['tax_rate']);
         $totals = self::totals($rules, (float) $appointment->price, $applied['discount'] ?? 0, 0, [['amount' => (float) $appointment->price] + $tax]);
         $id = (string) Str::uuid();
@@ -352,8 +371,23 @@ class Sales
         ]);
     }
 
+    public static function couponContext(Appointment $appointment): array
+    {
+        return [
+            'customer_id' => $appointment->customer_id,
+            'branch_id'   => $appointment->branch_id,
+            'lines'       => [['item_type' => 'service', 'reference_id' => $appointment->service_id, 'total' => (float) $appointment->price]],
+        ];
+    }
+
+    public const FREE_LABEL = 'Venta sin cobro';
+
     public static function label(object $sale): string
     {
+        if ($sale->status === 'paid' && (float) $sale->total <= 0) {
+            return self::FREE_LABEL;
+        }
+
         if (($sale->deposit_outcome ?? null) === 'refund_due' && $sale->status !== 'void') {
             return 'Adelanto por devolver';
         }
@@ -418,6 +452,8 @@ class Sales
             'refunded'           => Refunds::total($sale->id),
             'deposit'            => PaymentLinks::ready() ? PaymentLinks::depositPaid($sale->id) : 0.0,
             'deposit_outcome'    => $sale->deposit_outcome ?? null,
+            'free'               => $sale->status !== 'void' && Invoicing::nothingBilled($sale),
+            'tip_professional'   => !empty($sale->tip_professional_id) ? ['id' => $sale->tip_professional_id, 'name' => DB::table('professionals')->where('id', $sale->tip_professional_id)->value('display_name')] : null,
         ];
     }
 }

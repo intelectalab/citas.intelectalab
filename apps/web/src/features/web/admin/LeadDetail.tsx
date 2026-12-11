@@ -12,7 +12,7 @@ import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
-import { STAGE_TONE, when, type Lead, type LeadEvent } from './leads';
+import { STAGE_TONE, when, type Lead, type LeadDetailData, type LeadEvent } from './leads';
 
 const STAGES = [
   { value: 'new', label: 'Nuevo' },
@@ -36,13 +36,13 @@ export default function LeadDetail({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
 
-  const apply = (data: { lead: Lead; events: LeadEvent[] }) => {
+  const apply = (data: LeadDetailData) => {
     setLead(data.lead);
     setEvents(data.events);
   };
 
   const load = useCallback(() => {
-    api.get(`/admin/web/leads/${id}`).then((res) => apply(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar el interesado.')));
+    api.get<LeadDetailData>(`/admin/web/leads/${id}`).then((res) => apply(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar el interesado.')));
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
@@ -52,8 +52,8 @@ export default function LeadDetail({ id }: { id: string }) {
       setBusy(true);
       setFormError('');
       const res = kind === 'stage'
-        ? await api.put(`/admin/web/leads/${id}/stage`, { stage, reason: reason || null })
-        : await api.post(`/admin/web/leads/${id}/notes`, { body: note });
+        ? await api.put<LeadDetailData>(`/admin/web/leads/${id}/stage`, { stage, reason: reason || null })
+        : await api.post<LeadDetailData>(`/admin/web/leads/${id}/notes`, { body: note });
       apply(res.data);
       setPanel('');
       setNote('');

@@ -72,8 +72,20 @@ return [
         'secret' => env('CMS_SSO_SECRET'),
     ],
 
+    'inbound_mail' => [
+        'domain' => env('INBOUND_MAIL_DOMAIN'),
+        'local'  => env('INBOUND_MAIL_LOCAL', 'respuestas'),
+        'secret' => env('INBOUND_MAIL_SECRET'),
+    ],
+
     'sentry' => [
         'dsn' => env('SENTRY_DSN'),
+    ],
+
+    'exchange_rates' => [
+        'provider' => env('EXCHANGE_RATE_PROVIDER'),
+        'key' => env('EXCHANGE_RATE_KEY'),
+        'url' => env('EXCHANGE_RATE_URL'),
     ],
 
 ];

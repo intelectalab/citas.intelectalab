@@ -5,11 +5,8 @@ import { BarChart3, ExternalLink } from 'lucide-react';
 import { formatMoney } from '@/lib/currency';
 import { formatDate } from '@/features/appointments/appointments';
 
-export interface RevenueDay {
-  day: string;
-  services: number;
-  others: number;
-}
+import type { ConfiguracionSchemas } from '@/types/panel';
+export type RevenueDay = ConfiguracionSchemas['RevenueDay'];
 
 const money = (value: number) => formatMoney(value, null, 0);
 

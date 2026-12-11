@@ -6,6 +6,7 @@ import { api } from '@/lib/axios';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import type { PlanPreview } from '../billing';
+import type { FacturacionSchemas } from '@/types/panel';
 
 const longDate = (date: string | null | undefined) => (date ? formatDate(date, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 
@@ -20,7 +21,7 @@ export default function PlanChangePreview({ planId, cycle, onPreview }: { planId
     setLoading(true);
     setError('');
     const timer = window.setTimeout(() => {
-      api.post('/billing/plan/preview', { plan_id: planId, billing_cycle: cycle })
+      api.post<FacturacionSchemas['PlanPreview']>('/billing/plan/preview', { plan_id: planId, billing_cycle: cycle })
         .then((res) => { if (live) { setPreview(res.data); onPreview?.(res.data); } })
         .catch((err) => { if (live) { setPreview(null); onPreview?.(null); setError(apiError(err, 'No se pudo calcular el cambio.')); } })
         .finally(() => { if (live) setLoading(false); });

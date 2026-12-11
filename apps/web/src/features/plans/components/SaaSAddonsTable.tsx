@@ -12,22 +12,9 @@ import { DataTable, type Column } from '@/app/components/ui/table/DataTable';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
+import type { PlanesSchemas } from '@/types/panel';
 
-interface Addon {
-  id: string;
-  code: string;
-  name: string;
-  description: string | null;
-  monthly_price: number;
-  currency: string;
-  module_key: string | null;
-  limit_key: string | null;
-  limit_amount: number;
-  max_quantity: number;
-  status: 'active' | 'inactive';
-  presentation_order: number;
-  tenants: number;
-}
+type Addon = PlanesSchemas['Addon'];
 
 const EMPTY = { name: '', description: '', monthly_price: '', limit_key: '', limit_amount: '1', module_key: '', max_quantity: '1', status: 'active' as 'active' | 'inactive', presentation_order: '0' };
 
@@ -45,7 +32,7 @@ export default function SaaSAddonsTable() {
   const [deleting, setDeleting] = useState('');
 
   const load = useCallback(() => {
-    api.get('/admin/addons')
+    api.get<PlanesSchemas['AddonList']>('/admin/addons')
       .then((res) => { setRows(res.data.addons); setLimits(res.data.limits); setModules(res.data.modules); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los complementos.')));
   }, []);

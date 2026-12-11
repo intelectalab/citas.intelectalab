@@ -93,8 +93,8 @@ it('los roles de fábrica de una empresa existente se ponen al día sin tocar lo
     $migracion->up();
 
     $ahora = Access::rolePermissions($caja->id);
-    expect($ahora)->toContain('sales.delete', 'customers.create', 'inventory.view', 'reports.view', 'loyalty.create')
-        ->and(Access::rolePermissions($propio))->not->toContain('sales.delete')
+    expect($ahora)->toContain('sales.refund', 'customers.create', 'inventory.view', 'reports.view', 'loyalty.create')
+        ->and(Access::rolePermissions($propio))->not->toContain('sales.refund')
         ->and(Access::rolePermissions($propio))->toHaveCount(count($antes));
 
     $recepcion = DB::table('roles')->where('tenant_id', $tenantId)->where('slug', 'reception')->value('id');

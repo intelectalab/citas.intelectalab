@@ -47,7 +47,7 @@ const numberOf = (raw: string | number | null | undefined): number | null => {
 
 const moneyFormat = (symbol: string, decimals: number) => `"${symbol.replace(/"/g, '')} "#,##0${decimals > 0 ? `.${'0'.repeat(decimals)}` : ''}`;
 
-export const exportFileName = (title: string, company: string, extension: 'xlsx' | 'csv') => {
+export const exportFileName = (title: string, company: string, extension: 'xlsx' | 'csv' | 'pdf') => {
   const now = new Date();
   const clean = (text: string) => text.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
   return `${clean(title)} - ${clean(company)} - ${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}.${extension}`;
@@ -186,6 +186,55 @@ export function downloadCsv<T>(rows: T[], columns: ExportColumn<T>[], fileName: 
   });
 
   const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export interface PdfTable {
+  headers: string[];
+  align: ('left' | 'right')[];
+  rows: string[][];
+  totals: string[] | null;
+}
+
+export function pdfTable<T>(rows: T[], columns: ExportColumn<T>[], currencySymbol: string, decimals: number): PdfTable {
+  const numberText = (value: number, places: number) => value.toLocaleString('es-PE', { minimumFractionDigits: places, maximumFractionDigits: places });
+  const moneyText = (value: number) => `${currencySymbol} ${numberText(value, decimals)}`;
+  const sums = columns.map(() => 0);
+
+  const body = rows.map((item) => columns.map((column, index) => {
+    const raw = column.value(item);
+    const type = column.type ?? 'text';
+    if (type === 'date' || type === 'datetime') {
+      const date = wallClock(raw, type === 'datetime');
+      return date ? plainDate(date, type === 'datetime') : '';
+    }
+    if (type === 'number' || type === 'money') {
+      const value = numberOf(raw);
+      if (value === null) return '';
+      sums[index] += value;
+      return type === 'money' ? moneyText(value) : numberText(value, Number.isInteger(value) ? 0 : 2);
+    }
+    return raw === null || raw === undefined ? '' : String(raw);
+  }));
+
+  const withTotals = columns.some((column) => column.type === 'money' && column.total) && rows.length > 1;
+
+  return {
+    headers: columns.map((column) => column.header),
+    align: columns.map((column) => (column.type === 'money' || column.type === 'number' ? 'right' : 'left')),
+    rows: body,
+    totals: withTotals ? columns.map((column, index) => (column.type === 'money' && column.total ? moneyText(Math.round(sums[index] * 10 ** decimals) / 10 ** decimals) : index === 0 ? 'Total' : '')) : null,
+  };
+}
+
+export function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

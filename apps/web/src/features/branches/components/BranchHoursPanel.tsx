@@ -11,6 +11,7 @@ import TimeField from '@/app/components/common/TimeField';
 import { apiError } from '@/features/appointments/appointments';
 import { WEEK, type BranchHoursMap, type HourRange } from '../branches';
 
+import type { SedesSchemas } from '@/types/panel';
 interface BranchHoursPanelProps {
   isOpen: boolean;
   onClose: () => void;
@@ -18,12 +19,7 @@ interface BranchHoursPanelProps {
   onSaved: () => void;
 }
 
-interface Outside {
-  professional: string | null;
-  weekday: number;
-  starts: string;
-  ends: string;
-}
+type Outside = SedesSchemas['HoursOutside'];
 
 const DEFAULT_RANGE: HourRange = { opens: '08:00', closes: '20:00' };
 
@@ -45,7 +41,7 @@ export default function BranchHoursPanel({ isOpen, onClose, branch, onSaved }: B
     setSaved(false);
     setOutside([]);
 
-    api.get(`/branches/${branch.id}`)
+    api.get<SedesSchemas['BranchDetailData']>(`/branches/${branch.id}`)
       .then((res) => {
         const hours: BranchHoursMap = res.data.hours ?? {};
         const next = emptyWeek();
@@ -81,7 +77,7 @@ export default function BranchHoursPanel({ isOpen, onClose, branch, onSaved }: B
       setSaving(true);
       setError('');
       const ranges = WEEK.flatMap((day) => week[day.weekday].map((range) => ({ weekday: day.weekday, ...range })));
-      const res = await api.put(`/branches/${branch.id}/hours`, { ranges });
+      const res = await api.put<SedesSchemas['HoursSaved']>(`/branches/${branch.id}/hours`, { ranges });
       setOutside(res.data.outside ?? []);
       setSaved(true);
       onSaved();

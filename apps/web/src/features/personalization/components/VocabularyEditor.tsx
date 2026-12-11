@@ -11,12 +11,10 @@ import { apiError } from '@/features/appointments/appointments';
 import { useAuth } from '@/hooks/useAuth';
 import { makeVocabulary, suggestGender, suggestPlural, type Gender, type GenderedKey } from '@/hooks/useVocabulary';
 
-type Words = Record<string, string>;
+import type { ConfiguracionSchemas } from '@/types/panel';
+type Words = ConfiguracionSchemas['Words'];
 
-interface SettingsData {
-  vocabulary: { defaults: Words; overrides: Words; current: Words };
-  dependents?: { enabled: boolean };
-}
+type SettingsData = ConfiguracionSchemas['VocabularySettings'];
 
 const WORDS: { key: GenderedKey; title: string; hint: string }[] = [
   { key: 'client', title: 'Cómo llamas a quien atiendes', hint: 'Por ejemplo: Cliente, Paciente, Alumno, Tutor.' },

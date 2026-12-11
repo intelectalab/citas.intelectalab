@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class Reports
 {
@@ -14,8 +15,8 @@ class Reports
         'customers'    => ['label' => 'Clientes', 'advanced' => true],
         'pros'         => ['label' => 'Profesionales', 'advanced' => true],
         'catalog'      => ['label' => 'Servicios y productos', 'advanced' => true],
-        'cash'         => ['label' => 'Caja', 'advanced' => true],
-        'inventory'    => ['label' => 'Inventario', 'advanced' => true],
+        'cash'         => ['label' => 'Caja', 'advanced' => false],
+        'inventory'    => ['label' => 'Inventario', 'advanced' => false],
         'mine'         => ['label' => 'Mis números', 'advanced' => false],
     ];
 
@@ -151,6 +152,37 @@ class Reports
         ];
     }
 
+    public function byCurrency(): array
+    {
+        $main = $this->currency();
+        $period = fn ($query, string $alias, string $column) => $query
+            ->when($this->branchId, fn ($q, $id) => $q->where("{$alias}.branch_id", $id))
+            ->whereRaw("{$column} >= ?", [$this->iso($this->from)])
+            ->whereRaw("{$column} < ?", [$this->iso($this->to)]);
+
+        $sales = $period(DB::table('sales as s')->where('s.tenant_id', $this->tenant->id)->whereIn('s.status', self::PAID), 's', 'coalesce(s.paid_at, s.created_at)')
+            ->groupBy('s.currency')->selectRaw('s.currency, count(*) AS total, coalesce(sum(s.total), 0) AS amount')->get()->keyBy(fn ($r) => trim($r->currency));
+        $income = $period(DB::table('payments as p')->where('p.tenant_id', $this->tenant->id)->whereIn('p.status', ['confirmed', 'refunded']), 'p', 'coalesce(p.confirmed_at, p.created_at)')
+            ->groupBy('p.currency')->selectRaw('p.currency, coalesce(sum(p.amount), 0) AS amount')->pluck('amount', 'currency')->mapWithKeys(fn ($v, $k) => [trim($k) => (float) $v]);
+
+        return $sales->keys()->merge($income->keys())->push($main)->unique()->values()
+            ->map(function ($code) use ($main, $sales, $income) {
+                $rate = $code === $main ? 1.0 : Currency::rateBetween($this->tenant, $code, $main);
+                $collected = round((float) ($income[$code] ?? 0), 2);
+
+                return Currency::present($code) + [
+                    'main'       => $code === $main,
+                    'sales'      => (int) ($sales[$code]->total ?? 0),
+                    'sold'       => round((float) ($sales[$code]->amount ?? 0), 2),
+                    'income'     => $collected,
+                    'rate'       => $rate,
+                    'equivalent' => $rate !== null ? round($collected * $rate, 2) : null,
+                ];
+            })
+            ->filter(fn ($row) => $row['main'] || $row['sales'] > 0 || $row['income'] != 0)
+            ->sortByDesc('main')->values()->all();
+    }
+
     public function salesDetail(): array
     {
         $labels = Sales::METHODS + Sales::OTHER_METHODS;
@@ -162,11 +194,28 @@ class Reports
                 ->orderByDesc('amount')->get()
                 ->map(fn ($row) => ['key' => $row->method, 'label' => $labels[$row->method] ?? $row->method, 'value' => round((float) $row->amount, 2), 'count' => (int) $row->total])->values()->all(),
             'by_branch' => $this->byBranch(),
+            'by_tax'    => $this->byTax(),
             'by_type'   => DB::table('sale_items as i')->joinSub($this->sales()->select('s.id'), 'ss', 'ss.id', '=', 'i.sale_id')
                 ->groupBy('i.item_type')->selectRaw('i.item_type, sum(i.total) AS amount')->orderByDesc('amount')->get()
                 ->map(fn ($row) => ['key' => $row->item_type, 'label' => match ($row->item_type) {
                     'service' => 'Servicios', 'product' => 'Productos', 'package' => 'Paquetes', 'membership' => 'Membresías', 'deposit' => 'Adelantos', default => ucfirst($row->item_type),
                 }, 'value' => round((float) $row->amount, 2)])->values()->all(),
+        ];
+    }
+
+    private function byTax(): array
+    {
+        $detail = Taxes::itemsReady();
+        $row = $this->sales()->selectRaw('coalesce(sum(s.total - s.tip - s.tax), 0) AS net, coalesce(sum(s.tax), 0) AS tax'
+            . ($detail ? ", coalesce(sum((s.tax_detail->>'exonerated')::numeric), 0) AS exonerated, coalesce(sum((s.tax_detail->>'unaffected')::numeric), 0) AS unaffected" : ', 0 AS exonerated, 0 AS unaffected'))->first();
+        $exonerated = round((float) $row->exonerated, 2);
+        $unaffected = round((float) $row->unaffected, 2);
+
+        return [
+            ['key' => 'taxed', 'label' => 'Gravado (sin IGV)', 'value' => round((float) $row->net - $exonerated - $unaffected, 2)],
+            ['key' => 'tax', 'label' => 'IGV', 'value' => round((float) $row->tax, 2)],
+            ['key' => 'exonerated', 'label' => 'Exonerado', 'value' => $exonerated],
+            ['key' => 'unaffected', 'label' => 'Inafecto', 'value' => $unaffected],
         ];
     }
 
@@ -394,6 +443,33 @@ class Reports
             'no_show'   => (int) $row->no_show,
             'minutes'   => $row->minutes !== null ? (int) round((float) $row->minutes) : null,
         ])->sortByDesc('completed')->values()->all();
+    }
+
+    public function withGoals(array $rows): array
+    {
+        if (!$rows || !Schema::hasColumn('professionals', 'goal_month')) {
+            return $rows;
+        }
+
+        $ids = array_column($rows, 'id');
+        $goals = DB::table('professionals')->where('tenant_id', $this->tenant->id)->whereIn('id', $ids)->whereNotNull('goal_month')->pluck('goal_month', 'id');
+        $products = Cart::productsEnabled($this->tenant) ? DB::table('sale_items as i')
+            ->joinSub($this->sales()->select('s.id'), 'ss', 'ss.id', '=', 'i.sale_id')
+            ->where('i.item_type', 'product')
+            ->whereIn('i.professional_id', $ids)
+            ->groupBy('i.professional_id')
+            ->selectRaw('i.professional_id, sum(i.total) AS total')
+            ->pluck('total', 'professional_id') : collect();
+
+        return array_map(function (array $row) use ($goals, $products) {
+            $goal = isset($goals[$row['id']]) ? round((float) $goals[$row['id']], 2) : null;
+            $production = round((float) $row['income'] + (float) ($products[$row['id']] ?? 0), 2);
+
+            return $row + [
+                'goal'          => $goal,
+                'goal_progress' => $goal ? min(100, (int) round($production * 100 / $goal)) : null,
+            ];
+        }, $rows);
     }
 
     public function production(string $professionalId): float

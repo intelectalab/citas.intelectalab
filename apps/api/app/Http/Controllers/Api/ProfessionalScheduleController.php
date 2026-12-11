@@ -31,14 +31,19 @@ class ProfessionalScheduleController extends Controller
         $tenantId = $user->tenant_id;
         abort_unless($tenantId, 403);
 
+        $request->validate(['week' => 'nullable|date_format:Y-m-d']);
         $professionals = Professional::where('tenant_id', $tenantId)->orderBy('display_name')->get(['id', 'display_name']);
         $all = ProfessionalSchedule::where('tenant_id', $tenantId)->orderBy('weekday')->orderBy('starts_local')->get();
         $today = now($user->tenant instanceof \App\Models\Tenant ? $user->tenant->zone() : 'America/Lima')->format('Y-m-d');
-        $schedules = ProfessionalSchedule::periodOn($all, $today);
+        $week = $request->filled('week') ? \Illuminate\Support\Carbon::parse($request->input('week'))->startOfWeek(\Illuminate\Support\Carbon::MONDAY) : null;
+        $dates = $week ? collect(range(0, 6))->map(fn (int $i) => $week->copy()->addDays($i)->format('Y-m-d')) : collect();
+        $schedules = $week
+            ? $dates->flatMap(fn (string $date) => ProfessionalSchedule::effective($all, $date))->values()
+            : ProfessionalSchedule::periodOn($all, $today);
         $minutes = fn (ProfessionalSchedule $s) => (strtotime($s->ends_local) - strtotime($s->starts_local)) / 60;
 
-        $branches = Branch::where('tenant_id', $tenantId)->where('status', 'active')->when(Access::branchLimit($user), fn ($q, $id) => $q->where('id', $id))->orderBy('name')->get(['id', 'name'])
-            ->map(function (Branch $branch) use ($professionals, $schedules, $minutes, $all, $today) {
+        $branches = Branch::where('tenant_id', $tenantId)->where('status', 'active')->when(Access::branchLimit($user), fn ($q, $id) => $q->where('id', $id))->orderBy('name')->get(['id', 'name', 'timezone'])
+            ->map(function (Branch $branch) use ($professionals, $schedules, $minutes, $all, $today, $week, $user) {
                 $here = $schedules->where('branch_id', $branch->id);
                 $later = $all->where('branch_id', $branch->id)->filter(fn (ProfessionalSchedule $s) => (ProfessionalSchedule::dateOf($s->valid_from ?? null) ?? '') > $today);
 
@@ -46,6 +51,7 @@ class ProfessionalScheduleController extends Controller
                     'id'    => $branch->id,
                     'name'  => $branch->name,
                     'hours' => (object) BranchHours::of($branch->id),
+                    'week'  => $week && $user->tenant instanceof \App\Models\Tenant ? $this->weekDetail($user->tenant, $branch, $week, $professionals->pluck('id')->all()) : null,
                     'professionals' => $professionals
                         ->filter(fn (Professional $p) => $here->contains('professional_id', $p->id) || $later->contains('professional_id', $p->id))
                         ->map(function (Professional $p) use ($here, $minutes, $later) {
@@ -56,6 +62,7 @@ class ProfessionalScheduleController extends Controller
                                 'display_name' => $p->display_name,
                                 'weekly_minutes' => (int) $own->sum($minutes),
                                 'ranges'       => $own->map(fn (ProfessionalSchedule $s) => [
+                                    'id'      => $s->id,
                                     'weekday' => $s->weekday,
                                     'starts'  => substr($s->starts_local, 0, 5),
                                     'ends'    => substr($s->ends_local, 0, 5),
@@ -76,6 +83,53 @@ class ProfessionalScheduleController extends Controller
                 ->map(fn (Professional $p) => ['id' => $p->id, 'display_name' => $p->display_name])
                 ->values(),
         ]);
+    }
+
+    private function weekDetail(\App\Models\Tenant $tenant, Branch $branch, \Illuminate\Support\Carbon $week, array $professionalIds): array
+    {
+        $zone = \App\Support\AppointmentScheduler::timezone($branch, $tenant);
+        $start = \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $week->format('Y-m-d'), $zone)->startOfDay();
+        $end = $start->copy()->addDays(7);
+        $blocks = \App\Models\AvailabilityBlock::where('tenant_id', $tenant->id)
+            ->where(fn ($q) => $q->whereIn('professional_id', $professionalIds)->orWhere(fn ($q) => $q->whereNull('professional_id')->where('branch_id', $branch->id)))
+            ->where('starts_at', '<', $end->toIso8601String())
+            ->where('ends_at', '>', $start->toIso8601String())
+            ->orderBy('starts_at')
+            ->get();
+        $days = [];
+        $absences = [];
+
+        for ($i = 0; $i < 7; $i++) {
+            $dayStart = $start->copy()->addDays($i);
+            $dayEnd = $dayStart->copy()->addDay();
+            $closure = \App\Support\Holidays::closure($tenant, $branch->id, $dayStart->format('Y-m-d'));
+            $days[] = [
+                'weekday' => $dayStart->dayOfWeek,
+                'date'    => $dayStart->format('Y-m-d'),
+                'holiday' => $closure ? ['name' => $closure['name'], 'open_from' => $closure['from'], 'open_until' => $closure['until']] : null,
+            ];
+
+            foreach ($blocks as $block) {
+                $from = \Illuminate\Support\Carbon::parse($block->starts_at)->setTimezone($zone);
+                $to = \Illuminate\Support\Carbon::parse($block->ends_at)->setTimezone($zone);
+
+                if (!$from->lt($dayEnd) || !$dayStart->lt($to)) {
+                    continue;
+                }
+
+                $kind = $block->kindKey();
+                $absences[] = [
+                    'professional_id' => $block->professional_id,
+                    'weekday'         => $dayStart->dayOfWeek,
+                    'starts'          => $from->lte($dayStart) ? '00:00' : $from->format('H:i'),
+                    'ends'            => $to->gte($dayEnd) ? '24:00' : $to->format('H:i'),
+                    'kind_label'      => \App\Models\AvailabilityBlock::KINDS[$kind] ?? \App\Models\AvailabilityBlock::KINDS[\App\Models\AvailabilityBlock::KIND_OTHER],
+                    'reason'          => $block->reason,
+                ];
+            }
+        }
+
+        return ['start' => $start->format('Y-m-d'), 'days' => $days, 'absences' => $absences];
     }
 
     public function show(Request $request, string $professional)
@@ -200,6 +254,65 @@ class ProfessionalScheduleController extends Controller
         }
 
         return response()->json($this->payload($professional) + ['outside' => $this->outside($professional, $branch), 'branch_closed' => $this->beyondBranch($branch, $periods)]);
+    }
+
+    public function moveRange(Request $request, string $schedule)
+    {
+        $tenantId = $request->user()->tenant_id;
+        abort_unless($tenantId !== null, 403);
+
+        $validated = $request->validate([
+            'weekday' => 'required|integer|between:0,6',
+            'starts'  => 'required|date_format:H:i',
+            'ends'    => 'required|date_format:H:i',
+        ]);
+
+        $row = ProfessionalSchedule::where('tenant_id', $tenantId)->findOrFail($schedule);
+        Access::assertBranch($request->user(), $row->branch_id, true);
+        $professional = Professional::where('tenant_id', $tenantId)->findOrFail($row->professional_id);
+        $branch = Branch::where('tenant_id', $tenantId)->findOrFail($row->branch_id);
+        $weekday = (int) $validated['weekday'];
+        $day = self::WEEKDAYS[$weekday];
+
+        if ($validated['ends'] <= $validated['starts']) {
+            throw ValidationException::withMessages(['ends' => "El {$day}, la hora de fin debe ser posterior a la de inicio."]);
+        }
+
+        $period = ['valid_from' => ProfessionalSchedule::dateOf($row->valid_from ?? null), 'valid_until' => ProfessionalSchedule::dateOf($row->valid_until ?? null)];
+        $clash = ProfessionalSchedule::where('professional_id', $row->professional_id)
+            ->where('id', '!=', $row->id)
+            ->where('weekday', $weekday)
+            ->get()
+            ->first(fn (ProfessionalSchedule $other) => $this->periodsOverlap($period, ['valid_from' => ProfessionalSchedule::dateOf($other->valid_from ?? null), 'valid_until' => ProfessionalSchedule::dateOf($other->valid_until ?? null)])
+                && $validated['starts'] < substr($other->ends_local, 0, 5)
+                && substr($other->starts_local, 0, 5) < $validated['ends']);
+
+        if ($clash) {
+            throw ValidationException::withMessages(['starts' => $clash->branch_id === $row->branch_id
+                ? "El {$day} se cruzaría con su otro tramo de " . substr($clash->starts_local, 0, 5) . ' a ' . substr($clash->ends_local, 0, 5) . '.'
+                : "El {$day} se cruzaría con su horario en otra sede (" . substr($clash->starts_local, 0, 5) . '–' . substr($clash->ends_local, 0, 5) . ').']);
+        }
+
+        $previous = $this->summary($professional, $branch);
+        $row->update(['weekday' => $weekday, 'starts_local' => $validated['starts'], 'ends_local' => $validated['ends']]);
+        [$before, $after] = Audit::changed(['schedule' => $previous], ['schedule' => $this->summary($professional, $branch)]);
+
+        if ($after) {
+            Audit::log($request, 'schedule.updated', [
+                'tenant'       => $tenantId,
+                'entity_type'  => 'professional',
+                'entity_id'    => $professional->id,
+                'entity_label' => $professional->display_name,
+                'branch_id'    => $branch->id,
+                'before'       => $before,
+                'after'        => $after + ['branch' => $branch->name],
+            ]);
+        }
+
+        return response()->json([
+            'outside'       => $this->outside($professional, $branch),
+            'branch_closed' => $this->beyondBranch($branch, collect([$period + ['ranges' => [['weekday' => $weekday, 'starts' => $validated['starts'], 'ends' => $validated['ends']]]]])),
+        ]);
     }
 
     private function beyondBranch(Branch $branch, \Illuminate\Support\Collection $periods): array

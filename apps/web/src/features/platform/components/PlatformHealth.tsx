@@ -4,44 +4,15 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AlertTriangle, HeartPulse, ShieldAlert, ShieldCheck, ShieldQuestion, TrendingUp } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { DataTable, type Column, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import { apiError } from '@/features/appointments/appointments';
 
-interface Row {
-  id: string;
-  name: string;
-  plan: string | null;
-  status: string;
-  status_label: string;
-  score: number;
-  level: 'high' | 'medium' | 'low';
-  signals: { key: string; label: string }[];
-  alert: boolean;
-  trial_days_left: number | null;
-  days_away: number | null;
-  last_login_at: string | null;
-  appointments: number;
-  customers: number;
-  failed: number;
-  whatsapp_percent?: number | null;
-  upsell?: boolean;
-  top?: { key: string; label: string; used: number; limit: number | null; percent: number | null } | null;
-}
+type Row = PlataformaSchemas['HealthRow'];
 
-interface Payload {
-  summary: { high: number; medium: number; low: number; alerts: number };
-  alerts: Row[];
-  upsell?: Row[];
-  whatsapp_alert?: number;
-  rows: Row[];
-  signals: { key: string; label: string }[];
-  idle_days: number;
-  trial_days: number;
-  low_use: number;
-  login_ready: boolean;
-}
+type Payload = PlataformaSchemas['HealthReport'];
 
 const LEVEL = {
   high: { label: 'Riesgo alto', tone: 'bg-rose-50 text-rose-700' },

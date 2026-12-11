@@ -1,0 +1,1355 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Canales e integraciones de la empresa
+  version: 1.0.0
+  description: "Respuestas de la configuración de canales (WhatsApp, SMS, correo, asistente con IA), página de reservas y enlaces, pagos en línea, transferencias y facturación electrónica que usa el panel. Los tipos se generan con npm run contracts en la raíz."
+servers:
+  - url: /api
+paths:
+  /messaging/whatsapp:
+    get:
+      operationId: getMessagingWhatsapp
+      summary: "WhatsApp de la empresa, avisos, reglas y asistente"
+      responses:
+        '200':
+          description: "WhatsApp de la empresa, avisos, reglas y asistente"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppSettings'
+    put:
+      operationId: putMessagingWhatsapp
+      summary: Conectar WhatsApp
+      responses:
+        '200':
+          description: Conectar WhatsApp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppResult'
+    delete:
+      operationId: deleteMessagingWhatsapp
+      summary: Desconectar WhatsApp
+      responses:
+        '200':
+          description: Desconectar WhatsApp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppResult'
+  /messaging/whatsapp/test:
+    post:
+      operationId: postMessagingWhatsappTest
+      summary: Probar WhatsApp
+      responses:
+        '200':
+          description: Probar WhatsApp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppResult'
+  /messaging/whatsapp/rules:
+    put:
+      operationId: putMessagingWhatsappRules
+      summary: Guardar las reglas de WhatsApp y del asistente
+      responses:
+        '200':
+          description: Guardar las reglas de WhatsApp y del asistente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppResult'
+  /messaging/whatsapp/templates:
+    get:
+      operationId: getMessagingWhatsappTemplates
+      summary: Plantillas aprobadas en la cuenta de WhatsApp
+      responses:
+        '200':
+          description: Plantillas aprobadas en la cuenta de WhatsApp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppTemplates'
+  /messaging/assistant:
+    put:
+      operationId: putMessagingAssistant
+      summary: Guardar la clave del asistente con IA
+      responses:
+        '200':
+          description: Guardar la clave del asistente con IA
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantSaved'
+    delete:
+      operationId: deleteMessagingAssistant
+      summary: Quitar la clave del asistente con IA
+      responses:
+        '200':
+          description: Quitar la clave del asistente con IA
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantSaved'
+  /messaging/assistant/test:
+    post:
+      operationId: postMessagingAssistantTest
+      summary: Probar el asistente con IA
+      responses:
+        '200':
+          description: Probar el asistente con IA
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantSaved'
+  /messaging/email/bounces:
+    get:
+      operationId: getMessagingEmailBounces
+      summary: Correos que rebotaron
+      responses:
+        '200':
+          description: Correos que rebotaron
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailBounces'
+  /messaging/email/bounces/{suppression}:
+    delete:
+      operationId: deleteMessagingEmailBouncesBysuppression
+      summary: Quitar un correo de la lista de rebotes
+      parameters:
+        - in: path
+          name: suppression
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quitar un correo de la lista de rebotes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailBounces'
+  /integrations/sms:
+    get:
+      operationId: getIntegrationsSms
+      summary: SMS de la empresa
+      responses:
+        '200':
+          description: SMS de la empresa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmsSettings'
+    put:
+      operationId: putIntegrationsSms
+      summary: Conectar el SMS
+      responses:
+        '200':
+          description: Conectar el SMS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmsResult'
+    delete:
+      operationId: deleteIntegrationsSms
+      summary: Quitar el SMS
+      responses:
+        '200':
+          description: Quitar el SMS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmsResult'
+  /integrations/sms/test:
+    post:
+      operationId: postIntegrationsSmsTest
+      summary: Probar el SMS
+      responses:
+        '200':
+          description: Probar el SMS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationTest'
+  /integrations:
+    get:
+      operationId: getIntegrations
+      summary: Pagos en línea de la empresa
+      responses:
+        '200':
+          description: Pagos en línea de la empresa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyIntegrations'
+  /integrations/payments:
+    put:
+      operationId: putIntegrationsPayments
+      summary: Elegir o conectar la pasarela de pagos
+      responses:
+        '200':
+          description: Elegir o conectar la pasarela de pagos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyIntegrations'
+  /integrations/payments/test:
+    post:
+      operationId: postIntegrationsPaymentsTest
+      summary: Probar la pasarela de pagos
+      responses:
+        '200':
+          description: Probar la pasarela de pagos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationTest'
+  /integrations/payment-webhooks:
+    get:
+      operationId: getIntegrationsPaymentWebhooks
+      summary: Avisos recibidos de la pasarela
+      responses:
+        '200':
+          description: Avisos recibidos de la pasarela
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayWebhooks'
+  /integrations/payment-webhooks/{webhook}/retry:
+    post:
+      operationId: postIntegrationsPaymentWebhooksBywebhookRetry
+      summary: Reintentar un aviso de la pasarela
+      parameters:
+        - in: path
+          name: webhook
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Reintentar un aviso de la pasarela
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayWebhookRetried'
+  /payment-qr/{method}:
+    put:
+      operationId: putPaymentQrBymethod
+      summary: Guardar el QR de Yape o Plin
+      parameters:
+        - in: path
+          name: method
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Guardar el QR de Yape o Plin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentQrSaved'
+    delete:
+      operationId: deletePaymentQrBymethod
+      summary: Quitar el QR de Yape o Plin
+      parameters:
+        - in: path
+          name: method
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quitar el QR de Yape o Plin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentQrSaved'
+  /integrations/transfer:
+    get:
+      operationId: getIntegrationsTransfer
+      summary: Pago por transferencia
+      responses:
+        '200':
+          description: Pago por transferencia
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferSettings'
+    put:
+      operationId: putIntegrationsTransfer
+      summary: Guardar el pago por transferencia
+      responses:
+        '200':
+          description: Guardar el pago por transferencia
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferSaved'
+  /integrations/invoicing:
+    get:
+      operationId: getIntegrationsInvoicing
+      summary: Facturación electrónica
+      responses:
+        '200':
+          description: Facturación electrónica
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoicing'
+    put:
+      operationId: putIntegrationsInvoicing
+      summary: Elegir o conectar el proveedor de facturación
+      responses:
+        '200':
+          description: Elegir o conectar el proveedor de facturación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoicingResult'
+  /integrations/invoicing/test:
+    post:
+      operationId: postIntegrationsInvoicingTest
+      summary: Probar la facturación electrónica
+      responses:
+        '200':
+          description: Probar la facturación electrónica
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoicingResult'
+  /integrations/invoicing/series:
+    put:
+      operationId: putIntegrationsInvoicingSeries
+      summary: Guardar las series de comprobantes
+      responses:
+        '200':
+          description: Guardar las series de comprobantes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoicingResult'
+  /booking-page:
+    get:
+      operationId: getBookingPage
+      summary: Página de reservas
+      responses:
+        '200':
+          description: Página de reservas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+    put:
+      operationId: putBookingPage
+      summary: Guardar la página de reservas
+      responses:
+        '200':
+          description: Guardar la página de reservas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+  /booking-page/publish:
+    put:
+      operationId: putBookingPagePublish
+      summary: Publicar u ocultar la página de reservas
+      responses:
+        '200':
+          description: Publicar u ocultar la página de reservas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+  /booking-page/slug:
+    put:
+      operationId: putBookingPageSlug
+      summary: Cambiar la dirección de la página
+      responses:
+        '200':
+          description: Cambiar la dirección de la página
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+  /booking-page/cover:
+    delete:
+      operationId: deleteBookingPageCover
+      summary: Quitar la portada
+      responses:
+        '200':
+          description: Quitar la portada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+  /link-page:
+    get:
+      operationId: getLinkPage
+      summary: Página de enlaces y canales de medición
+      responses:
+        '200':
+          description: Página de enlaces y canales de medición
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkPage'
+    put:
+      operationId: putLinkPage
+      summary: Guardar la página de enlaces
+      responses:
+        '200':
+          description: Guardar la página de enlaces
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkPage'
+  /link-page/channels:
+    put:
+      operationId: putLinkPageChannels
+      summary: Guardar los canales de medición
+      responses:
+        '200':
+          description: Guardar los canales de medición
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkPage'
+components:
+  schemas:
+    WhatsAppState:
+      type: string
+      enum: [not_ready, none, simulated, untested, ok, error]
+    WhatsAppStatus:
+      type: object
+      required: [state, label, channel]
+      properties:
+        state:
+          $ref: '#/components/schemas/WhatsAppState'
+        label:
+          type: string
+        channel:
+          type: string
+          enum: [email, whatsapp, both]
+    PaymentQr:
+      type: object
+      required: [image, holder]
+      properties:
+        image:
+          type: string
+        holder:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+        branch:
+          type: boolean
+    BranchPaymentQr:
+      type: object
+      required: [branch_id, branch_name, method, image, holder, updated_at]
+      properties:
+        branch_id:
+          type: string
+        branch_name:
+          type: string
+        method:
+          type: string
+          enum: [yape, plin]
+        image:
+          type: string
+        holder:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+    AssistantAi:
+      type: object
+      required: [ready, own, platform, providers, quota, log]
+      properties:
+        ready:
+          type: boolean
+        own:
+          type: object
+          required: [provider, label, model, key_saved, saved_at]
+          properties:
+            provider:
+              type: string
+            label:
+              type: string
+            model:
+              type: string
+              nullable: true
+            key_saved:
+              type: string
+              nullable: true
+            saved_at:
+              type: string
+              nullable: true
+          nullable: true
+        platform:
+          type: object
+          required: [label]
+          properties:
+            label:
+              type: string
+          nullable: true
+        providers:
+          type: array
+          items:
+            type: object
+            required: [key, label, default_model]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              default_model:
+                type: string
+        quota:
+          type: object
+          required: [limit, used, reached]
+          properties:
+            limit:
+              type: number
+              nullable: true
+            used:
+              type: number
+            reached:
+              type: boolean
+            unit:
+              type: string
+              enum: [replies, conversations]
+            source:
+              type: string
+              enum: [plan, addon]
+        log:
+          type: array
+          items:
+            $ref: '#/components/schemas/IntegrationLogEntry'
+    BookingPage:
+      type: object
+      required: [url, slug, open, module, enabled, page]
+      properties:
+        url:
+          type: string
+        slug:
+          type: string
+        open:
+          type: boolean
+        module:
+          type: boolean
+        enabled:
+          type: boolean
+        published:
+          type: boolean
+        widget:
+          type: string
+        button:
+          type: string
+        policies:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
+        page:
+          type: object
+          required: [title, description, cover_url, socials, show_policies]
+          properties:
+            title:
+              type: string
+            description:
+              type: string
+              nullable: true
+            cover_url:
+              type: string
+              nullable: true
+            socials:
+              type: object
+              additionalProperties:
+                type: string
+                nullable: true
+            show_policies:
+              type: boolean
+    Social:
+      type: string
+      enum: [instagram, facebook, tiktok, whatsapp]
+    LinkConfig:
+      type: object
+      required: [enabled, title, bio, links, show_reviews, show_whatsapp, show_location]
+      properties:
+        enabled:
+          type: boolean
+        title:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        links:
+          type: array
+          items:
+            type: object
+            required: [label, url]
+            properties:
+              label:
+                type: string
+              url:
+                type: string
+        show_reviews:
+          type: boolean
+        show_whatsapp:
+          type: boolean
+        show_location:
+          type: boolean
+        show_promotions:
+          type: boolean
+        show_gift_cards:
+          type: boolean
+    LinkPage:
+      type: object
+      required: [link_page, link_page_url, channels, channels_ready, google, tracking, open]
+      properties:
+        visits:
+          type: object
+          required: [last_30, bookings_30, total]
+          properties:
+            last_30:
+              type: number
+            bookings_30:
+              type: number
+            total:
+              type: number
+          nullable: true
+        link_page:
+          $ref: '#/components/schemas/LinkConfig'
+        link_page_url:
+          type: string
+        channels:
+          type: array
+          items:
+            type: object
+            required: [key, label, url]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              url:
+                type: string
+        channels_ready:
+          type: boolean
+        google:
+          type: object
+          required: [enabled, booking_url, reserve]
+          properties:
+            enabled:
+              type: boolean
+            booking_url:
+              type: string
+            reserve:
+              type: object
+              required: [available, message]
+              properties:
+                available:
+                  type: boolean
+                message:
+                  type: string
+        tracking:
+          type: object
+          required: [ga4_id, meta_pixel_id]
+          properties:
+            ga4_id:
+              type: string
+              nullable: true
+            meta_pixel_id:
+              type: string
+              nullable: true
+        open:
+          type: boolean
+        has_whatsapp:
+          type: boolean
+    Suppression:
+      type: object
+      required: [id, email, reason, reason_label, provider, hits, at]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        reason:
+          type: string
+          enum: [bounce, complaint]
+        reason_label:
+          type: string
+        provider:
+          type: string
+        hits:
+          type: number
+        at:
+          type: string
+    EmailBounces:
+      type: object
+      required: [ready, url, items]
+      properties:
+        ready:
+          type: boolean
+        url:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Suppression'
+    GatewayWebhook:
+      type: object
+      required: [id, provider, provider_label, topic, reference, status, status_label, message, attempts, repeats, can_retry, next_retry_at, at]
+      properties:
+        id:
+          type: string
+        provider:
+          type: string
+        provider_label:
+          type: string
+        topic:
+          type: string
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [received, processed, ignored, duplicate, failed, gave_up, rejected]
+        status_label:
+          type: string
+        message:
+          type: string
+          nullable: true
+        attempts:
+          type: number
+        repeats:
+          type: number
+        can_retry:
+          type: boolean
+        next_retry_at:
+          type: string
+          nullable: true
+        at:
+          type: string
+    IntegrationLogEntry:
+      type: object
+      required: [id, kind, kind_label, provider, action, action_label, ok, message, at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        kind_label:
+          type: string
+        provider:
+          type: string
+        action:
+          type: string
+        action_label:
+          type: string
+        ok:
+          type: boolean
+        message:
+          type: string
+          nullable: true
+        at:
+          type: string
+    ProviderOption:
+      type: object
+      required: [key, label, connectable, saved]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        connectable:
+          type: boolean
+        saved:
+          type: object
+          required: [public_key, secret_key, saved_at]
+          properties:
+            public_key:
+              type: string
+              nullable: true
+            secret_key:
+              type: string
+              nullable: true
+            webhook_secret:
+              type: string
+              nullable: true
+            username:
+              type: string
+              nullable: true
+            saved_at:
+              type: string
+            mode:
+              type: string
+              nullable: true
+          nullable: true
+    PaymentEvent:
+      type: object
+      required: [id, provider, event, status, message, description, amount, currency, at]
+      properties:
+        id:
+          type: string
+        provider:
+          type: string
+        event:
+          type: string
+        status:
+          type: string
+          enum: [processed, duplicate, ignored, refunded, error]
+        message:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        amount:
+          type: number
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+        at:
+          type: string
+    CompanyIntegrations:
+      type: object
+      required: [payments, events, qr, qr_branches, branches]
+      properties:
+        payments:
+          type: object
+          required: [active, chosen, status, mode, account, currency, simulation, webhook_url, providers, link_hours]
+          properties:
+            active:
+              type: string
+            chosen:
+              type: string
+            status:
+              type: string
+            mode:
+              type: string
+              nullable: true
+            account:
+              type: string
+              nullable: true
+            currency:
+              type: string
+              nullable: true
+            simulation:
+              type: boolean
+            webhook_url:
+              type: string
+            culqi_webhook_url:
+              type: string
+            izipay_webhook_url:
+              type: string
+            log:
+              type: array
+              items:
+                $ref: '#/components/schemas/IntegrationLogEntry'
+            connected:
+              type: array
+              items:
+                type: string
+            providers:
+              type: array
+              items:
+                $ref: '#/components/schemas/ProviderOption'
+            link_hours:
+              type: number
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentEvent'
+        qr:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PaymentQr'
+        qr_branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchPaymentQr'
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+    Invoicing:
+      type: object
+      required: [module_on, provider, active, mode, saved, test, series, defaults, branch_series_ready, electronic_ready, branches, pending, void_days, can_edit_all_branches]
+      properties:
+        module_on:
+          type: boolean
+        provider:
+          type: string
+          enum: [simulated, nubefact]
+        active:
+          type: string
+        mode:
+          type: string
+          enum: [sandbox, production]
+          nullable: true
+        saved:
+          type: object
+          required: [route, token, saved_at]
+          properties:
+            route:
+              type: string
+              nullable: true
+            token:
+              type: string
+              nullable: true
+            saved_at:
+              type: string
+          nullable: true
+        test:
+          type: object
+          required: [ok, message, at]
+          properties:
+            ok:
+              type: boolean
+            message:
+              type: string
+              nullable: true
+            at:
+              type: string
+          nullable: true
+        series:
+          $ref: '#/components/schemas/Series'
+        defaults:
+          $ref: '#/components/schemas/Series'
+        branch_series_ready:
+          type: boolean
+        electronic_ready:
+          type: boolean
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name, series]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              series:
+                $ref: '#/components/schemas/Series'
+        pending:
+          type: number
+        void_days:
+          type: number
+        can_edit_all_branches:
+          type: boolean
+    Series:
+      type: object
+      additionalProperties:
+        type: string
+    SeriesKey:
+      type: string
+      enum: [boleta, factura, nota_boleta, nota_factura]
+    SmsProvider:
+      type: object
+      required: [key, label, fields, hint]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+        hint:
+          type: string
+    SmsSettings:
+      type: object
+      required: [ready, simulation, connected, provider, saved, providers, log]
+      properties:
+        ready:
+          type: boolean
+        simulation:
+          type: boolean
+        connected:
+          type: boolean
+        provider:
+          type: string
+        saved:
+          type: object
+          required: [key_id, secret, region, sender, saved_at]
+          properties:
+            key_id:
+              type: string
+              nullable: true
+            secret:
+              type: string
+              nullable: true
+            region:
+              type: string
+              nullable: true
+            sender:
+              type: string
+              nullable: true
+            saved_at:
+              type: string
+              nullable: true
+          nullable: true
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/SmsProvider'
+        log:
+          type: array
+          items:
+            $ref: '#/components/schemas/IntegrationLogEntry'
+    Field:
+      type: string
+      enum: [key_id, secret, region, sender]
+    TransferAccount:
+      type: object
+      required: [bank, holder, account_number]
+      properties:
+        id:
+          type: string
+        bank:
+          type: string
+        holder:
+          type: string
+        account_number:
+          type: string
+        cci:
+          type: string
+    TransferConfig:
+      type: object
+      required: [enabled, accounts, yape_phone, plin_phone, hold_hours, review_text]
+      properties:
+        enabled:
+          type: boolean
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferAccount'
+        yape_phone:
+          type: string
+          nullable: true
+        plin_phone:
+          type: string
+          nullable: true
+        hold_hours:
+          type: number
+        review_text:
+          type: string
+    WhatsAppRules:
+      type: object
+      required: [channel, consent, assistant_enabled, blocked_words, assistant_can_book, assistant_handoff_minutes]
+      properties:
+        channel:
+          type: string
+          enum: [email, whatsapp, both]
+        consent:
+          type: string
+          enum: [required, unless_revoked]
+        assistant_enabled:
+          type: boolean
+        assistant_module:
+          type: boolean
+        blocked_words:
+          type: string
+        assistant_can_book:
+          type: boolean
+        assistant_handoff_minutes:
+          type: number
+    WhatsAppSettings:
+      type: object
+      required: [status, simulate_forced, webhook_url, config, notices, rules, assistant, log, waiting]
+      properties:
+        status:
+          $ref: '#/components/schemas/WhatsAppStatus'
+        simulate_forced:
+          type: boolean
+        webhook_url:
+          type: string
+        config:
+          type: object
+          required: [provider, phone_number_id, business_account_id, display_phone, token_saved, app_secret_saved, verify_token, templates, tested_at, test_message, saved_at]
+          properties:
+            provider:
+              type: string
+              enum: [simulated, cloud, "360dialog"]
+            phone_number_id:
+              type: string
+            business_account_id:
+              type: string
+            display_phone:
+              type: string
+            token_saved:
+              type: string
+              nullable: true
+            app_secret_saved:
+              type: string
+              nullable: true
+            verify_token:
+              type: string
+              nullable: true
+            templates:
+              type: object
+              additionalProperties:
+                $ref: '#/components/schemas/Template'
+            tested_at:
+              type: string
+              nullable: true
+            test_message:
+              type: string
+              nullable: true
+            saved_at:
+              type: string
+              nullable: true
+          nullable: true
+        notices:
+          type: array
+          items:
+            type: object
+            required: [kind, label, vars]
+            properties:
+              kind:
+                type: string
+              label:
+                type: string
+              vars:
+                type: array
+                items:
+                  type: object
+                  required: [position, token, label]
+                  properties:
+                    position:
+                      type: number
+                    token:
+                      type: string
+                    label:
+                      type: string
+        rules:
+          $ref: '#/components/schemas/WhatsAppRules'
+        assistant:
+          type: object
+          required: [provider, connected, stats, ai]
+          properties:
+            provider:
+              type: string
+            connected:
+              type: boolean
+            stats:
+              type: array
+              items:
+                type: object
+                required: [action, label, total]
+                properties:
+                  action:
+                    type: string
+                  label:
+                    type: string
+                  total:
+                    type: number
+            ai:
+              $ref: '#/components/schemas/AssistantAi'
+        log:
+          type: array
+          items:
+            $ref: '#/components/schemas/IntegrationLogEntry'
+        waiting:
+          type: number
+        meta_templates:
+          $ref: '#/components/schemas/MetaTemplatesInfo'
+    Template:
+      type: object
+      required: [name, language]
+      properties:
+        name:
+          type: string
+        language:
+          type: string
+    CatalogTemplate:
+      type: object
+      required: [id, name, language, status, status_label, category, body, params, reason, submitted_at, synced_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        language:
+          type: string
+        status:
+          type: string
+          enum: [APPROVED, PENDING, REJECTED, PAUSED, DISABLED, DELETED, UNKNOWN]
+        status_label:
+          type: string
+        category:
+          type: string
+          nullable: true
+        body:
+          type: string
+        params:
+          type: number
+        reason:
+          type: string
+          nullable: true
+        submitted_at:
+          type: string
+          nullable: true
+        synced_at:
+          type: string
+          nullable: true
+    MetaTemplatesInfo:
+      type: object
+      required: [ready, verifiable, catalog, synced_at, categories]
+      properties:
+        ready:
+          type: boolean
+        verifiable:
+          type: boolean
+        catalog:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogTemplate'
+        synced_at:
+          type: string
+          nullable: true
+        categories:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+    Outcome:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+          nullable: true
+    IntegrationTest:
+      type: object
+      required: [ok, message]
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+          nullable: true
+    AssistantSaved:
+      allOf:
+        - $ref: '#/components/schemas/Outcome'
+        - type: object
+          required: [ai]
+          properties:
+            ai:
+              $ref: '#/components/schemas/AssistantAi'
+    GatewayWebhooks:
+      type: object
+      required: [ready, webhooks]
+      properties:
+        ready:
+          type: boolean
+        webhooks:
+          type: array
+          items:
+            $ref: '#/components/schemas/GatewayWebhook'
+    PaymentQrSaved:
+      type: object
+      required: [qr, qr_branches]
+      properties:
+        qr:
+          type: object
+          properties:
+            yape:
+              $ref: '#/components/schemas/PaymentQr'
+            plin:
+              $ref: '#/components/schemas/PaymentQr'
+        qr_branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchPaymentQr'
+    InvoicingResult:
+      allOf:
+        - $ref: '#/components/schemas/Invoicing'
+        - $ref: '#/components/schemas/Outcome'
+    SmsResult:
+      allOf:
+        - $ref: '#/components/schemas/SmsSettings'
+        - $ref: '#/components/schemas/Outcome'
+    WhatsAppResult:
+      allOf:
+        - $ref: '#/components/schemas/WhatsAppSettings'
+        - $ref: '#/components/schemas/Outcome'
+    TransferSettings:
+      type: object
+      required: [transfer, gateway]
+      properties:
+        transfer:
+          $ref: '#/components/schemas/TransferConfig'
+        gateway:
+          type: string
+          nullable: true
+        message:
+          type: string
+    MetaTemplate:
+      type: object
+      required: [name, language, params, body]
+      properties:
+        name:
+          type: string
+        language:
+          type: string
+        params:
+          type: number
+        body:
+          type: string
+    WhatsAppTemplates:
+      type: object
+      required: [ok, message, templates]
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+          nullable: true
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/MetaTemplate'
+        catalog:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogTemplate'
+    TransferSaved:
+      type: object
+      required: [transfer, message]
+      properties:
+        transfer:
+          $ref: '#/components/schemas/TransferConfig'
+        message:
+          type: string
+    GatewayWebhookRetried:
+      type: object
+      required: [message, webhooks]
+      properties:
+        message:
+          type: string
+        webhooks:
+          type: array
+          items:
+            $ref: '#/components/schemas/GatewayWebhook'

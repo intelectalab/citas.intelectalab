@@ -2,32 +2,34 @@
 
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useServerList } from '@/app/components/ui/table/useServerList';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { Eye, HandCoins, Receipt, RotateCcw } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { CustomerLink } from '@/app/components/common/PersonLink';
-import { api } from '@/lib/axios';
 import type { VentasSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
-import { dayOf, toISO } from '@/app/components/ui/table/dateFilters';
-import { currentCurrency } from '@/lib/currency';
 import { money, momentOf, SALE_BADGES, type SaleRow, type UnbilledAppointment } from '../sales';
 import SaleDetailPanel from './SaleDetailPanel';
 import ChargePanel from './ChargePanel';
 import { useVocabulary } from '@/hooks/useVocabulary';
 
-const VIEWS: { id: string; label: string; test: (sale: SaleRow) => boolean }[] = [
-  { id: 'all', label: 'Todas', test: () => true },
-  { id: 'open', label: 'Por cobrar', test: (s) => s.status === 'pending' || s.status === 'partial' },
-  { id: 'paid', label: 'Pagadas', test: (s) => s.status === 'paid' },
-  { id: 'refunded', label: 'Con devolución', test: (s) => s.refunded > 0 && s.status !== 'void' },
-  { id: 'void', label: 'Anuladas', test: (s) => s.status === 'void' },
+const VIEWS: { id: 'all' | 'open' | 'paid' | 'refunded' | 'void'; label: string }[] = [
+  { id: 'all', label: 'Todas' },
+  { id: 'open', label: 'Por cobrar' },
+  { id: 'paid', label: 'Pagadas' },
+  { id: 'refunded', label: 'Con devolución' },
+  { id: 'void', label: 'Anuladas' },
 ];
 
-const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const unbilledRow = (a: UnbilledAppointment): SaleRow => ({
+  id: `unbilled-${a.appointment_id}`, code: 'Sin venta', status: 'pending' as const, status_label: 'Atendida sin cobrar', created_at: a.at,
+  branch_id: a.branch_id, branch_name: a.branch_name, customer: a.customer, appointment_code: a.appointment_code, detail: a.detail ?? '',
+  total: a.total, paid: 0, balance: a.total, refunded: 0, invoice_number: null, invoice_label: null, unbilled: true, appointment_id: a.appointment_id,
+});
 
 export const ITEM_TYPES: Record<string, string> = { service: 'Servicios', product: 'Productos', package: 'Paquetes', deposit: 'Adelantos', penalty: 'Penalidades', gift_card: 'Gift cards' };
 
@@ -38,39 +40,32 @@ export interface SalesFilter {
   to?: string;
 }
 
-const typesOf = (sale: SaleRow) => sale.item_types ?? (sale.unbilled ? ['service'] : []);
 
 export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) {
   const vocab = useVocabulary();
   const router = useRouter();
   const { can, hasModule } = useAuth();
-  const [sales, setSales] = useState<SaleRow[] | null>(null);
-  const [refunded30, setRefunded30] = useState<{ total: number; count: number } | null>(null);
   const [view, setView] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState<Record<string, string>>({ branch_id: initial?.branch_id ?? '', status: '', item_type: initial?.item_type ?? '' });
   const initialRange = initial?.from && initial?.to ? { created_at: { kind: 'range' as const, from: initial.from, to: initial.to } } : undefined;
   const [viewing, setViewing] = useState<string | null>(null);
-  const [unbilled, setUnbilled] = useState<SaleRow[] | null>(null);
   const [charging, setCharging] = useState<SaleRow | null>(null);
   const [error, setError] = useState('');
 
-  const load = useCallback(() => {
-    api.get<VentasSchemas['SalesList']>('/sales')
-      .then((res) => {
-        setSales(res.data.sales);
-        setRefunded30(res.data.refunded_30d ?? null);
-        setUnbilled(res.data.unbilled ? (res.data.unbilled as UnbilledAppointment[]).map((a) => ({
-          id: `unbilled-${a.appointment_id}`, code: 'Sin venta', status: 'pending' as const, status_label: 'Atendida sin cobrar', created_at: a.at,
-          branch_id: a.branch_id, branch_name: a.branch_name, customer: a.customer, appointment_code: a.appointment_code, detail: a.detail ?? '',
-          total: a.total, paid: 0, balance: a.total, refunded: 0, invoice_number: null, invoice_label: null, unbilled: true, appointment_id: a.appointment_id,
-        })) : null);
-        setError('');
-      })
-      .catch((err) => setError(apiError(err, 'No se pudieron cargar las ventas.')));
-  }, []);
+  const showUnbilled = view === 'unbilled';
+  const list = useServerList<SaleRow, VentasSchemas['SalesPage']>({
+    url: '/sales',
+    params: { view, search: searchTerm.trim(), ...filters },
+    map: (row) => ('appointment_id' in row && !('code' in row) ? unbilledRow(row as UnbilledAppointment) : row as SaleRow),
+    onError: (err) => setError(apiError(err, 'No se pudieron cargar las ventas.')),
+    onSuccess: () => setError(''),
+  });
+  const page = list.response;
+  const load = list.reload;
+  const rows = list.rows;
+  const refunded30 = page?.refunded_30d ?? null;
 
-  useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('venta');
@@ -79,30 +74,10 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
     window.history.replaceState(null, '', '/sales');
   }, []);
 
-  const all = sales ?? [];
-  const term = normalize(searchTerm.trim());
-  const current = VIEWS.find((v) => v.id === view) ?? VIEWS[0];
-
-  const showUnbilled = view === 'unbilled' && unbilled !== null;
-
-  const rows = (showUnbilled ? unbilled : all).filter((sale) =>
-    (showUnbilled || current.test(sale)) &&
-    (!filters.branch_id || sale.branch_id === filters.branch_id) &&
-    (!filters.status || sale.status === filters.status) &&
-    (!filters.item_type || typesOf(sale).includes(filters.item_type)) &&
-    (!term || normalize(`${sale.code} ${sale.customer?.name ?? ''} ${sale.detail} ${sale.invoice_number ?? ''} ${sale.appointment_code ?? ''}`).includes(term)),
-  );
-
-  const today = toISO(new Date());
-  const ownCurrency = currentCurrency();
-  const others = all.filter((s) => s.currency && s.currency !== ownCurrency).length;
-  const live = all.filter((s) => s.status !== 'void' && (!s.currency || s.currency === ownCurrency));
-  const todays = live.filter((s) => dayOf(s.created_at) === today);
-  const open = all.filter(VIEWS[1].test).filter((s) => !s.currency || s.currency === ownCurrency);
-
-  const branchOptions = [...new Map(all.map((s) => [s.branch_id, s.branch_name ?? 'Sede'])).entries()].map(([value, label]) => ({ value, label }));
-
-  const usedTypes = new Set(all.flatMap(typesOf));
+  const todays = page?.today ?? { count: 0, total: 0 };
+  const open = page?.open ?? { count: 0, total: 0 };
+  const branchOptions = page?.branches ?? [];
+  const usedTypes = new Set(page?.item_types ?? []);
   const typeOptions = Object.entries(ITEM_TYPES).filter(([value]) => usedTypes.has(value) || value === filters.item_type).map(([value, label]) => ({ value, label }));
 
   const filterConfigs: FilterConfig[] = [
@@ -121,24 +96,24 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
 
   const metricCards: MetricCardItem[] = [
     {
-      title: `Vendido hoy · ${todays.length} ${todays.length === 1 ? 'venta' : 'ventas'}`,
-      value: money(todays.reduce((sum, s) => sum + s.total - s.refunded, 0)),
+      title: `Vendido hoy · ${todays.count} ${todays.count === 1 ? 'venta' : 'ventas'}`,
+      value: money(todays.total),
       icon: <Receipt size={18} />,
       iconColorClass: 'text-brand-accent',
       borderColorClass: card('all', 'border-brand-accent ring-2 ring-brand-accent/20'),
       onClick: () => setView('all'),
     },
     {
-      title: `Por cobrar · ${open.length} ${open.length === 1 ? 'venta' : 'ventas'}`,
-      value: money(open.reduce((sum, s) => sum + s.balance, 0)),
+      title: `Por cobrar · ${open.count} ${open.count === 1 ? 'venta' : 'ventas'}`,
+      value: money(open.total),
       icon: <HandCoins size={18} />,
       iconColorClass: 'text-amber-600',
       borderColorClass: card('open', 'border-amber-500 ring-2 ring-amber-500/20'),
       onClick: () => setView(view === 'open' ? 'all' : 'open'),
     },
     {
-      title: refunded30 ? `Devoluciones (30 días) · ${refunded30.count}` : others ? `Devuelto · no suma ${others} en otra moneda` : 'Devuelto',
-      value: money(refunded30 ? refunded30.total : live.reduce((sum, s) => sum + s.refunded, 0)),
+      title: `Devoluciones (30 días) · ${refunded30?.count ?? 0}`,
+      value: money(refunded30?.total ?? 0),
       icon: <RotateCcw size={18} />,
       iconColorClass: 'text-rose-600',
       borderColorClass: card('refunded', 'border-rose-500 ring-2 ring-rose-500/20'),
@@ -199,7 +174,7 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
       cell: (sale) => (
         <div key={`total-${sale.id}`}>
           <span className={`block text-sm font-semibold tabular-nums ${sale.status === 'void' ? 'text-slate-500 line-through' : 'text-slate-800'}`}>{money(sale.total, sale.currency)}</span>
-          {sale.balance > 0 && sale.status !== 'void' && <span className="block text-xs font-semibold text-amber-700 tabular-nums">Falta {money(sale.balance, sale.currency)}</span>}
+          {sale.balance > 0 && sale.status !== 'void' && !sale.deposit_outcome && <span className="block text-xs font-semibold text-amber-700 tabular-nums">Falta {money(sale.balance, sale.currency)}</span>}
           {sale.refunded > 0 && sale.status !== 'void' && <span className="block text-xs font-semibold text-rose-700 tabular-nums">Devuelto {money(sale.refunded, sale.currency)}</span>}
         </div>
       ),
@@ -240,8 +215,8 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
         primaryActionLabel="Nueva venta"
         onPrimaryAction={hasModule('pos') && can('pos.view') && can('pos.create') ? () => router.push('/pos') : undefined}
         tabs={[
-          ...VIEWS.map((v) => ({ id: v.id, label: v.label, count: all.filter(v.test).length })),
-          ...(unbilled !== null ? [{ id: 'unbilled', label: 'Atendidas sin cobrar', count: unbilled.length }] : []),
+          ...VIEWS.map((v) => ({ id: v.id, label: v.label, count: page?.counts[v.id] })),
+          ...(page?.unbilled_tab || showUnbilled ? [{ id: 'unbilled', label: 'Atendidas sin cobrar', count: page?.counts.unbilled }] : []),
         ]}
         activeTab={view}
         onTabChange={setView}
@@ -262,15 +237,16 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
         ]}
         columns={columns}
         data={rows}
+        server={list.server}
         exportTitle={showUnbilled ? 'Atendidas sin cobrar' : 'Ventas'}
         exportScreen="sales"
         exportColumns={exportColumns}
         getItemKey={(s) => s.id}
-        entityLabel={rows.length === 1 ? 'venta' : 'ventas'}
+        entityLabel={list.server.total === 1 ? 'venta' : 'ventas'}
         metricCards={metricCards}
       />
 
-      {sales && all.length === 0 && (
+      {page && page.counts.all === 0 && page.counts.unbilled === 0 && (
         <p className="text-sm text-slate-500 px-1">Aún no hay ventas. Una venta nace al cobrar una cita: ábrela desde la agenda y usa "Cobrar".</p>
       )}
 

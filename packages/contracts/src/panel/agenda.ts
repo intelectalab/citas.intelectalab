@@ -123,6 +123,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/{appointment}/running-late": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Citas que se retrasan si la atención se alarga */
+        get: operations["appointmentRunningLate"];
+        put?: never;
+        /** Avisar y correr las citas siguientes */
+        post: operations["notifyRunningLate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/appointments/customer-notes": {
         parameters: {
             query?: never;
@@ -174,10 +192,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/bulk-reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reprogramar varias citas a la vez */
+        post: operations["appointmentBulkReschedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        BulkRescheduleResult: {
+            done: number;
+            moved: {
+                id: string;
+                code: string;
+                from: string;
+                to: string;
+            }[];
+            failed: {
+                id: string;
+                code: string | null;
+                message: string;
+            }[];
+            message: string;
+        };
         Availability: {
             date: string;
             duration_minutes: number;
@@ -275,6 +325,11 @@ export interface components {
             own_video_url?: string | null;
             is_virtual?: boolean;
             reschedule_count: number;
+            with_package?: boolean;
+            release_notice?: {
+                cancel: string;
+                no_show: string;
+            } | null;
             series?: {
                 id: string;
                 number: number | null;
@@ -283,6 +338,8 @@ export interface components {
                 following?: number;
             } | null;
             override_reason: string | null;
+            started_at?: string | null;
+            completed_at?: string | null;
             cancel_reason: string | null;
             customer: {
                 id: string;
@@ -386,6 +443,7 @@ export interface components {
             branches: {
                 id: string;
                 name: string;
+                is_main: boolean;
             }[];
             professionals: {
                 id: string;
@@ -454,6 +512,7 @@ export interface components {
                 reason: string | null;
                 kind?: string;
                 class_id?: string;
+                overridable?: boolean;
             }[];
         };
         AgendaDayRoom: {
@@ -474,6 +533,8 @@ export interface components {
             holidays?: {
                 name: string;
                 closed: boolean;
+                open_from?: string;
+                open_until?: string;
             }[];
             professionals: components["schemas"]["AgendaDayProfessional"][];
             rooms?: components["schemas"]["AgendaDayRoom"][];
@@ -500,6 +561,8 @@ export interface components {
                 date: string;
                 name: string;
                 closed: boolean;
+                open_from?: string;
+                open_until?: string;
             }[];
             professionals: components["schemas"]["AgendaRangeProfessional"][];
             blocks: {
@@ -548,14 +611,56 @@ export interface components {
         TimingRow: components["schemas"]["TimingSummary"] & {
             id: string;
             name: string;
+            relative_minutes?: number | null;
         };
         AttentionMetrics: {
             from: string;
             to: string;
             summary: components["schemas"]["TimingSummary"];
+            detail: components["schemas"]["TimingDetailRow"][];
+            options: {
+                branches: components["schemas"]["NamedOption"][];
+                professionals: components["schemas"]["NamedOption"][];
+                services: components["schemas"]["NamedOption"][];
+            };
             by_professional: components["schemas"]["TimingRow"][];
             by_service: components["schemas"]["TimingRow"][];
             by_customer: components["schemas"]["TimingRow"][];
+        };
+        NamedOption: {
+            id: string;
+            name: string;
+        };
+        TimingDetailRow: {
+            id: string;
+            code: string;
+            starts_at: string;
+            customer: components["schemas"]["NamedOption"] | null;
+            professional: components["schemas"]["NamedOption"] | null;
+            service: string | null;
+            branch: string | null;
+            measured: boolean;
+            actual_minutes: number | null;
+            planned_minutes: number | null;
+            diff_minutes: number | null;
+            wait_minutes: number | null;
+        };
+        RunningLate: {
+            minutes: number;
+            expected_end: string;
+            planned_end: string;
+            message?: string;
+            affected: {
+                id: string;
+                code: string;
+                customer: string;
+                status: string;
+                here: boolean;
+                starts_at: string;
+                new_starts_at: string;
+                delay_minutes: number;
+                notified: boolean | null;
+            }[];
         };
         CustomerDuplicate: components["schemas"]["CustomerOption"] & {
             name: string;
@@ -718,6 +823,50 @@ export interface operations {
             };
         };
     };
+    appointmentRunningLate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Citas afectadas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunningLate"];
+                };
+            };
+        };
+    };
+    notifyRunningLate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunningLate"];
+                };
+            };
+        };
+    };
     appointmentCustomerNotes: {
         parameters: {
             query?: never;
@@ -774,6 +923,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkStatusResult"];
+                };
+            };
+        };
+    };
+    appointmentBulkReschedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkRescheduleResult"];
                 };
             };
         };

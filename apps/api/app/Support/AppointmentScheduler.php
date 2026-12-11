@@ -207,6 +207,16 @@ class AppointmentScheduler
             }
         }
 
+        foreach (SlotHolds::busy($this->tenant->id, $professional->id, $dayStart, $dayEnd, $this->holdsOwner) as $hold) {
+            $appointments[] = [
+                'code'   => SlotHolds::LABEL,
+                'starts' => Carbon::parse($hold->starts_at)->setTimezone($timezone),
+                'ends'   => Carbon::parse($hold->ends_at)->setTimezone($timezone),
+                'before' => 0,
+                'after'  => 0,
+            ];
+        }
+
         foreach (ClassSessions::busy($this->tenant->id, [$professional->id], $dayStart, $dayEnd) as $class) {
             $appointments[] = [
                 'code'   => "Clase {$class->title}",
@@ -218,7 +228,7 @@ class AppointmentScheduler
             ];
         }
 
-        $holiday = Holidays::on($this->tenant, $branch->id, $dayStart->format('Y-m-d'), true)->first()?->name;
+        $holiday = Holidays::closure($this->tenant, $branch->id, $dayStart->format('Y-m-d'));
 
         $branchHours = BranchHours::of($branch->id);
 
@@ -304,8 +314,8 @@ class AppointmentScheduler
                 : 'ese día no atiende en esta sede');
         }
 
-        if (!empty($day['holiday'])) {
-            $add('HOLIDAY', $day['holiday']);
+        if (!empty($day['holiday']) && !($sameDay && Holidays::allows($day['holiday'], $startTime, $endTime === '00:00' ? '24:00' : $endTime))) {
+            $add('HOLIDAY', Holidays::describe($day['holiday']));
         }
 
         $branchHours = $day['branchHours'] ?? [];

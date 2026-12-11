@@ -10,7 +10,7 @@ class TemplateSchema
 {
     public const VERSION = 1;
 
-    public const TOP_KEYS = ['categories', 'record_template', 'rooms', 'packages', 'memberships'];
+    public const TOP_KEYS = ['categories', 'record_template', 'rooms', 'packages', 'memberships', 'roles'];
 
     public const SERVICE_KEYS = [
         'name'                 => 'string',
@@ -95,6 +95,66 @@ class TemplateSchema
 
             foreach ($template[$part] as $i => $item) {
                 $errors = array_merge($errors, self::extra($part, $item, "{$label} " . ($i + 1), $codes));
+            }
+        }
+
+        if (array_key_exists('roles', $template)) {
+            $errors = array_merge($errors, self::roles($template['roles']));
+        }
+
+        return $errors;
+    }
+
+    public static function roles(mixed $roles): array
+    {
+        if ($roles === [] || $roles === null) {
+            return [];
+        }
+
+        if (!is_array($roles) || array_is_list($roles)) {
+            return ['«roles» debe ser un objeto con un rol por clave.'];
+        }
+
+        $errors = [];
+        $known = Access::all();
+
+        foreach ($roles as $slug => $role) {
+            $label = Access::FACTORY[$slug]['name'] ?? $slug;
+
+            if (!in_array($slug, Access::RUBRO_ROLES, true)) {
+                $errors[] = "Rol «{$slug}»: solo se cambian los roles de fábrica (menos Administrador).";
+                continue;
+            }
+
+            if (!is_array($role) || array_is_list($role)) {
+                $errors[] = "Rol {$label}: debe ser un objeto.";
+                continue;
+            }
+
+            foreach (array_keys($role) as $key) {
+                if (!in_array($key, ['name', 'description', 'scope', 'permissions'], true)) {
+                    $errors[] = "Rol {$label}: tiene un dato que no se conoce: «{$key}».";
+                }
+            }
+
+            if (isset($role['name']) && !self::text($role['name'], 60)) {
+                $errors[] = "Rol {$label}: el nombre es muy largo.";
+            }
+
+            if (isset($role['description']) && (!is_string($role['description']) || mb_strlen($role['description']) > 300)) {
+                $errors[] = "Rol {$label}: la descripción es muy larga.";
+            }
+
+            if (isset($role['scope']) && !isset(Access::SCOPES[$role['scope']])) {
+                $errors[] = "Rol {$label}: «qué ve» debe ser toda la empresa, solo su sede o solo lo suyo.";
+            }
+
+            if (isset($role['permissions'])) {
+                if (!is_array($role['permissions']) || !array_is_list($role['permissions'])) {
+                    $errors[] = "Rol {$label}: los permisos deben ser una lista.";
+                } elseif ($unknown = array_diff($role['permissions'], $known)) {
+                    $errors[] = "Rol {$label}: hay permisos que no existen: " . implode(', ', array_slice($unknown, 0, 3)) . '.';
+                }
             }
         }
 

@@ -1,26 +1,8 @@
-import type { PanelSchemas } from '@/types/panel';
+import type { AnunciosSchemas, PanelSchemas } from '@/types/panel';
 
 export type AnnouncementKind = PanelSchemas['AnnouncementKind'];
 
-export interface Announcement {
-  id: string;
-  title: string;
-  body: string;
-  kind: AnnouncementKind;
-  kind_label: string;
-  audience: 'all' | 'plans' | 'business_types';
-  audience_label: string;
-  plan_ids: string[];
-  business_type_ids: string[];
-  starts_at: string;
-  ends_at: string | null;
-  state: 'scheduled' | 'live' | 'ended';
-  published?: boolean;
-  link_url?: string | null;
-  link_label?: string | null;
-  reach: number;
-  dismissals: number;
-}
+export type Announcement = AnunciosSchemas['Announcement'];
 
 export type FeedItem = PanelSchemas['AnnouncementFeedItem'];
 export type AnnouncementFeed = PanelSchemas['AnnouncementFeed'];

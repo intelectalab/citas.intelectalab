@@ -85,6 +85,9 @@ class TenantDeletion
             ['status' => $previous, 'subscription' => $previousSubscription],
             ['status' => $tenant->status, 'subscription' => $subscription ? 'canceled' : null, 'delete_on' => self::day($tenant, $deleteOn), 'reason' => $reason]);
 
+        self::tell($tenant, 'tenant.deletion_scheduled', 'Programamos el borrado de tu empresa', 'Programamos el borrado de ' . $tenant->name . ' para el ' . self::longDay($tenant, $deleteOn) . '. Ese día se borrarán sus datos y ya no se podrá recuperar.'
+            . ' Hasta entonces la empresa queda pausada. Si es un error o quieres conservarla, ' . self::contact() . ' antes de esa fecha y anulamos el borrado.', "deletion:{$tenant->id}:" . self::day($tenant, $deleteOn));
+
         return $tenant;
     }
 
@@ -110,6 +113,9 @@ class TenantDeletion
 
         $tenant->refresh();
         AuditEvent::record($request, 'tenant.deletion_canceled', $tenant, $before, ['reason' => $reason, 'status' => $tenant->status]);
+
+        self::tell($tenant, 'tenant.deletion_canceled', 'Anulamos el borrado de tu empresa', 'Anulamos el borrado de ' . $tenant->name . ' que estaba programado para el ' . self::longDay($tenant, $before['delete_on']) . '. Tus datos se conservan.'
+            . ($tenant->status === 'active' ? '' : ' Si la empresa sigue pausada, ' . self::contact() . ' para volver a activarla.'), "deletion-canceled:{$tenant->id}:" . now()->format('YmdHis'));
 
         return $tenant;
     }
@@ -152,6 +158,33 @@ class TenantDeletion
             'reason'       => $tenant->deletion_reason,
             'deleted'      => (bool) $tenant->deleted_at,
         ];
+    }
+
+    private static function longDay(Tenant $tenant, $value): string
+    {
+        return $value ? Carbon::parse($value, $tenant->zone())->setTimezone($tenant->zone())->locale('es')->isoFormat('D [de] MMMM [de] YYYY') : '';
+    }
+
+    private static function contact(): string
+    {
+        $support = \App\Models\PlatformSetting::value('support_email');
+
+        return $support ? "escríbenos a {$support}" : 'responde este correo o escríbenos por el chat de soporte';
+    }
+
+    private static function tell(Tenant $tenant, string $type, string $title, string $text, string $key): void
+    {
+        try {
+            PlanBilling::notify($tenant->id, $type, $title, $text, $key);
+            $emails = \App\Models\User::where('tenant_id', $tenant->id)->where('status', 'active')
+                ->where(fn ($q) => $q->where('is_owner', true)->orWhereIn('id', Notifier::adminIds($tenant->id)))->pluck('email')->filter()->unique();
+
+            foreach ($emails as $email) {
+                PlatformMail::trySend((string) $email, $title, '<p>' . e($text) . '</p>', $tenant);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     private static function day(Tenant $tenant, $value): ?string

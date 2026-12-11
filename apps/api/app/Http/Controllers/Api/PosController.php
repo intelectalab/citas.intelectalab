@@ -43,6 +43,9 @@ class PosController extends SaleController
             'items.*.professional_id' => 'nullable|uuid',
             'items.*.no_membership'   => 'nullable|boolean',
             'items.*.discount_percent' => 'nullable|numeric|min:0|max:100',
+            'items.*.price'           => 'nullable|numeric|min:0|max:9999999',
+            'items.*.description'     => 'nullable|string|max:120',
+            'tip_professional_id'     => 'nullable|uuid',
             'discount_approval'       => 'nullable|string|size:40',
             'items.*.details'         => 'nullable|array',
             'items.*.details.professional_id' => 'nullable|uuid',
@@ -59,6 +62,8 @@ class PosController extends SaleController
             'items.*.quantity.min'    => 'La cantidad debe ser al menos 1.',
             'items.*.quantity.max'    => 'La cantidad es demasiado alta.',
             'items.*.quantity.integer' => 'La cantidad va en números enteros.',
+            'items.*.price.numeric'   => 'Escribe el precio como un número.',
+            'items.*.price.min'       => 'El precio no puede ser negativo.',
         ]);
     }
 
@@ -105,6 +110,7 @@ class PosController extends SaleController
                 'walk_in'  => $user->allows('agenda.create'),
                 'products' => $user->allows('products.create'),
                 'packages' => $user->allows('packages.create'),
+                'price'    => $user->allows('pos.price'),
             ],
             'packages_enabled' => \App\Support\Packages::enabled($tenant),
             'memberships_enabled' => \App\Support\Memberships::enabled($tenant),
@@ -183,6 +189,7 @@ class PosController extends SaleController
                     'id'          => $p->id,
                     'name'        => $p->name,
                     'sku'         => $p->sku,
+                    'barcode'     => $p->barcode ?? null,
                     'price'       => round((float) $p->price, 2),
                     'category'    => $productCategories[$p->category_id] ?? null,
                     'track_stock' => (bool) ($p->track_stock ?? true),
@@ -498,6 +505,7 @@ class PosController extends SaleController
             'professional_id' => 'required|uuid',
             'branch_id'       => 'required|uuid',
             'at'              => ['required', 'string', 'regex:/^(now|([01]\d|2[0-3]):[0-5]\d)$/'],
+            'override_reason' => 'nullable|string|max:255',
         ], [
             'customer_id.required'     => 'Elige al cliente.',
             'service_id.required'      => 'Elige el servicio.',
@@ -519,7 +527,7 @@ class PosController extends SaleController
             'starts_at'        => $start->format(self::LOCAL_FORMAT),
             'duration_minutes' => null,
             'notes'            => null,
-            'override_reason'  => null,
+            'override_reason'  => trim((string) ($validated['override_reason'] ?? '')) ?: null,
         ]);
 
         $response = $this->store($request);

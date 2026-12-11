@@ -42,24 +42,41 @@ function useCompanies(refresh = 0) {
   return { data, error };
 }
 
+function KeyWarning({ text }: { text: string | null }) {
+  if (!text) return null;
+
+  return (
+    <div role="alert" data-offsite-key-warning className="flex items-start gap-2 bg-rose-50 border border-rose-200 text-rose-900 text-sm font-medium rounded-xl px-4 py-3">
+      <TriangleAlert size={16} className="shrink-0 mt-0.5" />
+      <span>{text}</span>
+    </div>
+  );
+}
+
 function OffsiteNotice({ offsite }: { offsite: Companies['offsite'] }) {
   if (!offsite.enabled) {
     return (
-      <div role="status" data-offsite-off className="flex items-start gap-2 bg-amber-50 border border-amber-200 text-amber-900 text-sm font-medium rounded-xl px-4 py-3">
-        <TriangleAlert size={16} className="shrink-0 mt-0.5" />
-        <span>
-          {OFFSITE_OFF}{' '}
-          <Link href="/admin/configuration#integraciones" className="font-semibold underline">Ir a Integraciones</Link>
-        </span>
-      </div>
+      <>
+        <KeyWarning text={offsite.key_warning} />
+        <div role="status" data-offsite-off className="flex items-start gap-2 bg-amber-50 border border-amber-200 text-amber-900 text-sm font-medium rounded-xl px-4 py-3">
+          <TriangleAlert size={16} className="shrink-0 mt-0.5" />
+          <span>
+            {OFFSITE_OFF}{' '}
+            <Link href="/admin/configuration#integraciones" className="font-semibold underline">Ir a Integraciones</Link>
+          </span>
+        </div>
+      </>
     );
   }
 
   return (
-    <div role="status" data-offsite-on className="bg-emerald-50 border border-emerald-100 text-emerald-900 text-sm rounded-xl px-4 py-3 space-y-1">
-      <p className="font-semibold">Copia fuera del servidor encendida. {offsite.last_push_at ? `Última copia: ${stampOf(offsite.last_push_at)}.` : 'Todavía no se ha enviado la primera copia.'}</p>
-      {offsite.key_notice && <p className="text-xs text-emerald-800">{offsite.key_notice}</p>}
-    </div>
+    <>
+      <KeyWarning text={offsite.key_warning} />
+      <div role="status" data-offsite-on className="bg-emerald-50 border border-emerald-100 text-emerald-900 text-sm rounded-xl px-4 py-3 space-y-1">
+        <p className="font-semibold">Copia fuera del servidor encendida. {offsite.last_push_at ? `Última copia: ${stampOf(offsite.last_push_at)}.` : 'Todavía no se ha enviado la primera copia.'}</p>
+        {offsite.key_notice && <p className="text-xs text-emerald-800">{offsite.key_notice}</p>}
+      </div>
+    </>
   );
 }
 

@@ -13,15 +13,17 @@ interface FloatingProps {
   className?: string;
   role?: string;
   id?: string;
+  ariaLabel?: string;
 }
 
 const GAP = 4;
 const MARGIN = 8;
 const MIN_BELOW = 240;
 
-export default function Floating({ anchorRef, open, onClose, children, align = 'left', matchWidth = false, className = '', role, id }: FloatingProps) {
+export default function Floating({ anchorRef, open, onClose, children, align = 'left', matchWidth = false, className = '', role, id, ariaLabel }: FloatingProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<React.CSSProperties>({ top: 0, left: 0, visibility: 'hidden' });
+  const [scope, setScope] = useState('');
 
   const place = useCallback(() => {
     const anchor = anchorRef.current;
@@ -47,8 +49,11 @@ export default function Floating({ anchorRef, open, onClose, children, align = '
   }, [anchorRef, align, matchWidth]);
 
   useLayoutEffect(() => {
-    if (open) place();
-  }, [open, place]);
+    if (!open) return;
+    const themed = anchorRef.current?.closest('.theme-scope');
+    setScope(themed ? (themed.classList.contains('force-dark') ? 'theme-scope force-dark ' : 'theme-scope ') : '');
+    place();
+  }, [open, place, anchorRef]);
 
   useEffect(() => {
     if (!open) return;
@@ -85,7 +90,7 @@ export default function Floating({ anchorRef, open, onClose, children, align = '
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
-    <div ref={panelRef} id={id} role={role} data-floating style={{ position: 'fixed', zIndex: 1000, transitionProperty: 'none', ...style }} className={className}>
+    <div ref={panelRef} id={id} role={role} aria-label={ariaLabel} data-floating style={{ position: 'fixed', zIndex: 1000, transitionProperty: 'none', ...style }} className={`${scope}${className}`}>
       {children}
     </div>,
     document.body,

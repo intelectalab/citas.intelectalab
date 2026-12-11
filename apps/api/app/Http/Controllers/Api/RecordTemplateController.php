@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\CareRecord;
 use App\Models\RecordTemplate;
 use App\Models\Service;
 use App\Models\Tenant;
@@ -39,11 +40,12 @@ class RecordTemplateController extends Controller
             ->orderBy('name')
             ->get();
 
+        $outdated = $this->outdatedDrafts($tenant->id);
         $owner = $templates->flatMap(fn (RecordTemplate $t) => $t->services->mapWithKeys(fn ($s) => [$s->id => $t->id]));
 
         return response()->json([
             'can_edit'  => $request->user()->allows('record_templates.edit'),
-            'templates' => $templates->map(fn (RecordTemplate $t) => $this->present($t)),
+            'templates' => $templates->map(fn (RecordTemplate $t) => $this->present($t, $outdated[$t->id] ?? 0)),
             'services'  => Service::where('tenant_id', $tenant->id)
                 ->where('kind', Service::KIND_INDIVIDUAL)
                 ->with('category:id,name')
@@ -127,7 +129,7 @@ class RecordTemplateController extends Controller
             ]);
         }
 
-        return response()->json($this->present($template->fresh()->load('services:id')->loadCount('records')));
+        return response()->json($this->present($template->fresh()->load('services:id')->loadCount('records'), $this->outdatedDrafts($tenant->id, $template->id)[$template->id] ?? 0));
     }
 
     public function destroy(Request $request, string $recordTemplate)
@@ -226,7 +228,29 @@ class RecordTemplateController extends Controller
         ], $serviceIds));
     }
 
-    private function present(RecordTemplate $template): array
+    private function outdatedDrafts(string $tenantId, ?string $templateId = null): array
+    {
+        $templates = RecordTemplate::where('tenant_id', $tenantId)
+            ->when($templateId, fn ($q) => $q->whereKey($templateId))
+            ->get(['id', 'name', 'fields', 'consent_text'])
+            ->keyBy('id');
+
+        return CareRecord::where('tenant_id', $tenantId)
+            ->where('status', CareRecord::DRAFT)
+            ->whereIn('record_template_id', $templates->keys())
+            ->get(['id', 'record_template_id', 'template_snapshot', 'template_name', 'consent_text'])
+            ->filter(function (CareRecord $record) use ($templates) {
+                $template = $templates[$record->record_template_id];
+
+                return ($record->template_snapshot ?? []) != ($template->fields ?? [])
+                    || $record->template_name !== $template->name
+                    || $record->consent_text !== $template->consent_text;
+            })
+            ->countBy('record_template_id')
+            ->all();
+    }
+
+    private function present(RecordTemplate $template, int $outdated = 0): array
     {
         return [
             'id'              => $template->id,
@@ -241,6 +265,7 @@ class RecordTemplateController extends Controller
             'records_count'   => $template->records_count ?? 0,
             'is_confidential' => (bool) ($template->is_confidential ?? false),
             'active'          => $template->status !== 'inactive',
+            'outdated_drafts' => $outdated,
         ];
     }
 }

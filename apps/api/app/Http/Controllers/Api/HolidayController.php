@@ -167,6 +167,62 @@ class HolidayController extends Controller
         return response()->json(['message' => 'Feriado eliminado correctamente']);
     }
 
+    public function affected(Request $request)
+    {
+        $tenant = $this->tenant($request);
+
+        $validated = $request->validate([
+            'date'      => 'required|date_format:Y-m-d',
+            'branch_id' => 'nullable|uuid',
+            'ignore_id' => 'nullable|uuid',
+            'open_from'  => 'nullable|date_format:H:i',
+            'open_until' => 'nullable|date_format:H:i',
+        ]);
+
+        $holiday = new Holiday(['date' => $validated['date'], 'branch_id' => $validated['branch_id'] ?? null, 'closed' => true] + (Holidays::hasHours() && !empty($validated['open_from']) && !empty($validated['open_until']) ? ['open_from' => $validated['open_from'], 'open_until' => $validated['open_until']] : []));
+        $query = $this->affectedQuery($tenant, $holiday)->when(Access::branchLimit($request->user()), fn ($q, $id) => $q->where('branch_id', $id));
+
+        return response()->json([
+            'count'    => (clone $query)->count(),
+            'existing' => Holiday::where('tenant_id', $tenant->id)->where('date', $validated['date'])
+                ->when($validated['ignore_id'] ?? null, fn ($q, $id) => $q->where('id', '!=', $id))
+                ->where(fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', $validated['branch_id'] ?? null))
+                ->value('name'),
+        ]);
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $tenant = $this->tenant($request);
+        $this->assertCanManage($request);
+
+        $validated = $request->validate([
+            'ids'   => 'required|array|min:1|max:500',
+            'ids.*' => 'uuid',
+        ], ['ids.required' => 'Elige al menos un feriado.']);
+
+        $holidays = Holiday::where('tenant_id', $tenant->id)->whereIn('id', $validated['ids'])->get();
+
+        foreach ($holidays as $holiday) {
+            Access::assertBranch($request->user(), $holiday->branch_id, true);
+        }
+
+        Holiday::whereIn('id', $holidays->pluck('id'))->delete();
+
+        if ($holidays->isNotEmpty()) {
+            Audit::log($request, 'holiday.bulk_deleted', [
+                'tenant'       => $tenant->id,
+                'entity_type'  => 'holiday',
+                'entity_label' => $holidays->count() . ' feriados',
+                'before'       => ['holidays_deleted' => $holidays->count(), 'holiday_names' => $holidays->sortBy('date')->map(fn (Holiday $h) => $h->date->format('Y-m-d') . ' ' . $h->name)->implode(', ')],
+            ]);
+        }
+
+        $count = $holidays->count();
+
+        return response()->json(['deleted' => $count, 'message' => $count === 1 ? 'Se eliminó 1 feriado.' : "Se eliminaron {$count} feriados."]);
+    }
+
     public function loadNational(Request $request)
     {
         $tenant = $this->tenant($request);
@@ -206,6 +262,7 @@ class HolidayController extends Controller
             'holiday_date' => $holiday->date?->format('Y-m-d'),
             'closed'       => (bool) $holiday->closed,
             'branch'       => $holiday->branch_id ? $holiday->branch?->name : 'Todas las sedes',
+            'holiday_hours' => ($hours = Holidays::hours($holiday)) ? "{$hours['from']} a {$hours['until']}" : null,
         ];
     }
 
@@ -229,6 +286,8 @@ class HolidayController extends Controller
             'date'      => 'required|date_format:Y-m-d',
             'branch_id' => 'nullable|uuid',
             'closed'    => 'nullable|boolean',
+            'open_from'  => 'nullable|date_format:H:i',
+            'open_until' => 'nullable|date_format:H:i',
         ], [
             'name.required'    => 'Escribe el nombre del feriado.',
             'date.required'    => 'Indica la fecha.',
@@ -253,12 +312,34 @@ class HolidayController extends Controller
             throw ValidationException::withMessages(['date' => "Ese día ya tiene un feriado registrado: {$duplicate->name}."]);
         }
 
+        $closed = array_key_exists('closed', $validated) && $validated['closed'] !== null ? (bool) $validated['closed'] : true;
+
         return [
             'name'      => trim($validated['name']),
             'date'      => $validated['date'],
             'branch_id' => $branchId,
-            'closed'    => array_key_exists('closed', $validated) && $validated['closed'] !== null ? (bool) $validated['closed'] : true,
-        ];
+            'closed'    => $closed,
+        ] + $this->openHours($validated, $closed);
+    }
+
+    private function openHours(array $validated, bool $closed): array
+    {
+        if (!Holidays::hasHours()) {
+            return [];
+        }
+
+        $from = $closed ? ($validated['open_from'] ?? null) : null;
+        $until = $closed ? ($validated['open_until'] ?? null) : null;
+
+        if (($from === null) !== ($until === null)) {
+            throw ValidationException::withMessages([$from === null ? 'open_from' : 'open_until' => 'Indica desde qué hora y hasta qué hora se atiende ese día.']);
+        }
+
+        if ($from !== null && $from >= $until) {
+            throw ValidationException::withMessages(['open_until' => 'La hora de cierre debe ser posterior a la de apertura.']);
+        }
+
+        return ['open_from' => $from, 'open_until' => $until];
     }
 
     private function notifyAffected(Tenant $tenant, Holiday $holiday, string $actorId): void
@@ -267,22 +348,38 @@ class HolidayController extends Controller
             return;
         }
 
-        $what = "El feriado {$holiday->name} (" . $holiday->date->locale('es')->isoFormat('D [de] MMMM') . ')';
+        $hours = Holidays::hours($holiday);
+        $what = "El feriado {$holiday->name} (" . $holiday->date->locale('es')->isoFormat('D [de] MMMM') . ($hours ? ", solo se atiende de {$hours['from']} a {$hours['until']}" : '') . ')';
 
         \App\Support\DueNotices::closure($tenant, $this->affectedQuery($tenant, $holiday)->get(['id', 'professional_id', 'branch_id']), $what, '/agenda', $actorId, "holiday:{$holiday->id}:" . $holiday->date->format('Ymd') . ':' . ($holiday->branch_id ?? 'all'));
     }
 
     private function affectedQuery(Tenant $tenant, Holiday $holiday): Builder
     {
-        $timezone = $this->timezone($tenant);
-        $start = Carbon::parse($holiday->date->format('Y-m-d'), $timezone)->startOfDay();
+        $date = $holiday->date->format('Y-m-d');
+        $hours = Holidays::hours($holiday);
+        $zones = Branch::where('tenant_id', $tenant->id)
+            ->when($holiday->branch_id, fn ($q, $id) => $q->where('id', $id))
+            ->get(['id', 'timezone'])
+            ->groupBy(fn (Branch $branch) => AppointmentScheduler::timezone($branch, $tenant));
 
         return Appointment::where('tenant_id', $tenant->id)
             ->whereIn('status', self::AFFECTED_STATUSES)
-            ->when($holiday->branch_id, fn ($q, $id) => $q->where('branch_id', $id))
-            ->where('starts_at', '>=', $start->toIso8601String())
-            ->where('starts_at', '<', $start->copy()->addDay()->toIso8601String())
-            ->where('ends_at', '>', now()->toIso8601String());
+            ->where('ends_at', '>', now()->toIso8601String())
+            ->where(function ($q) use ($zones, $date, $hours) {
+                $q->whereRaw('false');
+
+                foreach ($zones as $zone => $branches) {
+                    $start = Carbon::parse($date, $zone)->startOfDay();
+
+                    $q->orWhere(fn ($q) => $q->whereIn('branch_id', $branches->pluck('id'))
+                        ->where('starts_at', '>=', $start->toIso8601String())
+                        ->where('starts_at', '<', $start->copy()->addDay()->toIso8601String())
+                        ->when($hours, fn ($q) => $q->where(fn ($q) => $q
+                            ->where('starts_at', '<', Carbon::parse("{$date} {$hours['from']}", $zone)->toIso8601String())
+                            ->orWhere('ends_at', '>', Carbon::parse("{$date} {$hours['until']}", $zone)->toIso8601String()))));
+                }
+            });
     }
 
     private function present(Holiday $holiday, Tenant $tenant, Carbon $today, bool $canManage): array
@@ -297,6 +394,8 @@ class HolidayController extends Controller
             'branch_id'      => $holiday->branch_id,
             'branch'         => $holiday->branch ? ['id' => $holiday->branch->id, 'name' => $holiday->branch->name] : null,
             'closed'         => (bool) $holiday->closed,
+            'open_from'      => Holidays::hours($holiday)['from'] ?? null,
+            'open_until'     => Holidays::hours($holiday)['until'] ?? null,
             'affected_count' => $holiday->closed ? $this->affectedQuery($tenant, $holiday)->count() : 0,
             'can_manage'     => $canManage,
         ];

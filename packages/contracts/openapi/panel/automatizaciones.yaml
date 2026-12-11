@@ -1,0 +1,193 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Automatizaciones
+  version: 1.0.0
+  description: Respuestas de automatizaciones que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /automations:
+    get:
+      operationId: automationsBoard
+      summary: Automatizaciones de la empresa con resultados, cupones, variables e historial
+      responses:
+        '200':
+          description: Tablero de automatizaciones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationsPayload'
+  /automations/{automation}:
+    put:
+      operationId: updateAutomation
+      summary: Enciende, apaga o cambia una automatización y devuelve el tablero con un mensaje
+      parameters:
+        - in: path
+          name: automation
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tablero de automatizaciones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationsPayload'
+components:
+  schemas:
+    AutomationsPayload:
+      type: object
+      required: [automations, coupons, variables, email, whatsapp, retries, inactive_days, booked_days, history, month]
+      properties:
+        automations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Automation'
+        coupons:
+          type: array
+          items:
+            type: object
+            required: [id, code, description, benefit]
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+              description:
+                type: string
+                nullable: true
+              benefit:
+                type: string
+        variables:
+          type: array
+          items:
+            type: object
+            required: [token, label]
+            properties:
+              token:
+                type: string
+              label:
+                type: string
+        email:
+          type: object
+          required: [state, label]
+          properties:
+            state:
+              type: string
+              enum: [none, simulated, ok]
+            label:
+              type: string
+        whatsapp:
+          type: boolean
+        retries:
+          type: number
+        inactive_days:
+          type: number
+        booked_days:
+          type: number
+        message:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutomationRun'
+        month:
+          type: object
+          required: [failed, skipped, runs]
+          properties:
+            failed:
+              type: number
+            skipped:
+              type: number
+            runs:
+              type: number
+    Automation:
+      type: object
+      required: [id, key, label, when, daily, active, subject, body, coupon_id, coupon_code, send_time, delay_minutes, repeat_days, channel, condition, enabled_at, results]
+      properties:
+        id:
+          type: string
+        key:
+          $ref: '#/components/schemas/AutomationKey'
+        label:
+          type: string
+        when:
+          type: string
+        daily:
+          type: boolean
+        active:
+          type: boolean
+        subject:
+          type: string
+        body:
+          type: string
+        coupon_id:
+          type: string
+          nullable: true
+        coupon_code:
+          type: string
+          nullable: true
+        send_time:
+          type: string
+          nullable: true
+        delay_minutes:
+          type: number
+        repeat_days:
+          type: number
+        channel:
+          $ref: '#/components/schemas/AutomationChannel'
+        condition:
+          type: number
+          nullable: true
+        enabled_at:
+          type: string
+          nullable: true
+        results:
+          type: object
+          required: [sent_month, failed_month, booked_month, last_sent_at]
+          properties:
+            sent_month:
+              type: number
+            failed_month:
+              type: number
+            booked_month:
+              type: number
+            last_sent_at:
+              type: string
+              nullable: true
+    AutomationRun:
+      type: object
+      required: [id, automation, customer, result, result_label, reason, channel, at]
+      properties:
+        id:
+          type: string
+        automation:
+          type: string
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        result:
+          type: string
+          enum: [sent, skipped, failed, retrying]
+        result_label:
+          type: string
+        reason:
+          type: string
+          nullable: true
+        channel:
+          type: string
+        at:
+          type: string
+    AutomationKey:
+      type: string
+      enum: [birthday, loyal, inactive, first_visit, no_show, appointment_cancelled, package_low, membership_expiring, vip]
+    AutomationChannel:
+      type: string
+      enum: [email, whatsapp, both]

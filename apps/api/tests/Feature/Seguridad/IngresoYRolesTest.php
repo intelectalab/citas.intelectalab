@@ -62,7 +62,7 @@ describe('IDN-1 bloqueo por intentos', function () {
         $this->travel(15)->minutes();
         segEntrar($this->email)->assertOk();
 
-        expect(collect(PlatformMail::$outbox)->pluck('subject'))->toContain('Bloqueamos tu cuenta por 30 minutos');
+        expect(collect(PlatformMail::$outbox)->pluck('subject'))->toContain('Bloqueamos un equipo por 30 minutos');
     });
 
     it('el administrador lo cambia en Configuración y no acepta valores fuera de rango', function () {

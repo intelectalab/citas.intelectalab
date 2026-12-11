@@ -28,6 +28,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OnlineCashDay'
+  /cash/reconciliation:
+    get:
+      operationId: getReconciliation
+      summary: Pagos que no son en efectivo para conciliar con el banco o el POS
+      responses:
+        '200':
+          description: Conciliación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reconciliation'
+    post:
+      operationId: markReconciled
+      summary: Marcar pagos como conciliados
+      responses:
+        '200':
+          description: Marcados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationSaved'
+  /cash/reconciliation/undo:
+    post:
+      operationId: unmarkReconciled
+      summary: Quitar la conciliación de pagos
+      responses:
+        '200':
+          description: Desmarcados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationSaved'
   /cash/sessions/{session}:
     get:
       operationId: cashSession
@@ -118,7 +150,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SalesList'
+                oneOf:
+                  - $ref: '#/components/schemas/SalesList'
+                  - $ref: '#/components/schemas/SalesPage'
   /sales/{sale}:
     get:
       operationId: showSale
@@ -142,7 +176,20 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaymentsList'
+                oneOf:
+                  - $ref: '#/components/schemas/PaymentsList'
+                  - $ref: '#/components/schemas/PaymentsPage'
+  /payment-links:
+    get:
+      operationId: listPaymentLinks
+      summary: Links de pago de la empresa
+      responses:
+        '200':
+          description: Links de pago
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentLinksList'
   /invoices:
     get:
       operationId: listInvoices
@@ -163,6 +210,97 @@ components:
       schema:
         type: string
   schemas:
+    ReconciliationSaved:
+      type: object
+      required: [ok, count]
+      properties:
+        ok:
+          type: boolean
+        count:
+          type: number
+    ReconciliationSummary:
+      type: object
+      required: [method, method_label, currency, count, amount, fees, net, reconciled_count, pending, received, difference]
+      properties:
+        method: {type: string}
+        method_label: {type: string}
+        currency: {type: string}
+        count: {type: number}
+        amount: {type: number}
+        fees: {type: number}
+        net: {type: number}
+        reconciled_count: {type: number}
+        pending: {type: number}
+        received: {type: number}
+        difference: {type: number}
+    ReconciliationPayment:
+      type: object
+      required: [id, at, method, method_label, provider, reference, currency, amount, fee, net, reconciled, reconciled_at, reconciled_by, received, difference, note, sale_id, sale_code, customer, branch]
+      properties:
+        id: {type: string}
+        at: {type: string}
+        method: {type: string}
+        method_label: {type: string}
+        provider: {type: string, nullable: true}
+        reference: {type: string, nullable: true}
+        currency: {type: string}
+        amount: {type: number}
+        fee: {type: number, nullable: true}
+        net: {type: number}
+        reconciled: {type: boolean}
+        reconciled_at: {type: string, nullable: true}
+        reconciled_by: {type: string, nullable: true}
+        received: {type: number, nullable: true}
+        difference: {type: number, nullable: true}
+        note: {type: string, nullable: true}
+        sale_id: {type: string, nullable: true}
+        sale_code: {type: string, nullable: true}
+        customer: {type: string, nullable: true}
+        branch: {type: string, nullable: true}
+    Reconciliation:
+      type: object
+      required: [from, to, branch_id, branch_locked, method, status, currency, methods, statuses, branches, summary, payments, can_edit]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        branch_id: {type: string, nullable: true}
+        branch_locked: {type: boolean}
+        method: {type: string, nullable: true}
+        status: {type: string, enum: [pending, reconciled, difference, all]}
+        currency: {type: string}
+        methods:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value: {type: string}
+              label: {type: string}
+        statuses:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value: {type: string}
+              label: {type: string}
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: {type: string}
+              name: {type: string}
+        summary:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReconciliationSummary'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReconciliationPayment'
+        can_edit: {type: boolean}
     SalesList:
       type: object
       required: [sales]
@@ -203,6 +341,144 @@ components:
                 type: string
               label:
                 type: string
+    ListOption:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+    SalesPage:
+      type: object
+      required: [data, total, current_page, per_page, last_page, counts, unbilled_tab, today, open, branches, item_types, can_manage, refunded_30d]
+      properties:
+        data:
+          type: array
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/SaleRow'
+              - $ref: '#/components/schemas/UnbilledAppointment'
+        total:
+          type: integer
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        last_page:
+          type: integer
+        counts:
+          type: object
+          required: [all, open, paid, refunded, void, unbilled]
+          properties:
+            all:
+              type: integer
+            open:
+              type: integer
+            paid:
+              type: integer
+            refunded:
+              type: integer
+            void:
+              type: integer
+            unbilled:
+              type: integer
+        unbilled_tab:
+          type: boolean
+        today:
+          type: object
+          required: [count, total]
+          properties:
+            count:
+              type: integer
+            total:
+              type: number
+        open:
+          type: object
+          required: [count, total]
+          properties:
+            count:
+              type: integer
+            total:
+              type: number
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListOption'
+        item_types:
+          type: array
+          items:
+            type: string
+        can_manage:
+          type: boolean
+        refunded_30d:
+          type: object
+          required: [total, count]
+          properties:
+            total:
+              type: number
+            count:
+              type: number
+    PaymentsPage:
+      type: object
+      required: [data, total, current_page, per_page, last_page, counts, today, used_methods, branches, methods]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentRow'
+        total:
+          type: integer
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        last_page:
+          type: integer
+        counts:
+          type: object
+          required: [all, payment, refund]
+          properties:
+            all:
+              type: integer
+            payment:
+              type: integer
+            refund:
+              type: integer
+        today:
+          type: object
+          required: [paid, refunded, by_method]
+          properties:
+            paid:
+              type: number
+            refunded:
+              type: number
+            by_method:
+              type: array
+              items:
+                type: object
+                required: [method, label, total, count]
+                properties:
+                  method:
+                    type: string
+                  label:
+                    type: string
+                  total:
+                    type: number
+                  count:
+                    type: integer
+        used_methods:
+          type: array
+          items:
+            type: string
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListOption'
+        methods:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListOption'
     InvoicesList:
       type: object
       required: [invoices]
@@ -383,6 +659,71 @@ components:
           type: string
           enum: [refund_due, retained, refunded, credited]
           nullable: true
+        free:
+          type: boolean
+        tip_professional:
+          allOf:
+            -
+              $ref: '#/components/schemas/NamedRef'
+          nullable: true
+    NamedRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          nullable: true
+    PaymentLinksList:
+      type: object
+      required: [can_cancel, links]
+      properties:
+        can_cancel:
+          type: boolean
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentLinkRow'
+    PaymentLinkRow:
+      allOf:
+        -
+          $ref: '#/components/schemas/PaymentLink'
+        -
+          type: object
+          required: [purpose_label, created_at, sale, customer, branch_id, branch_name, by]
+          properties:
+            purpose_label:
+              type: string
+            created_at:
+              type: string
+            sale:
+              allOf:
+                -
+                  $ref: '#/components/schemas/SaleRef'
+              nullable: true
+            customer:
+              allOf:
+                -
+                  $ref: '#/components/schemas/NamedRef'
+              nullable: true
+            branch_id:
+              type: string
+              nullable: true
+            branch_name:
+              type: string
+              nullable: true
+            by:
+              type: string
+              nullable: true
+    SaleRef:
+      type: object
+      required: [id, code]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
     PaymentLink:
       type: object
       required: [id, url, purpose, status, status_label, amount, currency, description, expires_at, paid_at, cancel_reason, provider, simulated]
@@ -434,6 +775,8 @@ components:
           nullable: true
         updated_at:
           type: string
+        branch:
+          type: boolean
     AppliedCoupon:
       type: object
       required: [code, description, benefit, discount]
@@ -636,6 +979,9 @@ components:
           type: object
           additionalProperties:
             $ref: '#/components/schemas/PaymentQr'
+        deposit_link:
+          type: number
+          nullable: true
         packages:
           type: array
           items:
@@ -998,6 +1344,8 @@ components:
           nullable: true
         can_review:
           type: boolean
+        can_reopen:
+          type: boolean
     CashRegister:
       type: object
       required: [id, name, status, branch_id, branch_name, session]
@@ -1082,8 +1430,11 @@ components:
           type: number
     OnlineCashPayment:
       type: object
-      required: [id, at, method, method_label, provider, amount, sale_id, sale_code, customer, branch]
+      required: [id, at, method, method_label, provider, amount, fee, sale_id, sale_code, customer, branch]
       properties:
+        fee:
+          type: number
+          nullable: true
         id:
           type: string
         at:
@@ -1122,7 +1473,7 @@ components:
           nullable: true
         totals:
           type: object
-          required: [received, refunded, net, count]
+          required: [received, refunded, net, count, fees, after_fees]
           properties:
             received:
               type: number
@@ -1131,6 +1482,10 @@ components:
             net:
               type: number
             count:
+              type: number
+            fees:
+              type: number
+            after_fees:
               type: number
         payments:
           type: array
@@ -1194,6 +1549,10 @@ components:
           type: boolean
         appointment_id:
           type: string
+        deposit_outcome:
+          type: string
+          enum: [refund_due, retained, refunded, credited]
+          nullable: true
     UnbilledAppointment:
       type: object
       required: [appointment_id, appointment_code, at, branch_id, branch_name, customer, detail, total]
@@ -1253,7 +1612,7 @@ components:
           $ref: '#/components/schemas/Sale'
         -
           type: object
-          required: [branch, customer, appointment, void_reason, issuer, refunds, can_manage, void_blocked, refund_available, refund_blocked, refund_methods, cash_sessions]
+          required: [branch, customer, appointment, void_reason, issuer, refunds, can_manage, can_refund, void_blocked, refund_available, refund_blocked, refund_methods, cash_sessions]
           properties:
             branch:
               type: object
@@ -1321,6 +1680,8 @@ components:
                 $ref: '#/components/schemas/SaleRefund'
             can_manage:
               type: boolean
+            can_refund:
+              type: boolean
             void_blocked:
               type: string
               nullable: true
@@ -1353,6 +1714,8 @@ components:
                     type: string
                   label:
                     type: string
+            refund_suggested:
+              type: string
             cash_sessions:
               type: array
               items:
@@ -1492,7 +1855,7 @@ components:
           nullable: true
     CartItemType:
       type: string
-      enum: [appointment, service, product, package, membership, gift_card]
+      enum: [appointment, service, product, package, membership, gift_card, custom]
     GiftCardDetails:
       type: object
       required: [amount]
@@ -1612,6 +1975,9 @@ components:
           type: string
         sku:
           type: string
+        barcode:
+          type: string
+          nullable: true
         price:
           type: number
         category:
@@ -1679,6 +2045,8 @@ components:
               type: boolean
             packages:
               type: boolean
+            price:
+              type: boolean
         packages_enabled:
           type: boolean
         memberships_enabled:
@@ -1741,6 +2109,9 @@ components:
           type: number
         unit_price:
           type: number
+        list_price:
+          type: number
+          nullable: true
         discount:
           type: number
         discount_percent:
@@ -1771,7 +2142,7 @@ components:
               type: boolean
             replaces:
               type: object
-              required: [code, name, ends_at]
+              required: [code, name, ends_at, credit]
               properties:
                 code:
                   type: string
@@ -1779,6 +2150,8 @@ components:
                   type: string
                 ends_at:
                   type: string
+                credit:
+                  type: number
               nullable: true
           nullable: true
         no_membership:
@@ -1874,6 +2247,13 @@ components:
             -
               $ref: '#/components/schemas/MembershipSummary'
           nullable: true
+        tip_professional:
+          allOf:
+            -
+              $ref: '#/components/schemas/NamedRef'
+          nullable: true
+        free:
+          type: boolean
     LoadedCart:
       type: object
       required: [sale_id, code, status, branch_id, customer, coupon_code, edit_blocked, items]
@@ -1901,6 +2281,9 @@ components:
           nullable: true
         tip:
           type: number
+        tip_professional_id:
+          type: string
+          nullable: true
         edit_blocked:
           type: string
           nullable: true
@@ -1923,6 +2306,12 @@ components:
                 type: boolean
               discount_percent:
                 type: number
+                nullable: true
+              price:
+                type: number
+                nullable: true
+              description:
+                type: string
                 nullable: true
               details:
                 allOf:

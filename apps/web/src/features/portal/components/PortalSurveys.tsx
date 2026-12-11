@@ -4,11 +4,8 @@ import { useEffect, useState } from 'react';
 import { MessageSquareHeart } from 'lucide-react';
 import { api } from '@/lib/axios';
 
-interface PendingSurvey {
-  url: string;
-  service: string | null;
-  professional: string | null;
-}
+import type { EncuestasSchemas } from '@/types/panel';
+type PendingSurvey = EncuestasSchemas['PortalPendingSurvey'];
 
 export default function PortalSurveys() {
   const [items, setItems] = useState<PendingSurvey[]>([]);

@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, BellOff, CheckCheck } from 'lucide-react';
+import { Bell, BellOff, CheckCheck, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { PagedList } from '@/app/components/common/Pager';
 import { useAppointmentPanels } from '@/features/appointments/components/useAppointmentPanels';
 import { useAutoRefresh } from '@/features/appointments/components/useAutoRefresh';
 import NotificationItem from './NotificationItem';
+import NoticeSettingsDrawer from './NoticeSettingsDrawer';
 import { useNotifications, type AppNotification } from '../notifications';
 
 const VIEWS: { id: 'all' | 'unread'; label: string }[] = [
@@ -19,6 +20,7 @@ export default function NotificationsPage() {
   const { user, hasModule } = useAuth();
   const router = useRouter();
   const [view, setView] = useState<'all' | 'unread'>('all');
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const enabled = Boolean(user?.tenant) || Boolean(user?.is_saas_admin);
   const { unread, total, items, loaded, load, markRead, markAllRead } = useNotifications(300, enabled);
@@ -48,11 +50,18 @@ export default function NotificationsPage() {
             Lo que pasó con tus citas y con el equipo. Un clic abre la cita o te lleva a su pantalla.
           </p>
         </div>
-        {unread > 0 && (
-          <button type="button" data-action="read-all" onClick={markAllRead} className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-brand hover:bg-brand-hover rounded-xl transition-colors">
-            <CheckCheck size={16} /> Marcar todo como leído
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {user?.tenant && (
+            <button type="button" data-action="notice-settings" onClick={() => setSettingsOpen(true)} className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-600 border border-slate-200 bg-white hover:bg-slate-50 rounded-xl transition-colors">
+              <SlidersHorizontal size={16} /> Qué avisos recibo
+            </button>
+          )}
+          {unread > 0 && (
+            <button type="button" data-action="read-all" onClick={markAllRead} className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-brand hover:bg-brand-hover rounded-xl transition-colors">
+              <CheckCheck size={16} /> Marcar todo como leído
+            </button>
+          )}
+        </div>
       </div>
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden" data-card="notifications">
@@ -87,6 +96,7 @@ export default function NotificationsPage() {
       </section>
 
       {panels}
+      <NoticeSettingsDrawer isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }

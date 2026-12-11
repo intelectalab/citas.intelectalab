@@ -1,10 +1,10 @@
 'use client';
 
-import { WEEKDAY_LETTERS as WEEKDAYS } from '@/lib/dates';
 import { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import Floating from '@/app/components/common/Floating';
-import { DATE_PRESETS, describeDateFilter, formatDay, fromISO, toISO, type DateFilterValue } from './dateFilters';
+import MonthDays from '@/app/components/common/MonthDays';
+import { DATE_PRESETS, describeDateFilter, formatDay, fromISO, todayISO, type DateFilterValue } from './dateFilters';
 
 interface DateFilterProps {
   label: string;
@@ -16,21 +16,16 @@ interface DateFilterProps {
 
 const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-const monthGrid = (year: number, month: number): Date[] => {
-  const first = new Date(year, month, 1);
-  const start = new Date(year, month, 1 - ((first.getDay() + 6) % 7));
-  return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
-};
 
 export default function DateFilter({ label, value, onChange, future = false }: DateFilterProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'list' | 'day' | 'range'>('list');
   const [query, setQuery] = useState('');
-  const [cursor, setCursor] = useState(() => new Date());
+  const [cursor, setCursor] = useState(() => fromISO(todayISO()));
   const [rangeStart, setRangeStart] = useState<string | null>(null);
 
-  const today = toISO(new Date());
+  const today = todayISO();
   const presets = useMemo(() => {
     const term = normalize(query.trim());
     return DATE_PRESETS.filter((preset) => (future || !preset.future) && (!term || normalize(`${preset.label} ${preset.hint}`).includes(term)));
@@ -40,7 +35,7 @@ export default function DateFilter({ label, value, onChange, future = false }: D
     setMode('list');
     setQuery('');
     setRangeStart(null);
-    setCursor(value?.kind === 'day' ? fromISO(value.date) : value?.kind === 'range' ? fromISO(value.from) : new Date());
+    setCursor(value?.kind === 'day' ? fromISO(value.date) : value?.kind === 'range' ? fromISO(value.from) : fromISO(today));
     setOpen((current) => !current);
   };
 
@@ -162,37 +157,13 @@ export default function DateFilter({ label, value, onChange, future = false }: D
               </button>
             </div>
 
-            <div className="mt-2 grid grid-cols-7 gap-y-0.5 text-center">
-              {WEEKDAYS.map((day) => (
-                <span key={day} className="py-1 text-[11px] font-medium text-slate-500">{day}</span>
-              ))}
-
-              {monthGrid(cursor.getFullYear(), cursor.getMonth()).map((date) => {
-                const iso = toISO(date);
-                const outside = date.getMonth() !== cursor.getMonth();
-                const isEdge = iso === selectedFrom || iso === selectedTo;
-                const inside = Boolean(selectedFrom && selectedTo && iso > selectedFrom && iso < selectedTo);
-
-                return (
-                  <button
-                    key={iso}
-                    type="button"
-                    data-day={iso}
-                    aria-pressed={isEdge}
-                    onClick={() => pickDay(iso)}
-                    className={`h-8 text-sm rounded-lg transition-colors ${
-                      isEdge
-                        ? 'bg-brand text-white font-semibold'
-                        : inside
-                          ? 'bg-brand-soft/25 text-brand-ink'
-                          : `${outside ? 'text-slate-300' : 'text-slate-700'} hover:bg-slate-100`
-                    } ${iso === today && !isEdge ? 'ring-1 ring-inset ring-brand-accent' : ''}`}
-                  >
-                    {date.getDate()}
-                  </button>
-                );
-              })}
-            </div>
+            <MonthDays
+              year={cursor.getFullYear()}
+              month={cursor.getMonth()}
+              today={today}
+              onPick={pickDay}
+              tone={(iso) => (iso === selectedFrom || iso === selectedTo ? 'selected' : selectedFrom && selectedTo && iso > selectedFrom && iso < selectedTo ? 'inside' : null)}
+            />
           </div>
         )}
       </Floating>

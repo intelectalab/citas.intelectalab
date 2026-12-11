@@ -2,7 +2,8 @@
 
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useServerList } from '@/app/components/ui/table/useServerList';
 import Link from 'next/link';
 import { AlertTriangle, CalendarCheck2, CalendarClock, CalendarPlus, CheckCircle, Edit2, Eye, Hourglass, PhoneCall, Repeat, RotateCcw, XCircle } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
@@ -18,6 +19,7 @@ import { ORIGIN_LABELS, RECALL_STATUS_STYLES, dueLabel, dueTone, type Recall, ty
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
 import Can from '@/app/components/common/Can';
 
+import type { ControlesSchemas } from '@/types/panel';
 const VIEWS = [
   { id: 'open', label: 'Por agendar' },
   { id: 'booked', label: 'Con cita' },
@@ -38,7 +40,6 @@ export default function RecallsTable() {
   const vocab = useVocabulary();
   const usesDependents = Boolean(user?.tenant?.dependents?.enabled);
 
-  const [recalls, setRecalls] = useState<Recall[]>([]);
   const [services, setServices] = useState<{ id: string; name: string }[]>([]);
   const [professionals, setProfessionals] = useState<{ id: string; display_name: string }[]>([]);
   const [view, setView] = useState('open');
@@ -47,36 +48,31 @@ export default function RecallsTable() {
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [filters, setFilters] = useState<Record<string, any>>({ service_id: '', professional_id: '' });
   const [activeCard, setActiveCard] = useState('');
-  const [summary, setSummary] = useState<{ total: number; booked: number; rate: number | null } | null>(null);
+  const [summary, setSummary] = useState<ControlesSchemas['RecallSummary'] | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Recall | null>(null);
   const [discarding, setDiscarding] = useState<Recall | null>(null);
   const [discardReason, setDiscardReason] = useState('');
+  const [finishing, setFinishing] = useState<Recall | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = useCallback(() => {
-    api.get('/recalls', {
-      params: {
-        view,
-        ...(query ? { search: query } : {}),
-        ...(filters.service_id ? { service_id: filters.service_id } : {}),
-        ...(filters.professional_id ? { professional_id: filters.professional_id } : {}),
-      },
-    })
-      .then((res) => setRecalls(Array.isArray(res.data) ? res.data : []))
-      .catch((err) => { console.error('Error al cargar controles:', err); setRecalls([]); });
-  }, [view, query, filters.service_id, filters.professional_id]);
+  const list = useServerList<Recall, ControlesSchemas['RecallPage']>({
+    url: '/recalls',
+    params: { view, search: query, ...filters, card: view === 'open' ? activeCard : '' },
+    onError: (err) => setError(apiError(err, 'No se pudieron cargar los controles.')),
+  });
+  const recalls = list.rows;
+  const counts = list.response?.counts;
+  const load = list.reload;
 
   const { openNew, openDetail, panels } = useAppointmentPanels(load);
 
-  useEffect(() => { load(); }, [load]);
-
   useEffect(() => {
-    api.get('/recalls/summary').then((res) => setSummary(res.data)).catch(() => setSummary(null));
-  }, [recalls.length]);
+    api.get<ControlesSchemas['RecallSummary']>('/recalls/summary').then((res) => setSummary(res.data)).catch(() => setSummary(null));
+  }, [counts?.all]);
 
   useEffect(() => {
     api.get('/appointments/context')
@@ -95,7 +91,7 @@ export default function RecallsTable() {
       setBusyId(recall.id);
       setError('');
       setNotice('');
-      const res = await api.post(`/recalls/${recall.id}/status`, { status, ...(reason ? { reason } : {}) });
+      const res = await api.post<ControlesSchemas['RecallStatusResult']>(`/recalls/${recall.id}/status`, { status, ...(reason ? { reason } : {}) });
       const sent = res.data?.notice;
       if (sent) (sent.sent ? setNotice : setError)(sent.message);
       load();
@@ -137,13 +133,18 @@ export default function RecallsTable() {
     setDiscarding(null);
   };
 
-  const card = view === 'open' ? CARDS.find((c) => c.id === activeCard) : undefined;
-  const rows = card ? recalls.filter(card.match) : recalls;
+  const confirmFinish = async () => {
+    if (!finishing) return;
+    await changeStatus(finishing, 'done', 'Se dio por realizado sin cita');
+    setFinishing(null);
+  };
+
+  const rows = recalls;
 
   const metricCards: MetricCardItem[] = view !== 'open' ? [] : [
     {
       title: 'Por agendar',
-      value: recalls.length,
+      value: counts?.all ?? 0,
       icon: <Repeat size={18} />,
       iconColorClass: 'text-slate-500',
       borderColorClass: !activeCard ? 'border-slate-400 ring-2 ring-slate-400/20' : 'hover:border-slate-300',
@@ -160,7 +161,7 @@ export default function RecallsTable() {
     }] : []),
     ...CARDS.map((item) => ({
       title: item.title,
-      value: recalls.filter(item.match).length,
+      value: counts?.[item.id as 'overdue' | 'week' | 'later' | 'notified'] ?? 0,
       icon: item.icon,
       iconColorClass: item.color,
       borderColorClass: activeCard === item.id ? item.active : item.hover,
@@ -191,7 +192,10 @@ export default function RecallsTable() {
       { header: 'Fecha de la cita', type: 'datetime' as const, value: (r: Recall) => r.appointment?.starts_at },
       { header: 'Estado de la cita', value: (r: Recall) => r.appointment?.status_name ?? '' },
     ] : []),
-    ...(view === 'closed' ? [{ header: 'Motivo de cierre', value: (r: Recall) => r.closed_reason ?? '' }] : []),
+    ...(view === 'closed' ? [
+      { header: 'Cerrado el', type: 'datetime' as const, value: (r: Recall) => r.closed_at ?? '' },
+      { header: 'Motivo de cierre', value: (r: Recall) => r.closed_reason ?? '' },
+    ] : []),
     { header: 'Origen', value: (r) => ORIGIN_LABELS[r.origin] },
     { header: 'Cita de origen', value: (r) => r.source_code ?? '' },
     { header: 'Estado', value: (r) => r.status_name },
@@ -239,6 +243,7 @@ export default function RecallsTable() {
             {formatDate(r.due_date, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
           </span>
           {view === 'open' && <span className={`block text-xs font-semibold ${dueTone(r.days_left).text}`} data-due={dueTone(r.days_left).bucket}>{dueLabel(r.days_left)}</span>}
+          {view === 'closed' && r.closed_at && <span className="block text-xs text-slate-500" data-closed-at>Cerrado el {formatDateTime(r.closed_at)}</span>}
           {view === 'closed' && r.closed_reason && <span className="block text-xs text-slate-500">{r.closed_reason}</span>}
         </div>
       ),
@@ -302,7 +307,7 @@ export default function RecallsTable() {
             >
               <PhoneCall size={16} />
             </button></Can>
-            <Can permission="recalls.edit" what="cambiar controles"><button data-done={r.id} title="Ya se atendió sin pasar por aquí" disabled={busy} onClick={() => changeStatus(r, 'done', 'Se dio por realizado sin cita')} className={`${iconButton} hover:text-emerald-600 hover:bg-emerald-50`}>
+            <Can permission="recalls.edit" what="cambiar controles"><button data-done={r.id} title="Ya se atendió sin pasar por aquí" disabled={busy} onClick={() => setFinishing(r)} className={`${iconButton} hover:text-emerald-600 hover:bg-emerald-50`}>
               <CheckCircle size={16} />
             </button></Can>
             <Can permission="recalls.edit" what="cambiar controles"><button title="Editar" onClick={() => { setEditing(r); setFormOpen(true); }} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
@@ -327,7 +332,7 @@ export default function RecallsTable() {
           title="Controles y seguimiento"
           primaryActionLabel="Nuevo control"
           onPrimaryAction={() => { setEditing(null); setFormOpen(true); }} primaryPermission="recalls.create"
-          tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === view ? recalls.length : undefined }))}
+          tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === view ? counts?.all : undefined }))}
           activeTab={view}
           onTabChange={(id) => { setView(id); setActiveCard(''); }}
           searchTerm={searchTerm}
@@ -341,6 +346,7 @@ export default function RecallsTable() {
           exportColumns={exportColumns}
           dateFilters={[
             { id: 'due_date', label: 'Para cuándo', future: true, value: (r) => r.due_date },
+            ...(view === 'closed' ? [{ id: 'closed_at', label: 'Cerrado el', clearOnTab: true, value: (r: Recall) => r.closed_at?.slice(0, 10) }] : []),
           ]}
           sortOptions={[
             { id: 'due_date', label: 'Para cuándo', type: 'date', value: (r) => r.due_date },
@@ -349,8 +355,10 @@ export default function RecallsTable() {
             { id: 'service', label: 'Servicio', value: (r) => r.service?.name },
             { id: 'professional', label: vocab.pro, value: (r) => r.professional?.display_name },
             { id: 'status', label: 'Estado', value: (r) => r.status_name },
+            ...(view === 'closed' ? [{ id: 'closed_at', label: 'Cerrado el', type: 'date' as const, value: (r: Recall) => r.closed_at }] : []),
           ]}
           data={rows}
+          server={list.server}
           getItemKey={(r) => r.id}
           entityLabel="controles"
           metricCards={metricCards}
@@ -393,6 +401,17 @@ export default function RecallsTable() {
         isLoading={Boolean(discarding) && busyId === discarding?.id}
         onConfirm={confirmDiscard}
         onClose={() => setDiscarding(null)}
+      />
+
+      <AppModal
+        isOpen={Boolean(finishing)}
+        title="Dar por realizado"
+        message={<p><strong>{finishing?.label}</strong> de <strong>{finishing?.customer?.name}</strong> se cerrará como realizado sin cita. Queda en &quot;Cerrados&quot; y se puede reabrir.</p>}
+        confirmText="Sí, ya se hizo"
+        cancelText="No, dejarlo pendiente"
+        isLoading={Boolean(finishing) && busyId === finishing?.id}
+        onConfirm={confirmFinish}
+        onClose={() => setFinishing(null)}
       />
     </div>
   );

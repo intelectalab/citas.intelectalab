@@ -277,18 +277,6 @@ parameters:
 			path: app/Http/Controllers/Api/AppointmentController.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<\(int\|string\),mixed\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Controllers/Api/AppointmentController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,stdClass\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Controllers/Api/AppointmentController.php
-
-		-
 			message: '#^Parameter \#1 \$date of closure expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon given\.$#'
 			identifier: argument.type
 			count: 3
@@ -298,18 +286,6 @@ parameters:
 			message: '#^Parameter \#1 \$date of closure expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon\|null given\.$#'
 			identifier: argument.type
 			count: 5
-			path: app/Http/Controllers/Api/AppointmentController.php
-
-		-
-			message: '#^Parameter \#1 \$value of method Illuminate\\Support\\Collection\<\(int\|string\),array\<string, mixed\>\>\:\:prepend\(\) expects array\{starts\: mixed, ends\: mixed, reason\: mixed, kind\: string, id\: mixed\}, array\{starts\: ''00\:00'', ends\: ''24\:00'', reason\: ''Fuera de uso'', kind\: ''room''\} given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/AppointmentController.php
-
-		-
-			message: '#^Parameter \#1 \$value of method Illuminate\\Support\\Collection\<\(int\|string\),array\<string, mixed\>\>\:\:prepend\(\) expects array\{starts\: mixed, ends\: mixed, reason\: mixed, kind\: string, id\: mixed\}, array\{starts\: ''00\:00'', ends\: ''24\:00'', reason\: mixed, kind\: ''holiday''\} given\.$#'
-			identifier: argument.type
-			count: 1
 			path: app/Http/Controllers/Api/AppointmentController.php
 
 		-
@@ -751,12 +727,6 @@ parameters:
 			path: app/Http/Controllers/Api/CareRecordController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$license_number\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/CareRecordController.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 4
@@ -806,24 +776,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{note\: mixed, by\: string\|null, at\: non\-falsy\-string\|null\}, Closure\(App\\Models\\CareRecordAddendum\)\: array\{note\: mixed, by\: string\|null, at\: non\-falsy\-string\|null\} given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/CareRecordController.php
-
-		-
-			message: '#^Parameter \#1 \$date of closure expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon given\.$#'
-			identifier: argument.type
-			count: 2
-			path: app/Http/Controllers/Api/CareRecordController.php
-
-		-
-			message: '#^Parameter \#1 \$date of closure expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon\|null given\.$#'
-			identifier: argument.type
-			count: 3
-			path: app/Http/Controllers/Api/CareRecordController.php
-
-		-
-			message: '#^Parameter \#1 \$professional of static method App\\Support\\Documents\:\:professionalSignaturePath\(\) expects App\\Models\\Professional, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/CareRecordController.php
@@ -1135,12 +1087,6 @@ parameters:
 			path: app/Http/Controllers/Api/CustomerController.php
 
 		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\CustomerInsights\:\:segmentIds\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/CustomerController.php
-
-		-
 			message: '#^Parameter \#1 \$tenant of static method App\\Support\\CustomerStages\:\:move\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
 			count: 1
@@ -1160,12 +1106,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$tenant of static method App\\Support\\Messaging\:\:portalAccess\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 2
-			path: app/Http/Controllers/Api/CustomerController.php
-
-		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\OnlineBooking\:\:state\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/CustomerController.php
@@ -1285,12 +1225,6 @@ parameters:
 			path: app/Http/Controllers/Api/DashboardController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 10
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 4
@@ -1309,25 +1243,7 @@ parameters:
 			path: app/Http/Controllers/Api/DashboardController.php
 
 		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:hasModule\(\)\.$#'
-			identifier: method.notFound
-			count: 5
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:zone\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
 			message: '#^Parameter \#1 \$a of closure expects App\\Models\\Appointment\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/DashboardController.php
@@ -1366,66 +1282,6 @@ parameters:
 			message: '#^Parameter \#1 \$date of closure expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon given\.$#'
 			identifier: argument.type
 			count: 2
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\AppointmentFlow\:\:name\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 2
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\AppointmentFlow\:\:rule\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 2
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\Currency\:\:of\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\HomeBoard\:\:assistant\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\HomeBoard\:\:attention\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\HomeBoard\:\:lowStock\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\HomeBoard\:\:marketing\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\HomeBoard\:\:myDay\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\HomeBoard\:\:revenue\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/DashboardController.php
-
-		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\WorkMinutes\:\:compute\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
 			path: app/Http/Controllers/Api/DashboardController.php
 
 		-
@@ -3715,13 +3571,13 @@ parameters:
 			path: app/Support/Access.php
 
 		-
-			message: '#^Offset ''admin''\|''agenda''\|''attention''\|''audit''\|''automations''\|''backups''\|''blocks''\|''branches''\|''campaigns''\|''cash''\|''classes''\|''commissions''\|''company''\|''complaints''\|''coupons''\|''customers''\|''data''\|''holidays''\|''integrations''\|''inventory''\|''loyalty''\|''memberships''\|''messages''\|''packages''\|''payments''\|''pos''\|''products''\|''professionals''\|''quotes''\|''recalls''\|''record_templates''\|''records''\|''reports''\|''rooms''\|''sales''\|''schedules''\|''services''\|''settings''\|''surveys''\|''users''\|''waitlist''\|''walkin'' on array\{reports\: 0, agenda\: 1, walkin\: 2, waitlist\: 3, recalls\: 4, classes\: 5, blocks\: 6, holidays\: 7, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			message: '#^Offset ''admin''\|''agenda''\|''attention''\|''audit''\|''automations''\|''backups''\|''blocks''\|''blog''\|''branches''\|''campaigns''\|''cash''\|''classes''\|''commissions''\|''company''\|''complaints''\|''coupons''\|''customers''\|''data''\|''holidays''\|''integrations''\|''inventory''\|''loyalty''\|''memberships''\|''messages''\|''packages''\|''payments''\|''pos''\|''products''\|''professionals''\|''quotes''\|''recalls''\|''record_templates''\|''records''\|''reports''\|''rooms''\|''sales''\|''schedules''\|''services''\|''settings''\|''surveys''\|''users''\|''waitlist''\|''walkin'' on array\{reports\: 0, agenda\: 1, walkin\: 2, waitlist\: 3, recalls\: 4, classes\: 5, blocks\: 6, holidays\: 7, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 2
 			path: app/Support/Access.php
 
 		-
-			message: '#^Offset ''admin''\|''agenda''\|''attention''\|''audit''\|''automations''\|''backups''\|''blocks''\|''branches''\|''campaigns''\|''cash''\|''classes''\|''commissions''\|''company''\|''complaints''\|''coupons''\|''customers''\|''data''\|''holidays''\|''integrations''\|''inventory''\|''loyalty''\|''memberships''\|''messages''\|''packages''\|''payments''\|''pos''\|''products''\|''professionals''\|''quotes''\|''recalls''\|''record_templates''\|''records''\|''reports''\|''rooms''\|''sales''\|''schedules''\|''services''\|''settings''\|''surveys''\|''users''\|''waitlist''\|''walkin'' on array\{reports\: array\{section\: ''start'', screens\: array\{''Reportes''\}, short\: array\{view\: ''Ver'', money\: ''Ver montos'', own\: ''Sus números''\}\}, agenda\: array\{section\: ''agenda'', screens\: array\{''Agenda'', ''Citas''\}, short\: array\{view\: ''Ver'', create\: ''Agendar'', edit\: ''Reprogramar y notas'', confirm\: ''Confirmar'', checkin\: ''Marcar llegada'', start\: ''Empezar atención'', complete\: ''Completar'', noshow\: ''No asistió'', \.\.\.\}\}, walkin\: array\{section\: ''agenda'', screens\: array\{''Cola sin cita''\}, short\: array\{view\: ''Ver'', create\: ''Anotar'', edit\: ''Atender o retirar''\}\}, waitlist\: array\{section\: ''agenda'', screens\: array\{''Lista de espera''\}, short\: array\{view\: ''Ver'', create\: ''Anotar'', edit\: ''Cambiar o cerrar''\}\}, recalls\: array\{section\: ''agenda'', screens\: array\{''Controles y…''\}, short\: array\{view\: ''Ver'', create\: ''Registrar'', edit\: ''Cambiar o dar por…''\}\}, classes\: array\{section\: ''agenda'', screens\: array\{''Clases''\}, short\: array\{view\: ''Ver'', create\: ''Programar'', edit\: ''Inscribir y…'', cancel\: ''Cancelar clase''\}\}, blocks\: array\{section\: ''agenda'', screens\: array\{''Bloqueos y ausencias''\}, short\: array\{view\: ''Ver'', create\: ''Registrar'', edit\: ''Cambiar'', delete\: ''Eliminar''\}\}, holidays\: array\{section\: ''agenda'', screens\: array\{\}, note\: ''Es la pestaña…'', short\: array\{view\: ''Ver'', create\: ''Agregar'', edit\: ''Cambiar'', delete\: ''Eliminar''\}\}, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			message: '#^Offset ''admin''\|''agenda''\|''attention''\|''audit''\|''automations''\|''backups''\|''blocks''\|''blog''\|''branches''\|''campaigns''\|''cash''\|''classes''\|''commissions''\|''company''\|''complaints''\|''coupons''\|''customers''\|''data''\|''holidays''\|''integrations''\|''inventory''\|''loyalty''\|''memberships''\|''messages''\|''packages''\|''payments''\|''pos''\|''products''\|''professionals''\|''quotes''\|''recalls''\|''record_templates''\|''records''\|''reports''\|''rooms''\|''sales''\|''schedules''\|''services''\|''settings''\|''surveys''\|''users''\|''waitlist''\|''walkin'' on array\{reports\: array\{section\: ''start'', screens\: array\{''Reportes''\}, short\: array\{view\: ''Ver'', money\: ''Ver montos'', own\: ''Sus números''\}\}, agenda\: array\{section\: ''agenda'', screens\: array\{''Agenda'', ''Citas''\}, short\: array\{view\: ''Ver'', create\: ''Agendar'', edit\: ''Reprogramar y notas'', confirm\: ''Confirmar'', checkin\: ''Marcar llegada'', start\: ''Empezar atención'', complete\: ''Completar'', noshow\: ''No asistió'', \.\.\.\}\}, walkin\: array\{section\: ''agenda'', screens\: array\{''Cola sin cita''\}, short\: array\{view\: ''Ver'', create\: ''Anotar'', edit\: ''Atender o retirar''\}\}, waitlist\: array\{section\: ''agenda'', screens\: array\{''Lista de espera''\}, short\: array\{view\: ''Ver'', create\: ''Anotar'', edit\: ''Cambiar o cerrar''\}\}, recalls\: array\{section\: ''agenda'', screens\: array\{''Controles y…''\}, short\: array\{view\: ''Ver'', create\: ''Registrar'', edit\: ''Cambiar o dar por…''\}\}, classes\: array\{section\: ''agenda'', screens\: array\{''Clases''\}, short\: array\{view\: ''Ver'', create\: ''Programar'', edit\: ''Inscribir y…'', cancel\: ''Cancelar clase''\}\}, blocks\: array\{section\: ''agenda'', screens\: array\{''Bloqueos y ausencias''\}, short\: array\{view\: ''Ver'', create\: ''Registrar'', edit\: ''Cambiar'', delete\: ''Eliminar''\}\}, holidays\: array\{section\: ''agenda'', screens\: array\{\}, note\: ''Es la pestaña…'', short\: array\{view\: ''Ver'', create\: ''Agregar'', edit\: ''Cambiar'', delete\: ''Eliminar''\}\}, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
 			path: app/Support/Access.php
@@ -3832,30 +3688,6 @@ parameters:
 			message: '#^Method App\\Support\\AppointmentTiming\:\:occupiedUntil\(\) should return Illuminate\\Support\\Carbon but returns Carbon\\Carbon\.$#'
 			identifier: return.type
 			count: 2
-			path: app/Support/AppointmentTiming.php
-
-		-
-			message: '#^Parameter \#1 \$from of static method App\\Support\\AppointmentTiming\:\:seconds\(\) expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon given\.$#'
-			identifier: argument.type
-			count: 3
-			path: app/Support/AppointmentTiming.php
-
-		-
-			message: '#^Parameter \#1 \$from of static method App\\Support\\AppointmentTiming\:\:seconds\(\) expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon\|null given\.$#'
-			identifier: argument.type
-			count: 6
-			path: app/Support/AppointmentTiming.php
-
-		-
-			message: '#^Parameter \#2 \$to of static method App\\Support\\AppointmentTiming\:\:seconds\(\) expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon given\.$#'
-			identifier: argument.type
-			count: 3
-			path: app/Support/AppointmentTiming.php
-
-		-
-			message: '#^Parameter \#2 \$to of static method App\\Support\\AppointmentTiming\:\:seconds\(\) expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon\|null given\.$#'
-			identifier: argument.type
-			count: 6
 			path: app/Support/AppointmentTiming.php
 
 		-

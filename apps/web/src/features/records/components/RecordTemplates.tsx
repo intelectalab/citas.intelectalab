@@ -2,7 +2,7 @@
 
 import BackLink from '@/app/components/common/BackLink';
 import { ErrorAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ClipboardList, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
@@ -11,6 +11,7 @@ import RecordPreview from '@/features/business-types/components/RecordPreview';
 import FormRecordTemplate from './FormRecordTemplate';
 import RecordSheetEditor from './RecordSheetEditor';
 import type { RecordTemplate, TemplateService } from '../records';
+import type { FichasSchemas } from '@/types/panel';
 
 export default function RecordTemplates() {
   const { user } = useAuth();
@@ -25,6 +26,11 @@ export default function RecordTemplates() {
   const [deleting, setDeleting] = useState<RecordTemplate | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [sheetDirty, setSheetDirty] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const blank = useMemo<RecordTemplate>(() => ({
+    id: '', name: '', description: null, fields: [], consent_text: null, require_consent: false, is_default: false,
+    version: 1, service_ids: [], records_count: 0, is_confidential: false, active: true,
+  }), []);
 
   const guard = (action: () => void) => {
     if (sheetDirty) {
@@ -36,7 +42,7 @@ export default function RecordTemplates() {
   };
 
   const load = useCallback((selectId?: string) => {
-    api.get('/record-templates')
+    api.get<FichasSchemas['RecordTemplatesData']>('/record-templates')
       .then((res) => {
         const list: RecordTemplate[] = res.data.templates ?? [];
         setTemplates(list);
@@ -94,7 +100,7 @@ export default function RecordTemplates() {
           <button
             type="button"
             data-action="new-template"
-            onClick={() => guard(() => { setEditing(null); setFormOpen(true); })}
+            onClick={() => guard(() => { setCreating(true); })}
             className="flex items-center gap-2 px-4 py-2 text-sm font-bold bg-brand text-white rounded-lg hover:bg-brand-hover shadow-sm transition-colors"
           >
             <Plus size={16} className="text-brand-soft stroke-[2.5]" /> Nueva ficha
@@ -104,24 +110,26 @@ export default function RecordTemplates() {
 
       <ErrorAlert message={error} />
 
-      {templates.length === 0 ? (
+      {templates.length === 0 && !creating ? (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-10 text-center space-y-2">
           <ClipboardList className="w-8 h-8 text-slate-300 mx-auto" />
           <p className="text-sm font-semibold text-slate-700">Tu empresa aún no tiene fichas.</p>
           <p className="text-sm text-slate-500">{canEdit ? 'Crea la primera con "Nueva ficha".' : 'Pídele al administrador de tu empresa que cree una.'}</p>
         </div>
-      ) : (
+      ) : null}
+
+      {(templates.length > 0 || creating) && (
         <div className="grid grid-cols-1 xl:grid-cols-5 gap-5 items-start">
           <div className="xl:col-span-2 space-y-3">
             {templates.map((template) => {
               const names = serviceNames(template);
-              const isSelected = template.id === selectedId;
+              const isSelected = !creating && template.id === selectedId;
 
               return (
                 <div
                   key={template.id}
                   data-template={template.name}
-                  onClick={() => { if (template.id !== selectedId) guard(() => setSelectedId(template.id)); }}
+                  onClick={() => { if (creating || template.id !== selectedId) guard(() => { setCreating(false); setSelectedId(template.id); }); }}
                   className={`bg-white rounded-2xl border p-5 space-y-3 cursor-pointer transition-all ${
                     isSelected ? 'border-brand-accent ring-2 ring-brand-accent/20 shadow-sm' : 'border-slate-200/80 shadow-xs hover:border-slate-300'
                   }`}
@@ -173,6 +181,14 @@ export default function RecordTemplates() {
                     </div>
                   )}
 
+                  {(template.outdated_drafts ?? 0) > 0 && (
+                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-1" data-outdated-drafts={template.outdated_drafts}>
+                      {template.outdated_drafts === 1
+                        ? 'Queda 1 borrador con la versión anterior de esta ficha. Quien lo escribió verá el aviso para actualizarlo al abrirlo.'
+                        : `Quedan ${template.outdated_drafts} borradores con la versión anterior de esta ficha. Cada autor verá el aviso para actualizarlo al abrir el suyo.`}
+                    </p>
+                  )}
+
                   <div className="flex flex-wrap gap-1">
                     {names.length === 0 ? (
                       <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2 py-1">Ningún servicio la usa todavía</span>
@@ -194,7 +210,18 @@ export default function RecordTemplates() {
           </div>
 
           <div className="xl:col-span-3" data-preview>
-            {selected && canEdit && (
+            {creating && canEdit && (
+              <RecordSheetEditor
+                template={blank}
+                isNew
+                color={user?.tenant?.color || '#022340'}
+                companyName={user?.tenant?.name ?? ''}
+                onSaved={(template) => { setCreating(false); setSheetDirty(false); load(template.id); }}
+                onCancel={() => { setCreating(false); setSheetDirty(false); }}
+                onDirtyChange={setSheetDirty}
+              />
+            )}
+            {!creating && selected && canEdit && (
               <RecordSheetEditor
                 template={selected}
                 color={user?.tenant?.color || '#022340'}
@@ -203,7 +230,7 @@ export default function RecordTemplates() {
                 onDirtyChange={setSheetDirty}
               />
             )}
-            {selected && !canEdit && (
+            {!creating && selected && !canEdit && (
               <RecordPreview
                 record={{ name: selected.name, consent_text: selected.consent_text, require_consent: selected.require_consent, fields: selected.fields }}
                 color={user?.tenant?.color || '#022340'}

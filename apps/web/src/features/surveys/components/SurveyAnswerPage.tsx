@@ -7,17 +7,8 @@ import { previewStyle, resolveColors } from '@/lib/brand';
 import { formatDate } from '@/features/appointments/appointments';
 import { portalError } from '@/features/portal/portal';
 
-interface PublicSurvey {
-  state: 'open' | 'answered' | 'expired';
-  company: { name: string; slug: string; primary: string | null; accent: string | null; logo: string | null };
-  service: string | null;
-  professional: string | null;
-  date: string;
-  score: number | null;
-  google: boolean;
-  detractor: boolean;
-  can_publish: boolean;
-}
+import type { EncuestasSchemas } from '@/types/panel';
+type PublicSurvey = EncuestasSchemas['PublicSurvey'];
 
 export default function SurveyAnswerPage({ token }: { token: string }) {
   const [data, setData] = useState<PublicSurvey | null>(null);

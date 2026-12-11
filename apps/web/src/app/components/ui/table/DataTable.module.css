@@ -118,7 +118,8 @@
 }
 
 .blockedAction:hover .blockedReason,
-.blockedAction:focus-within .blockedReason {
+.blockedAction:focus-within .blockedReason,
+.blockedActionOpen .blockedReason {
   opacity: 1;
   visibility: visible;
   transform: translateY(0);

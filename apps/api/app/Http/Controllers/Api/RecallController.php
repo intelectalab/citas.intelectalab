@@ -17,6 +17,7 @@ use App\Support\Search;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class RecallController extends Controller
@@ -53,6 +54,11 @@ class RecallController extends Controller
         return now($tenant->zone())->startOfDay();
     }
 
+    private static function closedMoment(): string
+    {
+        return Recall::closedAtReady() ? 'coalesce(recalls.closed_at, recalls.updated_at)' : 'recalls.updated_at';
+    }
+
     public function index(Request $request)
     {
         $tenant = $this->tenant($request);
@@ -64,6 +70,7 @@ class RecallController extends Controller
             'service_id'      => 'nullable|uuid',
             'professional_id' => 'nullable|uuid',
             'search'          => 'nullable|string|max:100',
+            'card'            => 'nullable|in:overdue,week,later,notified',
         ]);
 
         $view = $validated['view'] ?? 'open';
@@ -73,10 +80,11 @@ class RecallController extends Controller
             default  => Recall::OPEN,
         };
 
-        $recalls = Recall::where('tenant_id', $tenant->id)
+        $recallsQuery = Recall::where('tenant_id', $tenant->id)
             ->whereIn('status', $statuses)
             ->whereHas('customer', fn ($q) => $q->whereNull('deleted_at'))
             ->when($own ?? ($validated['professional_id'] ?? null), fn ($q, $id) => $q->where('professional_id', $id))
+            ->when(\App\Support\Access::branchLimit($request->user()), fn ($q, $branch) => self::inBranch($q, $branch))
             ->when($validated['customer_id'] ?? null, fn ($q, $id) => $q->where('customer_id', $id))
             ->when($validated['service_id'] ?? null, fn ($q, $id) => $q->where('service_id', $id))
             ->when($validated['search'] ?? null, function ($q, $search) {
@@ -92,12 +100,57 @@ class RecallController extends Controller
                     });
                 });
             })
-            ->with(self::RELATIONS)
+            ->with(self::RELATIONS);
+
+        $today = $this->today($tenant);
+
+        if (\App\Support\ListPage::wanted($request)) {
+            $day = $today->toDateString();
+            $week = $today->copy()->addDays(7)->toDateString();
+            $cards = [
+                'overdue'  => fn ($q) => $q->where('due_date', '<', $day),
+                'week'     => fn ($q) => $q->where('due_date', '>=', $day)->where('due_date', '<=', $week),
+                'later'    => fn ($q) => $q->where('due_date', '>', $week),
+                'notified' => fn ($q) => $q->where('status', 'notified'),
+            ];
+            $counts = ['all' => (clone $recallsQuery)->count()] + array_map(fn ($apply) => $apply(clone $recallsQuery)->count(), $cards);
+            if ($view === 'open' && ($card = $validated['card'] ?? null)) {
+                $cards[$card]($recallsQuery);
+            }
+            foreach (['from' => '>=', 'to' => '<='] as $edge => $operator) {
+                $value = $request->input("due_date_{$edge}");
+                if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+                    $recallsQuery->where('due_date', $operator, $value);
+                }
+                $closed = $request->input("closed_at_{$edge}");
+                if ($view === 'closed' && is_string($closed) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $closed)) {
+                    $recallsQuery->whereRaw("(" . self::closedMoment() . " at time zone ?)::date {$operator} ?", [$today->getTimezone()->getName(), $closed]);
+                }
+            }
+            $sort = [
+                'due_date'     => 'recalls.due_date',
+                'customer'     => "(select coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '') from customers c where c.id = recalls.customer_id)",
+                'label'        => 'lower(recalls.label)',
+                'service'      => '(select sv.name from services sv where sv.id = recalls.service_id)',
+                'professional' => '(select p.display_name from professionals p where p.id = recalls.professional_id)',
+                'status'       => 'recalls.status',
+                'closed_at'    => self::closedMoment(),
+            ];
+            $id = (string) $request->input('sort', '');
+            if (isset($sort[$id])) {
+                $recallsQuery->orderByRaw("{$sort[$id]} " . \App\Support\ListPage::direction($request) . ' nulls last');
+                \App\Support\ListPage::then($recallsQuery, $request, $sort);
+            }
+            $recallsQuery->when($view === 'closed', fn ($q) => $q->orderByRaw(self::closedMoment() . ' desc'), fn ($q) => $q->orderBy('due_date'))->orderBy('id');
+            $page = \App\Support\ListPage::run($recallsQuery, $request, fn ($rows) => $rows->map(fn (Recall $recall) => $this->present($recall, $tenant, $today))->all());
+
+            return response()->json($page + ['counts' => $counts]);
+        }
+
+        $recalls = $recallsQuery
             ->when($view === 'closed', fn ($q) => $q->orderByDesc('updated_at'), fn ($q) => $q->orderBy('due_date'))
             ->limit(500)
             ->get();
-
-        $today = $this->today($tenant);
 
         return response()->json($recalls->map(fn (Recall $recall) => $this->present($recall, $tenant, $today)));
     }
@@ -111,6 +164,7 @@ class RecallController extends Controller
         $rows = Recall::where('tenant_id', $tenant->id)
             ->whereHas('customer', fn ($q) => $q->whereNull('deleted_at'))
             ->when($own, fn ($q, $id) => $q->where('professional_id', $id))
+            ->when(\App\Support\Access::branchLimit($request->user()), fn ($q, $branch) => self::inBranch($q, $branch))
             ->where('due_date', '>=', $this->today($tenant)->subMonths(12)->toDateString())
             ->where(fn ($q) => $q->whereNotIn('status', Recall::OPEN)->orWhere('due_date', '<', $today))
             ->selectRaw('status, count(*) AS total')
@@ -136,6 +190,27 @@ class RecallController extends Controller
 
         $customer = Customer::where('tenant_id', $tenant->id)->findOrFail($validated['customer_id']);
         $links = $this->links($tenant, $customer, $validated, $own);
+
+        $label = trim($validated['label']);
+        $twin = Recall::where('tenant_id', $tenant->id)
+            ->where('customer_id', $customer->id)
+            ->whereIn('status', [...Recall::OPEN, Recall::BOOKED])
+            ->when($links['customer_dependent_id'], fn ($q, $id) => $q->where('customer_dependent_id', $id), fn ($q) => $q->whereNull('customer_dependent_id'))
+            ->where(function ($q) use ($label, $links) {
+                $q->whereRaw('lower(label) = ?', [mb_strtolower($label)]);
+                if ($links['service_id']) {
+                    $q->orWhere('service_id', $links['service_id']);
+                }
+            })
+            ->first();
+
+        if ($twin) {
+            return response()->json([
+                'message' => 'Ya tiene un control abierto igual: «' . $twin->label . '» para el ' . $twin->due_date->format('d/m/Y') . '. Cambia su fecha en lugar de anotarlo otra vez.',
+                'code'    => 'DUPLICATE',
+                'id'      => $twin->id,
+            ], 422);
+        }
 
         $recall = Recall::create($links + [
             'tenant_id'   => $tenant->id,
@@ -231,7 +306,18 @@ class RecallController extends Controller
 
         \App\Support\Access::outOfScopeIf($own && $recall->professional_id !== $own, 'Este control es de otro profesional.');
 
+        if ($branch = \App\Support\Access::ownBranchLimit(request()->user())) {
+            \App\Support\Access::outOfScopeIf(!self::inBranch(Recall::where('id', $recall->id), $branch)->exists(), 'Este control es de un cliente atendido en otra sede. ' . \App\Support\Access::onlyBranch(request()->user()));
+        }
+
         return $recall;
+    }
+
+    private static function inBranch($query, string $branch)
+    {
+        return $query->where(fn ($w) => $w
+            ->whereIn('source_appointment_id', DB::table('appointments')->where('branch_id', $branch)->select('id'))
+            ->orWhere(fn ($x) => $x->whereNull('source_appointment_id')->where(fn ($y) => $y->whereNull('professional_id')->orWhereIn('professional_id', \App\Support\Access::professionalsAt($branch)))));
     }
 
     private function rules(): array
@@ -302,6 +388,7 @@ class RecallController extends Controller
             'notified_at'   => $recall->notified_at?->copy()->setTimezone($today->getTimezone())->format('Y-m-d\TH:i'),
             'notes'         => $recall->notes,
             'closed_reason' => $recall->closed_reason,
+            'closed_at'     => in_array($recall->status, Recall::CLOSED, true) ? ($recall->closed_at ?? $recall->updated_at)->copy()->setTimezone($today->getTimezone())->format('Y-m-d\TH:i') : null,
             'origin'        => $recall->care_record_id ? 'record' : ($recall->source_appointment_id ? 'service' : 'manual'),
             'source_code'   => $recall->sourceAppointment?->code,
             'customer'      => $customer ? [

@@ -4,24 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { BadgeCheck, BellRing, Boxes, CalendarCheck, CalendarClock, CalendarOff, CalendarPlus, CalendarX2, CreditCard, DoorOpen, FileCheck2, FileText, FileX2, Gauge, Globe, Hourglass, ListOrdered, NotebookPen, PowerOff, ShieldAlert, Stethoscope, Unlock, Wallet, Wrench, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/axios';
 
-export interface AppNotification {
-  id: string;
-  type: string;
-  title: string;
-  body: string | null;
-  link: string | null;
-  entity_type: string | null;
-  entity_id: string | null;
-  read: boolean;
-  created_at: string;
-  seconds_ago: number;
-}
+import type { AccesosSchemas } from '@/types/panel';
+export type AppNotification = AccesosSchemas['AppNotification'];
 
-export interface NotificationList {
-  unread: number;
-  total: number;
-  items: AppNotification[];
-}
+export type NotificationList = AccesosSchemas['NotificationList'];
 
 const STYLES: Record<string, { icon: LucideIcon; tone: string }> = {
   'appointment.booked': { icon: CalendarPlus, tone: 'bg-brand-soft/25 text-brand-ink' },
@@ -48,6 +34,7 @@ const STYLES: Record<string, { icon: LucideIcon; tone: string }> = {
   'block.affected': { icon: CalendarOff, tone: 'bg-amber-50 text-amber-600' },
   'recall.due': { icon: Stethoscope, tone: 'bg-sky-50 text-sky-600' },
   'record.draft': { icon: NotebookPen, tone: 'bg-amber-50 text-amber-600' },
+  'attention.open': { icon: Hourglass, tone: 'bg-amber-50 text-amber-600' },
   'record.emergency': { icon: ShieldAlert, tone: 'bg-rose-50 text-rose-600' },
   'plan.limit': { icon: Gauge, tone: 'bg-amber-50 text-amber-600' },
   'subscription.ending': { icon: CreditCard, tone: 'bg-rose-50 text-rose-600' },
@@ -57,6 +44,8 @@ const STYLES: Record<string, { icon: LucideIcon; tone: string }> = {
   'subscription.grace': { icon: CreditCard, tone: 'bg-amber-50 text-amber-600' },
   'quote.sent': { icon: FileText, tone: 'bg-brand-soft/25 text-brand-ink' },
   'customers.exported': { icon: ShieldAlert, tone: 'bg-amber-50 text-amber-600' },
+  'business_type.applied': { icon: Wrench, tone: 'bg-sky-50 text-sky-600' },
+  'team.missing_branch': { icon: ShieldAlert, tone: 'bg-amber-50 text-amber-600' },
 };
 
 export const notificationStyle = (type: string) => STYLES[type] ?? { icon: CalendarCheck, tone: 'bg-slate-100 text-slate-600' };
@@ -80,7 +69,7 @@ export function useNotifications(limit: number, enabled: boolean) {
   const load = useCallback(() => {
     if (!enabled) return;
 
-    api.get('/notifications', { params: { limit } })
+    api.get<AccesosSchemas['NotificationList']>('/notifications', { params: { limit } })
       .then((res) => setData({ unread: res.data?.unread ?? 0, total: res.data?.total ?? 0, items: Array.isArray(res.data?.items) ? res.data.items : [] }))
       .catch(() => undefined)
       .finally(() => setLoaded(true));

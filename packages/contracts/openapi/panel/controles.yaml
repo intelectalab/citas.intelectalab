@@ -1,0 +1,244 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Controles y seguimiento
+  version: 1.0.0
+  description: Respuestas de controles y seguimiento que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /recalls:
+    get:
+      operationId: recalls
+      summary: Controles y seguimientos con filtros
+      responses:
+        '200':
+          description: Controles y seguimientos con filtros. Con page llega una página con orden y conteos hechos en el servidor.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: '#/components/schemas/Recall'
+                  - $ref: '#/components/schemas/RecallPage'
+    post:
+      operationId: storeRecall
+      summary: Registra un control a mano
+      responses:
+        '201':
+          description: Registra un control a mano
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recall'
+  /recalls/summary:
+    get:
+      operationId: recallsSummary
+      summary: Cuántos controles terminaron en cita en el último año
+      responses:
+        '200':
+          description: Cuántos controles terminaron en cita en el último año
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecallSummary'
+  /recalls/{recall}:
+    put:
+      operationId: updateRecall
+      summary: Cambia fecha, nombre o notas del control
+      parameters:
+        - in: path
+          name: recall
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambia fecha, nombre o notas del control
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recall'
+  /recalls/{recall}/status:
+    post:
+      operationId: changeRecallStatus
+      summary: Avisa, cierra o descarta un control
+      parameters:
+        - in: path
+          name: recall
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Avisa, cierra o descarta un control
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecallStatusResult'
+components:
+  schemas:
+    Recall:
+      type: object
+      required: [id, label, due_date, days_left, status, status_name, notified_at, notes, closed_reason, origin, source_code, customer, dependent, service, professional, appointment]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        due_date:
+          type: string
+        days_left:
+          type: number
+        status:
+          $ref: '#/components/schemas/RecallStatus'
+        status_name:
+          type: string
+        notified_at:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        closed_reason:
+          type: string
+          nullable: true
+        closed_at:
+          type: string
+          nullable: true
+          description: Fecha y hora en que se cerró (solo en los cerrados)
+        origin:
+          type: string
+          enum: [record, service, manual]
+        source_code:
+          type: string
+          nullable: true
+        customer:
+          type: object
+          required: [id, code, name, first_name, last_name, phone, email]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            name:
+              type: string
+            first_name:
+              type: string
+            last_name:
+              type: string
+            phone:
+              type: string
+              nullable: true
+            email:
+              type: string
+              nullable: true
+          nullable: true
+        dependent:
+          type: object
+          required: [id, name, species]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            species:
+              type: string
+              nullable: true
+          nullable: true
+        service:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        professional:
+          type: object
+          required: [id, display_name]
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+          nullable: true
+        appointment:
+          type: object
+          required: [id, code, status, status_name, starts_at]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            status:
+              type: string
+            status_name:
+              type: string
+            starts_at:
+              type: string
+          nullable: true
+    RecallPage:
+      type: object
+      required: [data, total, current_page, per_page, last_page, counts]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recall'
+        total:
+          type: integer
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        last_page:
+          type: integer
+        counts:
+          type: object
+          required: [all, overdue, week, later, notified]
+          properties:
+            all:
+              type: integer
+            overdue:
+              type: integer
+            week:
+              type: integer
+            later:
+              type: integer
+            notified:
+              type: integer
+    RecallStatus:
+      type: string
+      enum: [pending, notified, booked, done, cancelled]
+    RecallStatusResult:
+      allOf:
+        - $ref: '#/components/schemas/Recall'
+        - type: object
+          properties:
+            notice:
+              $ref: '#/components/schemas/Notice'
+    RecallSummary:
+      type: object
+      required: [total, booked, rate]
+      properties:
+        total:
+          type: number
+        booked:
+          type: number
+        rate:
+          type: number
+          nullable: true
+    Notice:
+      type: object
+      required: [sent, message]
+      properties:
+        sent:
+          type: boolean
+        blocked:
+          type: boolean
+        channel:
+          type: string
+        message:
+          type: string

@@ -54,7 +54,7 @@ class SupportDesk
 
     public const NOT_READY = 'Falta actualizar la base de datos para usar Soporte: ejecuta php artisan migrate.';
 
-    public const SETTINGS_DEFAULTS = ['consent_required' => false];
+    public const SETTINGS_DEFAULTS = ['consent_required' => true];
 
     public static function ready(): bool
     {
@@ -73,7 +73,7 @@ class SupportDesk
 
     public static function saveSettings(array $values): array
     {
-        PlatformSetting::put(['support_desk' => ['consent_required' => (bool) ($values['consent_required'] ?? false)]]);
+        PlatformSetting::put(['support_desk' => ['consent_required' => (bool) ($values['consent_required'] ?? self::SETTINGS_DEFAULTS['consent_required'])]]);
 
         return self::settings();
     }

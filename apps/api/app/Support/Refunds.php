@@ -166,7 +166,12 @@ class Refunds
         PaymentLinks::cancelForSale($sale->id, 'La venta se anuló.');
         Packages::returnForVoidedSale($sale, request()->user() instanceof User ? request()->user() : null);
 
-        foreach (DB::table('coupon_redemptions')->where('sale_id', $sale->id)->get() as $redemption) {
+        self::releaseCoupons($sale->id);
+    }
+
+    public static function releaseCoupons(string $saleId): void
+    {
+        foreach (DB::table('coupon_redemptions')->where('sale_id', $saleId)->get() as $redemption) {
             DB::table('coupons')->where('id', $redemption->coupon_id)->where('used_count', '>', 0)->decrement('used_count');
             DB::table('coupon_redemptions')->where('id', $redemption->id)->delete();
         }
@@ -205,6 +210,32 @@ class Refunds
         }
 
         return DB::table('gift_card_transactions')->where('sale_id', $saleId)->where('type', 'redeem')->exists() ? 'gift_card' : 'points';
+    }
+
+    public static function paidMethods(string $saleId): array
+    {
+        return DB::table('payments')->where('sale_id', $saleId)->where('status', 'confirmed')->where('amount', '>', 0)
+            ->whereNotIn('method', Sales::LOYALTY_METHODS)
+            ->groupBy('method')->selectRaw('method, sum(amount) AS total')->orderByDesc('total')
+            ->pluck('method')->all();
+    }
+
+    public static function methodsFor(Tenant $tenant, object $sale): array
+    {
+        $paid = self::paidMethods($sale->id);
+        $gateway = PaymentLinks::ready() && PaymentLinks::gatewayPaid($sale->id) > 0;
+        $strict = (bool) AppointmentFlow::rule($tenant, 'pos.refund_same_method') && $paid !== [];
+        $options = collect(Sales::METHODS)
+            ->filter(fn ($label, $key) => !$strict || $key !== 'cash' || in_array('cash', $paid, true))
+            ->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values()
+            ->when($gateway, fn ($list) => $list->prepend(['value' => 'gateway', 'label' => 'Por la pasarela']));
+        $first = $paid[0] ?? null;
+        $suggested = in_array($first, PaymentLinks::GATEWAY_METHODS, true) && $gateway ? 'gateway' : $first;
+
+        return [
+            'options'   => $options->all(),
+            'suggested' => $options->contains('value', $suggested) ? $suggested : ($options->first()['value'] ?? 'cash'),
+        ];
     }
 
     public static function availability(Tenant $tenant, object $sale): array
@@ -249,6 +280,10 @@ class Refunds
             if ($held['amount'] > 0 && $amount > $free + 0.001) {
                 throw ValidationException::withMessages(['amount' => 'De esta venta, ' . Currency::format(min($held['amount'], $state['available']), $sale->currency ?? null) . " son {$held['label']}, que sigue vigente: eso se devuelve al anularlo, donde se calcula lo que corresponde. Aquí puedes devolver hasta " . Currency::format($free, $sale->currency ?? null) . '.']);
             }
+        }
+
+        if (!collect(self::methodsFor($tenant, $sale)['options'])->contains('value', $data['method'])) {
+            throw ValidationException::withMessages(['method' => $data['method'] === 'cash' ? 'Esta venta no se pagó en efectivo: devuélvela por el mismo medio con que se pagó.' : 'Elige otro medio para devolver.']);
         }
 
         $usedCards = Loyalty::usedFromSale($sale->id);
@@ -346,6 +381,7 @@ class Refunds
         }
 
         if ($fresh && $fresh->status === 'refunded') {
+            self::releaseCoupons($fresh->id);
             Inventory::returnForSale($tenant, $fresh, $user, $data['reason'] ?? null);
             Loyalty::afterSaleRefunded($tenant, $fresh, $user);
         }

@@ -18,6 +18,7 @@ import FormWalkin from './FormWalkin';
 import ServeWalkin from './ServeWalkin';
 import Can from '@/app/components/common/Can';
 
+import type { SinCitaSchemas } from '@/types/panel';
 const TODAY_TABS = [
   { id: 'waiting', label: 'En espera' },
   { id: 'serving', label: 'En atención' },
@@ -58,7 +59,7 @@ export default function WalkinBoard() {
   const history = view === 'history';
 
   const load = useCallback(() => {
-    api.get('/walkins', { params: history ? { view: 'history' } : {} })
+    api.get<SinCitaSchemas['WalkinBoardData']>('/walkins', { params: history ? { view: 'history' } : {} })
       .then((res) => {
         setEntries(res.data.entries ?? []);
         setSummary(res.data.summary ?? EMPTY_SUMMARY);
@@ -80,7 +81,7 @@ export default function WalkinBoard() {
     try {
       setBusyId(entry.id);
       setError('');
-      await api.post(`/walkins/${entry.id}/status`, { status });
+      await api.post<SinCitaSchemas['WalkinSaved']>(`/walkins/${entry.id}/status`, { status });
       load();
     } catch (err) {
       setError(apiError(err, 'No se pudo actualizar el turno.'));

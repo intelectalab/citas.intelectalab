@@ -44,7 +44,7 @@ export default function ClassDetail() {
 
   const load = useCallback(() => {
     if (!id) return;
-    api.get(`/classes/${id}`)
+    api.get<ClassDetailData>(`/classes/${id}`)
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudo cargar la clase.')));
   }, [id]);
@@ -56,7 +56,7 @@ export default function ClassDetail() {
       setBusy(key);
       setError('');
       setNotice('');
-      const res = await api.post(url, body);
+      const res = await api.post<ClassDetailData>(url, body);
       setData(res.data);
       setNotice(done(res.data));
       return res.data as ClassDetailData;
@@ -279,7 +279,7 @@ export default function ClassDetail() {
           setFormError('');
           try {
             setBusy('cancel');
-            const res = await api.post(`/classes/${id}/cancel`, { reason });
+            const res = await api.post<ClassDetailData>(`/classes/${id}/cancel`, { reason });
             setData(res.data);
             const paid: string[] = res.data?.result?.paid_sales ?? [];
             setNotice(`Clase cancelada. Se avisó a ${res.data?.result?.notified ?? 0} ${res.data?.result?.notified === 1 ? 'persona' : 'personas'}.${paid.length ? ` Si hay que devolver dinero, devuelve en Ventas: ${paid.join(', ')}.` : ''}`);

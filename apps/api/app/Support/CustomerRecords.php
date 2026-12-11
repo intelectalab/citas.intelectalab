@@ -144,10 +144,13 @@ class CustomerRecords
             DB::table('customer_notes')->where('customer_id', $id)->delete();
         }
 
+        if (Schema::hasTable('recalls')) {
+            DB::table('recalls')->where('customer_id', $id)->delete();
+        }
+
         $nullable = [
             'appointments'           => ['notes', 'cancel_reason'],
             'quotes'                 => ['notes'],
-            'recalls'                => ['notes'],
             'class_enrollments'      => ['notes'],
             'payment_links'          => ['notes'],
             'customer_consent_events' => ['ip_address'],
@@ -177,7 +180,7 @@ class CustomerRecords
             $conversations = DB::table('whatsapp_conversations')->where('customer_id', $id)->pluck('id');
 
             if ($conversations->isNotEmpty()) {
-                DB::table('whatsapp_conversations')->whereIn('id', $conversations)->update(['phone' => '', 'contact_name' => null]);
+                DB::table('whatsapp_conversations')->whereIn('id', $conversations)->update(['phone' => '', 'contact_name' => null] + (EmailInbox::ready() ? ['email' => null, 'subject' => null] : []));
                 DB::table('whatsapp_messages')->whereIn('conversation_id', $conversations)->update(['body' => self::ERASED]);
 
                 if (Schema::hasTable('assistant_logs')) {

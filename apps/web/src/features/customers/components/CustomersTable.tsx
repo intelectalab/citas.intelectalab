@@ -1,7 +1,9 @@
 'use client';
 
 import Badge from '@/app/components/common/Badge';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useServerList } from '@/app/components/ui/table/useServerList';
+import { PAGE_SIZE } from '@/app/components/common/Pager';
 import Link from 'next/link';
 import { User, Pencil, Trash2, Users, Mars, Venus, Phone, MapPin, Eye, FileSpreadsheet, Tag } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
@@ -28,7 +30,7 @@ import { dateOf, formatDate, timeOf } from '@/features/appointments/appointments
 import { SEGMENT_TONES, daysSince, segmentLabel, type CustomerInsights, type SegmentCount } from '../insights';
 import Can from '@/app/components/common/Can';
 
-import type { ClientesSchemas } from '@/types/panel';
+import type { ClientesSchemas, SedesSchemas } from '@/types/panel';
 const VIEW_KEY = 'customers.view';
 
 const savedView = (): 'table' | 'board' => {
@@ -46,9 +48,6 @@ export default function CustomersTable() {
   const clientLower = vocab.client.toLowerCase();
   const { user, can, hasModule } = useAuth();
   const usesDependents = Boolean(user?.tenant?.dependents?.enabled);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState<Record<string, any>>({ biological_sex: '', tag_id: '', home_branch_id: '', heard_from: '' });
@@ -84,7 +83,7 @@ export default function CustomersTable() {
   const [boardError, setBoardError] = useState('');
   const [editingColumns, setEditingColumns] = useState(false);
 
-  const { openNew, panels } = useAppointmentPanels(() => { fetchCustomers(searchTerm, filters); loadBoard(); });
+  const { openNew, panels } = useAppointmentPanels(() => { fetchCustomers(); loadBoard(); });
 
   const loadBoard = () => {
     api.get<ClientesSchemas['BoardInfo']>('/customer-board')
@@ -107,7 +106,7 @@ export default function CustomersTable() {
     loadBoard();
     api.get<ClientesSchemas['CustomerTags']>('/customer-tags').then((res) => setTags(res.data.tags ?? [])).catch(() => setTags([]));
     api.get('/customers/heard-from').then((res) => setHeardFrom(res.data?.ready ? res.data.options ?? [] : [])).catch(() => setHeardFrom([]));
-    api.get('/branches').then((res) => setBranches((Array.isArray(res.data) ? res.data : res.data?.data ?? []).map((b: { id: string; name: string }) => ({ id: b.id, name: b.name })))).catch(() => setBranches([]));
+    api.get<SedesSchemas['BranchList']>('/branches').then((res) => setBranches(res.data.branches.map((b) => ({ id: b.id, name: b.name })))).catch(() => setBranches([]));
     loadSegments();
   }, []);
 
@@ -124,17 +123,25 @@ export default function CustomersTable() {
 
   const moveCustomer = (customerId: string, stageId: string) => {
     const target = board?.stages.find((stage) => stage.id === stageId);
-    const row = customers.find((c) => c.id === customerId);
+    const row = [...boardRows, ...customers].find((c) => c.id === customerId);
     if (target?.system_key === 'booked' && row && !row.next_visit && hasModule('agenda') && can('agenda.create')) {
       openNew({ customer: { id: row.id, code: row.code ?? '', first_name: row.first_name, last_name: row.last_name, phone: row.phone, document_number: row.document_number } });
       return;
     }
-    const before = customers.find((c) => c.id === customerId)?.pipeline_stage_id ?? null;
-    setCustomers((current) => current.map((c) => (c.id === customerId ? { ...c, pipeline_stage_id: stageId } : c)));
+    const from = Object.entries(stageColumns).find(([, column]) => column.rows.some((c) => c.id === customerId))?.[0];
+    if (row && from) {
+      setStageColumns((current) => ({
+        ...current,
+        [from]: { ...current[from], rows: current[from].rows.filter((c) => c.id !== customerId), total: Math.max(0, current[from].total - 1) },
+        [stageId]: { ...(current[stageId] ?? { rows: [], total: 0, spend: null, page: 1 }), rows: [{ ...row, pipeline_stage_id: stageId }, ...(current[stageId]?.rows ?? [])], total: (current[stageId]?.total ?? 0) + 1 },
+      }));
+    }
+    list.setRows((current) => current.map((c) => (c.id === customerId ? { ...c, pipeline_stage_id: stageId } : c)));
     api.put(`/customers/${customerId}/stage`, { stage_id: stageId, source: 'board' })
       .then((res) => setBoard((current) => (current ? { ...current, stages: res.data.stages } : current)))
       .catch((error) => {
-        setCustomers((current) => current.map((c) => (c.id === customerId ? { ...c, pipeline_stage_id: before } : c)));
+        loadColumns();
+        list.reload();
         setModalConfig({ isOpen: true, type: 'alert', title: 'No se pudo mover la tarjeta', message: apiError(error, 'Inténtalo de nuevo.') });
       });
   };
@@ -170,49 +177,67 @@ export default function CustomersTable() {
     }] : []),
   ];
 
-  const fetchCustomers = async (search = '', currentFilters = filters, segment = activeTab) => {
-    try {
-      setLoading(true);
-      const res = await api.get<ClientesSchemas['CustomerPage']>('/customers', {
-        params: { search, ...currentFilters, segment: segment === 'all' ? undefined : segment, per_page: 500 }
-      });
-      const responseData = res.data;
-      setTotal(Number(responseData?.total ?? (Array.isArray(responseData) ? responseData.length : 0)));
-      if (Array.isArray(responseData)) {
-        setCustomers(responseData);
-      } else if (responseData && Array.isArray(responseData.data)) {
-        setCustomers(responseData.data);
-      } else {
-        setCustomers([]);
-      }
-    } catch (error) {
-      console.error('Error al cargar clientes:', error);
-      setCustomers([]);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const listParams = { search: searchTerm, ...filters, segment: activeTab === 'all' ? undefined : activeTab };
+  const list = useServerList<Customer, ClientesSchemas['CustomerPage']>({
+    url: '/customers',
+    params: listParams,
+    onError: (error) => console.error('Error al cargar clientes:', error),
+  });
+  const customers = list.rows;
+  const sexCounts = list.response?.sex_counts ?? null;
+
+  const [stageColumns, setStageColumns] = useState<Record<string, { rows: Customer[]; total: number; spend: number | null; page: number }>>({});
+  const [loadingStage, setLoadingStage] = useState<string | null>(null);
+  const boardRows = Object.values(stageColumns).flatMap((column) => column.rows);
+  const columnsKey = JSON.stringify([listParams, (board?.stages ?? []).map((stage) => stage.id), view]);
+
+  const fetchColumn = useCallback(async (stageId: string, page: number) => {
+    const res = await api.get<ClientesSchemas['CustomerPage']>('/customers', { params: { ...JSON.parse(columnsKey)[0], stage_id: stageId, page, per_page: PAGE_SIZE * 2 } });
+    return { rows: res.data.data ?? [], total: Number(res.data.total ?? 0), spend: res.data.stage_spend ?? null };
+  }, [columnsKey]);
+
+  const loadColumns = useCallback(() => {
+    if (view !== 'board' || !board?.ready) return;
+    const stages = board.stages.map((stage) => stage.id);
+    Promise.all(stages.map((id) => fetchColumn(id, 1).then((column) => [id, { ...column, page: 1 }] as const)))
+      .then((loaded) => setStageColumns(Object.fromEntries(loaded)))
+      .catch(() => setBoardError('No se pudo cargar el tablero.'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchColumn]);
 
   useEffect(() => {
-    fetchCustomers();
-  }, []);
+    const timer = window.setTimeout(loadColumns, 60);
+    return () => window.clearTimeout(timer);
+  }, [loadColumns]);
+
+  const moreInColumn = (stageId: string) => {
+    const column = stageColumns[stageId];
+    if (!column) return;
+    setLoadingStage(stageId);
+    fetchColumn(stageId, column.page + 1)
+      .then((next) => setStageColumns((current) => {
+        const seen = new Set(current[stageId]?.rows.map((c) => c.id));
+        return { ...current, [stageId]: { rows: [...(current[stageId]?.rows ?? []), ...next.rows.filter((c) => !seen.has(c.id))], total: next.total, spend: next.spend, page: column.page + 1 } };
+      }))
+      .catch(() => setBoardError('No se pudo cargar el tablero.'))
+      .finally(() => setLoadingStage(null));
+  };
+
+  const fetchCustomers = () => {
+    list.reload();
+    loadColumns();
+  };
 
   const handleSearchChange = (val: string) => {
     setSearchTerm(val);
-    fetchCustomers(val, filters);
   };
 
   const handleFilterChange = (filterId: string, value: any) => {
-    const updatedFilters = { ...filters, [filterId]: value };
-    setFilters(updatedFilters);
-    fetchCustomers(searchTerm, updatedFilters);
+    setFilters((current) => ({ ...current, [filterId]: value }));
   };
 
   const handleMetricCardClick = (sexValue: string) => {
-    const newSex = filters.biological_sex === sexValue ? '' : sexValue;
-    const updatedFilters = { ...filters, biological_sex: newSex };
-    setFilters(updatedFilters);
-    fetchCustomers(searchTerm, updatedFilters);
+    setFilters((current) => ({ ...current, biological_sex: current.biological_sex === sexValue ? '' : sexValue }));
   };
 
   const handleDelete = (id: string) => {
@@ -228,7 +253,7 @@ export default function CustomersTable() {
         try {
           setIsActionLoading(true);
           await api.delete(`/customers/${id}`);
-          fetchCustomers(searchTerm, filters);
+          fetchCustomers();
           setModalConfig(prev => ({ ...prev, isOpen: false }));
         } catch (error) {
           console.error('Error al eliminar cliente:', error);
@@ -240,8 +265,8 @@ export default function CustomersTable() {
   };
 
   const safeCustomers = Array.isArray(customers) ? customers : [];
-  const totalMale = safeCustomers.filter(p => p.biological_sex === 'M' || p.biological_sex?.toLowerCase() === 'masculino').length;
-  const totalFemale = safeCustomers.filter(p => p.biological_sex === 'F' || p.biological_sex?.toLowerCase() === 'femenino').length;
+  const totalMale = sexCounts ? sexCounts.M : safeCustomers.filter(p => p.biological_sex === 'M' || p.biological_sex?.toLowerCase() === 'masculino').length;
+  const totalFemale = sexCounts ? sexCounts.F : safeCustomers.filter(p => p.biological_sex === 'F' || p.biological_sex?.toLowerCase() === 'femenino').length;
 
   const metricCards: MetricCardItem[] = [
     {
@@ -469,11 +494,7 @@ export default function CustomersTable() {
   return (
     <div className="space-y-6 mb-8">
       <div className="mb-6">
-        {!loading && total > safeCustomers.length && (
-          <p data-rows-cut className="mb-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-            Se muestran {safeCustomers.length} de {total} {vocab.clients.toLowerCase()}, en la lista y en el tablero. Para encontrar a los demás, búscalos por nombre, documento o celular, o usa los filtros.
-          </p>
-        )}
+
         <DataTable<Customer>
           title={`Gestión de ${vocab.clients}`}
           primaryActionLabel={`${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client}`}
@@ -483,7 +504,7 @@ export default function CustomersTable() {
             ...(segments?.segments ?? []).map((seg) => ({ id: seg.key, label: segmentLabel(seg.key, vocab.pick), count: seg.count })),
           ]}
           activeTab={activeTab}
-          onTabChange={(id) => { setActiveTab(id); fetchCustomers(searchTerm, filters, id); }}
+          onTabChange={(id) => setActiveTab(id)}
           searchTerm={searchTerm}
           onSearchChange={handleSearchChange}
           filterConfigs={filterConfigs}
@@ -505,11 +526,12 @@ export default function CustomersTable() {
             ...(safeCustomers.some((c) => c.insights?.spend_12m != null) ? [{ id: 'spend', label: 'Gasto de 12 meses', type: 'number' as const, value: (c: Customer) => c.insights?.spend_12m ?? 0 }] : []),
           ]}
           data={safeCustomers}
+          server={list.server}
           exportTitle={vocab.clients}
           exportScreen="customers"
           exportPermission="customers.export"
           exportColumns={exportColumns}
-          exportNotice={total > safeCustomers.length ? `Se exportan ${safeCustomers.length} de ${total} ${vocab.clients.toLowerCase()}: la lista carga hasta 500. Filtra más para exportar el resto.` : undefined}
+
           getItemKey={(p) => p.id}
           entityLabel={`${vocab.clients.toLowerCase()} ${vocab.pick('client', 'registrados', 'registradas')}`}
           metricCards={metricCards}
@@ -529,10 +551,13 @@ export default function CustomersTable() {
           )}
           view={view}
           onViewChange={changeView}
-          boardView={(rows) => (
+          boardView={() => (
             board?.ready ? (
               <CustomerBoard
-                rows={rows}
+                rows={boardRows}
+                totals={Object.fromEntries(Object.entries(stageColumns).map(([id, column]) => [id, { count: column.total, spend: column.spend }]))}
+                onMore={moreInColumn}
+                loadingStage={loadingStage}
                 info={board}
                 clientWord={vocab.client}
                 onMove={moveCustomer}
@@ -557,7 +582,7 @@ export default function CustomersTable() {
           info={board}
           clientsWord={vocab.clients}
           onClose={() => setEditingColumns(false)}
-          onSaved={(info) => { setBoard(info); fetchCustomers(searchTerm, filters); }}
+          onSaved={(info) => { setBoard(info); fetchCustomers(); }}
         />
       )}
 
@@ -566,24 +591,24 @@ export default function CustomersTable() {
         onClose={() => {
           setShowFormModal(false);
           setEditingCustomer(null);
-          if (usesDependents) fetchCustomers(searchTerm, filters);
+          if (usesDependents) fetchCustomers();
         }}
         initialData={editingCustomer}
-        onSubmitSuccess={() => { fetchCustomers(searchTerm, filters); loadBoard(); loadSegments(); }}
+        onSubmitSuccess={() => { fetchCustomers(); loadBoard(); loadSegments(); }}
       />
 
       <CustomerImport
         isOpen={importing}
         clientsWord={vocab.clients}
         onClose={() => setImporting(false)}
-        onImported={() => { fetchCustomers(searchTerm, filters); loadBoard(); loadSegments(); }}
+        onImported={() => { fetchCustomers(); loadBoard(); loadSegments(); }}
       />
 
       <TagsManager
         isOpen={managingTags}
         clientsWord={vocab.clients}
         onClose={() => setManagingTags(false)}
-        onChanged={(list) => { setTags(list); fetchCustomers(searchTerm, filters); }}
+        onChanged={(list) => { setTags(list); fetchCustomers(); }}
       />
 
       <ComposePanel

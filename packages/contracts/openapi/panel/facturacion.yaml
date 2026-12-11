@@ -1,0 +1,1365 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Mi plan (facturación de la empresa)
+  version: 1.0.0
+  description: Lo que la empresa ve y hace con su plan - estado, pagos, cambios de plan, complementos, cupones, transferencias, baja y exportación de datos. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /billing:
+    get:
+      operationId: showBilling
+      summary: Estado del plan con historial, comprobantes y planes para cambiar
+      parameters:
+        - in: query
+          name: sync
+          schema:
+            type: integer
+            enum: [0, 1]
+      responses:
+        '200':
+          description: Plan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingPayload'
+  /billing/card:
+    post:
+      operationId: saveBillingCard
+      summary: Guardar una tarjeta (abre Culqi o la pasarela)
+      requestBody:
+        $ref: '#/components/requestBodies/PlanChoice'
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingAction'
+  /billing/pay:
+    post:
+      operationId: payBilling
+      summary: Pagar el periodo (abre Culqi o la pasarela)
+      requestBody:
+        $ref: '#/components/requestBodies/PlanChoice'
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingAction'
+  /billing/activate:
+    post:
+      operationId: activateBilling
+      summary: Activar el plan al terminar la prueba
+      requestBody:
+        $ref: '#/components/requestBodies/PlanChoice'
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingAction'
+  /billing/culqi:
+    post:
+      operationId: confirmCulqi
+      summary: Confirmar el pago o la tarjeta con el token de Culqi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [payment_id, token]
+              properties:
+                payment_id:
+                  type: string
+                token:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingAction'
+  /billing/plan:
+    post:
+      operationId: changeBillingPlan
+      summary: Cambiar de plan o de ciclo
+      requestBody:
+        $ref: '#/components/requestBodies/PlanChoice'
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingAction'
+  /billing/plan/preview:
+    post:
+      operationId: previewBillingPlan
+      summary: Cuánto cuesta cambiar de plan hoy
+      requestBody:
+        $ref: '#/components/requestBodies/PlanChoice'
+      responses:
+        '200':
+          description: Vista previa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanPreview'
+  /billing/plan/cancel:
+    post:
+      operationId: cancelPendingPlan
+      summary: Anular un cambio de plan programado
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingWithMessage'
+  /billing/addons/preview:
+    post:
+      operationId: previewAddon
+      summary: Cuánto cuesta agregar un complemento
+      requestBody:
+        $ref: '#/components/requestBodies/AddonChoice'
+      responses:
+        '200':
+          description: Vista previa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddonPreview'
+  /billing/addons:
+    post:
+      operationId: addAddon
+      summary: Agregar un complemento
+      requestBody:
+        $ref: '#/components/requestBodies/AddonChoice'
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingAction'
+  /billing/addons/{addon}:
+    parameters:
+      - $ref: '#/components/parameters/AddonId'
+    delete:
+      operationId: removeAddon
+      summary: Quitar un complemento (al terminar el periodo)
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingWithMessage'
+  /billing/addons/{addon}/keep:
+    parameters:
+      - $ref: '#/components/parameters/AddonId'
+    post:
+      operationId: keepAddon
+      summary: Seguir con un complemento que se iba a quitar
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingWithMessage'
+  /billing/details:
+    put:
+      operationId: saveBillingDetails
+      summary: Datos para la boleta o factura del plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillingDetailsInput'
+      responses:
+        '200':
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingDetailsSaved'
+  /billing/exports:
+    get:
+      operationId: listDataExports
+      summary: Archivos con todos los datos de la empresa
+      responses:
+        '200':
+          description: Archivos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataExportList'
+    post:
+      operationId: requestDataExport
+      summary: Pedir un archivo con todos los datos
+      responses:
+        '202':
+          description: Pedido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataExportRequested'
+  /billing/export:
+    get:
+      operationId: exportAllData
+      summary: Todos los datos en hojas, para descargar al darse de baja
+      responses:
+        '200':
+          description: Hojas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataSheets'
+  /billing/cancel-card:
+    post:
+      operationId: cancelBillingCard
+      summary: Quitar la tarjeta guardada
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingPlain'
+  /billing/coupon:
+    post:
+      operationId: applyBillingCoupon
+      summary: Aplicar un cupón al plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingWithMessage'
+  /billing/cancel:
+    post:
+      operationId: requestBillingCancel
+      summary: Pedir la baja (o aceptar la oferta para quedarse)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                details:
+                  type: string
+                  nullable: true
+                accept_offer:
+                  type: boolean
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingPlain'
+  /billing/resume:
+    post:
+      operationId: resumeBilling
+      summary: Seguir con el plan (anular la baja)
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingPlain'
+  /billing/transfer:
+    get:
+      operationId: billingTransferOptions
+      summary: Cuentas para pagar por transferencia, Yape o Plin
+      responses:
+        '200':
+          description: Cuentas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOptions'
+    post:
+      operationId: reportBillingTransfer
+      summary: Avisar que se pagó por transferencia (con la foto del comprobante)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferInput'
+      responses:
+        '200':
+          $ref: '#/components/responses/BillingWithMessage'
+  /plan-payments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PlanPaymentId'
+    get:
+      operationId: simulatedPlanPayment
+      summary: Pantalla de pago simulado (solo con la simulación encendida)
+      responses:
+        '200':
+          description: Pago
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulatedPayment'
+  /plan-payments/{id}/simulate:
+    parameters:
+      - $ref: '#/components/parameters/PlanPaymentId'
+    post:
+      operationId: simulatePlanPayment
+      summary: Aprobar o rechazar un pago simulado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [result]
+              properties:
+                result:
+                  type: string
+                  enum: [approved, rejected, nofunds]
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulatedResult'
+components:
+  parameters:
+    AddonId:
+      in: path
+      name: addon
+      required: true
+      schema:
+        type: string
+        format: uuid
+    PlanPaymentId:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+        format: uuid
+  requestBodies:
+    PlanChoice:
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              plan_id:
+                type: string
+              billing_cycle:
+                type: string
+                enum: [monthly, yearly]
+              intent:
+                type: string
+    AddonChoice:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [addon_id]
+            properties:
+              addon_id:
+                type: string
+              quantity:
+                type: integer
+  responses:
+    BillingAction:
+      description: Abre la pasarela, abre Culqi, o devuelve el plan al día con un mensaje
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BillingAction'
+    BillingWithMessage:
+      description: Plan al día con un mensaje
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BillingWithMessage'
+    BillingPlain:
+      description: Plan al día
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BillingPayload'
+  schemas:
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    CulqiAction:
+      allOf:
+        - $ref: '#/components/schemas/CulqiCheckoutConfig'
+        - type: object
+          required: [action, payment_id]
+          properties:
+            action:
+              type: string
+              enum: [card, pay]
+            payment_id:
+              type: string
+    BillingWithMessage:
+      allOf:
+        - $ref: '#/components/schemas/BillingPayload'
+        - type: object
+          required: [message]
+          properties:
+            message:
+              type: string
+            charge_failed:
+              type: boolean
+    BillingAction:
+      oneOf:
+        - type: object
+          required: [checkout_url]
+          properties:
+            checkout_url:
+              type: string
+            payment_id:
+              type: string
+            message:
+              type: string
+        - type: object
+          required: [culqi]
+          properties:
+            culqi:
+              $ref: '#/components/schemas/CulqiAction'
+        - $ref: '#/components/schemas/BillingWithMessage'
+        - $ref: '#/components/schemas/Message'
+    BillingDetailsInput:
+      type: object
+      required: [doc_type]
+      properties:
+        doc_type:
+          type: string
+          enum: [boleta, factura]
+        ruc:
+          type: string
+          nullable: true
+        business_name:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        dni:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+    BillingDetailsSaved:
+      type: object
+      required: [message, billing_details]
+      properties:
+        message:
+          type: string
+        billing_details:
+          $ref: '#/components/schemas/BillingDetails'
+    DataExportList:
+      type: object
+      required: [items, ready]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataExport'
+        ready:
+          type: boolean
+    DataExportRequested:
+      type: object
+      required: [message, export, exports]
+      properties:
+        message:
+          type: string
+        export:
+          $ref: '#/components/schemas/DataExport'
+        exports:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataExport'
+    DataSheet:
+      type: object
+      required: [sheet, columns, rows]
+      properties:
+        sheet:
+          type: string
+        columns:
+          type: array
+          items:
+            type: object
+            required: [header, money]
+            properties:
+              header:
+                type: string
+              money:
+                type: boolean
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              nullable: true
+              oneOf:
+                - type: string
+                - type: number
+    DataSheets:
+      type: object
+      required: [company, sheets]
+      properties:
+        company:
+          type: string
+        sheets:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataSheet'
+    TransferOptions:
+      type: object
+      required: [review_text, accounts, pending]
+      properties:
+        review_text:
+          type: string
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferAccount'
+        pending:
+          allOf:
+            - $ref: '#/components/schemas/TransferPayment'
+          nullable: true
+    TransferInput:
+      type: object
+      required: [method_id, operation_number, paid_on, voucher]
+      properties:
+        method_id:
+          type: string
+        operation_number:
+          type: string
+        paid_on:
+          type: string
+        voucher:
+          type: string
+          description: Imagen o PDF en data URL
+        intent:
+          type: string
+          enum: [yearly_now]
+        plan_id:
+          type: string
+        billing_cycle:
+          type: string
+          enum: [monthly, yearly]
+    SimulatedResult:
+      type: object
+      required: [status, message, view]
+      properties:
+        status:
+          type: string
+        message:
+          type: string
+        view:
+          $ref: '#/components/schemas/SimulatedPayment'
+    BillingState:
+      type: string
+      enum: [trial, active, grace, locked, none]
+    CancelOffer:
+      type: object
+      required: [percent, months, price, text]
+      properties:
+        percent:
+          type: number
+        months:
+          type: number
+        price:
+          type: number
+        text:
+          type: string
+    CancellationInfo:
+      type: object
+      required: [scheduled, reasons, offers, effective_at, discount]
+      properties:
+        scheduled:
+          type: object
+          required: [effective_at, reason]
+          properties:
+            effective_at:
+              type: string
+            reason:
+              type: string
+          nullable: true
+        reasons:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+        offers:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/CancelOffer'
+        effective_at:
+          type: string
+        discount:
+          type: object
+          required: [percent, cycles]
+          properties:
+            percent:
+              type: number
+            cycles:
+              type: number
+          nullable: true
+    BillingNotice:
+      type: object
+      required: [kind, text, action]
+      properties:
+        kind:
+          type: string
+          enum: [cancel, change, usage]
+        level:
+          type: string
+          enum: [warning, full]
+        key:
+          type: string
+        percent:
+          type: number
+        text:
+          type: string
+        action:
+          type: string
+          nullable: true
+    BillingBannerItem:
+      type: object
+      required: [kind, tone, icon, text, action, note]
+      properties:
+        kind:
+          type: string
+        tone:
+          type: string
+          enum: [danger, warning, info, danger-soft, warning-soft, neutral]
+        icon:
+          type: string
+          enum: [lock, card, alert]
+        text:
+          type: string
+        action:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+    PlanAddonsInfo:
+      type: object
+      required: [mine, available, billing_cycle, total]
+      properties:
+        mine:
+          type: array
+          items:
+            type: object
+            required: [id, name, quantity, price, currency, ends_at, extra]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              quantity:
+                type: number
+              price:
+                type: number
+              currency:
+                type: string
+              ends_at:
+                type: string
+                nullable: true
+              extra:
+                type: object
+                required: [label, amount]
+                properties:
+                  label:
+                    type: string
+                  amount:
+                    type: number
+                nullable: true
+        available:
+          type: array
+          items:
+            type: object
+            required: [id, name, description, price, currency, max_quantity, owned]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              description:
+                type: string
+                nullable: true
+              price:
+                type: number
+              currency:
+                type: string
+              max_quantity:
+                type: number
+              owned:
+                type: number
+        dropped:
+          type: array
+          items:
+            type: object
+            required: [id, name, removed_on, plan]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              removed_on:
+                type: string
+              plan:
+                type: string
+                nullable: true
+        billing_cycle:
+          type: string
+          enum: [monthly, yearly]
+        total:
+          type: number
+    AddonPreview:
+      type: object
+      required: [kind, addon, quantity, owned, today, next_charge, days_left, blocked, message]
+      properties:
+        kind:
+          type: string
+          enum: [trial, charge, blocked]
+        addon:
+          type: object
+          required: [id, name, currency]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            currency:
+              type: string
+        quantity:
+          type: number
+        owned:
+          type: number
+        today:
+          type: number
+        next_charge:
+          type: number
+        days_left:
+          type: number
+          nullable: true
+        blocked:
+          type: boolean
+        checkout:
+          type: boolean
+        message:
+          type: string
+    Billing:
+      type: object
+      required: [state, free, ends_at, grace_ends_at, grace_days, message, can_pay, online, simulated, plan, billing_cycle, price, pending_plan, card]
+      properties:
+        addons:
+          allOf:
+            -
+              $ref: '#/components/schemas/PlanAddonsInfo'
+          nullable: true
+        notices:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingNotice'
+        banners:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingBannerItem'
+        state:
+          $ref: '#/components/schemas/BillingState'
+        reason:
+          type: string
+          nullable: true
+        free:
+          type: boolean
+        ends_at:
+          type: string
+          nullable: true
+        grace_ends_at:
+          type: string
+          nullable: true
+        grace_days:
+          type: number
+        trial_days_left:
+          type: number
+          nullable: true
+        overdue:
+          type: object
+          required: [day, readonly_on, cancel_on, last_failure]
+          properties:
+            day:
+              type: number
+              nullable: true
+            readonly_on:
+              type: string
+              nullable: true
+            cancel_on:
+              type: string
+              nullable: true
+            last_failure:
+              type: string
+              nullable: true
+            amount:
+              type: number
+              nullable: true
+            days_to_readonly:
+              type: number
+            since:
+              type: string
+              nullable: true
+          nullable: true
+        provider:
+          type: string
+          enum: [culqi, mercadopago, simulated]
+          nullable: true
+        message:
+          type: string
+          nullable: true
+        can_pay:
+          type: boolean
+        online:
+          type: boolean
+        simulated:
+          type: boolean
+        cancellation:
+          allOf:
+            -
+              $ref: '#/components/schemas/CancellationInfo'
+          nullable: true
+        charge:
+          type: number
+          nullable: true
+        coupon:
+          type: object
+          required: [code, text, cycles_left]
+          properties:
+            code:
+              type: string
+            text:
+              type: string
+            cycles_left:
+              type: number
+          nullable: true
+        coupons:
+          type: boolean
+        plan:
+          type: object
+          required: [id, name, currency]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            currency:
+              type: string
+          nullable: true
+        billing_cycle:
+          type: string
+          enum: [monthly, yearly]
+          nullable: true
+        price:
+          type: number
+        pending_plan:
+          type: object
+          required: [id, name, billing_cycle, price]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            billing_cycle:
+              type: string
+              enum: [monthly, yearly]
+              nullable: true
+            price:
+              type: number
+            list_price:
+              type: number
+          nullable: true
+        methods:
+          type: object
+          required: [card, transfer]
+          properties:
+            card:
+              type: boolean
+            transfer:
+              type: boolean
+            transfer_cycles:
+              type: array
+              items:
+                type: string
+        next_period:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: string
+          nullable: true
+        review:
+          allOf:
+            -
+              $ref: '#/components/schemas/TransferPayment'
+          nullable: true
+        rejected:
+          allOf:
+            -
+              $ref: '#/components/schemas/TransferPayment'
+          nullable: true
+        card:
+          type: object
+          required: [status, brand, last4, authorized_at, failed_at]
+          properties:
+            status:
+              type: string
+              enum: [authorized, cancelled]
+              nullable: true
+            saved:
+              type: boolean
+            provider:
+              type: string
+              nullable: true
+            brand:
+              type: string
+              nullable: true
+            last4:
+              type: string
+              nullable: true
+            authorized_at:
+              type: string
+              nullable: true
+            failed_at:
+              type: string
+              nullable: true
+            expiry:
+              type: object
+              required: [month, year, label, state, text]
+              properties:
+                month:
+                  type: number
+                year:
+                  type: number
+                label:
+                  type: string
+                state:
+                  type: string
+                  enum: [ok, soon, expired]
+                text:
+                  type: string
+                  nullable: true
+              nullable: true
+          nullable: true
+    TransferAccount:
+      type: object
+      required: [id, type]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [bank, yape, plin]
+        label:
+          type: string
+        bank:
+          type: string
+        holder:
+          type: string
+        account_number:
+          type: string
+        cci:
+          type: string
+        currency:
+          type: string
+        phone:
+          type: string
+        qr:
+          type: string
+    TransferPayment:
+      type: object
+      required: [id, status, amount, currency, sent_at]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [review, paid, rejected]
+        amount:
+          type: number
+        currency:
+          type: string
+        plan:
+          type: string
+        billing_cycle:
+          type: string
+        method:
+          type: string
+        operation_number:
+          type: string
+        paid_on:
+          type: string
+        message:
+          type: string
+        sent_at:
+          type: string
+        reviewed_at:
+          type: string
+        reviewer:
+          type: string
+        tenant:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        voucher_type:
+          type: string
+          enum: [image, pdf]
+        period:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: string
+    PlanPayment:
+      type: object
+      required: [id, kind, status, amount, currency, provider, message, at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [link, card, charge, transfer]
+        status:
+          type: string
+          enum: [pending, review, paid, failed, rejected, cancelled, expired]
+        amount:
+          type: number
+        currency:
+          type: string
+        provider:
+          type: string
+        message:
+          type: string
+          nullable: true
+        at:
+          type: string
+    PlanInvoice:
+      type: object
+      required: [id, amount, currency, reason, paid_at, period_start, period_end, notes]
+      properties:
+        id:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        reason:
+          type: string
+          nullable: true
+        paid_at:
+          type: string
+          nullable: true
+        period_start:
+          type: string
+          nullable: true
+        period_end:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        list_amount:
+          type: number
+          nullable: true
+        discount:
+          type: number
+        status:
+          type: string
+        status_label:
+          type: string
+        document:
+          allOf:
+            -
+              $ref: '#/components/schemas/PlanDocument'
+          nullable: true
+    PlanDocument:
+      type: object
+      required: [label, doc_type, status, state, message, simulated, pdf_url]
+      properties:
+        label:
+          type: string
+        doc_type:
+          type: string
+          enum: [boleta, factura]
+        status:
+          type: string
+          nullable: true
+        state:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+        simulated:
+          type: boolean
+        pdf_url:
+          type: string
+          nullable: true
+    BillingDetails:
+      type: object
+      required: [doc_type, ruc, business_name, address, dni, email, saved]
+      properties:
+        doc_type:
+          type: string
+          enum: [boleta, factura]
+        ruc:
+          type: string
+          nullable: true
+        business_name:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        dni:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        saved:
+          type: boolean
+    DataExport:
+      type: object
+      required: [id, status, label, rows, size, created_at, expires_at, expired, url, error]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [queued, running, ready, failed]
+        label:
+          type: string
+        rows:
+          type: number
+        size:
+          type: number
+          nullable: true
+        created_at:
+          type: string
+        expires_at:
+          type: string
+          nullable: true
+        expired:
+          type: boolean
+        url:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true
+    PlanPreview:
+      type: object
+      required: [kind, plan, billing_cycle, today, prorated, immediate, next_charge, modules_off, exceeded, blocked, message]
+      properties:
+        kind:
+          type: string
+          enum: [same, trial, pay, free, upgrade, scheduled, yearly_now]
+        plan:
+          type: object
+          required: [id, name, currency]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            currency:
+              type: string
+        billing_cycle:
+          type: string
+          enum: [monthly, yearly]
+        today:
+          type: number
+        prorated:
+          type: object
+          required: [amount, days_left, days_period]
+          properties:
+            amount:
+              type: number
+            days_left:
+              type: number
+            days_period:
+              type: number
+          nullable: true
+        credit:
+          type: object
+          required: [amount, days_left, days_period, total]
+          properties:
+            amount:
+              type: number
+            days_left:
+              type: number
+            days_period:
+              type: number
+            total:
+              type: number
+          nullable: true
+        warnings:
+          type: array
+          items:
+            type: string
+        immediate:
+          type: boolean
+        transfer:
+          type: object
+          required: [amount, intent]
+          properties:
+            amount:
+              type: number
+            intent:
+              type: string
+              enum: [yearly_now]
+          nullable: true
+        next_charge:
+          type: object
+          required: [amount, date]
+          properties:
+            amount:
+              type: number
+            date:
+              type: string
+              nullable: true
+          nullable: true
+        modules_off:
+          type: array
+          items:
+            type: object
+            required: [key, name]
+            properties:
+              key:
+                type: string
+              name:
+                type: string
+        exceeded:
+          type: array
+          items:
+            type: object
+            required: [key, label, used, limit, fix]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              used:
+                type: number
+              limit:
+                type: number
+              fix:
+                type: string
+        blocked:
+          type: boolean
+        message:
+          type: string
+    PlanOption:
+      type: object
+      required: [id, name, description, currency, price_monthly, price_yearly]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        currency:
+          type: string
+        price_monthly:
+          type: number
+        price_yearly:
+          type: number
+        free_months:
+          type: number
+        limits:
+          type: array
+          items:
+            type: object
+            required: [key, label, value]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              value:
+                type: number
+                nullable: true
+        modules:
+          type: array
+          items:
+            type: string
+    BillingPayload:
+      type: object
+      required: [billing, history, invoices, plans]
+      properties:
+        billing:
+          $ref: '#/components/schemas/Billing'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanPayment'
+        invoices:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanInvoice'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanOption'
+        billing_details:
+          allOf:
+            -
+              $ref: '#/components/schemas/BillingDetails'
+          nullable: true
+        exports:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataExport'
+        exports_ready:
+          type: boolean
+    CulqiCheckoutConfig:
+      type: object
+      required: [public_key, script, title, amount, currency]
+      properties:
+        public_key:
+          type: string
+        script:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        email:
+          type: string
+          nullable: true
+    SimulatedPayment:
+      type: object
+      required: [id, kind, status, amount, currency, plan, billing_cycle, company, back]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [link, card]
+        intent:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [pending, paid, failed, cancelled, expired]
+        amount:
+          type: number
+        currency:
+          type: string
+        plan:
+          type: string
+          nullable: true
+        billing_cycle:
+          type: string
+        company:
+          type: string
+          nullable: true
+        back:
+          type: string

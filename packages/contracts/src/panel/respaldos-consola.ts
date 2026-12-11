@@ -83,6 +83,8 @@ export interface components {
             last_push_at: string | null;
             /** @description Aviso para guardar la clave de la aplicación fuera del servidor; solo viene con la copia encendida */
             key_notice: string | null;
+            /** @description Aviso cuando la clave de la aplicación cambió y las copias fuera del servidor necesitan la clave anterior, o la copia quedó detenida */
+            key_warning: string | null;
         };
         AdminBackupDisk: {
             size_bytes: number;

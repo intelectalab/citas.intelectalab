@@ -52,7 +52,24 @@ class Recall extends Model
     protected $casts = [
         'due_date'    => 'date',
         'notified_at' => 'datetime',
+        'closed_at'   => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Recall $recall) {
+            if ($recall->isDirty('status') && self::closedAtReady()) {
+                $recall->closed_at = in_array($recall->status, self::CLOSED, true) ? now() : null;
+            }
+        });
+    }
+
+    public static function closedAtReady(): bool
+    {
+        static $ready = null;
+
+        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('recalls', 'closed_at');
+    }
 
     public function isOpen(): bool
     {

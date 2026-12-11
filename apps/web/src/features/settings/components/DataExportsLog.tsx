@@ -7,24 +7,14 @@ import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { momentOf } from '@/features/sales/sales';
 
-interface DataExport {
-  id: string;
-  at: string;
-  by: string;
-  title: string;
-  format: string;
-  scope: 'filtered' | 'selected';
-  rows: number;
-  limit?: number | null;
-  columns?: string[];
-  filters: string[];
-}
+import type { ConfiguracionSchemas } from '@/types/panel';
+type DataExport = ConfiguracionSchemas['DataExport'];
 
 export default function DataExportsLog({ className }: { className: string }) {
   const [rows, setRows] = useState<DataExport[] | null>(null);
 
   useEffect(() => {
-    api.get('/data-exports').then((res) => setRows(res.data.exports)).catch(() => setRows([]));
+    api.get<ConfiguracionSchemas['DataExports']>('/data-exports').then((res) => setRows(res.data.exports)).catch(() => setRows([]));
   }, []);
 
   return (
@@ -39,10 +29,10 @@ export default function DataExportsLog({ className }: { className: string }) {
           empty={rows === null ? 'Cargando…' : 'Nadie exportó datos todavía.'}
           renderRow={(row) => (
             <li key={row.id} className="flex items-start gap-3 px-5 py-3" data-export-row>
-              <span className="p-2 rounded-lg bg-brand-soft/20 text-brand-ink shrink-0">{row.format === 'csv' ? <FileText size={15} /> : <FileSpreadsheet size={15} />}</span>
+              <span className="p-2 rounded-lg bg-brand-soft/20 text-brand-ink shrink-0">{row.format === 'csv' || row.format === 'pdf' ? <FileText size={15} /> : <FileSpreadsheet size={15} />}</span>
               <span className="flex-1 min-w-0">
                 <span className="block text-sm font-semibold text-slate-800">{row.title} · {row.rows} {row.rows === 1 ? 'fila' : 'filas'}{row.scope === 'selected' ? ' seleccionadas' : row.limit ? ` (las primeras ${row.limit})` : ''}{row.columns?.length ? ` · ${row.columns.length} columnas` : ''}</span>
-                <span className="block text-xs text-slate-500">{row.by} · {momentOf(row.at)} · {row.format === 'csv' ? 'CSV' : 'Excel'}</span>
+                <span className="block text-xs text-slate-500">{row.by} · {momentOf(row.at)} · {row.format === 'csv' ? 'CSV' : row.format === 'pdf' ? 'PDF' : 'Excel'}</span>
                 {row.filters.length > 0 && <span className="block text-xs text-slate-500 line-clamp-2" title={row.filters.join(' · ')}>{row.filters.join(' · ')}</span>}
               </span>
             </li>

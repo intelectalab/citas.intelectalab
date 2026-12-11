@@ -3,7 +3,8 @@
 import Button from '@/app/components/common/Button';
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert } from '@/app/components/common/Alert';
-import { labelClass } from '@/app/components/ui/forms/styles';
+import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
+import { useAuth } from '@/hooks/useAuth';
 import { useEffect, useState } from 'react';
 import { CalendarPlus, Clock } from 'lucide-react';
 import { api } from '@/lib/axios';
@@ -40,7 +41,10 @@ export default function WalkInPanel({ isOpen, onClose, branchId, services, custo
   const [serviceId, setServiceId] = useState('');
   const [options, setOptions] = useState<WalkInOptions | null>(null);
   const [loading, setLoading] = useState(false);
-  const [choice, setChoice] = useState<{ professionalId: string; at: string } | null>(null);
+  const { can } = useAuth();
+  const canForce = can('agenda.override');
+  const [choice, setChoice] = useState<{ professionalId: string; at: string; force?: boolean } | null>(null);
+  const [forceReason, setForceReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -50,6 +54,7 @@ export default function WalkInPanel({ isOpen, onClose, branchId, services, custo
     setServiceId('');
     setOptions(null);
     setChoice(null);
+    setForceReason('');
     setError('');
   }, [isOpen, customer]);
 
@@ -87,6 +92,7 @@ export default function WalkInPanel({ isOpen, onClose, branchId, services, custo
         professional_id: choice.professionalId,
         customer_id: person.id,
         at: choice.at,
+        ...(choice.force ? { override_reason: forceReason.trim() } : {}),
       });
       onBooked({ ...res.data, customer: person, service, professional: chosen?.display_name ?? '' });
     } catch (err) {
@@ -163,6 +169,11 @@ export default function WalkInPanel({ isOpen, onClose, branchId, services, custo
                               {slot}
                             </button>
                           ))}
+                          {!pro.free_now && canForce && (
+                            <button type="button" data-at="force" onClick={() => setChoice({ professionalId: pro.id, at: 'now', force: true })} className={chip(choice?.professionalId === pro.id && Boolean(choice.force))}>
+                              Atender ahora igual
+                            </button>
+                          )}
                           {!pro.free_now && pro.slots.length === 0 && <span className="text-xs text-slate-500">No le quedan horarios libres hoy.</span>}
                         </div>
                       </li>
@@ -171,6 +182,14 @@ export default function WalkInPanel({ isOpen, onClose, branchId, services, custo
                   {pages > 1 && <Pager page={page} pages={pages} onChange={setPage} />}
                 </div>
               )}
+            </div>
+          )}
+
+          {choice?.force && (
+            <div data-walk-in-force>
+              <label htmlFor="walk-in-force" className={labelClass}>Motivo para atender fuera de su horario *</label>
+              <input id="walk-in-force" maxLength={255} className={inputClass} placeholder="Ej. Se queda 10 minutos más para atenderlo" value={forceReason} onChange={(e) => setForceReason(e.target.value)} />
+              <p className="text-xs text-slate-500 mt-1.5">Nunca se agenda encima de otra cita. Queda registrado quién lo autorizó y por qué.</p>
             </div>
           )}
 
@@ -187,7 +206,7 @@ export default function WalkInPanel({ isOpen, onClose, branchId, services, custo
           <Button type="button" onClick={onClose} variant="secondary">
             Cancelar
           </Button>
-          <Button type="button" data-walk-in-submit disabled={saving || !person || !service || !choice} onClick={submit} variant="primary">
+          <Button type="button" data-walk-in-submit disabled={saving || !person || !service || !choice || (Boolean(choice?.force) && forceReason.trim().length < 3)} onClick={submit} variant="primary">
             {saving ? 'Agendando...' : 'Agendar y pasar al carrito'}
           </Button>
         </div>

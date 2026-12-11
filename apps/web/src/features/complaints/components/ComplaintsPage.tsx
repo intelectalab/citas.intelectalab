@@ -9,6 +9,7 @@ import { ErrorAlert } from '@/app/components/common/Alert';
 import { DataTable, type Column } from '@/app/components/ui/table/DataTable';
 import { apiError } from '@/features/appointments/appointments';
 import { STATE, deadline, issuerLine, longDate, type Complaint, type Issuer } from '../complaints';
+import type { ReclamacionesSchemas } from '@/types/panel';
 
 const TABS = [
   { id: 'pending', label: 'Pendientes' },
@@ -28,7 +29,7 @@ export default function ComplaintsPage({ platform = false }: { platform?: boolea
   const [copied, setCopied] = useState(false);
 
   const load = useCallback(() => {
-    api.get(base, { params: { tab } })
+    api.get<ReclamacionesSchemas['ComplaintList']>(base, { params: { tab } })
       .then((res) => {
         setRows(res.data.complaints);
         setCounts(res.data.counts ?? {});

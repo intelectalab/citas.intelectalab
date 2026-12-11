@@ -3,25 +3,14 @@
 import { useEffect, useState } from 'react';
 import { FileText, Loader2 } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import OptionCard from '@/app/components/common/OptionCard';
 import SectionTitle from '@/app/components/common/SectionTitle';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 
-interface InvoicingConfig {
-  provider: string;
-  connected: boolean;
-  mode: 'simulated' | 'live';
-  has_token: boolean;
-  ruc: string | null;
-  legal_name: string | null;
-  address: string | null;
-  series: { boleta: string; factura: string };
-  defaults: { ruc: string | null; legal_name: string | null; address: string | null };
-  pending: number;
-  rejected: number;
-}
+type InvoicingConfig = PlataformaSchemas['PlanInvoicingConfig'];
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 space-y-4';
 
@@ -38,14 +27,14 @@ export default function PlatformPlanInvoicing() {
   };
 
   useEffect(() => {
-    api.get('/admin/billing/invoicing').then((res) => fill(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar la facturación del plan.')));
+    api.get<InvoicingConfig>('/admin/billing/invoicing').then((res) => fill(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar la facturación del plan.')));
   }, []);
 
   const save = async () => {
     try {
       setBusy(true);
       setError('');
-      const res = await api.put('/admin/billing/invoicing', {
+      const res = await api.put<InvoicingConfig>('/admin/billing/invoicing', {
         mode: form.mode, ruc: form.ruc || null, legal_name: form.legal_name || null, address: form.address || null,
         route: form.route || null, token: form.token || null, series: { boleta: form.boleta, factura: form.factura },
       });

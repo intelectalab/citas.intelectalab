@@ -82,7 +82,7 @@ class Penalties
 
     public static function retainedFor(Tenant $tenant, Appointment $appointment, string $kind): float
     {
-        return $kind === self::NO_SHOW && !self::keepsDeposit($tenant) ? 0.0 : self::retainedDeposit($tenant, $appointment);
+        return !self::keepsDeposit($tenant) ? 0.0 : self::retainedDeposit($tenant, $appointment);
     }
 
     public static function amount(Tenant $tenant, Appointment $appointment, string $kind): float

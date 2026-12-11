@@ -1,7 +1,7 @@
 'use client';
 
 import { inputClass } from '@/app/components/ui/forms/styles';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useVocabulary } from '@/hooks/useVocabulary';
@@ -18,10 +18,12 @@ interface CustomerPickerProps {
   required?: boolean;
   locked?: boolean;
   lockedHint?: string;
+  details?: ReactNode;
+  onCreate?: (query: string) => void;
 }
 
 
-export default function CustomerPicker({ value, onChange, active = true, required = true, locked = false, lockedHint }: CustomerPickerProps) {
+export default function CustomerPicker({ value, onChange, active = true, required = true, locked = false, lockedHint, details, onCreate }: CustomerPickerProps) {
   const vocab = useVocabulary();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PickedCustomer[]>([]);
@@ -57,6 +59,7 @@ export default function CustomerPicker({ value, onChange, active = true, require
           <div>
             <span className="block text-sm font-semibold text-slate-800">{value.first_name} {value.last_name}</span>
             <span className="block text-xs text-slate-500 font-mono">{value.code}{value.phone ? ` · ${value.phone}` : ''}</span>
+            {details}
           </div>
           {locked ? (
             lockedHint && <span className="text-xs text-slate-500 text-right max-w-[50%]">{lockedHint}</span>
@@ -90,7 +93,7 @@ export default function CustomerPicker({ value, onChange, active = true, require
               data-new-customer
               title={`${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client.toLowerCase()}`}
               aria-label={`${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client.toLowerCase()}`}
-              onClick={() => setFormOpen(true)}
+              onClick={() => (onCreate ? onCreate(query.trim()) : setFormOpen(true))}
               className="shrink-0 p-2.5 bg-brand text-white rounded-lg hover:bg-brand-hover shadow-sm transition-colors"
             >
               <Plus size={18} className="stroke-[2.5]" />
@@ -101,7 +104,17 @@ export default function CustomerPicker({ value, onChange, active = true, require
               {searching && results.length === 0 ? (
                 <p className="px-3.5 py-2.5 text-sm text-slate-500">Buscando...</p>
               ) : results.length === 0 ? (
-                <p className="px-3.5 py-2.5 text-sm text-slate-500">Sin resultados.</p>
+                <p className="px-3.5 py-2.5 text-sm text-slate-500">
+                  Sin resultados.
+                  {onCreate && (
+                    <>
+                      {' '}
+                      <button type="button" data-register-query onClick={() => onCreate(query.trim())} className="font-semibold text-brand-accent hover:text-brand-ink">
+                        Registrar «{query.trim()}»
+                      </button>
+                    </>
+                  )}
+                </p>
               ) : (
                 results.map((option) => (
                   <button
@@ -124,7 +137,7 @@ export default function CustomerPicker({ value, onChange, active = true, require
       )}
 
       <FormCustomer
-        isOpen={active && formOpen}
+        isOpen={active && formOpen && !onCreate}
         onClose={() => setFormOpen(false)}
         onSubmitSuccess={(created) => {
           if (created?.id) {

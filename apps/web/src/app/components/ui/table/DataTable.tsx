@@ -7,7 +7,8 @@ import {
   Plus,
   Lock,
   ChevronDown,
-  MoreHorizontal,
+  ArrowUp,
+  ArrowDown,
   Columns3,
   Table2,
   SlidersHorizontal,
@@ -26,10 +27,13 @@ import { dateRangeOf, describeDateFilter, inDateRange, type DateFilterValue, typ
 import ExportMenu from './ExportMenu';
 import ScreenJump from './ScreenJump';
 import type { ExportColumn } from './exportTable';
+import type { ServerPaging } from './useServerList';
 import { useAuth } from '@/hooks/useAuth';
 import { noPermission } from '@/app/components/common/Can';
+import { useReadOnly } from '@/hooks/useReadOnly';
 
 export type { ExportColumn } from './exportTable';
+export type { ServerPaging, ServerQuery } from './useServerList';
 
 export type FilterType = 'select' | 'date' | 'daterange' | 'text';
 
@@ -38,6 +42,7 @@ export interface Column<T> {
   accessorKey?: keyof T;
   cell?: (item: T) => ReactNode;
   className?: string;
+  sortId?: string;
 }
 
 export interface FilterOption {
@@ -109,12 +114,36 @@ export function singularLabel(label: string): string {
   }).join(' ');
 }
 
+interface SavedTable {
+  sortId?: string;
+  sortDir?: 'asc' | 'desc';
+  thenId?: string;
+  thenDir?: 'asc' | 'desc';
+  dates?: Record<string, DateFilterValue | null>;
+  filters?: Record<string, any>;
+  search?: string;
+  page?: number;
+  sig?: string;
+}
+
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+function readSaved(key: string): SavedTable {
+  if (typeof window === 'undefined') return {};
+  try {
+    return JSON.parse(sessionStorage.getItem(key) || '{}') as SavedTable;
+  } catch {
+    return {};
+  }
+}
+
 interface DataTableProps<T> {
   title: string;
   primaryActionLabel?: string;
   onPrimaryAction?: () => void;
   primaryActionBlocked?: string;
   primaryPermission?: string;
+  allowWhenReadOnly?: boolean;
   headerActions?: ReactNode;
   selectionActions?: (rows: T[], clear: () => void) => ReactNode;
   tabs?: TabOption[];
@@ -151,6 +180,8 @@ interface DataTableProps<T> {
   boardView?: (rows: T[]) => ReactNode;
   view?: 'table' | 'board';
   onViewChange?: (view: 'table' | 'board') => void;
+  server?: ServerPaging<T>;
+  fresh?: { count: number; onShow: () => void; label?: string };
 }
 
 export function DataTable<T extends Record<string, any>>({
@@ -159,6 +190,7 @@ export function DataTable<T extends Record<string, any>>({
   onPrimaryAction,
   primaryActionBlocked: blockedByCaller,
   primaryPermission,
+  allowWhenReadOnly = false,
   headerActions,
   selectionActions,
   tabs = [],
@@ -191,17 +223,26 @@ export function DataTable<T extends Record<string, any>>({
   boardView,
   view = 'table',
   onViewChange,
+  server,
+  fresh: freshProp,
 }: DataTableProps<T>) {
+  const fresh = freshProp ?? (server?.fresh && server.onShowFresh ? { count: server.fresh, onShow: server.onShowFresh } : undefined);
   const showBoard = Boolean(boardView) && view === 'board';
   const { can, user } = useAuth();
-  const primaryActionBlocked = blockedByCaller || (primaryPermission && !can(primaryPermission) ? noPermission(`usar «${primaryActionLabel}»`) : undefined);
+  const { readOnly, reason: readOnlyReason } = useReadOnly();
+  const primaryActionBlocked = blockedByCaller || (primaryPermission && !can(primaryPermission) ? noPermission(`usar «${primaryActionLabel}»`) : undefined) || (readOnly && !allowWhenReadOnly ? readOnlyReason : undefined);
+  const stateKey = `table-state:${exportScreen || title}`;
+  const [saved] = useState<SavedTable>(() => readSaved(stateKey));
   const [selected, setSelected] = useState<Set<string | number>>(new Set());
   const [showFilters, setShowFilters] = useState(initialFiltersOpen);
   const [showSort, setShowSort] = useState(false);
-  const [dateValues, setDateValues] = useState<Record<string, DateFilterValue | null>>(initialDateValues ?? {});
-  const [sortId, setSortId] = useState('');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  const [searchText, setSearchText] = useState(searchTerm);
+  const [blockedOpen, setBlockedOpen] = useState(false);
+  const [dateValues, setDateValues] = useState<Record<string, DateFilterValue | null>>(initialDateValues ?? saved.dates ?? {});
+  const [sortId, setSortId] = useState(() => (sortOptions.some((option) => option.id === saved.sortId) ? String(saved.sortId) : ''));
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>(saved.sortDir === 'desc' ? 'desc' : 'asc');
+  const [thenId, setThenId] = useState(() => (sortOptions.some((option) => option.id === saved.thenId) ? String(saved.thenId) : ''));
+  const [thenDir, setThenDir] = useState<'asc' | 'desc'>(saved.thenDir === 'desc' ? 'desc' : 'asc');
+  const [searchText, setSearchText] = useState(searchTerm || (onSearchChange ? saved.search ?? '' : ''));
   const searchRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLDivElement>(null);
   const sentSearch = useRef(searchTerm);
@@ -217,6 +258,23 @@ export function DataTable<T extends Record<string, any>>({
       setSearchText(searchTerm);
     }
   }, [searchTerm]);
+
+  useEffect(() => {
+    const fromUrl = typeof window !== 'undefined' && window.location.search.length > 1;
+    if (!initialDateValues && saved.dates) {
+      dateFilters.forEach((config) => {
+        if (saved.dates?.[config.id]) config.onRange?.(dateRangeOf(saved.dates[config.id]));
+      });
+    }
+    if (fromUrl || !onFilterChange || !saved.filters) return;
+    const empty = (v: unknown) => v === undefined || v === null || v === '';
+    if (!filterConfigs.every((config) => empty(filterValues[config.id]))) return;
+    filterConfigs.forEach((config) => {
+      const value = saved.filters?.[config.id];
+      if (!empty(value)) onFilterChange(config.id, value);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (searchText === sentSearch.current) return;
@@ -242,6 +300,8 @@ export function DataTable<T extends Record<string, any>>({
 
   const activeSort = sortOptions.find((option) => option.id === sortId);
   const sortType = activeSort?.type ?? 'text';
+  const thenSort = activeSort && thenId !== sortId ? sortOptions.find((option) => option.id === thenId) : undefined;
+  const thenType = thenSort?.type ?? 'text';
   const hasFilters = filterConfigs.length > 0 || dateFilters.length > 0 || filterChips.length > 0;
   const activeFilterCount =
     filterConfigs.filter((config) => filterValues[config.id] !== undefined && filterValues[config.id] !== null && filterValues[config.id] !== '').length +
@@ -272,11 +332,31 @@ export function DataTable<T extends Record<string, any>>({
 
   const changeSort = (id: string) => {
     setSortId(id);
+    if (!id || id === thenId) setThenId('');
     const option = sortOptions.find((item) => item.id === id);
     if (option) setSortDir(SORT_DIRECTIONS[option.type ?? 'text'].first);
   };
 
+  const sortOf = (col: Column<T>) => col.sortId
+    ? sortOptions.find((option) => option.id === col.sortId)
+    : sortOptions.find((option) => plain(option.label) === plain(col.header));
+
+  const changeThen = (id: string) => {
+    setThenId(id);
+    const option = sortOptions.find((item) => item.id === id);
+    if (option) setThenDir(SORT_DIRECTIONS[option.type ?? 'text'].first);
+  };
+
+  const sortByColumn = (option: SortOption<T>) => {
+    if (sortId !== option.id) { changeSort(option.id); return; }
+    const first = SORT_DIRECTIONS[option.type ?? 'text'].first;
+    if (sortDir === first) setSortDir(first === 'asc' ? 'desc' : 'asc');
+    else changeSort('');
+  };
+
+  const isServer = Boolean(server);
   const data = useMemo(() => {
+    if (isServer) return allData;
     let rows = allData;
 
     dateFilters.forEach((config) => {
@@ -286,22 +366,23 @@ export function DataTable<T extends Record<string, any>>({
 
     if (!activeSort) return rows;
 
-    const type = activeSort.type ?? 'text';
-    const factor = sortDir === 'asc' ? 1 : -1;
     const empty = (v: unknown) => v === null || v === undefined || v === '';
-
-    return [...rows].sort((a, b) => {
-      const va = activeSort.value(a);
-      const vb = activeSort.value(b);
+    const compare = (option: SortOption<T>, dir: 'asc' | 'desc', a: T, b: T) => {
+      const type = option.type ?? 'text';
+      const factor = dir === 'asc' ? 1 : -1;
+      const va = option.value(a);
+      const vb = option.value(b);
 
       if (empty(va) || empty(vb)) return empty(va) === empty(vb) ? 0 : empty(va) ? 1 : -1;
 
       if (type === 'number') return (Number(va) - Number(vb)) * factor;
       if (type === 'date') return (new Date(String(va)).getTime() - new Date(String(vb)).getTime()) * factor;
       return String(va).localeCompare(String(vb), 'es', { sensitivity: 'base', numeric: true }) * factor;
-    });
+    };
+
+    return [...rows].sort((a, b) => compare(activeSort, sortDir, a, b) || (thenSort ? compare(thenSort, thenDir, a, b) : 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allData, dateValues, sortId, sortDir]);
+  }, [allData, dateValues, sortId, sortDir, thenId, thenDir, isServer]);
 
   const [page, setPage] = useState(1);
   const rowsKey = `table-rows:${exportScreen || title}`;
@@ -319,9 +400,28 @@ export function DataTable<T extends Record<string, any>>({
     setPage(1);
     try { localStorage.setItem(rowsKey, String(value)); } catch {}
   };
-  const pages = Math.max(1, Math.ceil(data.length / rows));
-  const currentPage = Math.min(page, pages);
-  const pageRows = data.slice((currentPage - 1) * rows, currentPage * rows);
+  const totalRows = server ? server.total : data.length;
+  const pages = Math.max(1, Math.ceil(totalRows / rows));
+  const currentPage = server && server.total === 0 ? page : Math.min(page, pages);
+  const pageRows = server ? data : data.slice((currentPage - 1) * rows, currentPage * rows);
+  const onQuery = server?.onQuery;
+  const datesKey = JSON.stringify(dateValues);
+
+  useEffect(() => {
+    if (!onQuery) return;
+    onQuery({
+      page: currentPage,
+      perPage: rows,
+      sort: activeSort ? activeSort.id : undefined,
+      dir: activeSort ? sortDir : undefined,
+      then: thenSort ? thenSort.id : undefined,
+      thenDir: thenSort ? thenDir : undefined,
+      dates: Object.fromEntries(dateFilters.map((config) => [config.id, dateRangeOf(dateValues[config.id])])),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onQuery, currentPage, rows, sortId, sortDir, thenId, thenDir, datesKey]);
+
+  const serverLoading = Boolean(server?.loading);
   const filterKey = JSON.stringify(filterValues);
 
   const selectedRows = data.filter((item) => selected.has(getItemKey(item)));
@@ -348,13 +448,37 @@ export function DataTable<T extends Record<string, any>>({
       if (dateValues[config.id]) out.push(`${config.label}: ${describeDateFilter(dateValues[config.id])}`);
     });
     out.push(...exportFilters);
-    if (activeSort) out.push(`Orden: ${activeSort.label} (${SORT_DIRECTIONS[sortType][sortDir]})`);
+    if (activeSort) out.push(`Orden: ${activeSort.label} (${SORT_DIRECTIONS[sortType][sortDir]})${thenSort ? `, luego ${thenSort.label} (${SORT_DIRECTIONS[thenType][thenDir]})` : ''}`);
     return out;
   };
 
+  const pageSig = JSON.stringify([searchTerm, activeTab ?? '', filterKey, dateValues, sortId, sortDir, thenId, thenDir]);
+
   useEffect(() => {
-    setPage(1);
-  }, [searchTerm, activeTab, filterKey, dateValues, sortId, sortDir]);
+    setPage(saved.page && saved.sig === pageSig ? saved.page : 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageSig]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(stateKey, JSON.stringify({ sortId, sortDir, thenId, thenDir, dates: dateValues, filters: filterValues, search: searchText, page, sig: pageSig }));
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stateKey, sortId, sortDir, thenId, thenDir, dateValues, filterKey, searchText, page, pageSig]);
+
+  const noRows = pageRows.length === 0 && !serverLoading;
+  const [emptyReady, setEmptyReady] = useState(false);
+  useEffect(() => {
+    if (!noRows) return;
+    const timer = window.setTimeout(() => setEmptyReady(true), 600);
+    return () => { window.clearTimeout(timer); setEmptyReady(false); };
+  }, [noRows]);
+
+  const hasSearch = Boolean(searchText.trim() || searchTerm.trim());
+  const clearAll = () => {
+    clearFilters();
+    if (hasSearch) { setSearchText(''); sentSearch.current = ''; onSearchChange?.(''); }
+  };
 
   return (
     <div className={styles.container}>
@@ -367,12 +491,9 @@ export function DataTable<T extends Record<string, any>>({
 
           <div className={styles.actionsGroup}>
             {headerActions}
-            <button type="button" className={styles.actionBtnSecondary} aria-label="Más opciones">
-              <MoreHorizontal size={18} aria-hidden="true" />
-            </button>
             {onPrimaryAction && primaryActionBlocked && (
-              <div className={styles.blockedAction} data-primary-blocked>
-                <button type="button" className={`${styles.btnPrimary} ${styles.btnPrimaryBlocked}`} aria-disabled="true" aria-describedby="primary-blocked-reason" onClick={(e) => e.preventDefault()}>
+              <div className={`${styles.blockedAction} ${blockedOpen ? styles.blockedActionOpen : ''}`} data-primary-blocked>
+                <button type="button" className={`${styles.btnPrimary} ${styles.btnPrimaryBlocked}`} aria-disabled="true" aria-describedby="primary-blocked-reason" aria-expanded={blockedOpen} onClick={(e) => { e.preventDefault(); setBlockedOpen((open) => !open); }} onBlur={() => setBlockedOpen(false)}>
                   <Lock size={16} className="text-brand-soft" aria-hidden="true" />
                   {primaryActionLabel}
                 </button>
@@ -535,6 +656,8 @@ export function DataTable<T extends Record<string, any>>({
                 screen={exportScreen ?? (exportTitle ?? title)}
                 columns={exportColumns}
                 filtered={data}
+                total={server ? server.total : undefined}
+                fetchAll={server ? server.fetchAll : undefined}
                 selected={selectedRows}
                 filters={describeFilters()}
                 notice={exportNotice}
@@ -661,11 +784,44 @@ export function DataTable<T extends Record<string, any>>({
                       ))}
                     </div>
                   )}
+
+                  {activeSort && sortOptions.length > 1 && (
+                    <div className="relative inline-flex items-center" data-then-sort>
+                      <div className={styles.filterChip}>
+                        <span className="text-xs leading-5 text-slate-500 mr-1">Luego por:</span>
+                        <Select
+                          variant="chip"
+                          ariaLabel="Luego ordenar por"
+                          placeholder="Nada más"
+                          value={thenSort ? thenId : ''}
+                          onChange={(e) => changeThen(String(e.target.value))}
+                          options={sortOptions.filter((option) => option.id !== sortId).map((option) => ({ value: option.id, label: option.label }))}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {thenSort && (
+                    <div className={styles.segmented} role="group" aria-label="Sentido del segundo orden">
+                      {([SORT_DIRECTIONS[thenType].first, SORT_DIRECTIONS[thenType].first === 'asc' ? 'desc' : 'asc'] as const).map((dir) => (
+                        <button
+                          key={dir}
+                          type="button"
+                          data-then-dir={dir}
+                          aria-pressed={thenDir === dir}
+                          onClick={() => setThenDir(dir)}
+                          className={`${styles.segmentedBtn} ${thenDir === dir ? styles.segmentedBtnActive : ''}`}
+                        >
+                          {SORT_DIRECTIONS[thenType][dir]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className={styles.drawerActions}>
                   {activeSort && (
-                    <button type="button" data-clear-sort onClick={() => setSortId('')} className={styles.advancedFiltersBtn}>
+                    <button type="button" data-clear-sort onClick={() => changeSort('')} className={styles.advancedFiltersBtn}>
                       <X size={13} />
                       Quitar orden
                     </button>
@@ -680,6 +836,13 @@ export function DataTable<T extends Record<string, any>>({
         </AnimatePresence>
       </div>
 
+      {fresh && fresh.count > 0 && (
+        <div className="mx-3 sm:mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900" role="status" data-fresh-rows>
+          <span>{fresh.label ?? `${fresh.count === 1 ? `Hay 1 ${singularLabel(entityLabel)} más` : `Hay ${fresh.count} ${entityLabel} más`} desde la última vez. La lista no se movió para que no pierdas lo que estás viendo.`}</span>
+          <button type="button" data-show-fresh onClick={fresh.onShow} className="font-semibold text-brand-accent hover:text-brand-ink">Mostrar</button>
+        </div>
+      )}
+
       {showBoard && boardView?.(data)}
 
       {!showBoard && (
@@ -690,14 +853,44 @@ export function DataTable<T extends Record<string, any>>({
               <th className={styles.thCheckbox}>
                 <input type="checkbox" aria-label="Seleccionar todas las filas filtradas" data-select-all checked={allSelected} ref={(el) => { if (el) el.indeterminate = selectedRows.length > 0 && !allSelected; }} onChange={toggleAll} className="rounded border-slate-300 accent-brand cursor-pointer" />
               </th>
-              {columns.map((col, idx) => (
-                <th key={idx} className={styles.th}>
-                  {col.header}
-                </th>
-              ))}
+              {columns.map((col, idx) => {
+                const option = sortOf(col);
+                if (!option) return <th key={idx} className={styles.th}>{col.header}</th>;
+                const isActive = sortId === option.id;
+                return (
+                  <th key={idx} className={styles.th} aria-sort={isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                    <button
+                      type="button"
+                      data-sort-column={option.id}
+                      title={isActive ? `Orden: ${SORT_DIRECTIONS[option.type ?? 'text'][sortDir]}. Toca para cambiar` : `Ordenar por ${option.label}`}
+                      onClick={() => sortByColumn(option)}
+                      className="inline-flex items-center gap-1 uppercase cursor-pointer hover:text-brand-ink"
+                    >
+                      {col.header}
+                      {isActive
+                        ? (sortDir === 'asc' ? <ArrowUp size={12} aria-hidden="true" /> : <ArrowDown size={12} aria-hidden="true" />)
+                        : <ArrowUpDown size={11} aria-hidden="true" className="opacity-40" />}
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
+            {noRows && emptyReady && (
+              <tr data-table-empty>
+                <td colSpan={columns.length + 1} className="px-4 py-10 text-center text-sm text-slate-500">
+                  {activeFilterCount > 0 || hasSearch ? (
+                    <span className="inline-flex flex-col items-center gap-2">
+                      <span>No hay {entityLabel} que coincidan con la búsqueda o los filtros.</span>
+                      <button type="button" data-empty-clear onClick={clearAll} className="font-semibold text-brand-accent hover:text-brand-ink">Quitar búsqueda y filtros</button>
+                    </span>
+                  ) : (
+                    <span>No hay {entityLabel} para mostrar.</span>
+                  )}
+                </td>
+              </tr>
+            )}
             {pageRows.map((item) => (
               <tr key={getItemKey(item)} className={styles.tr}>
                 <td className={styles.thCheckbox} onClick={(e) => e.stopPropagation()}>
@@ -722,7 +915,7 @@ export function DataTable<T extends Record<string, any>>({
       <div className={styles.footer}>
         <span className="flex items-center gap-2">
           <span className={styles.counterBadge}>
-            {data.length} {data.length === 1 ? singularLabel(entityLabel) : entityLabel}
+            {totalRows} {totalRows === 1 ? singularLabel(entityLabel) : entityLabel}
           </span>
           {selectedRows.length > 0 && (
             <span className="text-xs text-slate-500" data-selected-count>
@@ -750,8 +943,8 @@ export function DataTable<T extends Record<string, any>>({
             />
           </span>
           <span className={styles.pageInfo} data-page-info>
-            {data.length > 0
-              ? `${(currentPage - 1) * rows + 1}–${Math.min(currentPage * rows, data.length)} · Página ${currentPage} de ${pages}`
+            {totalRows > 0
+              ? `${(currentPage - 1) * rows + 1}–${Math.min(currentPage * rows, totalRows)} · Página ${currentPage} de ${pages}`
               : `Página ${currentPage} de ${pages}`}
           </span>
           <div className={styles.paginationBtns}>

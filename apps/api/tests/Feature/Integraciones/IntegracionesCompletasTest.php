@@ -38,6 +38,9 @@ function icReminder(object $co, $customer): ?object
 beforeEach(function () {
     Sms::forget();
     $this->co = $this->company();
+    $plan = $this->co->tenant->activeSubscription->plan_id;
+    DB::table('saas_plans')->where('id', $plan)->update(['limits' => DB::raw("limits || '{\"sms_month\": 500}'::jsonb")]);
+    $this->co->tenant->unsetRelations();
     $this->clienta = $this->customer($this->co->tenant, 'Lucía', 'Paredes');
     DB::table('customers')->where('id', $this->clienta->id)->update(['phone' => '987654321', 'email' => null]);
     $this->clienta->refresh();

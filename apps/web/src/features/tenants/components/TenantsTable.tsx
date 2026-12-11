@@ -6,32 +6,18 @@ import SuspendTenantDrawer from './SuspendTenantDrawer';
 import { DeleteTenantDrawer } from './TenantDeletionDrawers';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
-import FormTenant from './FormTenant';
+import FormTenant, { type TenantFormData } from './FormTenant';
 import Link from 'next/link';
 import { TENANT_STATUS } from '../tenantStatus';
 import { useAuth } from '@/hooks/useAuth';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import ImpersonateDrawer from '@/features/support/components/ImpersonateDrawer';
 import { api } from '@/lib/axios';
-import { BILLING_STATES, type BillingState } from '@/features/billing/billing';
+import { BILLING_STATES } from '@/features/billing/billing';
+import type { EmpresasConsolaSchemas } from '@/types/panel';
 import { money } from '@/features/sales/sales';
 
-interface Tenant {
-  id: string;
-  name: string;
-  slug: string;
-  timezone: string;
-  status: string;
-  created_at: string;
-  business_type?: { name: string; short_name: string } | null;
-  subscription?: { status?: string; plan?: { name?: string; is_public_catalog?: boolean } | null } | null;
-  users?: Array<{ is_owner?: boolean; account_type?: string }>;
-  billing_state?: BillingState;
-  mrr?: number;
-  active_users?: number;
-  appointments_30d?: number;
-  trial_ends_on?: string | null;
-}
+type Tenant = EmpresasConsolaSchemas['TenantListed'];
 
 const SUBSCRIPTION_STATUS: Record<string, string> = { active: 'Activa', trialing: 'En prueba', past_due: 'Pago vencido', expired: 'Prueba vencida', canceled: 'Cancelada' };
 
@@ -84,20 +70,13 @@ export default function TenantsTable() {
   const fetchTenants = async (search = '', currentFilters = filters) => {
     try {
       setLoading(true);
-      const res = await api.get('/tenants', {
+      const res = await api.get<Tenant[]>('/tenants', {
         params: { 
           search,
           ...currentFilters 
         }
       });
-      const responseData = res.data;
-      if (Array.isArray(responseData)) {
-        setTenants(responseData);
-      } else if (responseData && Array.isArray(responseData.data)) {
-        setTenants(responseData.data);
-      } else {
-        setTenants([]);
-      }
+      setTenants(Array.isArray(res.data) ? res.data : []);
     } catch (error) {
       console.error('Error al cargar tenants:', error);
       setTenants([]);
@@ -163,12 +142,12 @@ export default function TenantsTable() {
     setShowFormModal(true);
   };
 
-  const handleFormSubmit = async (formData: any) => {
+  const handleFormSubmit = async (formData: TenantFormData) => {
     if (editingTenant) {
       const { name, slug, timezone, status } = formData;
-      await api.put(`/tenants/${editingTenant.id}`, { name, slug, timezone, status, reason: formData.reason });
+      await api.put<EmpresasConsolaSchemas['TenantUpdated']>(`/tenants/${editingTenant.id}`, { name, slug, timezone, status, reason: formData.reason });
     } else {
-      const res = await api.post('/tenants', formData);
+      const res = await api.post<EmpresasConsolaSchemas['TenantCreated']>('/tenants', formData);
       const owner = res.data?.owner;
 
       if (owner?.invited) {

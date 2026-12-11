@@ -37,17 +37,19 @@ class CompanyController extends Controller
             'address'    => 'nullable|string|max:255',
             'district'   => 'nullable|string|max:100',
             'department' => 'nullable|string|max:100',
+            'timezone'   => 'nullable|timezone',
         ], [
+            'timezone.timezone' => 'La zona horaria no es válida.',
             'name.required' => 'Escribe el nombre de la empresa.',
             'tax_id.regex'  => 'El RUC tiene 11 dígitos y empieza con 10 (persona) o 20 (empresa).',
         ]);
 
         $fields = ['legal_name', 'tax_id', 'phone', 'address', 'district', 'department'];
-        $before = ['name' => $tenant->name] + collect($fields)->mapWithKeys(fn ($key) => [$key => $tenant->company?->{$key}])->all();
+        $before = ['name' => $tenant->name, 'timezone' => $tenant->timezone] + collect($fields)->mapWithKeys(fn ($key) => [$key => $tenant->company?->{$key}])->all();
 
         DB::transaction(function () use ($tenant, $validated) {
             $name = trim($validated['name']);
-            $tenant->update(['name' => $name]);
+            $tenant->update(['name' => $name] + (!empty($validated['timezone']) ? ['timezone' => $validated['timezone']] : []));
 
             $company = $tenant->company ?? new Company(['id' => (string) Str::uuid(), 'tenant_id' => $tenant->id]);
             $company->fill([
@@ -62,7 +64,7 @@ class CompanyController extends Controller
         });
 
         $fresh = $tenant->fresh(['settings', 'activeSubscription.plan', 'businessType', 'company']);
-        $after = ['name' => $fresh->name] + collect($fields)->mapWithKeys(fn ($key) => [$key => $fresh->company?->{$key}])->all();
+        $after = ['name' => $fresh->name, 'timezone' => $fresh->timezone] + collect($fields)->mapWithKeys(fn ($key) => [$key => $fresh->company?->{$key}])->all();
         $changed = array_keys(array_filter($after, fn ($value, $key) => ($before[$key] ?? null) !== $value, ARRAY_FILTER_USE_BOTH));
 
         if ($changed) {
@@ -140,6 +142,7 @@ class CompanyController extends Controller
                 ['key' => 'appointments_month', 'used' => $usage['appointments_month'], 'limit' => $limits['appointments_month'] ?? null],
                 ['key' => 'whatsapp_month', 'used' => $usage['whatsapp_month'], 'limit' => \App\Support\MessageQuota::limit($tenant, 'whatsapp')],
                 ...($tenant->hasModule('marketing') ? [['key' => 'campaign_emails_month', 'used' => $usage['campaign_emails_month'], 'limit' => \App\Support\MessageQuota::limit($tenant, 'campaign_email')]] : []),
+                ...(\App\Support\Sms::connected($tenant->id) ? [['key' => 'sms_month', 'used' => $usage['sms_month'], 'limit' => \App\Support\MessageQuota::limit($tenant, 'sms')]] : []),
             ],
             'totals' => [
                 'customers' => $count('customers')->whereNull('deleted_at')->count(),

@@ -3,7 +3,8 @@
 import DateField from '@/app/components/common/DateField';
 import { CalendarClock } from 'lucide-react';
 import { addDays, formatDate, todayISO } from '@/features/appointments/appointments';
-import { TEETH_ROWS, TOOTH_STATES, isEmptyValue, type RecordField, type RecordValue } from '../records';
+import { type RecordField, type RecordValue } from '../records';
+import Odontogram from './Odontogram';
 
 interface RecordFieldInputProps {
   field: RecordField;
@@ -185,53 +186,8 @@ export default function RecordFieldInput({ field, value, onChange, disabled = fa
       );
     }
 
-    case 'odontogram': {
-      const teeth = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Record<string, string>;
-
-      const cycle = (tooth: string) => {
-        const index = TOOTH_STATES.findIndex((state) => state.key === teeth[tooth]);
-        const next = TOOTH_STATES[index + 1];
-        const updated = { ...teeth };
-        if (next) updated[tooth] = next.key; else delete updated[tooth];
-        onChange(isEmptyValue(updated) ? null : updated);
-      };
-
-      return (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2" data-odontogram>
-          {TEETH_ROWS.map((row, rowIndex) => (
-            <div key={rowIndex} className="flex justify-center gap-1">
-              {row.map((tooth, index) => {
-                const state = TOOTH_STATES.find((s) => s.key === teeth[tooth]);
-                return (
-                  <button
-                    key={tooth}
-                    type="button"
-                    data-tooth={tooth}
-                    data-state={state?.key ?? ''}
-                    disabled={disabled}
-                    title={`Pieza ${tooth}: ${state?.label ?? 'Sana'}`}
-                    onClick={() => cycle(tooth)}
-                    className={`w-7 h-8 rounded-md border text-[10px] font-bold transition-colors ${index === 8 ? 'ml-2' : ''} ${
-                      state ? state.className : 'bg-white border-slate-300 text-slate-500'
-                    } ${disabled ? 'cursor-default' : 'hover:border-brand-accent'}`}
-                  >
-                    {tooth}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-          <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 pt-1">
-            {TOOTH_STATES.map((state) => (
-              <span key={state.key} className="flex items-center gap-1 text-[11px] text-slate-500">
-                <span className={`w-3 h-3 rounded-sm border ${state.className}`} /> {state.label}
-              </span>
-            ))}
-          </div>
-          {!disabled && <p className="text-center text-[11px] text-slate-500">Haz clic en una pieza para cambiar su estado.</p>}
-        </div>
-      );
-    }
+    case 'odontogram':
+      return <Odontogram value={value} onChange={onChange} disabled={disabled} />;
 
     default:
       return (

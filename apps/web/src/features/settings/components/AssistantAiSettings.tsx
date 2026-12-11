@@ -10,14 +10,8 @@ import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import IntegrationLogList, { type IntegrationLogEntry } from './IntegrationLogList';
 
-export interface AssistantAi {
-  ready: boolean;
-  own: { provider: string; label: string; model: string | null; key_saved: string | null; saved_at: string | null } | null;
-  platform: { label: string } | null;
-  providers: { key: string; label: string; default_model: string }[];
-  quota: { limit: number | null; used: number; reached: boolean; unit?: 'replies' | 'conversations'; source?: 'plan' | 'addon' };
-  log: IntegrationLogEntry[];
-}
+import type { CanalesSchemas } from '@/types/panel';
+export type AssistantAi = CanalesSchemas['AssistantAi'];
 
 export default function AssistantAiSettings({ ai, canSave, onChange }: { ai: AssistantAi; canSave: boolean; onChange: (ai: AssistantAi) => void }) {
   const [provider, setProvider] = useState(ai.own?.provider ?? ai.providers[0]?.key ?? 'openai');

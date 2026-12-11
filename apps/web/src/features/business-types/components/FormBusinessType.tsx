@@ -7,31 +7,16 @@ import { ChevronDown, Layers } from 'lucide-react';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { api } from '@/lib/axios';
 import { MODULE_GROUPS, OPTIONAL_MODULE_KEYS } from '@/lib/modules';
+import { useModuleCatalog } from '@/lib/useModuleCatalog';
 import InfoTip from '@/app/components/common/InfoTip';
 import Switch from '@/app/components/common/Switch';
 import RulesEditor from './RulesEditor';
-import type { RuleValue } from '@/lib/rules';
+import RubroRolesEditor from './RubroRolesEditor';
+import type { RuleValue } from '../ruleCatalog';
 import TemplateEditor, { cleanTemplate, parseTemplate, templateProblems, type BusinessTemplate } from './TemplateEditor';
+import type { RubrosSchemas } from '@/types/panel';
 
-export interface BusinessType {
-  id: string;
-  slug: string;
-  name: string;
-  short_name: string;
-  description?: string | null;
-  icon?: string | null;
-  color?: string | null;
-  sort_order?: number;
-  status: string;
-  vocabulary?: Record<string, string>;
-  modules_off?: string[];
-  default_rules?: Record<string, string | number | boolean>;
-  dependents?: { enabled?: boolean; kind?: string | null; required?: boolean };
-  template?: any;
-  tenants_count?: number;
-  outdated_tenants_count?: number;
-  has_factory?: boolean;
-}
+export type BusinessType = RubrosSchemas['BusinessType'];
 
 interface FormBusinessTypeProps {
   isOpen: boolean;
@@ -70,6 +55,7 @@ const inputClass =
   'w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2.5 text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none bg-white';
 
 export default function FormBusinessType({ isOpen, onClose, initialData, onSubmitSuccess }: FormBusinessTypeProps) {
+  useModuleCatalog();
   const [form, setForm] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +68,7 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
     { id: 4, title: '4. Dependientes' },
     { id: 5, title: '5. Reglas por defecto' },
     { id: 6, title: '6. Catálogo inicial' },
+    { id: 7, title: '7. Roles del equipo' },
   ];
 
   useEffect(() => {
@@ -150,9 +137,9 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
     try {
       setLoading(true);
       if (initialData?.id) {
-        await api.put(`/admin/business-types/${initialData.id}`, payload);
+        await api.put<RubrosSchemas['BusinessTypeSaved']>(`/admin/business-types/${initialData.id}`, payload);
       } else {
-        await api.post('/admin/business-types', payload);
+        await api.post<RubrosSchemas['BusinessTypeSaved']>('/admin/business-types', payload);
       }
       onSubmitSuccess();
       onClose();
@@ -373,6 +360,10 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
                           allowGroupClasses={!form.modules_off.includes('classes')}
                         />
                       </div>
+                    )}
+
+                    {sec.id === 7 && (
+                      <RubroRolesEditor value={form.template.roles} onChange={(roles) => setForm((prev) => ({ ...prev, template: { ...prev.template, roles } }))} />
                     )}
                   </div>
                 </div>

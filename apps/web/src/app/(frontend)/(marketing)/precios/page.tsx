@@ -4,7 +4,8 @@ import PricingPlans from '@/features/web/components/PricingPlans';
 import { Faq, SignupBand } from '@/features/web/components/Sections';
 import { clip, jsonLd, money, siteUrl, type WebPlan } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
-import { MODULE_LABELS, OPTIONAL_MODULE_KEYS } from '@/lib/modules';
+import { MODULE_LABELS, OPTIONAL_MODULE_KEYS, ensureModuleCatalog, type ModuleRow } from '@/lib/modules';
+import { webGet } from '@/features/web/web';
 
 export const revalidate = 60;
 
@@ -41,6 +42,7 @@ function cell(plan: WebPlan, key: string) {
 }
 
 export default async function PricingPage() {
+  await ensureModuleCatalog(() => webGet<ModuleRow[]>('/modules'));
   const { site, plans, addons = [] } = await getSite();
   const url = await siteUrl(site);
   const included = (plan: WebPlan) => new Set(Object.values(plan.modules ?? {}).flat());

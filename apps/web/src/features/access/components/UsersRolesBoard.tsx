@@ -6,7 +6,7 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Copy, Eye, KeyRound, Pencil, ShieldCheck, SlidersHorizontal, Trash2, UserCheck, UserX, Users } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Copy, Eye, KeyRound, Pencil, ShieldCheck, SlidersHorizontal, Trash2, UserCheck, UserX, Users } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
@@ -15,8 +15,12 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import FormUser, { type NewCredentials } from './FormUser';
 import FormRole from './FormRole';
+import FormDrawer from '@/app/components/ui/forms/FormDrawer';
+import Select from '@/app/components/common/Select';
+import { labelClass } from '@/app/components/ui/forms/styles';
 import CredentialsNote from './CredentialsNote';
 import { initialsOf, scopeTitle, type BranchOption, type PlanUsage, type RoleOption, type RoleRow, type StaffUser } from '../access';
+import type { AccesosSchemas } from '@/types/panel';
 
 const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
@@ -47,9 +51,29 @@ export default function UsersRolesBoard() {
   const [resetting, setResetting] = useState<StaffUser | null>(null);
   const [deletingRole, setDeletingRole] = useState<RoleRow | null>(null);
   const [busy, setBusy] = useState(false);
+  const [moving, setMoving] = useState<{ rows: StaffUser[]; clear: () => void } | null>(null);
+  const [moveTo, setMoveTo] = useState('');
+  const [moveError, setMoveError] = useState('');
+
+  const moveBranch = async () => {
+    if (!moving || !moveTo) return;
+    try {
+      setBusy(true);
+      setMoveError('');
+      const res = await api.post<AccesosSchemas['BranchMove']>('/access/users/move-branch', { user_ids: moving.rows.map((u) => u.id), branch_id: moveTo });
+      moving.clear();
+      setMoving(null);
+      setNotice(res.data.message);
+      load();
+    } catch (err) {
+      setMoveError(apiError(err, 'No se pudo cambiar la sede.'));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const load = useCallback(() => {
-    api.get('/access/users')
+    api.get<AccesosSchemas['AccessUsers']>('/access/users')
       .then((res) => {
         setUsers(res.data.users);
         setRoleOptions(res.data.roles);
@@ -62,7 +86,7 @@ export default function UsersRolesBoard() {
       })
       .catch((err) => { setUsers([]); setError(apiError(err, 'No se pudieron cargar los usuarios.')); });
 
-    api.get('/access/roles')
+    api.get<AccesosSchemas['AccessRoles']>('/access/roles')
       .then((res) => { setRoles(res.data.roles); setCan((current) => ({ ...current, delete: res.data.can.delete })); })
       .catch(() => setRoles([]));
   }, []);
@@ -105,7 +129,7 @@ export default function UsersRolesBoard() {
     try {
       setBusy(true);
       setError('');
-      const res = await api.post(`/access/users/${resetting.id}/password`);
+      const res = await api.post<AccesosSchemas['TemporaryPassword']>(`/access/users/${resetting.id}/password`);
       setCredentials({ email: res.data.email, password: res.data.temporary_password, title: `Contraseña nueva para ${resetting.name}` });
     } catch (err) {
       setError(apiError(err, 'No se pudo cambiar la contraseña.'));
@@ -408,6 +432,16 @@ export default function UsersRolesBoard() {
             { id: 'created_at', label: 'Fecha de registro', type: 'date', value: (u) => u.created_at },
           ]}
           columns={userColumns}
+          selectionActions={can.edit && !myBranch && branches.length > 1 ? (selected, clear) => (
+            <button
+              type="button"
+              data-bulk-move-branch
+              onClick={() => { setMoveTo(''); setMoveError(''); setMoving({ rows: selected, clear }); }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors"
+            >
+              <ArrowRightLeft size={14} /> Pasar a otra sede
+            </button>
+          ) : undefined}
           exportTitle="Usuarios"
           exportScreen="users"
           exportColumns={userExportColumns}
@@ -462,6 +496,27 @@ export default function UsersRolesBoard() {
         onRolesChanged={load}
       />
 
+      <FormDrawer
+        isOpen={moving !== null}
+        onClose={() => setMoving(null)}
+        title="Pasar a otra sede"
+        subtitle={moving ? (moving.rows.length === 1 ? moving.rows[0].name : `${moving.rows.length} personas`) : ''}
+        icon={<ArrowRightLeft size={18} />}
+      >
+        <div className="space-y-4" data-move-branch>
+          <p className="text-sm text-slate-600">{moving?.rows.map((u) => u.name).join(', ')}</p>
+          <div>
+            <span className={labelClass}>Nueva sede</span>
+            <Select ariaLabel="Nueva sede" clearable={false} placeholder="Elige la sede" value={moveTo} onChange={(e) => setMoveTo(String(e.target.value))} options={branches.map((b) => ({ value: b.id, label: b.name }))} />
+          </div>
+          <p className="text-xs text-slate-500">Desde ahora verán la agenda, la caja y las ventas de esa sede. Si alguien tiene una caja abierta, primero debe cerrar su turno.</p>
+          <ErrorAlert message={moveError} />
+          <button type="button" data-move-branch-go disabled={busy || !moveTo} onClick={moveBranch} className="w-full px-4 py-2.5 bg-brand text-white text-sm font-bold rounded-xl hover:bg-brand-hover disabled:opacity-50">
+            Cambiar la sede
+          </button>
+        </div>
+      </FormDrawer>
+
       <FormRole
         isOpen={roleFormOpen}
         onClose={() => setRoleFormOpen(false)}
@@ -483,7 +538,7 @@ export default function UsersRolesBoard() {
         isOpen={credentials !== null}
         type="alert"
         title={credentials?.title ?? ''}
-        message={credentials ? <CredentialsNote email={credentials.email} password={credentials.password} /> : ''}
+        message={credentials ? <CredentialsNote email={credentials.email} password={credentials.password} invited={credentials.invited} /> : ''}
         confirmText="Entendido"
         maxWidth="max-w-xl"
         onConfirm={() => setCredentials(null)}

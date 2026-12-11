@@ -60,6 +60,8 @@ class PortalController extends AppointmentController
             'ask_document'       => (bool) \App\Support\RuleCatalog::value($tenant, 'booking.ask_document'),
             'heard_from_options' => \App\Support\CustomerSources::ready() ? \App\Support\CustomerSources::options($tenant) : [],
             'cancel_reason_required' => (bool) $rule('cancel.require_reason'),
+            'late_cancel_online' => $this->lateOnline($tenant),
+            'hold_minutes'       => \App\Support\SlotHolds::ready() ? \App\Support\SlotHolds::minutes($tenant) : 0,
         ];
     }
 
@@ -76,6 +78,26 @@ class PortalController extends AppointmentController
             ->findOrFail($id);
     }
 
+    protected function lateOnline(Tenant $tenant): bool
+    {
+        return (bool) \App\Support\RuleCatalog::value($tenant, 'cancel.late_online') && (bool) AppointmentFlow::rule($tenant, 'cancel.client_allowed');
+    }
+
+    private function lateCancelOf(Tenant $tenant, Appointment $appointment): ?array
+    {
+        if (!$this->lateOnline($tenant) || !in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true) || !$appointment->starts_at->isFuture() || !$this->insideWindow($tenant, $appointment)) {
+            return null;
+        }
+
+        $fee = \App\Support\Penalties::amount($tenant, $appointment, \App\Support\Penalties::LATE_CANCEL);
+
+        return [
+            'fee'          => $fee,
+            'currency'     => $appointment->currency ?? Currency::of($tenant),
+            'deposit_kept' => \App\Support\Penalties::keepsDeposit($tenant) && \App\Support\Penalties::retainedDeposit($tenant, $appointment) > 0,
+        ];
+    }
+
     private function insideWindow(Tenant $tenant, Appointment $appointment): bool
     {
         return now()->gt($appointment->starts_at->copy()->subHours((int) AppointmentFlow::rule($tenant, 'cancel.window_hours')));
@@ -90,12 +112,16 @@ class PortalController extends AppointmentController
         \App\Support\Confirmations::process($tenant);
         \App\Support\Waitlist::advance($tenant);
 
-        $appointments = Appointment::where('tenant_id', $tenant->id)
+        $now = now()->toIso8601String();
+        $upcoming = Appointment::where('tenant_id', $tenant->id)
             ->where('customer_id', $customer->id)
+            ->where('starts_at', '>=', $now)
             ->with(self::RELATIONS)
             ->orderByDesc('starts_at')
-            ->limit(100)
+            ->limit(500)
             ->get();
+        $past = $this->pastPage($tenant, $customer, $now);
+        $appointments = $upcoming->concat($past['rows']);
 
         return response()->json([
             'customer' => [
@@ -107,12 +133,17 @@ class PortalController extends AppointmentController
                 'email'      => $customer->email,
                 'birth_date' => $customer->birth_date?->format('Y-m-d'),
                 'district'   => $customer->district,
+                'address'    => $customer->address,
                 'must_change_password' => (bool) $customer->must_change_password,
+                'email_verified'       => (bool) $customer->email_verified_at,
+                'pending_email'        => $customer->pending_email,
+                'can_verify_email'     => self::emailCheckReady(),
             ],
             'policies'     => $this->policies($tenant),
-            'modules'      => collect(['classes', 'memberships', 'quotes', 'packages'])->filter(fn (string $m) => $tenant->hasModule($m))->values(),
+            'modules'      => collect(['classes', 'memberships', 'quotes', 'packages', 'records'])->filter(fn (string $m) => $tenant->hasModule($m))->values(),
             'look'       => \App\Support\PortalLook::forPortal($tenant),
             'privacy_accepted_at' => self::privacyAccepted($customer->id),
+            'privacy_pending' => self::privacyPending($tenant, $customer->id),
             'consents'     => \App\Support\Messaging::ready() ? self::portalConsents($customer->id) : null,
             'booking_block' => ($state = \App\Support\OnlineBooking::state($tenant, $customer->id))
                 ? $state + ['message' => $state['blocked'] ? \App\Support\OnlineBooking::blockedMessage($tenant, $state) : (($state['deposit_required'] ?? false) ? \App\Support\OnlineBooking::depositMessage($tenant, $state) : null)]
@@ -124,8 +155,58 @@ class PortalController extends AppointmentController
                     ? $customer->dependents()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'species', 'breed'])
                     : [],
             ],
-            'appointments' => $appointments->map(fn (Appointment $a) => $this->presentForCustomer($a, $tenant)),
+            'appointments' => $appointments->map(fn (Appointment $a) => $this->presentForCustomer($a, $tenant))->values(),
+            'older'        => $past['older'],
+            'controls'     => $this->ownControls($tenant, $customer),
         ]);
+    }
+
+    private function pastPage(Tenant $tenant, Customer $customer, string $before): array
+    {
+        $rows = Appointment::where('tenant_id', $tenant->id)
+            ->where('customer_id', $customer->id)
+            ->where('starts_at', '<', $before)
+            ->with(self::RELATIONS)
+            ->orderByDesc('starts_at')
+            ->limit(101)
+            ->get();
+
+        return ['rows' => $rows->take(100), 'older' => $rows->count() > 100];
+    }
+
+    public function olderAppointments(Request $request)
+    {
+        $tenant = $this->tenant($request);
+        $customer = $this->customer($request);
+        $before = $request->validate(['before' => 'required|uuid'])['before'];
+        $oldest = Appointment::where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->findOrFail($before);
+
+        $page = $this->pastPage($tenant, $customer, $oldest->starts_at->toIso8601String());
+
+        return response()->json([
+            'appointments' => $page['rows']->map(fn (Appointment $a) => $this->presentForCustomer($a, $tenant))->values(),
+            'older'        => $page['older'],
+        ]);
+    }
+
+    private function ownControls(Tenant $tenant, Customer $customer): array
+    {
+        return \App\Models\Recall::where('tenant_id', $tenant->id)
+            ->where('customer_id', $customer->id)
+            ->whereNull('customer_dependent_id')
+            ->whereIn('status', [\App\Models\Recall::PENDING, \App\Models\Recall::NOTIFIED, \App\Models\Recall::BOOKED])
+            ->orderBy('due_date')
+            ->limit(10)
+            ->get()
+            ->map(fn (\App\Models\Recall $r) => [
+                'id'           => $r->id,
+                'label'        => $r->label,
+                'due_date'     => $r->due_date->format('Y-m-d'),
+                'status'       => $r->status,
+                'status_label' => \App\Models\Recall::STATUSES[$r->status] ?? $r->status,
+                'overdue'      => $r->status !== \App\Models\Recall::BOOKED && $r->due_date->format('Y-m-d') < now($tenant->zone())->format('Y-m-d'),
+            ])
+            ->all();
     }
 
     public function catalog(Request $request)
@@ -148,7 +229,13 @@ class PortalController extends AppointmentController
             : ($strike ? \App\Support\OnlineBooking::strikeDeposit($tenant, $customer->id, $s, $branchId) : 0);
 
         return response()->json([
-            'branches' => Branch::where('tenant_id', $tenant->id)->where('status', 'active')->orderBy('name')->get(['id', 'name']),
+            'branches' => Branch::where('tenant_id', $tenant->id)->where('status', 'active')->orderBy('name')->get(['id', 'name', 'address', 'district', 'department'])
+                ->map(fn (Branch $b) => [
+                    'id'      => $b->id,
+                    'name'    => $b->name,
+                    'address' => collect([$b->address, $b->district, $b->department])->map(fn ($v) => trim((string) $v))->filter()->implode(', ') ?: null,
+                    'hours'   => \App\Support\BranchHours::summary(\App\Support\BranchHours::of($b->id)),
+                ])->values(),
             'services' => Service::where('tenant_id', $tenant->id)
                 ->where('kind', Service::KIND_INDIVIDUAL)
                 ->where('online_booking', true)
@@ -173,6 +260,8 @@ class PortalController extends AppointmentController
                     'deposit_label'    => $depositRule && $s->requires_deposit ? \App\Support\PaymentLinks::depositLabel($s) : null,
                     'deposit_for_misses' => $strike && !($depositRule && $s->requires_deposit && \App\Support\PaymentLinks::depositAmount($s) > 0),
                     'professional_ids' => ($assigned[$s->id] ?? collect())->pluck('professional_id')->filter(fn ($id) => $worksAt->has($id))->values(),
+                    'staffed_branch_ids' => (isset($assigned[$s->id]) ? $assigned[$s->id]->pluck('professional_id') : $worksAt->keys())
+                        ->flatMap(fn ($id) => ($worksAt[$id] ?? collect())->pluck('branch_id'))->unique()->values(),
                 ])->values(),
             'professionals' => Professional::where('tenant_id', $tenant->id)
                 ->whereIn('id', $worksAt->keys())
@@ -219,6 +308,7 @@ class PortalController extends AppointmentController
         return response()->json([
             'date'          => $validated['date'],
             'times'         => $times,
+            'holiday'       => \App\Support\Holidays::describe(\App\Support\Holidays::closure($tenant, $branch->id, $validated['date'])) ?: null,
             'professionals' => AppointmentFlow::rule($tenant, 'booking.choose_professional') ? $groups : [],
         ]);
     }
@@ -265,7 +355,9 @@ class PortalController extends AppointmentController
                 ? collect($scheduler->slots($service, $branch, $date->copy(), $professional, $ignoreId))->flatMap(fn (array $group) => $group['slots'])->unique()->count()
                 : 0;
 
-            return ['date' => $date->toDateString(), 'free' => $free, 'state' => $free > 0 ? 'free' : ($opens ? 'full' : 'closed')];
+            $holiday = $free > 0 ? null : (\App\Support\Holidays::describe(\App\Support\Holidays::closure($tenant, $branch->id, $date->toDateString())) ?: null);
+
+            return ['date' => $date->toDateString(), 'free' => $free, 'state' => $free > 0 ? 'free' : ($holiday || !$opens ? 'closed' : 'full'), 'holiday' => $holiday];
         })->values();
 
         return response()->json(['days' => $days]);
@@ -297,6 +389,58 @@ class PortalController extends AppointmentController
         \App\Support\Channels::remember('portal');
 
         return $this->placeBooking($tenant, $customer, $validated);
+    }
+
+    public function hold(Request $request)
+    {
+        $tenant = $this->tenant($request);
+        $this->assertBookingEnabled($tenant);
+
+        return $this->placeHold($tenant, $this->customer($request)->id, $this->holdInput($request));
+    }
+
+    protected function holdInput(Request $request): array
+    {
+        return $request->validate([
+            'service_id'      => 'required|uuid',
+            'branch_id'       => 'required|uuid',
+            'professional_id' => 'nullable|uuid',
+            'starts_at'       => 'required|date_format:' . self::LOCAL_FORMAT,
+            'hold_token'      => 'nullable|string|max:64',
+        ]);
+    }
+
+    protected function placeHold(Tenant $tenant, ?string $customerId, array $validated): JsonResponse
+    {
+        if (!\App\Support\SlotHolds::ready() || \App\Support\SlotHolds::minutes($tenant) <= 0) {
+            \App\Support\SlotHolds::release($tenant->id, $validated['hold_token'] ?? null);
+
+            return response()->json(['hold' => null]);
+        }
+
+        $service = Service::where('tenant_id', $tenant->id)->findOrFail($validated['service_id']);
+        $branch = Branch::where('tenant_id', $tenant->id)->where('status', 'active')->findOrFail($validated['branch_id']);
+
+        if ($service->kind === Service::KIND_GROUP || !$service->online_booking) {
+            throw ValidationException::withMessages(['service_id' => 'Este servicio no se reserva en línea. Comunícate con la sede.']);
+        }
+
+        $start = Carbon::createFromFormat(self::LOCAL_FORMAT, $validated['starts_at'], AppointmentScheduler::timezone($branch, $tenant))->startOfMinute();
+        $duration = (int) $service->duration_minutes;
+        $end = $start->copy()->addMinutes($duration);
+
+        return DB::transaction(function () use ($tenant, $customerId, $validated, $service, $branch, $start, $end, $duration) {
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['appointments:' . $tenant->id]);
+
+            $scheduler = (new AppointmentScheduler($tenant, true))->ignoringHoldsOf($customerId);
+            [$professional, $check] = $this->pickProfessional($tenant, $scheduler, $service, $branch, $start, $duration, $validated['professional_id'] ?? null);
+
+            if (!$professional) {
+                return $this->unavailableForCustomer($check);
+            }
+
+            return response()->json(['hold' => \App\Support\SlotHolds::place($tenant, $branch->id, $service->id, $professional->id, $start, $end, $customerId, $validated['hold_token'] ?? null)]);
+        });
     }
 
     protected function placeBooking(Tenant $tenant, Customer $customer, array $validated, ?string $staffNote = null, ?array $newDependent = null)
@@ -350,6 +494,7 @@ class PortalController extends AppointmentController
             $this->assertCustomerFree($tenant, $customer, $start, $end);
 
             if ($needsDeposit) {
+                \App\Support\SlotHolds::release($tenant->id, \App\Support\SlotHolds::ignored());
                 $link = \App\Support\PaymentLinks::forDeposit($tenant, $customer, $service, $branch, $professional, $start, $end, $dependentId, $validated['notes'] ?? null, $strikeDeposit > 0 && \App\Support\PaymentLinks::depositAmount($service, $branch->id) <= 0 ? $strikeDeposit : null);
 
                 return response()->json([
@@ -382,6 +527,7 @@ class PortalController extends AppointmentController
             ]);
 
             $this->log($appointment, null, $status, $user, 'Reserva en línea');
+            \App\Support\SlotHolds::release($tenant->id, \App\Support\SlotHolds::ignored());
             $this->auditAppointment(request(), 'appointment.created', $appointment, $this->auditFacts($appointment));
 
             if ($package) {
@@ -473,7 +619,7 @@ class PortalController extends AppointmentController
 
         $validated = $request->validate(['reason' => 'nullable|string|max:255']);
 
-        if ($response = $this->cannotChange($tenant, $appointment, 'cancelar')) {
+        if (!$this->lateCancelOf($tenant, $appointment) && ($response = $this->cannotChange($tenant, $appointment, 'cancelar'))) {
             return $response;
         }
 
@@ -597,15 +743,27 @@ class PortalController extends AppointmentController
         abort_unless(\App\Support\Waitlist::enabled($tenant), 403, 'La lista de espera no está disponible. Comunícate con la sede.');
         $customer = $this->customer($request);
 
+        if (($strikes = \App\Support\OnlineBooking::state($tenant, $customer->id)) && $strikes['blocked']) {
+            return response()->json(['message' => \App\Support\OnlineBooking::blockedMessage($tenant, $strikes), 'code' => 'BOOKING_BLOCKED'], 403);
+        }
+
         $validated = $request->validate([
             'service_id'            => 'required|uuid',
             'branch_id'             => 'required|uuid',
             'professional_id'       => 'nullable|uuid',
             'customer_dependent_id' => 'nullable|uuid',
-            'time_of_day'           => 'nullable|in:any,morning,afternoon',
+            'time_of_day'           => 'nullable|in:any,morning,afternoon,custom,days',
+            'time_from'             => 'nullable|required_if:time_of_day,custom|date_format:H:i',
+            'time_to'               => 'nullable|required_if:time_of_day,custom|date_format:H:i|after:time_from',
             'within_days'           => 'nullable|integer|min:1|max:120',
             'notes'                 => 'nullable|string|max:500',
-        ]);
+        ] + \App\Support\Waitlist::WINDOW_RULES);
+
+        $windows = ($validated['time_of_day'] ?? null) === 'days' ? \App\Support\Waitlist::cleanWindows($validated['windows'] ?? null) : null;
+
+        if (($validated['time_of_day'] ?? null) === 'days' && !$windows) {
+            throw ValidationException::withMessages(['windows' => 'Elige al menos un día de la semana.']);
+        }
 
         $service = Service::where('tenant_id', $tenant->id)->with('status')->findOrFail($validated['service_id']);
         $branch = Branch::where('tenant_id', $tenant->id)->where('status', 'active')->findOrFail($validated['branch_id']);
@@ -636,6 +794,7 @@ class PortalController extends AppointmentController
         [$timeFrom, $timeTo] = match ($validated['time_of_day'] ?? 'any') {
             'morning'   => [null, '13:00'],
             'afternoon' => ['13:00', null],
+            'custom'    => [$validated['time_from'], $validated['time_to']],
             default     => [null, null],
         };
 
@@ -653,7 +812,7 @@ class PortalController extends AppointmentController
             'notes'                 => trim((string) ($validated['notes'] ?? '')) ?: 'Se anotó desde el portal.',
             'status'                => WaitlistEntry::WAITING,
             'created_by'            => null,
-        ]);
+        ] + ($windows && \App\Support\Waitlist::windowsReady() ? ['windows' => $windows] : []));
 
         return response()->json($this->presentWaiting($tenant, $entry->fresh(['service.status', 'professional.status', 'branch', 'dependent'])), 201);
     }
@@ -731,6 +890,7 @@ class PortalController extends AppointmentController
             'date_to'      => $entry->date_to?->format('Y-m-d'),
             'time_from'    => $entry->time_from ? substr($entry->time_from, 0, 5) : null,
             'time_to'      => $entry->time_to ? substr($entry->time_to, 0, 5) : null,
+            'windows'      => \App\Support\Waitlist::windowsOf($entry),
             'created_at'   => $entry->created_at?->format('Y-m-d'),
             'offer_until'  => ($offer = \App\Support\Waitlist::openOffer($entry->id)) ? Carbon::parse($offer->expires_at)->setTimezone($timezone)->format('Y-m-d\TH:i') : null,
             'days'         => collect($found['days'])->map(fn (array $day) => [
@@ -747,15 +907,17 @@ class PortalController extends AppointmentController
     {
         $customer = $this->customer($request);
 
+        $firstLogin = (bool) $customer->must_change_password;
+
         $validated = $request->validate([
             'current_password' => 'required|string',
             'password'         => \App\Support\PasswordRule::rules(72, true),
         ], [
-            'current_password.required' => 'Escribe tu contraseña actual.',
+            'current_password.required' => $firstLogin ? 'Escribe tu número de documento.' : 'Escribe tu contraseña actual.',
         ] + \App\Support\PasswordRule::messages());
 
         if (!Hash::check($validated['current_password'], $customer->password_hash)) {
-            throw ValidationException::withMessages(['current_password' => 'Tu contraseña actual no es correcta.']);
+            throw ValidationException::withMessages(['current_password' => $firstLogin ? 'El número de documento no coincide con el que tiene registrado la empresa.' : 'Tu contraseña actual no es correcta.']);
         }
 
         if ($validated['password'] === trim((string) $customer->document_number)) {
@@ -778,9 +940,10 @@ class PortalController extends AppointmentController
         $customer = $this->customer($request);
 
         $validated = $request->validate([
-            'phone'      => [$request->hasAny(['birth_date', 'district']) ? 'sometimes' : 'required', 'string', 'max:30', 'regex:/^[0-9+ ()-]{6,30}$/'],
+            'phone'      => [$request->hasAny(['birth_date', 'district', 'address']) ? 'sometimes' : 'required', 'string', 'max:30', 'regex:/^[0-9+ ()-]{6,30}$/'],
             'birth_date' => 'sometimes|nullable|date_format:Y-m-d|before:today|after:1900-01-01',
             'district'   => 'sometimes|nullable|string|max:100',
+            'address'    => 'sometimes|nullable|string|max:255',
         ], [
             'phone.regex'       => 'Escribe un número de celular válido.',
             'phone.required'    => 'Escribe tu celular.',
@@ -788,7 +951,7 @@ class PortalController extends AppointmentController
             'birth_date.after'  => 'Revisa el año de tu fecha de nacimiento.',
         ]);
 
-        $fields = ['phone', 'birth_date', 'district'];
+        $fields = ['phone', 'birth_date', 'district', 'address'];
         $previous = collect($fields)->mapWithKeys(fn ($f) => [$f => $f === 'birth_date' ? $customer->birth_date?->format('Y-m-d') : $customer->{$f}])->all();
         $changes = [];
 
@@ -802,6 +965,10 @@ class PortalController extends AppointmentController
 
         if (array_key_exists('district', $validated)) {
             $changes['district'] = trim((string) $validated['district']) ?: null;
+        }
+
+        if (array_key_exists('address', $validated)) {
+            $changes['address'] = trim((string) $validated['address']) ?: null;
         }
 
         $customer->update($changes);
@@ -857,6 +1024,28 @@ class PortalController extends AppointmentController
                 'overdue'      => $r->status !== \App\Models\Recall::BOOKED && substr((string) ($r->due_date instanceof \DateTimeInterface ? $r->due_date->format('Y-m-d') : $r->due_date), 0, 10) < now($tenant->zone())->format('Y-m-d'),
             ])->values(),
         ])->values()]);
+    }
+
+    public function updateDependent(Request $request, string $dependent)
+    {
+        $tenant = $this->tenant($request);
+        $customer = $this->customer($request);
+
+        abort_unless($tenant->dependents()['enabled'], 403, 'Esta empresa no usa este registro.');
+
+        $row = $customer->dependents()->where('status', 'active')->findOrFail($dependent);
+        $validated = $request->validate(array_intersect_key(CustomerDependent::rules(), array_flip(['name', 'species', 'breed', 'birth_date'])));
+        $before = CustomerDependentController::auditable($row);
+
+        $row->update($validated);
+        $after = CustomerDependentController::auditable($row->fresh());
+        $changed = array_keys(array_diff_assoc(array_map('strval', $after), array_map('strval', $before)));
+
+        if ($changed) {
+            CustomerDependentController::audit($request, 'customer_dependent.updated', $customer, $row, array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)));
+        }
+
+        return response()->json($row->only(['id', 'name', 'species', 'breed']) + ['birth_date' => $row->birth_date?->format('Y-m-d')]);
     }
 
     public function storeDependent(Request $request)
@@ -1004,9 +1193,11 @@ class PortalController extends AppointmentController
     public function privacy(Request $request)
     {
         $tenant = $this->tenant($request);
+        $customer = $this->customer($request);
 
         return response()->json(\App\Support\PortalLook::privacyHtml($tenant) + [
-            'accepted_at' => self::privacyAccepted($this->customer($request)->id),
+            'accepted_at' => self::privacyAccepted($customer->id),
+            'pending'     => self::privacyPending($tenant, $customer->id),
         ]);
     }
 
@@ -1015,7 +1206,74 @@ class PortalController extends AppointmentController
         $customer = $this->customer($request);
         self::acceptPrivacy($this->tenant($request)->id, $customer->id, 'portal');
 
-        return response()->json(['accepted_at' => self::privacyAccepted($customer->id)]);
+        return response()->json(['accepted_at' => self::privacyAccepted($customer->id), 'pending' => false]);
+    }
+
+    public static function privacyPending(Tenant $tenant, string $customerId): bool
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('customer_consents')) {
+            return false;
+        }
+
+        $accepted = self::privacyAccepted($customerId);
+        $updated = \App\Support\PortalLook::privacyHtml($tenant)['updated_at'] ?? null;
+
+        return !$accepted || ($updated && Carbon::parse($accepted)->lt(Carbon::parse($updated)));
+    }
+
+    public static function emailCheckReady(): bool
+    {
+        return \App\Support\AccountSecurity::locksReady() && \App\Support\PlatformMail::ready();
+    }
+
+    public function startEmail(Request $request)
+    {
+        $customer = $this->customer($request);
+        abort_unless(self::emailCheckReady(), 503, 'Por ahora no podemos enviar correos. Inténtalo más tarde o pídeselo a la empresa.');
+
+        $validated = $request->validate([
+            'email'            => 'required|email|max:190',
+            'current_password' => 'nullable|string',
+        ], [
+            'email.required' => 'Escribe tu correo.',
+            'email.email'    => 'Escribe un correo válido.',
+        ]);
+
+        $same = mb_strtolower(trim($validated['email'])) === mb_strtolower((string) $customer->email);
+
+        if (!$same && !Hash::check((string) ($validated['current_password'] ?? ''), (string) $customer->password_hash)) {
+            throw ValidationException::withMessages(['current_password' => 'Para cambiar tu correo, escribe tu contraseña actual.']);
+        }
+
+        if ($same && $customer->email_verified_at) {
+            return response()->json(['message' => 'Tu correo ya está confirmado.', 'verified' => true]);
+        }
+
+        try {
+            $challenge = \App\Support\AccountSecurity::startEmailChange($request, $customer, $validated['email']);
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
+            \App\Support\PlatformMail::markFailed($e, 'un código para confirmar el correo');
+
+            return response()->json(['message' => 'No pudimos enviar el código. Revisa que el correo esté bien escrito e inténtalo de nuevo.'], 503);
+        }
+
+        return response()->json($challenge + ['message' => 'Te enviamos un código a ' . $challenge['email_hint'] . '. Escríbelo aquí.', 'verified' => false]);
+    }
+
+    public function confirmEmail(Request $request)
+    {
+        $customer = $this->customer($request);
+        $validated = $request->validate([
+            'challenge' => 'required|string',
+            'code'      => 'required|string|max:12',
+        ], ['code.required' => 'Escribe el código que te llegó al correo.']);
+
+        $customer = \App\Support\AccountSecurity::confirmEmailChange($request, $customer, $validated['challenge'], $validated['code']);
+
+        return response()->json(['message' => 'Listo: tu correo quedó confirmado.', 'email' => $customer->email, 'email_verified' => true]);
     }
 
     public function packages(Request $request)
@@ -1225,6 +1483,7 @@ class PortalController extends AppointmentController
         $open = in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true)
             && $appointment->starts_at->isFuture()
             && !$this->insideWindow($tenant, $appointment);
+        $late = $this->lateCancelOf($tenant, $appointment);
         $package = \App\Support\Packages::ready() && $appointment->customer_package_id
             ? DB::table('customer_packages')->where('id', $appointment->customer_package_id)->first()
             : null;
@@ -1254,7 +1513,8 @@ class PortalController extends AppointmentController
             'deposit'          => $this->depositOf($tenant, $appointment),
             'package'          => $package ? \App\Support\Packages::summary($package) + ['late_policy' => \App\Support\Packages::conditions($package)['late_policy']] : null,
             'can_confirm'      => $policies['booking_enabled'] && $appointment->status === AppointmentFlow::PENDING && $appointment->starts_at->isFuture(),
-            'can_cancel'       => $policies['booking_enabled'] && $open && $policies['cancel_allowed'],
+            'can_cancel'       => $policies['booking_enabled'] && $policies['cancel_allowed'] && ($open || $late !== null),
+            'late_cancel'      => $policies['booking_enabled'] ? $late : null,
             'can_reschedule'   => $policies['booking_enabled'] && $open && $appointment->reschedule_count < $policies['reschedule_max'],
         ];
     }

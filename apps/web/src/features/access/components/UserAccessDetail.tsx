@@ -13,6 +13,7 @@ import { apiError, formatDate } from '@/features/appointments/appointments';
 import FormUser from './FormUser';
 import PermissionGrid from './PermissionGrid';
 import CredentialsNote from './CredentialsNote';
+import UserBranchesDrawer from './UserBranchesDrawer';
 import AccessSummary from './AccessSummary';
 import AccessHistory from './AccessHistory';
 import RecentAuditCard from '@/features/audit/components/RecentAuditCard';
@@ -20,19 +21,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { momentOf } from '@/features/sales/sales';
 import { NO_BRANCH_NOTE, countOverride, entersModule, initialsOf, type AccessChange, type AdminOnlyScreen, type BranchOption, type GridAction, type GridModule, type RoleOption, type StaffUser } from '../access';
 
-interface Detail {
-  user: StaffUser;
-  everything: boolean;
-  locked: string | null;
-  can_edit: boolean;
-  grid: GridModule[];
-  roles: RoleOption[];
-  branches: BranchOption[];
-  scope?: 'tenant' | 'branch' | 'own';
-  scope_label?: string;
-  admin_only?: AdminOnlyScreen[];
-  history?: AccessChange[];
-}
+import type { AccesosSchemas } from '@/types/panel';
+type Detail = AccesosSchemas['UserAccessDetail'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const cardTitle = 'flex items-center gap-2 text-sm font-extrabold text-brand-ink';
@@ -56,11 +46,12 @@ export default function UserAccessDetail() {
   const [busy, setBusy] = useState('');
   const [focus, setFocus] = useState('');
   const [editing, setEditing] = useState(false);
+  const [branchesOpen, setBranchesOpen] = useState(false);
   const [confirm, setConfirm] = useState<'reset' | 'password' | null>(null);
   const [credentials, setCredentials] = useState<{ email: string; password: string } | null>(null);
 
   const load = useCallback(() => {
-    api.get(`/access/users/${params.id}`)
+    api.get<AccesosSchemas['UserAccessDetail']>(`/access/users/${params.id}`)
       .then((res) => { setDetail(res.data); setError(''); })
       .catch((err) => setError(err?.response?.status === 404 ? 'Este usuario no existe.' : apiError(err, 'No se pudo cargar la información.')))
       .finally(() => setLoading(false));
@@ -75,7 +66,7 @@ export default function UserAccessDetail() {
       setBusy(action.name);
       setError('');
       setNotice('');
-      const res = await api.put(`/access/users/${detail.user.id}/permissions`, { permission: action.name, on: !action.on });
+      const res = await api.put<AccesosSchemas['UserAccessDetail']>(`/access/users/${detail.user.id}/permissions`, { permission: action.name, on: !action.on });
       setDetail(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudo cambiar el permiso.'));
@@ -91,7 +82,7 @@ export default function UserAccessDetail() {
       setBusy(action);
       setError('');
       setNotice('');
-      const res = await api.post(`/access/users/${detail.user.id}/security`, { action });
+      const res = await api.post<AccesosSchemas['UserAccessDetail']>(`/access/users/${detail.user.id}/security`, { action });
       setDetail(res.data);
       setNotice(action === 'unlock'
         ? `${detail.user.name} ya puede volver a entrar.`
@@ -115,12 +106,12 @@ export default function UserAccessDetail() {
       setError('');
 
       if (confirm === 'reset') {
-        const res = await api.delete(`/access/users/${detail.user.id}/permissions`);
+        const res = await api.delete<AccesosSchemas['UserAccessDetail']>(`/access/users/${detail.user.id}/permissions`);
         setDetail(res.data);
         setFocus('');
         setNotice(`${detail.user.name} volvió a tener exactamente lo que trae su rol.`);
       } else {
-        const res = await api.post(`/access/users/${detail.user.id}/password`);
+        const res = await api.post<AccesosSchemas['TemporaryPassword']>(`/access/users/${detail.user.id}/password`);
         setCredentials({ email: res.data.email, password: res.data.temporary_password });
       }
     } catch (err) {
@@ -171,7 +162,7 @@ export default function UserAccessDetail() {
   const facts: [React.ReactNode, string, React.ReactNode][] = [
     [<Mail key="i" size={14} />, 'Correo de acceso', user.email],
     [<Phone key="i" size={14} />, 'Celular', user.phone],
-    [<Store key="i" size={14} />, 'Sede', user.branch?.name],
+    [<Store key="i" size={14} />, (user.extra_branches ?? []).length ? 'Sedes' : 'Sede', user.branch ? [user.branch.name, ...(user.extra_branches ?? []).map((b) => b.name)].join(', ') : null],
     [<Eye key="i" size={14} />, 'Qué ve', detail.scope === 'branch' && user.branch ? `${detail.scope_label}: ${user.branch.name}` : detail.scope_label],
     [<Clock key="i" size={14} />, 'Último ingreso', user.last_login_at ? momentOf(user.last_login_at) : 'Todavía no entra al sistema'],
   ];
@@ -230,6 +221,12 @@ export default function UserAccessDetail() {
           </dl>
 
           {detail.scope === 'branch' && !user.branch && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2.5" data-no-branch>{NO_BRANCH_NOTE}</p>}
+
+          {detail.scope === 'branch' && user.branch && detail.can_edit && !me?.branch_required && detail.branches.length > 1 && (
+            <button type="button" data-action="user-branches" onClick={() => setBranchesOpen(true)} className="flex items-center gap-2 text-sm font-bold text-brand-accent hover:text-brand-ink transition-colors">
+              <Store size={15} /> {(user.extra_branches ?? []).length ? 'Cambiar las sedes en las que trabaja' : 'También trabaja en otra sede'}
+            </button>
+          )}
 
           {inactive && <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">Con la cuenta desactivada no entra al sistema, aunque tenga permisos encendidos.</p>}
 
@@ -372,6 +369,17 @@ export default function UserAccessDetail() {
         branches={detail.branches}
         onSaved={() => { setNotice('Los cambios se guardaron.'); load(); }}
         onRolesChanged={load}
+      />
+
+      <UserBranchesDrawer
+        isOpen={branchesOpen}
+        onClose={() => setBranchesOpen(false)}
+        userId={user.id}
+        name={user.name}
+        mainBranch={user.branch ?? null}
+        extra={user.extra_branches ?? []}
+        branches={detail.branches}
+        onSaved={(message) => { setNotice(message); load(); }}
       />
 
       <AppModal

@@ -1,55 +1,13 @@
 import { addDays, dateOf, formatDate, timeOf } from '@/features/appointments/appointments';
 
-export type BlockKind = 'vacation' | 'leave' | 'closure' | 'other' | 'room';
+import type { SedesSchemas } from '@/types/panel';
+export type BlockKind = SedesSchemas['BlockKind'];
 
-export interface Block {
-  id: string;
-  professional_id: string | null;
-  branch_id: string | null;
-  professional: { id: string; display_name: string } | null;
-  branch: { id: string; name: string } | null;
-  scope: 'professional' | 'branch' | 'room';
-  room_id?: string | null;
-  room?: { id: string; name: string; kind: string } | null;
-  created_by_name?: string | null;
-  created_at?: string | null;
-  kind: BlockKind;
-  kind_label: string;
-  overridable: boolean;
-  reason: string | null;
-  starts_at: string;
-  ends_at: string;
-  state: 'current' | 'upcoming' | 'past';
-  affected_count: number;
-  can_manage: boolean;
-  affected?: AffectedAppointment[];
-}
+export type Block = SedesSchemas['Block'];
 
-export interface AffectedAppointment {
-  id: string;
-  code: string;
-  status: string;
-  status_name: string;
-  starts_at: string;
-  ends_at: string;
-  customer: string | null;
-  service: string | null;
-  professional: string | null;
-  package?: string | null;
-}
+export type AffectedAppointment = SedesSchemas['AffectedAppointment'];
 
-export interface Holiday {
-  id: string;
-  name: string;
-  date: string;
-  days_left: number;
-  branch_id: string | null;
-  branch: { id: string; name: string } | null;
-  closed: boolean;
-  affected_count: number;
-  can_manage: boolean;
-  affected?: AffectedAppointment[];
-}
+export type Holiday = SedesSchemas['Holiday'];
 
 export const holidayDueLabel = (days: number): string => {
   if (days < 0) return 'Ya pasó';
@@ -59,14 +17,7 @@ export const holidayDueLabel = (days: number): string => {
   return `En ${Math.round(days / 30)} meses`;
 };
 
-export interface BlockOptions {
-  branches: { id: string; name: string }[];
-  professionals: { id: string; display_name: string }[];
-  professional_kinds: { key: BlockKind; label: string }[];
-  branch_kinds: { key: BlockKind; label: string }[];
-  can_block_branch: boolean;
-  rooms?: { id: string; name: string; kind: 'room' | 'equipment'; branch_id: string; branch_name: string; parent_name: string | null }[];
-}
+export type BlockOptions = SedesSchemas['BlockOptions'];
 
 export const KIND_STYLES: Record<BlockKind, string> = {
   vacation: 'bg-sky-50 text-sky-700',

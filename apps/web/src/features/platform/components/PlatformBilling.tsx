@@ -6,39 +6,15 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { useEffect, useState } from 'react';
 import { CalendarClock, CheckCircle2, Copy, CreditCard } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 
-type ProviderKey = 'culqi' | 'mercadopago';
+type ProviderKey = PlataformaSchemas['BillingProviderKey'];
 
-interface ProviderData {
-  key: ProviderKey;
-  label: string;
-  connected: boolean;
-  mode: 'sandbox' | 'production' | null;
-  account: string | null;
-  currency: string | null;
-  saved: { public_key: string | null; secret_key: string | null; webhook_secret: string | null; saved_at: string } | null;
-  webhook_url: string;
-}
+type ProviderData = PlataformaSchemas['BillingProvider'];
 
-interface Dunning {
-  retry_days: number[];
-  remind_days: number[];
-  readonly_day: number;
-  cancel_day: number;
-}
-
-interface PlatformBillingData {
-  providers: ProviderData[];
-  primary: ProviderKey;
-  active: ProviderKey | null;
-  connected: boolean;
-  simulation: boolean;
-  dunning: Dunning;
-  dunning_ready: boolean;
-  summary: { cards: number; failed: number; online: number; overdue: number };
-}
+type PlatformBillingData = PlataformaSchemas['PlatformBilling'];
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 space-y-4';
 const labelClass = 'block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5';
@@ -84,7 +60,7 @@ export default function PlatformBilling() {
   };
 
   useEffect(() => {
-    api.get('/admin/billing')
+    api.get<PlatformBillingData>('/admin/billing')
       .then((res) => { setTab(res.data.primary); apply(res.data, false); })
       .catch((err) => setError(apiError(err, 'No se pudo cargar el cobro de la plataforma.')));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -115,7 +91,7 @@ export default function PlatformBilling() {
 
   const saveProvider = (connect: boolean) => run(
     connect ? 'save' : 'off',
-    () => api.put('/admin/billing', { provider: provider.key, connect, mode, ...keys }),
+    () => api.put<PlatformBillingData>('/admin/billing', { provider: provider.key, connect, mode, ...keys }),
     (payload) => {
       const saved = payload.providers.find((p) => p.key === provider.key);
       if (!connect) return `Listo: ${provider.label} quedó desconectado.`;
@@ -127,13 +103,13 @@ export default function PlatformBilling() {
 
   const choosePrimary = (key: ProviderKey) => run(
     'primary',
-    () => api.put('/admin/billing', { primary: key }),
+    () => api.put<PlatformBillingData>('/admin/billing', { primary: key }),
     () => `Listo: ${key === 'culqi' ? 'Culqi' : 'Mercado Pago'} es la pasarela principal.`,
   );
 
   const saveDunning = () => run(
     'dunning',
-    () => api.put('/admin/billing/dunning', { retry_days: parseDays(dunning.retry), remind_days: parseDays(dunning.remind), readonly_day: dunning.readonly, cancel_day: dunning.cancel }),
+    () => api.put<PlatformBillingData>('/admin/billing/dunning', { retry_days: parseDays(dunning.retry), remind_days: parseDays(dunning.remind), readonly_day: dunning.readonly, cancel_day: dunning.cancel }),
     () => 'Listo: guardamos los días de cobro, avisos, solo lectura y cancelación.',
   );
 
@@ -142,7 +118,7 @@ export default function PlatformBilling() {
       setBusy('test');
       setError('');
       setNotice('');
-      const res = await api.post('/admin/billing/test', { provider: provider.key });
+      const res = await api.post<PlataformaSchemas['OkMessage']>('/admin/billing/test', { provider: provider.key });
       if (res.data.ok) setNotice(res.data.message);
       else setError(res.data.message);
     } catch (err) {

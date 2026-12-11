@@ -65,6 +65,33 @@ class BranchHours
         return false;
     }
 
+    public static function summary(array $hours): ?string
+    {
+        if ($hours === []) {
+            return null;
+        }
+
+        $names = [1 => 'Lun', 2 => 'Mar', 3 => 'Mié', 4 => 'Jue', 5 => 'Vie', 6 => 'Sáb', 0 => 'Dom'];
+        $groups = [];
+
+        foreach ($names as $weekday => $name) {
+            $text = isset($hours[$weekday]) ? self::describe($hours, $weekday) : null;
+            $last = count($groups) - 1;
+
+            if ($text !== null && $last >= 0 && $groups[$last]['text'] === $text && $groups[$last]['next'] === $weekday) {
+                $groups[$last]['to'] = $name;
+                $groups[$last]['next'] = ($weekday + 1) % 7;
+                continue;
+            }
+
+            if ($text !== null) {
+                $groups[] = ['from' => $name, 'to' => null, 'text' => $text, 'next' => ($weekday + 1) % 7];
+            }
+        }
+
+        return collect($groups)->map(fn (array $g) => ($g['to'] ? "{$g['from']} a {$g['to']}" : $g['from']) . " {$g['text']}")->join(' · ');
+    }
+
     public static function describe(array $hours, int $weekday): string
     {
         $ranges = $hours[$weekday] ?? [];

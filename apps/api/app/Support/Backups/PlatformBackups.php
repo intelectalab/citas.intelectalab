@@ -272,8 +272,7 @@ class PlatformBackups
             throw new RuntimeException('El archivo de este respaldo ya no existe.');
         }
 
-        $raw = gzdecode(Crypt::decryptString((string) Files::disk()->get($backup->path)));
-        $data = $raw === false ? null : json_decode($raw, true);
+        $data = json_decode(Vault::open(Files::disk(), $backup->path), true);
 
         if (!is_array($data) || ($data['format'] ?? null) !== self::FORMAT || ($data['scope'] ?? null) !== Backup::PLATFORM || !is_array($data['tables'] ?? null)) {
             throw new RuntimeException('Este respaldo no es de la plataforma o no se puede leer.');
@@ -409,7 +408,7 @@ class PlatformBackups
             $data = self::read($backup);
         } catch (\Throwable $e) {
             report($e);
-            $error = $e instanceof RuntimeException && str_starts_with($e->getMessage(), 'El archivo') ? $e->getMessage() : self::READ_FAILED;
+            $error = $e instanceof RuntimeException && (str_starts_with($e->getMessage(), 'El archivo') || $e->getMessage() === Vault::OTHER_KEY) ? $e->getMessage() : self::READ_FAILED;
             self::release($backup->id, $error);
             self::logFailure($backup, $actor, $error);
 

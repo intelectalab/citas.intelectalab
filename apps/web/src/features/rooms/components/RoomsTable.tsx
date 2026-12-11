@@ -9,20 +9,18 @@ import { DataTable, type Column, type ExportColumn, type FilterConfig, type Metr
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
-import { apiError } from '@/features/appointments/appointments';
+import { addDays, apiError, dateOf, formatDate, formatDateTime, timeOf } from '@/features/appointments/appointments';
+import { useAuth } from '@/hooks/useAuth';
+import FormBlock from '@/features/blocks/components/FormBlock';
+import type { Block, BlockOptions } from '@/features/blocks/blocks';
 import FormRoom from './FormRoom';
 import RoomMaintenance from './RoomMaintenance';
 import type { Room } from '@/features/branches/branches';
 
-export type RoomRow = Room & { created_at?: string; capacity?: number; services?: string[]; minutes_today?: number; maintenance_reason?: string | null };
+import type { SedesSchemas } from '@/types/panel';
+export type RoomRow = SedesSchemas['RoomRow'];
 
-interface RoomList {
-  can_manage: boolean;
-  equipment_down?: 'none' | 'observe' | 'disable';
-  links_equipment?: boolean;
-  branches: { id: string; name: string }[];
-  rooms: RoomRow[];
-}
+type RoomList = SedesSchemas['RoomList'];
 
 const KIND_LABELS: Record<RoomRow['kind'], string> = { room: 'Sala', equipment: 'Equipo' };
 
@@ -35,6 +33,9 @@ const VIEWS = [
 const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
+const untilLabel = (local: string): string =>
+  timeOf(local) === '00:00' ? `el ${formatDate(addDays(dateOf(local), -1), { day: '2-digit', month: 'short', year: 'numeric' })}` : formatDateTime(local);
+
 export default function RoomsTable() {
   const [list, setList] = useState<RoomList | null>(null);
   const [view, setView] = useState('all');
@@ -45,21 +46,44 @@ export default function RoomsTable() {
   const [editing, setEditing] = useState<RoomRow | null>(null);
   const [deleting, setDeleting] = useState<RoomRow | null>(null);
   const [servicing, setServicing] = useState<RoomRow | null>(null);
+  const { can } = useAuth();
+  const canBlock = can('blocks.create');
+  const [blockOptions, setBlockOptions] = useState<BlockOptions | null>(null);
+  const [blockFor, setBlockFor] = useState<{ room: RoomRow; block: Block | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const load = useCallback(() => {
-    api.get('/rooms')
+    api.get<SedesSchemas['RoomList']>('/rooms')
       .then((res) => { setList(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar las salas y equipos.')));
   }, []);
 
   useEffect(() => { load(); }, [load]);
 
+  const openMaintenance = async (room: RoomRow) => {
+    setError('');
+    setNotice('');
+    if (room.maintenance_reason) {
+      setServicing(room);
+      return;
+    }
+    try {
+      const options = blockOptions ?? (await api.get<SedesSchemas['BlockOptions']>('/availability-blocks/options')).data;
+      setBlockOptions(options);
+      const current = room.block_now ? (await api.get<Block>(`/availability-blocks/${room.block_now.id}`)).data : null;
+      setBlockFor({ room, block: current });
+    } catch (err) {
+      setError(apiError(err, 'No se pudo abrir el mantenimiento.'));
+    }
+  };
+
   const rooms = list?.rooms ?? [];
   const statusOf = (room: RoomRow) => room.effective_status ?? room.status;
   const canManage = Boolean(list?.can_manage);
+  const canCreate = can('rooms.create');
+  const canDelete = can('rooms.delete');
   const term = normalize(searchTerm.trim());
 
   const rows = rooms.filter((room) =>
@@ -76,7 +100,7 @@ export default function RoomsTable() {
     try {
       setBusy(true);
       setError('');
-      const res = await api.delete(`/rooms/${deleting.id}`);
+      const res = await api.delete<SedesSchemas['RoomDeleted']>(`/rooms/${deleting.id}`);
       setNotice(res.data?.deactivated ? `${deleting.name} tiene citas registradas: se desactivó en lugar de eliminarse.` : `${deleting.name} se eliminó.`);
       load();
     } catch (err) {
@@ -123,14 +147,14 @@ export default function RoomsTable() {
 
   const exportColumns: ExportColumn<RoomRow>[] = [
     { header: 'Nombre', value: (r) => r.name },
-    { header: 'Tipo', value: (r) => KIND_LABELS[r.kind] },
+    { header: 'Tipo', value: (r) => r.type_label ?? KIND_LABELS[r.kind] },
     { header: 'Descripción', value: (r) => r.description ?? '' },
     ...(list?.links_equipment ? [{ header: 'Está en', value: (r: RoomRow) => r.parent_name ?? '' }] : []),
     { header: 'Sede', value: (r) => r.branch_name ?? '' },
     { header: 'Capacidad', type: 'number', value: (r) => r.capacity ?? 1 },
     { header: 'Servicios que la usan', value: (r) => (r.services ?? []).join(', ') },
     { header: 'Uso hoy (min)', type: 'number', value: (r) => r.minutes_today ?? 0 },
-    { header: 'Estado', value: (r) => (r.maintenance_reason ? `En mantenimiento: ${r.maintenance_reason}` : statusOf(r) === 'active' ? 'En uso' : 'Fuera de uso') },
+    { header: 'Estado', value: (r) => (r.maintenance_reason ? `En mantenimiento: ${r.maintenance_reason}` : r.block_now ? `En mantenimiento hasta ${untilLabel(r.block_now.ends_at)}${r.block_now.reason ? `: ${r.block_now.reason}` : ''}` : statusOf(r) === 'active' ? 'En uso' : 'Fuera de uso') },
     { header: 'Equipos fuera de uso', value: (r) => (r.down_equipment ?? []).join(', ') },
     { header: 'Registrado', type: 'date', value: (r) => r.created_at },
   ];
@@ -162,7 +186,7 @@ export default function RoomsTable() {
       header: 'Tipo',
       cell: (room) => (
         <Badge key={`kind-${room.id}`} tone={room.kind === 'equipment' ? 'bg-violet-50 text-violet-700' : 'bg-brand-soft/20 text-brand-ink'}>
-          {KIND_LABELS[room.kind]}
+          {room.type_label ?? KIND_LABELS[room.kind]}
         </Badge>
       ),
     },
@@ -194,10 +218,15 @@ export default function RoomsTable() {
       header: 'Estado',
       cell: (room) => (
         <div key={`status-${room.id}`}>
-          <Badge data-status={statusOf(room)} tone={room.maintenance_reason ? 'bg-amber-50 text-amber-700' : statusOf(room) === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'} nowrap>
-            {room.maintenance_reason ? 'En mantenimiento' : statusOf(room) === 'active' ? 'En uso' : 'Fuera de uso'}
+          <Badge data-status={statusOf(room)} tone={room.maintenance_reason || room.block_now ? 'bg-amber-50 text-amber-700' : statusOf(room) === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'} nowrap>
+            {room.maintenance_reason || room.block_now ? 'En mantenimiento' : statusOf(room) === 'active' ? 'En uso' : 'Fuera de uso'}
           </Badge>
           {room.maintenance_reason && <span className="block mt-1.5 text-[11px] text-amber-700">{room.maintenance_reason}</span>}
+          {!room.maintenance_reason && room.block_now && (
+            <span data-block-now className="block mt-1.5 text-[11px] text-amber-700">
+              Hasta {untilLabel(room.block_now.ends_at)}{room.block_now.reason ? ` · ${room.block_now.reason}` : ''}
+            </span>
+          )}
           {(room.down_equipment?.length ?? 0) > 0 && (
             <span data-equipment-note className={`block mt-1.5 text-[11px] font-semibold ${room.auto_down ? 'text-rose-600' : 'text-amber-700'}`}>
               {room.auto_down ? 'Por' : 'Observación:'} {room.down_equipment!.join(', ')} fuera de uso
@@ -206,19 +235,25 @@ export default function RoomsTable() {
         </div>
       ),
     },
-    ...(canManage ? [{
+    ...(canManage || canDelete ? [{
       header: 'Acciones',
       cell: (room: RoomRow) => (
         <div key={`actions-${room.id}`} className="flex items-center gap-1">
-          <button type="button" data-maintenance={room.id} title={room.maintenance_reason ? `Terminar el mantenimiento de ${room.name}` : `Poner ${room.name} en mantenimiento`} onClick={() => { setError(''); setNotice(''); setServicing(room); }} className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${room.maintenance_reason ? 'text-amber-700 hover:bg-amber-50' : 'text-slate-500 hover:text-brand-ink hover:bg-slate-100'}`}>
-            <Wrench size={14} /> {room.maintenance_reason ? 'Terminar' : 'Mantenimiento'}
-          </button>
+          {canManage && (room.maintenance_reason || canBlock) && (
+            <button type="button" data-maintenance={room.id} title={room.maintenance_reason ? `Terminar el mantenimiento de ${room.name}` : room.block_now ? `Ver o cambiar el mantenimiento de ${room.name}` : `Poner ${room.name} en mantenimiento con fechas`} onClick={() => openMaintenance(room)} className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${room.maintenance_reason || room.block_now ? 'text-amber-700 hover:bg-amber-50' : 'text-slate-500 hover:text-brand-ink hover:bg-slate-100'}`}>
+              <Wrench size={14} /> {room.maintenance_reason ? 'Terminar' : room.block_now ? 'Ver mantenimiento' : 'Mantenimiento'}
+            </button>
+          )}
+          {canManage && (
           <button title={`Editar ${room.name}`} onClick={() => { setEditing(room); setFormOpen(true); }} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
             <Edit2 size={16} />
           </button>
+          )}
+          {canDelete && (
           <button data-delete={room.id} title={`Eliminar ${room.name}`} onClick={() => { setError(''); setNotice(''); setDeleting(room); }} className={`${iconButton} hover:text-red-600 hover:bg-red-50`}>
             <Trash2 size={16} />
           </button>
+          )}
         </div>
       ),
     }] : []),
@@ -233,8 +268,8 @@ export default function RoomsTable() {
         <DataTable<RoomRow>
           title="Salas y equipos"
           primaryActionLabel="Nueva sala o equipo"
-          onPrimaryAction={canManage ? () => { setError(''); setNotice(''); setEditing(null); setFormOpen(true); } : undefined}
-          primaryActionBlocked={canManage && (list?.branches.length ?? 0) === 0 ? 'Primero necesitas una sucursal activa donde registrarlos.' : undefined}
+          onPrimaryAction={canCreate ? () => { setError(''); setNotice(''); setEditing(null); setFormOpen(true); } : undefined}
+          primaryActionBlocked={canCreate && (list?.branches.length ?? 0) === 0 ? 'Primero necesitas una sucursal activa donde registrarlos.' : undefined}
           tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === 'all' ? rooms.length : rooms.filter((r) => r.kind === v.id).length }))}
           activeTab={view}
           onTabChange={(id) => { setView(id); setActiveCard(''); }}
@@ -249,7 +284,7 @@ export default function RoomsTable() {
           exportColumns={exportColumns}
           sortOptions={[
             { id: 'name', label: 'Nombre', value: (r) => r.name },
-            { id: 'kind', label: 'Tipo', value: (r) => KIND_LABELS[r.kind] },
+            { id: 'kind', label: 'Tipo', value: (r) => r.type_label ?? KIND_LABELS[r.kind] },
             { id: 'branch', label: 'Sede', value: (r) => r.branch_name },
             { id: 'capacity', label: 'Capacidad', type: 'number', value: (r) => r.capacity ?? 1 },
             { id: 'use', label: 'Uso hoy', type: 'number', value: (r) => r.minutes_today ?? 0 },
@@ -266,7 +301,7 @@ export default function RoomsTable() {
       {list && rooms.length === 0 && (
         <p className="flex items-center gap-2 text-sm text-slate-500 px-1">
           <Layers size={15} className="text-slate-500" />
-          Aún no hay salas ni equipos registrados.{canManage ? ' Empieza con "Nueva sala o equipo".' : ''}
+          Aún no hay salas ni equipos registrados.{canCreate ? ' Empieza con "Nueva sala o equipo".' : ''}
         </p>
       )}
 
@@ -277,7 +312,17 @@ export default function RoomsTable() {
         branches={list?.branches ?? []}
         rooms={list?.links_equipment ? rooms.filter((r) => r.kind === 'room') : []}
         defaultBranchId={filters.branch_id}
+        types={list?.types}
         onSaved={load}
+      />
+
+      <FormBlock
+        isOpen={blockFor !== null}
+        onClose={() => setBlockFor(null)}
+        initialData={blockFor?.block ?? null}
+        options={blockOptions}
+        preset={blockFor && !blockFor.block ? { scope: 'room', room_id: blockFor.room.id, branch_id: blockFor.room.branch_id } : null}
+        onSaved={() => { const name = blockFor?.room.name ?? ''; setBlockFor(null); setNotice(`Se guardó el mantenimiento de ${name}: en esas fechas no se ofrece al agendar.`); load(); }}
       />
 
       <RoomMaintenance

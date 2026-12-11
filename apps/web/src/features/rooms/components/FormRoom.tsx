@@ -20,12 +20,28 @@ interface FormRoomProps {
   rooms: RoomRow[];
   defaultBranchId?: string;
   onSaved: () => void;
+  types?: RoomType[];
 }
 
+export type RoomType = { value: string; label: string; kind: RoomRow['kind'] };
 
-const empty = { branch_id: '', parent_id: '', name: '', description: '', kind: 'room' as RoomRow['kind'], active: true, capacity: '1' };
+export const ROOM_TYPES: RoomType[] = [
+  { value: 'sala', label: 'Sala', kind: 'room' },
+  { value: 'consultorio', label: 'Consultorio', kind: 'room' },
+  { value: 'cabina', label: 'Cabina', kind: 'room' },
+  { value: 'sillon', label: 'Sillón', kind: 'room' },
+  { value: 'camilla', label: 'Camilla', kind: 'room' },
+  { value: 'mesa', label: 'Mesa de trabajo', kind: 'room' },
+  { value: 'topico', label: 'Tópico', kind: 'room' },
+  { value: 'sala_grupal', label: 'Sala grupal', kind: 'room' },
+  { value: 'quirofano', label: 'Quirófano', kind: 'room' },
+  { value: 'equipo', label: 'Equipo', kind: 'equipment' },
+];
 
-export default function FormRoom({ isOpen, onClose, initialData, branches, rooms, defaultBranchId, onSaved }: FormRoomProps) {
+
+const empty = { branch_id: '', parent_id: '', name: '', description: '', kind: 'room' as RoomRow['kind'], type: 'sala', active: true, capacity: '1' };
+
+export default function FormRoom({ isOpen, onClose, initialData, branches, rooms, defaultBranchId, onSaved, types = ROOM_TYPES }: FormRoomProps) {
   const [form, setForm] = useState(empty);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -40,6 +56,7 @@ export default function FormRoom({ isOpen, onClose, initialData, branches, rooms
       name: initialData.name,
       description: initialData.description ?? '',
       kind: initialData.kind,
+      type: initialData.type ?? (initialData.kind === 'equipment' ? 'equipo' : 'sala'),
       active: initialData.status === 'active',
       capacity: String((initialData as RoomRow & { capacity?: number }).capacity ?? 1),
     } : { ...empty, branch_id: defaultBranchId || (branches.length === 1 ? branches[0].id : '') });
@@ -59,6 +76,8 @@ export default function FormRoom({ isOpen, onClose, initialData, branches, rooms
       name: form.name.trim(),
       description: form.description.trim() || null,
       kind: form.kind,
+      type: form.type,
+      ...(initialData ? { branch_id: form.branch_id } : {}),
       status: form.active ? 'active' : 'inactive',
       parent_id: form.kind === 'equipment' && form.parent_id ? form.parent_id : null,
       capacity: Math.max(1, Number(form.capacity) || 1),
@@ -99,12 +118,12 @@ export default function FormRoom({ isOpen, onClose, initialData, branches, rooms
             <Select
               label="Tipo"
               clearable={false}
-              value={form.kind}
-              onChange={(e) => set({ kind: String(e.target.value) as RoomRow['kind'] })}
-              options={[
-                { value: 'room', label: 'Sala (consultorio, cabina, sillón)' },
-                { value: 'equipment', label: 'Equipo (ecógrafo, láser, camilla)' },
-              ]}
+              value={form.type}
+              onChange={(e) => {
+                const type = types.find((t) => t.value === String(e.target.value)) ?? types[0];
+                set({ type: type.value, kind: type.kind });
+              }}
+              options={types.map((t) => ({ value: t.value, label: t.kind === 'equipment' ? `${t.label} (ecógrafo, láser…)` : t.label }))}
             />
           </div>
 
@@ -113,7 +132,6 @@ export default function FormRoom({ isOpen, onClose, initialData, branches, rooms
               label="Sede *"
               placeholder="Elige la sede"
               clearable={false}
-              disabled={Boolean(initialData)}
               value={form.branch_id}
               onChange={(e) => set({ branch_id: String(e.target.value), parent_id: '' })}
               options={(initialData && !branches.some((b) => b.id === initialData.branch_id)
@@ -121,7 +139,11 @@ export default function FormRoom({ isOpen, onClose, initialData, branches, rooms
                 : branches
               ).map((b) => ({ value: b.id, label: b.name }))}
             />
-            {initialData && <p className="text-xs text-slate-500 mt-1.5">La sede no se cambia. Si se mudó, regístralo en la otra sede y desactiva este.</p>}
+            {initialData && form.branch_id !== initialData.branch_id && (
+              <p className="text-xs text-amber-800 mt-1.5" data-branch-move>
+                Pasará a {branches.find((b) => b.id === form.branch_id)?.name ?? 'la otra sede'}{initialData.kind === 'room' ? ' con los equipos instalados en ella' : ''}. Si tiene citas o clases próximas, primero pásalas a otra sala.
+              </p>
+            )}
           </div>
 
           {isEquipment && rooms.length > 0 && (
@@ -155,7 +177,7 @@ export default function FormRoom({ isOpen, onClose, initialData, branches, rooms
           <div data-field="capacity">
             <label className={labelClass} htmlFor="room-capacity">Capacidad simultánea</label>
             <input id="room-capacity" inputMode="numeric" className={`${inputClass} w-32`} value={form.capacity} onChange={(e) => set({ capacity: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
-            <p className="text-xs text-slate-500 mt-1.5">Cuántas personas caben a la vez (ej.: una sala grupal con 10 cupos; una cabina es 1). Por ahora es un dato de referencia: la agenda sigue dando la sala a una cita a la vez.</p>
+            <p className="text-xs text-slate-500 mt-1.5">Cuántas personas caben a la vez (ej.: una sala grupal con 10 cupos; una cabina es 1). La agenda deja poner en esta sala hasta esa cantidad de citas a la misma hora. Con 1, una cita a la vez.</p>
           </div>
 
           <div className="flex items-center justify-between gap-3 border border-slate-200 rounded-xl px-4 py-3">

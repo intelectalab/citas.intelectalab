@@ -184,11 +184,21 @@ export interface components {
             current_page: number;
             last_page: number;
             per_page: number;
+            sex_counts?: {
+                M: number;
+                F: number;
+            };
+            stage_spend?: number;
         };
         CustomerShow: {
             customer: components["schemas"]["CustomerDetail"];
             can_forgive_booking: boolean;
             consents: components["schemas"]["Consents"] | null;
+            privacy?: {
+                accepted_at: string | null;
+                updated_at: string | null;
+                pending: boolean;
+            } | null;
         };
         CustomerNotes: {
             notes: components["schemas"]["CustomerNoteEntry"][];
@@ -321,6 +331,9 @@ export interface components {
             medical_notes?: string | null;
             created_at?: string;
             portal_access?: components["schemas"]["PortalAccess"];
+            email_verified_at?: string | null;
+            pending_email?: string | null;
+            portal_invited_at?: string | null;
             online_booking?: components["schemas"]["OnlineBookingState"] | null;
             dependents?: {
                 id: string;
@@ -383,7 +396,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        PortalAccess: "no_email" | "no_document" | "pending" | "active" | "disabled";
+        PortalAccess: "no_email" | "no_document" | "pending" | "not_invited" | "invited" | "active" | "disabled";
         PendingRecall: {
             id: string;
             label: string;
@@ -464,6 +477,16 @@ export interface components {
                 origin: string | null;
             };
             recalls: components["schemas"]["PendingRecall"][] | null;
+            waitlist: {
+                id: string;
+                service: string | null;
+                professional: string | null;
+                branch: string | null;
+                dependent: string | null;
+                date_from: string;
+                date_to: string | null;
+                status: string;
+            }[] | null;
             memberships: {
                 id: string;
                 code: string;

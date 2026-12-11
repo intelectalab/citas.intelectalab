@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Tenant;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -12,6 +13,47 @@ class Rooms
     public const NONE = 'none';
     public const OBSERVE = 'observe';
     public const DISABLE = 'disable';
+
+    public const TYPES = [
+        'sala'        => ['Sala', 'room'],
+        'consultorio' => ['Consultorio', 'room'],
+        'cabina'      => ['Cabina', 'room'],
+        'sillon'      => ['Sillón', 'room'],
+        'camilla'     => ['Camilla', 'room'],
+        'mesa'        => ['Mesa de trabajo', 'room'],
+        'topico'      => ['Tópico', 'room'],
+        'sala_grupal' => ['Sala grupal', 'room'],
+        'quirofano'   => ['Quirófano', 'room'],
+        'equipo'      => ['Equipo', 'equipment'],
+    ];
+
+    public static function typed(): bool
+    {
+        static $has = null;
+
+        return $has ??= Schema::hasColumn('rooms', 'space_type');
+    }
+
+    public static function typeOf(object $room): string
+    {
+        $type = $room->space_type ?? null;
+
+        if ($type && isset(self::TYPES[$type]) && self::TYPES[$type][1] === ($room->kind ?? 'room')) {
+            return $type;
+        }
+
+        return ($room->kind ?? null) === 'equipment' ? 'equipo' : 'sala';
+    }
+
+    public static function typeLabel(object $room): string
+    {
+        return self::TYPES[self::typeOf($room)][0];
+    }
+
+    public static function typeOptions(): array
+    {
+        return collect(self::TYPES)->map(fn (array $t, string $value) => ['value' => $value, 'label' => $t[0], 'kind' => $t[1]])->values()->all();
+    }
 
     public static function hasParent(): bool
     {
@@ -35,16 +77,18 @@ class Rooms
             ->where('tenant_id', $tenant->id)
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->orderBy('name')
-            ->get([...$columns, ...(self::hasParent() ? ['parent_id'] : []), ...(\App\Support\CatalogExtras::roomFields() ? ['capacity', 'maintenance_reason', 'maintenance_since'] : [])]);
+            ->get([...$columns, ...(self::hasParent() ? ['parent_id'] : []), ...(\App\Support\CatalogExtras::roomFields() ? ['capacity', 'maintenance_reason', 'maintenance_since'] : []), ...(self::typed() ? ['space_type'] : [])]);
 
         $mode = self::mode($tenant);
+        $blocksNow = RoomBlocks::ready() ? DB::table('room_blocks')->where('tenant_id', $tenant->id)->where('starts_at', '<=', now())->where('ends_at', '>', now())->orderBy('ends_at')->get(['id', 'room_id', 'reason', 'ends_at'])->keyBy('room_id') : collect();
         $branchNames = DB::table('branches')->where('tenant_id', $tenant->id)->pluck('name', 'id');
         $roomNames = $all->pluck('name', 'id');
         $down = $all
             ->filter(fn (object $r) => $r->kind === 'equipment' && $r->status !== 'active' && !empty($r->parent_id ?? null))
             ->groupBy('parent_id');
 
-        return $all->map(function (object $room) use ($branchNames, $roomNames, $down, $mode) {
+        return $all->map(function (object $room) use ($branchNames, $roomNames, $down, $mode, $blocksNow, $tenant) {
+            $block = $blocksNow[$room->id] ?? null;
             $downHere = $mode === self::NONE ? [] : ($down[$room->id] ?? collect())->pluck('name')->values()->all();
             $autoDown = $mode === self::DISABLE && $room->status === 'active' && $downHere !== [];
 
@@ -55,6 +99,8 @@ class Rooms
                 'name'             => $room->name,
                 'description'      => $room->description,
                 'kind'             => $room->kind,
+                'type'             => self::typeOf($room),
+                'type_label'       => self::typeLabel($room),
                 'status'           => $room->status,
                 'effective_status' => $autoDown ? 'inactive' : $room->status,
                 'auto_down'        => $autoDown,
@@ -65,8 +111,52 @@ class Rooms
                 'capacity'         => (int) ($room->capacity ?? 1),
                 'maintenance_reason' => $room->maintenance_reason ?? null,
                 'maintenance_since' => $room->maintenance_since ?? null,
+                'block_now'        => $block ? ['id' => $block->id, 'reason' => $block->reason, 'ends_at' => Carbon::parse($block->ends_at)->setTimezone($tenant->zone())->format('Y-m-d\\TH:i')] : null,
             ];
         })->values();
+    }
+
+    public static function modeChanged(Tenant $tenant, string $oldMode): void
+    {
+        try {
+            $newMode = self::mode($tenant);
+
+            if ($oldMode === $newMode || ($oldMode !== self::DISABLE && $newMode === self::NONE) || !self::hasParent()) {
+                return;
+            }
+
+            $down = DB::table('rooms')
+                ->where('tenant_id', $tenant->id)
+                ->where('kind', 'equipment')
+                ->where('status', '!=', 'active')
+                ->whereNotNull('parent_id')
+                ->orderBy('name')
+                ->get(['name', 'parent_id'])
+                ->groupBy('parent_id');
+
+            if ($down->isEmpty()) {
+                return;
+            }
+
+            $rooms = DB::table('rooms')->whereIn('id', $down->keys())->where('status', 'active')->get(['id', 'name', 'branch_id']);
+            $branches = DB::table('branches')->where('tenant_id', $tenant->id)->pluck('name', 'id');
+
+            foreach ($rooms as $room) {
+                $names = $down[$room->id]->pluck('name')->implode(', ');
+
+                [$type, $title, $body] = match (true) {
+                    $newMode === self::DISABLE => ['room.down', "{$room->name} quedó fuera de uso", "Configuración ahora apaga la sala si un equipo está fuera de uso. Equipo fuera de uso: {$names}."],
+                    $oldMode === self::DISABLE => ['room.up', "{$room->name} volvió a estar en uso", "Configuración ya no apaga la sala por sus equipos. Sigue fuera de uso: {$names}."],
+                    default                    => ['room.observed', 'Equipo fuera de uso en una sala', "{$names}, de {$room->name}, está fuera de uso. La sala sigue en uso."],
+                };
+
+                foreach (array_unique([...Notifier::adminIds($tenant->id), ...Notifier::managerIds($tenant->id, $room->branch_id)]) as $userId) {
+                    Notifier::send($tenant->id, $userId, $type, $title, implode(' · ', array_filter([$body, $branches[$room->branch_id] ?? null])), '/rooms', 'room', $room->id);
+                }
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     public static function equipmentChanged(Tenant $tenant, object $equipment, string $oldStatus, string $newStatus): void

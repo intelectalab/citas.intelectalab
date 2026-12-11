@@ -30,23 +30,187 @@ class SalesController extends Controller
         return $user->tenant->loadMissing(['settings', 'activeSubscription.plan']);
     }
 
-    private function assertAdmin(User $user, string $what): void
+    private function assertAdmin(User $user, string $what, string $permission = 'sales.delete'): void
     {
-        abort_unless($user->allows('sales.delete'), 403, "Tu cuenta no tiene permiso para {$what}.");
+        abort_unless($user->allows($permission), 403, "Tu cuenta no tiene permiso para {$what}.");
     }
 
     private function find(Tenant $tenant, string $id): object
     {
-        $sale = DB::table('sales')->where('tenant_id', $tenant->id)->where('id', $id)->first();
+        $sale = DB::table('sales as s')->where('s.tenant_id', $tenant->id)->where('s.id', $id)->select('s.*')->first();
         abort_unless($sale, 404);
         Access::assertBranch(request()->user(), $sale->branch_id);
+        Access::outOfScopeIf(!DB::table('sales as s')->where('s.id', $id)->tap(fn ($q) => self::onlyOwn($q, request()->user()))->exists(), 'Con tu rol solo puedes ver las ventas de tus propias citas.');
 
         return $sale;
+    }
+
+    public static function onlyOwn($query, User $user, string $sale = 's'): void
+    {
+        $own = Access::ownProfessionalId($user);
+
+        if ($own === null) {
+            return;
+        }
+
+        if (!\Illuminate\Support\Str::isUuid($own)) {
+            $query->where("{$sale}.created_by", $user->id);
+
+            return;
+        }
+
+        $query->where(fn ($q) => $q
+            ->where("{$sale}.created_by", $user->id)
+            ->orWhereIn("{$sale}.appointment_id", DB::table('appointments')->where('professional_id', $own)->select('id'))
+            ->orWhereExists(fn ($e) => $e->from('sale_items as own_i')
+                ->leftJoin('appointments as own_a', 'own_a.id', '=', 'own_i.appointment_id')
+                ->whereColumn('own_i.sale_id', "{$sale}.id")
+                ->where(fn ($w) => $w->where('own_i.professional_id', $own)->orWhere('own_a.professional_id', $own))));
+    }
+
+    private function salesBase(Request $request, Tenant $tenant)
+    {
+        return DB::table('sales as s')
+            ->where('s.tenant_id', $tenant->id)
+            ->when(Access::branchLimit($request->user()), fn ($q, $id) => $q->where('s.branch_id', $id))
+            ->tap(fn ($q) => self::onlyOwn($q, $request->user()));
+    }
+
+    private function salesView($query, string $view): void
+    {
+        $refunded = fn ($q) => $q->whereExists(fn ($e) => $e->from('sale_refunds as rf')->whereColumn('rf.sale_id', 's.id'));
+
+        match ($view) {
+            'open'     => $query->whereIn('s.status', ['pending', 'partial'])->whereNull('s.deposit_outcome'),
+            'paid'     => $query->where('s.status', 'paid'),
+            'refunded' => $query->where('s.status', '!=', 'void')->tap($refunded),
+            'void'     => $query->where('s.status', 'void'),
+            default    => null,
+        };
+    }
+
+    private function salesPage(Request $request, Tenant $tenant)
+    {
+        $filters = $request->validate([
+            'view'      => 'nullable|in:all,open,paid,refunded,void,unbilled',
+            'status'    => 'nullable|in:pending,partial,paid,partially_refunded,refunded,void',
+            'branch_id' => 'nullable|uuid',
+            'item_type' => 'nullable|string|max:30',
+            'search'    => 'nullable|string|max:200',
+            'sort'      => 'nullable|string|max:30',
+        ]);
+        $zone = $tenant->zone();
+        $own = Currency::of($tenant);
+        $view = $filters['view'] ?? 'all';
+
+        if ($view === 'unbilled') {
+            $query = $this->unbilledQuery($tenant)
+                ->when($filters['branch_id'] ?? null, fn ($q, $id) => $q->where('a.branch_id', $id))
+                ->tap(fn ($q) => \App\Support\ListPage::dates($q, $request, 'created_at', 'a.starts_at', $zone))
+                ->tap(fn ($q) => \App\Support\ListPage::search($q, $request, ['a.code', "c.first_name || ' ' || c.last_name", 'sv.name']));
+            \App\Support\ListPage::sort($query, $request, ['created_at' => 'a.starts_at', 'total' => 'a.price', 'balance' => 'a.price', 'customer' => "c.first_name || ' ' || c.last_name"], 'a.starts_at');
+            $page = \App\Support\ListPage::run($query, $request, fn ($rows) => $rows->map(fn ($a) => $this->presentUnbilled($a))->all());
+        } else {
+            $query = $this->salesBase($request, $tenant)
+                ->leftJoin('customers as c', 'c.id', '=', 's.customer_id')
+                ->leftJoin('branches as b', 'b.id', '=', 's.branch_id')
+                ->leftJoin('appointments as a', 'a.id', '=', 's.appointment_id')
+                ->tap(fn ($q) => $this->salesView($q, $view))
+                ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('s.status', $status))
+                ->when($filters['branch_id'] ?? null, fn ($q, $id) => $q->where('s.branch_id', $id))
+                ->when($filters['item_type'] ?? null, fn ($q, $type) => $q->whereExists(fn ($e) => $e->from('sale_items as ti')->whereColumn('ti.sale_id', 's.id')->where('ti.item_type', $type)))
+                ->tap(fn ($q) => \App\Support\ListPage::dates($q, $request, 'created_at', 's.created_at', $zone));
+
+            if ($term = trim((string) ($filters['search'] ?? ''))) {
+                $query->where(function ($q) use ($term) {
+                    foreach (['s.code', "coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '')", 'a.code'] as $i => $expression) {
+                        \App\Support\Search::contains($q, "coalesce({$expression}, '')", $term, $i === 0 ? 'and' : 'or');
+                    }
+                    $q->orWhereExists(function ($e) use ($term) {
+                        $e->from('sale_items as si')->leftJoin('appointments as sa', 'sa.id', '=', 'si.appointment_id')->whereColumn('si.sale_id', 's.id')
+                            ->where(fn ($w) => \App\Support\Search::contains($w, "coalesce(si.description, '')", $term)->tap(fn ($w) => \App\Support\Search::orContains($w, "coalesce(sa.code, '')", $term)));
+                    });
+                    $q->orWhereExists(function ($e) use ($term) {
+                        $e->from('invoices as iv')->whereColumn('iv.sale_id', 's.id')->where('iv.status', 'issued')
+                            ->where(fn ($w) => \App\Support\Search::contains($w, "iv.serie || '-' || lpad(iv.number::text, 8, '0')", $term));
+                    });
+                });
+            }
+
+            \App\Support\ListPage::sort($query, $request, [
+                'created_at' => 's.created_at',
+                'total'      => 's.total',
+                'balance'    => 's.balance',
+                'customer'   => "c.first_name || ' ' || c.last_name",
+                'status'     => 's.status',
+            ], 's.created_at');
+            $query->select(['s.*', 'c.first_name', 'c.last_name', 'b.name as branch_name', 'a.code as appointment_code']);
+            $page = \App\Support\ListPage::run($query, $request, fn ($rows) => $this->presentSales($rows)->all());
+        }
+
+        $counts = [];
+        foreach (['all', 'open', 'paid', 'refunded', 'void'] as $key) {
+            $counts[$key] = $this->salesBase($request, $tenant)->tap(fn ($q) => $this->salesView($q, $key))->count();
+        }
+        $unbilledCount = $this->unbilledQuery($tenant)->count();
+        $todayStart = now($zone)->startOfDay()->utc();
+        $live = fn () => $this->salesBase($request, $tenant)->where('s.status', '!=', 'void')->where(fn ($q) => $q->whereNull('s.currency')->orWhere('s.currency', $own));
+        $todays = $live()->where('s.created_at', '>=', $todayStart)->selectRaw('count(*) as n, coalesce(sum(s.total), 0) as total')->first();
+        $todaysRefunded = (float) DB::table('sale_refunds')->whereIn('sale_id', $live()->where('s.created_at', '>=', $todayStart)->select('s.id'))->sum('amount');
+        $open = $this->salesBase($request, $tenant)->tap(fn ($q) => $this->salesView($q, 'open'))->where(fn ($q) => $q->whereNull('s.currency')->orWhere('s.currency', $own))->selectRaw('count(*) as n, coalesce(sum(s.balance), 0) as total')->first();
+
+        return $page + [
+            'counts'   => $counts + ['unbilled' => $unbilledCount],
+            'unbilled_tab' => $unbilledCount > 0 || !Sales::mustPayFirst($tenant),
+            'today'    => ['count' => (int) $todays->n, 'total' => round((float) $todays->total - $todaysRefunded, 2)],
+            'open'     => ['count' => (int) $open->n, 'total' => round((float) $open->total, 2)],
+            'branches' => $this->salesBase($request, $tenant)->join('branches as ob', 'ob.id', '=', 's.branch_id')->distinct()->orderBy('ob.name')->get(['ob.id', 'ob.name'])->map(fn ($b) => ['value' => $b->id, 'label' => $b->name])->values(),
+            'item_types' => DB::table('sale_items as it')->whereIn('it.sale_id', $this->salesBase($request, $tenant)->select('s.id'))->whereNotNull('it.item_type')->distinct()->pluck('it.item_type')->values(),
+        ];
+    }
+
+    private function presentSales($sales)
+    {
+        $iso = fn ($value) => $value ? Carbon::parse($value)->toIso8601String() : null;
+        $ids = $sales->pluck('id');
+        $items = DB::table('sale_items as i')->leftJoin('appointments as a', 'a.id', '=', 'i.appointment_id')->whereIn('i.sale_id', $ids)->get(['i.sale_id', 'i.description', 'i.quantity', 'i.item_type', 'a.code as appointment_code'])->groupBy('sale_id');
+        $invoices = DB::table('invoices')->whereIn('sale_id', $ids)->where('status', 'issued')->where('doc_type', '!=', Invoicing::CREDIT_NOTE)->get()->keyBy('sale_id');
+        $refunds = DB::table('sale_refunds')->whereIn('sale_id', $ids)->groupBy('sale_id')->selectRaw('sale_id, sum(amount) as total')->pluck('total', 'sale_id');
+
+        return $sales->map(fn ($s) => [
+            'id'               => $s->id,
+            'code'             => $s->code,
+            'status'           => $s->status,
+            'status_label'     => Sales::label($s),
+            'created_at'       => $iso($s->created_at),
+            'branch_id'        => $s->branch_id,
+            'branch_name'      => $s->branch_name,
+            'customer'         => $s->customer_id ? ['id' => $s->customer_id, 'name' => \App\Support\Person::name($s)] : null,
+            'appointment_code' => ($items[$s->id] ?? collect())->pluck('appointment_code')->filter()->implode(', ') ?: $s->appointment_code,
+            'item_types'       => ($items[$s->id] ?? collect())->pluck('item_type')->filter()->unique()->values(),
+            'detail'           => ($items[$s->id] ?? collect())->map(fn ($i) => ((float) $i->quantity > 1 ? (int) $i->quantity . ' × ' : '') . $i->description)->implode(', '),
+            'total'            => round((float) $s->total, 2),
+            'currency'         => $s->currency ?? Currency::DEFAULT,
+            'paid'             => round((float) $s->paid, 2),
+            'balance'          => round((float) $s->balance, 2),
+            'refunded'         => round((float) ($refunds[$s->id] ?? 0), 2),
+            'deposit_outcome'  => $s->deposit_outcome ?? null,
+            'invoice_number'   => isset($invoices[$s->id]) ? sprintf('%s-%08d', $invoices[$s->id]->serie, $invoices[$s->id]->number) : null,
+            'invoice_label'    => isset($invoices[$s->id]) ? (Invoicing::LABELS[$invoices[$s->id]->doc_type] ?? null) : null,
+        ])->values();
     }
 
     public function index(Request $request)
     {
         $tenant = $this->tenant($request);
+
+        if (\App\Support\ListPage::wanted($request)) {
+            return response()->json($this->salesPage($request, $tenant) + [
+                'can_manage'   => $request->user()->allows('sales.delete'),
+                'refunded_30d' => $this->refunded30($request, $tenant),
+            ]);
+        }
+
         $iso = fn ($value) => $value ? Carbon::parse($value)->toIso8601String() : null;
 
         $sales = DB::table('sales as s')
@@ -55,6 +219,7 @@ class SalesController extends Controller
             ->leftJoin('appointments as a', 'a.id', '=', 's.appointment_id')
             ->where('s.tenant_id', $tenant->id)
             ->when(Access::branchLimit($request->user()), fn ($q, $id) => $q->where('s.branch_id', $id))
+            ->tap(fn ($q) => self::onlyOwn($q, $request->user()))
             ->orderByDesc('s.created_at')
             ->limit(self::MAX_ROWS)
             ->get(['s.*', 'c.first_name', 'c.last_name', 'b.name as branch_name', 'a.code as appointment_code']);
@@ -82,7 +247,7 @@ class SalesController extends Controller
         return response()->json([
             'can_manage' => $request->user()->allows('sales.delete'),
             'refunded_30d' => ['total' => round($refunded30, 2), 'count' => $refundedCount],
-            'unbilled'   => Sales::mustPayFirst($tenant) ? null : $this->unbilled($tenant),
+            'unbilled'   => ($unbilled = $this->unbilled($tenant)) || !Sales::mustPayFirst($tenant) ? $unbilled : null,
             'sales'      => $sales->map(fn ($s) => [
                 'id'               => $s->id,
                 'code'             => $s->code,
@@ -100,10 +265,52 @@ class SalesController extends Controller
                 'paid'             => round((float) $s->paid, 2),
                 'balance'          => round((float) $s->balance, 2),
                 'refunded'         => round((float) ($refunds[$s->id] ?? 0), 2),
+                'deposit_outcome'  => $s->deposit_outcome ?? null,
                 'invoice_number'   => isset($invoices[$s->id]) ? sprintf('%s-%08d', $invoices[$s->id]->serie, $invoices[$s->id]->number) : null,
                 'invoice_label'    => isset($invoices[$s->id]) ? (Invoicing::LABELS[$invoices[$s->id]->doc_type] ?? null) : null,
             ])->values(),
         ]);
+    }
+
+    private function refunded30(Request $request, Tenant $tenant): array
+    {
+        $query = fn () => DB::table('sale_refunds as r')
+            ->join('sales as s', 's.id', '=', 'r.sale_id')
+            ->where('r.tenant_id', $tenant->id)
+            ->where('r.created_at', '>=', now()->subDays(30))
+            ->when(Access::branchLimit($request->user()), fn ($q, $id) => $q->where('s.branch_id', $id))
+            ->where('s.currency', Currency::of($tenant));
+
+        return ['total' => round((float) $query()->sum('r.amount'), 2), 'count' => (int) $query()->count()];
+    }
+
+    private function unbilledQuery(Tenant $tenant)
+    {
+        return DB::table('appointments as a')
+            ->leftJoin('customers as c', 'c.id', '=', 'a.customer_id')
+            ->leftJoin('services as sv', 'sv.id', '=', 'a.service_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->where('a.tenant_id', $tenant->id)
+            ->when(Access::branchLimit(request()->user()), fn ($q, $id) => $q->where('a.branch_id', $id))
+            ->where('a.status', \App\Support\AppointmentFlow::COMPLETED)
+            ->where('a.price', '>', 0)
+            ->whereNotExists(fn ($q) => $q->from('sale_items as i')->join('sales as s', 's.id', '=', 'i.sale_id')->whereColumn('i.appointment_id', 'a.id')->where('s.status', '!=', 'void'))
+            ->select(['a.*', 'c.first_name', 'c.last_name', 'sv.name as service_name', 'b.name as branch_name']);
+    }
+
+    private function presentUnbilled(object $a): array
+    {
+        return [
+            'appointment_id'   => $a->id,
+            'appointment_code' => $a->code,
+            'at'               => Carbon::parse($a->starts_at)->toIso8601String(),
+            'branch_id'        => $a->branch_id,
+            'branch_name'      => $a->branch_name,
+            'customer'         => $a->customer_id ? ['id' => $a->customer_id, 'name' => \App\Support\Person::name($a)] : null,
+            'detail'           => $a->service_name,
+            'total'            => round((float) $a->price, 2),
+            'currency'         => $a->currency ?? Currency::DEFAULT,
+        ];
     }
 
     private function unbilled(Tenant $tenant): array
@@ -171,6 +378,7 @@ class SalesController extends Controller
                 'credit_note'  => $r->invoice_id && isset($notes[$r->invoice_id]) ? Invoicing::present($notes[$r->invoice_id]) : null,
             ])->values(),
             'can_manage'       => $user->allows('sales.delete'),
+            'can_refund'       => $user->allows('sales.refund'),
             'can_approve'      => $user->allows('sales.approve'),
             'refund_approval_over' => Refunds::requestsReady() ? Sales::rules($tenant)['refund_approval_over'] : 0,
             'refund_requests'  => Refunds::requestsOf($sale->id, $user),
@@ -179,7 +387,8 @@ class SalesController extends Controller
             'refund_blocked'   => $refund['blocked'],
             'refund_stock'     => collect(\App\Support\Inventory::returnable($tenant->id, $sale->id))->map(fn ($r) => ['product_id' => $r['product_id'], 'name' => $r['name'], 'left' => $r['left']])->values()->all(),
             'refund_to_loyalty' => min($refund['available'], \App\Support\Loyalty::paidWithLoyalty($tenant->id, $sale->id)['total']),
-            'refund_methods'   => collect(Sales::METHODS)->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values()->when(\App\Support\PaymentLinks::ready() && \App\Support\PaymentLinks::gatewayPaid($sale->id) > 0, fn ($list) => $list->prepend(['value' => 'gateway', 'label' => 'Por la pasarela'])),
+            'refund_methods'   => ($methods = Refunds::methodsFor($tenant, $sale))['options'],
+            'refund_suggested' => $methods['suggested'],
             'cash_sessions'    => Cash::openSessions($tenant->id, $sale->branch_id)->map(fn ($s) => ['id' => $s->id, 'register_name' => $s->register_name])->values(),
             'penalty_notice'   => $this->penaltyNotice($tenant, $sale),
             'commissions'      => $this->saleCommissions($tenant, $sale, $user),
@@ -254,6 +463,18 @@ class SalesController extends Controller
         return response()->json($this->detail($tenant, $this->find($tenant, $sale), $request->user()));
     }
 
+    public function receiptPdf(Request $request, string $sale)
+    {
+        $tenant = $this->tenant($request);
+        $row = $this->find($tenant, $sale);
+        abort_if($row->status === 'void', 422, 'Esta venta está anulada: no tiene comprobante.');
+
+        return response(\App\Support\SaleReceipts::pdf($tenant, $row), 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . \App\Support\SaleReceipts::fileName($row) . '"',
+        ]);
+    }
+
     public function void(Request $request, string $sale)
     {
         $tenant = $this->tenant($request);
@@ -282,7 +503,7 @@ class SalesController extends Controller
     public function refund(Request $request, string $sale)
     {
         $tenant = $this->tenant($request);
-        $this->assertAdmin($request->user(), 'devolver una venta');
+        $this->assertAdmin($request->user(), 'devolver dinero de una venta', 'sales.refund');
 
         $validated = $request->validate([
             'amount'          => 'required|numeric|min:0.01|max:9999999',
@@ -419,10 +640,102 @@ class SalesController extends Controller
         return response()->json($this->detail($tenant, $sale, $user));
     }
 
+    private function paymentsBase(Request $request, Tenant $tenant)
+    {
+        return DB::table('payments as p')
+            ->where('p.tenant_id', $tenant->id)
+            ->when(Access::branchLimit($request->user()), fn ($q, $id) => $q->where('p.branch_id', $id))
+            ->when(Access::ownProfessionalId($request->user()) !== null, fn ($q) => $q->whereExists(fn ($e) => $e->from('sales as s')->whereColumn('s.id', 'p.sale_id')->tap(fn ($w) => self::onlyOwn($w, $request->user()))));
+    }
+
+    private function presentPayment(object $p, array $labels): array
+    {
+        return [
+            'id'           => $p->id,
+            'at'           => Carbon::parse($p->created_at)->toIso8601String(),
+            'method'       => $p->method,
+            'method_label' => $labels[$p->method] ?? $p->method,
+            'kind'         => (float) $p->amount < 0 ? 'refund' : 'payment',
+            'status'       => $p->status,
+            'amount'       => round((float) $p->amount, 2),
+            'currency'     => $p->currency ?? Currency::DEFAULT,
+            'reference'    => (float) $p->amount < 0 ? null : $p->external_reference,
+            'sale_id'      => $p->sale_id,
+            'sale_code'    => $p->sale_code,
+            'customer'     => $p->customer_id ? ['id' => $p->customer_id, 'name' => \App\Support\Person::name($p)] : null,
+            'branch_id'    => $p->branch_id,
+            'branch_name'  => $p->branch_name,
+            'register'     => $p->register_name,
+            'by'           => trim("{$p->user_first} {$p->user_last}") ?: null,
+        ];
+    }
+
+    private function paymentsPage(Request $request, Tenant $tenant, array $labels): array
+    {
+        $filters = $request->validate([
+            'view'      => 'nullable|in:all,payment,refund',
+            'method'    => 'nullable|string|max:40',
+            'branch_id' => 'nullable|uuid',
+            'search'    => 'nullable|string|max:200',
+        ]);
+        $zone = $tenant->zone();
+        $own = Currency::of($tenant);
+        $kind = fn ($q, string $view) => match ($view) {
+            'payment' => $q->where('p.amount', '>=', 0),
+            'refund'  => $q->where('p.amount', '<', 0),
+            default   => $q,
+        };
+
+        $query = $this->paymentsBase($request, $tenant)
+            ->leftJoin('sales as s', 's.id', '=', 'p.sale_id')
+            ->leftJoin('customers as c', 'c.id', '=', 'p.customer_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'p.branch_id')
+            ->leftJoin('users as u', 'u.id', '=', 'p.created_by')
+            ->leftJoin('cash_sessions as cs', 'cs.id', '=', 'p.cash_session_id')
+            ->leftJoin('cash_registers as r', 'r.id', '=', 'cs.cash_register_id')
+            ->tap(fn ($q) => $kind($q, $filters['view'] ?? 'all'))
+            ->when($filters['method'] ?? null, fn ($q, $m) => $q->where('p.method', $m))
+            ->when($filters['branch_id'] ?? null, fn ($q, $id) => $q->where('p.branch_id', $id))
+            ->tap(fn ($q) => \App\Support\ListPage::dates($q, $request, 'at', 'p.created_at', $zone))
+            ->tap(fn ($q) => \App\Support\ListPage::search($q, $request, ['s.code', "c.first_name || ' ' || c.last_name", 'p.external_reference', "u.first_name || ' ' || u.last_name"]));
+        \App\Support\ListPage::sort($query, $request, ['at' => 'p.created_at', 'amount' => 'p.amount', 'method' => 'p.method', 'customer' => "c.first_name || ' ' || c.last_name"], 'p.created_at');
+        $query->select(['p.*', 's.code as sale_code', 'c.first_name', 'c.last_name', 'b.name as branch_name', 'u.first_name as user_first', 'u.last_name as user_last', 'r.name as register_name']);
+
+        $page = \App\Support\ListPage::run($query, $request, fn ($rows) => $rows->map(fn ($p) => $this->presentPayment($p, $labels))->all());
+
+        $today = $this->paymentsBase($request, $tenant)
+            ->where('p.created_at', '>=', now($zone)->startOfDay()->utc())
+            ->where(fn ($q) => $q->whereNull('p.currency')->orWhere('p.currency', $own))
+            ->groupBy('p.method')
+            ->selectRaw('p.method, coalesce(sum(case when p.amount >= 0 then p.amount else 0 end), 0) as paid, coalesce(sum(case when p.amount < 0 then p.amount else 0 end), 0) as refunded, sum(case when p.amount >= 0 then 1 else 0 end) as n')
+            ->get();
+
+        return $page + [
+            'counts'       => [
+                'all'     => $this->paymentsBase($request, $tenant)->count(),
+                'payment' => $this->paymentsBase($request, $tenant)->where('p.amount', '>=', 0)->count(),
+                'refund'  => $this->paymentsBase($request, $tenant)->where('p.amount', '<', 0)->count(),
+            ],
+            'today'        => [
+                'paid'      => round((float) $today->sum('paid'), 2),
+                'refunded'  => round(abs((float) $today->sum('refunded')), 2),
+                'by_method' => $today->filter(fn ($m) => (int) $m->n > 0)->map(fn ($m) => ['method' => $m->method, 'label' => $labels[$m->method] ?? $m->method, 'total' => round((float) $m->paid, 2), 'count' => (int) $m->n])->sortByDesc('total')->values(),
+            ],
+            'used_methods' => $this->paymentsBase($request, $tenant)->distinct()->pluck('p.method')->values(),
+            'branches'     => $this->paymentsBase($request, $tenant)->join('branches as ob', 'ob.id', '=', 'p.branch_id')->distinct()->orderBy('ob.name')->get(['ob.id', 'ob.name'])->map(fn ($b) => ['value' => $b->id, 'label' => $b->name])->values(),
+        ];
+    }
+
     public function payments(Request $request)
     {
         $tenant = $this->tenant($request);
         $labels = Sales::METHODS + Sales::OTHER_METHODS;
+
+        if (\App\Support\ListPage::wanted($request)) {
+            return response()->json($this->paymentsPage($request, $tenant, $labels) + [
+                'methods' => collect($labels)->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values(),
+            ]);
+        }
 
         $payments = DB::table('payments as p')
             ->leftJoin('sales as s', 's.id', '=', 'p.sale_id')
@@ -433,6 +746,7 @@ class SalesController extends Controller
             ->leftJoin('cash_sessions as cs', 'cs.id', '=', 'p.cash_session_id')
             ->leftJoin('cash_registers as r', 'r.id', '=', 'cs.cash_register_id')
             ->where('p.tenant_id', $tenant->id)
+            ->when(Access::ownProfessionalId($request->user()) !== null, fn ($q) => $q->whereExists(fn ($e) => $e->from('sales as s')->whereColumn('s.id', 'p.sale_id')->tap(fn ($w) => self::onlyOwn($w, $request->user()))))
             ->orderByDesc('p.created_at')
             ->limit(self::MAX_ROWS)
             ->get(['p.*', 's.code as sale_code', 'c.first_name', 'c.last_name', 'b.name as branch_name', 'u.first_name as user_first', 'u.last_name as user_last', 'r.name as register_name']);

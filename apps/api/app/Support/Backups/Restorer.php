@@ -118,7 +118,7 @@ class Restorer
             $data = Snapshot::read($backup);
         } catch (\Throwable $e) {
             report($e);
-            $error = $e instanceof RuntimeException && str_starts_with($e->getMessage(), 'El archivo') ? $e->getMessage() : self::READ_FAILED;
+            $error = $e instanceof RuntimeException && (str_starts_with($e->getMessage(), 'El archivo') || $e->getMessage() === Vault::OTHER_KEY) ? $e->getMessage() : self::READ_FAILED;
             self::release($tenant->id, $backup->id, $error);
             self::logFailure($tenant, $backup, $actor, $error);
 
@@ -521,13 +521,11 @@ class Restorer
     {
         $disk = Files::disk();
         $target = "care-records/{$tenantId}";
-        $saved = $backup->files_path ? $disk->allFiles($backup->files_path) : [];
         $wanted = [];
 
-        foreach ($saved as $file) {
-            $relative = substr($file, strlen($backup->files_path) + 1);
+        foreach (Attachments::files($backup) as $relative => $file) {
             $wanted["{$target}/{$relative}"] = true;
-            $disk->put("{$target}/{$relative}", (string) $disk->get($file));
+            Attachments::copy($disk, $file, $disk, "{$target}/{$relative}");
         }
 
         $referenced = array_flip(DB::table('care_record_files')->where('tenant_id', $tenantId)->whereNotNull('path')->pluck('path')->all());

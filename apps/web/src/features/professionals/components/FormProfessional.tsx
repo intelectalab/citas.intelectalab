@@ -15,7 +15,7 @@ import Link from 'next/link';
 import { ColorPicker } from '@/features/customers/components/TagChip';
 import { CATEGORY_COLORS } from '@/features/services/services';
 
-import type { ProfesionalesSchemas, ServiciosSchemas } from '@/types/panel';
+import type { ProfesionalesSchemas, ServiciosSchemas, ConfiguracionSchemas } from '@/types/panel';
 const AGENDA_COLORS = ['#022340', ...CATEGORY_COLORS];
 
 interface FutureAppointment {
@@ -29,11 +29,19 @@ interface FutureAppointment {
 
 type Professional = ProfesionalesSchemas['Professional'];
 
+interface TransferPreview {
+  to: { id: string; display_name: string };
+  moved: FutureAppointment[];
+  blocked: (FutureAppointment & { reason: string })[];
+}
+
+const shortDate = (local: string) => `${local.slice(0, 10).split('-').reverse().join('/')} ${local.slice(11, 16)}`;
+
 interface FormProfessionalProps {
   isOpen: boolean;
   onClose: () => void;
   initialData?: Professional | null;
-  onSubmitSuccess: (credentials?: { email?: string; tempPassword?: string; notice?: string }) => void;
+  onSubmitSuccess: (credentials?: { email?: string; tempPassword?: string; notice?: string; invited?: boolean }) => void;
   deactivate?: boolean;
 }
 
@@ -72,7 +80,10 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
   const [signature, setSignature] = useState<SignatureChange>(undefined);
   const [newSpecialty, setNewSpecialty] = useState('');
   const [addingSpecialty, setAddingSpecialty] = useState(false);
-  const [future, setFuture] = useState<{ count: number; message: string; appointments: FutureAppointment[] } | null>(null);
+  const [future, setFuture] = useState<{ count: number; message: string; appointments: FutureAppointment[]; options: { id: string; display_name: string }[] } | null>(null);
+  const [transferTo, setTransferTo] = useState('');
+  const [transferPreview, setTransferPreview] = useState<TransferPreview | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const futureRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -87,8 +98,8 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
     try {
       setAddingSpecialty(true);
       setError('');
-      const res = await api.post('/specialties', { name });
-      const created = res.data?.data ?? res.data?.specialty ?? res.data;
+      const res = await api.post<ConfiguracionSchemas['Specialty']>('/specialties', { name });
+      const created = res.data;
       if (created?.id) {
         setSpecialtiesList((current) => [...current, created]);
         setForm((current) => ({ ...current, specialties: [...current.specialties, created.id] }));
@@ -105,9 +116,9 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
   useEffect(() => {
     if (isOpen) {
       Promise.all([
-        api.get('/type-documents'),
-        api.get('/statuses', { params: { module: 'professionals' } }),
-        api.get('/specialties')
+        api.get<ConfiguracionSchemas['TypeDocument'][]>('/type-documents'),
+        api.get<ConfiguracionSchemas['Status'][]>('/statuses', { params: { module: 'professionals' } }),
+        api.get<ConfiguracionSchemas['Specialty'][]>('/specialties')
       ])
         .then(([docRes, statusRes, specRes]) => {
           setTypeDocuments(docRes.data);
@@ -118,7 +129,23 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
     }
   }, [isOpen]);
 
-  useEffect(() => { if (isOpen) { setError(''); setSignature(undefined); setFuture(null); setKeepFuture(false); } }, [isOpen]);
+  useEffect(() => { if (isOpen) { setError(''); setSignature(undefined); setFuture(null); setKeepFuture(false); setTransferTo(''); setTransferPreview(null); } }, [isOpen]);
+
+  const chooseTransfer = async (to: string) => {
+    setTransferTo(to);
+    setTransferPreview(null);
+    if (!to || !initialData) return;
+    setKeepFuture(false);
+    try {
+      setPreviewing(true);
+      const res = await api.get<TransferPreview>(`/professionals/${initialData.id}/transfer-preview`, { params: { to } });
+      setTransferPreview(res.data);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'No se pudo revisar qué citas se pueden pasar.');
+    } finally {
+      setPreviewing(false);
+    }
+  };
 
   useEffect(() => {
     if (!isOpen || !canPickServices) return;
@@ -200,7 +227,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
         color_code: form.color_code,
         bio: form.bio.trim() || null,
         ...(canPickServices && servicesTouched ? { service_ids: serviceIds } : {}),
-        ...(future && keepFuture ? { future_action: 'keep' } : {}),
+        ...(future && transferTo ? { future_action: 'transfer', transfer_to: transferTo } : future && keepFuture ? { future_action: 'keep' } : {}),
       };
 
       if (initialData) {
@@ -217,12 +244,14 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
         const userEmail = responseData.professional.user?.email || form.email;
         onClose();
         
-        onSubmitSuccess({ email: userEmail, tempPassword });
+        onSubmitSuccess({ email: userEmail, tempPassword, invited: responseData.invited });
       }
     } catch (err: any) {
       if (err?.response?.data?.code === 'HAS_FUTURE') {
-        setFuture({ count: err.response.data.future_count, message: err.response.data.message, appointments: err.response.data.appointments ?? [] });
+        setFuture({ count: err.response.data.future_count, message: err.response.data.message, appointments: err.response.data.appointments ?? [], options: err.response.data.transfer_options ?? [] });
         setKeepFuture(false);
+        setTransferTo('');
+        setTransferPreview(null);
         return;
       }
       console.error('Error al guardar profesional:', err);
@@ -490,7 +519,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
             label="Estado"
             placeholder="Seleccione estado..."
             value={form.status_id || (initialData ? String(statuses.find((st) => st.slug === 'active')?.id ?? '') : '')}
-            onChange={(e) => { setForm({ ...form, status_id: String(e.target.value) }); setFuture(null); setKeepFuture(false); }}
+            onChange={(e) => { setForm({ ...form, status_id: String(e.target.value) }); setFuture(null); setKeepFuture(false); setTransferTo(''); setTransferPreview(null); }}
             options={statuses.map(st => ({
               value: st.id,
               label: st.name,
@@ -509,13 +538,45 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
                 ))}
                 {future.count > 10 && <li>y {future.count - 10} más</li>}
               </ul>
-              <Link href="/appointments" className="inline-block text-xs font-semibold text-brand-ink underline">Ir a Citas para pasarlas a otra persona</Link>
+              {future.options.length > 0 && (
+                <div data-transfer-future className="space-y-2 pt-1">
+                  <Select
+                    label="Pasar todas a…"
+                    placeholder="Elige a quién"
+                    value={transferTo}
+                    onChange={(e) => chooseTransfer(String(e.target.value))}
+                    options={future.options.map((p) => ({ value: p.id, label: p.display_name }))}
+                  />
+                  {previewing && <p className="text-xs text-slate-600">Revisando su agenda...</p>}
+                  {transferPreview && (
+                    <div data-transfer-preview className="text-xs space-y-1.5">
+                      <p className="font-semibold text-emerald-700">
+                        {transferPreview.moved.length === 0
+                          ? `Ninguna cita se puede pasar a ${transferPreview.to.display_name}.`
+                          : `Se ${transferPreview.moved.length === 1 ? 'pasa 1 cita' : `pasan ${transferPreview.moved.length} citas`} a ${transferPreview.to.display_name}.`}
+                      </p>
+                      {transferPreview.blocked.length > 0 && (
+                        <>
+                          <p className="font-semibold">No se {transferPreview.blocked.length === 1 ? 'puede pasar 1 cita' : `pueden pasar ${transferPreview.blocked.length} citas`}; seguirán a su nombre:</p>
+                          <ul className="space-y-0.5" data-transfer-blocked>
+                            {transferPreview.blocked.map((a) => (
+                              <li key={a.id}><span className="font-semibold">{a.code}</span> · {shortDate(a.starts_at)}{a.customer ? ` · ${a.customer}` : ''}: {a.reason}</li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                      <p>Al guardar, se pasan las citas y queda inactivo.</p>
+                    </div>
+                  )}
+                </div>
+              )}
+              <Link href="/appointments" className="inline-block text-xs font-semibold text-brand-ink underline">Ir a Citas para pasarlas una por una</Link>
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
                   data-keep-future
                   checked={keepFuture}
-                  onChange={(e) => setKeepFuture(e.target.checked)}
+                  onChange={(e) => { setKeepFuture(e.target.checked); if (e.target.checked) { setTransferTo(''); setTransferPreview(null); } }}
                   className="mt-0.5 rounded border-amber-300 text-brand-ink focus:ring-brand"
                 />
                 <span className="text-xs">Desactivar igual. Las citas siguen agendadas a su nombre hasta que las pases a otra persona o las canceles.</span>

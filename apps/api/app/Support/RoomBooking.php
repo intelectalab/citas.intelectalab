@@ -74,7 +74,7 @@ class RoomBooking
             ->where('rooms.branch_id', $branchId)
             ->where('rooms.kind', 'room')
             ->orderBy('rooms.name')
-            ->get(['rooms.id', 'rooms.name', 'rooms.status']);
+            ->get(['rooms.id', 'rooms.name', 'rooms.status', ...(CatalogExtras::roomFields() ? ['rooms.capacity'] : [])]);
     }
 
     public static function usable(Tenant $tenant, Collection $marked): array
@@ -108,6 +108,7 @@ class RoomBooking
         return [
             'marked'  => $marked->pluck('name', 'id')->all(),
             'usable'  => $usable,
+            'capacity' => $marked->mapWithKeys(fn (object $room) => [$room->id => max(1, (int) ($room->capacity ?? 1))])->all(),
             'busy'    => self::occupancy($tenant->id, array_keys($usable), $from->copy()->subHours(12), $to->copy()->addHours(12), $ignoreId),
             'buffers' => (bool) AppointmentFlow::rule($tenant, 'agenda.respect_buffers'),
         ];
@@ -137,6 +138,7 @@ class RoomBooking
                 'ends'   => AppointmentTiming::occupiedUntil($appointment)->copy(),
                 'before' => $other instanceof Service ? (int) $other->buffer_before_minutes : 0,
                 'after'  => $other instanceof Service ? (int) $other->buffer_after_minutes : 0,
+                'full'   => false,
             ];
         }
 
@@ -147,6 +149,7 @@ class RoomBooking
                     'ends'   => Carbon::parse($block->ends_at),
                     'before' => 0,
                     'after'  => 0,
+                    'full'   => true,
                 ];
             }
         }
@@ -166,6 +169,7 @@ class RoomBooking
                     'ends'   => Carbon::parse($class->ends_at),
                     'before' => 0,
                     'after'  => 0,
+                    'full'   => true,
                 ];
             }
         }
@@ -180,17 +184,45 @@ class RoomBooking
         $to = $end->copy()->addMinutes($buffers ? (int) $service->buffer_after_minutes : 0);
 
         return array_values(array_filter(array_keys($context['usable']), function (string $roomId) use ($context, $from, $to, $buffers) {
+            $capacity = max(1, (int) ($context['capacity'][$roomId] ?? 1));
+            $overlaps = [];
+
             foreach ($context['busy'][$roomId] ?? [] as $other) {
                 $otherFrom = $other['starts']->copy()->subMinutes($buffers ? $other['before'] : 0);
                 $otherTo = $other['ends']->copy()->addMinutes($buffers ? $other['after'] : 0);
 
                 if ($otherFrom->lt($to) && $from->lt($otherTo)) {
-                    return false;
+                    if ($capacity === 1 || !empty($other['full'])) {
+                        return false;
+                    }
+
+                    $overlaps[] = [$otherFrom->greaterThan($from) ? $otherFrom : $from, $otherTo->lessThan($to) ? $otherTo : $to];
                 }
             }
 
-            return true;
+            return self::peak($overlaps) < $capacity;
         }));
+    }
+
+    private static function peak(array $ranges): int
+    {
+        $events = [];
+
+        foreach ($ranges as [$start, $end]) {
+            $events[] = [$start->getTimestamp(), 1];
+            $events[] = [$end->getTimestamp(), -1];
+        }
+
+        usort($events, fn (array $a, array $b) => $a[0] <=> $b[0] ?: $a[1] <=> $b[1]);
+        $current = 0;
+        $peak = 0;
+
+        foreach ($events as [, $step]) {
+            $current += $step;
+            $peak = max($peak, $current);
+        }
+
+        return $peak;
     }
 
     public static function reason(array $context): array
@@ -200,7 +232,9 @@ class RoomBooking
         }
 
         if (count($context['usable']) === 1) {
-            return ['code' => 'ROOM_BUSY', 'message' => 'La sala ' . reset($context['usable']) . ' ya está ocupada a esa hora', 'detail' => ''];
+            $capacity = (int) ($context['capacity'][array_key_first($context['usable'])] ?? 1);
+
+            return ['code' => 'ROOM_BUSY', 'message' => 'La sala ' . reset($context['usable']) . ($capacity > 1 ? " ya tiene sus {$capacity} lugares ocupados a esa hora" : ' ya está ocupada a esa hora'), 'detail' => ''];
         }
 
         return ['code' => 'ROOM_BUSY', 'message' => 'Todas las salas para este servicio están ocupadas a esa hora', 'detail' => implode(', ', $context['usable'])];

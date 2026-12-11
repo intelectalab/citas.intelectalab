@@ -1,0 +1,653 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Atención sin cita
+  version: 1.0.0
+  description: Respuestas de atención sin cita que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /walkins:
+    get:
+      operationId: walkinBoard
+      summary: Cola de llegada de hoy (o historial) con resumen y contexto
+      responses:
+        '200':
+          description: Cola de llegada de hoy (o historial) con resumen y contexto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalkinBoardData'
+    post:
+      operationId: storeWalkin
+      summary: Anota a un cliente en la cola
+      responses:
+        '201':
+          description: Anota a un cliente en la cola
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalkinSaved'
+  /walkins/choices:
+    get:
+      operationId: walkinChoices
+      summary: Espera estimada por profesional para un servicio
+      responses:
+        '200':
+          description: Espera estimada por profesional para un servicio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalkinChoices'
+  /walkins/{walkin}:
+    put:
+      operationId: updateWalkin
+      summary: Cambia servicio, profesional o notas de un turno
+      parameters:
+        - in: path
+          name: walkin
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambia servicio, profesional o notas de un turno
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalkinSaved'
+  /walkins/{walkin}/options:
+    get:
+      operationId: walkinOptions
+      summary: Quién puede atender el turno ahora
+      parameters:
+        - in: path
+          name: walkin
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quién puede atender el turno ahora
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalkinOptions'
+  /walkins/{walkin}/serve:
+    post:
+      operationId: serveWalkin
+      summary: Pasa el turno a atención y crea la cita
+      parameters:
+        - in: path
+          name: walkin
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Pasa el turno a atención y crea la cita
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalkinServed'
+  /walkins/{walkin}/status:
+    post:
+      operationId: changeWalkinStatus
+      summary: Marca el turno como atendido o que se fue
+      parameters:
+        - in: path
+          name: walkin
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Marca el turno como atendido o que se fue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalkinSaved'
+  /kiosk/{code}:
+    get:
+      operationId: kioskInfo
+      summary: Datos públicos del kiosko de llegada
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Datos públicos del kiosko de llegada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KioskData'
+  /kiosk/{code}/choices:
+    get:
+      operationId: kioskChoices
+      summary: Espera estimada en el kiosko
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Espera estimada en el kiosko
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KioskChoices'
+  /kiosk/{code}/lookup:
+    post:
+      operationId: kioskLookup
+      summary: Dice si el celular ya es cliente
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Dice si el celular ya es cliente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KioskLookup'
+  /kiosk/{code}/queue:
+    post:
+      operationId: kioskQueue
+      summary: Anota al cliente desde el kiosko
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Anota al cliente desde el kiosko
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KioskTicket'
+components:
+  schemas:
+    WalkinEntry:
+      type: object
+      required: [id, ticket, status, status_label, source, source_label, notes, waited_minutes, elapsed_minutes, arrived_at, arrived_time, served_time, done_time, left_time, position, wait_minutes, estimated_at, suggested_professional, branch_id, branch, customer_id, customer, customer_dependent_id, dependent, service_id, service, professional_id, professional, appointment_id, appointment]
+      properties:
+        id:
+          type: string
+        ticket:
+          type: string
+        status:
+          $ref: '#/components/schemas/WalkinStatus'
+        status_label:
+          type: string
+        source:
+          type: string
+          enum: [staff, kiosk]
+        source_label:
+          type: string
+        notes:
+          type: string
+          nullable: true
+        waited_minutes:
+          type: number
+          nullable: true
+        elapsed_minutes:
+          type: number
+          nullable: true
+        arrived_at:
+          type: string
+        arrived_time:
+          type: string
+          nullable: true
+        served_time:
+          type: string
+          nullable: true
+        done_time:
+          type: string
+          nullable: true
+        left_time:
+          type: string
+          nullable: true
+        position:
+          type: number
+          nullable: true
+        wait_minutes:
+          type: number
+          nullable: true
+        estimated_at:
+          type: string
+          nullable: true
+        suggested_professional:
+          type: object
+          required: [id, display_name]
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+          nullable: true
+        branch_id:
+          type: string
+        branch:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        customer_id:
+          type: string
+        customer:
+          type: object
+          required: [id, first_name, last_name, full_name, phone, no_show_count]
+          properties:
+            id:
+              type: string
+            first_name:
+              type: string
+            last_name:
+              type: string
+            full_name:
+              type: string
+            phone:
+              type: string
+              nullable: true
+            no_show_count:
+              type: number
+          nullable: true
+        customer_dependent_id:
+          type: string
+          nullable: true
+        dependent:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        service_id:
+          type: string
+        service:
+          type: object
+          required: [id, name, duration_minutes, price]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            duration_minutes:
+              type: number
+            price:
+              type: number
+          nullable: true
+        professional_id:
+          type: string
+          nullable: true
+        professional:
+          type: object
+          required: [id, display_name]
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+          nullable: true
+        appointment_id:
+          type: string
+          nullable: true
+        appointment:
+          type: object
+          required: [id, code, status, status_name]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+              nullable: true
+            status:
+              type: string
+            status_name:
+              type: string
+          nullable: true
+    WalkinSummary:
+      type: object
+      required: [waiting, serving, done, left, avg_wait_minutes]
+      properties:
+        waiting:
+          type: number
+        serving:
+          type: number
+        done:
+          type: number
+        left:
+          type: number
+        avg_wait_minutes:
+          type: number
+          nullable: true
+    WalkinContext:
+      type: object
+      required: [branches, services, professionals, dependents, rules, kiosk_url, history_days]
+      properties:
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        services:
+          type: array
+          items:
+            type: object
+            required: [id, name, duration_minutes, price]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              duration_minutes:
+                type: number
+              price:
+                type: number
+              branch_ids:
+                type: array
+                items:
+                  type: string
+              branch_prices:
+                type: object
+                additionalProperties:
+                  type: number
+        professionals:
+          type: array
+          items:
+            type: object
+            required: [id, display_name]
+            properties:
+              id:
+                type: string
+              display_name:
+                type: string
+        dependents:
+          type: object
+          required: [enabled, kind, required]
+          properties:
+            enabled:
+              type: boolean
+            kind:
+              type: string
+              enum: [pet, person]
+              nullable: true
+            required:
+              type: boolean
+        rules:
+          type: object
+          required: [self_checkin, max_wait]
+          properties:
+            self_checkin:
+              type: boolean
+            max_wait:
+              type: number
+        kiosk_url:
+          type: string
+          nullable: true
+        history_days:
+          type: number
+    WalkinChoices:
+      type: object
+      required: [first_free, professionals, waiting]
+      properties:
+        first_free:
+          type: object
+          required: [wait_minutes, estimated_at, suggested_professional]
+          properties:
+            wait_minutes:
+              type: number
+              nullable: true
+            estimated_at:
+              type: string
+              nullable: true
+            suggested_professional:
+              type: object
+              required: [id, display_name]
+              properties:
+                id:
+                  type: string
+                display_name:
+                  type: string
+              nullable: true
+        professionals:
+          type: array
+          items:
+            type: object
+            required: [id, display_name, wait_minutes, estimated_at]
+            properties:
+              id:
+                type: string
+              display_name:
+                type: string
+              wait_minutes:
+                type: number
+                nullable: true
+              estimated_at:
+                type: string
+                nullable: true
+        waiting:
+          type: number
+    WalkinCandidate:
+      type: object
+      required: [id, display_name, available, overridable, reason]
+      properties:
+        id:
+          type: string
+        display_name:
+          type: string
+        available:
+          type: boolean
+        overridable:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
+    WalkinStatus:
+      type: string
+      enum: [waiting, serving, done, left]
+    KioskData:
+      type: object
+      required: [tenant, branch, branches, services, waiting_count, max_wait]
+      properties:
+        tenant:
+          type: object
+          required: [name, logo_url, vocabulary]
+          properties:
+            name:
+              type: string
+            logo_url:
+              type: string
+              nullable: true
+            vocabulary:
+              type: object
+              required: [client, pro]
+              properties:
+                client:
+                  type: string
+                pro:
+                  type: string
+        branch:
+          type: object
+          required: [id, name, address]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            address:
+              type: string
+              nullable: true
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        services:
+          type: array
+          items:
+            type: object
+            required: [id, name, duration_minutes, price_label]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              duration_minutes:
+                type: number
+              price_label:
+                type: string
+        waiting_count:
+          type: number
+        max_wait:
+          type: number
+        booking_url:
+          type: string
+          nullable: true
+    KioskChoices:
+      type: object
+      required: [first_free, professionals]
+      properties:
+        first_free:
+          type: object
+          required: [wait_minutes]
+          properties:
+            wait_minutes:
+              type: number
+              nullable: true
+        professionals:
+          type: array
+          items:
+            type: object
+            required: [id, display_name, wait_minutes, estimated_at]
+            properties:
+              id:
+                type: string
+              display_name:
+                type: string
+              wait_minutes:
+                type: number
+                nullable: true
+              estimated_at:
+                type: string
+                nullable: true
+    KioskTicket:
+      type: object
+      required: [ticket, position, wait_minutes, estimated_at, service_name, branch_name]
+      properties:
+        ticket:
+          type: string
+        position:
+          type: number
+          nullable: true
+        wait_minutes:
+          type: number
+          nullable: true
+        estimated_at:
+          type: string
+          nullable: true
+        service_name:
+          type: string
+        branch_name:
+          type: string
+        message_sent:
+          type: boolean
+    WalkinBoardData:
+      type: object
+      required: [entries, summary, context]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/WalkinEntry'
+        summary:
+          $ref: '#/components/schemas/WalkinSummary'
+        context:
+          $ref: '#/components/schemas/WalkinContext'
+    WalkinSaved:
+      type: object
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/WalkinEntry'
+    WalkinOptions:
+      type: object
+      required: [candidates, preferred_professional, suggested_professional, wait_minutes, can_override]
+      properties:
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/WalkinCandidate'
+        preferred_professional:
+          allOf:
+            - $ref: '#/components/schemas/WalkinProfessional'
+          nullable: true
+        suggested_professional:
+          allOf:
+            - $ref: '#/components/schemas/WalkinProfessional'
+          nullable: true
+        wait_minutes:
+          type: number
+          nullable: true
+        can_override:
+          type: boolean
+    WalkinProfessional:
+      type: object
+      required: [id, display_name]
+      properties:
+        id:
+          type: string
+        display_name:
+          type: string
+    WalkinServed:
+      type: object
+      required: [message, pending, data, appointment]
+      properties:
+        message:
+          type: string
+        pending:
+          type: string
+          nullable: true
+        data:
+          $ref: '#/components/schemas/WalkinEntry'
+        appointment:
+          type: object
+          required: [id, code]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+    KioskLookup:
+      type: object
+      required: [found]
+      properties:
+        found:
+          type: boolean

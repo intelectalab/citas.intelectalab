@@ -15,6 +15,7 @@ import QuickDependent from '@/features/customers/components/QuickDependent';
 import { apiError } from '@/features/appointments/appointments';
 import { choiceLabel, type WalkinChoices, type WalkinContext, type WalkinEntry } from '../walkin';
 
+import type { SinCitaSchemas } from '@/types/panel';
 interface FormWalkinProps {
   isOpen: boolean;
   onClose: () => void;
@@ -100,8 +101,8 @@ export default function FormWalkin({ isOpen, onClose, initialData, context, onSa
         notes: notes.trim() || null,
       };
       const res = initialData
-        ? await api.put(`/walkins/${initialData.id}`, payload)
-        : await api.post('/walkins', { ...payload, branch_id: branchId, customer_id: customer!.id });
+        ? await api.put<SinCitaSchemas['WalkinSaved']>(`/walkins/${initialData.id}`, payload)
+        : await api.post<SinCitaSchemas['WalkinSaved']>('/walkins', { ...payload, branch_id: branchId, customer_id: customer!.id });
       onSaved(res.data?.message ?? 'Listo.');
       onClose();
     } catch (err) {

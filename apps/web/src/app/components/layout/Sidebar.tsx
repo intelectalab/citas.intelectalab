@@ -100,14 +100,14 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
               <span className="text-xs font-semibold text-brand-soft">Sin Plan Activo</span>
               <p className="text-xs text-slate-300">¡Selecciona un plan para activar tus módulos del sistema!</p>
               <Link
-                href="/subscribe"
+                href="/home"
                 className="block w-full py-2 px-3 bg-brand-soft hover:bg-brand-soft/80 text-brand-ink font-bold text-xs rounded-lg transition-colors"
               >
                 Elegir Plan
               </Link>
             </div>
           ) : (
-            <Link href="/subscribe" title="Elige un plan" className="p-2 bg-brand-soft text-brand-ink rounded-lg">
+            <Link href="/home" title="Elige un plan" className="p-2 bg-brand-soft text-brand-ink rounded-lg">
               <Ticket className="w-5 h-5" />
             </Link>
           )}

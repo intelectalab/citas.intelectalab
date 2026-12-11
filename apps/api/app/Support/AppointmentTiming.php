@@ -13,7 +13,7 @@ class AppointmentTiming
     private const MAX_TIMES_PLANNED = 4;
     private const MAX_FLOOR_SECONDS = 4 * 3600;
 
-    private static function seconds(?Carbon $from, ?Carbon $to): ?int
+    private static function seconds(?\Carbon\CarbonInterface $from, ?\Carbon\CarbonInterface $to): ?int
     {
         return $from && $to ? max(0, (int) round($from->diffInSeconds($to))) : null;
     }
@@ -59,6 +59,21 @@ class AppointmentTiming
         }
 
         return $appointment->ends_at;
+    }
+
+    public const MIN_FOR_RANKING = 5;
+
+    public static function relativeToService(Collection $appointments): array
+    {
+        $measured = $appointments->filter(fn (Appointment $a) => self::isMeasured($a));
+        $actual = fn (Appointment $a) => self::seconds($a->started_at, $a->completed_at);
+        $serviceAvg = $measured->groupBy('service_id')->map(fn (Collection $items) => $items->avg($actual));
+
+        return $measured
+            ->groupBy('professional_id')
+            ->filter(fn (Collection $items) => $items->count() >= self::MIN_FOR_RANKING)
+            ->map(fn (Collection $items) => round($items->avg(fn (Appointment $a) => $actual($a) - $serviceAvg[$a->service_id]) / 60, 1))
+            ->all();
     }
 
     public static function summarize(Collection $appointments): array

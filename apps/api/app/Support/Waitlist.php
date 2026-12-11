@@ -48,6 +48,62 @@ class Waitlist
         return $ready ??= \Illuminate\Support\Facades\Schema::hasTable('waitlist_offers');
     }
 
+    public static function windowsReady(): bool
+    {
+        static $ready = null;
+
+        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('waitlist_entries', 'windows');
+    }
+
+    public const WINDOW_RULES = [
+        'windows'        => 'nullable|array|max:14',
+        'windows.*.day'  => 'required|integer|between:0,6',
+        'windows.*.from' => 'nullable|date_format:H:i',
+        'windows.*.to'   => 'nullable|date_format:H:i',
+    ];
+
+    public static function cleanWindows(?array $windows): ?array
+    {
+        $clean = collect($windows ?? [])
+            ->map(fn ($w) => ['day' => (int) $w['day'], 'from' => ($w['from'] ?? null) ?: null, 'to' => ($w['to'] ?? null) ?: null])
+            ->unique(fn ($w) => $w['day'] . '|' . $w['from'] . '|' . $w['to'])
+            ->sortBy(fn ($w) => (($w['day'] + 6) % 7) * 10000 + (int) str_replace(':', '', (string) $w['from']))
+            ->values();
+
+        foreach ($clean as $w) {
+            if ($w['from'] && $w['to'] && $w['to'] <= $w['from']) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['windows' => 'En cada día, la hora final debe ser posterior a la inicial.']);
+            }
+        }
+
+        return $clean->isEmpty() ? null : $clean->all();
+    }
+
+    public static function windowsOf(WaitlistEntry $entry): array
+    {
+        return self::windowsReady() ? array_values(array_map(fn ($w) => ['day' => (int) $w['day'], 'from' => $w['from'] ?? null, 'to' => $w['to'] ?? null], (array) ($entry->windows ?? []))) : [];
+    }
+
+    public static function fits(WaitlistEntry $entry, Carbon $day, string $slot, string $end): bool
+    {
+        $windows = self::windowsOf($entry);
+
+        if (!$windows) {
+            $from = $entry->time_from ? substr($entry->time_from, 0, 5) : null;
+            $to = $entry->time_to ? substr($entry->time_to, 0, 5) : null;
+
+            return (!$from || $slot >= $from) && (!$to || $end <= $to);
+        }
+
+        foreach ($windows as $w) {
+            if ((int) $w['day'] === $day->dayOfWeek && (empty($w['from']) || $slot >= $w['from']) && (empty($w['to']) || $end <= $w['to'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function book(WaitlistEntry $entry, Appointment $appointment): void
     {
         $entry->update(['status' => WaitlistEntry::BOOKED, 'appointment_id' => $appointment->id]);
@@ -56,6 +112,22 @@ class Waitlist
             DB::table('waitlist_offers')->where('waitlist_entry_id', $entry->id)->where('status', 'open')
                 ->update(['status' => 'booked', 'closed_at' => now()]);
         }
+    }
+
+    public static function bookMatching(Appointment $appointment): void
+    {
+        if (!$appointment->customer_id) {
+            return;
+        }
+
+        WaitlistEntry::where('tenant_id', $appointment->tenant_id)
+            ->whereIn('status', WaitlistEntry::OPEN)
+            ->where('customer_id', $appointment->customer_id)
+            ->where('service_id', $appointment->service_id)
+            ->where('branch_id', $appointment->branch_id)
+            ->where(fn ($q) => $appointment->customer_dependent_id ? $q->where('customer_dependent_id', $appointment->customer_dependent_id) : $q->whereNull('customer_dependent_id'))
+            ->get()
+            ->each(fn (WaitlistEntry $entry) => self::book($entry, $appointment));
     }
 
     public static function openOffer(string $entryId): ?object
@@ -217,10 +289,13 @@ class Waitlist
             ->where('date_from', '<=', $date)
             ->where(fn ($q) => $q->whereNull('date_to')->orWhere('date_to', '>=', $date))
             ->where(fn ($q) => $q->whereNull('time_from')->orWhere('time_from', '<=', $start->format('H:i:s')))
-            ->where(fn ($q) => $q->whereNull('time_to')->orWhere('time_to', '>=', $end->format('H:i:s')));
+            ->where(fn ($q) => $q->whereNull('time_to')->orWhere('time_to', '>=', $end->format('H:i:s')))
+            ->when(self::windowsReady(), fn ($q) => $q->where(fn ($w) => $w->whereNull('windows')
+                ->orWhereRaw("jsonb_array_length(windows) = 0")
+                ->orWhereRaw("exists (select 1 from jsonb_array_elements(windows) as w where (w->>'day')::int = ? and (w->>'from' is null or w->>'from' <= ?) and (w->>'to' is null or w->>'to' >= ?))", [$start->dayOfWeek, $start->format('H:i'), $end->format('H:i')])));
     }
 
-    public static function slots(Tenant $tenant, WaitlistEntry $entry, int $maxDays = 5, int $scan = 21): array
+    public static function slots(Tenant $tenant, WaitlistEntry $entry, int $maxDays = 5, int $scan = 21, ?string $after = null): array
     {
         $branch = $entry->branch;
         $service = $entry->service?->loadMissing('status');
@@ -230,6 +305,12 @@ class Waitlist
         $today = now($timezone)->startOfDay();
         $from = Carbon::parse($entry->date_from->format('Y-m-d'), $timezone)->startOfDay();
         $cursor = $from->gt($today) ? $from : $today->copy();
+
+        if ($after) {
+            $next = Carbon::parse($after, $timezone)->startOfDay()->addDay();
+            $cursor = $next->gt($cursor) ? $next : $cursor;
+        }
+
         $limit = $cursor->copy()->addDays($scan - 1);
 
         if ($entry->date_to) {
@@ -237,21 +318,27 @@ class Waitlist
             $limit = $to->lt($limit) ? $to : $limit;
         }
 
-        $timeFrom = $entry->time_from ? substr($entry->time_from, 0, 5) : null;
-        $timeTo = $entry->time_to ? substr($entry->time_to, 0, 5) : null;
         $duration = (int) $service->duration_minutes;
         $scheduler = new AppointmentScheduler($tenant);
         $days = [];
+        $weekdays = collect(self::windowsOf($entry))->pluck('day')->map(fn ($d) => (int) $d)->unique()->all();
 
         while ($cursor->lte($limit) && count($days) < $maxDays) {
+            if ($weekdays && !in_array($cursor->dayOfWeek, $weekdays, true)) {
+                $cursor->addDay();
+
+                continue;
+            }
+
+            $day = $cursor->copy();
             $groups = collect($scheduler->slots($service, $branch, $cursor, $professional))
-                ->map(function (array $group) use ($timeFrom, $timeTo, $duration) {
-                    $group['slots'] = array_values(array_filter($group['slots'], function (string $slot) use ($timeFrom, $timeTo, $duration) {
+                ->map(function (array $group) use ($entry, $day, $duration) {
+                    $group['slots'] = array_values(array_filter($group['slots'], function (string $slot) use ($entry, $day, $duration) {
                         [$h, $m] = array_map('intval', explode(':', $slot));
                         $endMinutes = $h * 60 + $m + $duration;
                         $end = sprintf('%02d:%02d', intdiv($endMinutes, 60), $endMinutes % 60);
 
-                        return (!$timeFrom || $slot >= $timeFrom) && (!$timeTo || $end <= $timeTo);
+                        return self::fits($entry, $day, $slot, $end);
                     }));
 
                     return $group;
@@ -267,6 +354,12 @@ class Waitlist
             $cursor->addDay();
         }
 
-        return ['days' => $days, 'searched_until' => $cursor->copy()->subDay()->format('Y-m-d')];
+        $until = $cursor->copy()->subDay();
+
+        return [
+            'days'           => $days,
+            'searched_until' => $until->format('Y-m-d'),
+            'more'           => $until->lt($today->copy()->addYear()) && (!$entry->date_to || $until->format('Y-m-d') < $entry->date_to->format('Y-m-d')),
+        ];
     }
 }

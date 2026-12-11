@@ -37,7 +37,7 @@ export default function CustomerMessages({ customer, consents: initial, canView,
 
   const load = useCallback(() => {
     if (!canView) return;
-    api.get('/messages', { params: { customer_id: customer.id } }).then((res) => setBoard(res.data)).catch(() => setBoard(null));
+    api.get<MessagesBoard>('/messages', { params: { customer_id: customer.id } }).then((res) => setBoard(res.data)).catch(() => setBoard(null));
   }, [canView, customer.id]);
 
   useEffect(() => { load(); }, [load]);

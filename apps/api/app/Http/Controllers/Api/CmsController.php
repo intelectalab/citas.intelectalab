@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Support\Audit;
 use App\Support\Cms;
 use App\Support\PlatformLook;
-use App\Support\WebPosts;
 use App\Support\WebRubros;
 use App\Support\WebSite;
 use Illuminate\Http\Request;
@@ -62,28 +61,10 @@ class CmsController extends Controller
             ->map(fn ($type) => ($content = WebRubros::content($type['slug'])) ? ['rubro' => $type['slug'], 'name' => $type['name']] + $content : null)
             ->filter()->values();
 
-        $posts = WebPosts::ready()
-            ? DB::table('web_posts')->orderBy('created_at')->get()->map(fn ($post) => [
-                'title'        => $post->title,
-                'slug'         => $post->slug,
-                'excerpt'      => $post->excerpt,
-                'body_html'    => (string) $post->body,
-                'cover'        => $post->cover_path ? '/web/posts/' . $post->id . '/cover' : null,
-                'rubro'        => $post->business_type,
-                'author'       => $post->author,
-                'status'       => $post->status,
-                'published_at' => $post->published_at,
-                'keyword'      => $post->keyword ?? null,
-                'views'        => (int) ($post->views ?? 0),
-                'meta'         => ['title' => $post->seo_title, 'description' => $post->seo_description],
-            ])
-            : [];
-
         return response()->json([
             'landing'       => $landing,
             'landing_image' => !empty($look['image_url']) ? '/platform/files/landing' : null,
             'rubros'        => $rubros,
-            'posts'         => $posts,
         ]);
     }
 }

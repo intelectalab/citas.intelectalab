@@ -1,0 +1,292 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Cupones
+  version: 1.0.0
+  description: Respuestas de cupones que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /coupons:
+    get:
+      operationId: coupons
+      summary: Cupones de la empresa
+      responses:
+        '200':
+          description: Cupones de la empresa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CouponsList'
+    post:
+      operationId: storeCoupon
+      summary: Crea un cupón
+      responses:
+        '201':
+          description: Crea un cupón
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coupon'
+  /coupons/{coupon}:
+    put:
+      operationId: updateCoupon
+      summary: Cambia un cupón
+      parameters:
+        - in: path
+          name: coupon
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambia un cupón
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coupon'
+    delete:
+      operationId: destroyCoupon
+      summary: Borra el cupón, o lo desactiva si ya se usó
+      parameters:
+        - in: path
+          name: coupon
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Borra el cupón, o lo desactiva si ya se usó
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CouponDeleted'
+  /coupons/{coupon}/uses:
+    get:
+      operationId: getCouponUses
+      summary: Quién usó el cupón y a quién se le envió
+      parameters:
+        - in: path
+          name: coupon
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Usos y envíos del cupón
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CouponUses'
+  /coupons/{coupon}/send:
+    post:
+      operationId: sendCoupon
+      summary: Envía el cupón a los clientes elegidos por correo o WhatsApp
+      parameters:
+        - in: path
+          name: coupon
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_ids, channel, body]
+              properties:
+                customer_ids:
+                  type: array
+                  items:
+                    type: string
+                channel:
+                  type: string
+                  enum: [email, whatsapp]
+                subject:
+                  type: string
+                  nullable: true
+                body:
+                  type: string
+      responses:
+        '200':
+          description: Cuántos se enviaron y a quiénes no
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CouponSendResult'
+components:
+  schemas:
+    CouponPerson:
+      type: object
+      nullable: true
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    CouponUse:
+      type: object
+      required: [sale_id, sale_code, sale_status, counts, discount, currency, at, customer]
+      properties:
+        sale_id:
+          type: string
+        sale_code:
+          type: string
+        sale_status:
+          type: string
+        counts:
+          type: boolean
+          description: Falso si la venta se anuló
+        discount:
+          type: number
+        currency:
+          type: string
+        at:
+          type: string
+          nullable: true
+        customer:
+          $ref: '#/components/schemas/CouponPerson'
+    CouponSend:
+      type: object
+      required: [id, channel, status, status_label, error, at, customer]
+      properties:
+        id:
+          type: string
+        channel:
+          type: string
+        status:
+          type: string
+        status_label:
+          type: string
+        error:
+          type: string
+          nullable: true
+        at:
+          type: string
+          nullable: true
+        customer:
+          $ref: '#/components/schemas/CouponPerson'
+    CouponUses:
+      type: object
+      required: [coupon, uses, sends, total_discount, sent_and_used, template]
+      properties:
+        coupon:
+          $ref: '#/components/schemas/Coupon'
+        uses:
+          type: array
+          items:
+            $ref: '#/components/schemas/CouponUse'
+        sends:
+          type: array
+          items:
+            $ref: '#/components/schemas/CouponSend'
+        total_discount:
+          type: number
+        sent_and_used:
+          type: integer
+          description: Personas que recibieron el cupón y lo usaron
+        template:
+          type: object
+          required: [subject, body]
+          properties:
+            subject:
+              type: string
+            body:
+              type: string
+    CouponSendResult:
+      type: object
+      required: [sent, skipped]
+      properties:
+        sent:
+          type: integer
+        skipped:
+          type: array
+          items:
+            type: object
+            required: [name, reason]
+            properties:
+              name:
+                type: string
+              reason:
+                type: string
+    Coupon:
+      type: object
+      required: [id, code, description, discount_type, discount_value, min_purchase, max_uses, used_count, starts_on, ends_on, status, state, created_at]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        description:
+          type: string
+          nullable: true
+        discount_type:
+          type: string
+          enum: [percent, amount]
+        discount_value:
+          type: number
+        min_purchase:
+          type: number
+        max_uses:
+          type: number
+          nullable: true
+        used_count:
+          type: number
+        starts_on:
+          type: string
+          nullable: true
+        ends_on:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [active, inactive]
+        per_customer_limit:
+          type: number
+          nullable: true
+        new_customers_only:
+          type: boolean
+        service_ids:
+          type: array
+          items:
+            type: string
+        branch_ids:
+          type: array
+          items:
+            type: string
+        state:
+          type: string
+          enum: [valid, scheduled, expired, used_up, inactive]
+        created_at:
+          type: string
+    CouponsList:
+      type: object
+      required: [coupons]
+      properties:
+        coupons:
+          type: array
+          items:
+            $ref: '#/components/schemas/Coupon'
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/CouponOption'
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/CouponOption'
+    CouponOption:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    CouponDeleted:
+      type: object
+      required: [deactivated]
+      properties:
+        deactivated:
+          type: boolean

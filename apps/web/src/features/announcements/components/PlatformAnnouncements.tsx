@@ -16,21 +16,11 @@ import { DataTable, type Column } from '@/app/components/ui/table/DataTable';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError, formatDate, todayISO } from '@/features/appointments/appointments';
 import { KIND_TONE, type Announcement } from '../announcements';
+import type { AnunciosSchemas } from '@/types/panel';
 
-interface Option {
-  value: string;
-  label: string;
-}
+type Option = AnunciosSchemas['Option'];
 
-interface Payload {
-  ready: boolean;
-  message?: string;
-  items: Announcement[];
-  kinds: Option[];
-  audiences: Option[];
-  plans: Option[];
-  business_types: Option[];
-}
+type Payload = AnunciosSchemas['AnnouncementList'];
 
 const STATE: Record<Announcement['state'], { label: string; tone: string }> = {
   scheduled: { label: 'Programado', tone: 'bg-sky-50 text-sky-700' },
@@ -99,8 +89,8 @@ export default function PlatformAnnouncements() {
       setBusy(true);
       setFormError('');
       const payload = { ...form, ends_on: form.ends_on || null, link_url: form.link_url.trim() || null, link_label: form.link_label.trim() || null };
-      if (editing) await api.put(`/admin/announcements/${editing.id}`, payload);
-      else await api.post('/admin/announcements', payload);
+      if (editing) await api.put<AnunciosSchemas['Announcement']>(`/admin/announcements/${editing.id}`, payload);
+      else await api.post<AnunciosSchemas['Announcement']>('/admin/announcements', payload);
       setNotice(!form.published ? 'Anuncio guardado sin publicar: las empresas no lo ven.' : editing ? 'Anuncio guardado.' : 'Anuncio publicado.');
       setOpen(false);
       load();

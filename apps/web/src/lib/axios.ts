@@ -44,7 +44,7 @@ api.interceptors.request.use((config) => {
       config.headers.Authorization = `Bearer ${token}`;
     }
     const focus = readBranchFocus();
-    if (focus && (config.method ?? 'get').toLowerCase() === 'get' && !config.headers['X-Branch-Id']) {
+    if (focus && !config.headers['X-Branch-Id']) {
       config.headers['X-Branch-Id'] = focus;
     }
   }
@@ -64,6 +64,12 @@ api.interceptors.response.use((response) => response, (error) => {
     const debug = error.response.data.debug as { message?: string; file?: string; line?: number };
     const where = debug.file ? ` (${debug.file}:${debug.line ?? ''})` : '';
     console.warn(`Detalle del error del servidor [${error.response.status} ${error.config?.method?.toUpperCase() ?? ''} ${error.config?.url ?? ''}]: ${debug.message ?? JSON.stringify(debug)}${where}`);
+  }
+  if (axios.isAxiosError(error) && error.response?.status === 403 && error.response.data?.code === 'OUT_OF_SCOPE' && (error.config?.method ?? 'get').toLowerCase() === 'get' && typeof window !== 'undefined') {
+    const page = window.location.pathname.split('/').filter(Boolean).pop() ?? '';
+    if (/^[0-9a-f-]{36}$/i.test(page) && (error.config?.url ?? '').includes(page)) {
+      window.dispatchEvent(new CustomEvent('screen-out-of-scope', { detail: { path: window.location.pathname, message: error.response.data?.message } }));
+    }
   }
   if (axios.isAxiosError(error) && [402, 423].includes(error.response?.status ?? 0) && ['PLAN_LOCKED', 'TENANT_SUSPENDED', 'TENANT_RESTORING'].includes(error.response?.data?.code) && typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('plan-locked', { detail: error.response?.data?.message }));

@@ -1,68 +1,17 @@
-export interface HourRange {
-  opens: string;
-  closes: string;
-}
+import type { SedesSchemas } from '@/types/panel';
+export type HourRange = SedesSchemas['HourRange'];
 
-export type BranchHoursMap = Record<number, HourRange[]>;
+export type BranchHoursMap = SedesSchemas['BranchHoursMap'];
 
-export interface Branch {
-  id: string;
-  name: string;
-  address: string | null;
-  district: string | null;
-  department: string | null;
-  phone: string | null;
-  timezone: string;
-  status: 'active' | 'inactive';
-  has_hours: boolean;
-  today: HourRange[] | null;
-  open_days: number;
-  professionals_count: number;
-  rooms_count: number;
-  appointments_today: number;
-  upcoming: number;
-}
+export type Branch = SedesSchemas['Branch'];
 
-export interface BranchProfessional {
-  id: string;
-  display_name: string;
-  inactive: boolean;
-  ranges: { weekday: number; starts: string; ends: string; outside: boolean }[];
-}
+export type BranchProfessional = SedesSchemas['BranchProfessional'];
 
-export interface Room {
-  id: string;
-  name: string;
-  description: string | null;
-  kind: 'room' | 'equipment';
-  status: 'active' | 'inactive';
-  branch_id: string;
-  branch_name: string | null;
-  effective_status?: 'active' | 'inactive';
-  auto_down?: boolean;
-  down_equipment?: string[];
-  parent_id?: string | null;
-  parent_name?: string | null;
-}
+export type Room = SedesSchemas['Room'];
 
-export interface BranchDetailData extends Branch {
-  hours: BranchHoursMap;
-  professionals: BranchProfessional[];
-  rooms: Room[];
-  links_equipment?: boolean;
-  uses_rooms: boolean;
-  can_manage: boolean;
-}
+export type BranchDetailData = SedesSchemas['BranchDetailData'];
 
-export interface BranchList {
-  branches: Branch[];
-  active: number;
-  limit: number | null;
-  multi_branch: boolean;
-  can_add: boolean;
-  can_manage: boolean;
-  uses_rooms: boolean;
-}
+export type BranchList = SedesSchemas['BranchList'];
 
 export const WEEK: { weekday: number; label: string; short: string }[] = [
   { weekday: 1, label: 'Lunes', short: 'Lun' },

@@ -22,7 +22,7 @@ const jetbrainsMono = JetBrains_Mono({
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es" className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}>
-      <body className="font-sans bg-[#F2F2F2] text-slate-900 antialiased">
+      <body className="font-sans bg-[#F2F2F2] text-slate-900 antialiased" suppressHydrationWarning>
         <PlatformProvider>
           <PlatformStyle />
           <MaintenanceBanner />

@@ -1,0 +1,564 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Clases
+  version: 1.0.0
+  description: Respuestas de clases grupales que usa el panel. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /classes:
+    get:
+      operationId: classesIndex
+      summary: Clases del periodo con opciones del formulario y permisos
+      responses:
+        '200':
+          description: Tablero de clases
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassesBoardData'
+    post:
+      operationId: classesStore
+      summary: Programa una clase o una serie semanal
+      responses:
+        '201':
+          description: Clases programadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassCreated'
+  /classes/{class}:
+    get:
+      operationId: classesShow
+      summary: Detalle de una clase con inscritos y serie
+      parameters:
+        - in: path
+          name: class
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de la clase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassDetailData'
+    put:
+      operationId: classesUpdate
+      summary: Cambia una clase
+      parameters:
+        - in: path
+          name: class
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de la clase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassDetailData'
+  /classes/{class}/cancel:
+    post:
+      operationId: classesCancel
+      summary: Cancela una clase y avisa a los inscritos
+      parameters:
+        - in: path
+          name: class
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de la clase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassDetailData'
+  /classes/{class}/enrollments:
+    post:
+      operationId: classesEnroll
+      summary: Inscribe a un cliente (o a la lista de espera)
+      parameters:
+        - in: path
+          name: class
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Detalle de la clase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassDetailData'
+  /classes/{class}/attend-all:
+    post:
+      operationId: classesAttendAll
+      summary: Marca asistencia a todos los inscritos
+      parameters:
+        - in: path
+          name: class
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de la clase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassDetailData'
+  /class-enrollments/{enrollment}/leave:
+    post:
+      operationId: classEnrollmentLeave
+      summary: Saca a un inscrito de la clase
+      parameters:
+        - in: path
+          name: enrollment
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de la clase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassDetailData'
+  /class-enrollments/{enrollment}/promote:
+    post:
+      operationId: classEnrollmentPromote
+      summary: Pasa a alguien de la lista de espera a la clase
+      parameters:
+        - in: path
+          name: enrollment
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de la clase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassDetailData'
+  /class-enrollments/{enrollment}/attendance:
+    post:
+      operationId: classEnrollmentAttendance
+      summary: Marca si asistió o faltó
+      parameters:
+        - in: path
+          name: enrollment
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de la clase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassDetailData'
+  /class-enrollments/{enrollment}/charge:
+    post:
+      operationId: classEnrollmentCharge
+      summary: Crea la venta de la inscripción
+      parameters:
+        - in: path
+          name: enrollment
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de la clase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassDetailData'
+  /class-enrollments/{enrollment}/package:
+    post:
+      operationId: classEnrollmentPackage
+      summary: Paga la inscripción con un paquete
+      parameters:
+        - in: path
+          name: enrollment
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de la clase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassDetailData'
+components:
+  schemas:
+    ClassCreated:
+      type: object
+      required: [class, created, skipped]
+      properties:
+        class:
+          $ref: '#/components/schemas/ClassSession'
+        created:
+          type: number
+        skipped:
+          type: array
+          items:
+            type: object
+            required: [date, reason]
+            properties:
+              date:
+                type: string
+              reason:
+                type: string
+    ClassState:
+      type: string
+      enum: [open, full, running, done, cancelled]
+    ClassEnrollmentStatus:
+      type: string
+      enum: [enrolled, waitlist, attended, no_show, cancelled]
+    ClassSession:
+      type: object
+      required: [id, title, status, state, state_label, starts_at, ends_at, date, time, end_time, capacity, taken, free, waitlist, attended, no_show, online_booking, notes, series_id, cancel_reason, cancelled_at, service, professional, branch, room]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+          enum: [scheduled, cancelled]
+        state:
+          $ref: '#/components/schemas/ClassState'
+        state_label:
+          type: string
+        starts_at:
+          type: string
+        ends_at:
+          type: string
+        date:
+          type: string
+        time:
+          type: string
+        end_time:
+          type: string
+        capacity:
+          type: number
+        taken:
+          type: number
+        free:
+          type: number
+        waitlist:
+          type: number
+        attended:
+          type: number
+        no_show:
+          type: number
+        online_booking:
+          type: boolean
+        notes:
+          type: string
+          nullable: true
+        series_id:
+          type: string
+          nullable: true
+        cancel_reason:
+          type: string
+          nullable: true
+        cancelled_at:
+          type: string
+          nullable: true
+        service:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            price:
+              type: number
+            duration_minutes:
+              type: number
+        professional:
+          type: object
+          required: [id, display_name, color_code]
+          properties:
+            id:
+              type: string
+            display_name:
+              type: string
+            color_code:
+              type: string
+              nullable: true
+          nullable: true
+        branch:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        room:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+    ClassEnrollment:
+      type: object
+      required: [id, status, status_label, source, source_label, position, created_at, promoted, customer, paid, paid_with, paid_label, sale, package, has_package, membership]
+      properties:
+        id:
+          type: string
+        status:
+          $ref: '#/components/schemas/ClassEnrollmentStatus'
+        status_label:
+          type: string
+        source:
+          type: string
+          enum: [staff, portal, online]
+        source_label:
+          type: string
+        position:
+          type: number
+          nullable: true
+        created_at:
+          type: string
+        promoted:
+          type: boolean
+        customer:
+          type: object
+          required: [id, name, phone, email]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            phone:
+              type: string
+              nullable: true
+            email:
+              type: string
+              nullable: true
+          nullable: true
+        paid:
+          type: boolean
+        paid_with:
+          type: string
+          enum: [sale, package, membership]
+          nullable: true
+        paid_label:
+          type: string
+          nullable: true
+        sale:
+          type: object
+          required: [id, code, status, total, balance]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            status:
+              type: string
+            total:
+              type: number
+            balance:
+              type: number
+          nullable: true
+        package:
+          type: object
+          required: [id, code, name]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+              nullable: true
+            name:
+              type: string
+              nullable: true
+          nullable: true
+        has_package:
+          type: boolean
+        membership:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+    ClassOptions:
+      type: object
+      required: [branches, services, professionals, rooms]
+      properties:
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        services:
+          type: array
+          items:
+            type: object
+            required: [id, name, capacity, duration_minutes, price, professional_ids]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              capacity:
+                type: number
+              duration_minutes:
+                type: number
+              price:
+                type: number
+              branch_ids:
+                type: array
+                items:
+                  type: string
+              professional_ids:
+                type: array
+                items:
+                  type: string
+        professionals:
+          type: array
+          items:
+            type: object
+            required: [id, display_name, branch_ids]
+            properties:
+              id:
+                type: string
+              display_name:
+                type: string
+              branch_ids:
+                type: array
+                items:
+                  type: string
+        rooms:
+          type: array
+          items:
+            type: object
+            required: [id, name, branch_id]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              branch_id:
+                type: string
+    ClassCan:
+      type: object
+      required: [create, edit, cancel, charge, packages, override, customers]
+      properties:
+        create:
+          type: boolean
+        edit:
+          type: boolean
+        cancel:
+          type: boolean
+        charge:
+          type: boolean
+        packages:
+          type: boolean
+        override:
+          type: boolean
+        customers:
+          type: boolean
+    ClassesBoardData:
+      type: object
+      required: [classes, options, can, rules, max_weeks]
+      properties:
+        classes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClassSession'
+        options:
+          $ref: '#/components/schemas/ClassOptions'
+        can:
+          $ref: '#/components/schemas/ClassCan'
+        rules:
+          type: object
+          required: [waitlist, auto_promote]
+          properties:
+            waitlist:
+              type: boolean
+            auto_promote:
+              type: boolean
+        max_weeks:
+          type: number
+    ClassDetailData:
+      allOf:
+        -
+          $ref: '#/components/schemas/ClassSession'
+        -
+          type: object
+          required: [enrollments, series, options, can, rules]
+          properties:
+            enrollments:
+              type: array
+              items:
+                $ref: '#/components/schemas/ClassEnrollment'
+            series:
+              type: array
+              items:
+                $ref: '#/components/schemas/ClassSession'
+            options:
+              $ref: '#/components/schemas/ClassOptions'
+            can:
+              $ref: '#/components/schemas/ClassCan'
+            rules:
+              type: object
+              required: [waitlist]
+              properties:
+                waitlist:
+                  type: boolean
+            result:
+              type: object
+              properties:
+                promoted:
+                  oneOf:
+                    -
+                      type: number
+                    -
+                      type: string
+                  nullable: true
+                notified:
+                  type: number
+                paid_sales:
+                  type: array
+                  items:
+                    type: string
+                status:
+                  type: string
+                marked:
+                  type: number
+                sale:
+                  type: object
+                  required: [id, code, status, total]
+                  properties:
+                    id:
+                      type: string
+                    code:
+                      type: string
+                    status:
+                      type: string
+                    total:
+                      type: number

@@ -43,6 +43,7 @@ final class TenantRecords
         'recall'             => 'recalls',
         'record_template'    => 'record_templates',
         'room'               => 'rooms',
+        'schedule'           => 'professional_schedules',
         'service_category'   => 'service_categories',
         'service'            => 'services',
         'role'               => 'roles',
@@ -75,6 +76,11 @@ final class TenantRecords
         'api/billing/transfers/{id}/voucher'           => ['id' => 'plan_payments'],
         'api/support/tickets/{ticket}/files/{message}' => ['message' => 'saas_support_messages'],
         'api/membership-plans/{plan}'                  => ['plan' => 'membership_plans'],
+        'api/availability-blocks/{id}/notify-customers' => ['id' => 'availability_blocks'],
+        'api/currency/changes/{change}/undo'           => ['change' => 'currency_changes'],
+        'api/currency/rates/{rate}'                    => ['rate' => 'exchange_rates'],
+        'api/blog-posts/{post}'                        => ['post' => 'blog_posts'],
+        'api/blog-posts/{post}/cover'                  => ['post' => 'blog_posts'],
     ];
 
     private static array $tenanted = [];

@@ -8,7 +8,7 @@ import { ClipboardList } from 'lucide-react';
 import { api } from '@/lib/axios';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Switch from '@/app/components/common/Switch';
-import RecordFieldsEditor from './RecordFieldsEditor';
+import SheetFields from './SheetFields';
 import type { RecordField, RecordTemplate, TemplateService } from '../records';
 
 interface FormRecordTemplateProps {
@@ -87,21 +87,14 @@ export default function FormRecordTemplate({ isOpen, onClose, initialData, servi
     <FormDrawer
       isOpen={isOpen}
       onClose={onClose}
-      title={initialData ? `Editar ficha: ${initialData.name}` : 'Nueva ficha'}
-      subtitle={initialData ? 'Los cambios valen para las fichas que se llenen desde ahora' : 'Define qué se llena al atender'}
+      title={initialData ? `Servicios y datos de ${initialData.name}` : 'Nueva ficha'}
+      subtitle={initialData ? 'Descripción, privacidad y servicios que la usan' : 'Define qué se llena al atender'}
       icon={<ClipboardList size={20} />}
       maxWidth="max-w-2xl"
     >
       <div className="flex flex-col h-full justify-between">
         <form id={formId} onSubmit={handleSubmit} className="space-y-6 overflow-y-auto flex-1 pr-1 pb-4">
-          {initialData && initialData.records_count > 0 && (
-            <p className="text-xs text-slate-600 bg-slate-100 border border-slate-200/70 rounded-lg px-3 py-2">
-              Hay {initialData.records_count} {initialData.records_count === 1 ? 'ficha llenada' : 'fichas llenadas'} con esta plantilla.
-              No cambian: cada una conserva los campos con los que se llenó.
-            </p>
-          )}
-
-          <div className="space-y-4">
+          {!initialData && (
             <div>
               <label className={labelClass}>Nombre de la ficha *</label>
               <input
@@ -115,26 +108,35 @@ export default function FormRecordTemplate({ isOpen, onClose, initialData, servi
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
-            <div>
-              <label className={labelClass}>Descripción</label>
-              <input
-                type="text"
-                maxLength={255}
-                placeholder="Para qué se usa"
-                className={inputClass}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
+          )}
+
+          {initialData && (
+            <p className="text-xs text-slate-600 bg-slate-100 border border-slate-200/70 rounded-lg px-3 py-2" data-sheet-hint>
+              El nombre, los campos y el consentimiento se cambian sobre la hoja de la ficha. Aquí eliges la descripción, quién la ve y qué servicios la usan.
+            </p>
+          )}
+
+          <div>
+            <label className={labelClass}>Descripción</label>
+            <input
+              type="text"
+              maxLength={255}
+              placeholder="Para qué se usa"
+              className={inputClass}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
           </div>
 
+          {!initialData && (
           <div className="space-y-3 pt-5 border-t border-slate-100">
             <div>
               <span className={blockTitle}>Campos ({fields.length})</span>
               <span className="block text-xs text-slate-500">Lo que se llena en cada atención, en este orden.</span>
             </div>
-            <RecordFieldsEditor value={fields} onChange={setFields} />
+            <SheetFields fields={fields} onChange={setFields} />
           </div>
+          )}
 
           <div className="space-y-3 pt-5 border-t border-slate-100" data-template-privacy>
             <label className="flex items-start justify-between gap-3 text-sm font-semibold text-slate-700">
@@ -153,6 +155,7 @@ export default function FormRecordTemplate({ isOpen, onClose, initialData, servi
             </label>
           </div>
 
+          {!initialData && (
           <div className="space-y-3 pt-5 border-t border-slate-100">
             <div>
               <span className={blockTitle}>Consentimiento informado</span>
@@ -171,6 +174,7 @@ export default function FormRecordTemplate({ isOpen, onClose, initialData, servi
               <Switch checked={requireConsent} onChange={setRequireConsent} label="El consentimiento es obligatorio" />
             </label>
           </div>
+          )}
 
           <div className="space-y-3 pt-5 border-t border-slate-100">
             <div>

@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, ReceiptText, XCircle } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import { useAuth } from '@/hooks/useAuth';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
@@ -47,7 +48,7 @@ export default function PlatformCollections() {
 
   const load = useCallback(() => {
     if (tab === 'overdue' || tab === 'cancellations' || tab === 'documents' || tab === 'notices') return;
-    api.get('/admin/billing/transfers', { params: { status: tab } })
+    api.get<PlataformaSchemas['TransferList']>('/admin/billing/transfers', { params: { status: tab } })
       .then((res) => { setRows(res.data.transfers); setCounts(res.data.counts ?? {}); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar los cobros.')));
   }, [tab]);
@@ -71,7 +72,7 @@ export default function PlatformCollections() {
     try {
       setBusy(action);
       setError('');
-      await api.post(`/admin/billing/transfers/${open.id}/${action}`, action === 'reject' ? { reason } : {});
+      await api.post<PlataformaSchemas['TransferReviewed']>(`/admin/billing/transfers/${open.id}/${action}`, action === 'reject' ? { reason } : {});
       setNotice(action === 'approve' ? `Aprobado: el plan de ${open.tenant?.name} quedó renovado y le avisamos.` : `Le avisamos a ${open.tenant?.name} que no pudimos confirmar su pago.`);
       setOpen(null);
       load();

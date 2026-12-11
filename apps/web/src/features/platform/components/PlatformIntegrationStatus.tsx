@@ -6,29 +6,10 @@ import { useEffect, useState } from 'react';
 import { Activity } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
+import type { PlataformaSchemas } from '@/types/panel';
 
-type State = 'on' | 'simulated' | 'error' | 'off';
-
-interface PlatformItem {
-  key: string;
-  name: string;
-  purpose: string;
-  where: string;
-  state: State;
-  state_label: string;
-  provider: string | null;
-  detail: string | null;
-}
-
-interface TenantKind {
-  kind: string;
-  name: string;
-  on: number;
-  simulated: number;
-  error: number;
-  off: number;
-  providers: { provider: string; count: number }[];
-}
+type State = PlataformaSchemas['IntegrationState'];
+type Status = PlataformaSchemas['PlatformIntegrationStatus'];
 
 const TONES: Record<State, string> = {
   on: 'bg-emerald-50 text-emerald-700',
@@ -40,11 +21,11 @@ const TONES: Record<State, string> = {
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4';
 
 export default function PlatformIntegrationStatus() {
-  const [data, setData] = useState<{ platform: PlatformItem[]; tenants: TenantKind[] } | null>(null);
+  const [data, setData] = useState<Status | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('/admin/integrations/status').then((res) => setData(res.data)).catch((err) => setError(apiError(err, 'No se pudo leer el estado de las integraciones.')));
+    api.get<Status>('/admin/integrations/status').then((res) => setData(res.data)).catch((err) => setError(apiError(err, 'No se pudo leer el estado de las integraciones.')));
   }, []);
 
   return (

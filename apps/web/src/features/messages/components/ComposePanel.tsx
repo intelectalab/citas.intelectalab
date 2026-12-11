@@ -13,7 +13,7 @@ import CustomerPicker, { type PickedCustomer } from '@/features/customers/compon
 import { apiError, todayISO } from '@/features/appointments/appointments';
 import { useAuth } from '@/hooks/useAuth';
 import MessageFields from './MessageFields';
-import { STARTERS, outcomeOf, type EmailState, type Message } from '../messages';
+import { STARTERS, outcomeOf, type CustomerChannels, type EmailState, type Message } from '../messages';
 
 interface ComposePanelProps {
   isOpen: boolean;
@@ -45,7 +45,7 @@ export default function ComposePanel({ isOpen, onClose, customer = null, editing
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [channel, setChannel] = useState<'email' | 'whatsapp'>('email');
-  const [channels, setChannels] = useState<{ email: { available: boolean; reason: string | null }; whatsapp: { available: boolean; reason: string | null }; variables: { token: string; label: string }[] } | null>(null);
+  const [channels, setChannels] = useState<CustomerChannels | null>(null);
 
   const company = user?.tenant?.name ?? '';
 
@@ -79,7 +79,7 @@ export default function ComposePanel({ isOpen, onClose, customer = null, editing
     setChannel('email');
     setChannels(null);
     if (!picked) return;
-    api.get(`/customers/${picked.id}/channels`)
+    api.get<CustomerChannels>(`/customers/${picked.id}/channels`)
       .then((res) => setChannels(res.data))
       .catch(() => setChannels(null));
     api.get(`/customers/${picked.id}`)
@@ -107,8 +107,8 @@ export default function ComposePanel({ isOpen, onClose, customer = null, editing
       setSaving(true);
       setError('');
       const res = editing
-        ? await api.put(`/messages/${editing.id}`, payload)
-        : await api.post('/messages', { ...payload, customer_id: picked?.id, channel });
+        ? await api.put<Message>(`/messages/${editing.id}`, payload)
+        : await api.post<Message>('/messages', { ...payload, customer_id: picked?.id, channel });
       const message: Message = res.data;
       const notice = message.status === 'scheduled'
         ? `Mensaje programado para el ${new Date(message.scheduled_at!).toLocaleString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false })}. Puedes cambiarlo o cancelarlo mientras no salga.`

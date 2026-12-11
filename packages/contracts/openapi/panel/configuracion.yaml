@@ -1,0 +1,2419 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Configuración y empresa
+  version: 1.0.0
+  description: "Respuestas de configuración, personalización, empresa, catálogos (estados, tipos de documento, especialidades), primeros pasos, inicio y contactos que usa el panel. Los tipos se generan con npm run contracts en la raíz."
+servers:
+  - url: /api
+paths:
+  /tenant-settings:
+    get:
+      operationId: getTenantSettings
+      summary: Configuración de la empresa con sus módulos y reglas
+      responses:
+        '200':
+          description: Configuración de la empresa con sus módulos y reglas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantSettings'
+    put:
+      operationId: putTenantSettings
+      summary: Guardar la configuración
+      responses:
+        '200':
+          description: Guardar la configuración
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantSettings'
+  /tenant-settings/signup:
+    put:
+      operationId: putTenantSettingsSignup
+      summary: Permitir o no que los clientes creen su cuenta solos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [allow]
+              properties:
+                allow: {type: boolean}
+      responses:
+        '200':
+          description: Registro de clientes guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanySignup'
+  /tenant-settings/code:
+    post:
+      operationId: postTenantSettingsCode
+      summary: Cambiar el código de empresa por uno nuevo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: {type: boolean}
+      responses:
+        '200':
+          description: Código nuevo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyCode'
+  /settings/rules:
+    get:
+      operationId: getSettingsRules
+      summary: Catálogo de reglas con su valor y el de fábrica
+      responses:
+        '200':
+          description: Catálogo de reglas con su valor y el de fábrica
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogRules'
+  /settings/rules/{key}:
+    put:
+      operationId: putSettingsRulesBykey
+      summary: Cambiar una regla
+      parameters:
+        - in: path
+          name: key
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambiar una regla
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogRuleSaved'
+  /settings/rules/{key}/reset:
+    post:
+      operationId: postSettingsRulesBykeyReset
+      summary: Volver una regla a como viene de fábrica
+      parameters:
+        - in: path
+          name: key
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Volver una regla a como viene de fábrica
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogRuleSaved'
+  /currency:
+    get:
+      operationId: getCurrency
+      summary: Moneda de la empresa y su historial
+      responses:
+        '200':
+          description: Moneda de la empresa y su historial
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrencyData'
+    put:
+      operationId: putCurrency
+      summary: Cambiar la moneda
+      responses:
+        '200':
+          description: Cambiar la moneda
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrencyData'
+  /currency/records/preview:
+    post:
+      operationId: postCurrencyRecordsPreview
+      summary: Ver qué cambia al pasar los registros a otra moneda
+      responses:
+        '200':
+          description: Ver qué cambia al pasar los registros a otra moneda
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrencyPreview'
+  /currency/records:
+    post:
+      operationId: postCurrencyRecords
+      summary: Pasar los registros a otra moneda
+      responses:
+        '200':
+          description: Pasar los registros a otra moneda
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrencyApplied'
+  /currency/catalog/preview:
+    post:
+      operationId: postCurrencyCatalogPreview
+      summary: Ver cómo quedan los precios del catálogo con el tipo de cambio
+      responses:
+        '200':
+          description: Ver cómo quedan los precios del catálogo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrencyCatalogPreview'
+  /currency/catalog:
+    post:
+      operationId: postCurrencyCatalog
+      summary: Convertir los precios del catálogo a la moneda de la empresa
+      responses:
+        '200':
+          description: Convertir los precios del catálogo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrencyApplied'
+  /currency/changes/{change}/undo:
+    post:
+      operationId: postCurrencyChangeUndo
+      summary: Deshacer un cambio de moneda
+      parameters:
+        - {name: change, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Deshacer un cambio de moneda
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrencyUndone'
+  /currency/rates:
+    get:
+      operationId: getCurrencyRates
+      summary: Tipo de cambio del día de cada moneda y los últimos anotados
+      responses:
+        '200':
+          description: Tipo de cambio del día
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRates'
+    post:
+      operationId: postCurrencyRates
+      summary: Anotar a mano el tipo de cambio de un día
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currency, rate, date]
+              properties:
+                currency: {type: string}
+                rate: {type: number}
+                date: {type: string}
+      responses:
+        '200':
+          description: Tipo de cambio guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRatesSaved'
+  /currency/rates/refresh:
+    post:
+      operationId: postCurrencyRatesRefresh
+      summary: Traer ahora el tipo de cambio del proveedor
+      responses:
+        '200':
+          description: Tipo de cambio traído
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRatesSaved'
+  /currency/rates/{rate}:
+    delete:
+      operationId: deleteCurrencyRate
+      summary: Quitar un tipo de cambio escrito a mano
+      parameters:
+        - {name: rate, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Tipo de cambio quitado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRatesSaved'
+  /data-exports:
+    get:
+      operationId: getDataExports
+      summary: Descargas de datos hechas por la empresa
+      responses:
+        '200':
+          description: Descargas de datos hechas por la empresa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataExports'
+  /company:
+    get:
+      operationId: getCompany
+      summary: "Datos de la empresa, plan y uso"
+      responses:
+        '200':
+          description: "Datos de la empresa, plan y uso"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyProfileData'
+    put:
+      operationId: putCompany
+      summary: Cambiar los datos de la empresa
+      responses:
+        '200':
+          description: Cambiar los datos de la empresa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyProfileData'
+  /statuses:
+    get:
+      operationId: getStatuses
+      summary: "Estados de servicios, profesionales y otros"
+      responses:
+        '200':
+          description: "Estados de servicios, profesionales y otros"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Status'
+  /type-documents:
+    get:
+      operationId: getTypeDocuments
+      summary: Tipos de documento de identidad
+      responses:
+        '200':
+          description: Tipos de documento de identidad
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TypeDocument'
+  /specialties:
+    get:
+      operationId: getSpecialties
+      summary: Especialidades de la empresa
+      responses:
+        '200':
+          description: Especialidades de la empresa
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Specialty'
+    post:
+      operationId: postSpecialties
+      summary: Crear una especialidad
+      responses:
+        '201':
+          description: Crear una especialidad
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Specialty'
+  /specialties/{specialty}:
+    parameters:
+      - in: path
+        name: specialty
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: putSpecialty
+      summary: Cambiar el nombre de una especialidad
+      responses:
+        '200':
+          description: Especialidad actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Specialty'
+    delete:
+      operationId: deleteSpecialty
+      summary: Eliminar una especialidad (se quita de los profesionales que la tenían)
+      responses:
+        '200':
+          description: Especialidad eliminada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpecialtyDeleted'
+  /branding:
+    get:
+      operationId: getBranding
+      summary: "Marca, textos del portal, documentos y códigos"
+      responses:
+        '200':
+          description: "Marca, textos del portal, documentos y códigos"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandPayload'
+    put:
+      operationId: putBranding
+      summary: Guardar colores y nombre corto
+      responses:
+        '200':
+          description: Guardar colores y nombre corto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandData'
+  /branding/portal:
+    put:
+      operationId: putBrandingPortal
+      summary: Guardar los textos del portal
+      responses:
+        '200':
+          description: Guardar los textos del portal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandPayload'
+  /branding/privacy:
+    put:
+      operationId: putBrandingPrivacy
+      summary: Guardar la política de privacidad
+      responses:
+        '200':
+          description: Guardar la política de privacidad
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandPayload'
+  /branding/documents:
+    put:
+      operationId: putBrandingDocuments
+      summary: Guardar cómo salen los documentos
+      responses:
+        '200':
+          description: Guardar cómo salen los documentos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandPayload'
+  /branding/codes:
+    put:
+      operationId: putBrandingCodes
+      summary: Guardar los prefijos de los códigos
+      responses:
+        '200':
+          description: Guardar los prefijos de los códigos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandPayload'
+  /tenant/onboarding:
+    get:
+      operationId: getTenantOnboarding
+      summary: Primeros pasos
+      responses:
+        '200':
+          description: Primeros pasos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingData'
+  /tenant/onboarding/hide:
+    post:
+      operationId: postTenantOnboardingHide
+      summary: Ocultar los primeros pasos
+      responses:
+        '200':
+          description: Ocultar los primeros pasos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingHidden'
+  /tenant/sample-data:
+    get:
+      operationId: getTenantSampleData
+      summary: Estado de los datos de ejemplo
+      responses:
+        '200':
+          description: Estado de los datos de ejemplo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SampleStatus'
+    post:
+      operationId: postTenantSampleData
+      summary: Cargar datos de ejemplo
+      responses:
+        '201':
+          description: Cargar datos de ejemplo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SampleLoaded'
+    delete:
+      operationId: deleteTenantSampleData
+      summary: Borrar los datos de ejemplo
+      responses:
+        '200':
+          description: Borrar los datos de ejemplo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SampleRemoved'
+  /dashboard:
+    get:
+      operationId: getDashboard
+      summary: Resumen de inicio
+      responses:
+        '200':
+          description: Resumen de inicio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardData'
+  /tenant-contacts:
+    get:
+      operationId: getTenantContacts
+      summary: Contactos de las empresas (plataforma)
+      responses:
+        '200':
+          description: Contactos de las empresas (plataforma)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TenantContact'
+components:
+  schemas:
+    AppointmentStatus:
+      type: object
+      required: [key, name, default_name, tone]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        default_name:
+          type: string
+        tone:
+          type: string
+          enum: [warn, info, accent, ok, muted, bad]
+    CurrencyInfo:
+      type: object
+      required: [code, name, symbol, decimals]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        symbol:
+          type: string
+        decimals:
+          type: number
+        is_active:
+          type: boolean
+    BrandColors:
+      type: object
+      required: [primary, accent, menu]
+      properties:
+        primary:
+          type: string
+        accent:
+          type: string
+        menu:
+          type: string
+    TenantBranding:
+      type: object
+      required: [primary, accent, menu, short_name, logo_url, logo_dark_url]
+      properties:
+        primary:
+          type: string
+          nullable: true
+        accent:
+          type: string
+          nullable: true
+        menu:
+          type: string
+          nullable: true
+        short_name:
+          type: string
+          nullable: true
+        logo_url:
+          type: string
+          nullable: true
+        logo_dark_url:
+          type: string
+          nullable: true
+    SettingsModule:
+      type: object
+      required: [key, name, is_core, enabled, can_toggle, locked]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        is_core:
+          type: boolean
+        enabled:
+          type: boolean
+        can_toggle:
+          type: boolean
+        locked:
+          type: string
+          enum: [core, plan, platform, no_subscription]
+          nullable: true
+    CompanySignup:
+      type: object
+      required: [allow_customer_signup, message]
+      properties:
+        allow_customer_signup: {type: boolean}
+        message: {type: string}
+    CompanyCode:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}
+    ExchangeRateCurrency:
+      type: object
+      required: [code, name, symbol, decimals]
+      properties:
+        code: {type: string}
+        name: {type: string}
+        symbol: {type: string}
+        decimals: {type: integer}
+    ExchangeRates:
+      type: object
+      required: [ready, base, today, provider, current, recent]
+      properties:
+        ready: {type: boolean}
+        base: {$ref: '#/components/schemas/ExchangeRateCurrency'}
+        today: {type: string}
+        provider: {type: string, nullable: true}
+        current:
+          type: array
+          items:
+            type: object
+            required: [currency, rate, date, source, manual, is_today]
+            properties:
+              currency: {$ref: '#/components/schemas/ExchangeRateCurrency'}
+              rate: {type: number, nullable: true}
+              date: {type: string, nullable: true}
+              source: {type: string, nullable: true}
+              manual: {type: boolean}
+              is_today: {type: boolean}
+        recent:
+          type: array
+          items:
+            type: object
+            required: [id, currency, rate, date, source, manual, by]
+            properties:
+              id: {type: string}
+              currency: {$ref: '#/components/schemas/ExchangeRateCurrency'}
+              rate: {type: number}
+              date: {type: string}
+              source: {type: string}
+              manual: {type: boolean}
+              by: {type: string, nullable: true}
+    ExchangeRatesSaved:
+      allOf:
+        - $ref: '#/components/schemas/ExchangeRates'
+        - type: object
+          required: [message]
+          properties:
+            message: {type: string}
+    TenantSettings:
+      type: object
+      required: [tenant, modules, vocabulary]
+      properties:
+        tenant:
+          type: object
+          required: [name, code, business_type_name, plan_name, allow_customer_signup]
+          properties:
+            name:
+              type: string
+            code:
+              type: string
+            allow_customer_signup:
+              type: boolean
+            business_type_name:
+              type: string
+              nullable: true
+            plan_name:
+              type: string
+              nullable: true
+        modules:
+          type: array
+          items:
+            $ref: '#/components/schemas/SettingsModule'
+        vocabulary:
+          type: object
+          required: [defaults, overrides]
+          properties:
+            defaults:
+              type: object
+              additionalProperties:
+                type: string
+            overrides:
+              type: object
+              additionalProperties:
+                type: string
+        dependents:
+          type: object
+          required: [enabled]
+          properties:
+            enabled:
+              type: boolean
+        appointment_statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppointmentStatus'
+        booking_rules:
+          allOf:
+            -
+              $ref: '#/components/schemas/BookingRules'
+            -
+              type: object
+              required: [uses_confirmation]
+              properties:
+                uses_confirmation:
+                  type: boolean
+                pending_upcoming:
+                  type: number
+        resources:
+          type: object
+          required: [equipment_down]
+          properties:
+            equipment_down:
+              $ref: '#/components/schemas/EquipmentDown'
+          nullable: true
+        sales_rules:
+          type: object
+          required: [prices_include_tax, tax_rate, require_open_cash, partial_payments, cash_tolerance]
+          properties:
+            prices_include_tax:
+              type: boolean
+            tax_rate:
+              type: number
+            require_open_cash:
+              type: boolean
+            partial_payments:
+              type: boolean
+            cash_tolerance:
+              type: number
+            auto_register:
+              type: boolean
+            refund_days:
+              type: number
+            pay_before_service:
+              type: boolean
+            arrive_minutes:
+              type: number
+            cash_review_over:
+              type: number
+            refund_approval_over:
+              type: number
+            tips_enabled:
+              type: boolean
+            max_discount:
+              type: number
+          nullable: true
+        commission_rules:
+          type: object
+          required: [base, on_products, on_package_use, auto_approve]
+          properties:
+            base:
+              type: string
+              enum: [net, gross]
+            on_products:
+              type: boolean
+            on_package_use:
+              type: boolean
+            auto_approve:
+              type: boolean
+          nullable: true
+        inventory_rules:
+          type: object
+          required: [allow_negative, consume_on_service, transfer_two_step, cost_method, alert_min_stock]
+          properties:
+            allow_negative:
+              type: boolean
+            consume_on_service:
+              type: boolean
+            transfer_two_step:
+              type: boolean
+            cost_method:
+              $ref: '#/components/schemas/CostMethod'
+            alert_min_stock:
+              type: boolean
+          nullable: true
+        loyalty_rules:
+          type: object
+          required: [points_enabled, amount_per_point, point_value, min_redeem_points, points_validity_days, gift_cards_enabled, gift_card_validity_days]
+          properties:
+            points_enabled:
+              type: boolean
+            amount_per_point:
+              type: number
+            point_value:
+              type: number
+            min_redeem_points:
+              type: number
+            points_validity_days:
+              type: number
+            gift_cards_enabled:
+              type: boolean
+            gift_card_validity_days:
+              type: number
+            vip_multiplier:
+              type: number
+          nullable: true
+        quote_rules:
+          type: object
+          required: [validity_days, allow_installments, auto_create_sale, track_clinical_zones]
+          properties:
+            validity_days:
+              type: number
+            allow_installments:
+              type: boolean
+            auto_create_sale:
+              type: boolean
+            track_clinical_zones:
+              type: boolean
+            plan_validity_days:
+              type: number
+            cancel_policy:
+              $ref: '#/components/schemas/QuoteCancelPolicy'
+            portal_accept:
+              type: boolean
+          nullable: true
+        walkin_rules:
+          type: object
+          required: [self_checkin, max_wait]
+          properties:
+            self_checkin:
+              type: boolean
+            max_wait:
+              type: number
+          nullable: true
+        classes_rules:
+          type: object
+          required: [waitlist, auto_promote, portal_leave_hours]
+          properties:
+            waitlist:
+              type: boolean
+            auto_promote:
+              type: boolean
+            portal_leave_hours:
+              type: number
+          nullable: true
+        waitlist_rules:
+          type: object
+          required: [enabled, notify_mode, reply_hours]
+          properties:
+            enabled:
+              type: boolean
+            notify_mode:
+              type: string
+              enum: [all, first]
+            reply_hours:
+              type: number
+            offers_ready:
+              type: boolean
+          nullable: true
+        membership_rules:
+          type: object
+          required: [grace_days]
+          properties:
+            grace_days:
+              type: number
+          nullable: true
+        penalty_rules:
+          type: object
+          required: [enabled, no_show_percent, late_cancel_percent, window_hours]
+          properties:
+            enabled:
+              type: boolean
+            no_show_percent:
+              type: number
+            late_cancel_percent:
+              type: number
+            window_hours:
+              type: number
+          nullable: true
+        booking_misses:
+          type: object
+          required: [action, limit, block_days]
+          properties:
+            action:
+              $ref: '#/components/schemas/MissAction'
+            limit:
+              type: number
+            block_days:
+              type: number
+            count_late_cancel:
+              type: boolean
+            window_hours:
+              type: number
+            deposit_percent:
+              type: number
+          nullable: true
+        payment_rules:
+          type: object
+          required: [require_deposit, deposit_minutes, deposit_refund_hours, link_hours, booking]
+          properties:
+            require_deposit:
+              type: boolean
+            deposit_minutes:
+              type: number
+            deposit_refund_hours:
+              type: number
+            deposit_on_cancel:
+              type: string
+              enum: [credit, refund]
+            link_hours:
+              type: number
+            booking:
+              type: boolean
+          nullable: true
+        session_idle_minutes:
+          type: number
+        session_idle_roles:
+          type: array
+          items:
+            type: object
+            required: [id, name, minutes]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              minutes:
+                type: number
+                nullable: true
+        help_enabled:
+          type: boolean
+        mfa_admin:
+          type: boolean
+        lock_attempts:
+          type: number
+        mfa_ready:
+          type: boolean
+        session_portal_idle_minutes:
+          type: number
+        customer_groups:
+          type: object
+          required: [inactive_days, frequent_visits, vip_spend]
+          properties:
+            inactive_days:
+              type: number
+            frequent_visits:
+              type: number
+            vip_spend:
+              type: number
+            manager_scope:
+              type: string
+              enum: [branch, choose]
+          nullable: true
+        factory:
+          $ref: '#/components/schemas/TenantSettingsFactory'
+    TenantSettingsFactory:
+      type: object
+      properties:
+        tenant:
+          type: object
+          required: [name, code, business_type_name, plan_name]
+          properties:
+            name:
+              type: string
+            code:
+              type: string
+            allow_customer_signup:
+              type: boolean
+            business_type_name:
+              type: string
+              nullable: true
+            plan_name:
+              type: string
+              nullable: true
+        modules:
+          type: array
+          items:
+            $ref: '#/components/schemas/SettingsModule'
+        vocabulary:
+          type: object
+          required: [defaults, overrides]
+          properties:
+            defaults:
+              type: object
+              additionalProperties:
+                type: string
+            overrides:
+              type: object
+              additionalProperties:
+                type: string
+        dependents:
+          type: object
+          required: [enabled]
+          properties:
+            enabled:
+              type: boolean
+        appointment_statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppointmentStatus'
+        booking_rules:
+          allOf:
+            -
+              $ref: '#/components/schemas/BookingRules'
+            -
+              type: object
+              required: [uses_confirmation]
+              properties:
+                uses_confirmation:
+                  type: boolean
+        resources:
+          type: object
+          required: [equipment_down]
+          properties:
+            equipment_down:
+              $ref: '#/components/schemas/EquipmentDown'
+          nullable: true
+        sales_rules:
+          type: object
+          required: [prices_include_tax, tax_rate, require_open_cash, partial_payments, cash_tolerance]
+          properties:
+            prices_include_tax:
+              type: boolean
+            tax_rate:
+              type: number
+            require_open_cash:
+              type: boolean
+            partial_payments:
+              type: boolean
+            cash_tolerance:
+              type: number
+            auto_register:
+              type: boolean
+            refund_days:
+              type: number
+            pay_before_service:
+              type: boolean
+            arrive_minutes:
+              type: number
+            cash_review_over:
+              type: number
+            refund_approval_over:
+              type: number
+            tips_enabled:
+              type: boolean
+            max_discount:
+              type: number
+          nullable: true
+        commission_rules:
+          type: object
+          required: [base, on_products, on_package_use, auto_approve]
+          properties:
+            base:
+              type: string
+              enum: [net, gross]
+            on_products:
+              type: boolean
+            on_package_use:
+              type: boolean
+            auto_approve:
+              type: boolean
+          nullable: true
+        inventory_rules:
+          type: object
+          required: [allow_negative, consume_on_service, transfer_two_step, cost_method, alert_min_stock]
+          properties:
+            allow_negative:
+              type: boolean
+            consume_on_service:
+              type: boolean
+            transfer_two_step:
+              type: boolean
+            cost_method:
+              $ref: '#/components/schemas/CostMethod'
+            alert_min_stock:
+              type: boolean
+          nullable: true
+        loyalty_rules:
+          type: object
+          required: [points_enabled, amount_per_point, point_value, min_redeem_points, points_validity_days, gift_cards_enabled, gift_card_validity_days]
+          properties:
+            points_enabled:
+              type: boolean
+            amount_per_point:
+              type: number
+            point_value:
+              type: number
+            min_redeem_points:
+              type: number
+            points_validity_days:
+              type: number
+            gift_cards_enabled:
+              type: boolean
+            gift_card_validity_days:
+              type: number
+            vip_multiplier:
+              type: number
+          nullable: true
+        quote_rules:
+          type: object
+          required: [validity_days, allow_installments, auto_create_sale, track_clinical_zones]
+          properties:
+            validity_days:
+              type: number
+            allow_installments:
+              type: boolean
+            auto_create_sale:
+              type: boolean
+            track_clinical_zones:
+              type: boolean
+            plan_validity_days:
+              type: number
+            cancel_policy:
+              $ref: '#/components/schemas/QuoteCancelPolicy'
+            portal_accept:
+              type: boolean
+          nullable: true
+        walkin_rules:
+          type: object
+          required: [self_checkin, max_wait]
+          properties:
+            self_checkin:
+              type: boolean
+            max_wait:
+              type: number
+          nullable: true
+        classes_rules:
+          type: object
+          required: [waitlist, auto_promote, portal_leave_hours]
+          properties:
+            waitlist:
+              type: boolean
+            auto_promote:
+              type: boolean
+            portal_leave_hours:
+              type: number
+          nullable: true
+        waitlist_rules:
+          type: object
+          required: [enabled, notify_mode, reply_hours]
+          properties:
+            enabled:
+              type: boolean
+            notify_mode:
+              type: string
+              enum: [all, first]
+            reply_hours:
+              type: number
+            offers_ready:
+              type: boolean
+          nullable: true
+        membership_rules:
+          type: object
+          required: [grace_days]
+          properties:
+            grace_days:
+              type: number
+          nullable: true
+        penalty_rules:
+          type: object
+          required: [enabled, no_show_percent, late_cancel_percent, window_hours]
+          properties:
+            enabled:
+              type: boolean
+            no_show_percent:
+              type: number
+            late_cancel_percent:
+              type: number
+            window_hours:
+              type: number
+          nullable: true
+        booking_misses:
+          type: object
+          required: [action, limit, block_days]
+          properties:
+            action:
+              $ref: '#/components/schemas/MissAction'
+            limit:
+              type: number
+            block_days:
+              type: number
+            count_late_cancel:
+              type: boolean
+            window_hours:
+              type: number
+            deposit_percent:
+              type: number
+          nullable: true
+        payment_rules:
+          type: object
+          required: [require_deposit, deposit_minutes, deposit_refund_hours, link_hours, booking]
+          properties:
+            require_deposit:
+              type: boolean
+            deposit_minutes:
+              type: number
+            deposit_refund_hours:
+              type: number
+            deposit_on_cancel:
+              type: string
+              enum: [credit, refund]
+            link_hours:
+              type: number
+            booking:
+              type: boolean
+          nullable: true
+        session_idle_minutes:
+          type: number
+        session_idle_roles:
+          type: array
+          items:
+            type: object
+            required: [id, name, minutes]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              minutes:
+                type: number
+                nullable: true
+        help_enabled:
+          type: boolean
+        mfa_admin:
+          type: boolean
+        lock_attempts:
+          type: number
+        mfa_ready:
+          type: boolean
+        session_portal_idle_minutes:
+          type: number
+        customer_groups:
+          type: object
+          required: [inactive_days, frequent_visits, vip_spend]
+          properties:
+            inactive_days:
+              type: number
+            frequent_visits:
+              type: number
+            vip_spend:
+              type: number
+            manager_scope:
+              type: string
+              enum: [branch, choose]
+          nullable: true
+    BookingRules:
+      type: object
+      required: [confirm_deadline_hours, confirm_on_miss, confirm_release_hours, cancel_window_hours]
+      properties:
+        confirm_deadline_hours:
+          type: number
+        confirm_on_miss:
+          $ref: '#/components/schemas/OnMiss'
+        confirm_release_hours:
+          type: number
+        cancel_window_hours:
+          type: number
+    EquipmentDown:
+      type: string
+      enum: [none, observe, disable]
+    CostMethod:
+      type: string
+      enum: [last, average, none]
+    QuoteCancelPolicy:
+      type: string
+      enum: [unused_quote, unused_normal, none]
+    MissAction:
+      type: string
+      enum: [none, note, block, deposit]
+    OnMiss:
+      type: string
+      enum: [notify, notify_release, release]
+    CurrencyRecords:
+      allOf:
+        -
+          $ref: '#/components/schemas/CurrencyInfo'
+        -
+          type: object
+          required: [sales, appointments]
+          properties:
+            sales:
+              type: number
+            appointments:
+              type: number
+    CurrencyChange:
+      type: object
+      required: [id, kind, from, to, exchange_rate, starts_on, ends_on, counts, excluded, by, created_at, reverted_at, reverted_by, can_undo, undo_note]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [setting, relabel, convert, catalog]
+        reverted_at:
+          type: string
+          nullable: true
+        reverted_by:
+          type: string
+          nullable: true
+        can_undo:
+          type: boolean
+        undo_note:
+          type: string
+          nullable: true
+        from:
+          $ref: '#/components/schemas/CurrencyInfo'
+        to:
+          $ref: '#/components/schemas/CurrencyInfo'
+        exchange_rate:
+          type: number
+          nullable: true
+        starts_on:
+          type: string
+          nullable: true
+        ends_on:
+          type: string
+          nullable: true
+        counts:
+          type: object
+          properties:
+            sales:
+              type: number
+            appointments:
+              type: number
+            sessions:
+              type: number
+          additionalProperties:
+            type: number
+        excluded:
+          type: number
+        by:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+    CurrencyData:
+      type: object
+      required: [current, currencies, blockers, records, history, can_edit, catalog_groups]
+      properties:
+        current:
+          $ref: '#/components/schemas/CurrencyInfo'
+        currencies:
+          type: array
+          items:
+            $ref: '#/components/schemas/CurrencyInfo'
+        blockers:
+          type: array
+          items:
+            type: string
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/CurrencyRecords'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/CurrencyChange'
+        can_edit:
+          type: boolean
+        catalog_groups:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+    CurrencyCatalogPreview:
+      type: object
+      required: [from, to, groups]
+      properties:
+        from:
+          $ref: '#/components/schemas/CurrencyInfo'
+        to:
+          $ref: '#/components/schemas/CurrencyInfo'
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, label, count, examples]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              count:
+                type: number
+              examples:
+                type: array
+                items:
+                  type: object
+                  required: [name, before, after]
+                  properties:
+                    name:
+                      type: string
+                    before:
+                      type: string
+                    after:
+                      type: string
+    CurrencyUndone:
+      allOf:
+        - $ref: '#/components/schemas/CurrencyData'
+        - type: object
+          required: [undone]
+          properties:
+            undone:
+              type: object
+              required: [restored, skipped]
+              properties:
+                restored:
+                  type: string
+                  nullable: true
+                skipped:
+                  type: string
+                  nullable: true
+    CurrencyPreview:
+      type: object
+      required: [from, to, counts, sample]
+      properties:
+        from:
+          $ref: '#/components/schemas/CurrencyInfo'
+        to:
+          $ref: '#/components/schemas/CurrencyInfo'
+        counts:
+          type: object
+          required: [sales, payments, appointments, sessions, excluded]
+          properties:
+            sales:
+              type: number
+            payments:
+              type: number
+            appointments:
+              type: number
+            sessions:
+              type: number
+            excluded:
+              type: number
+        sample:
+          type: object
+          required: [before, after]
+          properties:
+            before:
+              type: string
+            after:
+              type: string
+          nullable: true
+    CatalogRule:
+      type: object
+      required: [key, group, group_label, type, label, desc, value, factory, changed, stored_as, managed_in, decimal, min, max, options]
+      properties:
+        key:
+          type: string
+        group:
+          type: string
+        group_label:
+          type: string
+        type:
+          type: string
+          enum: [bool, number, select, list]
+        label:
+          type: string
+        desc:
+          type: string
+        value:
+          $ref: '#/components/schemas/RuleValue'
+        factory:
+          $ref: '#/components/schemas/RuleValue'
+        changed:
+          type: boolean
+        stored_as:
+          type: string
+          nullable: true
+        managed_in:
+          type: string
+          nullable: true
+        admin_only:
+          type: boolean
+        decimal:
+          type: boolean
+        min:
+          type: number
+          nullable: true
+        max:
+          type: number
+          nullable: true
+        options:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value:
+                oneOf:
+                  -
+                    type: string
+                  -
+                    type: number
+              label:
+                type: string
+          nullable: true
+    RuleValue:
+      oneOf:
+        -
+          type: boolean
+        -
+          type: number
+        -
+          type: string
+        -
+          type: array
+          items:
+            type: string
+    DataExport:
+      type: object
+      required: [id, at, by, title, format, scope, rows, filters]
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+        by:
+          type: string
+        title:
+          type: string
+        format:
+          type: string
+        scope:
+          type: string
+          enum: [filtered, selected]
+        rows:
+          type: number
+        limit:
+          type: number
+          nullable: true
+        columns:
+          type: array
+          items:
+            type: string
+        filters:
+          type: array
+          items:
+            type: string
+    PortalTextKey:
+      type: string
+      enum: [subtitle, welcome, book_title, book_text, no_booking_text, profile_note]
+    PortalTexts:
+      type: object
+      required: [subtitle, welcome, book_title, book_text, no_booking_text, profile_note]
+      properties:
+        subtitle:
+          type: string
+        welcome:
+          type: string
+        book_title:
+          type: string
+        book_text:
+          type: string
+        no_booking_text:
+          type: string
+        profile_note:
+          type: string
+    PortalLookData:
+      type: object
+      required: [texts, defaults, show_contact, privacy]
+      properties:
+        texts:
+          $ref: '#/components/schemas/PortalTexts'
+        defaults:
+          $ref: '#/components/schemas/PortalTexts'
+        show_contact:
+          type: boolean
+        privacy:
+          type: object
+          required: [body, custom, email, updated_at, template, tokens, company, missing]
+          properties:
+            body:
+              type: string
+            custom:
+              type: boolean
+            email:
+              type: string
+            updated_at:
+              type: string
+              nullable: true
+            template:
+              type: string
+            tokens:
+              type: array
+              items:
+                type: object
+                required: [token, label]
+                properties:
+                  token:
+                    type: string
+                  label:
+                    type: string
+            company:
+              type: object
+              additionalProperties:
+                type: string
+            missing:
+              type: array
+              items:
+                type: string
+    DocumentsLook:
+      type: object
+      required: [show_logo, footer, footer_auto, auto_footer, quote_terms, default_terms, signature]
+      properties:
+        show_logo:
+          type: boolean
+        footer:
+          type: string
+        footer_auto:
+          type: boolean
+        auto_footer:
+          type: string
+        quote_terms:
+          type: string
+        default_terms:
+          type: string
+        signature:
+          type: object
+          required: [name, role, has_image, version]
+          properties:
+            name:
+              type: string
+            role:
+              type: string
+            has_image:
+              type: boolean
+            version:
+              type: number
+              nullable: true
+    CodeType:
+      type: object
+      required: [type, label, prefix, default, next, digits]
+      properties:
+        type:
+          type: string
+        label:
+          type: string
+        prefix:
+          type: string
+        default:
+          type: string
+        next:
+          type: string
+        digits:
+          type: number
+        daily:
+          type: boolean
+    BrandPayload:
+      type: object
+      required: [branding, tenant, portal, documents, codes, can_edit]
+      properties:
+        branding:
+          $ref: '#/components/schemas/TenantBranding'
+        tenant:
+          type: object
+          required: [name]
+          properties:
+            name:
+              type: string
+        portal:
+          $ref: '#/components/schemas/PortalLookData'
+        documents:
+          $ref: '#/components/schemas/DocumentsLook'
+        codes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CodeType'
+        can_edit:
+          type: boolean
+    BrandData:
+      type: object
+      required: [branding, defaults, tenant, can_edit]
+      properties:
+        branding:
+          $ref: '#/components/schemas/TenantBranding'
+        defaults:
+          $ref: '#/components/schemas/BrandColors'
+        tenant:
+          type: object
+          required: [name]
+          properties:
+            name:
+              type: string
+        can_edit:
+          type: boolean
+    VocabularySettings:
+      type: object
+      required: [vocabulary]
+      properties:
+        vocabulary:
+          type: object
+          required: [defaults, overrides, current]
+          properties:
+            defaults:
+              $ref: '#/components/schemas/Words'
+            overrides:
+              $ref: '#/components/schemas/Words'
+            current:
+              $ref: '#/components/schemas/Words'
+        dependents:
+          type: object
+          required: [enabled]
+          properties:
+            enabled:
+              type: boolean
+    Words:
+      type: object
+      additionalProperties:
+        type: string
+    OnboardingStep:
+      type: object
+      required: [key, title, hint, url, done]
+      properties:
+        key:
+          type: string
+        title:
+          type: string
+        hint:
+          type: string
+        url:
+          type: string
+        done:
+          type: boolean
+    SampleStatus:
+      type: object
+      required: [ready, loaded, customers, professionals, appointments]
+      properties:
+        ready:
+          type: boolean
+        loaded:
+          type: boolean
+        available:
+          type: boolean
+        customers:
+          type: number
+        professionals:
+          type: number
+        appointments:
+          type: number
+    OnboardingData:
+      type: object
+      required: [visible, can_hide, steps, done, total, next, sample_data]
+      properties:
+        visible:
+          type: boolean
+        can_hide:
+          type: boolean
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/OnboardingStep'
+        done:
+          type: number
+        total:
+          type: number
+        next:
+          type: string
+          nullable: true
+        sample_data:
+          allOf:
+            -
+              $ref: '#/components/schemas/SampleStatus'
+          nullable: true
+    MyDayData:
+      type: object
+      required: [professional, appointments, classes, production, next_days, can_block]
+      properties:
+        professional:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        appointments:
+          type: array
+          items:
+            type: object
+            required: [id, code, starts_at, ends_at, who, customer_id, service, branch, status, status_name, source, alert, notes, advance, record, record_done]
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+                nullable: true
+              starts_at:
+                type: string
+              ends_at:
+                type: string
+              who:
+                type: string
+                nullable: true
+              customer_id:
+                type: string
+                nullable: true
+              service:
+                type: string
+                nullable: true
+              branch:
+                type: string
+                nullable: true
+              status:
+                type: string
+              status_name:
+                type: string
+              source:
+                type: string
+                nullable: true
+              alert:
+                type: string
+                nullable: true
+              notes:
+                type: string
+                nullable: true
+              advance:
+                type: object
+                required: [to, label]
+                properties:
+                  to:
+                    type: string
+                  label:
+                    type: string
+                nullable: true
+              record:
+                type: boolean
+              record_done:
+                type: boolean
+        classes:
+          type: array
+          items:
+            type: object
+            required: [id, title, starts_at, ends_at, enrolled, capacity]
+            properties:
+              id:
+                type: string
+              title:
+                type: string
+              starts_at:
+                type: string
+              ends_at:
+                type: string
+              enrolled:
+                type: number
+              capacity:
+                type: number
+        production:
+          type: object
+          required: [value, goal, progress]
+          properties:
+            value:
+              type: number
+            goal:
+              type: number
+              nullable: true
+            progress:
+              type: number
+              nullable: true
+            commissions:
+              type: number
+              nullable: true
+        next_days:
+          type: array
+          items:
+            type: object
+            required: [day, count]
+            properties:
+              day:
+                type: string
+              count:
+                type: number
+        can_block:
+          type: boolean
+    RevenueDay:
+      type: object
+      required: [day, services, others]
+      properties:
+        day:
+          type: string
+        services:
+          type: number
+        others:
+          type: number
+    LowStockItem:
+      type: object
+      required: [id, name, warehouse, quantity, min]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        warehouse:
+          type: string
+        quantity:
+          type: number
+        min:
+          type: number
+    MarketingData:
+      type: object
+      required: [campaigns, automations]
+      properties:
+        campaigns:
+          type: array
+          items:
+            type: object
+            required: [id, name, channel, status, status_label, recipients]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              channel:
+                type: string
+              status:
+                type: string
+              status_label:
+                type: string
+              recipients:
+                type: number
+          nullable: true
+        automations:
+          type: array
+          items:
+            type: object
+            required: [id, name, sent]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              sent:
+                type: number
+          nullable: true
+    AssistantData:
+      type: object
+      required: [enabled, conversations, booked, handoff]
+      properties:
+        enabled:
+          type: boolean
+        conversations:
+          type: number
+        booked:
+          type: number
+        handoff:
+          type: number
+    DashboardData:
+      type: object
+      required: [scope, today, month, pending, activity]
+      properties:
+        scope:
+          type: string
+          enum: [own, company]
+        period_days:
+          type: number
+        branch_id:
+          type: string
+          nullable: true
+        branch_locked:
+          type: boolean
+        today:
+          type: object
+          required: [total, last_week, completed, value, waiting, in_progress, to_confirm, released, occupancy, branches, upcoming]
+          properties:
+            occupancy_by_professional:
+              type: array
+              items:
+                type: object
+                required: [id, name, scheduled, booked, occupancy]
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+                  scheduled:
+                    type: number
+                  booked:
+                    type: number
+                  occupancy:
+                    type: number
+                    nullable: true
+            total:
+              type: number
+            last_week:
+              type: number
+            completed:
+              type: number
+            value:
+              type: number
+              nullable: true
+            waiting:
+              type: number
+            in_progress:
+              type: number
+            to_confirm:
+              type: number
+            released:
+              type: number
+            occupancy:
+              type: number
+              nullable: true
+            branches:
+              type: array
+              items:
+                type: object
+                required: [name, count]
+                properties:
+                  name:
+                    type: string
+                    nullable: true
+                  count:
+                    type: number
+            upcoming:
+              type: array
+              items:
+                type: object
+                required: [id, starts_at, who, service, professional, branch, status, status_name]
+                properties:
+                  id:
+                    type: string
+                  starts_at:
+                    type: string
+                  who:
+                    type: string
+                    nullable: true
+                  service:
+                    type: string
+                    nullable: true
+                  professional:
+                    type: string
+                    nullable: true
+                  branch:
+                    type: string
+                    nullable: true
+                  status:
+                    type: string
+                  status_name:
+                    type: string
+                  source:
+                    type: string
+                    nullable: true
+        month:
+          type: object
+          required: [attended, no_show, cancelled, attendance, value, new_customers, new_customers_before, top_services]
+          properties:
+            attended:
+              type: number
+            no_show:
+              type: number
+            cancelled:
+              type: number
+            attendance:
+              type: number
+              nullable: true
+            value:
+              type: number
+              nullable: true
+            new_customers:
+              type: number
+            new_customers_before:
+              type: number
+            top_services:
+              type: array
+              items:
+                type: object
+                required: [name, count]
+                properties:
+                  name:
+                    type: string
+                  count:
+                    type: number
+            ticket:
+              type: number
+              nullable: true
+            sales:
+              type: number
+              nullable: true
+            other_currencies:
+              type: array
+              items:
+                type: object
+                required: [code, name, symbol, decimals, amount, equivalent]
+                properties:
+                  code: {type: string}
+                  name: {type: string}
+                  symbol: {type: string}
+                  decimals: {type: number}
+                  amount: {type: number}
+                  equivalent: {type: number, nullable: true}
+        revenue:
+          type: array
+          items:
+            $ref: '#/components/schemas/RevenueDay'
+          nullable: true
+        low_stock:
+          type: array
+          items:
+            $ref: '#/components/schemas/LowStockItem'
+        marketing:
+          allOf:
+            -
+              $ref: '#/components/schemas/MarketingData'
+          nullable: true
+        assistant:
+          allOf:
+            -
+              $ref: '#/components/schemas/AssistantData'
+          nullable: true
+        my_day:
+          allOf:
+            -
+              $ref: '#/components/schemas/MyDayData'
+          nullable: true
+        pending:
+          type: array
+          items:
+            type: object
+            required: [key, count, href]
+            properties:
+              key:
+                type: string
+              count:
+                type: number
+              href:
+                type: string
+              names:
+                type: array
+                items:
+                  type: string
+        activity:
+          type: array
+          items:
+            type: object
+            required: [at, from, to, to_name, by, by_customer, code, who, service]
+            properties:
+              at:
+                type: string
+              from:
+                type: string
+                nullable: true
+              to:
+                type: string
+              to_name:
+                type: string
+              by:
+                type: string
+                nullable: true
+              by_customer:
+                type: boolean
+              code:
+                type: string
+                nullable: true
+              who:
+                type: string
+                nullable: true
+              customer_id:
+                type: string
+                nullable: true
+              service:
+                type: string
+                nullable: true
+    TenantContact:
+      type: object
+      required: [id, first_name, last_name, email, phone, position, user_id]
+      properties:
+        id:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        position:
+          type: string
+          nullable: true
+        user_id:
+          type: string
+          nullable: true
+        tenant:
+          type: object
+          properties:
+            name:
+              type: string
+            company_name:
+              type: string
+          nullable: true
+    CompanyProfileData:
+      type: object
+      required: [can_edit, tenant, company, subscription, usage, totals]
+      properties:
+        can_edit:
+          type: boolean
+        tenant:
+          type: object
+          required: [name, code, timezone, business_type, member_since]
+          properties:
+            name:
+              type: string
+            code:
+              type: string
+            timezone:
+              type: string
+            business_type:
+              type: string
+              nullable: true
+            member_since:
+              type: string
+              nullable: true
+            contact_email:
+              type: string
+              nullable: true
+            currency:
+              type: object
+              required: [code, name, symbol]
+              properties:
+                code:
+                  type: string
+                name:
+                  type: string
+                symbol:
+                  type: string
+              nullable: true
+        company:
+          type: object
+          required: [legal_name, tax_id, phone, address, district, department]
+          properties:
+            legal_name:
+              type: string
+              nullable: true
+            tax_id:
+              type: string
+              nullable: true
+            phone:
+              type: string
+              nullable: true
+            address:
+              type: string
+              nullable: true
+            district:
+              type: string
+              nullable: true
+            department:
+              type: string
+              nullable: true
+        subscription:
+          type: object
+          required: [plan, status, billing_cycle, trial_ends_at, ends_at]
+          properties:
+            plan:
+              type: string
+              nullable: true
+            status:
+              type: string
+            billing_cycle:
+              type: string
+            trial_ends_at:
+              type: string
+              nullable: true
+            ends_at:
+              type: string
+              nullable: true
+          nullable: true
+        usage:
+          type: array
+          items:
+            type: object
+            required: [key, used, limit]
+            properties:
+              key:
+                type: string
+              used:
+                type: number
+              limit:
+                type: number
+                nullable: true
+        totals:
+          type: object
+          required: [customers, services]
+          properties:
+            customers:
+              type: number
+            services:
+              type: number
+    StatusModule:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+    Status:
+      type: object
+      required: [id, tenant_id, module_id, name, slug, color, is_default, sort_order]
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+          nullable: true
+        module_id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        color:
+          type: string
+          nullable: true
+        is_default:
+          type: boolean
+        sort_order:
+          type: number
+        module:
+          allOf:
+            - $ref: '#/components/schemas/StatusModule'
+          nullable: true
+    TypeDocument:
+      type: object
+      required: [id, name, length, minimum]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        length:
+          type: number
+          nullable: true
+        minimum:
+          type: number
+          nullable: true
+        value:
+          type: string
+          nullable: true
+        status:
+          type: number
+    Specialty:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        professionals_count:
+          type: integer
+          description: Cuántos profesionales la tienen
+    SpecialtyDeleted:
+      type: object
+      required: [message, professionals]
+      properties:
+        message:
+          type: string
+        professionals:
+          type: integer
+    CatalogRules:
+      type: object
+      required: [groups, rules]
+      properties:
+        groups:
+          type: object
+          additionalProperties:
+            type: string
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogRule'
+    CatalogRuleSaved:
+      type: object
+      required: [rule]
+      properties:
+        rule:
+          $ref: '#/components/schemas/CatalogRule'
+    CurrencyApplied:
+      allOf:
+        - $ref: '#/components/schemas/CurrencyData'
+        - type: object
+          required: [applied]
+          properties:
+            applied:
+              type: object
+              additionalProperties:
+                type: number
+    DataExports:
+      type: object
+      required: [exports]
+      properties:
+        exports:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataExport'
+    Ok:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+    OnboardingHidden:
+      type: object
+      required: [visible]
+      properties:
+        visible:
+          type: boolean
+    SampleLoaded:
+      type: object
+      required: [customers, professionals, appointments, status]
+      properties:
+        customers:
+          type: number
+        dependents:
+          type: number
+        professionals:
+          type: number
+        appointments:
+          type: number
+        status:
+          $ref: '#/components/schemas/SampleStatus'
+    SampleRemoved:
+      type: object
+      required: [kept, status, message]
+      properties:
+        kept:
+          type: number
+        status:
+          $ref: '#/components/schemas/SampleStatus'
+        message:
+          type: string

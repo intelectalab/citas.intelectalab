@@ -4,6 +4,7 @@ import { cloneElement, isValidElement, useId, useRef, useState, type MouseEvent,
 import { Lock } from 'lucide-react';
 import Floating from './Floating';
 import { useAuth } from '@/hooks/useAuth';
+import { isWritePermission, useReadOnly } from '@/hooks/useReadOnly';
 
 export const noPermission = (what?: string) =>
   what
@@ -12,8 +13,10 @@ export const noPermission = (what?: string) =>
 
 export function useCan(permission: string, what?: string) {
   const { can } = useAuth();
-  const allowed = can(permission);
-  return { allowed, reason: allowed ? '' : noPermission(what) };
+  const { readOnly, reason: readOnlyReason } = useReadOnly();
+  if (!can(permission)) return { allowed: false, reason: noPermission(what) };
+  if (readOnly && isWritePermission(permission)) return { allowed: false, reason: readOnlyReason };
+  return { allowed: true, reason: '' };
 }
 
 type Child = ReactElement<{ className?: string; onClick?: (event: MouseEvent) => void; disabled?: boolean; href?: string; 'aria-disabled'?: boolean; 'aria-describedby'?: string; tabIndex?: number }>;

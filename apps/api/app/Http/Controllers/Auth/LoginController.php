@@ -19,6 +19,7 @@ class LoginController extends Controller
             'password'   => ['required', 'string'],
             'account_id' => ['nullable', 'uuid'],
             'device_token' => ['nullable', 'string', 'max:100'],
+            'device_id'    => ['nullable', 'string', 'max:64'],
         ]);
 
         $email = trim($credentials['email']);
@@ -52,7 +53,7 @@ class LoginController extends Controller
                 AccountSecurity::failed($request, $attempted);
             }
 
-            $locked = $attempts->map(fn (User|Customer $attempted) => AccountSecurity::lockedMinutes($attempted))->filter();
+            $locked = $attempts->map(fn (User|Customer $attempted) => AccountSecurity::lockedFor($request, $attempted))->filter();
 
             if ($attempts->isNotEmpty() && $locked->count() === $attempts->count()) {
                 return response()->json(['message' => self::lockedMessage($locked->min()), 'code' => 'ACCOUNT_LOCKED'], 423);
@@ -95,10 +96,10 @@ class LoginController extends Controller
             ], 403);
         }
 
-        $unlocked = $allowed->reject(fn (User|Customer $account) => AccountSecurity::lockedMinutes($account))->values();
+        $unlocked = $allowed->reject(fn (User|Customer $account) => AccountSecurity::lockedFor($request, $account))->values();
 
         if ($unlocked->isEmpty()) {
-            return response()->json(['message' => self::lockedMessage($allowed->map(fn (User|Customer $account) => AccountSecurity::lockedMinutes($account))->min()), 'code' => 'ACCOUNT_LOCKED'], 423);
+            return response()->json(['message' => self::lockedMessage($allowed->map(fn (User|Customer $account) => AccountSecurity::lockedFor($request, $account))->min()), 'code' => 'ACCOUNT_LOCKED'], 423);
         }
 
         $matches = $unlocked;
@@ -111,6 +112,7 @@ class LoginController extends Controller
                     'account_type'  => $account instanceof Customer ? 'customer' : 'staff',
                     'tenant_id'     => $account->tenant_id,
                     'tenant_name'   => $account->tenant?->name ?? 'Administración de la plataforma',
+                    'person_name'   => \App\Support\Person::name($account) ?: null,
                     'business_type' => $account->tenant?->businessType?->short_name,
                     'color'         => $account->tenant?->businessType?->color,
                 ]),
@@ -118,7 +120,7 @@ class LoginController extends Controller
         }
 
         $account = $matches->first();
-        AccountSecurity::succeeded($account);
+        AccountSecurity::succeeded($account, $request);
 
         if (AccountSecurity::codeRequired($account) && !AccountSecurity::trusted($account, $credentials['device_token'] ?? null)) {
             try {
@@ -143,7 +145,7 @@ class LoginController extends Controller
     {
         $minutes = max(1, (int) $minutes);
 
-        return "Por seguridad bloqueamos tu cuenta después de varios intentos fallidos. Vuelve a intentarlo en {$minutes} " . ($minutes === 1 ? 'minuto' : 'minutos') . ', o usa "¿Olvidaste tu contraseña?".';
+        return "Por seguridad bloqueamos el ingreso después de varios intentos fallidos. Vuelve a intentarlo en {$minutes} " . ($minutes === 1 ? 'minuto' : 'minutos') . ', o usa "¿Olvidaste tu contraseña?".';
     }
 
     public function verify(Request $request)

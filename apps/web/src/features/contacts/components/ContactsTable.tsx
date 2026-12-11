@@ -7,16 +7,8 @@ import styles from '@/app/components/ui/table/DataTable.module.css';
 import FormContact from './FormContact';
 import { api } from '@/lib/axios';
 
-interface TenantContact {
-    id: string;
-    first_name: string;
-    last_name: string;
-    email: string;
-    phone: string | null;
-    position: string | null;
-    user_id: string | null;
-    tenant?: { name?: string; company_name?: string } | null;
-}
+import type { ConfiguracionSchemas } from '@/types/panel';
+type TenantContact = ConfiguracionSchemas['TenantContact'];
 
 export default function ContactsTable() {
     const [contacts, setContacts] = useState<TenantContact[]>([]);
@@ -30,10 +22,10 @@ export default function ContactsTable() {
     const fetchContacts = async (search = '') => {
         try {
             setLoading(true);
-            const res = await api.get('/tenant-contacts', {
+            const res = await api.get<ConfiguracionSchemas['TenantContact'][]>('/tenant-contacts', {
                 params: { search }
             });
-            setContacts(res.data.data || res.data);
+            setContacts(res.data);
         } catch (error) {
             console.error('Error al cargar contactos:', error);
         } finally {

@@ -41,6 +41,7 @@ import {
   Wallet,
   TicketPercent,
   Receipt,
+  Link2,
   Coins,
   UserCog,
   History,
@@ -171,6 +172,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
     items: [
       { name: 'Punto de venta', href: '/pos', icon: ShoppingCart, module: 'pos', perm: 'pos.view' },
       { name: 'Ventas', href: '/sales', icon: Receipt, module: 'pos', perm: 'sales.view' },
+      { name: 'Links de pago', href: '/sales/links', icon: Link2, module: 'pos', perm: 'sales.view' },
       { name: 'Boletas y facturas', href: '/invoices', icon: FileText, module: 'pos', perm: 'sales.view' },
       { name: 'Pagos', href: '/payments', icon: Coins, module: 'pos', perm: 'payments.view' },
       { name: 'Comprobantes', href: '/payments/vouchers', icon: FileCheck2, module: 'pos', perm: 'payments.review', badge: 'payment_vouchers' },
@@ -208,6 +210,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
       { name: 'Campañas', href: '/campaigns', icon: Megaphone, module: 'marketing', perm: 'campaigns.view' },
       { name: 'Automatizaciones', href: '/automations', icon: Workflow, module: 'automations', perm: 'automations.view' },
       { name: 'Encuestas y reseñas', href: '/surveys', icon: MessageSquareHeart, module: 'surveys', perm: 'surveys.view' },
+      { name: 'Blog', href: '/posts', icon: Newspaper, module: 'blog', perm: 'blog.view', tenantOnly: true },
       { name: 'Mensajes', href: '/messages', icon: Mail, perm: 'messages.view' },
       { name: 'Cupones', href: '/coupons', icon: TicketPercent, module: 'pos', perm: 'coupons.view' },
     ]

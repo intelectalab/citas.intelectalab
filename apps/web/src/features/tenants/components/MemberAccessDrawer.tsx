@@ -6,22 +6,17 @@ import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import CredentialsNote from '@/features/access/components/CredentialsNote';
 import { api } from '@/lib/axios';
+import type { EmpresasConsolaSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
 
-export interface TenantMember {
-  id: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  is_owner: boolean;
-  role: string | null;
-  security?: { mfa_mode: string | null; mfa_active: boolean; locked_minutes: number | null };
-}
+export type TenantMember = EmpresasConsolaSchemas['TenantMember'];
+
+type TenantDetail = EmpresasConsolaSchemas['TenantDetail'];
 
 const inputClass = 'w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none';
 const sectionClass = 'rounded-2xl border border-slate-200 p-4 space-y-3';
 
-export default function MemberAccessDrawer({ tenantId, member, onClose, onChanged }: { tenantId: string; member: TenantMember | null; onClose: () => void; onChanged: (detail: any) => void }) {
+export default function MemberAccessDrawer({ tenantId, member, onClose, onChanged }: { tenantId: string; member: TenantMember | null; onClose: () => void; onChanged: (detail: TenantDetail) => void }) {
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -41,13 +36,13 @@ export default function MemberAccessDrawer({ tenantId, member, onClose, onChange
 
   const name = `${member.first_name || ''} ${member.last_name || ''}`.trim() || member.email;
 
-  const run = async (action: string, call: () => Promise<any>, ok: string) => {
+  const run = async <T,>(action: string, call: () => Promise<{ data: T }>, ok: string, after?: (data: T) => void): Promise<T | null> => {
     try {
       setBusy(action);
       setError('');
       setNotice('');
       const res = await call();
-      if (res.data?.users) onChanged(res.data);
+      after?.(res.data);
       setNotice(ok);
       return res.data;
     } catch (err) {
@@ -58,15 +53,15 @@ export default function MemberAccessDrawer({ tenantId, member, onClose, onChange
     }
   };
 
-  const saveEmail = () => run('email', () => api.put(`/tenants/${tenantId}/users/${member.id}/email`, { email }), `Listo: ${name} ahora entra con ${email.trim().toLowerCase()}. Le avisamos al correo nuevo y al anterior.`);
+  const saveEmail = () => run('email', () => api.put<TenantDetail>(`/tenants/${tenantId}/users/${member.id}/email`, { email }), `Listo: ${name} ahora entra con ${email.trim().toLowerCase()}. Le avisamos al correo nuevo y al anterior.`, onChanged);
 
   const givePassword = async () => {
     setConfirmPassword(false);
-    const data = await run('password', () => api.post(`/tenants/${tenantId}/users/${member.id}/password`), 'Contraseña temporal creada.');
+    const data = await run('password', () => api.post<EmpresasConsolaSchemas['TemporaryPassword']>(`/tenants/${tenantId}/users/${member.id}/password`), 'Contraseña temporal creada.');
     if (data) setCredentials({ email: data.email, password: data.temporary_password });
   };
 
-  const security = (action: 'unlock' | 'code_off' | 'code_default', ok: string) => run(action, () => api.post(`/tenants/${tenantId}/users/${member.id}/security`, { action }), ok);
+  const security = (action: 'unlock' | 'code_off' | 'code_default', ok: string) => run(action, () => api.post<TenantDetail>(`/tenants/${tenantId}/users/${member.id}/security`, { action }), ok, onChanged);
 
   return (
     <FormDrawer isOpen onClose={onClose} title={`Acceso de ${name}`} subtitle={`${member.is_owner ? 'Dueño de la empresa' : member.role ?? 'Sin rol'} · lo que hagas queda en la auditoría`} icon={<ShieldCheck size={18} />}>
@@ -86,7 +81,7 @@ export default function MemberAccessDrawer({ tenantId, member, onClose, onChange
         <section className={sectionClass}>
           <span className="flex items-center gap-2 text-sm font-bold text-brand-ink"><Send size={15} /> Invitación por correo</span>
           <p className="text-xs text-slate-500">Le envía otra vez el correo de bienvenida para que cree su contraseña. El enlace vale 3 días.</p>
-          <button type="button" data-member-invite disabled={busy !== ''} onClick={() => run('invite', () => api.post(`/tenants/${tenantId}/users/${member.id}/invite`), `Le enviamos la invitación a ${member.email}.`)} className="px-4 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50">
+          <button type="button" data-member-invite disabled={busy !== ''} onClick={() => run('invite', () => api.post<EmpresasConsolaSchemas['Message']>(`/tenants/${tenantId}/users/${member.id}/invite`), `Le enviamos la invitación a ${member.email}.`)} className="px-4 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50">
             {busy === 'invite' ? 'Enviando...' : 'Reenviar invitación'}
           </button>
         </section>

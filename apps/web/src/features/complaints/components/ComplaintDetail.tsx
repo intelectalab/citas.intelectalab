@@ -10,6 +10,7 @@ import { inputClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import { STATE, deadline, issuerLine, longDate, type Complaint } from '../complaints';
+import type { ReclamacionesSchemas } from '@/types/panel';
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4';
 
@@ -36,7 +37,7 @@ export default function ComplaintDetail({ id, platform = false }: { id: string; 
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.get(`${base}/${id}`)
+    api.get<ReclamacionesSchemas['ComplaintShow']>(`${base}/${id}`)
       .then((res) => { setItem(res.data.complaint); setCanAnswer(res.data.can_answer); })
       .catch((err) => setError(apiError(err, 'No encontramos ese reclamo.')));
   }, [base, id]);
@@ -45,7 +46,7 @@ export default function ComplaintDetail({ id, platform = false }: { id: string; 
     try {
       setBusy(true);
       setError('');
-      const res = await api.put(`${base}/${id}`, { response });
+      const res = await api.put<ReclamacionesSchemas['ComplaintAnswered']>(`${base}/${id}`, { response });
       setItem(res.data.complaint);
       setNotice(res.data.message);
     } catch (err) {

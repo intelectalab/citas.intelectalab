@@ -40,7 +40,7 @@ export default function ClassesBoard() {
   const [notice, setNotice] = useState('');
 
   const load = useCallback(() => {
-    api.get('/classes')
+    api.get<ClassesBoardData>('/classes')
       .then((res) => { setData(res.data); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar las clases.')));
   }, []);

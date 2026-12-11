@@ -23,6 +23,7 @@ class Commissions
         'sale'        => 'Venta',
         'package_use' => 'Sesión de paquete',
         'refund'      => 'Devolución',
+        'tip'         => 'Propina',
     ];
 
     public const NOT_READY = 'Falta actualizar la base de datos para usar comisiones: ejecuta php artisan migrate.';
@@ -73,6 +74,7 @@ class Commissions
         'own'       => 'Su porcentaje',
         'product'   => 'Comisión del producto',
         'products'  => 'Comisión de productos',
+        'tip'       => 'Propina',
     ];
 
     public static function match(Collection $rules, string $kind, string $professionalId, ?string $referenceId, ?string $categoryId = null): ?array
@@ -263,7 +265,38 @@ class Commissions
             $created++;
         }
 
-        return $created;
+        return $created + self::tipEntry($tenant, $sale, $earnedAt);
+    }
+
+    private static function tipEntry(Tenant $tenant, object $sale, mixed $earnedAt): int
+    {
+        $tip = round((float) ($sale->tip ?? 0), 2);
+        $professionalId = $sale->tip_professional_id ?? null;
+
+        if ($tip <= 0 || !$professionalId || DB::table('commission_entries')->where('source', 'tip')->where('sale_id', $sale->id)->exists()) {
+            return 0;
+        }
+
+        self::insert($tenant, [
+            'branch_id'       => $sale->branch_id,
+            'professional_id' => $professionalId,
+            'source'          => 'tip',
+            'sale_id'         => $sale->id,
+            'kind'            => 'tip',
+            'description'     => mb_substr("Propina de la venta {$sale->code}", 0, 255),
+            'quantity'        => 1,
+            'base'            => $tip,
+            'percent'         => 100,
+            'fixed'           => 0,
+            'rule_id'         => null,
+            'rule_name'       => self::LABELS['tip'],
+            'amount'          => $tip,
+            'currency'        => $sale->currency ?? Currency::of($tenant),
+            'period'          => self::period($tenant, $earnedAt),
+            'earned_at'       => $earnedAt,
+        ]);
+
+        return 1;
     }
 
     public static function forUsage(Tenant $tenant, ?object $usage): bool
@@ -363,7 +396,7 @@ class Commissions
         $ratio = min(1, (float) $refund->amount / (float) $sale->total);
         $created = 0;
 
-        foreach (DB::table('commission_entries')->where('sale_id', $sale->id)->where('source', 'sale')->get() as $entry) {
+        foreach (DB::table('commission_entries')->where('sale_id', $sale->id)->whereIn('source', ['sale', 'tip'])->get() as $entry) {
             $already = (float) DB::table('commission_entries')->where('source', 'refund')->where('reverses_id', $entry->id)->sum('amount');
             $amount = -round(min((float) $entry->amount * $ratio, (float) $entry->amount + $already), 2);
 

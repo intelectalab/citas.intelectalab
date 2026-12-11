@@ -1,6 +1,7 @@
-export type AutomationKey = 'birthday' | 'loyal' | 'inactive' | 'first_visit' | 'no_show' | 'appointment_cancelled' | 'package_low' | 'membership_expiring' | 'vip';
+import type { AutomatizacionesSchemas } from '@/types/panel';
+export type AutomationKey = AutomatizacionesSchemas['AutomationKey'];
 
-export type AutomationChannel = 'email' | 'whatsapp' | 'both';
+export type AutomationChannel = AutomatizacionesSchemas['AutomationChannel'];
 
 export const CHANNEL_OPTIONS: { value: AutomationChannel; label: string }[] = [
   { value: 'email', label: 'Correo' },
@@ -10,50 +11,11 @@ export const CHANNEL_OPTIONS: { value: AutomationChannel; label: string }[] = [
 
 export const channelLabel = (channel: AutomationChannel | undefined) => ({ email: 'Correo', whatsapp: 'WhatsApp', both: 'Correo y WhatsApp' }[channel ?? 'email']);
 
-export interface Automation {
-  id: string;
-  key: AutomationKey;
-  label: string;
-  when: string;
-  daily: boolean;
-  active: boolean;
-  subject: string;
-  body: string;
-  coupon_id: string | null;
-  coupon_code: string | null;
-  send_time: string | null;
-  delay_minutes: number;
-  repeat_days: number;
-  channel?: AutomationChannel;
-  condition?: number | null;
-  enabled_at: string | null;
-  results: { sent_month: number; failed_month?: number; booked_month: number; last_sent_at: string | null };
-}
+export type Automation = AutomatizacionesSchemas['Automation'];
 
-export interface AutomationsPayload {
-  automations: Automation[];
-  coupons: { id: string; code: string; description: string | null; benefit: string }[];
-  variables: { token: string; label: string }[];
-  email: { state: 'none' | 'simulated' | 'ok'; label: string };
-  whatsapp?: boolean;
-  retries?: number;
-  inactive_days: number;
-  booked_days: number;
-  message?: string;
-  history?: AutomationRun[];
-  month?: { failed: number; skipped: number; runs: number };
-}
+export type AutomationsPayload = AutomatizacionesSchemas['AutomationsPayload'];
 
-export interface AutomationRun {
-  id: string;
-  automation: string;
-  customer: { id: string; name: string } | null;
-  result: 'sent' | 'skipped' | 'failed' | 'retrying';
-  result_label: string;
-  reason: string | null;
-  channel: string;
-  at: string;
-}
+export type AutomationRun = AutomatizacionesSchemas['AutomationRun'];
 
 export const RUN_BADGES: Record<AutomationRun['result'], string> = {
   sent: 'bg-emerald-50 text-emerald-700',

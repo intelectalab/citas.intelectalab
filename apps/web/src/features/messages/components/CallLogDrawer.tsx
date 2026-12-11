@@ -44,7 +44,7 @@ export default function CallLogDrawer({ isOpen, customer, onClose, onSaved }: Ca
     try {
       setSaving(true);
       setError('');
-      const res = await api.post(`/customers/${customer.id}/calls`, { outcome, note: note.trim() });
+      const res = await api.post<Message>(`/customers/${customer.id}/calls`, { outcome, note: note.trim() });
       onSaved(res.data);
       onClose();
     } catch (err) {

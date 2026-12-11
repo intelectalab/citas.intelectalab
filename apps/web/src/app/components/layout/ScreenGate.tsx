@@ -1,10 +1,12 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Lock, ShieldAlert } from 'lucide-react';
+import { Lock, MapPinOff, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { MODULE_LABELS } from '@/lib/modules';
+import { useModuleCatalog } from '@/lib/useModuleCatalog';
 
 const SCREENS: { path: string; perm: string; exact?: boolean; module?: string }[] = [
   { path: '/agenda', perm: 'agenda.view' },
@@ -34,6 +36,7 @@ const SCREENS: { path: string; perm: string; exact?: boolean; module?: string }[
   { path: '/campaigns', perm: 'campaigns.view' },
   { path: '/automations', perm: 'automations.view' },
   { path: '/surveys', perm: 'surveys.view', module: 'surveys' },
+  { path: '/posts', perm: 'blog.view', module: 'blog' },
   { path: '/reports', perm: 'reports.view|reports.own' },
   { path: '/branches', perm: 'branches.view' },
   { path: '/companies', perm: 'company.view' },
@@ -50,13 +53,38 @@ const SCREENS: { path: string; perm: string; exact?: boolean; module?: string }[
 ];
 
 export default function ScreenGate({ children }: { children: React.ReactNode }) {
+  useModuleCatalog();
   const pathname = usePathname();
   const { user, loading, can, hasModule } = useAuth();
+  const [outOfScope, setOutOfScope] = useState<{ path: string; message?: string } | null>(null);
+
+  useEffect(() => {
+    const listen = (event: Event) => setOutOfScope((event as CustomEvent<{ path: string; message?: string }>).detail);
+    window.addEventListener('screen-out-of-scope', listen);
+    return () => window.removeEventListener('screen-out-of-scope', listen);
+  }, []);
 
   const screen = SCREENS.find((s) => pathname === s.path || (!s.exact && pathname.startsWith(`${s.path}/`)));
   const isStaffOfTenant = Boolean(user?.tenant) && !user?.is_saas_admin && !user?.is_saas_support;
 
   const moduleOff = Boolean(screen?.module) && !loading && isStaffOfTenant && !hasModule(screen!.module!);
+
+  if (outOfScope && outOfScope.path === pathname) {
+    return (
+      <div className="max-w-2xl mx-auto pt-10 font-sans" data-screen-out-of-scope>
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-8 flex items-start gap-4">
+          <span className="p-3 bg-amber-50 text-amber-600 rounded-2xl shrink-0"><MapPinOff size={24} /></span>
+          <div className="space-y-2">
+            <h1 className="text-xl font-black text-brand-ink tracking-tight">Esto es de otra sede o de otra persona</h1>
+            <p className="text-sm text-slate-600">{outOfScope.message || 'Tu cuenta solo trabaja con lo suyo.'} Si necesitas verlo, pídeselo a quien administra tu empresa.</p>
+            <Link href="/home" className="inline-flex items-center gap-2 pt-2 text-sm font-bold text-brand-accent hover:text-brand-ink transition-colors">
+              Volver al inicio
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (moduleOff) {
     return (

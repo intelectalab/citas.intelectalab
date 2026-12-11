@@ -4,23 +4,10 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Building2, CalendarClock, ChevronRight, Hourglass, Repeat } from 'lucide-react';
 import { api } from '@/lib/axios';
+import type { PlataformaSchemas } from '@/types/panel';
 import { formatMoney } from '@/lib/currency';
 
-interface Money {
-  amount: number;
-  others: { currency: string; amount: number }[];
-}
-
-interface Summary {
-  currency: string;
-  mrr: Money;
-  yearly: Money;
-  active: number;
-  total: number;
-  trial: number;
-  owed: Money & { count: number };
-  review: { count: number; amount: number };
-}
+type Summary = PlataformaSchemas['ReportSummary'];
 
 export default function PlatformHomeCards() {
   const [data, setData] = useState<Summary | null>(null);

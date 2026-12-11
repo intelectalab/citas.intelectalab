@@ -1,0 +1,1410 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Accesos y cuenta
+  version: 1.0.0
+  description: "Respuestas de usuarios y roles, mi cuenta, ingreso, avisos y auditoría que usa el panel. Los tipos se generan con npm run contracts en la raíz."
+servers:
+  - url: /api
+paths:
+  /login:
+    post:
+      operationId: postLogin
+      summary: Entrar con correo y contraseña
+      responses:
+        '200':
+          description: Entrar con correo y contraseña
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResult'
+  /login/verify:
+    post:
+      operationId: postLoginVerify
+      summary: Comprobar el código al entrar
+      responses:
+        '200':
+          description: Comprobar el código al entrar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResult'
+  /login/resend:
+    post:
+      operationId: postLoginResend
+      summary: Pedir otro código
+      responses:
+        '200':
+          description: Pedir otro código
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /access/users:
+    get:
+      operationId: getAccessUsers
+      summary: "Personas del equipo con su rol, sede y cambios propios"
+      responses:
+        '200':
+          description: "Personas del equipo con su rol, sede y cambios propios"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessUsers'
+    post:
+      operationId: postAccessUsers
+      summary: Crear una persona con contraseña temporal
+      responses:
+        '201':
+          description: Crear una persona con contraseña temporal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserCreated'
+  /access/users/{user}:
+    get:
+      operationId: getAccessUsersByuser
+      summary: Detalle de accesos de una persona
+      parameters:
+        - in: path
+          name: user
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de accesos de una persona
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAccessDetail'
+    put:
+      operationId: putAccessUsersByuser
+      summary: Cambiar los datos y el rol de una persona
+      parameters:
+        - in: path
+          name: user
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambiar los datos y el rol de una persona
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedId'
+  /access/users/move-branch:
+    post:
+      operationId: postAccessUsersMoveBranch
+      summary: Pasar a varias personas a otra sede
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_ids, branch_id]
+              properties:
+                user_ids:
+                  type: array
+                  items:
+                    type: string
+                branch_id:
+                  type: string
+      responses:
+        '200':
+          description: Pasar a varias personas a otra sede
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchMove'
+  /access/users/{user}/branches:
+    put:
+      operationId: putAccessUsersByuserBranches
+      summary: Darle a una persona otras sedes además de la principal
+      parameters:
+        - {name: user, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [extra_branch_ids]
+              properties:
+                extra_branch_ids:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Sedes de la persona
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, extra_branches, message]
+                properties:
+                  id:
+                    type: string
+                  extra_branches:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BranchOption'
+                  message:
+                    type: string
+  /access/users/{user}/password:
+    post:
+      operationId: postAccessUsersByuserPassword
+      summary: Darle una contraseña temporal nueva
+      parameters:
+        - in: path
+          name: user
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Darle una contraseña temporal nueva
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemporaryPassword'
+  /access/users/{user}/security:
+    post:
+      operationId: postAccessUsersByuserSecurity
+      summary: Quitar el bloqueo o cambiar el código al entrar
+      parameters:
+        - in: path
+          name: user
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quitar el bloqueo o cambiar el código al entrar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAccessDetail'
+  /access/users/{user}/permissions:
+    put:
+      operationId: putAccessUsersByuserPermissions
+      summary: Agregar o quitar un permiso a una persona
+      parameters:
+        - in: path
+          name: user
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Agregar o quitar un permiso a una persona
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAccessDetail'
+    delete:
+      operationId: deleteAccessUsersByuserPermissions
+      summary: Volver a lo de su rol
+      parameters:
+        - in: path
+          name: user
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Volver a lo de su rol
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAccessDetail'
+  /access/roles:
+    get:
+      operationId: getAccessRoles
+      summary: Roles con cuántas personas y permisos tienen
+      responses:
+        '200':
+          description: Roles con cuántas personas y permisos tienen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessRoles'
+    post:
+      operationId: postAccessRoles
+      summary: Crear un rol
+      responses:
+        '201':
+          description: Crear un rol
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedId'
+  /access/roles/{role}:
+    get:
+      operationId: getAccessRolesByrole
+      summary: Detalle de un rol con su grilla de permisos
+      parameters:
+        - in: path
+          name: role
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de un rol con su grilla de permisos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleAccessDetail'
+    put:
+      operationId: putAccessRolesByrole
+      summary: Cambiar el nombre o la descripción de un rol
+      parameters:
+        - in: path
+          name: role
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambiar el nombre o la descripción de un rol
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedId'
+    delete:
+      operationId: deleteAccessRolesByrole
+      summary: Eliminar un rol
+      parameters:
+        - in: path
+          name: role
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Eliminar un rol
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleDeleted'
+  /access/roles/{role}/permissions:
+    put:
+      operationId: putAccessRolesByrolePermissions
+      summary: Encender o apagar un permiso del rol
+      parameters:
+        - in: path
+          name: role
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Encender o apagar un permiso del rol
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleAccessDetail'
+  /access/roles/{role}/scope:
+    put:
+      operationId: putAccessRolesByroleScope
+      summary: Cambiar qué ve quien tiene el rol
+      parameters:
+        - in: path
+          name: role
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambiar qué ve quien tiene el rol
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleScopeSaved'
+  /access/roles/{role}/restore:
+    post:
+      operationId: postAccessRolesByroleRestore
+      summary: Volver el rol a como viene de fábrica
+      parameters:
+        - in: path
+          name: role
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Volver el rol a como viene de fábrica
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleAccessDetail'
+  /account/profile:
+    get:
+      operationId: getAccountProfile
+      summary: Mis datos
+      responses:
+        '200':
+          description: Mis datos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountProfile'
+  /account/devices:
+    get:
+      operationId: getAccountDevices
+      summary: Mis equipos de confianza
+      responses:
+        '200':
+          description: Mis equipos de confianza
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDevices'
+  /account/devices/{device}:
+    delete:
+      operationId: deleteAccountDevicesBydevice
+      summary: Quitar un equipo de confianza
+      parameters:
+        - in: path
+          name: device
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quitar un equipo de confianza
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /account/password:
+    put:
+      operationId: putAccountPassword
+      summary: Cambiar mi contraseña
+      responses:
+        '200':
+          description: Cambiar mi contraseña
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /notifications:
+    get:
+      operationId: getNotifications
+      summary: Avisos de la persona
+      responses:
+        '200':
+          description: Avisos de la persona
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+  /notifications/read-all:
+    post:
+      operationId: postNotificationsReadAll
+      summary: Marcar todos los avisos como leídos
+      responses:
+        '200':
+          description: Marcar todos los avisos como leídos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+  /notifications/settings:
+    get:
+      operationId: getNotificationsSettings
+      summary: Qué avisos recibe la persona
+      responses:
+        '200':
+          description: Qué avisos recibe la persona
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoticeSettings'
+    put:
+      operationId: putNotificationsSettings
+      summary: Elegir qué avisos recibir
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                categories:
+                  type: object
+                  additionalProperties: {type: boolean, nullable: true}
+                emails:
+                  type: object
+                  additionalProperties: {type: boolean, nullable: true}
+                absence_days:
+                  type: integer
+                  nullable: true
+      responses:
+        '200':
+          description: Qué avisos recibe la persona
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/NoticeSettings'
+                  - type: object
+                    required: [message]
+                    properties:
+                      message: {type: string}
+  /notifications/{notification}/read:
+    post:
+      operationId: postNotificationsBynotificationRead
+      summary: Marcar un aviso como leído
+      parameters:
+        - in: path
+          name: notification
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Marcar un aviso como leído
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+  /audit:
+    get:
+      operationId: getAudit
+      summary: Auditoría de la empresa
+      responses:
+        '200':
+          description: Auditoría de la empresa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantAudit'
+  /admin/audit:
+    get:
+      operationId: getAdminAudit
+      summary: Auditoría de la plataforma
+      responses:
+        '200':
+          description: Auditoría de la plataforma
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAudit'
+  /user:
+    get:
+      operationId: currentUser
+      summary: La persona que entró, con su empresa, permisos, módulos y moneda (lo que lee el sistema al empezar)
+      responses:
+        '200': {description: Persona, content: {application/json: {schema: {$ref: '#/components/schemas/AuthUser'}}}}
+  /account/theme:
+    put:
+      operationId: putAccountTheme
+      summary: Guardar el tema claro u oscuro en la cuenta
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [theme], properties: {theme: {type: string, enum: [light, dark]}}}}}}
+      responses:
+        '200': {description: Tema guardado, content: {application/json: {schema: {type: object, required: [theme], properties: {theme: {type: string}}}}}}
+  /password/forgot:
+    post:
+      operationId: forgotPassword
+      summary: Pedir el enlace para cambiar la contraseña
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [email], properties: {email: {type: string}}}}}}
+      responses:
+        '200': {description: Enviado, content: {application/json: {schema: {$ref: '#/components/schemas/Message'}}}}
+        '503': {description: El correo no funciona, content: {application/json: {schema: {$ref: '#/components/schemas/CodedMessage'}}}}
+  /password/reset/{token}:
+    parameters:
+      - {in: path, name: token, required: true, schema: {type: string}}
+    get:
+      operationId: showPasswordReset
+      summary: Para quién es el enlace
+      responses:
+        '200': {description: Enlace, content: {application/json: {schema: {$ref: '#/components/schemas/PasswordResetInfo'}}}}
+  /password/reset:
+    post:
+      operationId: resetPassword
+      summary: Guardar la contraseña nueva (si era una invitación, entra de una vez)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [token, password, password_confirmation], properties: {token: {type: string}, password: {type: string}, password_confirmation: {type: string}}}}}}
+      responses:
+        '200': {description: Guardada, content: {application/json: {schema: {$ref: '#/components/schemas/PasswordResetDone'}}}}
+  /register-tenant/start:
+    get:
+      operationId: startTenantSignup
+      summary: Datos para el formulario de registro de empresa
+      responses:
+        '200': {description: Formulario, content: {application/json: {schema: {$ref: '#/components/schemas/SignupStart'}}}}
+  /register-tenant:
+    post:
+      operationId: registerTenant
+      summary: Registrar una empresa nueva y entrar
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: {}}}}}
+      responses:
+        '201': {description: Registrada, content: {application/json: {schema: {$ref: '#/components/schemas/SignupDone'}}}}
+        '403': {description: Registro cerrado, content: {application/json: {schema: {$ref: '#/components/schemas/CodedMessage'}}}}
+components:
+  schemas:
+    CodedMessage: {type: object, required: [message, code], properties: {message: {type: string}, code: {type: string}}}
+    AppointmentStatusInfo:
+      type: object
+      required: [key, name, default_name, tone]
+      properties:
+        key: {type: string}
+        name: {type: string}
+        default_name: {type: string}
+        tone: {type: string, enum: [warn, info, accent, ok, muted, bad]}
+    CurrencyInfo:
+      type: object
+      required: [code, name, symbol, decimals]
+      properties:
+        code: {type: string}
+        name: {type: string}
+        symbol: {type: string}
+        decimals: {type: integer}
+        is_active: {type: boolean}
+    TenantVocabulary:
+      type: object
+      required: [client, clients, pro, pros, dependent, dependents]
+      properties:
+        client: {type: string}
+        clients: {type: string}
+        pro: {type: string}
+        pros: {type: string}
+        dependent: {type: string}
+        dependents: {type: string}
+      additionalProperties: {type: string}
+    AuthTenant:
+      type: object
+      required: [id, name, code, business_type, business_type_name, color, vocabulary, modules, rules, dependents, appointment_statuses, currency, branding]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        code: {type: string, nullable: true}
+        complaints_code: {type: string, nullable: true}
+        business_type: {type: string, nullable: true}
+        business_type_name: {type: string, nullable: true}
+        color: {type: string, nullable: true}
+        vocabulary: {$ref: '#/components/schemas/TenantVocabulary'}
+        modules: {type: array, items: {type: string}}
+        rules: {type: object, additionalProperties: {}}
+        dependents: {type: object, required: [enabled, kind, required], properties: {enabled: {type: boolean}, kind: {type: string, nullable: true}, required: {type: boolean}}}
+        appointment_statuses: {type: array, items: {$ref: '#/components/schemas/AppointmentStatusInfo'}}
+        currency: {$ref: '#/components/schemas/CurrencyInfo'}
+        timezone: {type: string}
+        branding: {allOf: [{$ref: './configuracion.yaml#/components/schemas/TenantBranding'}], nullable: true}
+        billing: {allOf: [{$ref: './facturacion.yaml#/components/schemas/Billing'}], nullable: true}
+    AuthUser:
+      type: object
+      required: [id, first_name, last_name, email, is_owner, is_saas_admin, is_saas_support, is_tenant_admin, impersonator, account_type, idle_minutes, must_change_password, roles, permissions, plan_slug, features, tenant, currencies, customer]
+      properties:
+        id: {type: string}
+        first_name: {type: string}
+        last_name: {type: string, nullable: true}
+        email: {type: string}
+        is_owner: {type: boolean, nullable: true}
+        is_saas_admin: {type: boolean}
+        is_saas_support: {type: boolean}
+        is_tenant_admin: {type: boolean}
+        impersonator: {type: object, nullable: true, required: [name], properties: {name: {type: string}}}
+        account_type: {type: string, enum: [staff, customer]}
+        idle_minutes: {type: integer, nullable: true}
+        help_enabled: {type: boolean}
+        must_change_password: {type: boolean}
+        theme: {type: string, nullable: true}
+        platform_pending: {type: object, nullable: true, required: [transfers], properties: {transfers: {type: integer}}}
+        pending_vouchers: {type: integer}
+        roles: {type: array, items: {type: string}}
+        permissions: {type: array, items: {type: string}}
+        role_name: {type: string, nullable: true}
+        plan_slug: {type: string, nullable: true}
+        features: {type: object, additionalProperties: {type: boolean}}
+        tenant: {allOf: [{$ref: '#/components/schemas/AuthTenant'}], nullable: true}
+        currencies: {type: array, items: {$ref: '#/components/schemas/CurrencyInfo'}}
+        branch_choices: {type: array, items: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}}}}
+        branch_required: {type: boolean}
+        customer: {type: object, nullable: true, required: [id, code], properties: {id: {type: string}, code: {type: string, nullable: true}}}
+    PasswordResetInfo:
+      type: object
+      required: [email, where, account, invite, name]
+      properties:
+        email: {type: string}
+        where: {type: string}
+        account: {type: string, enum: [staff, customer]}
+        invite: {type: boolean}
+        name: {type: string, nullable: true}
+    PasswordResetDone:
+      type: object
+      required: [message, email]
+      properties:
+        message: {type: string}
+        email: {type: string}
+        access_token: {type: string}
+        token_type: {type: string}
+        user: {$ref: '#/components/schemas/SessionUser'}
+    SignupStart:
+      type: object
+      required: [form_token, turnstile_site_key]
+      properties:
+        form_token: {type: string}
+        turnstile_site_key: {type: string, nullable: true}
+    SignupDone:
+      type: object
+      required: [message, access_token, token_type, user]
+      properties:
+        message: {type: string}
+        access_token: {type: string}
+        token_type: {type: string}
+        user: {type: object, required: [id, email], properties: {id: {type: string}, email: {type: string}, first_name: {type: string}, tenant_id: {type: string, nullable: true}}}
+        installed: {type: object, additionalProperties: {}}
+    Scope:
+      type: string
+      enum: [tenant, branch, own]
+    RoleOption:
+      type: object
+      required: [id, slug, name, description, is_system, scope]
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        is_system:
+          type: boolean
+        scope:
+          $ref: '#/components/schemas/Scope'
+    RoleRow:
+      allOf:
+        -
+          $ref: '#/components/schemas/RoleOption'
+        -
+          type: object
+          required: [locked, users, permissions, total]
+          properties:
+            locked:
+              type: boolean
+            users:
+              type: number
+            permissions:
+              type: number
+            total:
+              type: number
+            created_at:
+              type: string
+    BranchOption:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    StaffUser:
+      type: object
+      required: [id, name, first_name, last_name, email, phone, status, is_owner, is_self, role, branch, professional_id]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        status:
+          type: string
+        is_owner:
+          type: boolean
+        is_self:
+          type: boolean
+        role:
+          type: object
+          required: [id, slug, name]
+          properties:
+            id:
+              type: string
+            slug:
+              type: string
+            name:
+              type: string
+            scope:
+              $ref: '#/components/schemas/Scope'
+          nullable: true
+        branch:
+          allOf:
+            -
+              $ref: '#/components/schemas/BranchOption'
+          nullable: true
+        extra_branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchOption'
+        professional_id:
+          type: string
+          nullable: true
+        granted:
+          type: number
+        revoked:
+          type: number
+        created_at:
+          type: string
+        last_login_at:
+          type: string
+          nullable: true
+        security:
+          $ref: '#/components/schemas/AccountSecurityInfo'
+    AccountSecurityInfo:
+      type: object
+      required: [mfa_mode, mfa_active, locked_until, locked_minutes]
+      properties:
+        mfa_mode:
+          type: string
+          enum: [required, "off"]
+          nullable: true
+        mfa_active:
+          type: boolean
+        locked_until:
+          type: string
+          nullable: true
+        locked_minutes:
+          type: number
+          nullable: true
+        trusted_devices:
+          type: number
+    GridAction:
+      type: object
+      required: [action, name, label, hint, role, override, "on"]
+      properties:
+        action:
+          type: string
+        special:
+          type: boolean
+        name:
+          type: string
+        label:
+          type: string
+        short:
+          type: string
+        hint:
+          type: string
+        role:
+          type: boolean
+        override:
+          type: boolean
+          nullable: true
+        on:
+          type: boolean
+    GridModule:
+      type: object
+      required: [key, label, actions]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        section:
+          type: string
+        section_label:
+          type: string
+        screens:
+          type: array
+          items:
+            type: string
+        note:
+          type: string
+          nullable: true
+        building:
+          type: boolean
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/GridAction'
+    AdminOnlyScreen:
+      type: object
+      required: [name, section, section_label]
+      properties:
+        name:
+          type: string
+        section:
+          type: string
+        section_label:
+          type: string
+        before:
+          type: string
+          nullable: true
+    AccessChange:
+      type: object
+      required: [id, at, by, text]
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+        by:
+          type: string
+        text:
+          type: string
+    PlanUsage:
+      type: object
+      required: [used, limit]
+      properties:
+        used:
+          type: number
+        limit:
+          type: number
+          nullable: true
+    RolePerson:
+      type: object
+      required: [id, name, email, status, is_owner]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        status:
+          type: string
+        is_owner:
+          type: boolean
+    RoleAccessDetail:
+      type: object
+      required: [role, can_edit, can_delete, can_restore, grid, users]
+      properties:
+        role:
+          $ref: '#/components/schemas/RoleRow'
+        can_edit:
+          type: boolean
+        can_delete:
+          type: boolean
+        can_restore:
+          type: boolean
+        can_copy:
+          type: boolean
+        modified:
+          type: boolean
+        grid:
+          type: array
+          items:
+            $ref: '#/components/schemas/GridModule'
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/RolePerson'
+        scope_ready:
+          type: boolean
+        admin_only:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminOnlyScreen'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessChange'
+    UserAccessDetail:
+      type: object
+      required: [user, everything, locked, can_edit, grid, roles, branches]
+      properties:
+        user:
+          $ref: '#/components/schemas/StaffUser'
+        everything:
+          type: boolean
+        locked:
+          type: string
+          nullable: true
+        can_edit:
+          type: boolean
+        grid:
+          type: array
+          items:
+            $ref: '#/components/schemas/GridModule'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleOption'
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchOption'
+        scope:
+          type: string
+          enum: [tenant, branch, own]
+        scope_label:
+          type: string
+        admin_only:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminOnlyScreen'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessChange'
+    LoginAccount:
+      type: object
+      required: [account_id, account_type, tenant_id, tenant_name, person_name, business_type, color]
+      properties:
+        account_id:
+          type: string
+        account_type:
+          type: string
+          enum: [staff, customer]
+        tenant_id:
+          type: string
+          nullable: true
+        tenant_name:
+          type: string
+        person_name:
+          type: string
+          nullable: true
+        business_type:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+    Device:
+      type: object
+      required: [id, label, ip, created_at, expires_at, current]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        ip:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        expires_at:
+          type: string
+        current:
+          type: boolean
+    AccountProfile:
+      type: object
+      required: [name, email, phone, company, role, scope, branch, code_required, last_login_at]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        company:
+          type: string
+          nullable: true
+        role:
+          type: string
+        scope:
+          type: string
+          nullable: true
+        branch:
+          type: string
+          nullable: true
+        code_required:
+          type: boolean
+        last_login_at:
+          type: string
+          nullable: true
+    AppNotification:
+      type: object
+      required: [id, type, title, body, link, entity_type, entity_id, read, created_at, seconds_ago]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+          nullable: true
+        link:
+          type: string
+          nullable: true
+        entity_type:
+          type: string
+          nullable: true
+        entity_id:
+          type: string
+          nullable: true
+        read:
+          type: boolean
+        created_at:
+          type: string
+        seconds_ago:
+          type: number
+    NoticeSettings:
+      type: object
+      required: [categories, absence_days, company_absence_days, own_absence_days, ready, email_address, email_ready]
+      properties:
+        categories:
+          type: array
+          items:
+            type: object
+            required: [key, label, desc, on, default, own, email, email_default, email_own]
+            properties:
+              key: {type: string}
+              label: {type: string}
+              desc: {type: string}
+              on: {type: boolean}
+              default: {type: boolean}
+              own: {type: boolean}
+              email: {type: boolean}
+              email_default: {type: boolean}
+              email_own: {type: boolean}
+        absence_days: {type: integer}
+        company_absence_days: {type: integer}
+        own_absence_days: {type: boolean}
+        ready: {type: boolean}
+        email_address: {type: string, nullable: true}
+        email_ready: {type: boolean}
+    NotificationList:
+      type: object
+      required: [unread, total, items]
+      properties:
+        unread:
+          type: number
+        total:
+          type: number
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppNotification'
+    AuditChange:
+      type: object
+      required: [field, from, to]
+      properties:
+        field:
+          type: string
+        from:
+          type: string
+          nullable: true
+        to:
+          type: string
+          nullable: true
+    AuditRow:
+      type: object
+      required: [id, at, action, label, area, area_label, actor, impersonator, tenant, entity_label, ip, device, changes]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+          nullable: true
+        at:
+          type: string
+        action:
+          type: string
+        label:
+          type: string
+        area:
+          type: string
+        area_label:
+          type: string
+        actor:
+          type: object
+          required: [id, name, type]
+          properties:
+            id:
+              type: string
+              nullable: true
+            name:
+              type: string
+            type:
+              type: string
+              enum: [staff, customer, platform, system]
+        impersonator:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        tenant:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        entity_label:
+          type: string
+          nullable: true
+        ip:
+          type: string
+          nullable: true
+        device:
+          type: string
+          nullable: true
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditChange'
+        branch:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          nullable: true
+        entity_type:
+          type: string
+          nullable: true
+        entity_type_label:
+          type: string
+    AccessUsers:
+      type: object
+      required: [usage, blocked, can, roles, branches, my_branch, users]
+      properties:
+        usage:
+          $ref: '#/components/schemas/PlanUsage'
+        blocked:
+          type: string
+          nullable: true
+        can:
+          type: object
+          required: [create, edit]
+          properties:
+            create:
+              type: boolean
+            edit:
+              type: boolean
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleOption'
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchOption'
+        my_branch:
+          allOf:
+            - $ref: '#/components/schemas/BranchOption'
+          nullable: true
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffUser'
+    AccessRoles:
+      type: object
+      required: [can, roles]
+      properties:
+        can:
+          type: object
+          required: [create, edit, delete]
+          properties:
+            create:
+              type: boolean
+            edit:
+              type: boolean
+            delete:
+              type: boolean
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleRow'
+    RoleScopeSaved:
+      allOf:
+        - $ref: '#/components/schemas/RoleAccessDetail'
+        - type: object
+          required: [assigned]
+          properties:
+            assigned:
+              type: number
+    BranchMove:
+      type: object
+      required: [moved, message]
+      properties:
+        moved:
+          type: number
+        message:
+          type: string
+    UserCreated:
+      type: object
+      required: [id, email, temporary_password, invited]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        temporary_password:
+          type: string
+        invited:
+          type: boolean
+    TemporaryPassword:
+      type: object
+      required: [email, temporary_password]
+      properties:
+        email:
+          type: string
+        temporary_password:
+          type: string
+    SavedId:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+    RoleDeleted:
+      type: object
+      required: [deleted]
+      properties:
+        deleted:
+          type: boolean
+    AccountDevices:
+      type: object
+      required: [ready, trust_days, devices]
+      properties:
+        ready:
+          type: boolean
+        trust_days:
+          type: number
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Device'
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    SessionUser:
+      type: object
+      required: [id, tenant_id, first_name, last_name, email, phone, is_owner, account_type, status, must_change_password]
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+          nullable: true
+        first_name:
+          type: string
+        last_name:
+          type: string
+          nullable: true
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        is_owner:
+          type: boolean
+        account_type:
+          type: string
+          enum: [staff, customer]
+        status:
+          type: string
+        must_change_password:
+          type: boolean
+    LoginResult:
+      type: object
+      properties:
+        requires_tenant_selection:
+          type: boolean
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoginAccount'
+        requires_code:
+          type: boolean
+        challenge:
+          type: string
+        email_hint:
+          type: string
+        minutes:
+          type: number
+        trust_days:
+          type: number
+        access_token:
+          type: string
+        token_type:
+          type: string
+        user:
+          $ref: '#/components/schemas/SessionUser'
+        device_token:
+          type: string
+        message:
+          type: string
+        invite_sent:
+          type: boolean
+    AuditOption:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+    TenantAudit:
+      type: object
+      required: [events, entities, actions, truncated, ready, scope, areas]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditRow'
+        entities:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditOption'
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditOption'
+        truncated:
+          type: boolean
+        ready:
+          type: boolean
+        scope:
+          type: string
+          enum: [tenant, branch, own]
+        areas:
+          type: object
+          additionalProperties:
+            type: string
+    PlatformAudit:
+      type: object
+      required: [events, truncated, ready, tenants, areas]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditRow'
+        truncated:
+          type: boolean
+        ready:
+          type: boolean
+        separate:
+          type: boolean
+        tenants:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchOption'
+        areas:
+          type: object
+          additionalProperties:
+            type: string
+    Ok:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean

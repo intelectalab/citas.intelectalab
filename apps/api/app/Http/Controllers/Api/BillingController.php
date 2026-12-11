@@ -75,7 +75,7 @@ class BillingController extends Controller
         }
 
         $statuses = DB::table('statuses')->whereIn('id', $subscription->invoices()->pluck('status_id')->filter()->unique()->all())->get(['id', 'slug', 'name'])->keyBy('id');
-        $limitLabels = ['users' => ['usuario', 'usuarios'], 'branches' => ['sede', 'sedes'], 'professionals' => ['persona que atiende', 'personas que atienden'], 'appointments_month' => ['cita al mes', 'citas al mes'], 'whatsapp_month' => ['mensaje de WhatsApp al mes', 'mensajes de WhatsApp al mes'], 'campaign_emails_month' => ['correo de campañas al mes', 'correos de campañas al mes']];
+        $limitLabels = ['users' => ['usuario', 'usuarios'], 'branches' => ['sede', 'sedes'], 'professionals' => ['persona que atiende', 'personas que atienden'], 'appointments_month' => ['cita al mes', 'citas al mes'], 'whatsapp_month' => ['mensaje de WhatsApp al mes', 'mensajes de WhatsApp al mes'], 'campaign_emails_month' => ['correo de campañas al mes', 'correos de campañas al mes'], 'sms_month' => ['SMS al mes', 'SMS al mes']];
 
         return response()->json([
             'billing'  => $billing,
