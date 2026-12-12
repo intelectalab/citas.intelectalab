@@ -256,7 +256,7 @@ class DueNotices
                 $userId = self::userOf($professionalId);
 
                 if ($userId && $userId !== $actorId) {
-                    Notifier::send($tenant->id, $userId, 'block.affected', ($whatOwn ?? $what) . ' cae sobre ' . self::plural($list->count(), 'cita tuya', 'citas tuyas'), 'Hay que reprogramarlas o avisar a los clientes. Las ves en Agenda.', $link, 'appointment', null, "closure:{$key}:{$userId}");
+                    Notifier::send($tenant->id, $userId, 'block.affected', ($whatOwn ?? $what) . ' cae sobre ' . self::plural($list->count(), 'cita tuya', 'citas tuyas'), $list->count() === 1 ? 'Hay que reprogramarla o avisar al cliente. La ves en Agenda.' : 'Hay que reprogramarlas o avisar a los clientes. Las ves en Agenda.', $link, 'appointment', null, "closure:{$key}:{$userId}");
                     $sent[$userId] = true;
                 }
             }
@@ -267,7 +267,7 @@ class DueNotices
                         continue;
                     }
 
-                    Notifier::send($tenant->id, $userId, 'block.affected', "{$what} deja " . self::plural($list->count(), 'cita', 'citas') . ' por reprogramar', 'Avisa a los clientes y cámbiales la fecha. Las ves en Agenda.', $link, 'appointment', null, "closure:{$key}:{$userId}:{$branchId}");
+                    Notifier::send($tenant->id, $userId, 'block.affected', "{$what} deja " . self::plural($list->count(), 'cita', 'citas') . ' por reprogramar', $list->count() === 1 ? 'Avisa al cliente y cámbiale la fecha. La ves en Agenda.' : 'Avisa a los clientes y cámbiales la fecha. Las ves en Agenda.', $link, 'appointment', null, "closure:{$key}:{$userId}:{$branchId}");
                 }
             }
         } catch (\Throwable $e) {
