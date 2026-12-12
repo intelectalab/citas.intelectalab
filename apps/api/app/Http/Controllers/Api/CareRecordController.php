@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\AuditEvent;
@@ -20,7 +21,6 @@ use App\Support\Search;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
@@ -28,6 +28,8 @@ use App\Support\Access;
 
 class CareRecordController extends Controller
 {
+    use ResolvesTenant;
+
     private const LOCAL_FORMAT = 'Y-m-d\TH:i';
     private const RELATIONS = ['customer', 'dependent', 'professional', 'author', 'appointment.service', 'addenda.author'];
 
@@ -37,10 +39,7 @@ class CareRecordController extends Controller
 
     private function tenant(Request $request): Tenant
     {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-
-        return $tenant->loadMissing('settings');
+        return $this->currentTenant($request, 'settings');
     }
 
     private function ownProfessionalId(User $user): ?string
@@ -109,14 +108,6 @@ class CareRecordController extends Controller
             return;
         }
 
-        if (!$request->attributes->has('care_reads_ready')) {
-            $request->attributes->set('care_reads_ready', Schema::hasTable('care_record_reads'));
-        }
-
-        if (!$request->attributes->get('care_reads_ready')) {
-            return;
-        }
-
         $recent = CareRecordRead::where('care_record_id', $record->id)
             ->where('user_id', $user->id)
             ->where('action', $action)
@@ -149,10 +140,6 @@ class CareRecordController extends Controller
 
     private function readsFor(CareRecord $record, Tenant $tenant): array
     {
-        if (!Schema::hasTable('care_record_reads')) {
-            return [];
-        }
-
         $timezone = $this->timezone($tenant);
 
         return CareRecordRead::where('care_record_id', $record->id)
@@ -164,7 +151,7 @@ class CareRecordController extends Controller
                 'by'           => $read->user ? \App\Support\Person::name($read->user) : 'Cuenta borrada',
                 'action'       => $read->action,
                 'by_emergency' => $read->by_emergency,
-                'at'           => $read->created_at?->copy()->setTimezone($timezone)->format(self::LOCAL_FORMAT),
+                'at'           => $read->created_at->copy()->setTimezone($timezone)->format(self::LOCAL_FORMAT),
             ])
             ->all();
     }
@@ -243,7 +230,6 @@ class CareRecordController extends Controller
 
     public function share(Request $request, string $careRecord)
     {
-        abort_unless(CareRecord::sharingReady(), 503, 'Falta actualizar la base de datos para compartir fichas: ejecuta php artisan migrate.');
         $tenant = $this->tenant($request);
         $user = $request->user();
         $record = $this->find($request, $careRecord);
@@ -287,7 +273,7 @@ class CareRecordController extends Controller
             'professional'  => $record->professional instanceof Professional ? $record->professional->display_name : null,
             'consent_accepted' => $record->consent_accepted,
             'consent_text'  => $full ? $record->consent_text : null,
-            'customer_signed_at' => CareRecord::customerSignatureReady() && $record->customer_signature_path ? $local($record->customer_signed_at) : null,
+            'customer_signed_at' => $record->customer_signature_path ? $local($record->customer_signed_at) : null,
             'fields'        => $fields,
             'data'          => $data,
             'addenda'       => $full ? self::customerAddenda($record, $local) : [],
@@ -349,18 +335,16 @@ class CareRecordController extends Controller
             'Content-Disposition' => 'attachment; filename="' . \Illuminate\Support\Str::ascii($name) . '.pdf"',
         ]);
     }
-    private const SIGNATURE_NOT_READY = 'Falta actualizar la base de datos para la firma del cliente: ejecuta php artisan migrate.';
-
     public static function customerSignatureImage(CareRecord $record): ?string
     {
-        return CareRecord::customerSignatureReady() && $record->customer_signature_path
+        return $record->customer_signature_path
             ? \App\Support\Documents::dataUri($record->customer_signature_path)
             : null;
     }
 
     private static function dropCustomerSignature(CareRecord $record): void
     {
-        if (!CareRecord::customerSignatureReady() || !$record->customer_signature_path) {
+        if (!$record->customer_signature_path) {
             return;
         }
 
@@ -371,7 +355,6 @@ class CareRecordController extends Controller
 
     public function customerSignature(Request $request, string $careRecord)
     {
-        abort_unless(CareRecord::customerSignatureReady(), 503, self::SIGNATURE_NOT_READY);
         $record = $this->find($request, $careRecord);
         abort_unless($this->canRead($record, $request->user()), 403, 'Esta ficha es privada: solo la ve quien la escribió.');
         abort_unless($record->customer_signature_path && \App\Support\Files::disk()->exists($record->customer_signature_path), 404);
@@ -381,7 +364,6 @@ class CareRecordController extends Controller
 
     public function saveCustomerSignature(Request $request, string $careRecord)
     {
-        abort_unless(CareRecord::customerSignatureReady(), 503, self::SIGNATURE_NOT_READY);
         $tenant = $this->tenant($request);
         $user = $request->user();
         $record = $this->find($request, $careRecord);
@@ -418,7 +400,6 @@ class CareRecordController extends Controller
 
     public function removeCustomerSignature(Request $request, string $careRecord)
     {
-        abort_unless(CareRecord::customerSignatureReady(), 503, self::SIGNATURE_NOT_READY);
         $tenant = $this->tenant($request);
         $user = $request->user();
         $record = $this->find($request, $careRecord);
@@ -555,9 +536,7 @@ class CareRecordController extends Controller
             $record->template_name = $template->name;
             $record->consent_text = $template->consent_text;
 
-            if (CareRecord::versionReady()) {
-                $record->template_version = (int) $template->version;
-            }
+            $record->template_version = (int) $template->version;
             $record->data = $values;
 
             if ($this->storesRequireConsent($record)) {
@@ -704,13 +683,8 @@ class CareRecordController extends Controller
                 ]);
                 $requireConsent = (bool) $template->require_consent;
 
-                if (Schema::hasColumn('care_records', 'require_consent')) {
-                    $record->require_consent = $requireConsent;
-                }
-
-                if (CareRecord::versionReady()) {
-                    $record->template_version = (int) $template->version;
-                }
+                $record->require_consent = $requireConsent;
+                $record->template_version = (int) $template->version;
             } else {
                 abort_unless($this->isOwn($record, $user), 403, 'Esta ficha es privada: solo la cambia quien la escribió.');
 
@@ -864,15 +838,6 @@ class CareRecordController extends Controller
         return response()->json($this->present($record->fresh(self::RELATIONS), $tenant, $user));
     }
 
-    private static ?bool $filesReady = null;
-
-    public static function filesReady(): bool
-    {
-        return self::$filesReady ??= Schema::hasTable('care_record_files');
-    }
-
-    private const FILES_NOT_READY = 'Falta actualizar la base de datos para adjuntar archivos a las fichas: ejecuta php artisan migrate.';
-
     private function recordFile(CareRecord $record, string $id): CareRecordFile
     {
         return CareRecordFile::where('care_record_id', $record->id)->whereNull('deleted_at')->findOrFail($id);
@@ -882,7 +847,6 @@ class CareRecordController extends Controller
     {
         $tenant = $this->tenant($request);
         $user = $request->user();
-        abort_unless(self::filesReady(), 503, self::FILES_NOT_READY);
         $record = $this->find($request, $careRecord);
 
         abort_unless($this->canRead($record, $user) && $this->isOwn($record, $user), 403, 'Esta ficha es privada: solo le adjunta archivos quien la escribió.');
@@ -921,7 +885,6 @@ class CareRecordController extends Controller
     public function fileLink(Request $request, string $careRecord, string $recordFile)
     {
         $this->tenant($request);
-        abort_unless(self::filesReady(), 503, self::FILES_NOT_READY);
         $record = $this->find($request, $careRecord);
         abort_unless($this->canRead($record, $request->user()), 403, 'Esta ficha es privada: no puedes ver sus archivos.');
         $file = $this->recordFile($record, $recordFile);
@@ -945,7 +908,6 @@ class CareRecordController extends Controller
     {
         $tenant = $this->tenant($request);
         $user = $request->user();
-        abort_unless(self::filesReady(), 503, self::FILES_NOT_READY);
         $record = $this->find($request, $careRecord);
         $file = $this->recordFile($record, $recordFile);
 
@@ -1075,13 +1037,8 @@ class CareRecordController extends Controller
             'created_by'            => $user->id,
         ]);
 
-        if (Schema::hasColumn('care_records', 'require_consent')) {
-            $record->require_consent = (bool) $template->require_consent;
-        }
-
-        if (CareRecord::versionReady()) {
-            $record->template_version = (int) $template->version;
-        }
+        $record->require_consent = (bool) $template->require_consent;
+        $record->template_version = (int) $template->version;
 
         $record->save();
         $this->audit($request, 'record.created_without_appointment', $record);
@@ -1334,7 +1291,7 @@ class CareRecordController extends Controller
             'id'             => $record->id,
             'status'         => $status,
             'template_name'  => $record->template_name,
-            'template_version' => CareRecord::versionReady() ? $record->template_version : null,
+            'template_version' => $record->template_version,
             'is_private'     => $record->is_private,
             'hidden'         => !$readable,
             'reading_by_emergency' => $readable && !$this->isOwn($record, $user),
@@ -1342,8 +1299,8 @@ class CareRecordController extends Controller
             'emergency_accesses' => $record->is_private && $readable ? $this->emergencyAccesses($record, $local) : [],
             'can_edit'       => $readable && $status !== CareRecord::LOCKED && $this->isOwn($record, $user),
             'can_add_note'   => $readable && $status !== CareRecord::DRAFT && $this->isOwn($record, $user),
-            'shared_with_customer' => CareRecord::sharingReady() && (bool) $record->getAttribute('shared_with_customer'),
-            'can_share'      => CareRecord::sharingReady() && $readable && $status !== CareRecord::DRAFT && $this->isOwn($record, $user) && $user->allows('records.edit'),
+            'shared_with_customer' => (bool) $record->getAttribute('shared_with_customer'),
+            'can_share'      => $readable && $status !== CareRecord::DRAFT && $this->isOwn($record, $user) && $user->allows('records.edit'),
             'created_at'     => $local($record->created_at),
             'signed_at'      => $local($record->signed_at),
             'locked_at'      => $local($record->locked_at),
@@ -1361,13 +1318,13 @@ class CareRecordController extends Controller
             'consent_accepted' => $record->consent_accepted,
             'consent_text'   => $readable ? $record->consent_text : null,
             'require_consent' => (bool) $record->require_consent,
-            'customer_signed_at' => $readable && CareRecord::customerSignatureReady() && $record->customer_signature_path ? $local($record->customer_signed_at) : null,
-            'can_customer_sign' => $readable && CareRecord::customerSignatureReady() && $status !== CareRecord::LOCKED && $user->allows('records.edit') && (!$record->customer_signature_path || $status === CareRecord::DRAFT),
+            'customer_signed_at' => $readable && $record->customer_signature_path ? $local($record->customer_signed_at) : null,
+            'can_customer_sign' => $readable && $status !== CareRecord::LOCKED && $user->allows('records.edit') && (!$record->customer_signature_path || $status === CareRecord::DRAFT),
             'fields'         => $readable ? ($record->template_snapshot ?? []) : [],
             'data'           => $readable ? (object) ($record->data ?? []) : (object) [],
-            'files_ready'    => self::filesReady(),
-            'can_attach'     => $readable && self::filesReady() && $this->isOwn($record, $user) && $user->allows('records.edit'),
-            'files'          => $readable && self::filesReady() ? CareRecordFile::where('care_record_id', $record->id)->whereNull('deleted_at')->with('uploader')->orderBy('created_at')->get()->map(fn (CareRecordFile $file) => [
+            'files_ready'    => true,
+            'can_attach'     => $readable && $this->isOwn($record, $user) && $user->allows('records.edit'),
+            'files'          => $readable ? CareRecordFile::where('care_record_id', $record->id)->whereNull('deleted_at')->with('uploader')->orderBy('created_at')->get()->map(fn (CareRecordFile $file) => [
                 'id'         => $file->id,
                 'name'       => $file->file_name,
                 'size'       => $file->size,

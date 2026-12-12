@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
-use App\Support\Access;
 use App\Support\Branding;
 use App\Support\EmailDesign;
 use App\Support\PortalLook;
@@ -18,14 +18,11 @@ use Illuminate\Validation\Rule;
 
 class BrandingController extends Controller
 {
+    use ResolvesTenant;
+
     private function tenant(Request $request, string $permission = 'settings.view'): Tenant
     {
-        $user = $request->user();
-        abort_unless($user?->tenant_id, 403);
-        abort_unless(Branding::ready(), 503, Branding::NOT_READY);
-        abort_unless($user->allows($permission), 403, Access::denial($permission, $user->tenant));
-
-        return $user->tenant->loadMissing(['settings', 'businessType']);
+        return $this->permittedTenant($request, $permission, ['settings', 'businessType']);
     }
 
     private function payload(Request $request, Tenant $tenant): array

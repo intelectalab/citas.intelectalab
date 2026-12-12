@@ -4,8 +4,6 @@ use App\Models\BusinessType;
 use App\Models\Subscription;
 use App\Support\BusinessTemplates;
 use App\Support\Campaigns;
-use App\Support\CatalogExtras;
-use App\Support\CustomerStages;
 use App\Support\Invoicing;
 use App\Support\PlatformLook;
 use App\Support\Subscriptions;
@@ -78,10 +76,6 @@ describe('fallas vistas en pantalla, octava tanda', function () {
     });
 
     it('la lista de clientes pone al día la etapa: quien ya vino muchas veces no figura como nuevo contacto', function () {
-        if (!CustomerStages::automatic()) {
-            $this->markTestSkipped('Falta la columna stage_manual_at.');
-        }
-
         $co = $this->company();
         $service = $this->servicePriced($co->tenant, 50);
         $pro = $this->professional($co);
@@ -103,10 +97,6 @@ describe('fallas vistas en pantalla, octava tanda', function () {
     });
 
     it('las categorías que trae el rubro llegan con color', function () {
-        if (!CatalogExtras::categoryColor()) {
-            $this->markTestSkipped('Falta la columna color de las categorías.');
-        }
-
         $co = $this->company();
         DB::table('services')->where('tenant_id', $co->tenant->id)->delete();
         DB::table('service_categories')->where('tenant_id', $co->tenant->id)->delete();

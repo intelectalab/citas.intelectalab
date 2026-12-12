@@ -8,7 +8,6 @@ use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class CustomerInsights
 {
@@ -32,22 +31,9 @@ class CustomerInsights
         'callback'  => 'pidió que le devuelvan la llamada',
     ];
 
-    public static function callsReady(): bool
-    {
-        static $ready = null;
-
-        if ($ready !== null) {
-            return $ready;
-        }
-
-        $definition = DB::selectOne("SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'messages_channel_check'");
-
-        return $ready = !$definition || str_contains((string) $definition->def, "'call'");
-    }
-
     public static function segmentKeys(User $user): array
     {
-        return array_values(array_filter(self::SEGMENTS, fn ($key) => $key !== 'debt' || ($user->allows('sales.view') && Schema::hasTable('sales'))));
+        return array_values(array_filter(self::SEGMENTS, fn ($key) => $key !== 'debt' || $user->allows('sales.view')));
     }
 
     public static function segmentIds(Tenant $tenant, string $key): Builder
@@ -106,7 +92,7 @@ class CustomerInsights
             $out[$id]['origin_label'] = self::ORIGINS[$origin] ?? null;
         }
 
-        if ($user->allows('sales.view') && Schema::hasTable('sales')) {
+        if ($user->allows('sales.view')) {
             foreach ($ids as $id) {
                 $out[$id]['spend_12m'] = 0.0;
             }
@@ -157,17 +143,15 @@ class CustomerInsights
     {
         $found = [];
 
-        if (Schema::hasTable('customer_consent_events')) {
-            DB::table('customer_consent_events')
-                ->where('tenant_id', $tenant->id)
-                ->whereIn('customer_id', $ids)
-                ->where('source', 'import')
-                ->distinct()
-                ->pluck('customer_id')
-                ->each(function ($id) use (&$found) {
-                    $found[$id] = 'import';
-                });
-        }
+        DB::table('customer_consent_events')
+            ->where('tenant_id', $tenant->id)
+            ->whereIn('customer_id', $ids)
+            ->where('source', 'import')
+            ->distinct()
+            ->pluck('customer_id')
+            ->each(function ($id) use (&$found) {
+                $found[$id] = 'import';
+            });
 
         DB::table('appointments')
             ->where('tenant_id', $tenant->id)
@@ -213,7 +197,7 @@ class CustomerInsights
     public static function money(Tenant $tenant, Customer $customer, array $base): array
     {
         $months = max(1, (int) ceil(Carbon::parse($customer->created_at)->diffInDays(now()) / 30));
-        $paidSales = !Schema::hasTable('sales') ? 0 : DB::table('sales')
+        $paidSales = DB::table('sales')
             ->where('tenant_id', $tenant->id)
             ->where('customer_id', $customer->id)
             ->whereIn('status', ['paid', 'partial', 'partially_refunded'])
@@ -228,10 +212,6 @@ class CustomerInsights
 
     public static function recalls(Tenant $tenant, Customer $customer): array
     {
-        if (!Schema::hasTable('recalls')) {
-            return [];
-        }
-
         return DB::table('recalls as r')
             ->leftJoin('customer_dependents as d', 'd.id', '=', 'r.customer_dependent_id')
             ->leftJoin('services as s', 's.id', '=', 'r.service_id')
@@ -406,28 +386,22 @@ class CustomerInsights
                 $out[$row->customer_dependent_id]['next_appointment'] = $row->next_visit ? Carbon::parse($row->next_visit)->setTimezone($zone)->format('Y-m-d\TH:i:s') : null;
             });
 
-        if (Schema::hasTable('recalls')) {
-            DB::table('recalls')
-                ->where('tenant_id', $tenant->id)
-                ->where('customer_id', $customer->id)
-                ->whereIn('customer_dependent_id', $ids)
-                ->whereIn('status', ['pending', 'notified'])
-                ->orderBy('due_date')
-                ->get(['customer_dependent_id', 'label', 'due_date'])
-                ->each(function ($row) use (&$out) {
-                    $out[$row->customer_dependent_id]['next_control'] ??= ['label' => $row->label, 'due_date' => Carbon::parse($row->due_date)->toDateString()];
-                });
-        }
+        DB::table('recalls')
+            ->where('tenant_id', $tenant->id)
+            ->where('customer_id', $customer->id)
+            ->whereIn('customer_dependent_id', $ids)
+            ->whereIn('status', ['pending', 'notified'])
+            ->orderBy('due_date')
+            ->get(['customer_dependent_id', 'label', 'due_date'])
+            ->each(function ($row) use (&$out) {
+                $out[$row->customer_dependent_id]['next_control'] ??= ['label' => $row->label, 'due_date' => Carbon::parse($row->due_date)->toDateString()];
+            });
 
         return $out;
     }
 
     public static function messages(Tenant $tenant, Customer $customer): array
     {
-        if (!Messaging::ready()) {
-            return [];
-        }
-
         return DB::table('messages')
             ->where('tenant_id', $tenant->id)
             ->where('customer_id', $customer->id)

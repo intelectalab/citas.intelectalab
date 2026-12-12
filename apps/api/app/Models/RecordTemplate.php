@@ -38,13 +38,6 @@ class RecordTemplate extends Model
         'is_confidential'   => 'boolean',
     ];
 
-    public static function confidentialReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('record_templates', 'is_confidential');
-    }
-
     public function services(): BelongsToMany
     {
         return $this->belongsToMany(Service::class, 'record_template_services', 'record_template_id', 'service_id');

@@ -52,10 +52,6 @@ class PlatformWebController extends Controller
     {
         $plans = $this->plans();
 
-        if (!PlanCoupons::ready()) {
-            return response()->json(['ready' => false, 'message' => PlanCoupons::NOT_READY, 'items' => [], 'plans' => $plans]);
-        }
-
         $tenants = DB::table('saas_coupon_redemptions as r')->join('tenants as t', 't.id', '=', 'r.tenant_id')
             ->orderByDesc('r.created_at')->get(['r.coupon_id', 't.id', 't.name', 'r.created_at', 'r.cycles_left'])->groupBy('coupon_id');
 
@@ -105,7 +101,6 @@ class PlatformWebController extends Controller
 
     public function storeCoupon(Request $request)
     {
-        abort_unless(PlanCoupons::ready(), 503, PlanCoupons::NOT_READY);
         $values = $this->couponValues($request);
         $id = (string) Str::uuid();
         DB::table('saas_coupons')->insert($values + ['id' => $id, 'created_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
@@ -117,7 +112,6 @@ class PlatformWebController extends Controller
 
     public function updateCoupon(Request $request, string $coupon)
     {
-        abort_unless(PlanCoupons::ready(), 503, PlanCoupons::NOT_READY);
         $before = DB::table('saas_coupons')->where('id', $coupon)->first();
         abort_unless($before, 404);
         $values = $this->couponValues($request, $coupon);
@@ -139,7 +133,6 @@ class PlatformWebController extends Controller
 
     public function destroyCoupon(Request $request, string $coupon)
     {
-        abort_unless(PlanCoupons::ready(), 503, PlanCoupons::NOT_READY);
         $row = DB::table('saas_coupons')->where('id', $coupon)->first();
         abort_unless($row, 404);
         abort_if((int) $row->used > 0 || DB::table('saas_coupon_redemptions')->where('coupon_id', $coupon)->exists(), 422, 'Este cupón ya se usó y no se puede eliminar. Puedes desactivarlo para que nadie más lo use.');
@@ -151,10 +144,6 @@ class PlatformWebController extends Controller
 
     public function funnel(Request $request)
     {
-        if (!WebLeads::ready()) {
-            return response()->json(['ready' => false, 'message' => WebLeads::NOT_READY]);
-        }
-
         $values = $request->validate(['from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d']);
 
         return response()->json(['ready' => true] + WebLeads::funnel($values['from'] ?? null, $values['to'] ?? null));
@@ -173,10 +162,6 @@ class PlatformWebController extends Controller
 
     public function leads()
     {
-        if (!WebLeads::ready()) {
-            return response()->json(['ready' => false, 'message' => WebLeads::NOT_READY, 'items' => []] + $this->options());
-        }
-
         $names = DB::table('business_types')->pluck('name', 'slug')->all();
         $notes = DB::table('web_lead_events')->selectRaw('lead_id, count(*) as total')->where('kind', 'note')->groupBy('lead_id')->pluck('total', 'lead_id');
 
@@ -189,7 +174,6 @@ class PlatformWebController extends Controller
 
     public function lead(string $lead)
     {
-        abort_unless(WebLeads::ready(), 503, WebLeads::NOT_READY);
         $row = DB::table('web_leads as l')->leftJoin('tenants as t', 't.id', '=', 'l.tenant_id')->where('l.id', $lead)->first(['l.*', 't.name as tenant_name']);
         abort_unless($row, 404);
 
@@ -206,7 +190,6 @@ class PlatformWebController extends Controller
 
     public function storeLead(Request $request)
     {
-        abort_unless(WebLeads::ready(), 503, WebLeads::NOT_READY);
         $values = $request->validate([
             'name'          => 'required|string|min:2|max:150',
             'phone'         => 'nullable|string|max:30|required_without:email',
@@ -225,7 +208,6 @@ class PlatformWebController extends Controller
 
     public function stage(Request $request, string $lead)
     {
-        abort_unless(WebLeads::ready(), 503, WebLeads::NOT_READY);
         $row = DB::table('web_leads')->where('id', $lead)->first();
         abort_unless($row, 404);
         $values = $request->validate([
@@ -254,7 +236,6 @@ class PlatformWebController extends Controller
 
     public function note(Request $request, string $lead)
     {
-        abort_unless(WebLeads::ready(), 503, WebLeads::NOT_READY);
         $row = DB::table('web_leads')->where('id', $lead)->first();
         abort_unless($row, 404);
         $values = $request->validate(['body' => 'required|string|min:2|max:2000'], ['body.required' => 'Escribe la nota.']);
@@ -376,10 +357,6 @@ class PlatformWebController extends Controller
 
     public function posts()
     {
-        if (!WebPosts::ready()) {
-            return response()->json(['ready' => false, 'message' => WebPosts::NOT_READY, 'items' => [], 'business_types' => []]);
-        }
-
         return response()->json([
             'ready'          => true,
             'items'          => (function () { $stats = WebPosts::stats(); return DB::table('web_posts')->orderByDesc('updated_at')->get()->map(fn ($post) => $this->postRow($post) + ($stats[$post->slug] ?? ['leads' => 0, 'signups' => 0]))->values(); })(),
@@ -415,18 +392,13 @@ class PlatformWebController extends Controller
 
         $values['body'] = RichText::cleanForSite($values['body']);
 
-        if (WebPosts::statsReady()) {
-            $values['keyword'] = trim((string) ($values['keyword'] ?? '')) !== '' ? mb_strtolower(trim($values['keyword'])) : null;
-        } else {
-            unset($values['keyword']);
-        }
+        $values['keyword'] = trim((string) ($values['keyword'] ?? '')) !== '' ? mb_strtolower(trim($values['keyword'])) : null;
 
         return $values;
     }
 
     public function storePost(Request $request)
     {
-        abort_unless(WebPosts::ready(), 503, WebPosts::NOT_READY);
         $values = $this->postValues($request);
         $id = (string) Str::uuid();
         DB::table('web_posts')->insert($values + [
@@ -440,7 +412,6 @@ class PlatformWebController extends Controller
 
     public function updatePost(Request $request, string $post)
     {
-        abort_unless(WebPosts::ready(), 503, WebPosts::NOT_READY);
         $before = DB::table('web_posts')->where('id', $post)->first();
         abort_unless($before, 404);
         $values = $this->postValues($request, $post);
@@ -455,7 +426,6 @@ class PlatformWebController extends Controller
 
     public function destroyPost(Request $request, string $post)
     {
-        abort_unless(WebPosts::ready(), 503, WebPosts::NOT_READY);
         $row = DB::table('web_posts')->where('id', $post)->first();
         abort_unless($row, 404);
 
@@ -471,7 +441,6 @@ class PlatformWebController extends Controller
 
     public function uploadCover(Request $request, string $post)
     {
-        abort_unless(WebPosts::ready(), 503, WebPosts::NOT_READY);
         $row = DB::table('web_posts')->where('id', $post)->first();
         abort_unless($row, 404);
         $file = $request->validate(['file' => 'required|file|mimes:png,jpg,jpeg,webp|max:3072'], [
@@ -496,7 +465,6 @@ class PlatformWebController extends Controller
 
     public function removeCover(Request $request, string $post)
     {
-        abort_unless(WebPosts::ready(), 503, WebPosts::NOT_READY);
         $row = DB::table('web_posts')->where('id', $post)->first();
         abort_unless($row, 404);
 

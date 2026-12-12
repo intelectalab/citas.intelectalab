@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\ServiceCategory;
 use App\Support\Audit;
-use App\Support\CatalogExtras;
 use Illuminate\Support\Facades\DB;
 
 class ServiceCategoryController extends Controller
@@ -24,7 +23,7 @@ class ServiceCategoryController extends Controller
                 ->orderBy('name', 'asc')
                 ->get()
                 ->map(fn (ServiceCategory $category) => $category->toArray() + [
-                    'color'          => CatalogExtras::categoryColor() ? $category->color : null,
+                    'color'          => $category->color,
                     'services_count' => (int) ($counts[$category->id] ?? 0),
                 ])
         );
@@ -54,7 +53,8 @@ class ServiceCategoryController extends Controller
         $category = ServiceCategory::create([
             'tenant_id' => $currentUser->tenant_id,
             'name'      => trim($validated['name']),
-        ] + (CatalogExtras::categoryColor() ? ['color' => $validated['color'] ?? null] : []));
+            'color'     => $validated['color'] ?? null,
+        ]);
 
         Audit::log($request, 'service_category.created', [
             'tenant'       => $currentUser->tenant_id,
@@ -86,7 +86,7 @@ class ServiceCategoryController extends Controller
         }
 
         $before = ['name' => $category->name, 'color' => $category->color ?? null];
-        $category->update(['name' => trim($validated['name'])] + (CatalogExtras::categoryColor() ? ['color' => $validated['color'] ?? null] : []));
+        $category->update(['name' => trim($validated['name']), 'color' => $validated['color'] ?? null]);
         [$from, $to] = Audit::changed($before, ['name' => $category->name, 'color' => $category->color ?? null]);
 
         if ($to) {

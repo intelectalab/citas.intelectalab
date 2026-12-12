@@ -10,7 +10,6 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -21,14 +20,7 @@ class ReportExports
 
     public const QUEUE_AFTER = 2000;
 
-    public const NOT_READY = 'Falta actualizar la base de datos para descargar el reporte completo: ejecuta php artisan migrate.';
-
     private const WEEKDAYS = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
-
-    public static function ready(): bool
-    {
-        return DataExports::ready() && Schema::hasColumn('data_exports', 'kind');
-    }
 
     public static function queueAfter(): int
     {
@@ -37,7 +29,6 @@ class ReportExports
 
     public static function request(User $user, array $filters, ?Request $request = null): array
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
         $tenant = $user->tenant;
         abort_unless($tenant instanceof Tenant, 403);
 
@@ -165,10 +156,6 @@ class ReportExports
 
     public static function listFor(User $user): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         return DB::table('data_exports')->where('tenant_id', $user->tenant_id)->where('kind', self::KIND)->where('requested_by', $user->id)
             ->orderByDesc('created_at')->limit(6)->get()->map(fn ($row) => self::present($row))->values()->all();
     }

@@ -4,6 +4,7 @@ import Badge from '@/app/components/common/Badge';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarDays, CalendarX2, CheckCircle, Eye, Hourglass, Stethoscope, ThumbsUp } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
+import { allCard, CARD_TONES, filterCards, type FilterCard } from '@/app/components/ui/table/filterCards';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { api } from '@/lib/axios';
 import type { AgendaSchemas } from '@/types/panel';
@@ -28,12 +29,12 @@ const PERIODS: { id: string; label: string; range: () => { from: string; to: str
   { id: 'all', label: 'Todas', range: () => ({ from: '', to: '' }) },
 ];
 
-const CARDS: { id: string; title: string; statuses: string[]; icon: React.ReactNode; color: string; active: string; hover: string }[] = [
-  { id: 'pending', title: 'Pendientes', statuses: ['pending'], icon: <Hourglass size={18} />, color: 'text-amber-600', active: 'border-amber-500 ring-2 ring-amber-500/20', hover: 'hover:border-amber-300' },
-  { id: 'confirmed', title: 'Confirmadas', statuses: ['confirmed'], icon: <ThumbsUp size={18} />, color: 'text-sky-600', active: 'border-sky-500 ring-2 ring-sky-500/20', hover: 'hover:border-sky-300' },
-  { id: 'ongoing', title: 'En curso', statuses: ['checked_in', 'in_progress'], icon: <Stethoscope size={18} />, color: 'text-violet-600', active: 'border-violet-500 ring-2 ring-violet-500/20', hover: 'hover:border-violet-300' },
-  { id: 'completed', title: 'Atendidas', statuses: ['completed'], icon: <CheckCircle size={18} />, color: 'text-emerald-600', active: 'border-emerald-500 ring-2 ring-emerald-500/20', hover: 'hover:border-emerald-300' },
-  { id: 'released', title: 'Canceladas y ausencias', statuses: RELEASED, icon: <CalendarX2 size={18} />, color: 'text-rose-700', active: 'border-rose-500 ring-2 ring-rose-500/20', hover: 'hover:border-rose-300' },
+const CARDS: (FilterCard & { statuses: string[] })[] = [
+  { id: 'pending', title: 'Pendientes', statuses: ['pending'], icon: <Hourglass size={18} />, ...CARD_TONES.amber },
+  { id: 'confirmed', title: 'Confirmadas', statuses: ['confirmed'], icon: <ThumbsUp size={18} />, ...CARD_TONES.sky },
+  { id: 'ongoing', title: 'En curso', statuses: ['checked_in', 'in_progress'], icon: <Stethoscope size={18} />, ...CARD_TONES.violet },
+  { id: 'completed', title: 'Atendidas', statuses: ['completed'], icon: <CheckCircle size={18} />, ...CARD_TONES.emerald },
+  { id: 'released', title: 'Canceladas y ausencias', statuses: RELEASED, icon: <CalendarX2 size={18} />, ...CARD_TONES.rose },
 ];
 
 const toCharge = (a: Appointment) => a.status === 'completed' && a.paid === false && Number(a.price) > 0;
@@ -153,22 +154,8 @@ export default function AppointmentsTable() {
   );
 
   const metricCards: MetricCardItem[] = [
-    {
-      title: 'Citas del periodo',
-      value: appointments.length,
-      icon: <CalendarDays size={18} />,
-      iconColorClass: 'text-slate-500',
-      borderColorClass: !activeCard && !filters.status ? 'border-slate-400 ring-2 ring-slate-400/20' : 'hover:border-slate-300',
-      onClick: () => { setActiveCard(''); setFilters((current) => ({ ...current, status: '' })); },
-    },
-    ...CARDS.map((item) => ({
-      title: item.title,
-      value: appointments.filter((a) => item.statuses.includes(a.status)).length,
-      icon: item.icon,
-      iconColorClass: item.color,
-      borderColorClass: activeCard === item.id ? item.active : item.hover,
-      onClick: () => toggleCard(item.id),
-    })),
+    allCard({ title: 'Citas del periodo', value: appointments.length, icon: <CalendarDays size={18} />, selected: !activeCard && !filters.status, onClick: () => { setActiveCard(''); setFilters((current) => ({ ...current, status: '' })); } }),
+    ...filterCards(CARDS, activeCard, (item) => appointments.filter((a) => item.statuses.includes(a.status)).length, toggleCard),
   ];
 
   const filterConfigs: FilterConfig[] = [

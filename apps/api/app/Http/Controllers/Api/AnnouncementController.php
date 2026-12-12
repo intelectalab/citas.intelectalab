@@ -14,12 +14,11 @@ class AnnouncementController extends Controller
 {
     public function feed(Request $request)
     {
-        return response()->json(['ready' => Announcements::ready(), 'items' => Announcements::forUser($request->user(), $request->boolean('all'))]);
+        return response()->json(['ready' => true, 'items' => Announcements::forUser($request->user(), $request->boolean('all'))]);
     }
 
     public function dismiss(Request $request, string $announcement)
     {
-        abort_unless(Announcements::ready(), 503, Announcements::NOT_READY);
         abort_unless(DB::table('saas_announcements')->where('id', $announcement)->exists(), 404);
 
         Announcements::dismiss($request->user(), $announcement);
@@ -41,10 +40,6 @@ class AnnouncementController extends Controller
 
     public function index()
     {
-        if (!Announcements::ready()) {
-            return response()->json(['ready' => false, 'items' => [], 'message' => Announcements::NOT_READY] + $this->options());
-        }
-
         return response()->json([
             'ready' => true,
             'items' => DB::table('saas_announcements')->orderByDesc('starts_at')->limit(300)->get()->map(fn ($row) => Announcements::present($row))->values(),
@@ -80,7 +75,6 @@ class AnnouncementController extends Controller
 
     public function store(Request $request)
     {
-        abort_unless(Announcements::ready(), 503, Announcements::NOT_READY);
         $row = Announcements::save(null, $this->validated($request), $request->user());
 
         Audit::log($request, 'announcement.created', ['entity_type' => 'announcement', 'entity_id' => $row->id, 'entity_label' => $row->title, 'after' => ['title' => $row->title]]);
@@ -90,7 +84,6 @@ class AnnouncementController extends Controller
 
     public function update(Request $request, string $announcement)
     {
-        abort_unless(Announcements::ready(), 503, Announcements::NOT_READY);
         $before = DB::table('saas_announcements')->where('id', $announcement)->first() ?? abort(404);
         $row = Announcements::save($announcement, $this->validated($request), $request->user());
 
@@ -101,7 +94,6 @@ class AnnouncementController extends Controller
 
     public function destroy(Request $request, string $announcement)
     {
-        abort_unless(Announcements::ready(), 503, Announcements::NOT_READY);
         $row = DB::table('saas_announcements')->where('id', $announcement)->first() ?? abort(404);
         DB::table('saas_announcements')->where('id', $announcement)->delete();
         DB::table('user_notifications')->where('entity_type', 'announcement')->where('entity_id', $announcement)->delete();

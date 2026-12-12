@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class CurrencyCatalog
@@ -18,29 +17,17 @@ class CurrencyCatalog
         'coupons'     => 'Cupones de monto fijo',
     ];
 
-    public static function available(): array
-    {
-        return array_keys(array_filter([
-            'services'    => Schema::hasTable('services'),
-            'products'    => Schema::hasTable('products'),
-            'packages'    => Schema::hasTable('package_plans'),
-            'memberships' => Schema::hasTable('membership_plans'),
-            'coupons'     => Schema::hasTable('coupons'),
-        ]));
-    }
-
     private static function sources(Tenant $tenant, string $to): array
     {
         $t = $tenant->id;
-        $productsAlive = Schema::hasColumn('products', 'deleted_at');
 
         return [
             'services' => [
                 ['table' => 'services', 'query' => fn () => DB::table('services')->where('tenant_id', $t)->where(fn ($q) => $q->where('price', '>', 0)->orWhere(fn ($w) => $w->where('deposit_type', 'amount')->where('deposit_value', '>', 0))), 'name' => 'name', 'amount' => 'price'],
-                ['table' => 'service_branch_prices', 'query' => fn () => Schema::hasTable('service_branch_prices') ? DB::table('service_branch_prices')->where('tenant_id', $t)->where('price', '>', 0) : null, 'name' => null, 'amount' => 'price'],
+                ['table' => 'service_branch_prices', 'query' => fn () => DB::table('service_branch_prices')->where('tenant_id', $t)->where('price', '>', 0), 'name' => null, 'amount' => 'price'],
             ],
             'products' => [
-                ['table' => 'products', 'query' => fn () => DB::table('products')->where('tenant_id', $t)->when($productsAlive, fn ($q) => $q->whereNull('deleted_at'))->where(fn ($q) => $q->where('price', '>', 0)->orWhere('cost', '>', 0)), 'name' => 'name', 'amount' => 'price'],
+                ['table' => 'products', 'query' => fn () => DB::table('products')->where('tenant_id', $t)->whereNull('deleted_at')->where(fn ($q) => $q->where('price', '>', 0)->orWhere('cost', '>', 0)), 'name' => 'name', 'amount' => 'price'],
             ],
             'packages' => [
                 ['table' => 'package_plans', 'query' => fn () => DB::table('package_plans')->where('tenant_id', $t)->where('currency', '!=', $to), 'name' => 'name', 'amount' => 'price'],
@@ -65,7 +52,7 @@ class CurrencyCatalog
         $sources = self::sources($tenant, $to);
         $result = [];
 
-        foreach (array_intersect(self::available(), $groups) as $group) {
+        foreach (array_intersect(array_keys(self::GROUPS), $groups) as $group) {
             $count = 0;
             $examples = [];
 
@@ -107,7 +94,7 @@ class CurrencyCatalog
             $scaled = fn (string $column) => DB::raw("round({$column} * {$f}, {$decimals})");
             $sources = self::sources($tenant, $to);
             $changeId = (string) Str::uuid();
-            $groups = array_values(array_intersect(self::available(), $groups));
+            $groups = array_values(array_intersect(array_keys(self::GROUPS), $groups));
             $counts = [];
             $ids = [];
 
@@ -148,8 +135,8 @@ class CurrencyCatalog
             ]);
             $update('service_branch_prices', ['price' => $scaled('price'), 'updated_at' => now()]);
             $update('products', ['price' => $scaled('price'), 'cost' => $scaled('cost'), 'updated_at' => now()]);
-            $update('package_plans', ['price' => $scaled('price'), 'currency' => $to] + (Schema::hasColumn('package_plans', 'updated_at') ? ['updated_at' => now()] : []));
-            $update('membership_plans', ['price' => $scaled('price')] + (Schema::hasColumn('membership_plans', 'updated_at') ? ['updated_at' => now()] : []));
+            $update('package_plans', ['price' => $scaled('price'), 'currency' => $to, 'updated_at' => now()]);
+            $update('membership_plans', ['price' => $scaled('price'), 'updated_at' => now()]);
             $update('coupons', [
                 'discount_value' => DB::raw("case when discount_type = 'amount' then greatest(round(discount_value * {$f}, {$decimals}), {$minimum}) else discount_value end"),
                 'min_purchase'   => $scaled('min_purchase'),

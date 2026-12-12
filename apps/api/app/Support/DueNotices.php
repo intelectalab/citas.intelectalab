@@ -9,7 +9,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class DueNotices
 {
@@ -50,10 +49,6 @@ class DueNotices
 
     public static function missingBranch(Tenant $tenant): void
     {
-        if (!Access::scopeReady()) {
-            return;
-        }
-
         $people = User::where('users.tenant_id', $tenant->id)
             ->where('users.status', 'active')
             ->where('users.is_owner', false)
@@ -82,10 +77,6 @@ class DueNotices
 
     public static function recalls(Tenant $tenant): void
     {
-        if (!Schema::hasTable('recalls')) {
-            return;
-        }
-
         $today = Carbon::now($tenant->zone())->startOfDay();
         $rows = DB::table('recalls as r')
             ->leftJoin('appointments as a', 'a.id', '=', 'r.source_appointment_id')
@@ -119,10 +110,6 @@ class DueNotices
 
     public static function drafts(Tenant $tenant): void
     {
-        if (!Schema::hasTable('care_records')) {
-            return;
-        }
-
         $rows = DB::table('care_records as r')
             ->join('appointments as a', 'a.id', '=', 'r.appointment_id')
             ->where('r.tenant_id', $tenant->id)
@@ -243,7 +230,7 @@ class DueNotices
         }
 
         $when = $days === 0 ? 'hoy' : ($days === 1 ? 'mañana' : "en {$days} días");
-        $card = Subscriptions::ready() && $subscription->card_status === 'authorized';
+        $card = $subscription->card_status === 'authorized';
         $price = Subscriptions::price($subscription->pending_plan_id ? \App\Models\SaaSPlan::find($subscription->pending_plan_id) : $subscription->plan, $subscription->pending_billing_cycle ?? $subscription->billing_cycle);
         $title = $trial ? "Tu periodo de prueba termina {$when}" : "Tu suscripción vence {$when}";
         $body = ($trial ? 'La prueba' : 'La suscripción') . ' termina el ' . $endDay->locale('es')->isoFormat('D [de] MMMM') . '. '

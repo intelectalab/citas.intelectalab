@@ -1,6 +1,6 @@
 'use client';
 
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { labelClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useState } from 'react';
@@ -222,12 +222,7 @@ export default function ComposePanel({ isOpen, onClose, customer = null, editing
           <ErrorAlert message={error} />
         </form>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-          <Button type="button" onClick={onClose} variant="secondary">Cancelar</Button>
-          <Button type="submit" form={formId} data-submit disabled={saving || !ready} variant="primary">
-            {saving ? 'Guardando...' : editing ? 'Guardar cambios' : when === 'later' ? 'Programar mensaje' : 'Enviar ahora'}
-          </Button>
-        </div>
+        <DrawerFooter look="modern" onCancel={onClose} form={formId} saving={saving} disabled={!ready} submitData={{ 'data-submit': true }} submitLabel={editing ? 'Guardar cambios' : when === 'later' ? 'Programar mensaje' : 'Enviar ahora'} />
       </div>
     </FormDrawer>
   );

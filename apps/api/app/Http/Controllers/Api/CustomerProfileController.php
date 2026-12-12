@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Tenant;
@@ -18,24 +19,18 @@ use Illuminate\Validation\Rule;
 
 class CustomerProfileController extends Controller
 {
-    private function tenant(Request $request): Tenant
-    {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-
-        return $tenant;
-    }
+    use ResolvesTenant;
 
     private function customer(Request $request, string $id): Customer
     {
-        $this->tenant($request);
+        $this->currentTenant($request);
 
         return Customer::visibleTo($request->user())->findOrFail($id);
     }
 
     public function show(Request $request, string $customer)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->customer($request, $customer);
         $user = $request->user();
         $canMoney = $user->allows('sales.view');
@@ -57,12 +52,12 @@ class CustomerProfileController extends Controller
             'messages'        => $user->allows('messages.view') ? CustomerInsights::messages($tenant, $row) : null,
             'segments'        => CustomerProfile::segments($tenant, $row->id),
             'tags'            => CustomerProfile::tagsOf($row->id),
-            'tags_ready'      => CustomerProfile::tagsReady(),
+            'tags_ready'      => true,
             'purchases'       => $canMoney ? CustomerProfile::purchases($tenant, $row->id) : null,
-            'notes_ready'     => CustomerProfile::notesReady(),
+            'notes_ready'     => true,
             'consent_history' => CustomerProfile::consentHistory($tenant, $row->id),
-            'consent_history_ready' => CustomerProfile::consentEventsReady(),
-            'fields_ready'    => CustomerProfile::fieldsReady(),
+            'consent_history_ready' => true,
+            'fields_ready'    => true,
             'can'             => [
                 'private_notes' => $user->allows('customers.notes'),
                 'write_notes'   => $user->allows('customers.edit') || $user->allows('customers.notes'),
@@ -73,16 +68,14 @@ class CustomerProfileController extends Controller
 
     public function notes(Request $request, string $customer)
     {
-        abort_unless(CustomerProfile::notesReady(), 503, CustomerProfile::NOT_READY);
         $row = $this->customer($request, $customer);
 
-        return response()->json(['notes' => CustomerProfile::notes($this->tenant($request), $row->id, $request->user())]);
+        return response()->json(['notes' => CustomerProfile::notes($this->currentTenant($request), $row->id, $request->user())]);
     }
 
     public function storeNote(Request $request, string $customer)
     {
-        abort_unless(CustomerProfile::notesReady(), 503, CustomerProfile::NOT_READY);
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->customer($request, $customer);
         $validated = $request->validate([
             'body'       => 'required|string|max:4000',
@@ -113,8 +106,7 @@ class CustomerProfileController extends Controller
 
     public function destroyNote(Request $request, string $customer, string $note)
     {
-        abort_unless(CustomerProfile::notesReady(), 503, CustomerProfile::NOT_READY);
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->customer($request, $customer);
         $item = DB::table('customer_notes')->where('tenant_id', $tenant->id)->where('customer_id', $row->id)->where('id', $note)->whereNull('deleted_at')->first();
         abort_unless($item, 404, 'Esa nota ya no existe.');
@@ -130,9 +122,9 @@ class CustomerProfileController extends Controller
 
     public function tags(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
 
-        return response()->json(['ready' => CustomerProfile::tagsReady(), 'tags' => CustomerProfile::tags($tenant->id), 'colors' => CustomerProfile::TAG_COLORS]);
+        return response()->json(['ready' => true, 'tags' => CustomerProfile::tags($tenant->id), 'colors' => CustomerProfile::TAG_COLORS]);
     }
 
     private function tagRules(Tenant $tenant, ?string $exceptId = null): array
@@ -152,8 +144,7 @@ class CustomerProfileController extends Controller
 
     public function storeTag(Request $request)
     {
-        abort_unless(CustomerProfile::tagsReady(), 503, CustomerProfile::NOT_READY);
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $request->merge(['name' => trim((string) $request->input('name'))]);
         $validated = $request->validate($this->tagRules($tenant), self::TAG_MESSAGES);
         $id = (string) Str::uuid();
@@ -174,8 +165,7 @@ class CustomerProfileController extends Controller
 
     public function updateTag(Request $request, string $tag)
     {
-        abort_unless(CustomerProfile::tagsReady(), 503, CustomerProfile::NOT_READY);
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = DB::table('customer_tags')->where('tenant_id', $tenant->id)->where('id', $tag)->first();
         abort_unless($row, 404, 'Esa etiqueta ya no existe.');
         $request->merge(['name' => trim((string) $request->input('name'))]);
@@ -194,8 +184,7 @@ class CustomerProfileController extends Controller
 
     public function destroyTag(Request $request, string $tag)
     {
-        abort_unless(CustomerProfile::tagsReady(), 503, CustomerProfile::NOT_READY);
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = DB::table('customer_tags')->where('tenant_id', $tenant->id)->where('id', $tag)->first();
         abort_unless($row, 404, 'Esa etiqueta ya no existe.');
 
@@ -211,8 +200,7 @@ class CustomerProfileController extends Controller
 
     public function assignTags(Request $request, string $customer)
     {
-        abort_unless(CustomerProfile::tagsReady(), 503, CustomerProfile::NOT_READY);
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->customer($request, $customer);
         $validated = $request->validate([
             'tag_ids'   => 'present|array|max:30',

@@ -4,11 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Support\Audit;
-use App\Support\Cart;
 use App\Support\Codes;
 use App\Support\Currency;
 use App\Support\Inventory;
-use App\Support\Sales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +25,6 @@ class ProductController extends Controller
     {
         $user = $request->user();
         abort_unless($user->tenant_id, 403);
-        abort_unless(Cart::productsReady(), 503, Sales::NOT_READY);
 
         return $user->tenant_id;
     }
@@ -89,7 +86,7 @@ class ProductController extends Controller
             'min_stock'    => Inventory::qty($product->min_stock ?? 0),
             'track_stock'  => (bool) ($product->track_stock ?? true),
             'is_active'    => $product->status === 'active',
-            'tax'          => \App\Support\Taxes::ready() ? (\App\Support\Taxes::LABELS[$product->tax_mode ?? 'company'] ?? null) . (($product->tax_mode ?? null) === 'custom' ? ' ' . \App\Support\Taxes::percent((float) $product->tax_rate) . ' %' : '') : null,
+            'tax'          => (\App\Support\Taxes::LABELS[$product->tax_mode ?? 'company'] ?? null) . (($product->tax_mode ?? null) === 'custom' ? ' ' . \App\Support\Taxes::percent((float) $product->tax_rate) . ' %' : ''),
         ];
     }
 
@@ -112,7 +109,7 @@ class ProductController extends Controller
 
     private function stocks(string $tenantId, array $ids): array
     {
-        if (!$ids || !Inventory::ready()) {
+        if (!$ids) {
             return [];
         }
 

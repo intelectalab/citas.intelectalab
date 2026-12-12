@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\Inactive;
 use Illuminate\Http\Request;
 use App\Models\Service;
 use App\Models\Status;
@@ -42,13 +43,9 @@ class ServiceController extends Controller
         };
 
         $services = $query->orderBy('created_at', 'desc')->get();
-        $prices = Service::branchPricesReady()
-            ? DB::table('service_branch_prices')->where('tenant_id', $currentUser->tenant_id)->get(['service_id', 'branch_id', 'price'])->groupBy('service_id')
-            : collect();
+        $prices = DB::table('service_branch_prices')->where('tenant_id', $currentUser->tenant_id)->get(['service_id', 'branch_id', 'price'])->groupBy('service_id');
 
-        $rooms = \App\Support\RoomBooking::ready()
-            ? DB::table('service_rooms')->where('tenant_id', $currentUser->tenant_id)->get(['service_id', 'room_id'])->groupBy('service_id')
-            : collect();
+        $rooms = DB::table('service_rooms')->where('tenant_id', $currentUser->tenant_id)->get(['service_id', 'room_id'])->groupBy('service_id');
 
         $professionals = \App\Support\ServiceProfessionals::map($currentUser->tenant_id);
         $team = \App\Support\CatalogExtras::activeProfessionals($currentUser->tenant_id);
@@ -123,7 +120,7 @@ class ServiceController extends Controller
 
     private function saveBranchPrices(Service $service, ?array $rows): void
     {
-        if ($rows === null || !Service::branchPricesReady()) {
+        if ($rows === null) {
             return;
         }
 
@@ -228,21 +225,15 @@ class ServiceController extends Controller
         unset($data['tax_mode'], $data['tax_rate']);
         $data += $taxValues;
 
-        if (!\App\Support\CatalogExtras::serviceFields()) {
-            unset($data['description'], $data['requires_record']);
-        } elseif (array_key_exists('description', $data)) {
+        if (array_key_exists('description', $data)) {
             $data['description'] = trim((string) $data['description']) ?: null;
         }
 
-        if (!\App\Support\VideoLinks::ready()) {
-            unset($data['video_url']);
-        } elseif (array_key_exists('video_url', $data)) {
+        if (array_key_exists('video_url', $data)) {
             $data['video_url'] = trim((string) $data['video_url']) ?: null;
         }
 
-        if (!\Illuminate\Support\Facades\Schema::hasColumn('services', 'deposit_type')) {
-            unset($data['deposit_type'], $data['deposit_value']);
-        } elseif ($data['requires_deposit'] ?? $service?->requires_deposit) {
+        if ($data['requires_deposit'] ?? $service?->requires_deposit) {
             $type = $data['deposit_type'] ?? $service?->deposit_type ?? 'percent';
             $value = (float) ($data['deposit_value'] ?? $service?->deposit_value ?? 30);
             $price = (float) ($data['price'] ?? $service?->price ?? 0);
@@ -271,7 +262,7 @@ class ServiceController extends Controller
 
     private function saveBranches(Service $service, ?array $branchIds): void
     {
-        if ($branchIds === null || !\Illuminate\Support\Facades\Schema::hasTable('service_branches')) {
+        if ($branchIds === null) {
             return;
         }
 
@@ -340,7 +331,7 @@ class ServiceController extends Controller
         $branchPrices = array_key_exists('branch_prices', $validated) ? ($validated['branch_prices'] ?? []) : null;
         $roomIds = array_key_exists('room_ids', $validated) ? ($validated['room_ids'] ?? []) : null;
         $professionalIds = array_key_exists('professional_ids', $validated) ? ($validated['professional_ids'] ?? []) : null;
-        $wasActive = $service->status?->slug !== 'inactive';
+        $wasActive = !Inactive::is($service);
         unset($validated['branch_ids'], $validated['branch_prices'], $validated['room_ids'], $validated['professional_ids']);
         $service->update($this->normalize($validated, $service));
         $this->saveBranches($service, $branchIds);
@@ -355,7 +346,7 @@ class ServiceController extends Controller
 
         $service->refresh();
         $service->load(['category', 'status']);
-        $future = $wasActive && $service->status?->slug === 'inactive' ? $this->futureAppointments($service)->count() : 0;
+        $future = $wasActive && Inactive::is($service) ? $this->futureAppointments($service)->count() : 0;
 
         return response()->json($service->toArray() + [
             'room_ids'            => \App\Support\RoomBooking::roomIdsOf($service->id),
@@ -373,7 +364,7 @@ class ServiceController extends Controller
         $service = Service::where('tenant_id', $currentUser->tenant_id)->with('status')->findOrFail($id);
         $future = $this->futureAppointments($service)->count();
         $history = DB::table('appointments')->where('service_id', $service->id)->exists()
-            || (\Illuminate\Support\Facades\Schema::hasTable('sale_items') && DB::table('sale_items')->where('reference_id', $service->id)->exists());
+            || DB::table('sale_items')->where('reference_id', $service->id)->exists();
 
         if ($future > 0 || $history) {
             $inactive = Status::whereHas('module', fn ($q) => $q->where('name', 'services'))->whereNull('tenant_id')->where('slug', 'inactive')->value('id');
@@ -426,7 +417,7 @@ class ServiceController extends Controller
             'buffer_before_minutes' => (int) $service->buffer_before_minutes,
             'buffer_after_minutes'  => (int) $service->buffer_after_minutes,
             'price'                 => (float) $service->price,
-            'tax'                   => \App\Support\Taxes::ready() ? \App\Support\Taxes::label(\App\Support\Taxes::resolve($service->getAttribute('tax_mode'), $service->getAttribute('tax_rate'), (float) \App\Support\Sales::rules(\App\Models\Tenant::find($service->tenant_id))['tax_rate']), $service->getAttribute('tax_mode') === null) : null,
+            'tax'                   => \App\Support\Taxes::label(\App\Support\Taxes::resolve($service->getAttribute('tax_mode'), $service->getAttribute('tax_rate'), (float) \App\Support\Sales::rules(\App\Models\Tenant::find($service->tenant_id))['tax_rate']), $service->getAttribute('tax_mode') === null),
             'status'                => $service->status_id ? Status::where('id', $service->status_id)->value('name') : null,
             'online_booking'        => (bool) $service->online_booking,
             'is_virtual'            => (bool) $service->is_virtual,
@@ -439,10 +430,9 @@ class ServiceController extends Controller
             'recall_label'          => $service->recall_label,
             'recall_days'           => $service->recall_days,
             'recall_service'        => $service->recall_service_id ? Service::where('id', $service->recall_service_id)->value('name') : null,
-        ] + (\App\Support\CatalogExtras::serviceFields() ? [
             'description'           => $service->description,
             'requires_record'       => (bool) $service->requires_record,
-        ] : []);
+        ];
     }
 
     private function audit(Request $request, string $action, Service $service, array $before, array $after): void

@@ -3,22 +3,16 @@
 namespace App\Support;
 
 use App\Models\Appointment;
-use App\Models\Branch;
 use App\Models\Customer;
-use App\Models\Professional;
-use App\Models\Service;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class Packages
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar los paquetes: ejecuta php artisan migrate.';
-
     public const STATUS_LABELS = [
         'active'    => 'Vigente',
         'consumed'  => 'Agotado',
@@ -66,13 +60,6 @@ class Packages
 
     public const MAX_SLOTS = 60;
 
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('customer_package_events') && Schema::hasColumn('appointments', 'customer_package_id');
-    }
-
     public static function overdraw(Tenant|string|null $tenant): bool
     {
         $tenant = is_string($tenant) ? Tenant::find($tenant) : $tenant;
@@ -82,17 +69,17 @@ class Packages
 
     public static function enabled(Tenant $tenant): bool
     {
-        return $tenant->hasModule('packages') && self::ready();
+        return $tenant->hasModule('packages');
     }
 
-    private static function fail(string $field, string $message): never
+    public static function fail(string $field, string $message): never
     {
         throw ValidationException::withMessages([$field => $message]);
     }
 
     public static function linkable(Tenant $tenant): bool
     {
-        return self::ready() && $tenant->hasModule('packages|quotes');
+        return $tenant->hasModule('packages|quotes');
     }
 
     public static function hour(?string $time): string
@@ -237,10 +224,6 @@ class Packages
 
     public static function expireDue(string $tenantId): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         DB::table('customer_packages')
             ->where('tenant_id', $tenantId)
             ->where('status', 'active')
@@ -341,10 +324,6 @@ class Packages
 
     public static function usable(string $tenantId, string $customerId, string $serviceId, ?Carbon $at = null): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         self::expireDue($tenantId);
 
         $overdraw = self::overdraw($tenantId);
@@ -382,7 +361,7 @@ class Packages
         ];
     }
 
-    private static function event(object $package, string $kind, ?string $detail, ?User $user, ?int $days = null, ?float $amount = null): void
+    public static function event(object $package, string $kind, ?string $detail, ?User $user, ?int $days = null, ?float $amount = null): void
     {
         DB::table('customer_package_events')->insert([
             'id'                  => (string) \Illuminate\Support\Str::uuid(),
@@ -442,7 +421,7 @@ class Packages
             self::fail('customer_package_id', "Al paquete {$package->code} no le quedan sesiones libres de {$item['name']}.");
         }
 
-        if (Sales::ready() && ($sale = Sales::ofAppointment($tenant->id, $appointment->id))) {
+        if (($sale = Sales::ofAppointment($tenant->id, $appointment->id))) {
             if ((float) $sale->paid > 0 || $sale->status !== 'pending') {
                 self::fail('customer_package_id', "La cita {$code} ya se cobró en la venta {$sale->code}.");
             }
@@ -528,23 +507,10 @@ class Packages
         return true;
     }
 
-    public static function cancelPlan(Tenant $tenant, object $package, string $reason, ?User $user): array
-    {
-        $codes = self::cancelAppointments($tenant, $package, "Se anuló el {$package->name}", $user);
-
-        DB::table('customer_packages')->where('id', $package->id)->update([
-            'status' => 'cancelled', 'cancelled_at' => now(), 'cancel_reason' => mb_substr($reason, 0, 255), 'updated_at' => now(),
-        ]);
-
-        self::event($package, 'cancelled', $reason . ($codes ? ' · Se cancelaron las citas ' . implode(', ', $codes) . '.' : ''), $user);
-
-        return $codes;
-    }
-
     public static function appointmentChanged(Tenant $tenant, Appointment $appointment, ?string $from, string $to, User|Customer|null $actor): void
     {
         try {
-            if (!self::ready() || !$appointment->customer_package_id || $from === $to) {
+            if (!$appointment->customer_package_id || $from === $to) {
                 return;
             }
 
@@ -588,48 +554,6 @@ class Packages
         }
     }
 
-    public static function returnForVoidedSale(object $sale, ?User $user = null): int
-    {
-        if (!self::ready()) {
-            return 0;
-        }
-
-        $appointments = DB::table('sale_items')->where('sale_id', $sale->id)->whereNotNull('appointment_id')->pluck('appointment_id');
-
-        if ($appointments->isEmpty()) {
-            return 0;
-        }
-
-        $returned = 0;
-
-        foreach (DB::table('package_usages')->whereIn('appointment_id', $appointments)->lockForUpdate()->get() as $usage) {
-            $entries = Schema::hasTable('commission_entries') ? DB::table('commission_entries')->where('package_usage_id', $usage->id) : null;
-
-            if ($entries && (clone $entries)->whereIn('status', ['approved', 'paid'])->exists()) {
-                continue;
-            }
-
-            $entries?->delete();
-            DB::table('package_usages')->where('id', $usage->id)->delete();
-            DB::table('customer_package_items')->where('customer_package_id', $usage->customer_package_id)->where('service_id', $usage->service_id)->where('sessions_used', '>', 0)->decrement('sessions_used', (int) $usage->sessions);
-
-            $package = DB::table('customer_packages')->where('id', $usage->customer_package_id)->first();
-
-            if ($package && $package->status === 'consumed' && DB::table('customer_package_items')->where('customer_package_id', $package->id)->whereColumn('sessions_used', '<', 'sessions_total')->exists()) {
-                DB::table('customer_packages')->where('id', $package->id)->update(['status' => 'active', 'updated_at' => now()]);
-            }
-
-            if ($package) {
-                $code = DB::table('appointments')->where('id', $usage->appointment_id)->value('code');
-                self::event($package, 'unscheduled', "Se anuló la venta {$sale->code}: la sesión de la cita {$code} vuelve al paquete.", $user);
-            }
-
-            $returned++;
-        }
-
-        return $returned;
-    }
-
     public static function manualUse(Tenant $tenant, string $packageId, string $serviceId, string $note, User $user): void
     {
         $package = self::lock($tenant->id, $packageId);
@@ -671,636 +595,5 @@ class Packages
         self::event($package, 'extended', "{$days} días más: ahora vence el " . $until->copy()->setTimezone($timezone)->format('d/m/Y') . ". Motivo: {$reason}", $user, $days);
 
         return DB::table('customer_packages')->where('id', $package->id)->first();
-    }
-
-    public static function refundQuote(Tenant $tenant, object $package): array
-    {
-        $items = self::items([$package->id])[$package->id] ?? collect();
-        $c = self::conditions($package);
-        $price = round((float) $package->price, 2);
-        $currency = $package->currency ?? Currency::of($tenant);
-        $total = (int) $items->sum('sessions_total');
-        $used = (int) $items->sum('sessions_used');
-        $usedValue = round((float) $items->sum(fn ($i) => (int) $i->sessions_used * (float) $i->unit_price), 2);
-        $format = fn (float $v) => Currency::format($v, $currency);
-
-        [$amount, $explain] = match ($c['refund_policy']) {
-            'none' => [0.0, 'Este paquete se vendió sin devolución de dinero.'],
-            'unused_package' => [
-                $total > 0 ? round($price * ($total - $used) / $total, 2) : 0.0,
-                "Pagó {$format($price)} por " . self::sessions($total) . ' y usó ' . $used . '. Se devuelven las ' . ($total - $used) . " que faltan, al precio del paquete.",
-            ],
-            default => [
-                max(0.0, round($price - $usedValue, 2)),
-                "Pagó {$format($price)}. " . ($used > 0
-                    ? 'Usó ' . self::sessions($used) . ' a su precio normal: ' . $format($usedValue) . '. Se devuelve el resto.'
-                    : 'Aún no usó ninguna sesión: se devuelve todo.'),
-            ],
-        };
-
-        $sale = $package->sale_id ? DB::table('sales')->where('id', $package->sale_id)->first() : null;
-        $blocked = null;
-        $max = $amount;
-
-        if ($amount > 0) {
-            if (!$sale) {
-                $blocked = 'Este paquete no tiene una venta registrada en el sistema: si corresponde devolver dinero, hazlo por fuera y anúlalo sin devolución.';
-            } else {
-                $state = Refunds::availability($tenant, $sale);
-                $blocked = $state['blocked'];
-                $max = min($amount, $state['available']);
-            }
-        }
-
-        return [
-            'policy'       => $c['refund_policy'],
-            'policy_label' => self::REFUND_POLICIES[$c['refund_policy']] ?? $c['refund_policy'],
-            'amount'       => round(max(0, $max), 2),
-            'suggested'    => $amount,
-            'explain'      => $explain,
-            'currency'     => $currency,
-            'blocked'      => $blocked,
-            'sale'         => $sale ? ['id' => $sale->id, 'code' => $sale->code] : null,
-        ];
-    }
-
-    private static function cancelAppointments(Tenant $tenant, object $package, string $reason, ?User $user): array
-    {
-        $codes = [];
-
-        $appointments = Appointment::where('customer_package_id', $package->id)
-            ->whereNotIn('status', array_merge(AppointmentFlow::RELEASED, [AppointmentFlow::COMPLETED]))
-            ->whereNotIn('id', DB::table('package_usages')->whereNotNull('appointment_id')->select('appointment_id'))
-            ->get();
-
-        foreach ($appointments as $appointment) {
-            $from = $appointment->status;
-            $appointment->update([
-                'customer_package_id' => null,
-                'status'              => AppointmentFlow::CANCELLED,
-                'cancelled_at'        => now(),
-                'cancel_reason'       => mb_substr($reason, 0, 255),
-                'cancelled_by'        => 'staff',
-            ]);
-
-            AppointmentEvents::record($appointment, $from, AppointmentFlow::CANCELLED, $user, $reason, AppointmentEvents::QUIET);
-
-            $codes[] = $appointment->code;
-        }
-
-        return $codes;
-    }
-
-    public static function cancel(Tenant $tenant, string $packageId, array $data, User $user): array
-    {
-        $package = self::lock($tenant->id, $packageId);
-
-        if (!empty($package->quote_id)) {
-            self::fail('reason', "El {$package->name} se anula desde su presupuesto: ahí se calcula qué se devuelve o se cobra según la regla de tu empresa.");
-        }
-
-        if (!in_array($package->status, ['active', 'expired'], true)) {
-            self::fail('reason', "El paquete {$package->code} está " . mb_strtolower(self::STATUS_LABELS[$package->status] ?? $package->status) . ': no se anula.');
-        }
-
-        $reason = trim($data['reason']);
-        $amount = !empty($data['refund']) ? round((float) ($data['amount'] ?? 0), 2) : 0.0;
-
-        if ($amount > 0 && ($blocked = self::refundQuote($tenant, $package)['blocked'])) {
-            self::fail('amount', $blocked);
-        }
-
-        $sale = $amount > 0 && $package->sale_id ? DB::table('sales')->where('id', $package->sale_id)->first() : null;
-        $max = $sale ? round(min(max(0, (float) $package->price - (float) $package->refunded_amount), Refunds::availability($tenant, $sale)['available']), 2) : 0.0;
-
-        if ($amount > $max + 0.001) {
-            self::fail('amount', "Por el {$package->name} se pagó " . Currency::format((float) $package->price, $package->currency ?? Currency::of($tenant)) . ': se puede devolver hasta ' . Currency::format($max, $package->currency ?? Currency::of($tenant)) . '.');
-        }
-
-        $codes = self::cancelAppointments($tenant, $package, "Se anuló el paquete {$package->code}", $user);
-
-        DB::table('customer_packages')->where('id', $package->id)->update([
-            'status'          => 'cancelled',
-            'cancelled_at'    => now(),
-            'cancel_reason'   => mb_substr($reason, 0, 255),
-            'refunded_amount' => round((float) $package->refunded_amount + $amount, 2),
-            'updated_at'      => now(),
-        ]);
-
-        if ($amount > 0) {
-            Refunds::refund($tenant, $package->sale_id, [
-                'amount'          => $amount,
-                'method'          => $data['method'],
-                'reason'          => "Anulación del paquete {$package->code}: {$reason}",
-                'cash_session_id' => $data['cash_session_id'] ?? null,
-                'from_package'    => true,
-            ], $user);
-        }
-
-        self::event($package, 'cancelled', $reason . ($codes ? ' · Se cancelaron las citas ' . implode(', ', $codes) . '.' : ''), $user);
-
-        if ($amount > 0) {
-            self::event($package, 'refunded', 'Devolución de ' . Currency::format($amount, $package->currency) . ' por ' . (Sales::METHODS[$data['method']] ?? Sales::OTHER_METHODS[$data['method']] ?? $data['method']) . '.', $user, null, $amount);
-        }
-
-        return ['cancelled_appointments' => $codes, 'refunded' => $amount];
-    }
-
-    public const ONLINE_NOTE = 'Compra en línea desde el portal';
-
-    public static function onlineReady(): bool
-    {
-        return self::ready() && Schema::hasColumn('package_plans', 'sell_online');
-    }
-
-    public static function onlineCoupon(Tenant $tenant, Customer $customer, object $plan, Branch $branch, ?string $code): ?array
-    {
-        $code = trim((string) $code);
-
-        if ($code === '') {
-            return null;
-        }
-
-        $price = round((float) $plan->price, 2);
-
-        return Coupons::check($tenant->id, $code, $price, Currency::of($tenant), [
-            'branch_id'   => $branch->id,
-            'customer_id' => $customer->id,
-            'lines'       => [['item_type' => 'package', 'reference_id' => $plan->id, 'total' => $price]],
-            'self'        => true,
-        ]);
-    }
-
-    public static function sellOnline(Tenant $tenant, Customer $customer, object $plan, Branch $branch, ?string $couponCode = null): object
-    {
-        $c = self::conditionsOf($plan);
-
-        if (!($plan->sell_online ?? false) || $plan->status !== 'active' || $c['booking_mode'] !== 'free') {
-            self::fail('package', 'Este paquete ya no se vende en línea.');
-        }
-
-        if (($plan->currency ?? Currency::of($tenant)) !== Currency::of($tenant)) {
-            self::fail('package', 'Este paquete no está disponible por ahora.');
-        }
-
-        $rules = Sales::rules($tenant);
-        $price = round((float) $plan->price, 2);
-        $applied = self::onlineCoupon($tenant, $customer, $plan, $branch, $couponCode);
-        $lineTax = Taxes::forLine($tenant->id, 'package', $plan->id, (float) $rules['tax_rate']);
-        $totals = Sales::totals($rules, $price, $applied['discount'] ?? 0, 0, [['amount' => $price] + $lineTax]);
-        $tax = $totals['tax'];
-        $total = $totals['total'];
-        $id = (string) \Illuminate\Support\Str::uuid();
-
-        DB::table('sales')->insert([
-            'id'                 => $id,
-            'tenant_id'          => $tenant->id,
-            'branch_id'          => $branch->id,
-            'customer_id'        => $customer->id,
-            'code'               => Codes::next($tenant->id, 'sale'),
-            'status'             => 'pending',
-            'subtotal'           => $price,
-            'discount'           => $totals['discount'],
-            'tax'                => $tax,
-            'total'              => $total,
-            'paid'               => 0,
-            'balance'            => $total,
-            'tax_rate'           => $rules['tax_rate'],
-            'prices_include_tax' => $rules['prices_include_tax'],
-            'notes'              => self::ONLINE_NOTE,
-            'created_by'         => null,
-            'created_at'         => now(),
-            'updated_at'         => now(),
-        ] + Currency::column($tenant) + Taxes::saleColumns($totals));
-
-        DB::table('sale_items')->insert([
-            'id'           => (string) \Illuminate\Support\Str::uuid(),
-            'tenant_id'    => $tenant->id,
-            'sale_id'      => $id,
-            'item_type'    => 'package',
-            'reference_id' => $plan->id,
-            'description'  => $plan->name,
-            'quantity'     => 1,
-            'unit_price'   => $price,
-            'discount'     => 0,
-            'total'        => $price,
-        ] + Taxes::itemColumns($lineTax) + (Schema::hasColumn('sale_items', 'position') ? ['position' => 0] : []) + (Schema::hasColumn('sale_items', 'details') ? ['details' => json_encode(['plan' => self::snapshot($plan)])] : []));
-
-        if ($applied) {
-            Coupons::redeem($applied['coupon'], $id, $customer->id, $applied['discount']);
-        }
-
-        return DB::table('sales')->where('id', $id)->first();
-    }
-
-    public static function heldInSale(string $saleId): array
-    {
-        if (!self::ready()) {
-            return ['amount' => 0.0, 'label' => ''];
-        }
-
-        $packages = DB::table('customer_packages')->where('sale_id', $saleId)->whereIn('status', ['active', 'expired'])->get(['code', 'name', 'price', 'refunded_amount']);
-        $amount = round((float) $packages->sum(fn ($p) => max(0, (float) $p->price - (float) $p->refunded_amount)), 2);
-        $label = $packages->count() === 1
-            ? "del {$packages->first()->name} ({$packages->first()->code})"
-            : 'de los paquetes ' . $packages->pluck('code')->implode(', ');
-
-        return ['amount' => $amount, 'label' => $label];
-    }
-
-    public static function paidShare(object $sale, object $line): float
-    {
-        $lines = (float) DB::table('sale_items')->where('sale_id', $sale->id)->sum('total');
-        $charged = (float) $sale->total - (float) ($sale->tip ?? 0);
-        $factor = $lines > 0 ? min(1, max(0, $charged / $lines)) : 1;
-
-        return round((float) $line->total * $factor / max(1, (int) round((float) $line->quantity)), 2);
-    }
-
-    public static function snapshot(object $plan): array
-    {
-        return [
-            'price'      => round((float) $plan->price, 2),
-            'conditions' => self::conditionsOf($plan),
-            'items'      => (self::planItems([$plan->id])[$plan->id] ?? collect())->map(fn ($i) => [
-                'service_id' => $i->service_id,
-                'sessions'   => (int) $i->sessions,
-                'name'       => $i->name,
-                'price'      => round((float) $i->price, 2),
-            ])->values()->all(),
-        ];
-    }
-
-    public static function afterSaleRefunded(Tenant $tenant, object $sale, ?User $user): void
-    {
-        if (!self::ready() || $sale->status !== 'refunded') {
-            return;
-        }
-
-        foreach (DB::table('customer_packages')->where('sale_id', $sale->id)->whereIn('status', ['active', 'expired'])->get() as $package) {
-            $codes = self::cancelAppointments($tenant, $package, "Se devolvió la venta {$sale->code} del paquete {$package->code}", $user);
-
-            DB::table('customer_packages')->where('id', $package->id)->update([
-                'status' => 'cancelled', 'cancelled_at' => now(), 'cancel_reason' => "Se devolvió la venta {$sale->code}.", 'updated_at' => now(),
-            ]);
-
-            self::event($package, 'cancelled', "Se devolvió la venta {$sale->code}." . ($codes ? ' Se cancelaron las citas ' . implode(', ', $codes) . '.' : ''), $user);
-        }
-    }
-
-    public static function issueForSale(Tenant $tenant, object $sale, ?User $user): array
-    {
-        if (!self::ready() || !$sale->customer_id || DB::table('customer_packages')->where('sale_id', $sale->id)->exists()) {
-            return [];
-        }
-
-        $lines = DB::table('sale_items')->where('sale_id', $sale->id)->where('item_type', 'package')->when(Schema::hasColumn('sale_items', 'position'), fn ($q) => $q->orderBy('position'))->get();
-        $results = [];
-
-        foreach ($lines as $line) {
-            $plan = DB::table('package_plans')->where('tenant_id', $tenant->id)->where('id', $line->reference_id)->first();
-
-            if (!$plan) {
-                continue;
-            }
-
-            $details = isset($line->details) && $line->details ? json_decode($line->details, true) : [];
-            $kept = $details['plan'] ?? null;
-            $c = $kept['conditions'] ?? self::conditionsOf($plan);
-            $planItems = $kept
-                ? collect($kept['items'])->map(fn ($i) => (object) $i)
-                : (self::planItems([$plan->id])[$plan->id] ?? collect());
-            $price = self::paidShare($sale, $line);
-            $id = (string) \Illuminate\Support\Str::uuid();
-            $purchased = now();
-
-            DB::table('customer_packages')->insert([
-                'id'              => $id,
-                'tenant_id'       => $tenant->id,
-                'code'            => Codes::next($tenant->id, 'package'),
-                'package_plan_id' => $plan->id,
-                'customer_id'     => $sale->customer_id,
-                'branch_id'       => $sale->branch_id,
-                'sale_id'         => $sale->id,
-                'name'            => $plan->name,
-                'price'           => $price,
-                'currency'        => $sale->currency ?? Currency::of($tenant),
-                'conditions'      => json_encode($c + ['terms_text' => self::terms($tenant, $c, $planItems->map(fn ($i) => ['name' => $i->name, 'sessions' => (int) $i->sessions, 'price' => (float) $i->price])->all(), $sale->currency ?? Currency::of($tenant))]),
-                'professional_id' => $details['professional_id'] ?? null,
-                'status'          => 'active',
-                'purchased_at'    => $purchased,
-                'expires_at'      => self::expiresFrom($tenant, $purchased, $c['validity_days']),
-                'created_by'      => $user?->id ?? $sale->created_by,
-                'created_at'      => now(),
-                'updated_at'      => now(),
-            ]);
-
-            DB::table('customer_package_items')->insert($planItems->values()->map(fn ($i, $position) => [
-                'id'                  => (string) \Illuminate\Support\Str::uuid(),
-                'tenant_id'           => $tenant->id,
-                'customer_package_id' => $id,
-                'service_id'          => $i->service_id,
-                'sessions_total'      => (int) $i->sessions,
-                'sessions_used'       => 0,
-                'unit_price'          => round((float) $i->price, 2),
-                'position'            => $position,
-            ])->all());
-
-            $package = DB::table('customer_packages')->where('id', $id)->first();
-            self::event($package, 'sold', $sale->notes === self::ONLINE_NOTE ? "Comprado en línea desde el portal (venta {$sale->code})." : "Vendido en la venta {$sale->code}.", $user, null, $price);
-
-            if ($sale->notes === self::ONLINE_NOTE) {
-                Messaging::packageBought($tenant, $package);
-                Notifier::packageBought($tenant, $package, $sale);
-            }
-
-            $result = ['id' => $id, 'code' => $package->code, 'name' => $package->name, 'created' => [], 'failed' => []];
-
-            if (!empty($details['slots'])) {
-                $result = array_merge($result, self::book($tenant, $package, $details['slots'], $user, $details['branch_id'] ?? null));
-            }
-
-            $results[] = $result;
-        }
-
-        return $results;
-    }
-
-    public static function generate(array $c, Carbon $first, ?string $time, int $count): array
-    {
-        $count = max(0, min(self::MAX_SLOTS, $count));
-        $slots = [];
-
-        if ($c['frequency'] === 'custom') {
-            $days = collect($c['custom_days'])->keyBy(fn ($d) => (int) $d['weekday']);
-            $step = max(1, (int) $c['repeat_weeks']);
-            $weekStart = $first->copy()->startOfWeek(Carbon::SUNDAY);
-            $cursor = $first->copy();
-
-            for ($guard = 0; count($slots) < $count && $guard < 800 && $days->isNotEmpty(); $guard++, $cursor->addDay()) {
-                $week = intdiv((int) $weekStart->diffInDays($cursor->copy()->startOfWeek(Carbon::SUNDAY)), 7);
-
-                if ($week % $step === 0 && $days->has($cursor->dayOfWeek)) {
-                    $slots[] = ['date' => $cursor->format('Y-m-d'), 'time' => ($days[$cursor->dayOfWeek]['time'] ?? null) ?: $time]
-                        + (!empty($days[$cursor->dayOfWeek]['professional_id']) ? ['professional_id' => $days[$cursor->dayOfWeek]['professional_id']] : []);
-                }
-            }
-
-            return $slots;
-        }
-
-        $cursor = $first->copy();
-
-        for ($i = 0; $i < $count; $i++) {
-            $slots[] = ['date' => $cursor->format('Y-m-d'), 'time' => $time];
-
-            match ($c['frequency']) {
-                'twice_weekly' => $cursor->addDays($i % 2 === 0 ? 3 : 4),
-                'biweekly'     => $cursor->addDays(14),
-                'monthly'      => $cursor->addMonthNoOverflow(),
-                default        => $cursor->addDays(7),
-            };
-        }
-
-        return $slots;
-    }
-
-    private static function candidates(Tenant $tenant, Service $service, Branch $branch): Collection
-    {
-        $assigned = DB::table('service_professionals')->where('service_id', $service->id)->pluck('professional_id')->all();
-
-        return Professional::where('tenant_id', $tenant->id)
-            ->whereIn('id', Access::professionalsAt($branch->id))
-            ->when($assigned, fn ($q) => $q->whereIn('id', $assigned))
-            ->with('status')
-            ->orderBy('display_name')
-            ->get()
-            ->reject(fn (Professional $p) => $p->status?->slug === 'inactive')
-            ->values();
-    }
-
-    private static function customerBusy(Tenant $tenant, string $customerId, Carbon $start, Carbon $end): ?string
-    {
-        if (!AppointmentFlow::rule($tenant, 'agenda.client_overlap')) {
-            return null;
-        }
-
-        return Appointment::where('tenant_id', $tenant->id)
-            ->where('customer_id', $customerId)
-            ->whereIn('status', [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED, AppointmentFlow::CHECKED_IN, AppointmentFlow::IN_PROGRESS])
-            ->where('starts_at', '<', $end->toIso8601String())
-            ->where('ends_at', '>', $start->toIso8601String())
-            ->value('code');
-    }
-
-    public static function check(Tenant $tenant, Branch $branch, Service $service, string $customerId, array $slots, ?string $professionalId, Carbon $expiresAt): array
-    {
-        $timezone = AppointmentScheduler::timezone($branch, $tenant);
-        $scheduler = new AppointmentScheduler($tenant);
-        $duration = (int) $service->duration_minutes;
-        $candidates = self::candidates($tenant, $service, $branch);
-        $chosen = $professionalId ? Professional::where('tenant_id', $tenant->id)->with('status')->find($professionalId) : null;
-        $taken = [];
-        $result = [];
-
-        foreach (array_slice($slots, 0, self::MAX_SLOTS) as $index => $slot) {
-            $date = $slot['date'] ?? null;
-            $time = $slot['time'] ?? null;
-            $row = ['index' => $index, 'date' => $date, 'time' => $time, 'ok' => false, 'professional' => null, 'reasons' => []];
-
-            if (!$date || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-                $row['reasons'][] = ['code' => 'NO_DATE', 'message' => 'Falta el día'];
-                $result[] = $row;
-                continue;
-            }
-
-            $row['weekday'] = self::WEEKDAYS[Carbon::parse($date)->dayOfWeek];
-
-            if (!$time || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time)) {
-                $row['reasons'][] = ['code' => 'NO_TIME', 'message' => 'Falta la hora'];
-                $result[] = $row;
-                continue;
-            }
-
-            $start = Carbon::createFromFormat('Y-m-d H:i', "{$date} {$time}", $timezone);
-            $end = $start->copy()->addMinutes($duration);
-            $wanted = !empty($slot['professional_id']) ? $candidates->firstWhere('id', $slot['professional_id']) ?? Professional::where('tenant_id', $tenant->id)->with('status')->find($slot['professional_id']) : $chosen;
-            $reasons = [];
-            $picked = null;
-
-            if ($start->gt($expiresAt)) {
-                $reasons[] = ['code' => 'AFTER_EXPIRY', 'message' => 'Es después del vencimiento del paquete (' . $expiresAt->copy()->setTimezone($timezone)->format('d/m/Y') . ')'];
-            }
-
-            foreach ($taken as $other) {
-                if ($other[0]->lt($end) && $start->lt($other[1])) {
-                    $reasons[] = ['code' => 'SAME_LIST', 'message' => 'Se cruza con otra sesión de esta lista'];
-                    break;
-                }
-            }
-
-            if ($busy = self::customerBusy($tenant, $customerId, $start, $end)) {
-                $reasons[] = ['code' => 'CLIENT_OVERLAP', 'message' => "El cliente ya tiene la cita {$busy} a esa hora"];
-            }
-
-            if ($wanted) {
-                $check = $scheduler->check($service, $wanted, $branch, $start, $duration);
-                $picked = $wanted;
-                $reasons = array_merge($reasons, array_map(fn ($r) => ['code' => $r['code'], 'message' => $r['message'] . ($r['detail'] ? " ({$r['detail']})" : '')], $check['reasons']));
-            } else {
-                $first = null;
-
-                foreach ($candidates as $candidate) {
-                    $check = $scheduler->check($service, $candidate, $branch, $start, $duration);
-                    $first ??= $check;
-
-                    if ($check['ok']) {
-                        $picked = $candidate;
-                        break;
-                    }
-                }
-
-                if (!$picked) {
-                    $reasons[] = ['code' => 'NOBODY_FREE', 'message' => $candidates->isEmpty() ? 'Nadie de esta sede hace este servicio' : 'No hay nadie libre a esa hora'];
-                }
-            }
-
-            $row['ok'] = $reasons === [] && $picked !== null;
-            $row['professional'] = $picked ? ['id' => $picked->id, 'name' => $picked->display_name] : null;
-            $row['reasons'] = $reasons;
-            $row['starts_at'] = $start->format('Y-m-d\TH:i');
-
-            if ($row['ok']) {
-                $taken[] = [$start, $end];
-            }
-
-            $result[] = $row;
-        }
-
-        return $result;
-    }
-
-    public static function freeTimes(Tenant $tenant, Branch $branch, Service $service, Carbon $date, ?Professional $professional, ?string $customerId = null): array
-    {
-        $scheduler = new AppointmentScheduler($tenant);
-        $duration = (int) $service->duration_minutes;
-        $watchCustomer = $customerId && AppointmentFlow::rule($tenant, 'agenda.client_overlap');
-
-        $collect = function (Carbon $day) use ($scheduler, $service, $branch, $professional, $tenant, $customerId, $watchCustomer, $duration) {
-            $groups = $professional ? $scheduler->slots($service, $branch, $day, $professional) : collect($scheduler->slots($service, $branch, $day))->all();
-            $busy = $watchCustomer
-                ? Appointment::where('tenant_id', $tenant->id)->where('customer_id', $customerId)
-                    ->whereIn('status', [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED, AppointmentFlow::CHECKED_IN, AppointmentFlow::IN_PROGRESS])
-                    ->where('starts_at', '<', $day->copy()->addDay()->toIso8601String())
-                    ->where('ends_at', '>', $day->toIso8601String())
-                    ->get(['starts_at', 'ends_at'])
-                : collect();
-            $times = [];
-
-            foreach ($groups as $group) {
-                foreach ($group['slots'] as $time) {
-                    $start = $day->copy()->setTimeFromTimeString($time);
-                    $end = $start->copy()->addMinutes($duration);
-
-                    if ($busy->contains(fn ($a) => $a->starts_at->lt($end) && $start->lt($a->ends_at))) {
-                        continue;
-                    }
-
-                    $times[$time][] = ['id' => $group['professional']['id'], 'name' => $group['professional']['display_name']];
-                }
-            }
-
-            ksort($times);
-
-            return collect($times)->map(fn ($pros, $time) => ['time' => $time, 'label' => self::hour($time), 'professionals' => $pros])->values()->all();
-        };
-
-        $times = $collect($date);
-        $next = [];
-
-        if ($times === []) {
-            $cursor = $date->copy()->addDay();
-
-            for ($i = 0; $i < 21 && count($next) < 4; $i++, $cursor->addDay()) {
-                $found = $collect($cursor);
-
-                if ($found) {
-                    $next[] = [
-                        'date'    => $cursor->format('Y-m-d'),
-                        'weekday' => self::WEEKDAYS[$cursor->dayOfWeek],
-                        'count'   => count($found),
-                        'first'   => array_slice($found, 0, 4),
-                    ];
-                }
-            }
-        }
-
-        return ['date' => $date->format('Y-m-d'), 'weekday' => self::WEEKDAYS[$date->dayOfWeek], 'times' => $times, 'next_days' => $next];
-    }
-
-    public static function book(Tenant $tenant, object $package, array $slots, ?User $user, ?string $branchId = null): array
-    {
-        DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['appointments:' . $tenant->id]);
-
-        $items = self::present($package, self::items([$package->id])[$package->id] ?? collect(), self::scheduledCounts([$package->id]))['items'];
-        $item = $items[0] ?? null;
-        $branch = Branch::where('tenant_id', $tenant->id)->find($branchId ?? $package->branch_id);
-
-        if (!$item || !$branch) {
-            return ['created' => [], 'failed' => array_map(fn ($s) => ['date' => $s['date'] ?? null, 'time' => $s['time'] ?? null, 'message' => 'No se encontró la sede o el servicio del paquete'], $slots)];
-        }
-
-        $service = Service::where('tenant_id', $tenant->id)->with('status')->find($item['service_id']);
-        $slots = array_slice(array_values($slots), 0, $item['available']);
-        $checked = self::check($tenant, $branch, $service, $package->customer_id, $slots, $package->professional_id, Carbon::parse($package->expires_at));
-        $timezone = AppointmentScheduler::timezone($branch, $tenant);
-        $created = [];
-        $failed = [];
-
-        foreach ($checked as $row) {
-            if ($row['ok'] && ($reached = AppointmentEvents::monthLimit($tenant, Carbon::createFromFormat('Y-m-d\TH:i', $row['starts_at'], $timezone)))) {
-                $row['ok'] = false;
-                $row['reasons'][] = ['code' => 'PLAN_LIMIT', 'message' => "Tu plan permite {$reached['limit']} citas por mes y ese mes ya las tiene"];
-            }
-
-            if (!$row['ok']) {
-                $failed[] = ['date' => $row['date'], 'time' => $row['time'], 'message' => collect($row['reasons'])->pluck('message')->implode(' · ')];
-                continue;
-            }
-
-            $start = Carbon::createFromFormat('Y-m-d\TH:i', $row['starts_at'], $timezone);
-
-            $appointment = Appointment::create([
-                'tenant_id'           => $tenant->id,
-                'code'                => Appointment::nextCode($tenant->id),
-                'branch_id'           => $branch->id,
-                'customer_id'         => $package->customer_id,
-                'service_id'          => $service->id,
-                'professional_id'     => $row['professional']['id'],
-                'starts_at'           => $start,
-                'ends_at'             => $start->copy()->addMinutes((int) $service->duration_minutes),
-                'status'              => AppointmentFlow::CONFIRMED,
-                'source'              => 'package',
-                'price'               => $service->price,
-            ] + Currency::column($tenant) + [
-                'confirmed_at'        => now(),
-                'created_by'          => $user?->id,
-                'customer_package_id' => $package->id,
-            ]);
-
-            AppointmentEvents::record($appointment, null, AppointmentFlow::CONFIRMED, $user, "Sesión del paquete {$package->code}", ['packages', 'messaging']);
-
-            $created[] = ['id' => $appointment->id, 'code' => $appointment->code, 'starts_at' => $row['starts_at'], 'professional' => $row['professional']['name']];
-        }
-
-        if ($created) {
-            self::event($package, 'scheduled', 'Se agendaron ' . self::sessions(count($created)) . ': ' . implode(', ', array_column($created, 'code')) . '.', $user);
-        }
-
-        if ($failed) {
-            self::event($package, 'scheduled', 'No se pudieron agendar ' . self::sessions(count($failed)) . ' porque el horario ya no estaba libre. Agéndalas desde el paquete.', $user);
-        }
-
-        return ['created' => $created, 'failed' => $failed];
     }
 }

@@ -1,7 +1,6 @@
 <?php
 
 use App\Support\Automations;
-use App\Support\CustomerStages;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -100,8 +99,7 @@ it('llegó a fidelizado: escribe cuando pasa a esa columna después de encenderl
 
     Automations::run($this->co->tenant, true);
 
-    expect(CustomerStages::automatic())->toBeTrue()
-        ->and(($this->correosDe)($leal))->toBe(1)
+    expect(($this->correosDe)($leal))->toBe(1)
         ->and(($this->correosDe)($antes))->toBe(0);
 });
 

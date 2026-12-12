@@ -9,7 +9,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class Notifier
@@ -29,8 +28,6 @@ class Notifier
         'records'       => ['label' => 'Fichas y atenciones', 'desc' => 'Fichas sin firmar, atenciones abiertas y accesos de emergencia.', 'prefixes' => ['record.', 'attention.']],
     ];
 
-    private static ?bool $personal = null;
-
     public static function categoryOf(string $type): ?string
     {
         foreach (self::CATEGORIES as $key => $category) {
@@ -44,14 +41,9 @@ class Notifier
         return null;
     }
 
-    public static function personalReady(): bool
-    {
-        return self::$personal ??= Schema::hasColumn('users', 'notice_settings');
-    }
-
     public static function settingsOf(User $user): array
     {
-        $saved = self::personalReady() ? $user->getAttribute('notice_settings') : null;
+        $saved = $user->getAttribute('notice_settings');
         $own = is_array($saved) ? $saved : [];
         $tenant = $user->tenant_id ? Tenant::find($user->tenant_id) : null;
         $categories = [];
@@ -85,7 +77,7 @@ class Notifier
             'absence_days'         => $days ?? $companyDays,
             'company_absence_days' => $companyDays,
             'own_absence_days'     => $days !== null,
-            'ready'                => self::personalReady(),
+            'ready'                => true,
             'email_address'        => $user->email ? (string) $user->email : null,
             'email_ready'          => PlatformMail::$outbox !== null || PlatformMail::ready(),
         ];
@@ -93,10 +85,6 @@ class Notifier
 
     private static function ownSettings(string $userId): array
     {
-        if (!self::personalReady()) {
-            return [];
-        }
-
         $raw = DB::table('users')->where('id', $userId)->value('notice_settings');
         $own = is_string($raw) ? json_decode($raw, true) : (is_array($raw) ? $raw : null);
 
@@ -160,13 +148,9 @@ class Notifier
             return true;
         }
 
-        $chosen = null;
-
-        if (self::personalReady()) {
-            $raw = DB::table('users')->where('id', $userId)->value('notice_settings');
-            $own = is_string($raw) ? json_decode($raw, true) : (is_array($raw) ? $raw : null);
-            $chosen = is_array($own) ? ($own['on'][$category] ?? null) : null;
-        }
+        $raw = DB::table('users')->where('id', $userId)->value('notice_settings');
+        $own = is_string($raw) ? json_decode($raw, true) : (is_array($raw) ? $raw : null);
+        $chosen = is_array($own) ? ($own['on'][$category] ?? null) : null;
 
         if (is_bool($chosen)) {
             return $chosen;
@@ -179,13 +163,11 @@ class Notifier
 
     public static function absenceDaysFor(Tenant $tenant, string $userId): int
     {
-        if (self::personalReady()) {
-            $raw = DB::table('users')->where('id', $userId)->value('notice_settings');
-            $own = is_string($raw) ? json_decode($raw, true) : null;
+        $raw = DB::table('users')->where('id', $userId)->value('notice_settings');
+        $own = is_string($raw) ? json_decode($raw, true) : null;
 
-            if (is_array($own) && isset($own['absence_days']) && is_int($own['absence_days'])) {
-                return $own['absence_days'];
-            }
+        if (is_array($own) && isset($own['absence_days']) && is_int($own['absence_days'])) {
+            return $own['absence_days'];
         }
 
         return (int) RuleCatalog::value($tenant, 'notices.absence_days');
@@ -209,30 +191,15 @@ class Notifier
 
     public static function prune(): int
     {
-        if (!self::available()) {
-            return 0;
-        }
-
         return (int) Rls::bypass(fn () => DB::table('user_notifications')
             ->where(fn ($q) => $q->where(fn ($q) => $q->whereNotNull('read_at')->where('created_at', '<', now()->subDays(self::KEEP_READ_DAYS)))
                 ->orWhere('created_at', '<', now()->subDays(self::KEEP_UNREAD_DAYS)))
             ->delete());
     }
 
-    public static function available(): bool
-    {
-        static $available = null;
-
-        return $available ??= Schema::hasTable('user_notifications');
-    }
-
     public static function appointmentStep(Appointment $appointment, ?string $from, string $to, User|Customer $actor): void
     {
         try {
-            if (!self::available()) {
-                return;
-            }
-
             $byCustomer = $actor instanceof Customer;
             $created = $from === null;
             $moved = !$created && $from === $to;
@@ -289,9 +256,7 @@ class Notifier
     public static function forgetBlock(string $blockId): void
     {
         try {
-            if (self::available()) {
-                DB::table('user_notifications')->where('type', 'block.soon')->where('entity_type', 'block')->where('entity_id', $blockId)->delete();
-            }
+            DB::table('user_notifications')->where('type', 'block.soon')->where('entity_type', 'block')->where('entity_id', $blockId)->delete();
         } catch (\Throwable $e) {
             report($e);
         }
@@ -300,10 +265,6 @@ class Notifier
     public static function upcomingAbsences(Tenant $tenant): void
     {
         try {
-            if (!self::available()) {
-                return;
-            }
-
             $blocks = AvailabilityBlock::where('tenant_id', $tenant->id)
                 ->whereNotNull('professional_id')
                 ->where('starts_at', '>', now()->toIso8601String())
@@ -355,10 +316,6 @@ class Notifier
     public static function unconfirmed(Tenant $tenant, $appointments, ?int $releaseHours = null): void
     {
         try {
-            if (!self::available()) {
-                return;
-            }
-
             $timezone = $tenant->zone();
             $local = fn (Appointment $a) => Carbon::parse($a->starts_at)->setTimezone($a->branch?->timezone ?: $timezone)->locale('es');
             $warning = $releaseHours !== null ? " · Se liberará {$releaseHours} h antes si sigue sin confirmar" : '';
@@ -413,10 +370,6 @@ class Notifier
     public static function released(Tenant $tenant, Appointment $appointment): void
     {
         try {
-            if (!self::available()) {
-                return;
-            }
-
             $appointment->loadMissing(['customer', 'service', 'professional', 'branch']);
             $professionalUser = $appointment->professional?->user_id;
             $timezone = $appointment->branch?->timezone ?: ($tenant->zone());
@@ -446,10 +399,6 @@ class Notifier
     public static function waitlistSlotFreed(Tenant $tenant, Appointment $appointment, int $count): void
     {
         try {
-            if (!self::available()) {
-                return;
-            }
-
             $appointment->loadMissing(['service', 'professional', 'branch']);
             $timezone = $appointment->branch?->timezone ?: ($tenant->zone());
             $when = Carbon::parse($appointment->starts_at)->setTimezone($timezone)->locale('es')->isoFormat('ddd D [de] MMM, HH:mm');
@@ -482,9 +431,6 @@ class Notifier
     public static function walkinAdded(Tenant $tenant, \App\Models\WalkinEntry $entry, ?int $waitMinutes = null): void
     {
         try {
-            if (!self::available()) {
-                return;
-            }
             $entry->loadMissing(['customer', 'service', 'professional']);
             $customerName = trim(($entry->customer?->first_name ?? '') . ' ' . ($entry->customer?->last_name === '-' ? '' : ($entry->customer?->last_name ?? '')));
             $waitLabel = $waitMinutes === null
@@ -618,10 +564,6 @@ class Notifier
     public static function packageAlert(Tenant $tenant, object $package, string $kind, int $left, ?Carbon $expires = null): void
     {
         try {
-            if (!self::available()) {
-                return;
-            }
-
             $who = Person::name(Customer::find($package->customer_id));
             [$title, $body, $key] = $kind === 'low'
                 ? ["A {$who} le queda 1 sesión", "Del {$package->name}. Buen momento para ofrecerle renovarlo.", "package-low:{$package->id}"]

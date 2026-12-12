@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\AppointmentFlow;
@@ -18,13 +19,11 @@ use Illuminate\Validation\ValidationException;
 
 class AutomationController extends Controller
 {
+    use ResolvesTenant;
+
     private function tenant(Request $request): Tenant
     {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-        abort_unless(Automations::ready(), 503, Automations::NOT_READY);
-
-        return $tenant->loadMissing('settings');
+        return $this->currentTenant($request, 'settings');
     }
 
     private function emailState(Tenant $tenant): array
@@ -99,16 +98,15 @@ class AutomationController extends Controller
     private function history(Tenant $tenant): array
     {
         $labels = collect(Automations::TRIGGERS)->map(fn ($t) => $t['label'])->all();
-        $hasMessage = \Illuminate\Support\Facades\Schema::hasColumn('automation_logs', 'message_id');
 
         return DB::table('automation_logs as l')
             ->join('automation_rules as r', 'r.id', '=', 'l.automation_rule_id')
             ->leftJoin('customers as c', 'c.id', '=', 'l.customer_id')
-            ->when($hasMessage, fn ($q) => $q->leftJoin('messages as m', 'm.id', '=', 'l.message_id'))
+            ->leftJoin('messages as m', 'm.id', '=', 'l.message_id')
             ->where('l.tenant_id', $tenant->id)
             ->orderByDesc('l.created_at')
             ->limit(300)
-            ->get(array_merge(['l.id', 'l.result', 'l.reason', 'l.created_at', 'l.customer_id', 'r.trigger_event', 'c.first_name', 'c.last_name'], $hasMessage ? ['m.status as message_status', 'm.channel as message_channel', 'm.error as message_error', 'm.attempts as message_attempts'] : []))
+            ->get(['l.id', 'l.result', 'l.reason', 'l.created_at', 'l.customer_id', 'r.trigger_event', 'c.first_name', 'c.last_name', 'm.status as message_status', 'm.channel as message_channel', 'm.error as message_error', 'm.attempts as message_attempts'])
             ->map(function ($row) use ($labels) {
                 [$result, $reason] = Automations::outcome($row);
 

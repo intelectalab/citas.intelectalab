@@ -1,6 +1,6 @@
 'use client';
 
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useState } from 'react';
@@ -102,14 +102,7 @@ export default function FormRole({ isOpen, onClose, initialData, roles, onSaved,
           <ErrorAlert message={error} />
         </form>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-          <Button type="button" onClick={onClose} variant="secondary">
-            Cancelar
-          </Button>
-          <Button type="submit" form={formId} data-submit="role" disabled={saving} variant="primary">
-            {saving ? 'Guardando...' : initialData ? 'Guardar cambios' : 'Crear rol'}
-          </Button>
-        </div>
+        <DrawerFooter look="modern" onCancel={onClose} form={formId} saving={saving} submitData={{ 'data-submit': "role" }} submitLabel={initialData ? 'Guardar cambios' : 'Crear rol'} />
       </div>
     </FormDrawer>
   );

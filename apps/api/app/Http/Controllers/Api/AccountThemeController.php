@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class AccountThemeController extends Controller
@@ -20,9 +19,7 @@ class AccountThemeController extends Controller
 
         $account = $request->user();
 
-        if (Schema::hasColumn($account->getTable(), 'theme')) {
-            $account->forceFill(['theme' => $validated['theme']])->save();
-        }
+        $account->forceFill(['theme' => $validated['theme']])->save();
 
         return response()->json(['theme' => $validated['theme']]);
     }

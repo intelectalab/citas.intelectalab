@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\AvailabilityBlock;
@@ -21,13 +22,13 @@ use App\Support\AppointmentFlow;
 use App\Support\AppointmentScheduler;
 use App\Support\AppointmentTiming;
 use App\Support\Audit;
+use App\Support\Inactive;
 use App\Support\Search;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use App\Support\Access;
@@ -35,6 +36,8 @@ use App\Support\Currency;
 
 class AppointmentController extends Controller
 {
+    use ResolvesTenant;
+
     protected const LOCAL_FORMAT = 'Y-m-d\TH:i';
     protected const RELATIONS = ['customer', 'dependent', 'service', 'professional', 'branch', 'record'];
     protected const MAX_ROWS = 500;
@@ -71,10 +74,7 @@ class AppointmentController extends Controller
 
     protected function tenant(Request $request): Tenant
     {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-
-        return $tenant->loadMissing(['settings', 'activeSubscription.plan']);
+        return $this->currentTenant($request, ['settings', 'activeSubscription.plan']);
     }
 
     protected function ownProfessionalId(User $user): ?string
@@ -153,7 +153,7 @@ class AppointmentController extends Controller
             ->get();
         $cut = $appointments->count() > self::MAX_ROWS;
 
-        $withPaid = $request->boolean('with_paid') && \App\Support\Sales::ready();
+        $withPaid = $request->boolean('with_paid');
 
         $paidIds = $withPaid ? \App\Support\Sales::paidAppointments($tenant->id, $appointments->take(self::MAX_ROWS)->pluck('id')->all()) : [];
 
@@ -185,7 +185,7 @@ class AppointmentController extends Controller
                 ->with('status')
                 ->orderBy('display_name')
                 ->get()
-                ->reject(fn (Professional $p) => $p->status?->slug === 'inactive')
+                ->reject(Inactive::is(...))
                 ->map(fn (Professional $p) => [
                     'id'           => $p->id,
                     'display_name' => $p->display_name,
@@ -197,7 +197,7 @@ class AppointmentController extends Controller
                 ->with(['status', 'category'])
                 ->orderBy('name')
                 ->get()
-                ->reject(fn (Service $s) => $s->status?->slug === 'inactive')
+                ->reject(Inactive::is(...))
                 ->map(fn (Service $s) => [
                     'id'               => $s->id,
                     'name'             => $s->name,
@@ -327,7 +327,7 @@ class AppointmentController extends Controller
 
     protected function paidDeposits(string $tenantId, array $appointmentIds): array
     {
-        if ($appointmentIds === [] || !Schema::hasTable('payment_links')) {
+        if ($appointmentIds === []) {
             return [];
         }
 
@@ -432,14 +432,12 @@ class AppointmentController extends Controller
 
         $local = fn ($value) => Carbon::parse($value)->setTimezone($timezone)->format(self::LOCAL_FORMAT);
 
-        $holidays = \App\Support\Holidays::available()
-            ? \App\Models\Holiday::where('tenant_id', $tenant->id)
-                ->where('date', '>=', $from->toDateString())
-                ->where('date', '<', $to->toDateString())
-                ->where(fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', $branch->id))
-                ->orderBy('name')
-                ->get()
-            : collect();
+        $holidays = \App\Models\Holiday::where('tenant_id', $tenant->id)
+            ->where('date', '>=', $from->toDateString())
+            ->where('date', '<', $to->toDateString())
+            ->where(fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', $branch->id))
+            ->orderBy('name')
+            ->get();
 
         $dated = $schedules->flatten(1)->contains(fn (ProfessionalSchedule $s) => ProfessionalSchedule::periodKey($s) !== '|');
         $perDay = $dated
@@ -537,7 +535,7 @@ class AppointmentController extends Controller
         $seesMoney = $user->allows('sales.view') || $user->allows('customers.view');
         $money = $seesMoney ? \App\Support\CustomerProfile::money($tenant, $customer->id, $appointment->id) : null;
 
-        $spend = $seesMoney && \App\Support\Sales::ready()
+        $spend = $seesMoney
             ? round((float) DB::table('sales')->where('tenant_id', $tenant->id)->where('customer_id', $customer->id)
                 ->whereIn('status', ['paid', 'partial', 'partially_refunded'])
                 ->where('created_at', '>=', now()->subMonths(12)->toIso8601String())
@@ -556,10 +554,10 @@ class AppointmentController extends Controller
             'no_shows'    => Appointment::where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->where('status', AppointmentFlow::NO_SHOW)->count(),
             'spend_12m'   => $spend,
             'balance'     => $money ? $money['balance'] : null,
-            'points'      => \App\Support\Loyalty::ready() && \App\Support\Loyalty::enabled($tenant) ? \App\Support\Loyalty::customerPoints($tenant->id, $customer->id) : null,
+            'points'      => \App\Support\Loyalty::enabled($tenant) ? \App\Support\Loyalty::customerPoints($tenant->id, $customer->id) : null,
             'segments'    => collect($segments)->map(fn (array $s) => ['key' => $s['key'], 'label' => $s['label']])->values()->all(),
             'tags'        => $user->allows('customers.view') ? \App\Support\CustomerProfile::tagsOf($customer->id) : [],
-            'alert'       => Schema::hasColumn('customers', 'alert') && trim((string) $customer->alert) !== '' ? trim((string) $customer->alert) : null,
+            'alert'       => trim((string) $customer->alert) !== '' ? trim((string) $customer->alert) : null,
             'block_after' => (int) AppointmentFlow::rule($tenant, 'noshow.block_after') ?: null,
             'document'    => trim(($customer->document_number ?? '')) ?: null,
         ];
@@ -608,9 +606,7 @@ class AppointmentController extends Controller
             return null;
         }
 
-        $link = Schema::hasTable('payment_links')
-            ? DB::table('payment_links')->where('tenant_id', $tenant->id)->where('appointment_id', $appointment->id)->where('purpose', 'deposit')->where('status', 'paid')->orderByDesc('paid_at')->first(['amount', 'currency'])
-            : null;
+        $link = DB::table('payment_links')->where('tenant_id', $tenant->id)->where('appointment_id', $appointment->id)->where('purpose', 'deposit')->where('status', 'paid')->orderByDesc('paid_at')->first(['amount', 'currency']);
 
         if ($link) {
             return ['status' => 'paid', 'amount' => round((float) $link->amount, 2), 'currency' => $link->currency];
@@ -620,7 +616,7 @@ class AppointmentController extends Controller
             return null;
         }
 
-        $sale = \App\Support\Sales::ready() ? \App\Support\Sales::ofAppointment($tenant->id, $appointment->id) : null;
+        $sale = \App\Support\Sales::ofAppointment($tenant->id, $appointment->id);
 
         if ($sale && (float) $sale->paid > 0) {
             return (float) $sale->balance > 0 ? ['status' => 'paid', 'amount' => round((float) $sale->paid, 2), 'currency' => $sale->currency ?? $appointment->currency] : null;
@@ -633,10 +629,6 @@ class AppointmentController extends Controller
 
     protected function appointmentMessages(Appointment $appointment): array
     {
-        if (!\App\Support\Messaging::ready()) {
-            return [];
-        }
-
         $timezone = AppointmentScheduler::timezone($appointment->branch ?? new Branch(), $this->tenant(request()));
         $statuses = \App\Support\Messaging::STATUS_LABELS;
 
@@ -951,13 +943,6 @@ class AppointmentController extends Controller
         $tenant = $this->tenant($request);
         $user = $request->user();
 
-        if (!\App\Support\AppointmentSeries::ready()) {
-            return response()->json([
-                'message' => 'Las citas que se repiten todavía no están listas en tu sistema. Pide que se actualice la base de datos.',
-                'code'    => 'NOT_READY',
-            ], 409);
-        }
-
         $validated = $request->validate([
             'customer_id'           => 'required|uuid',
             'customer_dependent_id' => 'nullable|uuid',
@@ -1198,7 +1183,7 @@ class AppointmentController extends Controller
                 'override_reason'       => $override,
                 'confirmed_at'          => $status === AppointmentFlow::CONFIRMED ? now() : null,
                 'created_by'            => $user->id,
-            ] + (\App\Support\VideoLinks::ready() && !empty($validated['video_url']) ? ['video_url' => $validated['video_url']] : []));
+            ] + (!empty($validated['video_url']) ? ['video_url' => $validated['video_url']] : []));
 
             $this->log($appointment, null, $status, $user, $override ? "Sobre-agenda: {$override}" : null);
             $this->auditAppointment($request, 'appointment.created', $appointment, $this->auditFacts($appointment));
@@ -1228,7 +1213,7 @@ class AppointmentController extends Controller
         $appointment = $this->find($request, $appointment);
 
         $validated = $request->validate(['notes' => 'present|nullable|string|max:2000', 'video_url' => 'sometimes|' . \App\Support\VideoLinks::rule()]);
-        $appointment->update(['notes' => $validated['notes']] + (\App\Support\VideoLinks::ready() && array_key_exists('video_url', $validated) ? ['video_url' => $validated['video_url'] ?: null] : []));
+        $appointment->update(['notes' => $validated['notes']] + (array_key_exists('video_url', $validated) ? ['video_url' => $validated['video_url'] ?: null] : []));
 
         return response()->json($this->present($appointment, $this->tenant($request), true));
     }
@@ -1770,7 +1755,7 @@ class AppointmentController extends Controller
 
     protected function branchPrice(Tenant $tenant, Appointment $appointment, Service $service, Branch $branch): ?array
     {
-        if (\App\Support\Packages::ready() && $appointment->customer_package_id) {
+        if ($appointment->customer_package_id) {
             return null;
         }
 
@@ -1781,7 +1766,7 @@ class AppointmentController extends Controller
             return null;
         }
 
-        $sale = \App\Support\Sales::ready() ? \App\Support\Sales::ofAppointment($tenant->id, $appointment->id) : null;
+        $sale = \App\Support\Sales::ofAppointment($tenant->id, $appointment->id);
 
         if ($sale) {
             $why = (float) ($sale->paid ?? 0) > 0
@@ -1889,11 +1874,11 @@ class AppointmentController extends Controller
             return "La penalidad {$penalty->code} ya tiene un pago. Primero devuélvelo desde Ventas y luego deshaz «No asistió».";
         }
 
-        if (Schema::hasTable('package_usages') && DB::table('package_usages')->where('appointment_id', $appointment->id)->exists()) {
+        if (DB::table('package_usages')->where('appointment_id', $appointment->id)->exists()) {
             return 'Por la falta ya se descontó una sesión del paquete. No se puede deshacer desde aquí.';
         }
 
-        $sale = \App\Support\Sales::ready() ? \App\Support\Sales::ofAppointment($tenant->id, $appointment->id) : null;
+        $sale = \App\Support\Sales::ofAppointment($tenant->id, $appointment->id);
 
         if ($sale && ($sale->deposit_outcome ?? null) === 'retained') {
             return "El adelanto de esta cita ya quedó retenido por la falta (venta {$sale->code}). No se puede deshacer desde aquí.";
@@ -1921,11 +1906,11 @@ class AppointmentController extends Controller
         $timezone = $tenant->zone();
         $notes = [];
 
-        if (Schema::hasColumn('customers', 'alert') && trim((string) $customer->alert) !== '') {
+        if (trim((string) $customer->alert) !== '') {
             $notes[] = ['kind' => 'alert', 'tone' => 'warn', 'title' => 'Alerta', 'text' => trim((string) $customer->alert)];
         }
 
-        if (!empty($validated['customer_dependent_id']) && $tenant->dependents()['enabled'] && CustomerDependent::alertReady()) {
+        if (!empty($validated['customer_dependent_id']) && $tenant->dependents()['enabled']) {
             $dependent = CustomerDependent::where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->find($validated['customer_dependent_id']);
 
             if ($dependent && trim((string) $dependent->alert) !== '') {
@@ -1933,24 +1918,22 @@ class AppointmentController extends Controller
             }
         }
 
-        if (\App\Support\Sales::ready()) {
-            $debt = DB::table('sales')
-                ->where('tenant_id', $tenant->id)
-                ->where('customer_id', $customer->id)
-                ->whereIn('status', ['pending', 'partial'])
-                ->where('balance', '>', 0)
-                ->selectRaw('count(*) AS count, coalesce(sum(balance), 0) AS total')
-                ->first();
+        $debt = DB::table('sales')
+            ->where('tenant_id', $tenant->id)
+            ->where('customer_id', $customer->id)
+            ->whereIn('status', ['pending', 'partial'])
+            ->where('balance', '>', 0)
+            ->selectRaw('count(*) AS count, coalesce(sum(balance), 0) AS total')
+            ->first();
 
-            if ((int) ($debt->count ?? 0) > 0) {
-                $count = (int) $debt->count;
-                $notes[] = [
-                    'kind'  => 'debt',
-                    'tone'  => 'bad',
-                    'title' => 'Tiene saldo pendiente',
-                    'text'  => 'Debe ' . Currency::format((float) $debt->total, Currency::of($tenant)) . ' en ' . ($count === 1 ? '1 venta' : "{$count} ventas") . ' por cobrar.',
-                ];
-            }
+        if ((int) ($debt->count ?? 0) > 0) {
+            $count = (int) $debt->count;
+            $notes[] = [
+                'kind'  => 'debt',
+                'tone'  => 'bad',
+                'title' => 'Tiene saldo pendiente',
+                'text'  => 'Debe ' . Currency::format((float) $debt->total, Currency::of($tenant)) . ' en ' . ($count === 1 ? '1 venta' : "{$count} ventas") . ' por cobrar.',
+            ];
         }
 
         $since = now()->subDays(90);
@@ -2018,10 +2001,6 @@ class AppointmentController extends Controller
 
         if (!in_array($appointment->status, [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED], true) || !$appointment->starts_at->isFuture()) {
             return response()->json(['message' => 'Solo se envía recordatorio a citas pendientes o confirmadas que aún no empiezan.', 'code' => 'INVALID_STATE'], 422);
-        }
-
-        if (!\App\Support\Messaging::ready()) {
-            return response()->json(['message' => 'Los mensajes aún no están disponibles: falta actualizar la base de datos.', 'code' => 'NOT_READY'], 422);
         }
 
         $customer = $appointment->customer;
@@ -2119,7 +2098,7 @@ class AppointmentController extends Controller
 
     protected function walkinToBook(Tenant $tenant, Customer $customer, ?string $id): ?\App\Models\WalkinEntry
     {
-        if (!$id || !\App\Support\Walkin::ready()) {
+        if (!$id) {
             return null;
         }
 
@@ -2318,10 +2297,10 @@ class AppointmentController extends Controller
             ],
             'notes'            => $appointment->notes,
             'video_url'        => \App\Support\VideoLinks::for($appointment),
-            'own_video_url'    => \App\Support\VideoLinks::ready() ? $appointment->video_url : null,
+            'own_video_url'    => $appointment->video_url,
             'is_virtual'       => (bool) $appointment->service?->is_virtual,
             'reschedule_count' => $appointment->reschedule_count,
-            'with_package'     => \App\Support\Packages::ready() && $appointment->getAttribute('customer_package_id') !== null,
+            'with_package'     => $appointment->getAttribute('customer_package_id') !== null,
             'series'           => $withHistory
                 ? \App\Support\AppointmentSeries::present($appointment)
                 : ($appointment->series_id ? ['id' => $appointment->series_id, 'number' => $appointment->series_number] : null),

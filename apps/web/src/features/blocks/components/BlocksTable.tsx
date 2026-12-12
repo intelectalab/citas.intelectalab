@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Building2, CalendarClock, CalendarOff, ChevronRight, DoorOpen, Edit2, PlayCircle, Send, Trash2, UserRound } from 'lucide-react';
 import type { DateRange } from '@/app/components/ui/table/dateFilters';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
+import { allCard, CARD_TONES, filterCards, toggleCard, type FilterCard } from '@/app/components/ui/table/filterCards';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
@@ -28,12 +29,12 @@ const PERIODS = [
 
 const HOLIDAYS_TAB = 'holidays';
 
-const CARDS: { id: string; title: string; match: (b: Block) => boolean; icon: React.ReactNode; color: string; active: string; hover: string }[] = [
-  { id: 'current', title: 'En curso ahora', match: (b) => b.state === 'current', icon: <PlayCircle size={18} />, color: 'text-emerald-600', active: 'border-emerald-500 ring-2 ring-emerald-500/20', hover: 'hover:border-emerald-300' },
-  { id: 'upcoming', title: 'Próximos', match: (b) => b.state === 'upcoming', icon: <CalendarClock size={18} />, color: 'text-sky-600', active: 'border-sky-500 ring-2 ring-sky-500/20', hover: 'hover:border-sky-300' },
-  { id: 'branch', title: 'Cierres de sede', match: (b) => b.scope === 'branch', icon: <Building2 size={18} />, color: 'text-violet-600', active: 'border-violet-500 ring-2 ring-violet-500/20', hover: 'hover:border-violet-300' },
-  { id: 'room', title: 'Salas y equipos', match: (b) => b.scope === 'room', icon: <DoorOpen size={18} />, color: 'text-teal-600', active: 'border-teal-500 ring-2 ring-teal-500/20', hover: 'hover:border-teal-300' },
-  { id: 'affected', title: 'Con citas dentro', match: (b) => b.affected_count > 0, icon: <AlertTriangle size={18} />, color: 'text-amber-600', active: 'border-amber-500 ring-2 ring-amber-500/20', hover: 'hover:border-amber-300' },
+const CARDS: (FilterCard & { match: (b: Block) => boolean })[] = [
+  { id: 'current', title: 'En curso ahora', match: (b) => b.state === 'current', icon: <PlayCircle size={18} />, ...CARD_TONES.emerald },
+  { id: 'upcoming', title: 'Próximos', match: (b) => b.state === 'upcoming', icon: <CalendarClock size={18} />, ...CARD_TONES.sky },
+  { id: 'branch', title: 'Cierres de sede', match: (b) => b.scope === 'branch', icon: <Building2 size={18} />, ...CARD_TONES.violet },
+  { id: 'room', title: 'Salas y equipos', match: (b) => b.scope === 'room', icon: <DoorOpen size={18} />, ...CARD_TONES.teal },
+  { id: 'affected', title: 'Con citas dentro', match: (b) => b.affected_count > 0, icon: <AlertTriangle size={18} />, ...CARD_TONES.amber },
 ];
 
 const normalize = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -146,22 +147,8 @@ export default function BlocksTable() {
   );
 
   const metricCards: MetricCardItem[] = [
-    {
-      title: period === 'past' ? 'Bloqueos anteriores' : 'Bloqueos vigentes',
-      value: blocks.length,
-      icon: <CalendarOff size={18} />,
-      iconColorClass: 'text-slate-500',
-      borderColorClass: !activeCard ? 'border-slate-400 ring-2 ring-slate-400/20' : 'hover:border-slate-300',
-      onClick: () => setActiveCard(''),
-    },
-    ...CARDS.filter((item) => (period === 'current' || item.id === 'branch' || item.id === 'room') && (item.id !== 'room' || (options?.rooms?.length ?? 0) > 0)).map((item) => ({
-      title: item.title,
-      value: blocks.filter(item.match).length,
-      icon: item.icon,
-      iconColorClass: item.color,
-      borderColorClass: activeCard === item.id ? item.active : item.hover,
-      onClick: () => setActiveCard((current) => (current === item.id ? '' : item.id)),
-    })),
+    allCard({ title: period === 'past' ? 'Bloqueos anteriores' : 'Bloqueos vigentes', value: blocks.length, icon: <CalendarOff size={18} />, selected: !activeCard, onClick: () => setActiveCard('') }),
+    ...filterCards(CARDS.filter((item) => (period === 'current' || item.id === 'branch' || item.id === 'room') && (item.id !== 'room' || (options?.rooms?.length ?? 0) > 0)), activeCard, (item) => blocks.filter(item.match).length, toggleCard(setActiveCard)),
   ];
 
   const kindOptions = [...(options?.professional_kinds ?? []), ...(options?.branch_kinds ?? [])]

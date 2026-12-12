@@ -2,7 +2,6 @@
 
 import Badge from '@/app/components/common/Badge';
 import BackLink from '@/app/components/common/BackLink';
-import Button from '@/app/components/common/Button';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
@@ -11,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Landmark, RotateCcw, Scale } from 'lucide-react';
 import { api } from '@/lib/axios';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import { apiError } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
 import type { VentasSchemas } from '@/types/panel';
@@ -309,10 +309,7 @@ export default function ReconciliationPage() {
               <ErrorAlert message={formError} />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-              <Button type="button" variant="secondary" onClick={() => setEditing(null)}>Cancelar</Button>
-              <Button type="button" variant="primary" data-submit="reconcile" disabled={saving} onClick={saveOne}>{saving ? 'Guardando...' : 'Marcar como conciliado'}</Button>
-            </div>
+            <DrawerFooter look="modern" onCancel={() => setEditing(null)} saving={saving} onSubmit={saveOne} submitData={{ 'data-submit': 'reconcile' }} submitLabel="Marcar como conciliado" />
           </div>
         )}
       </FormDrawer>

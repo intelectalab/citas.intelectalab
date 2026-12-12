@@ -4,7 +4,6 @@ use App\Models\SaaSPlan;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Support\Addons;
 use App\Support\PlanTransfers;
 use App\Support\Subscriptions;
 use Illuminate\Support\Facades\DB;
@@ -102,31 +101,6 @@ describe('encuestas e IA según el plan, como en el kit', function () {
 
         $available = collect($this->as($co->owner)->getJson('/api/billing')->json('billing.addons.available'))->pluck('name')->all();
         expect($available)->not->toContain('Encuestas y reseñas')->toContain('Recepcionista con IA por WhatsApp');
-    });
-
-    it('la migración no le quita la IA a una empresa de Esencial que ya la usaba: se la deja como complemento sin costo', function () {
-        $usa = $this->company(['plan' => self::PLAN_ESENCIAL]);
-        $noUsa = $this->company(['plan' => self::PLAN_ESENCIAL]);
-        $plan = SaaSPlan::find(self::PLAN_ESENCIAL);
-        $modules = $plan->modules;
-        $modules['marketing'] = ['surveys', 'ai_assistant'];
-        $plan->update(['modules' => $modules]);
-        $settings = $usa->tenant->settings ?? new \App\Models\TenantSetting(['tenant_id' => $usa->tenant->id]);
-        $settings->rules = array_merge($settings->rules ?? [], ['assistant.enabled' => true]);
-        $settings->save();
-
-        $migration = require database_path('migrations/2026_12_02_000801_encuestas_e_ia_segun_el_plan.php');
-        $migration->up();
-
-        $ia = DB::table('saas_addons')->where('code', 'recepcionista-ia')->value('id');
-        $row = DB::table('tenant_addons')->where('tenant_id', $usa->tenant->id)->where('addon_id', $ia)->first();
-
-        expect(pdtModules(self::PLAN_ESENCIAL))->not->toContain('ai_assistant')->toContain('surveys')
-            ->and($row)->not->toBeNull()
-            ->and((float) $row->monthly_price)->toBe(0.0)
-            ->and(pdtTenant($usa->tenant->id)->hasModule('ai_assistant'))->toBeTrue()
-            ->and(pdtTenant($noUsa->tenant->id)->hasModule('ai_assistant'))->toBeFalse()
-            ->and(Addons::total($usa->tenant->id, 'monthly'))->toBe(0.0);
     });
 });
 

@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\Subscription;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class CardExpiry
 {
@@ -21,13 +20,6 @@ class CardExpiry
         ['payment.card.expiration_month', 'payment.card.expiration_year'],
         ['card_data.expiration_month', 'card_data.expiration_year'],
     ];
-
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasColumn('subscriptions', 'card_exp_month');
-    }
 
     public static function from(array $data): ?array
     {
@@ -57,10 +49,6 @@ class CardExpiry
 
     public static function save(string $subscriptionId, ?array $expiry): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         DB::table('subscriptions')->where('id', $subscriptionId)->update([
             'card_exp_month'     => $expiry['month'] ?? null,
             'card_exp_year'      => $expiry['year'] ?? null,
@@ -75,7 +63,7 @@ class CardExpiry
 
     public static function state(?object $subscription): ?array
     {
-        if (!self::ready() || !$subscription || empty($subscription->card_exp_month) || empty($subscription->card_exp_year)) {
+        if (!$subscription || empty($subscription->card_exp_month) || empty($subscription->card_exp_year)) {
             return null;
         }
 
@@ -102,10 +90,6 @@ class CardExpiry
 
     public static function run(): array
     {
-        if (!self::ready() || !Subscriptions::ready()) {
-            return ['avisos' => 0];
-        }
-
         $sent = 0;
         $rows = Rls::bypass(fn () => DB::table('subscriptions')->where('card_status', 'authorized')->whereNotNull('card_exp_month')->whereNotNull('card_exp_year')->get());
 

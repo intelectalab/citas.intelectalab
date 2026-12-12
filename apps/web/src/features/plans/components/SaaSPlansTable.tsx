@@ -9,6 +9,7 @@ import FormSaaSPlan from './FormSaaSPlan';
 import Link from 'next/link';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
+import { apiError } from '@/features/appointments/appointments';
 import type { PlanesSchemas } from '@/types/panel';
 import { money } from '@/features/sales/sales';
 
@@ -140,7 +141,7 @@ export default function SaaSPlansTable() {
           fetchPlans(searchTerm, filters);
           setModalConfig(prev => ({ ...prev, isOpen: false }));
         } catch (error: any) {
-          console.error('Error al eliminar plan:', error);
+          setModalConfig({ isOpen: true, type: 'alert', variant: 'danger', title: 'No se pudo eliminar', message: apiError(error, 'Inténtalo de nuevo.'), confirmText: 'Entendido', onConfirm: () => setModalConfig(prev => ({ ...prev, isOpen: false })) });
         } finally {
           setIsActionLoading(false);
         }

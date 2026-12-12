@@ -78,27 +78,3 @@ it('caja devuelve una venta', function () {
     $this->as($caja)->postJson("/api/sales/{$venta['id']}/refunds", ['amount' => 10, 'method' => 'card', 'reason' => 'Se quejó del corte'])->assertSuccessful();
     expect(DB::table('sale_refunds')->where('sale_id', $venta['id'])->count())->toBe(1);
 });
-
-it('los roles de fábrica de una empresa existente se ponen al día sin tocar los roles propios', function () {
-    $tenantId = $this->co->tenant->id;
-    $caja = DB::table('roles')->where('tenant_id', $tenantId)->where('slug', 'cashier')->first();
-    $propio = (string) \Illuminate\Support\Str::uuid();
-    DB::table('roles')->insert(['id' => $propio, 'tenant_id' => $tenantId, 'slug' => 'caja-copia', 'name' => 'Caja copia', 'is_system' => false, 'permissions_seeded_at' => now(), 'scope' => 'branch']);
-
-    $antes = ['agenda.view', 'customers.view', 'sales.view', 'sales.create', 'loyalty.view', 'loyalty.create', 'cash.view', 'cash.edit'];
-    Access::setRolePermissions($caja->id, [...$antes, 'reports.view']);
-    Access::setRolePermissions($propio, $antes);
-
-    $migracion = require database_path('migrations/2026_12_02_000901_roles_de_fabrica_como_el_kit.php');
-    $migracion->up();
-
-    $ahora = Access::rolePermissions($caja->id);
-    expect($ahora)->toContain('sales.refund', 'customers.create', 'inventory.view', 'reports.view', 'loyalty.create')
-        ->and(Access::rolePermissions($propio))->not->toContain('sales.refund')
-        ->and(Access::rolePermissions($propio))->toHaveCount(count($antes));
-
-    $recepcion = DB::table('roles')->where('tenant_id', $tenantId)->where('slug', 'reception')->value('id');
-    Access::setRolePermissions($recepcion, ['agenda.view', 'inventory.view', 'inventory.create', 'loyalty.edit']);
-    $migracion->up();
-    expect(Access::rolePermissions($recepcion))->not->toContain('inventory.create')->not->toContain('loyalty.edit');
-});

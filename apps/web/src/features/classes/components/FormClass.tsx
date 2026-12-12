@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
 import DateField from '@/app/components/common/DateField';
@@ -224,12 +224,7 @@ export default function FormClass({ isOpen, onClose, initialData, options, maxWe
           <ErrorAlert message={error} />
         </form>
 
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-white sticky bottom-0 py-3 mt-auto">
-          <button type="button" onClick={onClose} className="px-4 py-2.5 text-sm font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 transition-colors">Cancelar</button>
-          <Button type="submit" form={formId} disabled={saving} variant="classic">
-            {saving ? 'Guardando...' : initialData ? 'Guardar cambios' : 'Programar'}
-          </Button>
-        </div>
+        <DrawerFooter onCancel={onClose} form={formId} saving={saving} submitLabel={initialData ? 'Guardar cambios' : 'Programar'} />
       </div>
     </FormDrawer>
   );

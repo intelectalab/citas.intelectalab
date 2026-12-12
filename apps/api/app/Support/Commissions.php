@@ -26,8 +26,6 @@ class Commissions
         'tip'         => 'Propina',
     ];
 
-    public const NOT_READY = 'Falta actualizar la base de datos para usar comisiones: ejecuta php artisan migrate.';
-
     private static array $rules = [];
 
     public static function flush(): void
@@ -44,7 +42,7 @@ class Commissions
 
     public static function enabled(Tenant $tenant): bool
     {
-        return self::ready() && $tenant->hasModule('commissions');
+        return $tenant->hasModule('commissions');
     }
 
     public static function rules(Tenant $tenant): array
@@ -383,10 +381,6 @@ class Commissions
 
     private static function refundEntries(Tenant $tenant, object $refund): int
     {
-        if (!self::ready()) {
-            return 0;
-        }
-
         $sale = DB::table('sales')->where('id', $refund->sale_id)->first();
 
         if (!$sale || (float) $sale->total <= 0) {
@@ -501,10 +495,6 @@ class Commissions
 
     public static function byProfessional(string $tenantId, string $from, string $to, ?string $branchId = null, ?string $professionalId = null): Collection
     {
-        if (!self::ready()) {
-            return collect();
-        }
-
         return DB::table('commission_entries')->where('tenant_id', $tenantId)
             ->where('earned_at', '>=', $from)->where('earned_at', '<', $to)
             ->when($branchId, fn ($q, $id) => $q->where('branch_id', $id))

@@ -7,6 +7,7 @@ import { useServerList } from '@/app/components/ui/table/useServerList';
 import Link from 'next/link';
 import { AlertTriangle, CalendarSearch, Edit2, Eye, Hourglass, PhoneCall, RotateCcw, Star, UserRound, XCircle } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
+import { allCard, CARD_TONES, filterCards, toggleCard, type FilterCard } from '@/app/components/ui/table/filterCards';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
@@ -27,11 +28,11 @@ const VIEWS = [
   { id: 'closed', label: 'Cerrados' },
 ];
 
-const CARDS: { id: string; title: string; match: (e: WaitlistEntry) => boolean; icon: React.ReactNode; color: string; active: string; hover: string }[] = [
-  { id: 'priority', title: 'Prioritarios', match: (e) => e.priority, icon: <Star size={18} />, color: 'text-amber-600', active: 'border-amber-500 ring-2 ring-amber-500/20', hover: 'hover:border-amber-300' },
-  { id: 'ending', title: 'Les quedan 3 días o menos', match: (e) => e.days_left !== null && e.days_left <= 3, icon: <AlertTriangle size={18} />, color: 'text-rose-700', active: 'border-rose-500 ring-2 ring-rose-500/20', hover: 'hover:border-rose-300' },
-  { id: 'specific', title: 'Esperan a alguien en particular', match: (e) => Boolean(e.professional), icon: <UserRound size={18} />, color: 'text-violet-600', active: 'border-violet-500 ring-2 ring-violet-500/20', hover: 'hover:border-violet-300' },
-  { id: 'notified', title: 'Ya avisados', match: (e) => e.status === 'notified', icon: <PhoneCall size={18} />, color: 'text-sky-600', active: 'border-sky-500 ring-2 ring-sky-500/20', hover: 'hover:border-sky-300' },
+const CARDS: (FilterCard & { match: (e: WaitlistEntry) => boolean })[] = [
+  { id: 'priority', title: 'Prioritarios', match: (e) => e.priority, icon: <Star size={18} />, ...CARD_TONES.amber },
+  { id: 'ending', title: 'Les quedan 3 días o menos', match: (e) => e.days_left !== null && e.days_left <= 3, icon: <AlertTriangle size={18} />, ...CARD_TONES.rose },
+  { id: 'specific', title: 'Esperan a alguien en particular', match: (e) => Boolean(e.professional), icon: <UserRound size={18} />, ...CARD_TONES.violet },
+  { id: 'notified', title: 'Ya avisados', match: (e) => e.status === 'notified', icon: <PhoneCall size={18} />, ...CARD_TONES.sky },
 ];
 
 const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors disabled:opacity-50';
@@ -157,22 +158,8 @@ export default function WaitlistTable() {
   const position = (entry: WaitlistEntry) => entry.position ?? entries.findIndex((e) => e.id === entry.id) + 1;
 
   const metricCards: MetricCardItem[] = view !== 'open' ? [] : [
-    {
-      title: 'En espera',
-      value: counts?.all ?? 0,
-      icon: <Hourglass size={18} />,
-      iconColorClass: 'text-slate-500',
-      borderColorClass: !activeCard ? 'border-slate-400 ring-2 ring-slate-400/20' : 'hover:border-slate-300',
-      onClick: () => setActiveCard(''),
-    },
-    ...CARDS.map((item) => ({
-      title: item.title,
-      value: counts?.[item.id as 'priority' | 'ending' | 'specific' | 'notified'] ?? 0,
-      icon: item.icon,
-      iconColorClass: item.color,
-      borderColorClass: activeCard === item.id ? item.active : item.hover,
-      onClick: () => setActiveCard((current) => (current === item.id ? '' : item.id)),
-    })),
+    allCard({ title: 'En espera', value: counts?.all ?? 0, icon: <Hourglass size={18} />, selected: !activeCard, onClick: () => setActiveCard('') }),
+    ...filterCards(CARDS, activeCard, (item) => counts?.[item.id as 'priority' | 'ending' | 'specific' | 'notified'] ?? 0, toggleCard(setActiveCard)),
   ];
 
   const filterConfigs: FilterConfig[] = [
@@ -399,6 +386,7 @@ export default function WaitlistTable() {
         initialData={editing}
         context={context}
         onSaved={load}
+        onServiceCreated={(created) => setContext((current) => current && !current.services.some((s) => s.id === created.id) ? { ...current, services: [...current.services, created] } : current)}
       />
 
       <FormDrawer

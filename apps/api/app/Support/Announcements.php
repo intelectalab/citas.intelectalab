@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class Announcements
@@ -21,15 +20,6 @@ class Announcements
         'plans'          => 'Solo algunos planes',
         'business_types' => 'Solo algunos rubros',
     ];
-
-    public const NOT_READY = 'Falta actualizar la base de datos para publicar anuncios: ejecuta php artisan migrate.';
-
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('saas_announcements') && Schema::hasTable('saas_announcement_dismissals');
-    }
 
     private static function list($value): array
     {
@@ -47,22 +37,15 @@ class Announcements
         };
     }
 
-    public static function linkReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasColumn('saas_announcements', 'published');
-    }
-
     public static function live()
     {
-        return DB::table('saas_announcements')->when(self::linkReady(), fn ($q) => $q->where('published', true))->where('starts_at', '<=', now())
+        return DB::table('saas_announcements')->where('published', true)->where('starts_at', '<=', now())
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()));
     }
 
     public static function forUser(User $user, bool $includeDismissed = false): array
     {
-        if (!self::ready() || !$user->tenant_id) {
+        if (!$user->tenant_id) {
             return [];
         }
 
@@ -152,11 +135,10 @@ class Announcements
             'starts_at'         => Carbon::parse($data['starts_on'], $zone)->startOfDay()->utc(),
             'ends_at'           => !empty($data['ends_on']) ? Carbon::parse($data['ends_on'], $zone)->addDay()->startOfDay()->utc() : null,
             'updated_at'        => now(),
-        ] + (self::linkReady() ? [
             'link_url'          => !empty($data['link_url']) ? trim($data['link_url']) : null,
             'link_label'        => !empty($data['link_url']) && !empty($data['link_label']) ? trim($data['link_label']) : null,
             'published'         => (bool) ($data['published'] ?? true),
-        ] : []);
+        ];
 
         if ($id) {
             DB::table('saas_announcements')->where('id', $id)->update($values);

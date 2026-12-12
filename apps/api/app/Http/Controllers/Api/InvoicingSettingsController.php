@@ -8,7 +8,6 @@ use App\Support\Access;
 use App\Support\Audit;
 use App\Support\Billing\NubefactInvoiceProvider;
 use App\Support\Invoicing;
-use App\Support\Sales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -26,7 +25,6 @@ class InvoicingSettingsController extends Controller
         abort_unless($user->allows($permission), 403, $permission === 'settings.edit'
             ? 'Tu cuenta no tiene permiso para cambiar la configuración de la empresa.'
             : 'Tu cuenta no tiene permiso para ver la configuración de la empresa.');
-        abort_unless(Sales::ready(), 503, Sales::NOT_READY);
 
         return $user->tenant->loadMissing(['settings', 'activeSubscription.plan']);
     }
@@ -76,9 +74,7 @@ class InvoicingSettingsController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        $pending = Invoicing::electronicReady()
-            ? DB::table('invoices')->where('tenant_id', $tenant->id)->where('status', 'issued')->where('sunat_status', 'pending')->where('doc_type', '!=', Invoicing::TICKET)->count()
-            : 0;
+        $pending = DB::table('invoices')->where('tenant_id', $tenant->id)->where('status', 'issued')->where('sunat_status', 'pending')->where('doc_type', '!=', Invoicing::TICKET)->count();
 
         return [
             'module_on'   => $tenant->hasModule('invoicing'),
@@ -94,8 +90,8 @@ class InvoicingSettingsController extends Controller
             'providers'   => collect(Invoicing::PROVIDERS)->map(fn ($p, $key) => ['key' => $key, 'label' => $p['label']])->values(),
             'series'      => Invoicing::companySeries($tenant->id),
             'defaults'    => Invoicing::DEFAULT_SERIES,
-            'branch_series_ready' => Invoicing::branchSeriesReady(),
-            'electronic_ready'    => Invoicing::electronicReady(),
+            'branch_series_ready' => true,
+            'electronic_ready'    => true,
             'branches'    => $branches->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'series' => (object) Invoicing::branchSeries($b->id)])->values(),
             'pending'     => $pending,
             'void_days'   => Invoicing::VOID_DAYS,
@@ -256,10 +252,6 @@ class InvoicingSettingsController extends Controller
         }
 
         if (!empty($validated['branches'])) {
-            if (!Invoicing::branchSeriesReady()) {
-                throw ValidationException::withMessages(['branches' => 'Falta actualizar la base de datos para las series por sede (php artisan migrate).']);
-            }
-
             foreach ($validated['branches'] as $index => $item) {
                 $branch = DB::table('branches')->where('tenant_id', $tenant->id)->where('id', $item['id'])->first(['id', 'name']);
                 abort_unless($branch, 404);

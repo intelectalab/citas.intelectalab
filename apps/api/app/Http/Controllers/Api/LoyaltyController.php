@@ -12,7 +12,6 @@ use App\Support\Person;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -21,7 +20,6 @@ class LoyaltyController extends Controller
 {
     private function tenant(Request $request): Tenant
     {
-        abort_unless(Loyalty::ready(), 503, Loyalty::NOT_READY);
         Loyalty::ensurePermissions();
 
         return $request->user()->tenant;
@@ -192,7 +190,7 @@ class LoyaltyController extends Controller
                 'gct.type',
                 'gct.amount',
                 'gct.created_at',
-                ...($this->hasReason() ? ['gct.reason'] : []),
+                'gct.reason',
                 'gc.code as gift_card_code',
                 'gc.recipient_name',
                 's.code as sale_code',
@@ -599,16 +597,9 @@ class LoyaltyController extends Controller
         return $this->index($request);
     }
 
-    private function hasReason(): bool
-    {
-        static $has = null;
-
-        return $has ??= Schema::hasColumn('gift_card_transactions', 'reason');
-    }
-
     private function reasonColumn(string $reason): array
     {
-        return $this->hasReason() ? ['reason' => mb_substr(trim($reason), 0, 255)] : [];
+        return ['reason' => mb_substr(trim($reason), 0, 255)];
     }
 
     private function summary(Tenant $tenant, array $rules, $latestBalances): array
@@ -643,10 +634,6 @@ class LoyaltyController extends Controller
 
     private function referrals(Tenant $tenant): array
     {
-        if (!Loyalty::referralsReady()) {
-            return [];
-        }
-
         return DB::table('customer_referrals as r')
             ->join('customers as a', 'a.id', '=', 'r.referrer_customer_id')
             ->join('customers as b', 'b.id', '=', 'r.referred_customer_id')
@@ -672,7 +659,6 @@ class LoyaltyController extends Controller
     public function storeReferral(Request $request)
     {
         $tenant = $this->tenant($request);
-        abort_unless(Loyalty::referralsReady(), 503, Loyalty::NOT_READY);
 
         $validated = $request->validate([
             'referrer_id'  => 'required|uuid',

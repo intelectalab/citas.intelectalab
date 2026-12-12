@@ -137,10 +137,6 @@ class Webhooks
     public static function dispatch(string $tenantId, string $event, callable $data): int
     {
         try {
-            if (!ApiKeys::ready()) {
-                return 0;
-            }
-
             $endpoints = DB::table('webhook_endpoints')->where('tenant_id', $tenantId)->where('active', true)
                 ->whereRaw('events @> ?::jsonb', [json_encode([$event])])
                 ->pluck('id');
@@ -183,10 +179,6 @@ class Webhooks
     public static function process(?string $tenantId = null, int $limit = 50): array
     {
         $done = ['sent' => 0, 'failed' => 0];
-
-        if (!ApiKeys::ready()) {
-            return $done;
-        }
 
         $due = DB::table('webhook_deliveries')
             ->when($tenantId, fn ($q, $id) => $q->where('tenant_id', $id))

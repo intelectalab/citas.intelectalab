@@ -71,12 +71,11 @@ class PlatformMailController extends Controller
 
     public function bounces()
     {
-        return response()->json(['ready' => EmailBounces::ready(null), 'url' => EmailBounces::url(null), 'items' => EmailBounces::list(null)]);
+        return response()->json(['ready' => true, 'url' => EmailBounces::url(null), 'items' => EmailBounces::list(null)]);
     }
 
     public function releaseBounce(Request $request, string $id)
     {
-        abort_unless(EmailBounces::ready(null), 503, 'Falta actualizar la base de datos para guardar los rebotes: ejecuta php artisan migrate.');
         $email = Str::isUuid($id) ? DB::table('platform_email_suppressions')->where('id', $id)->value('email') : null;
         abort_unless($email && EmailBounces::release(null, $id), 404, 'Ese correo ya no está en la lista.');
         AuditEvent::record($request, 'platform.mail_bounce_released', null, ['email' => PlatformMail::mask($email)], []);

@@ -5,11 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Support\Audit;
 use App\Support\Coupons;
-use App\Support\Sales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -19,7 +17,6 @@ class CouponController extends Controller
     {
         $user = $request->user();
         abort_unless($user->tenant_id, 403);
-        abort_unless(Sales::ready(), 503, Sales::NOT_READY);
 
         return $user->tenant_id;
     }
@@ -132,12 +129,11 @@ class CouponController extends Controller
             'ends_at'        => !empty($validated['ends_on']) ? Carbon::parse($validated['ends_on'], $timezone)->endOfDay()->utc() : null,
             'status'         => $validated['status'] ?? 'active',
             'updated_at'     => now(),
-        ] + (Schema::hasColumn('coupons', 'branch_ids') ? [
             'per_customer_limit' => $validated['per_customer_limit'] ?? null,
             'new_customers_only' => (bool) ($validated['new_customers_only'] ?? false),
             'service_ids'        => !empty($validated['service_ids']) ? json_encode(array_values(array_unique($validated['service_ids']))) : null,
             'branch_ids'         => !empty($validated['branch_ids']) ? json_encode(array_values(array_unique($validated['branch_ids']))) : null,
-        ] : []);
+        ];
     }
 
     public function index(Request $request)

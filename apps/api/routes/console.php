@@ -3,7 +3,6 @@
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -84,12 +83,6 @@ Artisan::command('exports:run', function () {
 Schedule::command('exports:run')->everyFiveMinutes()->withoutOverlapping();
 
 Artisan::command('messages:send', function () {
-    if (!\App\Support\Messaging::ready()) {
-        $this->warn(\App\Support\Messaging::NOT_READY);
-
-        return;
-    }
-
     \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->whereNotIn('id', \App\Support\Backups\Restorer::pausedTenants())->with('settings')->get(), fn ($tenant) => \App\Support\Messaging::generate($tenant, true));
 
     $campaigns = \App\Support\Campaigns::dispatchDue();
@@ -102,12 +95,6 @@ Artisan::command('messages:send', function () {
 Schedule::command('messages:send')->everyFiveMinutes()->withoutOverlapping();
 
 Artisan::command('webhooks:send', function () {
-    if (!\App\Support\ApiKeys::ready()) {
-        $this->warn(\App\Support\ApiKeys::NOT_READY);
-
-        return;
-    }
-
     $done = \App\Support\Webhooks::process(null, 300);
     $this->info("Avisos entregados: {$done['sent']}. Con error (se reintentan con más espera): {$done['failed']}.");
 })->purpose('Envía los avisos de webhooks pendientes y reintenta los que fallaron, con una espera cada vez mayor');
@@ -138,12 +125,6 @@ Artisan::command('waitlist:advance', function () {
 Schedule::command('waitlist:advance')->everyFiveMinutes()->withoutOverlapping();
 
 Artisan::command('customers:stages', function () {
-    if (!\App\Support\CustomerStages::automatic()) {
-        $this->warn('Falta actualizar la base de datos: ejecuta php artisan migrate.');
-
-        return;
-    }
-
     $moved = 0;
     \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->with('settings')->get(), function ($tenant) use (&$moved) {
         $moved += \App\Support\CustomerStages::refresh($tenant);
@@ -170,7 +151,7 @@ Artisan::command('notifications:prune', function () {
 Schedule::command('notifications:prune')->dailyAt('03:50')->withoutOverlapping();
 
 Artisan::command('exchange-rates:fetch', function () {
-    if (!\App\Support\ExchangeRates::ready() || !\App\Support\ExchangeRates::provider()) {
+    if (!\App\Support\ExchangeRates::provider()) {
         $this->warn('No hay un proveedor del tipo de cambio conectado: cada empresa lo escribe a mano en Configuración → Moneda.');
 
         return;
@@ -261,12 +242,10 @@ Artisan::command('seguridad:sin-codigo', function () {
     $users = \App\Models\User::whereNull('tenant_id')->get()->filter(fn ($user) => $user->isPlatformUser());
     $unlocked = 0;
 
-    if (\App\Support\AccountSecurity::ready()) {
-        foreach ($users as $user) {
-            if ($user->locked_until || $user->failed_logins || $user->mfa_mode === 'required') {
-                $user->forceFill(['failed_logins' => 0, 'locked_until' => null, 'mfa_mode' => $user->mfa_mode === 'required' ? null : $user->mfa_mode])->saveQuietly();
-                $unlocked++;
-            }
+    foreach ($users as $user) {
+        if ($user->locked_until || $user->failed_logins || $user->mfa_mode === 'required') {
+            $user->forceFill(['failed_logins' => 0, 'locked_until' => null, 'mfa_mode' => $user->mfa_mode === 'required' ? null : $user->mfa_mode])->saveQuietly();
+            $unlocked++;
         }
     }
 

@@ -2,24 +2,24 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\AppointmentFlow;
 use App\Support\Audit;
+use App\Support\Inactive;
 use App\Support\SampleData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class OnboardingController extends Controller
 {
+    use ResolvesTenant;
+
     private function tenant(Request $request): Tenant
     {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403, 'Esta cuenta no pertenece a una empresa.');
-
-        return $tenant->loadMissing(['settings', 'activeSubscription.plan']);
+        return $this->currentTenant($request, ['settings', 'activeSubscription.plan'], 403, self::NO_COMPANY);
     }
 
     public function show(Request $request)
@@ -33,12 +33,11 @@ class OnboardingController extends Controller
 
         $steps = $this->steps($tenant, $user);
         $done = count(array_filter($steps, fn (array $step) => $step['done']));
-        $hiddenReady = Schema::hasColumn('tenant_settings', 'onboarding_hidden_at');
-        $hidden = $hiddenReady && DB::table('tenant_settings')->where('tenant_id', $tenant->id)->whereNotNull('onboarding_hidden_at')->exists();
+        $hidden = DB::table('tenant_settings')->where('tenant_id', $tenant->id)->whereNotNull('onboarding_hidden_at')->exists();
 
         return response()->json([
             'visible'      => !$hidden && $steps !== [] && $done < count($steps),
-            'can_hide'     => $hiddenReady,
+            'can_hide'     => true,
             'steps'        => $steps,
             'done'         => $done,
             'total'        => count($steps),
@@ -52,10 +51,6 @@ class OnboardingController extends Controller
         $user = $request->user();
         $tenant = $this->tenant($request);
         abort_unless($user->isTenantAdmin(), 403, 'Solo el dueño o un administrador puede ocultar los primeros pasos.');
-
-        if (!Schema::hasColumn('tenant_settings', 'onboarding_hidden_at')) {
-            return response()->json(['message' => 'Todavía no se puede ocultar: falta actualizar la base de datos de tu sistema.', 'code' => 'NOT_READY'], 409);
-        }
 
         DB::table('tenant_settings')->where('tenant_id', $tenant->id)->update(['onboarding_hidden_at' => now()]);
         Audit::log($request, 'onboarding.hidden', ['tenant' => $tenant->id, 'entity_type' => 'tenant', 'entity_id' => $tenant->id, 'entity_label' => $tenant->name]);
@@ -73,10 +68,6 @@ class OnboardingController extends Controller
         $user = $request->user();
         $tenant = $this->tenant($request);
         abort_unless($user->isTenantAdmin(), 403, 'Solo el dueño o un administrador puede cargar datos de ejemplo.');
-
-        if (!SampleData::ready()) {
-            return response()->json(['message' => 'Los datos de ejemplo todavía no están listos: falta actualizar la base de datos de tu sistema.', 'code' => 'NOT_READY'], 409);
-        }
 
         if (SampleData::status($tenant)['loaded']) {
             return response()->json(['message' => 'Ya tienes datos de ejemplo cargados. Bórralos primero si quieres cargarlos otra vez.', 'code' => 'ALREADY_LOADED'], 409);
@@ -103,10 +94,6 @@ class OnboardingController extends Controller
         $tenant = $this->tenant($request);
         abort_unless($user->isTenantAdmin(), 403, 'Solo el dueño o un administrador puede borrar los datos de ejemplo.');
 
-        if (!SampleData::ready()) {
-            return response()->json(['message' => 'Los datos de ejemplo todavía no están listos: falta actualizar la base de datos de tu sistema.', 'code' => 'NOT_READY'], 409);
-        }
-
         $result = SampleData::remove($tenant);
         Audit::log($request, 'sample_data.removed', ['tenant' => $tenant->id, 'entity_type' => 'tenant', 'entity_id' => $tenant->id, 'entity_label' => $tenant->name, 'after' => $result]);
 
@@ -122,17 +109,13 @@ class OnboardingController extends Controller
     {
         $vocab = $tenant->vocabulary();
         $active = fn (string $table) => DB::table($table)->where("{$table}.tenant_id", $tenant->id)
-            ->where(fn ($q) => $q->whereNull("{$table}.status_id")->orWhereNotIn("{$table}.status_id", DB::table('statuses')->where('slug', 'inactive')->select('id')));
+            ->tap(fn ($q) => Inactive::skip($q, "{$table}.status_id"));
 
         $company = DB::table('companies')->where('tenant_id', $tenant->id)->first();
         $branches = DB::table('branches')->where('tenant_id', $tenant->id)->where('status', 'active')->count();
-        $reminders = false;
-
-        if (\App\Support\Messaging::ready()) {
-            $settings = \App\Support\Messaging::settings($tenant->id);
-            $reminders = !empty($settings['reminder']['enabled'])
-                && (\App\Support\Messaging::emailReady($tenant->id) || (\App\Support\WhatsApp::connected($tenant->id) && \App\Support\WhatsApp::channel($tenant) !== 'email'));
-        }
+        $settings = \App\Support\Messaging::settings($tenant->id);
+        $reminders = !empty($settings['reminder']['enabled'])
+            && (\App\Support\Messaging::emailReady($tenant->id) || (\App\Support\WhatsApp::connected($tenant->id) && \App\Support\WhatsApp::channel($tenant) !== 'email'));
 
         $steps = [
             [

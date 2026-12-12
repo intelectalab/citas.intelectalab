@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
-use App\Support\Access;
 use App\Support\Audit;
 use App\Support\Channels;
 use App\Support\GoogleReserve;
@@ -14,14 +14,11 @@ use Illuminate\Http\Request;
 
 class LinkPageController extends Controller
 {
+    use ResolvesTenant;
+
     private function tenant(Request $request, string $permission = 'settings.view'): Tenant
     {
-        $user = $request->user();
-        abort_unless($user?->tenant_id, 403);
-        abort_unless($user->allows($permission), 403, Access::denial($permission, $user->tenant));
-        abort_unless(PublicBooking::pageReady(), 503, 'Falta actualizar la base de datos para configurar la página de reservas (php artisan migrate).');
-
-        return $user->tenant->loadMissing(['settings', 'activeSubscription.plan']);
+        return $this->permittedTenant($request, $permission, ['settings', 'activeSubscription.plan']);
     }
 
     private function payload(Tenant $tenant): array
@@ -30,7 +27,7 @@ class LinkPageController extends Controller
             'link_page'     => LinkPage::get($tenant),
             'link_page_url' => LinkPage::url($tenant),
             'channels'      => Channels::links(PublicBooking::url($tenant)),
-            'channels_ready' => Channels::ready(),
+            'channels_ready' => true,
             'google'        => LinkPage::google($tenant),
             'tracking'      => LinkPage::tracking($tenant),
             'open'          => PublicBooking::open($tenant),

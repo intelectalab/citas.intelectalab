@@ -4,12 +4,13 @@ import Link from 'next/link';
 import Badge from '@/app/components/common/Badge';
 import Button from '@/app/components/common/Button';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AlertTriangle, Archive, ArrowDownLeft, ClipboardCheck, Coins, Edit2, History, Package, PackageCheck, PackageX, ShoppingBag, Trash2 } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import { useAuth } from '@/hooks/useAuth';
@@ -57,7 +58,6 @@ interface StockInfo {
 
 export default function ProductsTable() {
   const { can } = useAuth();
-  const [catalog, setCatalog] = useState<ProductCatalog | null>(null);
   const [view, setView] = useState('all');
   const [stockView, setStockView] = useState<StockView>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -67,20 +67,13 @@ export default function ProductsTable() {
   const [deleting, setDeleting] = useState<Product | null>(null);
   const [movement, setMovement] = useState<{ open: boolean; mode: 'entry' | 'exit' | 'count'; product: InventoryProduct | null }>({ open: false, mode: 'entry', product: null });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const { data: catalog, error, setError, reload: load } = useLoad<ProductCatalog>(() => api.get<InventarioSchemas['ProductCatalog']>('/products').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar los productos.'));
 
   const withStock = Boolean(catalog?.inventory_enabled) && can('inventory.view');
   const inv = useInventoryBoard(withStock);
   const { warehouses, warehouseFilter } = inv;
 
-  const load = useCallback(() => {
-    api.get<InventarioSchemas['ProductCatalog']>('/products')
-      .then((res) => { setCatalog(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudieron cargar los productos.')));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
 
   const stock = useMemo(() => {
     const map = new Map<string, StockInfo>();

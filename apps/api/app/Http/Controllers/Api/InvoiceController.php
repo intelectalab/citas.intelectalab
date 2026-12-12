@@ -2,29 +2,26 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Access;
 use App\Support\Audit;
 use App\Support\Invoicing;
-use App\Support\Sales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class InvoiceController extends Controller
 {
+    use ResolvesTenant;
+
     private const MAX_ROWS = 500;
 
     private function tenant(Request $request): Tenant
     {
-        $user = $request->user();
-        abort_unless($user->tenant, 403);
-        abort_unless(Sales::ready(), 503, Sales::NOT_READY);
-
-        return $user->tenant->loadMissing(['settings', 'activeSubscription.plan']);
+        return $this->currentTenant($request, ['settings', 'activeSubscription.plan']);
     }
 
     private function find(Request $request, Tenant $tenant, string $id): object
@@ -34,11 +31,6 @@ class InvoiceController extends Controller
         Access::assertBranch($request->user(), $invoice->branch_id);
 
         return $invoice;
-    }
-
-    private static function voidable(): bool
-    {
-        return Schema::hasColumn('invoices', 'voided_at');
     }
 
     private function row(object $invoice, array $extra = []): array
@@ -51,8 +43,8 @@ class InvoiceController extends Controller
             'voided_at'   => $iso($invoice->voided_at ?? null),
             'void_reason' => $invoice->void_reason ?? null,
             'can_resend'  => $invoice->status === 'issued' && $invoice->doc_type !== Invoicing::TICKET && in_array($invoice->sunat_status, ['pending', 'rejected'], true),
-            'can_void'    => self::voidable() && $invoice->status === 'issued' && $invoice->doc_type !== Invoicing::CREDIT_NOTE,
-            'void_plan'   => !$invoice->simulated && $invoice->doc_type !== Invoicing::TICKET && $invoice->sunat_status !== 'rejected' && Invoicing::electronicReady()
+            'can_void'    => $invoice->status === 'issued' && $invoice->doc_type !== Invoicing::CREDIT_NOTE,
+            'void_plan'   => !$invoice->simulated && $invoice->doc_type !== Invoicing::TICKET && $invoice->sunat_status !== 'rejected'
                 ? (Invoicing::voidWindowOpen($invoice) ? 'baja' : 'credit_note')
                 : 'local',
         ] + $extra;
@@ -77,10 +69,10 @@ class InvoiceController extends Controller
         return response()->json([
             'can_manage' => $request->user()->allows('sales.delete'),
             'can_issue'  => $request->user()->allows('sales.create'),
-            'voidable'   => self::voidable(),
+            'voidable'   => true,
             'provider'   => Invoicing::provider($tenant)->key(),
             'void_days'  => Invoicing::VOID_DAYS,
-            'not_ready'  => Invoicing::electronicReady() ? null : 'Falta actualizar la base de datos para la facturación electrónica (php artisan migrate): mientras tanto no se guardan los enlaces del PDF ni se reintenta solo.',
+            'not_ready'  => null,
             'invoices'   => $rows->map(fn ($i) => $this->row($i, [
                 'sale_code'   => $i->sale_code,
                 'branch_name' => $i->branch_name,
@@ -104,9 +96,7 @@ class InvoiceController extends Controller
             return response()->json(['message' => 'Este comprobante no necesita reenviarse.', 'code' => 'NOT_RESENDABLE'], 422);
         }
 
-        if (Invoicing::electronicReady()) {
-            DB::table('invoices')->where('id', $invoice->id)->update(['send_attempts' => 0]);
-        }
+        DB::table('invoices')->where('id', $invoice->id)->update(['send_attempts' => 0]);
 
         Invoicing::deliver($tenant, $invoice->id);
 
@@ -116,7 +106,6 @@ class InvoiceController extends Controller
     public function void(Request $request, string $invoice)
     {
         $tenant = $this->tenant($request);
-        abort_unless(self::voidable(), 503, 'Falta actualizar la base de datos para anular comprobantes (php artisan migrate).');
         $validated = $request->validate(['reason' => 'required|string|min:5|max:255'], [
             'reason.required' => 'Escribe por qué se anula el comprobante.',
             'reason.min'      => 'Escribe por qué se anula el comprobante.',

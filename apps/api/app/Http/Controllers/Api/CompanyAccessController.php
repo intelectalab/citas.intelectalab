@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
@@ -11,12 +12,11 @@ use Illuminate\Support\Facades\DB;
 
 class CompanyAccessController extends Controller
 {
+    use ResolvesTenant;
+
     private function tenant(Request $request): Tenant
     {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant instanceof Tenant, 404);
-
-        return $tenant->load('settings');
+        return $this->currentTenant($request, [], 404)->load('settings');
     }
 
     public function signup(Request $request)

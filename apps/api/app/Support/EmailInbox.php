@@ -25,7 +25,7 @@ class EmailInbox
 
     public static function address(string $tenantId): ?string
     {
-        if (!self::ready() || !self::inboundReady()) {
+        if (!self::inboundReady()) {
             return null;
         }
 
@@ -49,7 +49,7 @@ class EmailInbox
     public static function status(string $tenantId): array
     {
         return [
-            'ready'    => self::ready(),
+            'ready'    => true,
             'outbound' => Messaging::emailReady($tenantId),
             'inbound'  => self::inboundReady(),
         ];
@@ -89,8 +89,6 @@ class EmailInbox
 
     public static function start(Tenant $tenant, string $customerId, string $subject, string $body, User $user): object
     {
-        abort_unless(self::ready(), 422, 'Falta actualizar la base de datos para escribir correos desde la bandeja.');
-
         $customer = DB::table('customers')->where('tenant_id', $tenant->id)->where('id', $customerId)->first(['id', 'first_name', 'last_name', 'email']);
 
         if (!$customer || !filled($customer->email)) {
@@ -119,7 +117,7 @@ class EmailInbox
             throw ValidationException::withMessages(['body' => 'Tu empresa aún no conecta su correo: hazlo en Configuración → Mensajes → Correo.']);
         }
 
-        if ($conversation->customer_id && Schema::hasTable('customer_consents') && DB::table('customer_consents')->where('customer_id', $conversation->customer_id)->where('channel', 'email')->where('granted', false)->exists()) {
+        if ($conversation->customer_id && DB::table('customer_consents')->where('customer_id', $conversation->customer_id)->where('channel', 'email')->where('granted', false)->exists()) {
             throw ValidationException::withMessages(['body' => 'El cliente pidió no recibir correos.']);
         }
 

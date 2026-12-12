@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Models\User;
@@ -19,15 +20,13 @@ use App\Support\Currency;
 
 class SalesController extends Controller
 {
+    use ResolvesTenant;
+
     private const MAX_ROWS = 500;
 
     private function tenant(Request $request): Tenant
     {
-        $user = $request->user();
-        abort_unless($user->tenant, 403);
-        abort_unless(Sales::ready(), 503, Sales::NOT_READY);
-
-        return $user->tenant->loadMissing(['settings', 'activeSubscription.plan']);
+        return $this->currentTenant($request, ['settings', 'activeSubscription.plan']);
     }
 
     private function assertAdmin(User $user, string $what, string $permission = 'sales.delete'): void
@@ -380,7 +379,7 @@ class SalesController extends Controller
             'can_manage'       => $user->allows('sales.delete'),
             'can_refund'       => $user->allows('sales.refund'),
             'can_approve'      => $user->allows('sales.approve'),
-            'refund_approval_over' => Refunds::requestsReady() ? Sales::rules($tenant)['refund_approval_over'] : 0,
+            'refund_approval_over' => Sales::rules($tenant)['refund_approval_over'],
             'refund_requests'  => Refunds::requestsOf($sale->id, $user),
             'void_blocked'     => Refunds::voidBlocked($sale),
             'refund_available' => $refund['available'],
@@ -565,7 +564,6 @@ class SalesController extends Controller
 
     private function pendingRequest(Tenant $tenant, string $id): object
     {
-        abort_unless(Refunds::requestsReady(), 503, Refunds::REQUESTS_NOT_READY);
         $row = DB::table('refund_requests')->where('tenant_id', $tenant->id)->where('id', $id)->lockForUpdate()->first();
         abort_unless($row, 404);
         Access::assertBranch(request()->user(), $row->branch_id, true);

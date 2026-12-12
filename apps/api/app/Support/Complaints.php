@@ -7,7 +7,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -23,11 +22,6 @@ class Complaints
     ];
 
     public const DOCUMENTS = ['DNI', 'CE', 'Pasaporte', 'RUC'];
-
-    public static function ready(): bool
-    {
-        return Schema::hasTable('complaints');
-    }
 
     public static function easter(int $year): Carbon
     {
@@ -440,10 +434,6 @@ class Complaints
 
     public static function notices(?Tenant $tenant): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         $open = self::query($tenant?->id)->where('status', 'open')->get();
 
         if ($open->isEmpty()) {

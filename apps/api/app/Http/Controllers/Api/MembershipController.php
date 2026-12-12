@@ -7,13 +7,13 @@ use App\Models\Service;
 use App\Models\Tenant;
 use App\Support\Audit;
 use App\Support\Currency;
+use App\Support\Inactive;
 use App\Support\Memberships;
 use App\Support\Person;
 use App\Support\Sales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -22,7 +22,6 @@ class MembershipController extends Controller
 {
     private function ready(Request $request): Tenant
     {
-        abort_unless(Memberships::ready(), 503, Memberships::NOT_READY);
         $tenant = $request->user()->tenant;
         abort_unless($tenant, 403);
         Memberships::expireDue($tenant);
@@ -67,7 +66,7 @@ class MembershipController extends Controller
                 'scopes'   => collect(Memberships::SCOPES)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
                 'statuses' => collect(Memberships::STATUS_LABELS)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
                 'services' => Service::where('tenant_id', $tenant->id)->whereIn('kind', $tenant->hasModule('classes') ? [Service::KIND_INDIVIDUAL, Service::KIND_GROUP] : [Service::KIND_INDIVIDUAL])->with('status')->orderBy('name')->get()
-                    ->reject(fn (Service $s) => $s->status?->slug === 'inactive')
+                    ->reject(Inactive::is(...))
                     ->map(fn (Service $s) => ['value' => $s->id, 'label' => $s->name, 'price' => round((float) $s->price, 2)])->values(),
             ],
             'can'         => [
@@ -115,13 +114,13 @@ class MembershipController extends Controller
                 'appointment'  => $u->appointment_id ? ['id' => $u->appointment_id, 'code' => $u->appointment_code] : null,
             ])->values();
 
-        $events = Schema::hasTable('membership_events') ? DB::table('membership_events as e')
+        $events = DB::table('membership_events as e')
             ->leftJoin('users as u', 'u.id', '=', 'e.created_by')
             ->where('e.membership_id', $row->id)
             ->orderByDesc('e.created_at')
             ->get(['e.id', 'e.kind', 'e.detail', 'e.created_at', 'u.first_name', 'u.last_name'])
             ->map(fn ($e) => ['id' => $e->id, 'kind' => $e->kind, 'detail' => $e->detail, 'by' => Person::name($e) ?: null, 'at' => $iso($e->created_at)])
-            ->values() : collect();
+            ->values();
 
         $sale = $row->sale_id ? DB::table('sales')->where('id', $row->sale_id)->first(['id', 'code', 'status']) : null;
         $branch = !empty($row->branch_id) ? DB::table('branches')->where('id', $row->branch_id)->first(['id', 'name']) : null;
@@ -140,7 +139,7 @@ class MembershipController extends Controller
             'branch'        => $branch ? ['id' => $branch->id, 'name' => $branch->name] : null,
             'usages'        => $usages,
             'events'        => $events,
-            'history_ready' => Schema::hasTable('membership_events'),
+            'history_ready' => true,
             'can'           => [
                 'edit'   => $user->allows('memberships.edit'),
                 'delete' => $user->allows('memberships.delete'),

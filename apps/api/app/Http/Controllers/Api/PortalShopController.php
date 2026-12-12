@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Tenant;
 use App\Support\Audit;
 use App\Support\Currency;
 use App\Support\Loyalty;
+use App\Support\PackageSales;
 use App\Support\Packages;
 use App\Support\PaymentLinks;
 use Illuminate\Http\Request;
@@ -16,14 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 class PortalShopController extends Controller
 {
-    private function tenant(Request $request): Tenant
-    {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-        abort_unless(Packages::onlineReady(), 503, Packages::NOT_READY);
-
-        return $tenant;
-    }
+    use ResolvesTenant;
 
     private function plans(Tenant $tenant)
     {
@@ -40,7 +35,7 @@ class PortalShopController extends Controller
 
     public function index(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $plans = $this->plans($tenant);
         $items = Packages::planItems($plans->pluck('id')->all());
 
@@ -76,13 +71,13 @@ class PortalShopController extends Controller
 
     public function quote(Request $request, string $plan)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $customer = $this->customer($request);
         $validated = $request->validate(['branch_id' => 'required|uuid', 'coupon_code' => 'required|string|max:40'], ['branch_id.required' => 'Elige la sede donde lo usarás.', 'coupon_code.required' => 'Escribe el código del cupón.']);
         $row = $this->plans($tenant)->firstWhere('id', $plan);
         abort_unless($row, 404, 'Este paquete ya no se vende en línea.');
         $branch = Branch::where('tenant_id', $tenant->id)->where('status', 'active')->findOrFail($validated['branch_id']);
-        $applied = Packages::onlineCoupon($tenant, $customer, $row, $branch, $validated['coupon_code']);
+        $applied = PackageSales::onlineCoupon($tenant, $customer, $row, $branch, $validated['coupon_code']);
         $currency = Currency::of($tenant);
 
         return response()->json([
@@ -95,7 +90,7 @@ class PortalShopController extends Controller
 
     public function buy(Request $request, string $plan)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $customer = $request->user();
         $validated = $request->validate(['branch_id' => 'required|uuid', 'coupon_code' => 'nullable|string|max:40', 'use_points' => 'nullable|boolean'], ['branch_id.required' => 'Elige la sede donde lo usarás.']);
         $row = $this->plans($tenant)->firstWhere('id', $plan);
@@ -114,7 +109,7 @@ class PortalShopController extends Controller
             ->where('l.tenant_id', $tenant->id)
             ->where('l.customer_id', $customer->id)
             ->where('l.status', 'pending')
-            ->where('s.notes', Packages::ONLINE_NOTE)
+            ->where('s.notes', PackageSales::ONLINE_NOTE)
             ->where('i.reference_id', $row->id)
             ->first(['l.*']);
 
@@ -123,7 +118,7 @@ class PortalShopController extends Controller
         }
 
         [$sale, $link] = DB::transaction(function () use ($tenant, $customer, $row, $branch, $validated) {
-            $sale = Packages::sellOnline($tenant, $customer, $row, $branch, $validated['coupon_code'] ?? null);
+            $sale = PackageSales::sellOnline($tenant, $customer, $row, $branch, $validated['coupon_code'] ?? null);
 
             if (!empty($validated['use_points'])) {
                 $sale = Loyalty::payOnlineWithPoints($tenant, $sale);

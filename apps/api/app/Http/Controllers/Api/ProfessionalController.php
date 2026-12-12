@@ -10,7 +10,6 @@ use App\Models\Status;
 use App\Support\Access;
 use App\Support\Audit;
 use App\Support\Search;
-use App\Support\PublicBooking;
 
 class ProfessionalController extends Controller
 {
@@ -84,14 +83,13 @@ class ProfessionalController extends Controller
 
     private function commissionFields(Request $request, array $validated): array
     {
-        if (!\App\Support\Commissions::ready() || !$request->user()->allows('commissions.rules')) {
+        if (!$request->user()->allows('commissions.rules')) {
             return [];
         }
 
         $fields = [];
-        $keys = ['commission_percent'] + (\Illuminate\Support\Facades\Schema::hasColumn('professionals', 'goal_month') ? [1 => 'goal_month'] : []);
 
-        foreach ($keys as $key) {
+        foreach (['commission_percent', 'goal_month'] as $key) {
             if (array_key_exists($key, $validated)) {
                 $value = $validated[$key];
                 $fields[$key] = $value === null || $value === '' ? null : round((float) $value, 2);
@@ -103,7 +101,7 @@ class ProfessionalController extends Controller
 
     private function onlineField(array $validated): array
     {
-        return PublicBooking::professionalsFlag() && array_key_exists('online_booking', $validated)
+        return array_key_exists('online_booking', $validated)
             ? ['online_booking' => (bool) $validated['online_booking']]
             : [];
     }
@@ -133,7 +131,7 @@ class ProfessionalController extends Controller
 
         if ($alone) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'service_ids' => "Nadie más hace " . implode(', ', $alone) . ". Para quitárselo, primero marca a otra persona en ese servicio (en Servicios).",
+                'service_ids' => "Nadie más hace " . implode(', ', $alone) . ". Déjalo marcado por ahora: cuando otra persona del equipo lo haga, márcala en Servicios y recién ahí quítaselo.",
             ]);
         }
 
@@ -152,7 +150,7 @@ class ProfessionalController extends Controller
             'phone'          => $professional->phone,
             'commission'     => $professional->commission_percent !== null ? (float) $professional->commission_percent . ' %' : null,
             'goal_month'     => $professional->goal_month !== null ? (float) $professional->goal_month : null,
-            'online_booking' => PublicBooking::professionalsFlag() ? ($professional->online_booking === false ? 'No' : 'Sí') : null,
+            'online_booking' => $professional->online_booking === false ? 'No' : 'Sí',
             'status'         => $professional->status?->name,
             'specialties'    => $professional->specialties->pluck('name')->sort()->values()->all(),
             'agenda_color'   => $professional->color_code,
@@ -233,61 +231,65 @@ class ProfessionalController extends Controller
 
         $rawPassword = $validated['document_number'] ?? \Illuminate\Support\Str::random(8);
 
-        $user = \App\Models\User::create([
-            'id' => (string) \Illuminate\Support\Str::uuid(),
-            'tenant_id' => $currentUser->tenant_id,
-            'first_name' => $validated['first_name'],
-            'last_name' => $validated['last_name'],
-            'email' => $validated['email'],
-            'password_hash' => \Illuminate\Support\Facades\Hash::make($rawPassword),
-            'status' => 'active',
-        ]);
-        $user->forceFill(['must_change_password' => true])->saveQuietly();
+        [$user, $professional] = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $validated, $currentUser, $commission, $rawPassword) {
+            $user = \App\Models\User::create([
+                'id' => (string) \Illuminate\Support\Str::uuid(),
+                'tenant_id' => $currentUser->tenant_id,
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
+                'email' => $validated['email'],
+                'password_hash' => \Illuminate\Support\Facades\Hash::make($rawPassword),
+                'status' => 'active',
+            ]);
+            $user->forceFill(['must_change_password' => true])->saveQuietly();
 
-        \App\Support\Access::ensureRoles($currentUser->tenant);
-        $roleProfessional = \App\Models\Role::firstOrCreate(
-            ['tenant_id' => $currentUser->tenant_id, 'slug' => 'professional'],
-            [
-                'id'          => (string) \Illuminate\Support\Str::uuid(),
-                'name'        => 'Profesional',
-                'description' => 'Atiende sus propias citas',
-                'is_system'   => true,
-            ]
-        );
+            \App\Support\Access::ensureRoles($currentUser->tenant);
+            $roleProfessional = \App\Models\Role::firstOrCreate(
+                ['tenant_id' => $currentUser->tenant_id, 'slug' => 'professional'],
+                [
+                    'id'          => (string) \Illuminate\Support\Str::uuid(),
+                    'name'        => 'Profesional',
+                    'description' => 'Atiende sus propias citas',
+                    'is_system'   => true,
+                ]
+            );
 
-        if ($roleProfessional) {
-            \Illuminate\Support\Facades\DB::table('user_roles')->insert([
+            if ($roleProfessional) {
+                \Illuminate\Support\Facades\DB::table('user_roles')->insert([
+                    'tenant_id' => $currentUser->tenant_id,
+                    'user_id' => $user->id,
+                    'role_id' => $roleProfessional->id,
+                ]);
+            }
+
+            $statusId = $validated['status_id'] ?? \App\Models\Status::whereHas('module', function($q) {
+                $q->where('name', 'professionals');
+            })->where('slug', 'active')->value('id');
+
+            $professional = Professional::create([
+                'id' => (string) \Illuminate\Support\Str::uuid(),
                 'tenant_id' => $currentUser->tenant_id,
                 'user_id' => $user->id,
-                'role_id' => $roleProfessional->id,
-            ]);
-        }
+                'type_document_id' => $validated['type_document_id'] ?? null,
+                'document_number' => $validated['document_number'] ?? null,
+                'display_name' => $validated['display_name'],
+                'license_number' => $validated['license_number'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+                'status_id' => $statusId,
+            ] + $commission + $this->onlineField($validated) + $this->profileFields($validated));
 
-        $statusId = $validated['status_id'] ?? \App\Models\Status::whereHas('module', function($q) {
-            $q->where('name', 'professionals');
-        })->where('slug', 'active')->value('id');
-
-        $professional = Professional::create([
-            'id' => (string) \Illuminate\Support\Str::uuid(),
-            'tenant_id' => $currentUser->tenant_id,
-            'user_id' => $user->id,
-            'type_document_id' => $validated['type_document_id'] ?? null,
-            'document_number' => $validated['document_number'] ?? null,
-            'display_name' => $validated['display_name'],
-            'license_number' => $validated['license_number'] ?? null,
-            'phone' => $validated['phone'] ?? null,
-            'status_id' => $statusId,
-        ] + $commission + $this->onlineField($validated) + $this->profileFields($validated));
-
-        if (isset($validated['specialties'])) {
-            $syncData = [];
-            foreach ($validated['specialties'] as $specialtyId) {
-                $syncData[$specialtyId] = ['tenant_id' => $currentUser->tenant_id];
+            if (isset($validated['specialties'])) {
+                $syncData = [];
+                foreach ($validated['specialties'] as $specialtyId) {
+                    $syncData[$specialtyId] = ['tenant_id' => $currentUser->tenant_id];
+                }
+                $professional->specialties()->sync($syncData);
             }
-            $professional->specialties()->sync($syncData);
-        }
 
-        $this->syncServices($request, $professional, $validated);
+            $this->syncServices($request, $professional, $validated);
+
+            return [$user, $professional];
+        });
         $this->audit($request, 'professional.created', $professional, [], array_filter($this->auditProfessional($professional), fn ($value) => $value !== null && $value !== '' && $value !== []));
 
         return response()->json([
@@ -381,7 +383,7 @@ class ProfessionalController extends Controller
         $auditBefore = $this->auditProfessional($professional);
 
         if (array_key_exists('service_ids', $validated) && $currentUser->allows('services.edit') && ($alone = \App\Support\ServiceProfessionals::lastOnes($professional, $validated['service_ids'] ?? []))) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['service_ids' => 'Nadie más hace ' . implode(', ', $alone) . '. Para quitárselo, primero marca a otra persona en ese servicio (en Servicios).']);
+            throw \Illuminate\Validation\ValidationException::withMessages(['service_ids' => 'Nadie más hace ' . implode(', ', $alone) . '. Déjalo marcado por ahora: cuando otra persona del equipo lo haga, márcala en Servicios y recién ahí quítaselo.']);
         }
 
         if ($professional->user) {

@@ -8,7 +8,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -27,16 +26,9 @@ class PlanTransfers
 
     private static ?array $loaded = null;
 
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Subscriptions::ready() && Schema::hasColumn('plan_payments', 'method_label');
-    }
-
     public static function row(): ?object
     {
-        self::$loaded ??= [Schema::hasTable('platform_integrations') ? DB::table('platform_integrations')->where('kind', 'transfer')->first() : null];
+        self::$loaded ??= [DB::table('platform_integrations')->where('kind', 'transfer')->first()];
 
         return self::$loaded[0];
     }
@@ -62,7 +54,7 @@ class PlanTransfers
     {
         $config = self::config();
 
-        return self::ready() && $config['enabled'] && count($config['accounts']) > 0;
+        return $config['enabled'] && count($config['accounts']) > 0;
     }
 
     public static function account(string $id): ?array
@@ -131,15 +123,11 @@ class PlanTransfers
 
     public static function pendingFor(string $subscriptionId): ?object
     {
-        return self::ready() ? DB::table('plan_payments')->where('subscription_id', $subscriptionId)->where('kind', 'transfer')->where('status', 'review')->orderByDesc('created_at')->first() : null;
+        return DB::table('plan_payments')->where('subscription_id', $subscriptionId)->where('kind', 'transfer')->where('status', 'review')->orderByDesc('created_at')->first();
     }
 
     public static function lastRejected(string $subscriptionId): ?object
     {
-        if (!self::ready()) {
-            return null;
-        }
-
         $transfers = DB::table('plan_payments')->where('subscription_id', $subscriptionId)->where('kind', 'transfer');
         $last = (clone $transfers)->where('status', 'rejected')->orderByDesc('reviewed_at')->orderByDesc('created_at')->first();
 
@@ -283,7 +271,7 @@ class PlanTransfers
 
     public static function pendingCount(): int
     {
-        return self::ready() ? DB::table('plan_payments')->where('kind', 'transfer')->where('status', 'review')->count() : 0;
+        return DB::table('plan_payments')->where('kind', 'transfer')->where('status', 'review')->count();
     }
 
     public static function present(object $row, bool $platform = false): array

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Models\User;
@@ -10,7 +11,6 @@ use App\Support\Notifier;
 use App\Support\Sales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -20,13 +20,11 @@ use App\Support\Currency;
 
 class CashController extends Controller
 {
+    use ResolvesTenant;
+
     private function tenant(Request $request): Tenant
     {
-        $user = $request->user();
-        abort_unless($user->tenant, 403);
-        abort_unless(Sales::ready(), 503, Sales::NOT_READY);
-
-        return $user->tenant->loadMissing(['settings', 'activeSubscription.plan']);
+        return $this->currentTenant($request, ['settings', 'activeSubscription.plan']);
     }
 
     private function isOnlyProfessional(User $user): bool
@@ -65,7 +63,7 @@ class CashController extends Controller
         $closed = DB::table('cash_sessions')
             ->where('tenant_id', $tenant->id)
             ->when($limit, fn ($q, $id) => $q->where('branch_id', $id))
-            ->when(!$others, fn ($q) => $q->where(fn ($q) => $q->where('opened_by', $user->id)->when(Cash::reviewReady() && $user->allows('cash.approve'), fn ($q) => $q->orWhereNotNull('review_status'))))
+            ->when(!$others, fn ($q) => $q->where(fn ($q) => $q->where('opened_by', $user->id)->when($user->allows('cash.approve'), fn ($q) => $q->orWhereNotNull('review_status'))))
             ->where('status', 'closed')
             ->orderByDesc('closed_at')
             ->limit(300)
@@ -82,7 +80,7 @@ class CashController extends Controller
             'sees_others' => $others,
             'tolerance'  => Sales::rules($tenant)['cash_tolerance'],
             'review_over' => Sales::rules($tenant)['cash_review_over'],
-            'review_ready' => Cash::reviewReady(),
+            'review_ready' => true,
             'can_approve' => $user->allows('cash.approve'),
             'branches'   => $branches->where('status', 'active')->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->values(),
             'registers'  => $registers->map(fn ($r) => [
@@ -105,7 +103,7 @@ class CashController extends Controller
         $from = now($tenant->zone())->startOfDay();
         $totals = \App\Support\OnlineCash::byBranch($tenant, $limit, $from, $from->copy()->addDay());
 
-        if (!\App\Support\PaymentLinks::ready() || (!\App\Support\PaymentLinks::available($tenant) && !$totals)) {
+        if (!\App\Support\PaymentLinks::available($tenant) && !$totals) {
             return null;
         }
 
@@ -182,7 +180,7 @@ class CashController extends Controller
 
             DB::table('cash_sessions')->where('id', $row->id)->update([
                 'status' => 'open', 'closed_by' => null, 'closed_at' => null, 'expected_amount' => null, 'closing_amount' => null, 'difference' => null, 'closing_notes' => null,
-            ] + (Cash::reviewReady() ? ['review_status' => null, 'reviewed_by' => null, 'reviewed_at' => null, 'review_notes' => null] : []) + (Schema::hasColumn('cash_sessions', 'closing_count') ? ['closing_count' => null] : []));
+            ] + ['review_status' => null, 'reviewed_by' => null, 'reviewed_at' => null, 'review_notes' => null, 'closing_count' => null]);
 
             Audit::log($request, 'cash.reopened', [
                 'tenant' => $tenant->id, 'entity_type' => 'cash_session', 'entity_id' => $row->id,
@@ -378,12 +376,12 @@ class CashController extends Controller
             }
 
             $reviewOver = Sales::rules($tenant)['cash_review_over'];
-            $toReview = Cash::reviewReady() && $reviewOver > 0 && abs($difference) > $reviewOver + 0.001;
+            $toReview = $reviewOver > 0 && abs($difference) > $reviewOver + 0.001;
 
             DB::table('cash_sessions')->where('id', $row->id)->update([
                 'status' => 'closed', 'closed_by' => $request->user()->id, 'closed_at' => now(),
                 'expected_amount' => $expected, 'closing_amount' => $counted, 'difference' => $difference, 'closing_notes' => $notes,
-            ] + ($toReview ? ['review_status' => 'pending'] : []) + ($count->isNotEmpty() && Schema::hasColumn('cash_sessions', 'closing_count') ? ['closing_count' => json_encode($count->all())] : []));
+            ] + ($toReview ? ['review_status' => 'pending'] : []) + ($count->isNotEmpty() ? ['closing_count' => json_encode($count->all())] : []));
 
             Audit::log($request, 'cash.closed', [
                 'tenant' => $tenant->id, 'entity_type' => 'cash_session', 'entity_id' => $row->id,
@@ -404,7 +402,6 @@ class CashController extends Controller
     public function review(Request $request, string $session)
     {
         $tenant = $this->tenant($request);
-        abort_unless(Cash::reviewReady(), 503, 'Falta actualizar la base de datos para revisar cierres de caja: ejecuta php artisan migrate.');
 
         $validated = $request->validate([
             'decision' => ['required', Rule::in(['approved', 'observed'])],
@@ -438,7 +435,7 @@ class CashController extends Controller
             ]);
 
             try {
-                if (Notifier::available() && $row->closed_by && $row->closed_by !== $request->user()->id) {
+                if ($row->closed_by && $row->closed_by !== $request->user()->id) {
                     $who = \App\Support\Person::name($request->user());
                     $title = $validated['decision'] === 'approved' ? 'Tu cierre de caja fue aprobado' : 'Tu cierre de caja fue observado';
                     Notifier::send($tenant->id, $row->closed_by, 'cash.reviewed', $title, implode(' · ', array_filter(["{$register}. Lo revisó {$who}.", $notes])), '/cash', 'cash_session', $row->id);
@@ -459,10 +456,6 @@ class CashController extends Controller
     private function notifyReview(Tenant $tenant, object $session, float $difference, User $actor): void
     {
         try {
-            if (!Notifier::available()) {
-                return;
-            }
-
             $register = DB::table('cash_registers')->where('id', $session->cash_register_id)->value('name');
             $branch = DB::table('branches')->where('id', $session->branch_id)->value('name');
             $who = \App\Support\Person::name($actor);
@@ -481,10 +474,6 @@ class CashController extends Controller
     private function notifyDifference(Tenant $tenant, object $session, float $difference, User $actor): void
     {
         try {
-            if (!Notifier::available()) {
-                return;
-            }
-
             $register = DB::table('cash_registers')->where('id', $session->cash_register_id)->value('name');
             $branch = DB::table('branches')->where('id', $session->branch_id)->value('name');
             $who = \App\Support\Person::name($actor);

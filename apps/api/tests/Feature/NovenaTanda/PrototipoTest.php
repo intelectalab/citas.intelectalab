@@ -40,9 +40,7 @@ it('las novedades responden con la forma del contrato del panel', function () {
         'title' => 'Nuevo reporte', 'body' => '<p>Ya puedes verlo.</p>', 'kind' => 'news', 'audience' => 'all',
         'starts_at' => now()->subHour(),
     ]);
-    if (\Illuminate\Support\Facades\Schema::hasColumn('saas_announcements', 'published')) {
-        DB::table('saas_announcements')->update(['published' => true]);
-    }
+    DB::table('saas_announcements')->update(['published' => true]);
 
     $contrato = Yaml::parseFile(base_path('../../packages/contracts/openapi/panel.yaml'));
     $esquema = $contrato['components']['schemas']['AnnouncementFeedItem'];

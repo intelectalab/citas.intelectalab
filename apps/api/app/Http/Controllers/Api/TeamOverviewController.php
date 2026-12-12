@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Professional;
 use App\Models\Service;
-use App\Models\Tenant;
 use App\Support\Access;
 use App\Support\AppointmentFlow;
 use App\Support\Cart;
@@ -19,20 +19,14 @@ use Illuminate\Support\Facades\DB;
 
 class TeamOverviewController extends Controller
 {
+    use ResolvesTenant;
+
     private const VACATION_DAYS = 14;
     private const WINDOW_DAYS = 30;
 
-    private function tenant(Request $request): Tenant
-    {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-
-        return $tenant;
-    }
-
     public function overview(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $user = $request->user();
         $limit = Access::branchLimit($user);
         $zone = $tenant->zone();
@@ -104,7 +98,7 @@ class TeamOverviewController extends Controller
 
     public function performance(Request $request, string $professional)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $user = $request->user();
         $pro = Professional::where('tenant_id', $tenant->id)->findOrFail($professional);
         $self = $pro->user_id === $user->id;

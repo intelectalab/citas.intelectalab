@@ -38,13 +38,6 @@ class Cash
 
     public const REVIEW_LABELS = ['pending' => 'En revisión', 'approved' => 'Aprobado', 'observed' => 'Observado'];
 
-    public static function reviewReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('cash_sessions', 'review_status');
-    }
-
     public static function openSessions(string $tenantId, string $branchId): Collection
     {
         return DB::table('cash_sessions as s')

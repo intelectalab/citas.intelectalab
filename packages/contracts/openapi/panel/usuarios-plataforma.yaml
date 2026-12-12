@@ -1,0 +1,120 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Consola - Usuarios de la plataforma
+  version: 1.0.0
+  description: Cuentas de administrador y de soporte de la plataforma (no son de ninguna empresa). Solo las maneja un administrador. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /admin/platform-users:
+    get:
+      operationId: listPlatformUsers
+      summary: Cuentas de la plataforma con sus roles
+      responses:
+        '200': {description: Lista, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformUserList'}}}}
+    post:
+      operationId: createPlatformUser
+      summary: Crear una cuenta de administrador o de soporte
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformUserCreateInput'}}}}
+      responses:
+        '201': {description: Cuenta creada, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformUserCreated'}}}}
+  /admin/platform-users/{user}:
+    parameters:
+      - {in: path, name: user, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: updatePlatformUser
+      summary: Cambiar nombre, correo, rol o activar y desactivar la cuenta
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformUserUpdateInput'}}}}
+      responses:
+        '200': {description: Cuenta cambiada, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformUserSaved'}}}}
+  /admin/platform-users/{user}/password:
+    parameters:
+      - {in: path, name: user, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: platformUserPassword
+      summary: Darle una contraseña temporal (la cambia al entrar)
+      responses:
+        '200': {description: Contraseña temporal, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformUserPassword'}}}}
+  /admin/platform-users/{user}/invite:
+    parameters:
+      - {in: path, name: user, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: platformUserInvite
+      summary: Enviarle por correo un enlace para crear su contraseña
+      responses:
+        '200': {description: Invitación enviada, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformUserMessage'}}}}
+components:
+  schemas:
+    PlatformRole:
+      type: string
+      enum: [saas_admin, saas_support]
+    Option:
+      type: object
+      required: [value, label]
+      properties:
+        value: {type: string}
+        label: {type: string}
+    PlatformUser:
+      type: object
+      required: [id, first_name, last_name, name, email, role, role_label, status, last_login_at, must_change_password, locked, is_me]
+      properties:
+        id: {type: string}
+        first_name: {type: string}
+        last_name: {type: string}
+        name: {type: string}
+        email: {type: string}
+        role: {$ref: '#/components/schemas/PlatformRole'}
+        role_label: {type: string}
+        status: {type: string, enum: [active, inactive]}
+        last_login_at: {type: string, nullable: true}
+        must_change_password: {type: boolean}
+        locked: {type: boolean}
+        is_me: {type: boolean}
+    PlatformUserList:
+      type: object
+      required: [users, roles, mail_ready]
+      properties:
+        users: {type: array, items: {$ref: '#/components/schemas/PlatformUser'}}
+        roles: {type: array, items: {$ref: '#/components/schemas/Option'}}
+        mail_ready: {type: boolean}
+    PlatformUserCreateInput:
+      type: object
+      required: [first_name, last_name, email, role]
+      properties:
+        first_name: {type: string, maxLength: 100}
+        last_name: {type: string, maxLength: 100}
+        email: {type: string, maxLength: 190}
+        role: {$ref: '#/components/schemas/PlatformRole'}
+        send_invite: {type: boolean}
+    PlatformUserUpdateInput:
+      type: object
+      required: [first_name, last_name, email, role]
+      properties:
+        first_name: {type: string, maxLength: 100}
+        last_name: {type: string, maxLength: 100}
+        email: {type: string, maxLength: 190}
+        role: {$ref: '#/components/schemas/PlatformRole'}
+        status: {type: string, enum: [active, inactive]}
+    PlatformUserCreated:
+      type: object
+      required: [user, temporary_password, message]
+      properties:
+        user: {$ref: '#/components/schemas/PlatformUser'}
+        temporary_password: {type: string, nullable: true}
+        message: {type: string}
+    PlatformUserSaved:
+      type: object
+      required: [user]
+      properties:
+        user: {$ref: '#/components/schemas/PlatformUser'}
+    PlatformUserPassword:
+      type: object
+      required: [email, temporary_password]
+      properties:
+        email: {type: string}
+        temporary_password: {type: string}
+    PlatformUserMessage:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string}

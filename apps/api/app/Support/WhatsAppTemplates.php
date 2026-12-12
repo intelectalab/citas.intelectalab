@@ -8,14 +8,11 @@ use App\Support\WhatsApp\CloudApiProvider;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class WhatsAppTemplates
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para guardar las plantillas de WhatsApp: ejecuta php artisan migrate.';
-
     public const STATUS_LABELS = [
         'APPROVED' => 'Aprobada',
         'PENDING'  => 'En revisión',
@@ -34,18 +31,6 @@ class WhatsAppTemplates
     public const STALE_MINUTES = 360;
 
     public const RETRY_MINUTES = 15;
-
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('whatsapp_templates');
-    }
-
-    public static function forget(): void
-    {
-        self::$ready = null;
-    }
 
     public static function verifiable(?array $config): bool
     {
@@ -87,7 +72,7 @@ class WhatsAppTemplates
             return ['ok' => false, 'message' => $result['message'], 'count' => 0];
         }
 
-        if (!self::ready() || WhatsApp::simulated($config)) {
+        if (WhatsApp::simulated($config)) {
             return ['ok' => true, 'message' => null, 'count' => count($result['templates']), 'templates' => $result['templates']];
         }
 
@@ -140,10 +125,6 @@ class WhatsAppTemplates
 
     public static function lastSync(string $tenantId): ?Carbon
     {
-        if (!self::ready()) {
-            return null;
-        }
-
         $value = DB::table('whatsapp_templates')->where('tenant_id', $tenantId)->max('synced_at');
 
         return $value ? Carbon::parse($value) : null;
@@ -151,16 +132,12 @@ class WhatsAppTemplates
 
     public static function find(string $tenantId, string $name, string $language): ?object
     {
-        if (!self::ready()) {
-            return null;
-        }
-
         return DB::table('whatsapp_templates')->where('tenant_id', $tenantId)->where('name', $name)->where('language', $language ?: 'es')->first();
     }
 
     public static function check(Tenant $tenant, array $config, string $name, string $language): ?string
     {
-        if (!self::ready() || !self::verifiable($config)) {
+        if (!self::verifiable($config)) {
             return null;
         }
 
@@ -196,10 +173,6 @@ class WhatsAppTemplates
 
     public static function statusUpdate(Tenant $tenant, array $value): bool
     {
-        if (!self::ready()) {
-            return false;
-        }
-
         $name = (string) ($value['message_template_name'] ?? '');
         $language = (string) ($value['message_template_language'] ?? '');
 
@@ -278,7 +251,6 @@ class WhatsAppTemplates
 
     public static function submit(Tenant $tenant, array $data, ?User $user): object
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
         $config = WhatsApp::config($tenant->id);
 
         if (!$config) {
@@ -357,10 +329,6 @@ class WhatsAppTemplates
 
     public static function list(string $tenantId): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         return DB::table('whatsapp_templates')->where('tenant_id', $tenantId)->orderByRaw("case status when 'APPROVED' then 0 when 'PENDING' then 1 when 'REJECTED' then 2 else 3 end")->orderBy('name')->get()
             ->map(fn ($row) => self::present($row))->values()->all();
     }

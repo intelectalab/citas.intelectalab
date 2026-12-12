@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Loader2, Megaphone, Pencil, Trash2 } from 'lucide-react';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import Badge from '@/app/components/common/Badge';
 import Select from '@/app/components/common/Select';
 import DateField from '@/app/components/common/DateField';
@@ -49,23 +50,17 @@ const lastDay = (iso: string | null) => {
 const EMPTY = { title: '', body: '', kind: 'news', audience: 'all', plan_ids: [] as string[], business_type_ids: [] as string[], starts_on: '', ends_on: '', link_url: '', link_label: '', published: true };
 
 export default function PlatformAnnouncements() {
-  const [data, setData] = useState<Payload | null>(null);
   const [tab, setTab] = useState('live');
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
   const [removing, setRemoving] = useState<Announcement | null>(null);
 
-  const load = useCallback(() => {
-    api.get<Payload>('/admin/announcements').then((res) => { setData(res.data); setError(''); }).catch((err) => setError(apiError(err, 'No se pudieron cargar los anuncios.')));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { data, error, setError, reload: load } = useLoad<Payload>(() => api.get<Payload>('/admin/announcements').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar los anuncios.'));
 
   const startNew = () => {
     setEditing(null);

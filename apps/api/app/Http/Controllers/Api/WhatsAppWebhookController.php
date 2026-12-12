@@ -11,7 +11,6 @@ class WhatsAppWebhookController extends Controller
 {
     private function config(string $tenantId): array
     {
-        abort_unless(WhatsApp::ready(), 503);
         $tenant = Tenant::find($tenantId);
         abort_unless($tenant, 404);
         $config = WhatsApp::config($tenant->id);

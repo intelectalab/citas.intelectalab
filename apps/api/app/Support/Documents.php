@@ -21,7 +21,7 @@ class Documents
 
     private static function stored(Tenant $tenant): array
     {
-        $stored = Branding::ready() ? Branding::stored($tenant) : [];
+        $stored = Branding::stored($tenant);
 
         return is_array($stored['documents'] ?? null) ? $stored['documents'] : [];
     }

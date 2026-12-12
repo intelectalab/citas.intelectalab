@@ -8,7 +8,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class Dunning
@@ -21,13 +20,6 @@ class Dunning
     ];
 
     public const EXTEND_DAYS = 7;
-
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Subscriptions::ready() && Schema::hasTable('saas_dunning_attempts') && Schema::hasColumn('subscriptions', 'grace_extra_days');
-    }
 
     public static function config(): array
     {
@@ -49,7 +41,7 @@ class Dunning
 
     public static function extraDays(Subscription $subscription): int
     {
-        return self::ready() ? max(0, (int) ($subscription->grace_extra_days ?? 0)) : 0;
+        return max(0, (int) ($subscription->grace_extra_days ?? 0));
     }
 
     public static function dayOf(Subscription $subscription): ?int
@@ -73,10 +65,6 @@ class Dunning
 
     public static function log(Subscription $subscription, string $kind, string $result, ?string $message = null, ?string $paymentId = null, ?string $actorId = null, ?int $day = null): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         $end = Subscriptions::endOf($subscription);
 
         DB::table('saas_dunning_attempts')->insertOrIgnore([
@@ -105,7 +93,7 @@ class Dunning
     {
         return Subscription::with('plan')
             ->whereIn('status', ['active', 'trialing', 'expired', 'past_due'])
-            ->when(Cancellations::ready(), fn ($q) => $q->whereNull('cancel_at'))
+            ->whereNull('cancel_at')
             ->where(fn ($q) => $q->where(fn ($c) => $c->where('status', 'trialing')->whereRaw('coalesce(trial_ends_at, ends_at) <= now()'))
                 ->orWhere(fn ($c) => $c->where('status', '!=', 'trialing')->where('ends_at', '<=', now())))
             ->get()
@@ -116,10 +104,6 @@ class Dunning
     public static function run(): array
     {
         $counts = ['revisadas' => 0, 'cobros' => 0, 'avisos' => 0, 'canceladas' => 0];
-
-        if (!self::ready()) {
-            return $counts;
-        }
 
         foreach (self::candidates() as $subscription) {
             try {
@@ -301,18 +285,16 @@ class Dunning
         $monthStart = now(PlatformReports::ZONE)->startOfMonth()->utc();
         $recovered = ['count' => 0, 'amount' => 0.0];
 
-        if (self::ready()) {
-            $periods = DB::table('saas_dunning_attempts')->where('created_at', '>=', now()->subDays(60))
-                ->groupBy('subscription_id')->selectRaw('subscription_id, min(period_end) as since')->pluck('since', 'subscription_id');
+        $periods = DB::table('saas_dunning_attempts')->where('created_at', '>=', now()->subDays(60))
+            ->groupBy('subscription_id')->selectRaw('subscription_id, min(period_end) as since')->pluck('since', 'subscription_id');
 
-            if ($periods->isNotEmpty()) {
-                $invoices = DB::table('subscription_invoices')->whereIn('subscription_id', $periods->keys())->where('paid_at', '>=', $monthStart)->get(['subscription_id', 'amount', 'paid_at']);
+        if ($periods->isNotEmpty()) {
+            $invoices = DB::table('subscription_invoices')->whereIn('subscription_id', $periods->keys())->where('paid_at', '>=', $monthStart)->get(['subscription_id', 'amount', 'paid_at']);
 
-                foreach ($invoices as $invoice) {
-                    if (Carbon::parse($invoice->paid_at)->gte(Carbon::parse($periods[$invoice->subscription_id]))) {
-                        $recovered['amount'] += (float) $invoice->amount;
-                        $recovered['count']++;
-                    }
+            foreach ($invoices as $invoice) {
+                if (Carbon::parse($invoice->paid_at)->gte(Carbon::parse($periods[$invoice->subscription_id]))) {
+                    $recovered['amount'] += (float) $invoice->amount;
+                    $recovered['count']++;
                 }
             }
         }
@@ -331,10 +313,6 @@ class Dunning
 
     public static function overdueList(): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         return self::candidates()
             ->map(function (Subscription $subscription) {
                 $tenant = Tenant::find($subscription->tenant_id);

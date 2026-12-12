@@ -13,6 +13,7 @@ use App\Models\Tenant;
 use App\Models\WaitlistEntry;
 use App\Support\AppointmentFlow;
 use App\Support\AppointmentScheduler;
+use App\Support\Inactive;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -58,10 +59,10 @@ class PortalController extends AppointmentController
             'dedupe_clients'     => (bool) $rule('booking.dedupe_clients'),
             'ask_email'          => (bool) \App\Support\RuleCatalog::value($tenant, 'booking.ask_email'),
             'ask_document'       => (bool) \App\Support\RuleCatalog::value($tenant, 'booking.ask_document'),
-            'heard_from_options' => \App\Support\CustomerSources::ready() ? \App\Support\CustomerSources::options($tenant) : [],
+            'heard_from_options' => \App\Support\CustomerSources::options($tenant),
             'cancel_reason_required' => (bool) $rule('cancel.require_reason'),
             'late_cancel_online' => $this->lateOnline($tenant),
-            'hold_minutes'       => \App\Support\SlotHolds::ready() ? \App\Support\SlotHolds::minutes($tenant) : 0,
+            'hold_minutes'       => \App\Support\SlotHolds::minutes($tenant),
         ];
     }
 
@@ -144,7 +145,7 @@ class PortalController extends AppointmentController
             'look'       => \App\Support\PortalLook::forPortal($tenant),
             'privacy_accepted_at' => self::privacyAccepted($customer->id),
             'privacy_pending' => self::privacyPending($tenant, $customer->id),
-            'consents'     => \App\Support\Messaging::ready() ? self::portalConsents($customer->id) : null,
+            'consents'     => self::portalConsents($customer->id),
             'booking_block' => ($state = \App\Support\OnlineBooking::state($tenant, $customer->id))
                 ? $state + ['message' => $state['blocked'] ? \App\Support\OnlineBooking::blockedMessage($tenant, $state) : (($state['deposit_required'] ?? false) ? \App\Support\OnlineBooking::depositMessage($tenant, $state) : null)]
                 : null,
@@ -216,7 +217,7 @@ class PortalController extends AppointmentController
 
         $assigned = DB::table('service_professionals')->where('tenant_id', $tenant->id)->get()->groupBy('service_id');
         $worksAt = \App\Support\PublicBooking::scheduledProfessionals($tenant);
-        $depositRule = (bool) AppointmentFlow::rule($tenant, 'booking.require_deposit') && \App\Support\PaymentLinks::ready();
+        $depositRule = (bool) AppointmentFlow::rule($tenant, 'booking.require_deposit');
         $customer = $request->user() instanceof Customer ? $request->user() : null;
         $packaged = $customer && \App\Support\Packages::linkable($tenant)
             ? collect(\App\Support\Packages::presentMany(DB::table('customer_packages')->where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->where('status', 'active')->where('expires_at', '>', now()->toIso8601String())->get(), false))
@@ -242,7 +243,7 @@ class PortalController extends AppointmentController
                 ->with(['status', 'category:id,name'])
                 ->orderBy('name')
                 ->get()
-                ->reject(fn (Service $s) => $s->status?->slug === 'inactive')
+                ->reject(Inactive::is(...))
                 ->map(fn (Service $s) => [
                     'id'               => $s->id,
                     'name'             => $s->name,
@@ -265,11 +266,11 @@ class PortalController extends AppointmentController
                 ])->values(),
             'professionals' => Professional::where('tenant_id', $tenant->id)
                 ->whereIn('id', $worksAt->keys())
-                ->when(\App\Support\PublicBooking::professionalsFlag(), fn ($q) => $q->where('online_booking', true))
+                ->where('online_booking', true)
                 ->with('status')
                 ->orderBy('display_name')
                 ->get()
-                ->reject(fn (Professional $p) => $p->status?->slug === 'inactive')
+                ->reject(Inactive::is(...))
                 ->map(fn (Professional $p) => [
                     'id'           => $p->id,
                     'display_name' => $p->display_name,
@@ -412,7 +413,7 @@ class PortalController extends AppointmentController
 
     protected function placeHold(Tenant $tenant, ?string $customerId, array $validated): JsonResponse
     {
-        if (!\App\Support\SlotHolds::ready() || \App\Support\SlotHolds::minutes($tenant) <= 0) {
+        if (\App\Support\SlotHolds::minutes($tenant) <= 0) {
             \App\Support\SlotHolds::release($tenant->id, $validated['hold_token'] ?? null);
 
             return response()->json(['hold' => null]);
@@ -551,7 +552,7 @@ class PortalController extends AppointmentController
 
     private function depositOf(Tenant $tenant, Appointment $appointment): ?array
     {
-        if (!\App\Support\PaymentLinks::ready() || $appointment->source !== 'online') {
+        if ($appointment->source !== 'online') {
             return null;
         }
 
@@ -585,7 +586,7 @@ class PortalController extends AppointmentController
         $tenant = $this->tenant($request);
         $customer = $this->customer($request);
         $row = DB::table('payment_links')->where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->whereIn('purpose', ['deposit', 'sale'])->where('id', $link)->first();
-        $online = $row && $row->purpose === 'sale' && $row->sale_id && DB::table('sales')->where('id', $row->sale_id)->value('notes') === \App\Support\Packages::ONLINE_NOTE;
+        $online = $row && $row->purpose === 'sale' && $row->sale_id && DB::table('sales')->where('id', $row->sale_id)->value('notes') === \App\Support\PackageSales::ONLINE_NOTE;
         abort_unless($row && ($row->purpose === 'deposit' || $online), 404);
 
         \App\Support\PaymentLinks::cancel($row, $online ? 'El cliente decidió no comprar el paquete.' : 'El cliente decidió no reservar.');
@@ -768,7 +769,7 @@ class PortalController extends AppointmentController
         $service = Service::where('tenant_id', $tenant->id)->with('status')->findOrFail($validated['service_id']);
         $branch = Branch::where('tenant_id', $tenant->id)->where('status', 'active')->findOrFail($validated['branch_id']);
 
-        if ($service->kind === Service::KIND_GROUP || !$service->online_booking || $service->status?->slug === 'inactive') {
+        if ($service->kind === Service::KIND_GROUP || !$service->online_booking || Inactive::is($service)) {
             throw ValidationException::withMessages(['service_id' => 'Este servicio no se reserva en línea. Comunícate con la sede.']);
         }
 
@@ -812,7 +813,7 @@ class PortalController extends AppointmentController
             'notes'                 => trim((string) ($validated['notes'] ?? '')) ?: 'Se anotó desde el portal.',
             'status'                => WaitlistEntry::WAITING,
             'created_by'            => null,
-        ] + ($windows && \App\Support\Waitlist::windowsReady() ? ['windows' => $windows] : []));
+        ] + ($windows ? ['windows' => $windows] : []));
 
         return response()->json($this->presentWaiting($tenant, $entry->fresh(['service.status', 'professional.status', 'branch', 'dependent'])), 201);
     }
@@ -1001,10 +1002,8 @@ class PortalController extends AppointmentController
 
         $items = $customer->dependents()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'species', 'breed', 'birth_date']);
         $ids = $items->pluck('id');
-        $recalls = \Illuminate\Support\Facades\Schema::hasTable('recalls')
-            ? \App\Models\Recall::where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->whereIn('customer_dependent_id', $ids)
-                ->whereIn('status', [\App\Models\Recall::PENDING, \App\Models\Recall::NOTIFIED, \App\Models\Recall::BOOKED])->orderBy('due_date')->get()->groupBy('customer_dependent_id')
-            : collect();
+        $recalls = \App\Models\Recall::where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->whereIn('customer_dependent_id', $ids)
+            ->whereIn('status', [\App\Models\Recall::PENDING, \App\Models\Recall::NOTIFIED, \App\Models\Recall::BOOKED])->orderBy('due_date')->get()->groupBy('customer_dependent_id');
         $last = Appointment::where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->whereIn('customer_dependent_id', $ids)
             ->where('status', AppointmentFlow::COMPLETED)->with('service:id,name')->orderByDesc('starts_at')->get()->groupBy('customer_dependent_id');
 
@@ -1126,7 +1125,6 @@ class PortalController extends AppointmentController
     {
         $tenant = $this->tenant($request);
         $customer = $this->customer($request);
-        abort_unless(\App\Support\Messaging::ready(), 503, \App\Support\Messaging::NOT_READY);
         $validated = $request->validate(['email' => 'nullable|boolean', 'whatsapp' => 'nullable|boolean', 'sms' => 'nullable|boolean']);
 
         MessageController::saveConsents($tenant->id, $customer->id, array_intersect_key($validated, array_flip(['email', 'whatsapp'])), 'portal');
@@ -1168,10 +1166,6 @@ class PortalController extends AppointmentController
 
     public static function privacyAccepted(string $customerId): ?string
     {
-        if (!\Illuminate\Support\Facades\Schema::hasTable('customer_consents')) {
-            return null;
-        }
-
         $row = DB::table('customer_consents')->where('customer_id', $customerId)->where('channel', 'data_processing')->where('granted', true)->first();
 
         return $row?->granted_at ? Carbon::parse($row->granted_at)->toIso8601String() : null;
@@ -1179,10 +1173,6 @@ class PortalController extends AppointmentController
 
     public static function acceptPrivacy(string $tenantId, string $customerId, string $source): void
     {
-        if (!\Illuminate\Support\Facades\Schema::hasTable('customer_consents')) {
-            return;
-        }
-
         DB::table('customer_consents')->updateOrInsert(
             ['customer_id' => $customerId, 'channel' => 'data_processing'],
             ['tenant_id' => $tenantId, 'granted' => true, 'source' => $source, 'granted_at' => now(), 'revoked_at' => null, 'updated_at' => now()],
@@ -1211,10 +1201,6 @@ class PortalController extends AppointmentController
 
     public static function privacyPending(Tenant $tenant, string $customerId): bool
     {
-        if (!\Illuminate\Support\Facades\Schema::hasTable('customer_consents')) {
-            return false;
-        }
-
         $accepted = self::privacyAccepted($customerId);
         $updated = \App\Support\PortalLook::privacyHtml($tenant)['updated_at'] ?? null;
 
@@ -1223,7 +1209,7 @@ class PortalController extends AppointmentController
 
     public static function emailCheckReady(): bool
     {
-        return \App\Support\AccountSecurity::locksReady() && \App\Support\PlatformMail::ready();
+        return \App\Support\PlatformMail::ready();
     }
 
     public function startEmail(Request $request)
@@ -1280,7 +1266,6 @@ class PortalController extends AppointmentController
     {
         $tenant = $this->tenant($request);
         $customer = $this->customer($request);
-        abort_unless(\App\Support\Packages::ready(), 503, \App\Support\Packages::NOT_READY);
         \App\Support\Packages::expireDue($tenant->id);
 
         $rows = DB::table('customer_packages')->where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->orderByDesc('purchased_at')->get();
@@ -1315,7 +1300,6 @@ class PortalController extends AppointmentController
     {
         $tenant = $this->tenant($request);
         $customer = $this->customer($request);
-        abort_unless(\App\Support\Memberships::ready(), 503, \App\Support\Memberships::NOT_READY);
         \App\Support\Memberships::expireDue($tenant);
 
         $rows = DB::table('memberships')->where('tenant_id', $tenant->id)->where('customer_id', $customer->id)
@@ -1394,43 +1378,37 @@ class PortalController extends AppointmentController
                 ])->values();
         }
 
-        $purchases = [];
+        $sales = DB::table('sales')
+            ->where('tenant_id', $tenant->id)
+            ->where('customer_id', $customer->id)
+            ->whereIn('status', ['paid', 'partially_refunded', 'refunded', 'partial'])
+            ->orderByDesc('created_at')
+            ->limit(100)
+            ->get();
+        $items = DB::table('sale_items')->whereIn('sale_id', $sales->pluck('id'))->get(['sale_id', 'description', 'quantity'])->groupBy('sale_id');
+        $invoices = DB::table('invoices')->whereIn('sale_id', $sales->pluck('id'))->where('status', 'issued')->where('doc_type', '!=', \App\Support\Invoicing::CREDIT_NOTE)->get()->keyBy('sale_id');
 
-        if (\App\Support\Sales::ready()) {
-            $sales = DB::table('sales')
-                ->where('tenant_id', $tenant->id)
-                ->where('customer_id', $customer->id)
-                ->whereIn('status', ['paid', 'partially_refunded', 'refunded', 'partial'])
-                ->orderByDesc('created_at')
-                ->limit(100)
-                ->get();
-            $items = DB::table('sale_items')->whereIn('sale_id', $sales->pluck('id'))->get(['sale_id', 'description', 'quantity'])->groupBy('sale_id');
-            $invoices = DB::table('invoices')->whereIn('sale_id', $sales->pluck('id'))->where('status', 'issued')->where('doc_type', '!=', \App\Support\Invoicing::CREDIT_NOTE)->get()->keyBy('sale_id');
+        $purchases = $sales->map(fn ($s) => [
+            'id'             => $s->id,
+            'code'           => $s->code,
+            'created_at'     => $iso($s->paid_at ?? $s->created_at),
+            'status'         => $s->status,
+            'status_label'   => \App\Support\Sales::label($s),
+            'detail'         => ($items[$s->id] ?? collect())->map(fn ($i) => ((float) $i->quantity > 1 ? (int) $i->quantity . ' × ' : '') . $i->description)->implode(', '),
+            'total'          => round((float) $s->total, 2),
+            'paid'           => round((float) ($s->paid ?? 0), 2),
+            'balance'        => $s->status === 'partial' ? round(max(0, (float) ($s->balance ?? 0)), 2) : 0.0,
+            'currency'       => $s->currency ?? Currency::DEFAULT,
+            'invoice_number' => isset($invoices[$s->id]) ? sprintf('%s-%08d', $invoices[$s->id]->serie, $invoices[$s->id]->number) : null,
+            'invoice_label'  => isset($invoices[$s->id]) ? (\App\Support\Invoicing::LABELS[$invoices[$s->id]->doc_type] ?? null) : null,
+        ])->values()->all();
 
-            $purchases = $sales->map(fn ($s) => [
-                'id'             => $s->id,
-                'code'           => $s->code,
-                'created_at'     => $iso($s->paid_at ?? $s->created_at),
-                'status'         => $s->status,
-                'status_label'   => \App\Support\Sales::label($s),
-                'detail'         => ($items[$s->id] ?? collect())->map(fn ($i) => ((float) $i->quantity > 1 ? (int) $i->quantity . ' × ' : '') . $i->description)->implode(', '),
-                'total'          => round((float) $s->total, 2),
-                'paid'           => round((float) ($s->paid ?? 0), 2),
-                'balance'        => $s->status === 'partial' ? round(max(0, (float) ($s->balance ?? 0)), 2) : 0.0,
-                'currency'       => $s->currency ?? Currency::DEFAULT,
-                'invoice_number' => isset($invoices[$s->id]) ? sprintf('%s-%08d', $invoices[$s->id]->serie, $invoices[$s->id]->number) : null,
-                'invoice_label'  => isset($invoices[$s->id]) ? (\App\Support\Invoicing::LABELS[$invoices[$s->id]->doc_type] ?? null) : null,
-            ])->values()->all();
-        }
-
-        $memberships = \App\Support\Memberships::ready() && $tenant->hasModule('memberships')
+        $memberships = $tenant->hasModule('memberships')
             ? DB::table('memberships')->where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->whereIn('status', ['active', 'grace'])->orderBy('ends_at')->get(['id', 'name', 'ends_at'])
                 ->map(fn ($m) => ['id' => $m->id, 'name' => $m->name ?? null, 'ends_at' => $iso($m->ends_at)])->values()
             : collect();
-        $packagesLeft = \App\Support\Packages::ready()
-            ? collect(\App\Support\Packages::presentMany(DB::table('customer_packages')->where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->where('status', 'active')->get(), false))
-                ->map(fn (array $p) => ['id' => $p['id'], 'name' => $p['name'], 'available' => $p['sessions_available'], 'expires_at' => $p['expires_at']])->values()
-            : collect();
+        $packagesLeft = collect(\App\Support\Packages::presentMany(DB::table('customer_packages')->where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->where('status', 'active')->get(), false))
+            ->map(fn (array $p) => ['id' => $p['id'], 'name' => $p['name'], 'available' => $p['sessions_available'], 'expires_at' => $p['expires_at']])->values();
 
         return response()->json([
             'currency'   => Currency::of($tenant),
@@ -1454,7 +1432,6 @@ class PortalController extends AppointmentController
     {
         $tenant = $this->tenant($request);
         $customer = $this->customer($request);
-        abort_unless(\App\Support\Sales::ready(), 503, \App\Support\Sales::NOT_READY);
 
         $row = DB::table('sales')->where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->where('id', $sale)
             ->whereIn('status', ['paid', 'partially_refunded', 'refunded', 'partial'])->first();
@@ -1484,7 +1461,7 @@ class PortalController extends AppointmentController
             && $appointment->starts_at->isFuture()
             && !$this->insideWindow($tenant, $appointment);
         $late = $this->lateCancelOf($tenant, $appointment);
-        $package = \App\Support\Packages::ready() && $appointment->customer_package_id
+        $package = $appointment->customer_package_id
             ? DB::table('customer_packages')->where('id', $appointment->customer_package_id)->first()
             : null;
 

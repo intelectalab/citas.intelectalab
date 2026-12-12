@@ -8,7 +8,6 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class Sms
@@ -34,7 +33,7 @@ class Sms
     {
         static $ready = null;
 
-        return $ready ??= Schema::hasTable('tenant_integrations') && Schema::hasTable('messages') && self::channelAllowed();
+        return $ready ??= self::channelAllowed();
     }
 
     private static function channelAllowed(): bool
@@ -115,7 +114,7 @@ class Sms
 
     public static function consented(string $tenantId, ?string $customerId): bool
     {
-        if (!$customerId || !Schema::hasTable('customer_consents')) {
+        if (!$customerId) {
             return false;
         }
 

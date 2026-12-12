@@ -83,10 +83,8 @@ class Service extends Model
     public static function branchMap(string $tenantId): array
     {
         if (!array_key_exists($tenantId, self::$branchMaps)) {
-            self::$branchMaps[$tenantId] = \Illuminate\Support\Facades\Schema::hasTable('service_branches')
-                ? \Illuminate\Support\Facades\DB::table('service_branches')->where('tenant_id', $tenantId)->get(['service_id', 'branch_id'])
-                    ->groupBy('service_id')->map(fn ($rows) => $rows->pluck('branch_id')->all())->all()
-                : [];
+            self::$branchMaps[$tenantId] = \Illuminate\Support\Facades\DB::table('service_branches')->where('tenant_id', $tenantId)->get(['service_id', 'branch_id'])
+                ->groupBy('service_id')->map(fn ($rows) => $rows->pluck('branch_id')->all())->all();
         }
 
         return self::$branchMaps[$tenantId];
@@ -109,16 +107,9 @@ class Service extends Model
         return !$branchId || $branches === [] || in_array($branchId, $branches, true);
     }
 
-    private static ?bool $pricesReady = null;
-
-    public static function branchPricesReady(): bool
-    {
-        return self::$pricesReady ??= \Illuminate\Support\Facades\Schema::hasTable('service_branch_prices');
-    }
-
     public function branchPrices(): array
     {
-        if (!self::branchPricesReady() || !$this->id) {
+        if (!$this->id) {
             return [];
         }
 
@@ -131,7 +122,7 @@ class Service extends Model
 
     public static function pricesAt(?string $branchId): array
     {
-        if (!$branchId || !self::branchPricesReady()) {
+        if (!$branchId) {
             return [];
         }
 
@@ -144,7 +135,7 @@ class Service extends Model
 
     public function priceAt(?string $branchId): string|float
     {
-        if (!$branchId || !self::branchPricesReady()) {
+        if (!$branchId) {
             return $this->price;
         }
 

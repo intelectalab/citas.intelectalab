@@ -12,22 +12,12 @@ use App\Models\WalkinEntry;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class Walkin
 {
-    public const NOT_READY = 'Falta actualizar la base de datos: ejecuta php artisan migrate.';
-
     public const STEP = 5;
 
-    private static ?bool $ready = null;
-
     private static array $slots = [];
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('walkin_entries');
-    }
 
     public static function rules(Tenant $tenant): array
     {
@@ -92,7 +82,7 @@ class Walkin
             ->with('status')
             ->orderBy('display_name')
             ->get()
-            ->reject(fn (Professional $p) => $p->status?->slug === 'inactive')
+            ->reject(Inactive::is(...))
             ->values();
     }
 
@@ -114,10 +104,6 @@ class Walkin
 
     public static function estimates(Tenant $tenant, Branch $branch, ?Collection $waiting = null, ?WalkinEntry $extra = null): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         $queue = ($waiting ?? self::waitingToday($tenant, $branch))->values();
         if ($extra) {
             $queue->push($extra);
@@ -250,10 +236,6 @@ class Walkin
 
     public static function appointmentChanged(Tenant $tenant, Appointment $appointment): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         $entry = WalkinEntry::where('tenant_id', $tenant->id)
             ->where('appointment_id', $appointment->id)
             ->where('status', WalkinEntry::SERVING)

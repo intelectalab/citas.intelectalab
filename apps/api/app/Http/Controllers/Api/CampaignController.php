@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Access;
@@ -23,15 +24,13 @@ use Illuminate\Validation\ValidationException;
 
 class CampaignController extends Controller
 {
+    use ResolvesTenant;
+
     private const LOCAL_FORMAT = 'Y-m-d\TH:i';
 
     private function tenant(Request $request): Tenant
     {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-        abort_unless(Campaigns::ready(), 503, Campaigns::NOT_READY);
-
-        return $tenant->loadMissing('settings');
+        return $this->currentTenant($request, 'settings');
     }
 
     private function emailState(Tenant $tenant): array
@@ -47,10 +46,9 @@ class CampaignController extends Controller
 
     private function whatsappState(Tenant $tenant): array
     {
-        $config = Campaigns::whatsappReady() ? WhatsApp::config($tenant->id) : null;
+        $config = WhatsApp::config($tenant->id);
 
         return match (true) {
-            !Campaigns::whatsappReady() => ['state' => 'not_ready', 'label' => 'Falta actualizar la base de datos para enviar campañas por WhatsApp: ejecuta php artisan migrate.'],
             !WhatsApp::connected($tenant->id) => ['state' => 'none', 'label' => 'Tu empresa aún no conecta WhatsApp (Configuración → Mensajes → WhatsApp y asistente): las campañas por WhatsApp no se pueden enviar.'],
             WhatsApp::simulated($config) => ['state' => 'simulated', 'label' => 'WhatsApp está en "Probar sin enviar": las campañas por WhatsApp se arman pero no salen.'],
             default => ['state' => 'ok', 'label' => 'Las campañas por WhatsApp salen con una plantilla aprobada por Meta.'],
@@ -106,9 +104,8 @@ class CampaignController extends Controller
             'service_id' => ['required_if:group,service', 'nullable', 'uuid', Rule::exists('services', 'id')->where('tenant_id', $tenant->id)],
             'branch_id'  => ['required_if:group,branch', 'nullable', 'uuid', Rule::exists('branches', 'id')->where('tenant_id', $tenant->id)],
             'only_branch' => 'nullable|boolean',
-        ] + (\App\Support\CustomerProfile::tagsReady() ? [
-            'tag_id' => ['required_if:group,tag', 'nullable', 'uuid', Rule::exists('customer_tags', 'id')->where('tenant_id', $tenant->id)],
-        ] : []);
+            'tag_id'      => ['required_if:group,tag', 'nullable', 'uuid', Rule::exists('customer_tags', 'id')->where('tenant_id', $tenant->id)],
+        ];
     }
 
     private const SEGMENT_MESSAGES = [
@@ -132,7 +129,7 @@ class CampaignController extends Controller
             'segment'      => $segment,
             'channel'      => $campaign->channel ?: 'email',
             'channel_label' => Campaigns::CHANNELS[$campaign->channel] ?? 'Correo',
-            'whatsapp'     => Campaigns::whatsappReady() ? Campaigns::waConfig($campaign) : null,
+            'whatsapp'     => Campaigns::waConfig($campaign),
             'blocked'      => $stats['blocked'] ?? null,
             'audience'     => $campaign->audience_label ?: Campaigns::label($tenant, $segment),
             'subject'      => (string) $campaign->subject,
@@ -193,7 +190,7 @@ class CampaignController extends Controller
 
     private function channelRule(): array
     {
-        return ['channel' => ['nullable', Rule::in(Campaigns::whatsappReady() ? array_keys(Campaigns::CHANNELS) : ['email'])]];
+        return ['channel' => ['nullable', Rule::in(array_keys(Campaigns::CHANNELS))]];
     }
 
     public function audience(Request $request)
@@ -237,7 +234,7 @@ class CampaignController extends Controller
 
     private function input(Request $request, Tenant $tenant): array
     {
-        $channel = Campaigns::whatsappReady() && in_array($request->input('channel'), array_keys(Campaigns::CHANNELS), true) ? $request->input('channel') : 'email';
+        $channel = in_array($request->input('channel'), array_keys(Campaigns::CHANNELS), true) ? $request->input('channel') : 'email';
         $channels = Campaigns::channelsOf($channel);
         $withEmail = in_array('email', $channels, true);
         $withWhatsApp = in_array('whatsapp', $channels, true);
@@ -285,13 +282,12 @@ class CampaignController extends Controller
                 'coupon_id'      => $validated['coupon_id'] ?? null,
                 'scheduled_at'   => $at?->copy()->utc(),
                 'channel'        => $channel,
-            ] + (Campaigns::whatsappReady() ? [
-                'whatsapp' => $withWhatsApp && !empty($validated['wa_template']) ? json_encode([
+                'whatsapp'       => $withWhatsApp && !empty($validated['wa_template']) ? json_encode([
                     'template' => $validated['wa_template'],
                     'language' => $validated['wa_language'] ?? null ?: 'es',
                     'params'   => $params,
                 ]) : null,
-            ] : []);
+            ];
         }
 
         if ($validated['send'] === 'scheduled') {
@@ -343,13 +339,12 @@ class CampaignController extends Controller
             'coupon_id'      => $validated['coupon_id'] ?? null,
             'scheduled_at'   => ($at ?? now())->copy()->utc(),
             'channel'        => $channel,
-        ] + (Campaigns::whatsappReady() ? [
-            'whatsapp' => $withWhatsApp ? json_encode([
+            'whatsapp'       => $withWhatsApp ? json_encode([
                 'template' => $validated['wa_template'],
                 'language' => $validated['wa_language'] ?? null ?: 'es',
                 'params'   => $params,
             ]) : null,
-        ] : []);
+        ];
     }
 
     public function store(Request $request)
@@ -386,7 +381,7 @@ class CampaignController extends Controller
     {
         $coupon = $campaign->coupon_id ? DB::table('coupons')->where('id', $campaign->coupon_id)->value('code') : null;
 
-        $wa = Campaigns::whatsappReady() ? Campaigns::waConfig($campaign) : null;
+        $wa = Campaigns::waConfig($campaign);
 
         return [
             'name'     => $campaign->name,
@@ -461,7 +456,7 @@ class CampaignController extends Controller
             ->leftJoin('messages as m', 'm.id', '=', 'r.message_id')
             ->where('r.marketing_campaign_id', $row->id)
             ->orderBy('c.first_name')
-            ->get(array_merge(['r.id', 'r.status as r_status', 'r.skip_reason', 'c.id as customer_id', 'c.first_name', 'c.last_name', 'c.email', 'c.phone', 'm.status as m_status', 'm.error', 'm.sent_at'], Campaigns::whatsappReady() ? ['r.channel'] : []));
+            ->get(['r.id', 'r.status as r_status', 'r.skip_reason', 'c.id as customer_id', 'c.first_name', 'c.last_name', 'c.email', 'c.phone', 'm.status as m_status', 'm.error', 'm.sent_at', 'r.channel']);
 
         $booked = $row->sent_at ? DB::table('appointments as a')
             ->whereExists(fn ($q) => $q->select(DB::raw(1))->from('marketing_campaign_recipients as r')
@@ -561,7 +556,7 @@ class CampaignController extends Controller
 
     private function recipientForUnsubscribe(string $recipient): ?object
     {
-        if (!Str::isUuid($recipient) || !Campaigns::ready()) {
+        if (!Str::isUuid($recipient)) {
             return null;
         }
 
@@ -569,9 +564,9 @@ class CampaignController extends Controller
             ->join('customers as c', 'c.id', '=', 'r.customer_id')
             ->join('tenants as t', 't.id', '=', 'r.tenant_id')
             ->where('r.id', $recipient)
-            ->first(array_merge(['r.id', 'r.tenant_id', 'r.customer_id', 'c.first_name'], Campaigns::whatsappReady() ? ['r.channel'] : []));
+            ->first(['r.id', 'r.tenant_id', 'r.customer_id', 'c.first_name', 'r.channel']);
 
-        if ($row || !\App\Support\Automations::ready()) {
+        if ($row) {
             return $row;
         }
 
@@ -586,18 +581,14 @@ class CampaignController extends Controller
         $target = (string) $request->query('to', '');
         abort_unless(preg_match('#^https?://#i', $target) === 1, 404, 'Este enlace no es válido.');
 
-        if (Campaigns::ready()) {
-            Campaigns::registerClick($recipient);
-        }
+        Campaigns::registerClick($recipient);
 
         return redirect()->away($target);
     }
 
     public function open(string $recipient)
     {
-        if (Campaigns::ready()) {
-            Campaigns::registerOpen($recipient);
-        }
+        Campaigns::registerOpen($recipient);
 
         return response(base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), 200, [
             'Content-Type'  => 'image/gif',

@@ -5,7 +5,7 @@ import { AlertTriangle, Calendar, FileText, Plus, Trash2 } from 'lucide-react';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { useAuth } from '@/hooks/useAuth';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
 import DateField from '@/app/components/common/DateField';
@@ -736,14 +736,7 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button type="submit" variant="primary" disabled={saving || !customerId || !title.trim() || lines.length === 0}>
-            {saving ? 'Guardando...' : overLimit.length > 0 && !approval ? 'Pedir autorización' : editingQuote ? 'Guardar cambios' : 'Crear presupuesto'}
-          </Button>
-        </div>
+        <DrawerFooter look="modern" onCancel={onClose} saving={saving} disabled={!customerId || !title.trim() || lines.length === 0} submitLabel={overLimit.length > 0 && !approval ? 'Pedir autorización' : editingQuote ? 'Guardar cambios' : 'Crear presupuesto'} />
       </form>
     </FormDrawer>
 

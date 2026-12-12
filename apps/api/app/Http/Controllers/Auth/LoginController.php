@@ -191,9 +191,7 @@ class LoginController extends Controller
             'entity_id'    => $account->id,
         ]);
 
-        if ($account instanceof Customer || \Illuminate\Support\Facades\Schema::hasColumn('users', 'last_login_at')) {
-            $account->forceFill(['last_login_at' => now()])->saveQuietly();
-        }
+        $account->forceFill(['last_login_at' => now()])->saveQuietly();
 
         return [
             'access_token' => $token,

@@ -124,7 +124,7 @@ class BusinessTypeChangeController extends Controller
     {
         $type = BusinessType::findOrFail($businessType);
 
-        return response()->json(['ready' => BusinessTemplateVersions::ready(), 'versions' => BusinessTemplateVersions::list($type)]);
+        return response()->json(['ready' => true, 'versions' => BusinessTemplateVersions::list($type)]);
     }
 
     public function version(string $businessType, string $version)

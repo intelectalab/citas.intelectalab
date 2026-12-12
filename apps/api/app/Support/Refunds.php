@@ -11,16 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class Refunds
 {
-    public const REQUESTS_NOT_READY = 'Falta actualizar la base de datos para aprobar devoluciones: ejecuta php artisan migrate.';
-
     public const REQUEST_LABELS = ['pending' => 'Esperando aprobación', 'approved' => 'Aprobada', 'rejected' => 'Rechazada'];
-
-    public static function requestsReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= \Illuminate\Support\Facades\Schema::hasTable('refund_requests');
-    }
 
     public static function needsApproval(Tenant $tenant, float $amount): bool
     {
@@ -30,14 +21,12 @@ class Refunds
             return false;
         }
 
-        abort_unless(self::requestsReady(), 503, self::REQUESTS_NOT_READY);
-
         return true;
     }
 
     public static function hasPendingRequest(string $saleId): bool
     {
-        return self::requestsReady() && DB::table('refund_requests')->where('sale_id', $saleId)->where('status', 'pending')->exists();
+        return DB::table('refund_requests')->where('sale_id', $saleId)->where('status', 'pending')->exists();
     }
 
     public static function request(Tenant $tenant, string $saleId, array $data, User $user): string
@@ -68,17 +57,13 @@ class Refunds
             'amount' => $amount, 'currency' => $sale->currency ?? Currency::of($tenant), 'method' => $data['method'],
             'cash_session_id' => $data['cash_session_id'] ?? null, 'reason' => mb_substr($data['reason'], 0, 255),
             'status' => 'pending', 'requested_by' => $user->id, 'created_at' => now(), 'updated_at' => now(),
-        ] + ($restock && \Illuminate\Support\Facades\Schema::hasColumn('refund_requests', 'restock') ? ['restock' => json_encode($restock)] : []));
+        ] + ($restock ? ['restock' => json_encode($restock)] : []));
 
         return $id;
     }
 
     public static function requestsOf(string $saleId, User $viewer): array
     {
-        if (!self::requestsReady()) {
-            return [];
-        }
-
         $rows = DB::table('refund_requests')->where('sale_id', $saleId)->orderByDesc('created_at')->get();
         $names = DB::table('users')->whereIn('id', $rows->pluck('requested_by')->merge($rows->pluck('reviewed_by'))->filter()->unique()->values())
             ->get(['id', 'first_name', 'last_name'])->mapWithKeys(fn ($u) => [$u->id => Person::name($u)]);
@@ -105,10 +90,6 @@ class Refunds
     public static function notifyRequested(Tenant $tenant, string $requestId, User $actor): void
     {
         try {
-            if (!Notifier::available()) {
-                return;
-            }
-
             $row = DB::table('refund_requests')->where('id', $requestId)->first();
             $sale = DB::table('sales')->where('id', $row->sale_id)->first(['id', 'code']);
             $body = Person::name($actor) . ' pide devolver ' . Currency::format((float) $row->amount, $row->currency) . " de la venta {$sale->code}: {$row->reason}";
@@ -126,7 +107,7 @@ class Refunds
     public static function notifyReviewed(Tenant $tenant, object $row, bool $approved, User $actor, ?string $notes): void
     {
         try {
-            if (!Notifier::available() || $row->requested_by === $actor->id) {
+            if ($row->requested_by === $actor->id) {
                 return;
             }
 
@@ -164,7 +145,7 @@ class Refunds
             'status' => 'void', 'void_reason' => mb_substr($reason, 0, 255), 'balance' => 0, 'updated_at' => now(),
         ]);
         PaymentLinks::cancelForSale($sale->id, 'La venta se anuló.');
-        Packages::returnForVoidedSale($sale, request()->user() instanceof User ? request()->user() : null);
+        PackageSales::returnForVoidedSale($sale, request()->user() instanceof User ? request()->user() : null);
 
         self::releaseCoupons($sale->id);
     }
@@ -205,7 +186,7 @@ class Refunds
 
     public static function loyaltyMethod(string $saleId): string
     {
-        if (CustomerCredit::ready() && CustomerCredit::usedOn($saleId)) {
+        if (CustomerCredit::usedOn($saleId)) {
             return 'credit';
         }
 
@@ -223,7 +204,7 @@ class Refunds
     public static function methodsFor(Tenant $tenant, object $sale): array
     {
         $paid = self::paidMethods($sale->id);
-        $gateway = PaymentLinks::ready() && PaymentLinks::gatewayPaid($sale->id) > 0;
+        $gateway = PaymentLinks::gatewayPaid($sale->id) > 0;
         $strict = (bool) AppointmentFlow::rule($tenant, 'pos.refund_same_method') && $paid !== [];
         $options = collect(Sales::METHODS)
             ->filter(fn ($label, $key) => !$strict || $key !== 'cash' || in_array('cash', $paid, true))
@@ -274,7 +255,7 @@ class Refunds
         }
 
         if (empty($data['from_package'])) {
-            $held = Packages::heldInSale($sale->id);
+            $held = PackageSales::heldInSale($sale->id);
             $free = round(max(0, $state['available'] - $held['amount']), 2);
 
             if ($held['amount'] > 0 && $amount > $free + 0.001) {
@@ -367,7 +348,7 @@ class Refunds
         Commissions::forRefund($tenant, DB::table('sale_refunds')->where('id', $id)->first());
         PaymentLinks::afterRefund($sale);
         $fresh = DB::table('sales')->where('id', $sale->id)->first();
-        Packages::afterSaleRefunded($tenant, $fresh, $user);
+        PackageSales::afterSaleRefunded($tenant, $fresh, $user);
         Memberships::afterSaleRefunded($tenant, $fresh, $user);
         Loyalty::cancelUncoveredGiftCards($tenant, $fresh, $user);
 

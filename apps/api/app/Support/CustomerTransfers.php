@@ -6,7 +6,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -19,23 +18,10 @@ class CustomerTransfers
 
     public const DEFAULT_HOLD_HOURS = 24;
 
-    public const NOT_READY = 'Falta actualizar la base de datos para recibir comprobantes: ejecuta php artisan migrate.';
-
     private static array $loaded = [];
-
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= PaymentLinks::ready() && Schema::hasTable('payment_vouchers') && Schema::hasColumn('payment_links', 'held_until');
-    }
 
     public static function held(string $tenantId, string $branchId, Carbon $from, Carbon $to, ?string $professionalId = null): \Illuminate\Support\Collection
     {
-        if (!PaymentLinks::holdReady()) {
-            return collect();
-        }
-
         $links = DB::table('payment_links')
             ->where('tenant_id', $tenantId)
             ->where('branch_id', $branchId)
@@ -67,9 +53,7 @@ class CustomerTransfers
     private static function row(string $tenantId): ?object
     {
         if (!array_key_exists($tenantId, self::$loaded)) {
-            self::$loaded[$tenantId] = Schema::hasTable('tenant_integrations')
-                ? DB::table('tenant_integrations')->where('tenant_id', $tenantId)->where('kind', 'transfer')->first()
-                : null;
+            self::$loaded[$tenantId] = DB::table('tenant_integrations')->where('tenant_id', $tenantId)->where('kind', 'transfer')->first();
         }
 
         return self::$loaded[$tenantId];
@@ -120,7 +104,7 @@ class CustomerTransfers
 
     public static function enabled(string $tenantId): bool
     {
-        return self::ready() && self::config($tenantId)['enabled'] && count(self::methods($tenantId)) > 0;
+        return self::config($tenantId)['enabled'] && count(self::methods($tenantId)) > 0;
     }
 
     public static function label(array $method): string
@@ -173,7 +157,7 @@ class CustomerTransfers
 
     public static function latest(string $linkId): ?object
     {
-        return self::ready() ? DB::table('payment_vouchers')->where('payment_link_id', $linkId)->orderByDesc('created_at')->first() : null;
+        return DB::table('payment_vouchers')->where('payment_link_id', $linkId)->orderByDesc('created_at')->first();
     }
 
     public static function publicOptions(object $link): ?array
@@ -210,7 +194,6 @@ class CustomerTransfers
 
     public static function submit(string $token, array $values): object
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
 
         return DB::transaction(function () use ($token, $values) {
             $link = DB::table('payment_links')->where('token', $token)->lockForUpdate()->first();
@@ -329,7 +312,7 @@ class CustomerTransfers
 
     public static function pendingCount(User $user): int
     {
-        if (!self::ready() || !$user->tenant_id || !$user->allows('payments.review')) {
+        if (!$user->tenant_id || !$user->allows('payments.review')) {
             return 0;
         }
 
@@ -426,7 +409,7 @@ class CustomerTransfers
             'purpose'          => $link?->purpose,
             'purpose_label'    => match (true) {
                 $link?->purpose === 'deposit' => 'Adelanto de una reserva',
-                $link && $link->sale_id && DB::table('sales')->where('id', $link->sale_id)->value('notes') === Packages::ONLINE_NOTE => 'Paquete comprado en línea',
+                $link && $link->sale_id && DB::table('sales')->where('id', $link->sale_id)->value('notes') === PackageSales::ONLINE_NOTE => 'Paquete comprado en línea',
                 default => 'Link de pago',
             },
             'description'      => $link?->description,

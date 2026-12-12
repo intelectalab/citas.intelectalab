@@ -7,19 +7,11 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class SlotHolds
 {
     public const LABEL = 'Horario apartado en línea';
-
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('slot_holds');
-    }
 
     public static function minutes(Tenant $tenant): int
     {
@@ -35,10 +27,6 @@ class SlotHolds
 
     public static function busy(string $tenantId, string $professionalId, CarbonInterface $from, CarbonInterface $to, ?string $owner = null): Collection
     {
-        if (!self::ready()) {
-            return collect();
-        }
-
         return DB::table('slot_holds')
             ->where('tenant_id', $tenantId)
             ->where('professional_id', $professionalId)
@@ -80,7 +68,7 @@ class SlotHolds
 
     public static function release(string $tenantId, ?string $token): void
     {
-        if (!$token || !self::ready()) {
+        if (!$token) {
             return;
         }
 
@@ -89,10 +77,6 @@ class SlotHolds
 
     public static function prune(): int
     {
-        if (!self::ready()) {
-            return 0;
-        }
-
         return Rls::bypass(fn () => DB::table('slot_holds')->where('held_until', '<', now()->subHour())->delete());
     }
 }

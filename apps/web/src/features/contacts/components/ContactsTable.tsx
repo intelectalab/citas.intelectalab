@@ -6,6 +6,8 @@ import { DataTable, type Column, type ExportColumn } from '@/app/components/ui/t
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import FormContact from './FormContact';
 import { api } from '@/lib/axios';
+import { ErrorAlert } from '@/app/components/common/Alert';
+import { apiError } from '@/features/appointments/appointments';
 
 import type { ConfiguracionSchemas } from '@/types/panel';
 type TenantContact = ConfiguracionSchemas['TenantContact'];
@@ -18,6 +20,8 @@ export default function ContactsTable() {
 
     const [showModal, setShowModal] = useState(false);
     const [editingContact, setEditingContact] = useState<TenantContact | null>(null);
+    const [saveError, setSaveError] = useState('');
+    const [deleteError, setDeleteError] = useState('');
 
     const fetchContacts = async (search = '') => {
         try {
@@ -44,15 +48,18 @@ export default function ContactsTable() {
 
     const openCreateModal = () => {
         setEditingContact(null);
+        setSaveError('');
         setShowModal(true);
     };
 
     const openEditModal = (contact: TenantContact) => {
         setEditingContact(contact);
+        setSaveError('');
         setShowModal(true);
     };
 
     const handleFormSubmit = async (formData: any) => {
+        setSaveError('');
         try {
             if (editingContact) {
                 await api.put(`/tenant-contacts/${editingContact.id}`, formData);
@@ -63,18 +70,19 @@ export default function ContactsTable() {
             setShowModal(false);
             fetchContacts(searchTerm);
         } catch (error) {
-            console.error('Error al guardar contacto:', error);
+            setSaveError(apiError(error, 'No se pudo guardar el contacto.'));
         }
     };
 
     const handleDelete = async (id: string) => {
         if (!confirm('¿Estás seguro de que deseas eliminar este contacto?')) return;
 
+        setDeleteError('');
         try {
             await api.delete(`/tenant-contacts/${id}`);
             fetchContacts(searchTerm);
         } catch (error) {
-            console.error('Error al eliminar contacto:', error);
+            setDeleteError(apiError(error, 'No se pudo eliminar el contacto.'));
         }
     };
 
@@ -160,6 +168,7 @@ export default function ContactsTable() {
 
     return (
         <div>
+            {deleteError && <div className="mb-4"><ErrorAlert message={deleteError} /></div>}
             <DataTable<TenantContact>
                 title="Contactos de la empresa"
                 primaryActionLabel="Nuevo Contacto"
@@ -190,6 +199,7 @@ export default function ContactsTable() {
                 onClose={() => setShowModal(false)}
                 onSubmit={handleFormSubmit}
                 initialData={editingContact}
+                error={saveError}
             />
         </div>
     );

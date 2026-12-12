@@ -14,7 +14,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -33,9 +32,7 @@ class PlanBilling
     public static function integration(string $provider): ?object
     {
         if (self::$loaded === null) {
-            self::$loaded = Schema::hasTable('platform_integrations')
-                ? DB::table('platform_integrations')->where('kind', 'payments')->get()->keyBy('provider')->all()
-                : [];
+            self::$loaded = DB::table('platform_integrations')->where('kind', 'payments')->get()->keyBy('provider')->all();
         }
 
         return self::$loaded[$provider] ?? null;
@@ -61,7 +58,7 @@ class PlanBilling
 
         $row = self::integration($provider);
 
-        return Subscriptions::ready() && $row && $row->status === 'active' && !empty(self::credentials($provider)['secret_key']);
+        return $row && $row->status === 'active' && !empty(self::credentials($provider)['secret_key']);
     }
 
     public static function primary(): string
@@ -87,7 +84,7 @@ class PlanBilling
 
     public static function cardEnabled(): bool
     {
-        return (self::connected() || (Subscriptions::ready() && PaymentLinks::simulationAllowed()))
+        return (self::connected() || PaymentLinks::simulationAllowed())
             && (bool) (PlatformSetting::value('plan_mercadopago') ?? true);
     }
 
@@ -103,7 +100,7 @@ class PlanBilling
 
     public static function savedCard(Subscription $subscription): bool
     {
-        return Subscriptions::ready() && $subscription->card_status === 'authorized'
+        return $subscription->card_status === 'authorized'
             && in_array($subscription->external_provider, self::SAVED_CARD_PROVIDERS, true)
             && !empty($subscription->external_subscription_id);
     }
@@ -144,16 +141,8 @@ class PlanBilling
     {
         $id = (string) Str::uuid();
 
-        if (!Schema::hasColumn('plan_payments', 'intent')) {
-            unset($values['intent']);
-        }
-
         if (array_key_exists('meta', $values)) {
-            if (Schema::hasColumn('plan_payments', 'meta')) {
-                $values['meta'] = $values['meta'] === null ? null : json_encode($values['meta']);
-            } else {
-                unset($values['meta']);
-            }
+            $values['meta'] = $values['meta'] === null ? null : json_encode($values['meta']);
         }
 
         DB::table('plan_payments')->insert($values + [
@@ -579,10 +568,6 @@ class PlanBilling
 
     public static function simulatedView(string $id): ?array
     {
-        if (!Subscriptions::ready()) {
-            return null;
-        }
-
         $row = DB::table('plan_payments')->where('id', $id)->where('provider', 'simulated')->first();
 
         if (!$row || !PaymentLinks::simulationAllowed()) {
@@ -607,7 +592,7 @@ class PlanBilling
 
     public static function simulate(string $id, string $result): array
     {
-        abort_unless(Subscriptions::ready() && PaymentLinks::simulationAllowed(), 404);
+        abort_unless(PaymentLinks::simulationAllowed(), 404);
         $row = DB::table('plan_payments')->where('id', $id)->where('provider', 'simulated')->first();
         abort_unless($row, 404);
 
@@ -736,26 +721,20 @@ class PlanBilling
 
     public static function cancelCard(Subscription $subscription): void
     {
-        if (!Subscriptions::ready()) {
-            return;
-        }
-
         if ($subscription->external_provider === 'mercadopago' && $subscription->external_subscription_id && self::connected('mercadopago')) {
             self::mpClient()->call('put', '/preapproval/' . rawurlencode($subscription->external_subscription_id), ['status' => 'cancelled']);
         }
 
-        if (Schema::hasTable('saas_payment_methods')) {
-            $methods = DB::table('saas_payment_methods')->where('tenant_id', $subscription->tenant_id)->where('status', 'active')->get();
-            $client = self::connected('culqi') ? CulqiClient::fromCredentials(self::credentials('culqi')) : null;
+        $methods = DB::table('saas_payment_methods')->where('tenant_id', $subscription->tenant_id)->where('status', 'active')->get();
+        $client = self::connected('culqi') ? CulqiClient::fromCredentials(self::credentials('culqi')) : null;
 
-            foreach ($methods as $method) {
-                if ($client && $method->provider === 'culqi') {
-                    $client->deleteCard($method->card_ref);
-                }
+        foreach ($methods as $method) {
+            if ($client && $method->provider === 'culqi') {
+                $client->deleteCard($method->card_ref);
             }
-
-            DB::table('saas_payment_methods')->where('tenant_id', $subscription->tenant_id)->where('status', 'active')->update(['status' => 'removed', 'updated_at' => now()]);
         }
+
+        DB::table('saas_payment_methods')->where('tenant_id', $subscription->tenant_id)->where('status', 'active')->update(['status' => 'removed', 'updated_at' => now()]);
 
         DB::table('plan_payments')->where('subscription_id', $subscription->id)->where('status', 'pending')
             ->update(['status' => 'cancelled', 'message' => 'Se canceló el cobro automático.', 'updated_at' => now()]);
@@ -766,7 +745,7 @@ class PlanBilling
 
     public static function mpRecurring(Subscription $subscription): bool
     {
-        return Subscriptions::ready() && $subscription->external_provider === 'mercadopago' && $subscription->card_status === 'authorized'
+        return $subscription->external_provider === 'mercadopago' && $subscription->card_status === 'authorized'
             && !empty($subscription->external_subscription_id) && self::connected('mercadopago');
     }
 
@@ -837,7 +816,7 @@ class PlanBilling
 
     public static function sync(Subscription $subscription): void
     {
-        if (!Subscriptions::ready() || !self::connected('mercadopago')) {
+        if (!self::connected('mercadopago')) {
             return;
         }
 
@@ -973,7 +952,7 @@ class PlanBilling
 
     public static function syncAll(): int
     {
-        if (!Subscriptions::ready() || !self::connected('mercadopago')) {
+        if (!self::connected('mercadopago')) {
             return 0;
         }
 
@@ -1094,10 +1073,6 @@ class PlanBilling
 
     public static function history(string $subscriptionId, int $limit = 24): array
     {
-        if (!Subscriptions::ready()) {
-            return [];
-        }
-
         return DB::table('plan_payments')
             ->where('subscription_id', $subscriptionId)
             ->where(fn ($q) => $q->where('status', '!=', 'cancelled')->orWhere('kind', '!=', 'card'))

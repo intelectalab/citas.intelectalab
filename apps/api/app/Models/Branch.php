@@ -29,18 +29,11 @@ class Branch extends Model
         'is_main',
     ];
 
-    public static function hasMain(): bool
-    {
-        static $has = null;
-
-        return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('branches', 'is_main');
-    }
-
     public static function mainId(string $tenantId): ?string
     {
         $query = static::where('tenant_id', $tenantId)->where('status', 'active');
 
-        if (static::hasMain() && ($id = (clone $query)->where('is_main', true)->value('id'))) {
+        if ($id = (clone $query)->where('is_main', true)->value('id')) {
             return $id;
         }
 

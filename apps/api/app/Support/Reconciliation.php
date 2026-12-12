@@ -6,25 +6,12 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class Reconciliation
 {
     public const METHODS = ['card', 'transfer', 'yape', 'plin', 'link', 'deposit'];
 
     public const STATUSES = ['pending' => 'Por conciliar', 'reconciled' => 'Conciliados', 'difference' => 'Con diferencia', 'all' => 'Todos'];
-
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasColumn('payments', 'reconciled_at');
-    }
-
-    public static function forget(): void
-    {
-        self::$ready = null;
-    }
 
     public static function label(string $method): string
     {

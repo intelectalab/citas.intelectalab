@@ -8,7 +8,6 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -52,16 +51,7 @@ class SupportDesk
 
     public const ACCESS_HOURS = 72;
 
-    public const NOT_READY = 'Falta actualizar la base de datos para usar Soporte: ejecuta php artisan migrate.';
-
     public const SETTINGS_DEFAULTS = ['consent_required' => true];
-
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('saas_support_tickets') && Schema::hasTable('saas_support_messages');
-    }
 
     public static function settings(): array
     {
@@ -116,7 +106,6 @@ class SupportDesk
 
     public static function create(User $user, array $data, ?UploadedFile $file): object
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
 
         $priority = ($data['priority'] ?? 'normal') === 'urgent' ? 'urgent' : 'normal';
         $ticketId = (string) Str::uuid();
@@ -170,10 +159,6 @@ class SupportDesk
 
     public static function find(string $id, ?string $tenantId = null): ?object
     {
-        if (!self::ready()) {
-            return null;
-        }
-
         return DB::table('saas_support_tickets')->where('id', $id)->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))->first();
     }
 
@@ -351,7 +336,7 @@ class SupportDesk
 
     public static function assertConsent(Tenant $tenant, ?string $ticketId): ?object
     {
-        $ticket = $ticketId && self::ready() ? self::find($ticketId, $tenant->id) : null;
+        $ticket = $ticketId ? self::find($ticketId, $tenant->id) : null;
 
         if ($ticketId && !$ticket) {
             throw ValidationException::withMessages(['ticket_id' => 'Ese pedido de ayuda no es de esta empresa.']);
@@ -361,9 +346,9 @@ class SupportDesk
             return $ticket;
         }
 
-        $open = self::ready() ? DB::table('saas_support_tickets')->where('tenant_id', $tenant->id)->where('status', '!=', 'resolved')
+        $open = DB::table('saas_support_tickets')->where('tenant_id', $tenant->id)->where('status', '!=', 'resolved')
             ->whereNotNull('access_until')->where('access_until', '>', now())
-            ->when($ticket, fn ($q) => $q->where('id', $ticket->id))->orderByDesc('access_until')->first() : null;
+            ->when($ticket, fn ($q) => $q->where('id', $ticket->id))->orderByDesc('access_until')->first();
 
         if (!$open) {
             throw ValidationException::withMessages(['reason' => 'La empresa no autorizó que soporte entre a su cuenta. Pídele que lo autorice en su pedido de ayuda (dura ' . self::ACCESS_HOURS . ' horas).']);

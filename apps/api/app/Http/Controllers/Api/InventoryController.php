@@ -62,7 +62,6 @@ class InventoryController extends Controller
     {
         $user = $request->user();
         abort_unless($user && $user->tenant_id, 403);
-        abort_unless(Inventory::ready(), 503, Inventory::NOT_READY);
         abort_unless($user->allows($permission), 403, Access::denial($permission, $user->tenant));
 
         return [$user->tenant, $user];
@@ -611,7 +610,6 @@ class InventoryController extends Controller
     {
         $user = $request->user();
         abort_unless($user && $user->tenant_id, 403);
-        abort_unless(Inventory::ready(), 503, Inventory::NOT_READY);
 
         $tenant = $user->tenant;
         $svc = $service === 'new' ? null : Service::where('tenant_id', $tenant->id)->findOrFail($service);

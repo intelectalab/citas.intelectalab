@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { PhoneCall } from 'lucide-react';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import OptionCard from '@/app/components/common/OptionCard';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
@@ -73,10 +73,7 @@ export default function CallLogDrawer({ isOpen, customer, onClose, onSaved }: Ca
           <textarea id="call-note" rows={4} maxLength={2000} required value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej. Confirmó su cita del lunes y preguntó por el precio del paquete." className={inputClass} />
         </div>
         <p className="text-xs text-slate-500">Queda en sus mensajes y en su línea de tiempo, con tu nombre y la hora.</p>
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-          <Button type="button" variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" variant="primary" disabled={saving || !note.trim()}>{saving ? 'Guardando...' : 'Registrar llamada'}</Button>
-        </div>
+        <DrawerFooter look="modern" onCancel={onClose} saving={saving} disabled={!note.trim()} submitLabel="Registrar llamada" />
       </form>
     </FormDrawer>
   );

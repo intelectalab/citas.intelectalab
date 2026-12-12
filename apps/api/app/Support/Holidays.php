@@ -4,7 +4,6 @@ namespace App\Support;
 
 use App\Models\Holiday;
 use App\Models\Tenant;
-use Illuminate\Support\Facades\Schema;
 
 class Holidays
 {
@@ -37,19 +36,8 @@ class Holidays
         return $days;
     }
 
-    public static function available(): bool
-    {
-        static $has = null;
-
-        return $has ??= Schema::hasTable('holidays');
-    }
-
     public static function loadNational(Tenant $tenant, int $year, ?string $userId = null): int
     {
-        if (!self::available()) {
-            return 0;
-        }
-
         $existing = Holiday::where('tenant_id', $tenant->id)
             ->whereNull('branch_id')
             ->whereYear('date', $year)
@@ -80,10 +68,6 @@ class Holidays
 
     public static function on(Tenant $tenant, string $branchId, string $date, bool $closedOnly = false)
     {
-        if (!self::available()) {
-            return collect();
-        }
-
         return Holiday::where('tenant_id', $tenant->id)
             ->where('date', $date)
             ->where(fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', $branchId))
@@ -92,16 +76,9 @@ class Holidays
             ->get();
     }
 
-    public static function hasHours(): bool
-    {
-        static $has = null;
-
-        return $has ??= self::available() && Schema::hasColumn('holidays', 'open_from');
-    }
-
     public static function hours(?Holiday $holiday): ?array
     {
-        if (!$holiday || !self::hasHours() || !$holiday->open_from || !$holiday->open_until) {
+        if (!$holiday || !$holiday->open_from || !$holiday->open_until) {
             return null;
         }
 

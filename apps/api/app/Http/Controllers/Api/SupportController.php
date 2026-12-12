@@ -9,7 +9,6 @@ use App\Support\SupportDesk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class SupportController extends Controller
 {
@@ -22,17 +21,11 @@ class SupportController extends Controller
 
     private function ticket(Request $request, string $id): object
     {
-        abort_unless(SupportDesk::ready(), 503, SupportDesk::NOT_READY);
-
         return SupportDesk::find($id, $request->user()->tenant_id) ?? abort(404, 'No encontramos ese pedido de ayuda.');
     }
 
     public function index(Request $request)
     {
-        if (!SupportDesk::ready()) {
-            return response()->json(['ready' => false, 'tickets' => [], 'topics' => [], 'message' => SupportDesk::NOT_READY]);
-        }
-
         $tickets = DB::table('saas_support_tickets')->where('tenant_id', $request->user()->tenant_id)->orderByDesc('last_message_at')->limit(500)->get();
 
         return response()->json([
@@ -141,10 +134,6 @@ class SupportController extends Controller
     public function access(Request $request)
     {
         $user = $request->user();
-
-        if (!Schema::hasTable('saas_support_sessions')) {
-            return response()->json(['sessions' => [], 'recent' => []]);
-        }
 
         $rows = DB::table('saas_support_sessions')->where('tenant_id', $user->tenant_id)->orderByDesc('started_at')->limit(5)->get();
         $names = SupportDesk::names($rows->pluck('platform_user_id'));

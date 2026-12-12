@@ -4,15 +4,9 @@ namespace App\Support;
 
 use App\Models\Tenant;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class BookingConversion
 {
-    public static function ready(): bool
-    {
-        return Schema::hasColumn('payment_links', 'tracked_at');
-    }
-
     public static function applies(object $link): bool
     {
         return $link->purpose === 'deposit' && !empty($link->channel ?? null);
@@ -37,7 +31,7 @@ class BookingConversion
             'deposit'        => round((float) $link->amount, 2),
             'currency'       => $link->currency,
             'service'        => $booking['service'] ?? null,
-            'sent'           => self::ready() && !empty($link->tracked_at ?? null),
+            'sent'           => !empty($link->tracked_at ?? null),
         ];
     }
 
@@ -48,10 +42,6 @@ class BookingConversion
 
         if ($link->status !== 'paid' || !self::applies($link)) {
             return ['send' => false];
-        }
-
-        if (!self::ready()) {
-            return ['send' => true];
         }
 
         $updated = DB::table('payment_links')->where('id', $link->id)->whereNull('tracked_at')->update(['tracked_at' => now()]);

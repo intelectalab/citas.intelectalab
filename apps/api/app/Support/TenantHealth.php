@@ -4,7 +4,6 @@ namespace App\Support;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class TenantHealth
 {
@@ -41,7 +40,7 @@ class TenantHealth
         $appointments = DB::table('appointments')->groupBy('tenant_id')->selectRaw('tenant_id, count(*) as total')->pluck('total', 'tenant_id');
         $failed = DB::table('customer_messages')->where('status', 'failed')->where('created_at', '>=', $from->copy()->utc()->toIso8601String())
             ->groupBy('tenant_id')->selectRaw('tenant_id, count(*) as total')->pluck('total', 'tenant_id');
-        $leaving = Cancellations::ready() ? DB::table('saas_cancellations')->where('status', 'scheduled')->pluck('tenant_id')->flip() : collect();
+        $leaving = DB::table('saas_cancellations')->where('status', 'scheduled')->pluck('tenant_id')->flip();
         $loginReady = $usage['login_ready'];
         $tenants = \App\Models\Tenant::with(['settings', 'activeSubscription.plan'])->whereIn('id', collect($usage['rows'])->pluck('id'))->get()->keyBy('id');
 

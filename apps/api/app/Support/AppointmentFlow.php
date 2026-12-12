@@ -168,7 +168,7 @@ class AppointmentFlow
     public static function recordRequired(Tenant $tenant, ?object $appointment): bool
     {
         return (bool) self::rule($tenant, 'records.require_on_complete')
-            || (CatalogExtras::serviceFields() && (bool) ($appointment?->service?->requires_record ?? false));
+            || (bool) ($appointment?->service?->requires_record ?? false);
     }
 
     public static function next(Tenant $tenant, string $status): array

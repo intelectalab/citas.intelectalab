@@ -1,6 +1,6 @@
 'use client';
 
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useState } from 'react';
@@ -24,6 +24,7 @@ interface FormRecallProps {
   services: { id: string; name: string }[];
   professionals: { id: string; display_name: string }[];
   onSaved: () => void;
+  onServiceCreated?: (service: { id: string; name: string }) => void;
 }
 
 
@@ -35,7 +36,7 @@ const SHORTCUTS: { label: string; days: number }[] = [
   { label: '1 año', days: 365 },
 ];
 
-export default function FormRecall({ isOpen, onClose, initialData, services, professionals, onSaved }: FormRecallProps) {
+export default function FormRecall({ isOpen, onClose, initialData, services, professionals, onSaved, onServiceCreated }: FormRecallProps) {
   const { user, can } = useAuth();
   const vocab = useVocabulary();
   const usesDependents = Boolean(user?.tenant?.dependents?.enabled);
@@ -192,7 +193,7 @@ export default function FormRecall({ isOpen, onClose, initialData, services, pro
             placeholder="Se elige al agendar"
             value={serviceId}
             onChange={(e) => setServiceId(String(e.target.value))}
-            options={[...services, ...newServices].map((s) => ({ value: s.id, label: s.name }))}
+            options={[...services, ...newServices.filter((n) => !services.some((s) => s.id === n.id))].map((s) => ({ value: s.id, label: s.name }))}
             onAdd={can('services.create') ? () => setServiceFormOpen(true) : undefined}
             addLabel="Nuevo servicio"
           />
@@ -223,29 +224,14 @@ export default function FormRecall({ isOpen, onClose, initialData, services, pro
           <ErrorAlert message={error} />
         </form>
 
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-white sticky bottom-0 py-3 mt-auto">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 text-sm font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 transition-colors"
-          >
-            Cancelar
-          </button>
-          <Button
-            type="submit"
-            form={formId}
-            disabled={saving} variant="classic"
-          >
-            {saving ? 'Guardando...' : initialData ? 'Guardar cambios' : 'Registrar control'}
-          </Button>
-        </div>
+        <DrawerFooter onCancel={onClose} form={formId} saving={saving} submitLabel={initialData ? 'Guardar cambios' : 'Registrar control'} />
       </div>
     </FormDrawer>
 
     <QuickService
       isOpen={isOpen && serviceFormOpen}
       onClose={() => setServiceFormOpen(false)}
-      onCreated={(created) => { setNewServices((current) => [...current, created]); setServiceId(created.id); }}
+      onCreated={(created) => { setNewServices((current) => [...current, created]); setServiceId(created.id); onServiceCreated?.(created); }}
     />
     </>
   );

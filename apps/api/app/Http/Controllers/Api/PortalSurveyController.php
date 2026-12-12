@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Support\Surveys;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -13,7 +12,7 @@ class PortalSurveyController extends Controller
     {
         $customer = $request->user();
 
-        if (!Surveys::ready() || !$customer->tenant?->hasModule('surveys')) {
+        if (!$customer->tenant?->hasModule('surveys')) {
             return response()->json(['surveys' => []]);
         }
 

@@ -6,7 +6,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class Captcha
@@ -17,7 +16,7 @@ class Captcha
 
     public static function config(): array
     {
-        $row = Schema::hasTable('platform_integrations') ? DB::table('platform_integrations')->where('kind', 'captcha')->first() : null;
+        $row = DB::table('platform_integrations')->where('kind', 'captcha')->first();
         $settings = $row ? (is_string($row->settings) ? (json_decode($row->settings, true) ?: []) : (array) $row->settings) : [];
 
         try {

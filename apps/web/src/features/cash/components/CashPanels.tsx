@@ -5,6 +5,7 @@ import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useState } from 'react';
 import { ArrowDownCircle, ArrowUpCircle, Banknote, Calculator, Lock, Unlock, Wallet } from 'lucide-react';
 import { api } from '@/lib/axios';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import type { VentasSchemas } from '@/types/panel';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Select from '@/app/components/common/Select';
@@ -24,10 +25,7 @@ interface PanelProps {
 }
 
 const Footer = ({ onClose, formId, saving, label, savingLabel }: { onClose: () => void; formId: string; saving: boolean; label: string; savingLabel: string }) => (
-  <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-    <button type="button" onClick={onClose} className={cancelButton}>Cancelar</button>
-    <button type="submit" form={formId} data-submit disabled={saving} className={primaryButton}>{saving ? savingLabel : label}</button>
-  </div>
+  <DrawerFooter look="modern" onCancel={onClose} form={formId} saving={saving} submitData={{ 'data-submit': true }} savingLabel={savingLabel} submitLabel={label} />
 );
 
 export function OpenCashPanel({ register, onClose, onSaved }: PanelProps & { register: CashRegister | null }) {

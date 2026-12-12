@@ -9,10 +9,11 @@ import { inputClass } from '@/app/components/ui/forms/styles';
 import { DataTable, type Column, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import CustomerPicker, { type PickedCustomer } from '@/features/customers/components/CustomerPicker';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bot, CalendarCheck, CalendarClock, CheckCircle2, Eye, Hand, HelpCircle, MessagesSquare, RotateCcw, Send } from 'lucide-react';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import { useVocabulary } from '@/hooks/useVocabulary';
@@ -51,11 +52,9 @@ const SUGGESTIONS = ['Hola', '¿Tienen hora para mañana en la tarde?', 'La segu
 
 export default function AssistantDesk() {
   const vocab = useVocabulary();
-  const [board, setBoard] = useState<Board | null>(null);
   const [days, setDays] = useState(30);
   const [filter, setFilter] = useState<Outcome | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [error, setError] = useState('');
   const [customer, setCustomer] = useState<PickedCustomer | null>(null);
   const [turns, setTurns] = useState<SimTurn[]>([]);
   const [text, setText] = useState('');
@@ -63,13 +62,7 @@ export default function AssistantDesk() {
   const [simError, setSimError] = useState('');
   const logRef = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(() => {
-    api.get<Board>('/assistant/board', { params: { days } })
-      .then((res) => { setBoard(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudo cargar el tablero de la recepcionista.')));
-  }, [days]);
-
-  useEffect(() => { load(); }, [load]);
+  const { data: board, error } = useLoad<Board>(() => api.get<Board>('/assistant/board', { params: { days } }).then((res) => res.data), [days], (err) => apiError(err, 'No se pudo cargar el tablero de la recepcionista.'));
 
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [turns]);
 

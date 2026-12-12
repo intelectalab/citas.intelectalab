@@ -12,3 +12,4 @@ export type { FacturacionSchemas } from '../../../../packages/contracts/src';
 export type { PlanesSchemas } from '../../../../packages/contracts/src';
 export type { EmpresasConsolaSchemas } from '../../../../packages/contracts/src';
 export type { PlataformaSchemas } from '../../../../packages/contracts/src';
+export type { UsuariosPlataformaSchemas } from '../../../../packages/contracts/src';

@@ -5,6 +5,7 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CalendarClock, CalendarDays, ChevronRight, DoorOpen, Edit2, PartyPopper, Trash2 } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem, type TabOption } from '@/app/components/ui/table/DataTable';
+import { allCard, CARD_TONES, filterCards, toggleCard, type FilterCard } from '@/app/components/ui/table/filterCards';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
@@ -24,10 +25,10 @@ interface HolidaysTableProps {
   onCount: (count: number) => void;
 }
 
-const CARDS: { id: string; title: string; match: (h: Holiday) => boolean; icon: React.ReactNode; color: string; active: string; hover: string }[] = [
-  { id: 'soon', title: 'En los próximos 30 días', match: (h) => h.days_left >= 0 && h.days_left <= 30, icon: <CalendarClock size={18} />, color: 'text-sky-600', active: 'border-sky-500 ring-2 ring-sky-500/20', hover: 'hover:border-sky-300' },
-  { id: 'affected', title: 'Con citas ese día', match: (h) => h.affected_count > 0, icon: <AlertTriangle size={18} />, color: 'text-amber-600', active: 'border-amber-500 ring-2 ring-amber-500/20', hover: 'hover:border-amber-300' },
-  { id: 'open', title: 'Se atiende igual', match: (h) => !h.closed, icon: <DoorOpen size={18} />, color: 'text-emerald-600', active: 'border-emerald-500 ring-2 ring-emerald-500/20', hover: 'hover:border-emerald-300' },
+const CARDS: (FilterCard & { match: (h: Holiday) => boolean })[] = [
+  { id: 'soon', title: 'En los próximos 30 días', match: (h) => h.days_left >= 0 && h.days_left <= 30, icon: <CalendarClock size={18} />, ...CARD_TONES.sky },
+  { id: 'affected', title: 'Con citas ese día', match: (h) => h.affected_count > 0, icon: <AlertTriangle size={18} />, ...CARD_TONES.amber },
+  { id: 'open', title: 'Se atiende igual', match: (h) => !h.closed, icon: <DoorOpen size={18} />, ...CARD_TONES.emerald },
 ];
 
 const normalize = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -138,22 +139,8 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
   );
 
   const metricCards: MetricCardItem[] = [
-    {
-      title: year ? `Feriados de ${year}` : 'Feriados que vienen',
-      value: holidays.length,
-      icon: <PartyPopper size={18} />,
-      iconColorClass: 'text-slate-500',
-      borderColorClass: !activeCard ? 'border-slate-400 ring-2 ring-slate-400/20' : 'hover:border-slate-300',
-      onClick: () => setActiveCard(''),
-    },
-    ...CARDS.map((item) => ({
-      title: item.title,
-      value: holidays.filter(item.match).length,
-      icon: item.icon,
-      iconColorClass: item.color,
-      borderColorClass: activeCard === item.id ? item.active : item.hover,
-      onClick: () => setActiveCard((current) => (current === item.id ? '' : item.id)),
-    })),
+    allCard({ title: year ? `Feriados de ${year}` : 'Feriados que vienen', value: holidays.length, icon: <PartyPopper size={18} />, selected: !activeCard, onClick: () => setActiveCard('') }),
+    ...filterCards(CARDS, activeCard, (item) => holidays.filter(item.match).length, toggleCard(setActiveCard)),
   ];
 
   const filterConfigs: FilterConfig[] = [

@@ -63,27 +63,6 @@ class CareRecord extends Model
 
     protected $dateFormat = 'Y-m-d H:i:sP';
 
-    public static function versionReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('care_records', 'template_version');
-    }
-
-    public static function customerSignatureReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('care_records', 'customer_signature_path');
-    }
-
-    public static function sharingReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('care_records', 'shared_with_customer');
-    }
-
     public function currentStatus(): string
     {
         if ($this->status === self::SIGNED && (!$this->locked_at || $this->locked_at->lte(now()))) {

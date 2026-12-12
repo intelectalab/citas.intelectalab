@@ -23,10 +23,10 @@ class Recalls
         $linked = Recall::where('tenant_id', $tenant->id)->where('appointment_id', $appointment->id)->where('status', Recall::BOOKED);
 
         if ($appointment->status === AppointmentFlow::COMPLETED) {
-            $linked->update(['status' => Recall::DONE, 'updated_at' => now()] + (Recall::closedAtReady() ? ['closed_at' => now()] : []));
+            $linked->update(['status' => Recall::DONE, 'updated_at' => now(), 'closed_at' => now()]);
             self::fromService($tenant, $appointment);
         } elseif (in_array($appointment->status, AppointmentFlow::RELEASED, true)) {
-            $linked->update(['status' => Recall::PENDING, 'appointment_id' => null, 'updated_at' => now()] + (Recall::closedAtReady() ? ['closed_at' => null] : []));
+            $linked->update(['status' => Recall::PENDING, 'appointment_id' => null, 'updated_at' => now(), 'closed_at' => null]);
         }
     }
 

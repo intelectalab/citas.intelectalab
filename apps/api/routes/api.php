@@ -168,9 +168,7 @@ Route::prefix('v1')->middleware(['throttle:public-api-ip', \App\Http\Middleware\
 });
 
 Route::get('/modules', function () {
-    $full = \Illuminate\Support\Facades\Schema::hasColumn('saas_modules', 'group_key');
-
-    return SaasModule::orderBy('sort_order')->get($full ? ['key', 'name', 'is_core', 'sort_order', 'group_key', 'group_title', 'group_sort', 'hint', 'off_effect'] : ['key', 'name', 'is_core', 'sort_order']);
+    return SaasModule::orderBy('sort_order')->get(['key', 'name', 'is_core', 'sort_order', 'group_key', 'group_title', 'group_sort', 'hint', 'off_effect']);
 });
 
 Route::get('/business-types', function () {
@@ -217,6 +215,11 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
 
     Route::middleware('saas:admin')->group(function () {
         Route::get('/admin/audit', [\App\Http\Controllers\Api\AuditController::class, 'platform']);
+        Route::get('/admin/platform-users', [\App\Http\Controllers\Api\PlatformUserController::class, 'index']);
+        Route::post('/admin/platform-users', [\App\Http\Controllers\Api\PlatformUserController::class, 'store'])->middleware('throttle:30,1');
+        Route::put('/admin/platform-users/{user}', [\App\Http\Controllers\Api\PlatformUserController::class, 'update'])->whereUuid('user');
+        Route::post('/admin/platform-users/{user}/password', [\App\Http\Controllers\Api\PlatformUserController::class, 'password'])->whereUuid('user')->middleware('throttle:20,1');
+        Route::post('/admin/platform-users/{user}/invite', [\App\Http\Controllers\Api\PlatformUserController::class, 'invite'])->whereUuid('user')->middleware('throttle:10,1');
         Route::get('/admin/backups', [\App\Http\Controllers\Api\AdminBackupController::class, 'index']);
         Route::post('/admin/backups', [\App\Http\Controllers\Api\AdminBackupController::class, 'store'])->middleware('throttle:5,1');
         Route::post('/admin/backups/{backup}/restore', [\App\Http\Controllers\Api\AdminBackupController::class, 'restore'])->middleware('throttle:5,1')->whereUuid('backup');

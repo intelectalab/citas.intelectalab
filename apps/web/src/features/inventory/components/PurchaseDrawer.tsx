@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Plus, ShoppingCart, Trash2 } from 'lucide-react';
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
 import DateField from '@/app/components/common/DateField';
@@ -375,20 +375,7 @@ export default function PurchaseDrawer({
           <ErrorAlert message={error} />
         </form>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-          <Button type="button" onClick={onClose} variant="secondary">
-            Cancelar
-          </Button>
-          <Button type="submit" form={formId} disabled={saving} variant="primary">
-            {saving
-              ? 'Guardando...'
-              : receivingOrder
-                ? 'Confirmar ingreso'
-                : receiveNow
-                  ? 'Registrar compra e ingresar'
-                  : 'Crear orden de compra'}
-          </Button>
-        </div>
+        <DrawerFooter look="modern" onCancel={onClose} form={formId} saving={saving} submitLabel={receivingOrder ? 'Confirmar ingreso' : receiveNow ? 'Registrar compra e ingresar' : 'Crear orden de compra'} />
       </div>
     </FormDrawer>
   );

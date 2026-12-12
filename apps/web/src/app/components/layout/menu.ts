@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@/hooks/useAuth';
-import { useVocabulary, type Vocabulary } from '@/hooks/useVocabulary';
+import { makeVocabulary, useVocabulary, type Vocabulary } from '@/hooks/useVocabulary';
 import {
   CircleHelp,
   MessageSquareHeart,
@@ -77,6 +77,8 @@ export interface MenuItem {
   saasAdminOnly?: boolean;
   tenantOnly?: boolean;
   badge?: 'platform_transfers' | 'payment_vouchers';
+  exact?: boolean;
+  gateModule?: boolean;
 }
 
 export interface MenuGroup {
@@ -123,6 +125,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
       { name: 'Blog', href: '/admin/blog', icon: Newspaper, saasAdminOnly: true },
       { name: 'Contactos', href: '/admin/contacts', icon: Users, saasAdminOnly: true },
       { name: 'Libro de Reclamaciones', href: '/admin/complaints', icon: BookOpenText, saasAdminOnly: true },
+      { name: 'Usuarios de la plataforma', href: '/admin/platform-users', icon: UserCog, saasAdminOnly: true },
       { name: 'Bitácora de la plataforma', href: '/admin/audit', icon: History, saasAdminOnly: true },
       { name: 'Errores del sistema', href: '/admin/errors', icon: Bug, saasAdminOnly: true },
       { name: 'Trabajos en segundo plano', href: '/admin/queues', icon: Layers3, saasAdminOnly: true },
@@ -160,7 +163,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
     groupIcon: Layers,
     items: [
       { name: 'Servicios', href: '/services', icon: Wrench, module: 'agenda', perm: 'services.view' },
-      { name: vocab.pros, href: '/professionals', icon: Contact, module: 'agenda', perm: 'professionals.view' },
+      { name: vocab.pros, href: '/professionals', icon: Contact, module: 'agenda', perm: 'professionals.view', exact: true },
       { name: 'Horarios del equipo', href: '/schedules', icon: Clock, module: 'agenda', perm: 'schedules.view' },
       { name: 'Salas y equipos', href: '/rooms', icon: DoorOpen, module: 'resources', perm: 'rooms.view' },
     ]
@@ -209,8 +212,8 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
     items: [
       { name: 'Campañas', href: '/campaigns', icon: Megaphone, module: 'marketing', perm: 'campaigns.view' },
       { name: 'Automatizaciones', href: '/automations', icon: Workflow, module: 'automations', perm: 'automations.view' },
-      { name: 'Encuestas y reseñas', href: '/surveys', icon: MessageSquareHeart, module: 'surveys', perm: 'surveys.view' },
-      { name: 'Blog', href: '/posts', icon: Newspaper, module: 'blog', perm: 'blog.view', tenantOnly: true },
+      { name: 'Encuestas y reseñas', href: '/surveys', icon: MessageSquareHeart, module: 'surveys', perm: 'surveys.view', gateModule: true },
+      { name: 'Blog', href: '/posts', icon: Newspaper, module: 'blog', perm: 'blog.view', tenantOnly: true, gateModule: true },
       { name: 'Mensajes', href: '/messages', icon: Mail, perm: 'messages.view' },
       { name: 'Cupones', href: '/coupons', icon: TicketPercent, module: 'pos', perm: 'coupons.view' },
     ]
@@ -230,6 +233,46 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
     ]
   }
 ];
+
+const TENANT_FOOTER: MenuItem[] = [
+  { name: 'Personalización', href: '/personalization', icon: Palette, perm: 'settings.view' },
+  { name: 'Configuración', href: '/settings', icon: Settings, perm: 'settings.view' },
+  { name: 'Reglas del negocio', href: '/settings/reglas', icon: ListOrdered, perm: 'settings.view' },
+  { name: 'Respaldos', href: '/settings/respaldos', icon: DatabaseBackup, perm: 'backups.manage' },
+];
+
+export interface ScreenRule {
+  path: string;
+  perm: string;
+  exact?: boolean;
+  module?: string;
+}
+
+const SCREENS_OUTSIDE_MENU: ScreenRule[] = [
+  { path: '/messages/assistant', perm: 'messages.view', module: 'ai_assistant' },
+  { path: '/settings/webhooks', perm: 'integrations.view' },
+  { path: '/inventory', perm: 'inventory.view' },
+  { path: '/loyalty', perm: 'loyalty.view' },
+];
+
+export const SCREENS: ScreenRule[] = [
+  ...buildMenuGroups(makeVocabulary({}), () => true)
+    .filter((group) => group.id !== 'saas-admin')
+    .flatMap((group) => group.items),
+  ...TENANT_FOOTER,
+]
+  .filter((item) => item.perm)
+  .map((item): ScreenRule => ({
+    path: item.href,
+    perm: item.perm!,
+    ...(item.exact ? { exact: true } : {}),
+    ...(item.gateModule && item.module ? { module: item.module } : {}),
+  }))
+  .concat(SCREENS_OUTSIDE_MENU)
+  .sort((a, b) => b.path.length - a.path.length);
+
+export const screenFor = (pathname: string) =>
+  SCREENS.find((s) => pathname === s.path || (!s.exact && pathname.startsWith(`${s.path}/`)));
 
 export type ModuleScreen = { name: string; needs?: string };
 
@@ -303,12 +346,7 @@ export function useMenu() {
         { name: 'Configuración', href: '/admin/configuration', icon: Settings },
       ]
     : !isSuperAdmin ? [
-        ...(can('settings.view') ? [
-          { name: 'Personalización', href: '/personalization', icon: Palette },
-          { name: 'Configuración', href: '/settings', icon: Settings },
-          { name: 'Reglas del negocio', href: '/settings/reglas', icon: ListOrdered },
-        ] : []),
-        ...(can('backups.manage') ? [{ name: 'Respaldos', href: '/settings/respaldos', icon: DatabaseBackup }] : []),
+        ...TENANT_FOOTER.filter((item) => can(item.perm!)),
       ]
     : [];
 

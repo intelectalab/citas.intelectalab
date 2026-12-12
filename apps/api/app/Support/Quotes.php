@@ -6,13 +6,10 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class Quotes
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar presupuestos: ejecuta php artisan migrate.';
-
     public const STATUSES = [
         'draft'     => 'Borrador',
         'sent'      => 'Enviado',
@@ -44,19 +41,9 @@ class Quotes
         'cancelled' => 'Anulada',
     ];
 
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('quotes')
-            && Schema::hasTable('quote_items')
-            && Schema::hasTable('quote_installments')
-            && Schema::hasTable('quote_status_history');
-    }
-
     public static function enabled(Tenant $tenant): bool
     {
-        return $tenant->hasModule('quotes') && self::ready();
+        return $tenant->hasModule('quotes');
     }
 
     public static function rules(Tenant $tenant): array
@@ -102,10 +89,6 @@ class Quotes
 
     public static function expireDue(string $tenantId): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         $today = self::today($tenantId);
 
         $dueQuotes = DB::table('quotes')
@@ -191,12 +174,12 @@ class Quotes
 
         $fresh = DB::table('quotes')->where('id', $quote->id)->first();
 
-        if ($createSale && Sales::ready()) {
+        if ($createSale) {
             self::ensureSale($tenant, $fresh, $user);
             $fresh = DB::table('quotes')->where('id', $quote->id)->first();
         }
 
-        if ($fresh->sale_id || !Sales::ready()) {
+        if ($fresh->sale_id) {
             self::createPlan($tenant, $fresh, $user);
         }
 
@@ -300,8 +283,6 @@ class Quotes
             'updated_at'         => now(),
         ] + Currency::column($tenant) + Taxes::saleColumns($taxTotals));
 
-        $hasPosition = Schema::hasColumn('sale_items', 'position');
-
         foreach ($items as $idx => $item) {
             $saleItemType = in_array($item->item_type, ['service', 'product', 'package'], true)
                 ? $item->item_type
@@ -322,9 +303,7 @@ class Quotes
                 'appointment_id'  => null,
             ] + Taxes::itemColumns($itemTaxes[$idx]);
 
-            if ($hasPosition) {
-                $row['position'] = $idx;
-            }
+            $row['position'] = $idx;
 
             DB::table('sale_items')->insert($row);
         }
@@ -340,19 +319,8 @@ class Quotes
         return $sale;
     }
 
-    public static function plansReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= self::ready() && Packages::ready() && Schema::hasColumn('customer_packages', 'quote_id');
-    }
-
     public static function planOf(string $quoteId): ?object
     {
-        if (!self::plansReady()) {
-            return null;
-        }
-
         return DB::table('customer_packages')->where('quote_id', $quoteId)->orderByDesc('created_at')->first();
     }
 
@@ -395,14 +363,14 @@ class Quotes
 
     public static function createPlan(Tenant $tenant, object $quote, ?User $user): ?object
     {
-        $existing = null;
+        $existing = self::planOf($quote->id);
 
-        if (!self::plansReady() || ($existing = self::planOf($quote->id))) {
-            if ($existing && !$existing->sale_id && $quote->sale_id) {
+        if ($existing) {
+            if (!$existing->sale_id && $quote->sale_id) {
                 DB::table('customer_packages')->where('id', $existing->id)->update(['sale_id' => $quote->sale_id, 'updated_at' => now()]);
             }
 
-            return $existing ?? null;
+            return $existing;
         }
 
         $lines = self::sessionLines($tenant, $quote);
@@ -517,9 +485,7 @@ class Quotes
 
     public static function attachSale(object $quote, object $sale): void
     {
-        if (self::plansReady()) {
-            DB::table('customer_packages')->where('quote_id', $quote->id)->update(['sale_id' => $sale->id, 'updated_at' => now()]);
-        }
+        DB::table('customer_packages')->where('quote_id', $quote->id)->update(['sale_id' => $sale->id, 'updated_at' => now()]);
     }
 
     public static function syncPlanUsage(Tenant $tenant, string $quoteId): void
@@ -548,7 +514,7 @@ class Quotes
 
     public static function isQuoteSale(object $sale): bool
     {
-        return self::ready() && DB::table('quotes')->where('sale_id', $sale->id)->exists();
+        return DB::table('quotes')->where('sale_id', $sale->id)->exists();
     }
 
     public static function cancelPreview(Tenant $tenant, object $quote): array
@@ -659,7 +625,7 @@ class Quotes
             ? ($charge ? $preview['used_value'] : $preview['paid'])
             : round($preview['paid'] - $refund, 2);
 
-        if (!$sale && $charge && Sales::ready()) {
+        if (!$sale && $charge) {
             $sale = self::ensureSale($tenant, $quote, $user);
         }
 
@@ -687,7 +653,7 @@ class Quotes
 
         $plan = self::planOf($quote->id);
         $codes = $plan && in_array($plan->status, ['active', 'expired', 'consumed'], true)
-            ? Packages::cancelPlan($tenant, $plan, "Se anuló el presupuesto {$quote->code}: {$reason}", $user)
+            ? PackageCancellation::cancelPlan($tenant, $plan, "Se anuló el presupuesto {$quote->code}: {$reason}", $user)
             : [];
 
         $format = fn (float $v) => Currency::format($v, $preview['currency']);
@@ -765,7 +731,7 @@ class Quotes
             return [];
         }
 
-        return $items->map(fn ($item) => Taxes::itemsReady() && $item->tax_kind
+        return $items->map(fn ($item) => $item->tax_kind
             ? ['amount' => round((float) $item->total, 2), 'kind' => $item->tax_kind, 'rate' => (float) $item->tax_rate]
             : Taxes::lineFor($sale->tenant_id, (array) $item, $companyRate))->values()->all();
     }
@@ -774,7 +740,7 @@ class Quotes
     {
         static $synced = false;
 
-        if ($synced || !Access::ready()) {
+        if ($synced) {
             return;
         }
 

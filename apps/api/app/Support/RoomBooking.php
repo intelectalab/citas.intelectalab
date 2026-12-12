@@ -9,20 +9,12 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class RoomBooking
 {
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('service_rooms');
-    }
-
     public static function enabled(?Tenant $tenant): bool
     {
-        return $tenant !== null && self::ready() && $tenant->hasModule('resources');
+        return $tenant !== null && $tenant->hasModule('resources');
     }
 
     public static function checks(?Tenant $tenant): bool
@@ -32,16 +24,12 @@ class RoomBooking
 
     public static function roomIdsOf(string $serviceId): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         return DB::table('service_rooms')->where('service_id', $serviceId)->pluck('room_id')->all();
     }
 
     public static function save(Service $service, ?array $roomIds): void
     {
-        if ($roomIds === null || !self::ready()) {
+        if ($roomIds === null) {
             return;
         }
 
@@ -74,7 +62,7 @@ class RoomBooking
             ->where('rooms.branch_id', $branchId)
             ->where('rooms.kind', 'room')
             ->orderBy('rooms.name')
-            ->get(['rooms.id', 'rooms.name', 'rooms.status', ...(CatalogExtras::roomFields() ? ['rooms.capacity'] : [])]);
+            ->get(['rooms.id', 'rooms.name', 'rooms.status', 'rooms.capacity']);
     }
 
     public static function usable(Tenant $tenant, Collection $marked): array
@@ -154,24 +142,22 @@ class RoomBooking
             }
         }
 
-        if (ClassSessions::ready()) {
-            $classes = DB::table('class_sessions')
-                ->where('tenant_id', $tenantId)
-                ->whereIn('room_id', $roomIds)
-                ->where('status', 'scheduled')
-                ->where('starts_at', '<', $to->toIso8601String())
-                ->where('ends_at', '>', $from->toIso8601String())
-                ->get(['room_id', 'starts_at', 'ends_at']);
+        $classes = DB::table('class_sessions')
+            ->where('tenant_id', $tenantId)
+            ->whereIn('room_id', $roomIds)
+            ->where('status', 'scheduled')
+            ->where('starts_at', '<', $to->toIso8601String())
+            ->where('ends_at', '>', $from->toIso8601String())
+            ->get(['room_id', 'starts_at', 'ends_at']);
 
-            foreach ($classes as $class) {
-                $busy[$class->room_id][] = [
-                    'starts' => Carbon::parse($class->starts_at),
-                    'ends'   => Carbon::parse($class->ends_at),
-                    'before' => 0,
-                    'after'  => 0,
-                    'full'   => true,
-                ];
-            }
+        foreach ($classes as $class) {
+            $busy[$class->room_id][] = [
+                'starts' => Carbon::parse($class->starts_at),
+                'ends'   => Carbon::parse($class->ends_at),
+                'before' => 0,
+                'after'  => 0,
+                'full'   => true,
+            ];
         }
 
         return $busy;
@@ -245,7 +231,7 @@ class RoomBooking
         $current = $appointment->room_id;
 
         try {
-            if (!self::ready() || !$appointment->service_id || !$appointment->branch_id
+            if (!$appointment->service_id || !$appointment->branch_id
                 || in_array($appointment->status, AppointmentFlow::RELEASED, true)
                 || !DB::table('service_rooms')->where('service_id', $appointment->service_id)->exists()) {
                 return $current;

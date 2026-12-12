@@ -5,20 +5,12 @@ namespace App\Support;
 use App\Models\Appointment;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class AppointmentSeries
 {
     public const MAX = 52;
 
     public const FREQUENCIES = ['weekly', 'days', 'monthly'];
-
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('appointment_series') && Schema::hasColumn('appointments', 'series_id');
-    }
 
     public static function dates(string $frequency, int $every, string $firstDate, ?string $until, ?int $occurrences): array
     {
@@ -57,7 +49,7 @@ class AppointmentSeries
 
     public static function present(Appointment $appointment): ?array
     {
-        if (!self::ready() || !$appointment->series_id) {
+        if (!$appointment->series_id) {
             return null;
         }
 
@@ -85,7 +77,7 @@ class AppointmentSeries
 
     public static function siblingsToCancel(Appointment $appointment, string $scope): array
     {
-        if (!self::ready() || !$appointment->series_id || !in_array($scope, ['following', 'all'], true)) {
+        if (!$appointment->series_id || !in_array($scope, ['following', 'all'], true)) {
             return [];
         }
 

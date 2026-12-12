@@ -8,6 +8,8 @@ import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, Coins, History, Loader2, RefreshCw, Tags, Undo2 } from 'lucide-react';
 import { api } from '@/lib/axios';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
+import { useLoad } from '@/hooks/useLoad';
 import { useAuth } from '@/hooks/useAuth';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Select from '@/app/components/common/Select';
@@ -70,8 +72,6 @@ const describe = (change: CurrencyChange): string => {
 
 export default function CurrencySettings({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void } = {}) {
   const { refetchUser } = useAuth();
-  const [data, setData] = useState<CurrencyData | null>(null);
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const [changing, setChanging] = useState(false);
@@ -108,13 +108,7 @@ export default function CurrencySettings({ onDirtyChange }: { onDirtyChange?: (d
   const [undoError, setUndoError] = useState('');
   const [ratesDirty, setRatesDirty] = useState(false);
 
-  const load = useCallback(() => {
-    api.get<ConfiguracionSchemas['CurrencyData']>('/currency')
-      .then((res) => { setData(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudo cargar la moneda de la empresa.')));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { data, setData, error } = useLoad<CurrencyData>(() => api.get<ConfiguracionSchemas['CurrencyData']>('/currency').then((res) => res.data), [], (err) => apiError(err, 'No se pudo cargar la moneda de la empresa.'));
 
   const current = data?.current;
   const dirty = (changing && !justChanged && Boolean(code) && code !== current?.code)
@@ -414,17 +408,7 @@ export default function CurrencySettings({ onDirtyChange }: { onDirtyChange?: (d
                 <ErrorAlert message={changeError} />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-                <Button type="button" onClick={() => setChanging(false)} variant="secondary">Cancelar</Button>
-                <Button
-                  type="button"
-                  data-submit="currency"
-                  disabled={saving || !code || code === current.code || data.blockers.length > 0}
-                  onClick={saveCurrency} variant="primary"
-                >
-                  {saving ? 'Guardando...' : 'Cambiar la moneda'}
-                </Button>
-              </div>
+              <DrawerFooter look="modern" onCancel={() => setChanging(false)} saving={saving} disabled={!code || code === current.code || data.blockers.length > 0} onSubmit={saveCurrency} submitData={{ 'data-submit': 'currency' }} submitLabel="Cambiar la moneda" />
             </>
           )}
         </div>

@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class Taxes
 {
@@ -17,27 +16,6 @@ class Taxes
         'unaffected' => 'Inafecto',
         'custom'     => 'Otra tasa',
     ];
-
-    private static ?bool $ready = null;
-
-    private static ?bool $itemsReady = null;
-
-    private static array $tables = [];
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasColumn('services', 'tax_mode') && Schema::hasColumn('products', 'tax_mode');
-    }
-
-    public static function tableReady(string $table): bool
-    {
-        return self::$tables[$table] ??= Schema::hasColumn($table, 'tax_mode');
-    }
-
-    public static function itemsReady(): bool
-    {
-        return self::$itemsReady ??= Schema::hasColumn('sale_items', 'tax_kind') && Schema::hasColumn('sales', 'tax_detail');
-    }
 
     public static function resolve(?string $mode, $rate, float $companyRate): array
     {
@@ -59,7 +37,7 @@ class Taxes
             default   => null,
         };
 
-        if (!$table || !$referenceId || !self::ready() || !self::tableReady($table)) {
+        if (!$table || !$referenceId) {
             return self::resolve(null, null, $companyRate);
         }
 
@@ -70,7 +48,7 @@ class Taxes
 
     public static function present(object $row, float $companyRate): array
     {
-        $mode = self::ready() && property_exists($row, 'tax_mode') ? ($row->tax_mode ?? null) : null;
+        $mode = property_exists($row, 'tax_mode') ? ($row->tax_mode ?? null) : null;
         $resolved = self::resolve($mode, $row->tax_rate ?? null, $companyRate);
 
         return [
@@ -113,7 +91,7 @@ class Taxes
 
     public static function values(array $validated, ?string $table = null): array
     {
-        if (!self::ready() || ($table && !self::tableReady($table)) || !array_key_exists('tax_mode', $validated)) {
+        if (!array_key_exists('tax_mode', $validated)) {
             return [];
         }
 
@@ -186,12 +164,12 @@ class Taxes
 
     public static function itemColumns(array $tax): array
     {
-        return self::itemsReady() ? ['tax_kind' => $tax['kind'], 'tax_rate' => $tax['rate']] : [];
+        return ['tax_kind' => $tax['kind'], 'tax_rate' => $tax['rate']];
     }
 
     public static function saleColumns(array $totals): array
     {
-        return self::itemsReady() ? ['tax_detail' => $totals['tax_detail'] === null ? null : json_encode($totals['tax_detail'])] : [];
+        return ['tax_detail' => $totals['tax_detail'] === null ? null : json_encode($totals['tax_detail'])];
     }
 
     public static function decode($detail): ?array

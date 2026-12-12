@@ -8,7 +8,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class HomeBoard
 {
@@ -84,27 +83,27 @@ class HomeBoard
                 ->when($own, fn ($q) => $q->where('professional_id', $own))->count(), '/quotes');
         }
 
-        if (Sales::ready() && $tenant->hasModule('pos') && $user->allows('sales.create')) {
+        if ($tenant->hasModule('pos') && $user->allows('sales.create')) {
             $add('uncharged', Appointment::where('tenant_id', $tenant->id)
                 ->where('status', AppointmentFlow::COMPLETED)
                 ->where('price', '>', 0)
                 ->where('starts_at', '>=', self::iso($weekAgo))
-                ->when(Packages::ready(), fn ($q) => $q->whereNull('customer_package_id'))
+                ->whereNull('customer_package_id')
                 ->whereNotIn('id', self::chargeable($tenant))
                 ->when($own, fn ($q) => $q->where('professional_id', $own))
                 ->when($limit, fn ($q, $id) => $q->where('branch_id', $id))
                 ->count(), '/pos');
         }
 
-        if (Sales::ready() && $tenant->hasModule('pos') && $user->allows('sales.view')) {
+        if ($tenant->hasModule('pos') && $user->allows('sales.view')) {
             $open = fn () => $branchOf(DB::table('sales')->where('tenant_id', $tenant->id)->whereIn('status', ['pending', 'partial']), 'branch_id')
-                ->when(Schema::hasColumn('sales', 'deposit_outcome'), fn ($q) => $q->whereNull('deposit_outcome'));
+                ->whereNull('deposit_outcome');
 
             $add('sales_open', $open()->where('created_at', '>=', self::iso($weekAgo))->where('created_at', '<', self::iso($now->copy()->subMinutes(30)))->count(), '/sales');
             $add('sales_old', $open()->where('created_at', '<', self::iso($weekAgo))->count(), '/sales');
         }
 
-        if (Sales::ready() && $tenant->hasModule('pos') && $user->allows('cash.view') && Schema::hasTable('cash_sessions')) {
+        if ($tenant->hasModule('pos') && $user->allows('cash.view')) {
             $branches = DB::table('branches')->where('tenant_id', $tenant->id)->where('status', 'active')
                 ->when($limit, fn ($q, $id) => $q->where('id', $id))->orderBy('name')->get(['id', 'name']);
             $open = DB::table('cash_sessions')->where('tenant_id', $tenant->id)->where('status', 'open')
@@ -115,25 +114,24 @@ class HomeBoard
             $add('cash_closed', count($closed), '/cash', ['names' => array_slice($closed, 0, 3)]);
             $add('cash_stale', count($stale), '/cash', ['names' => array_slice($stale, 0, 3)]);
 
-            if (Cash::reviewReady() && $user->allows('cash.approve')) {
+            if ($user->allows('cash.approve')) {
                 $add('cash_review', $branchOf(DB::table('cash_sessions')->where('tenant_id', $tenant->id)->where('review_status', 'pending'), 'branch_id')->count(), '/cash');
             }
         }
 
-        if ($tenant->hasModule('invoicing') && ($user->allows('payments.view') || $user->allows('sales.view')) && Schema::hasTable('invoices')) {
-            $retries = Schema::hasColumn('invoices', 'send_attempts');
+        if ($tenant->hasModule('invoicing') && ($user->allows('payments.view') || $user->allows('sales.view'))) {
             $add('invoices_error', $branchOf(DB::table('invoices')->where('tenant_id', $tenant->id)->where('status', 'issued'), 'branch_id')
                 ->where(fn ($q) => $q->where('sunat_status', 'rejected')
-                    ->when($retries, fn ($w) => $w->orWhere(fn ($g) => $g->where('sunat_status', 'pending')->where('send_attempts', '>', 0)->whereNull('next_attempt_at'))))
+                    ->orWhere(fn ($g) => $g->where('sunat_status', 'pending')->where('send_attempts', '>', 0)->whereNull('next_attempt_at')))
                 ->count(), '/invoices');
         }
 
-        if ($tenant->hasModule('pos') && $user->allows('payments.view') && PaymentLinks::ready()) {
+        if ($tenant->hasModule('pos') && $user->allows('payments.view')) {
             $add('payment_links', $branchOf(DB::table('payment_links')->where('tenant_id', $tenant->id)->where('status', 'pending'), 'branch_id')
                 ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', self::iso($now)))->count(), '/payments');
         }
 
-        if ($user->allows('payments.review') && Schema::hasTable('payment_vouchers')) {
+        if ($user->allows('payments.review')) {
             $add('transfers_review', $branchOf(DB::table('payment_vouchers')->where('tenant_id', $tenant->id)->where('status', 'review'), 'branch_id')->count(), '/payments/vouchers');
         }
 
@@ -142,16 +140,16 @@ class HomeBoard
                 ->when($own, fn ($q) => $q->where('professional_id', $own))->count(), '/commissions');
         }
 
-        if (Memberships::ready() && $tenant->hasModule('memberships') && $user->allows('memberships.view')) {
+        if ($tenant->hasModule('memberships') && $user->allows('memberships.view')) {
             $add('memberships_ending', DB::table('memberships')->where('tenant_id', $tenant->id)->whereIn('status', Memberships::ALIVE)
                 ->where('ends_at', '>=', $dayStart->toDateString())->where('ends_at', '<=', $dayStart->copy()->addDays(5)->toDateString())->count(), '/memberships');
         }
 
-        if (Refunds::requestsReady() && $tenant->hasModule('pos') && $user->allows('sales.approve')) {
+        if ($tenant->hasModule('pos') && $user->allows('sales.approve')) {
             $add('refunds_pending', $branchOf(DB::table('refund_requests')->where('tenant_id', $tenant->id)->where('status', 'pending'), 'branch_id')->count(), '/sales');
         }
 
-        if ($user->allows('messages.view') && Schema::hasTable('messages')) {
+        if ($user->allows('messages.view')) {
             $add('messages_failed', DB::table('messages')->where('tenant_id', $tenant->id)->where('status', 'failed')
                 ->where('created_at', '>=', self::iso($dayStart->copy()->subDays(2)))
                 ->when($limit, fn ($q, $id) => $q->where(fn ($w) => $w->whereNull('branch_id')->orWhere('branch_id', $id)))->count(), '/messages');
@@ -171,7 +169,7 @@ class HomeBoard
         $rows = DB::table('sale_items as i')->join('sales as s', 's.id', '=', 'i.sale_id')
             ->where('s.tenant_id', $tenant->id)
             ->whereIn('s.status', Reports::PAID)
-            ->when(Currency::ready(), fn ($q) => $q->where('s.currency', $currency))
+            ->where('s.currency', $currency)
             ->when($limit, fn ($q, $id) => $q->where('s.branch_id', $id))
             ->whereRaw('coalesce(s.paid_at, s.created_at) >= ?', [self::iso($from)])
             ->whereRaw('coalesce(s.paid_at, s.created_at) < ?', [self::iso($to)])
@@ -216,8 +214,8 @@ class HomeBoard
 
     public static function marketing(Tenant $tenant, User $user): ?array
     {
-        $campaigns = $tenant->hasModule('marketing') && $user->allows('campaigns.view') && Schema::hasTable('marketing_campaigns');
-        $automations = $tenant->hasModule('automations') && $user->allows('automations.view') && Schema::hasTable('automation_rules');
+        $campaigns = $tenant->hasModule('marketing') && $user->allows('campaigns.view');
+        $automations = $tenant->hasModule('automations') && $user->allows('automations.view');
 
         if (!$campaigns && !$automations) {
             return null;
@@ -251,7 +249,7 @@ class HomeBoard
 
     public static function assistant(Tenant $tenant, User $user): ?array
     {
-        if (!$tenant->hasModule(Assistant::MODULE) || !$user->allows('messages.view') || !Assistant::ready()) {
+        if (!$tenant->hasModule(Assistant::MODULE) || !$user->allows('messages.view')) {
             return null;
         }
 
@@ -316,7 +314,7 @@ class HomeBoard
         })->values()->all();
 
         $classes = [];
-        if (ClassSessions::enabled($tenant) && Schema::hasTable('class_sessions')) {
+        if (ClassSessions::enabled($tenant)) {
             $sessions = DB::table('class_sessions')->where('tenant_id', $tenant->id)->where('professional_id', $own)->where('status', 'scheduled')
                 ->where('starts_at', '>=', self::iso($dayStart))->where('starts_at', '<', self::iso($dayStart->copy()->addDay()))
                 ->orderBy('starts_at')->get(['id', 'title', 'starts_at', 'ends_at', 'capacity']);
@@ -334,7 +332,7 @@ class HomeBoard
 
         $range = Reports::range($tenant, 'month');
         $production = (new Reports($tenant, null, $range['from'], $range['to']))->production($own);
-        $goal = Schema::hasColumn('professionals', 'goal_month') && $professional->goal_month !== null ? round((float) $professional->goal_month, 2) : null;
+        $goal = $professional->goal_month !== null ? round((float) $professional->goal_month, 2) : null;
         $commissions = Commissions::enabled($tenant)
             ? (float) (Commissions::byProfessional($tenant->id, self::iso($range['from']), self::iso($range['to']), null, $own)[$own] ?? 0.0)
             : null;

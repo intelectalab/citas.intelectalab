@@ -17,10 +17,6 @@ class AuthenticateApiKey
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (!ApiKeys::ready()) {
-            return $this->fail('La API todavía no está disponible.', 'NOT_READY', 503);
-        }
-
         $plain = $request->bearerToken() ?: $request->header('X-Api-Key');
         $key = ApiKeys::find(is_string($plain) ? trim($plain) : null);
 

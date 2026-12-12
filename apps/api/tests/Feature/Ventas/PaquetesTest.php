@@ -1,6 +1,6 @@
 <?php
 
-use App\Support\Packages;
+use App\Support\PackageCancellation;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
@@ -74,7 +74,7 @@ it('al anular, devuelve lo no usado cobrando lo usado a precio normal', function
     [$venta, $paquete] = ($this->venderPaquete)(($this->crearPlan)());
     ($this->usar)($paquete)->assertSuccessful();
 
-    $cuenta = Packages::refundQuote($this->co->tenant, DB::table('customer_packages')->where('id', $paquete->id)->first());
+    $cuenta = PackageCancellation::refundQuote($this->co->tenant, DB::table('customer_packages')->where('id', $paquete->id)->first());
     expect(money($cuenta['amount']))->toBe(110.0);
 
     $this->as($this->co->owner)
@@ -94,7 +94,7 @@ it('a precio del paquete, devuelve la parte proporcional de las sesiones que fal
     [, $paquete] = ($this->venderPaquete)(($this->crearPlan)(['refund_policy' => 'unused_package']));
     ($this->usar)($paquete)->assertSuccessful();
 
-    $cuenta = Packages::refundQuote($this->co->tenant, DB::table('customer_packages')->where('id', $paquete->id)->first());
+    $cuenta = PackageCancellation::refundQuote($this->co->tenant, DB::table('customer_packages')->where('id', $paquete->id)->first());
 
     expect(money($cuenta['amount']))->toBe(120.0);
 });
@@ -102,7 +102,7 @@ it('a precio del paquete, devuelve la parte proporcional de las sesiones que fal
 it('un paquete vendido sin devolución no devuelve dinero', function () {
     [, $paquete] = ($this->venderPaquete)(($this->crearPlan)(['refund_policy' => 'none']));
 
-    expect(money(Packages::refundQuote($this->co->tenant, $paquete)['amount']))->toBe(0.0);
+    expect(money(PackageCancellation::refundQuote($this->co->tenant, $paquete)['amount']))->toBe(0.0);
 });
 
 it('un paquete anulado ya no se puede usar', function () {

@@ -1,6 +1,6 @@
 'use client';
 
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useMemo, useState } from 'react';
@@ -25,10 +25,10 @@ interface FormWaitlistProps {
   initialData: WaitlistEntry | null;
   context: AppointmentContext | null;
   onSaved: () => void;
+  onServiceCreated?: (service: CreatedService) => void;
 }
 
-
-export default function FormWaitlist({ isOpen, onClose, initialData, context, onSaved }: FormWaitlistProps) {
+export default function FormWaitlist({ isOpen, onClose, initialData, context, onSaved, onServiceCreated }: FormWaitlistProps) {
   const { user, can } = useAuth();
   const vocab = useVocabulary();
   const dependents = user?.tenant?.dependents;
@@ -50,7 +50,7 @@ export default function FormWaitlist({ isOpen, onClose, initialData, context, on
   const [addingDependent, setAddingDependent] = useState(false);
   const [serviceFormOpen, setServiceFormOpen] = useState(false);
   const [newServices, setNewServices] = useState<CreatedService[]>([]);
-  const services = [...(context?.services ?? []), ...newServices];
+  const services = [...(context?.services ?? []), ...newServices.filter((n) => !context?.services.some((s) => s.id === n.id))];
 
   const branches = context?.branches ?? [];
 
@@ -327,29 +327,14 @@ export default function FormWaitlist({ isOpen, onClose, initialData, context, on
           <ErrorAlert message={error} />
         </form>
 
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-white sticky bottom-0 py-3 mt-auto">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 text-sm font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 transition-colors"
-          >
-            Cancelar
-          </button>
-          <Button
-            type="submit"
-            form={formId}
-            disabled={saving} variant="classic"
-          >
-            {saving ? 'Guardando...' : initialData ? 'Guardar cambios' : 'Anotar en la lista'}
-          </Button>
-        </div>
+        <DrawerFooter onCancel={onClose} form={formId} saving={saving} submitLabel={initialData ? 'Guardar cambios' : 'Anotar en la lista'} />
       </div>
     </FormDrawer>
 
     <QuickService
       isOpen={isOpen && serviceFormOpen}
       onClose={() => setServiceFormOpen(false)}
-      onCreated={(created) => { setNewServices((current) => [...current, created]); setServiceId(created.id); }}
+      onCreated={(created) => { setNewServices((current) => [...current, created]); setServiceId(created.id); onServiceCreated?.(created); }}
     />
     </>
   );

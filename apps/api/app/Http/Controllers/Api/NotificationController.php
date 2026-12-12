@@ -13,7 +13,7 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
-        if ((!$user->tenant_id && !$user->isPlatformUser()) || !Notifier::available()) {
+        if (!$user->tenant_id && !$user->isPlatformUser()) {
             return response()->json(['unread' => 0, 'total' => 0, 'items' => []]);
         }
 
@@ -34,7 +34,7 @@ class NotificationController extends Controller
             \App\Support\Messaging::generate($user->tenant);
             \App\Support\Announcements::deliver($user);
 
-            if (\App\Support\Messaging::ready() && \App\Support\Messaging::due($user->tenant_id)->exists()) {
+            if (\App\Support\Messaging::due($user->tenant_id)->exists()) {
                 \App\Support\Messaging::kick($user->tenant_id);
             }
         }
@@ -79,7 +79,6 @@ class NotificationController extends Controller
     {
         $user = $request->user();
         abort_unless($user->tenant_id !== null, 404);
-        abort_unless(Notifier::personalReady(), 422, 'Falta actualizar la base de datos para guardar qué avisos recibes.');
 
         $validated = $request->validate([
             'categories'   => 'sometimes|array',
@@ -158,7 +157,7 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
-        if (($user->tenant_id || $user->isSaasAdmin()) && Notifier::available()) {
+        if ($user->tenant_id || $user->isSaasAdmin()) {
             $this->mine($user)
                 ->whereNull('read_at')
                 ->update(['read_at' => now()]);

@@ -182,29 +182,27 @@ class AppointmentScheduler
             ])
             ->all();
 
-        if (PaymentLinks::holdReady()) {
-            $held = \Illuminate\Support\Facades\DB::table('payment_links')
-                ->where('tenant_id', $this->tenant->id)
-                ->where('professional_id', $professional->id)
-                ->where('purpose', 'deposit')
-                ->where(fn ($q) => $q->whereIn('status', ['review', 'confirming'])
-                    ->orWhere(fn ($q) => $q->where('status', 'pending')->where('expires_at', '>', now())))
-                ->where('held_until', '>', now())
-                ->when(self::$ignoreLink, fn ($q, $id) => $q->where('id', '!=', $id))
-                ->when($this->holdsOwner, fn ($q, $id) => $q->where(fn ($q) => $q->whereIn('status', ['review', 'confirming'])->orWhereNull('customer_id')->orWhere('customer_id', '!=', $id)))
-                ->where('starts_at', '<', $dayEnd->toIso8601String())
-                ->where('ends_at', '>', $dayStart->toIso8601String())
-                ->get(['starts_at', 'ends_at']);
+        $held = \Illuminate\Support\Facades\DB::table('payment_links')
+            ->where('tenant_id', $this->tenant->id)
+            ->where('professional_id', $professional->id)
+            ->where('purpose', 'deposit')
+            ->where(fn ($q) => $q->whereIn('status', ['review', 'confirming'])
+                ->orWhere(fn ($q) => $q->where('status', 'pending')->where('expires_at', '>', now())))
+            ->where('held_until', '>', now())
+            ->when(self::$ignoreLink, fn ($q, $id) => $q->where('id', '!=', $id))
+            ->when($this->holdsOwner, fn ($q, $id) => $q->where(fn ($q) => $q->whereIn('status', ['review', 'confirming'])->orWhereNull('customer_id')->orWhere('customer_id', '!=', $id)))
+            ->where('starts_at', '<', $dayEnd->toIso8601String())
+            ->where('ends_at', '>', $dayStart->toIso8601String())
+            ->get(['starts_at', 'ends_at']);
 
-            foreach ($held as $link) {
-                $appointments[] = [
-                    'code'   => 'Reserva por confirmar',
-                    'starts' => Carbon::parse($link->starts_at)->setTimezone($timezone),
-                    'ends'   => Carbon::parse($link->ends_at)->setTimezone($timezone),
-                    'before' => 0,
-                    'after'  => 0,
-                ];
-            }
+        foreach ($held as $link) {
+            $appointments[] = [
+                'code'   => 'Reserva por confirmar',
+                'starts' => Carbon::parse($link->starts_at)->setTimezone($timezone),
+                'ends'   => Carbon::parse($link->ends_at)->setTimezone($timezone),
+                'before' => 0,
+                'after'  => 0,
+            ];
         }
 
         foreach (SlotHolds::busy($this->tenant->id, $professional->id, $dayStart, $dayEnd, $this->holdsOwner) as $hold) {
@@ -268,11 +266,11 @@ class AppointmentScheduler
 
         $end = $start->copy()->addMinutes($duration);
 
-        if ($service->status?->slug === 'inactive') {
+        if (Inactive::is($service)) {
             $add('SERVICE_INACTIVE');
         }
 
-        if ($professional->status?->slug === 'inactive') {
+        if (Inactive::is($professional)) {
             $add('PRO_INACTIVE');
         }
 
@@ -287,7 +285,7 @@ class AppointmentScheduler
             $lead = (int) AppointmentFlow::rule($this->tenant, 'booking.min_lead_minutes');
             $maxDays = (int) AppointmentFlow::rule($this->tenant, 'booking.max_days_ahead');
 
-            if (PublicBooking::professionalsFlag() && $professional->online_booking === false) {
+            if ($professional->online_booking === false) {
                 $add('PRO_NOT_ONLINE');
             }
             if (!$service->online_booking) {

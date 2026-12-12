@@ -102,19 +102,6 @@ describe('permiso por acción en la cita', function () {
             ->assertForbidden()->assertJsonPath('permission', 'agenda.cancel');
         $this->as($this->recepcion)->postJson("/api/appointments/{$this->cita}/status", ['status' => 'confirmed'])->assertOk();
     });
-
-    it('la migración da las acciones nuevas a quien tenía editar agenda', function () {
-        $propio = (string) Str::uuid();
-        DB::table('roles')->insert(['id' => $propio, 'tenant_id' => $this->co->tenant->id, 'slug' => 'propio', 'name' => 'Rol propio', 'permissions_seeded_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
-        Access::setRolePermissions($propio, ['agenda.view', 'agenda.edit']);
-        $ids = Access::permissionIds();
-        DB::table('user_permissions')->insert(['tenant_id' => $this->co->tenant->id, 'user_id' => $this->recepcion->id, 'permission_id' => $ids['agenda.edit'], 'granted' => false, 'created_at' => now()]);
-
-        (require database_path('migrations/2026_11_18_000020_permisos_por_accion_de_la_cita.php'))->up();
-
-        expect(Access::rolePermissions($propio))->toContain('agenda.cancel', 'agenda.confirm', 'agenda.noshow')
-            ->and(DB::table('user_permissions')->where('user_id', $this->recepcion->id)->where('permission_id', $ids['agenda.cancel'])->value('granted'))->toBeFalse();
-    });
 });
 
 describe('lista de espera', function () {

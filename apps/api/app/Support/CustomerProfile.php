@@ -10,8 +10,6 @@ use Illuminate\Support\Facades\Schema;
 
 class CustomerProfile
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para esta parte: ejecuta php artisan migrate.';
-
     public const SEGMENT_GROUPS = ['new', 'frequent', 'vip', 'at_risk', 'inactive', 'no_visits', 'birthday_month'];
 
     public const TAG_COLORS = ['#022340', '#3F768C', '#84D0D9', '#0F766E', '#B45309', '#BE123C', '#7C3AED', '#475569'];
@@ -21,16 +19,6 @@ class CustomerProfile
         return Schema::hasColumn('customers', 'alert');
     }
 
-    public static function notesReady(): bool
-    {
-        return Schema::hasTable('customer_notes');
-    }
-
-    public static function consentEventsReady(): bool
-    {
-        return Schema::hasTable('customer_consent_events');
-    }
-
     public static function tagsReady(): bool
     {
         return Schema::hasTable('customer_tags') && Schema::hasTable('customer_tag_assignments');
@@ -38,10 +26,6 @@ class CustomerProfile
 
     public static function money(Tenant $tenant, string $customerId, ?string $exceptAppointmentId = null): array
     {
-        if (!Schema::hasTable('sales')) {
-            return ['spent' => 0.0, 'balance' => 0.0, 'purchases' => 0];
-        }
-
         $row = DB::table('sales')
             ->where('tenant_id', $tenant->id)
             ->where('customer_id', $customerId)
@@ -70,10 +54,6 @@ class CustomerProfile
 
     public static function tags(string $tenantId): array
     {
-        if (!self::tagsReady()) {
-            return [];
-        }
-
         $counts = DB::table('customer_tag_assignments as a')
             ->join('customers as c', 'c.id', '=', 'a.customer_id')
             ->whereNull('c.deleted_at')
@@ -89,10 +69,6 @@ class CustomerProfile
 
     public static function tagsOf(string $customerId): array
     {
-        if (!self::tagsReady()) {
-            return [];
-        }
-
         return DB::table('customer_tag_assignments as a')
             ->join('customer_tags as t', 't.id', '=', 'a.customer_tag_id')
             ->where('a.customer_id', $customerId)
@@ -104,7 +80,7 @@ class CustomerProfile
 
     public static function tagsFor(array $customerIds): array
     {
-        if (!$customerIds || !self::tagsReady()) {
+        if (!$customerIds) {
             return [];
         }
 
@@ -120,10 +96,6 @@ class CustomerProfile
 
     public static function purchases(Tenant $tenant, string $customerId): array
     {
-        if (!Schema::hasTable('sales')) {
-            return [];
-        }
-
         $zone = $tenant->zone();
 
         $sales = DB::table('sales as s')
@@ -155,10 +127,6 @@ class CustomerProfile
 
     public static function notes(Tenant $tenant, string $customerId, User $user): array
     {
-        if (!self::notesReady()) {
-            return [];
-        }
-
         $canPrivate = $user->allows('customers.notes');
         $zone = $tenant->zone();
 
@@ -183,10 +151,6 @@ class CustomerProfile
 
     public static function consentHistory(Tenant $tenant, string $customerId): array
     {
-        if (!self::consentEventsReady()) {
-            return [];
-        }
-
         $zone = $tenant->zone();
 
         return DB::table('customer_consent_events as e')
@@ -217,10 +181,6 @@ class CustomerProfile
 
     public static function recordConsent(string $tenantId, string $customerId, string $channel, bool $granted, string $source): void
     {
-        if (!self::consentEventsReady()) {
-            return;
-        }
-
         $request = request();
         $actor = $request?->user();
 

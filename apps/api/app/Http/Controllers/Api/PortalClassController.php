@@ -20,7 +20,6 @@ class PortalClassController extends Controller
 
     private function context(Request $request): array
     {
-        abort_unless(ClassSessions::ready(), 503, ClassSessions::NOT_READY);
         $customer = $request->user();
         abort_unless($customer instanceof Customer, 403);
         $tenant = Tenant::findOrFail($customer->tenant_id);

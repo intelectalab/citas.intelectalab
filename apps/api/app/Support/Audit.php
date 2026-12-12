@@ -12,7 +12,6 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -118,6 +117,10 @@ class Audit
         'auth.password_reset'             => ['Cambió su contraseña con el enlace del correo', 'access'],
         'platform.mail_changed'           => ['Cambió el correo de la plataforma', 'platform'],
         'platform.integration_changed'    => ['Cambió una integración de la plataforma', 'platform'],
+        'platform.user_created'           => ['Creó una cuenta de la plataforma', 'platform'],
+        'platform.user_updated'           => ['Cambió una cuenta de la plataforma', 'platform'],
+        'platform.user_password'          => ['Le dio una contraseña temporal a una cuenta de la plataforma', 'platform'],
+        'platform.user_invited'           => ['Le envió la invitación a una cuenta de la plataforma', 'platform'],
         'platform.codes_off'              => ['Se apagó el código de la plataforma desde la consola del servidor', 'platform'],
         'tenant.user_security'            => ['Cambió el ingreso de una cuenta de una empresa', 'support'],
         'tenant.user_password'            => ['Le dio una contraseña temporal a una cuenta de una empresa', 'support'],
@@ -197,14 +200,8 @@ class Audit
         'vocabulary' => 'Vocabulario', 'default_rules' => 'Reglas', 'dependents' => 'Dependientes',
     ];
 
-    private static ?array $columns = null;
-
     public static function log(Request $request, string $action, array $options = []): ?AuditEvent
     {
-        if (!Schema::hasTable('audit_events')) {
-            return null;
-        }
-
         $actor = array_key_exists('actor', $options) ? $options['actor'] : $request->user();
         $tenant = $options['tenant'] ?? null;
         $tenantId = $tenant instanceof Tenant ? $tenant->id : $tenant;
@@ -234,11 +231,7 @@ class Audit
             'entity_label'         => isset($options['entity_label']) ? mb_substr((string) $options['entity_label'], 0, 200) : null,
         ];
 
-        foreach ($optional as $column => $value) {
-            if (self::hasColumn($column)) {
-                $data[$column] = $value;
-            }
-        }
+        $data += $optional;
 
         try {
             $event = DB::transaction(fn () => AuditEvent::create($data));
@@ -261,15 +254,6 @@ class Audit
         $keys = array_keys(array_filter($after, fn ($value, $key) => !array_key_exists($key, $before) || $before[$key] != $value, ARRAY_FILTER_USE_BOTH));
 
         return [array_intersect_key($before, array_flip($keys)), array_intersect_key($after, array_flip($keys))];
-    }
-
-    public static function hasColumn(string $column): bool
-    {
-        if (self::$columns === null) {
-            self::$columns = Schema::hasTable('audit_events') ? Schema::getColumnListing('audit_events') : [];
-        }
-
-        return in_array($column, self::$columns, true);
     }
 
     public static function actorType(mixed $actor): string

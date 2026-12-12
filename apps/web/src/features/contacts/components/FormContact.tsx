@@ -5,6 +5,7 @@ import { UserPlus, Building2 } from 'lucide-react';
 import { api } from '@/lib/axios';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Select from '@/app/components/common/Select';
+import { ErrorAlert } from '@/app/components/common/Alert';
 import type { EmpresasConsolaSchemas } from '@/types/panel';
 
 type Tenant = EmpresasConsolaSchemas['TenantListed'];
@@ -14,9 +15,10 @@ interface FormContactProps {
   onClose: () => void;
   onSubmit: (formData: any) => void;
   initialData?: any | null;
+  error?: string;
 }
 
-export default function FormContact({ isOpen, onClose, onSubmit, initialData }: FormContactProps) {
+export default function FormContact({ isOpen, onClose, onSubmit, initialData, error }: FormContactProps) {
   const [form, setForm] = useState({
     tenant_id: '',
     first_name: '',
@@ -142,6 +144,8 @@ export default function FormContact({ isOpen, onClose, onSubmit, initialData }: 
             onChange={e => setForm({...form, phone: e.target.value})}
           />
         </div>
+
+        <ErrorAlert message={error} />
 
         <div className="pt-6 border-t border-slate-100 flex items-center justify-end gap-3 mt-8">
           <button 

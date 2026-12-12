@@ -3,11 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Support\WebLeads;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class PlatformFunnelController extends Controller
 {
@@ -27,7 +25,7 @@ class PlatformFunnelController extends Controller
             ->where('s.status', 'trialing')
             ->whereNotNull('s.trial_ends_at')
             ->whereBetween('s.trial_ends_at', [now(), now()->addDays(self::EXPIRING_DAYS)->endOfDay()])
-            ->when(Schema::hasColumn('subscriptions', 'card_status'), fn ($q) => $q->where(fn ($w) => $w->whereNull('s.card_status')->orWhere('s.card_status', '!=', 'authorized')))
+            ->where(fn ($w) => $w->whereNull('s.card_status')->orWhere('s.card_status', '!=', 'authorized'))
             ->orderBy('s.trial_ends_at')
             ->limit(100)
             ->get(['t.id', 't.name', 's.trial_ends_at', 'p.name as plan']);
@@ -35,7 +33,7 @@ class PlatformFunnelController extends Controller
         $owners = $expiring->isEmpty() ? collect() : DB::table('users')->whereIn('tenant_id', $expiring->pluck('id'))->where('is_owner', true)->get(['tenant_id', 'first_name', 'last_name', 'email', 'phone'])->keyBy('tenant_id');
         $contacts = $expiring->isEmpty() ? collect() : DB::table('tenant_contacts')->whereIn('tenant_id', $expiring->pluck('id'))->orderBy('created_at')->get(['tenant_id', 'phone'])->groupBy('tenant_id');
 
-        $leads = WebLeads::ready() ? DB::table('web_leads')->whereBetween('created_at', [$start->copy()->utc(), $end->copy()->utc()]) : null;
+        $leads = DB::table('web_leads')->whereBetween('created_at', [$start->copy()->utc(), $end->copy()->utc()]);
 
         return response()->json([
             'days'     => self::EXPIRING_DAYS,
@@ -55,8 +53,8 @@ class PlatformFunnelController extends Controller
                     'phone'     => $phone,
                 ];
             })->values(),
-            'chatbot'  => $leads ? (clone $leads)->where('source', 'chatbot')->count() : 0,
-            'coupon'   => $leads && Schema::hasColumn('web_leads', 'coupon') ? (clone $leads)->whereNotNull('coupon')->where('coupon', '!=', '')->count() : 0,
+            'chatbot'  => (clone $leads)->where('source', 'chatbot')->count(),
+            'coupon'   => (clone $leads)->whereNotNull('coupon')->where('coupon', '!=', '')->count(),
         ]);
     }
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CalendarCheck, CalendarClock, Eye, Hourglass, UserCheck, Users } from 'lucide-react';
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
@@ -9,6 +9,7 @@ import { ProfessionalLink } from '@/app/components/common/PersonLink';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { apiError } from '@/features/appointments/appointments';
 import FormClass from './FormClass';
@@ -30,22 +31,14 @@ function plusDays(days: number): string {
 
 export default function ClassesBoard() {
   const vocab = useVocabulary();
-  const [data, setData] = useState<ClassesBoardData | null>(null);
   const [tab, setTab] = useState<Tab>('upcoming');
   const [view, setView] = useState<View>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState<Record<string, string>>({ state: '', professional: '', branch: '' });
   const [formOpen, setFormOpen] = useState(false);
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = useCallback(() => {
-    api.get<ClassesBoardData>('/classes')
-      .then((res) => { setData(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudieron cargar las clases.')));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { data, error, reload: load } = useLoad<ClassesBoardData>(() => api.get<ClassesBoardData>('/classes').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar las clases.'));
 
   const classes = useMemo(() => data?.classes ?? [], [data]);
   const today = todayIso();

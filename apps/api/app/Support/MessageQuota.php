@@ -43,10 +43,6 @@ class MessageQuota
 
     public static function used(Tenant $tenant, string $kind): int
     {
-        if (!Messaging::ready()) {
-            return 0;
-        }
-
         return self::base($tenant, $kind)->whereIn('status', self::SENT)
             ->where('sent_at', '>=', self::monthStart($tenant)->toIso8601String())
             ->count();
@@ -54,10 +50,6 @@ class MessageQuota
 
     public static function pending(Tenant $tenant, string $kind): int
     {
-        if (!Messaging::ready()) {
-            return 0;
-        }
-
         return self::base($tenant, $kind)->where('status', 'queued')->count();
     }
 
@@ -106,7 +98,7 @@ class MessageQuota
     {
         $limit = self::limit($tenant, $kind);
 
-        if (!$limit || !Notifier::available()) {
+        if (!$limit) {
             return;
         }
 

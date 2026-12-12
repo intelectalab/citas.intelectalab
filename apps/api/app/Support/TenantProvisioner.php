@@ -65,6 +65,10 @@ class TenantProvisioner
                 'tenant_id'  => $tenantId,
                 'company_id' => $company->id,
                 'name'       => $data['branch_name'] ?? 'Sede Principal',
+                'address'    => $data['address'] ?? null,
+                'district'   => $data['district'] ?? null,
+                'department' => $data['department'] ?? null,
+                'phone'      => $data['phone'] ?? null,
                 'timezone'   => $timezone,
                 'status'     => 'active',
             ]);

@@ -11,14 +11,11 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class Addons
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para los complementos: ejecuta php artisan migrate.';
-
     public const LIMITS = [
         'branches'       => 'Sedes',
         'users'          => 'Usuarios',
@@ -31,29 +28,14 @@ class Addons
 
     public const YEAR_MONTHS = 10;
 
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('saas_addons') && Schema::hasTable('tenant_addons');
-    }
-
     public static function catalog(bool $onlyActive = true): Collection
     {
-        if (!self::ready()) {
-            return collect();
-        }
-
         return DB::table('saas_addons')->when($onlyActive, fn ($q) => $q->where('status', 'active'))
             ->orderBy('presentation_order')->orderBy('name')->get();
     }
 
     public static function active(string $tenantId): Collection
     {
-        if (!self::ready()) {
-            return collect();
-        }
-
         return Rls::bypass(fn () => DB::table('tenant_addons as t')
             ->join('saas_addons as a', 'a.id', '=', 't.addon_id')
             ->where('t.tenant_id', $tenantId)
@@ -139,16 +121,15 @@ class Addons
 
     public static function dropIncluded(Subscription $subscription): array
     {
-        $plan = self::ready() ? SaaSPlan::find($subscription->plan_id) : null;
+        $plan = SaaSPlan::find($subscription->plan_id);
         $rows = $plan ? self::includedBy($subscription->tenant_id, $plan) : collect();
 
         if ($rows->isEmpty()) {
             return [];
         }
 
-        $reason = Schema::hasColumn('tenant_addons', 'removed_reason') ? ['removed_reason' => 'included'] : [];
         Rls::bypass(fn () => DB::table('tenant_addons')->whereIn('id', $rows->pluck('id')->all())
-            ->update(['status' => 'removed', 'removed_at' => now(), 'ends_at' => now(), 'updated_at' => now()] + $reason));
+            ->update(['status' => 'removed', 'removed_at' => now(), 'ends_at' => now(), 'updated_at' => now(), 'removed_reason' => 'included']));
         Subscriptions::forget($subscription->tenant_id);
 
         foreach ($rows as $row) {
@@ -160,10 +141,6 @@ class Addons
 
     public static function dropped(string $tenantId, int $days = 30): Collection
     {
-        if (!self::ready() || !Schema::hasColumn('tenant_addons', 'removed_reason')) {
-            return collect();
-        }
-
         return collect(Rls::bypass(fn () => DB::table('tenant_addons as t')
             ->join('saas_addons as a', 'a.id', '=', 't.addon_id')
             ->where('t.tenant_id', $tenantId)
@@ -177,7 +154,6 @@ class Addons
 
     public static function preview(Subscription $subscription, string $addonId, int $quantity): array
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
         $addon = self::addon($addonId);
         $quantity = max(1, $quantity);
         $row = self::current($subscription->tenant_id, $addon->id);
@@ -320,7 +296,8 @@ class Addons
                 'plan_payment_id' => $paymentId ?? $row?->plan_payment_id,
                 'requested_by'    => $userId,
                 'updated_at'      => now(),
-            ] + (Schema::hasColumn('tenant_addons', 'removed_reason') ? ['removed_reason' => null] : []);
+                'removed_reason'  => null,
+            ];
 
             if ($row) {
                 DB::table('tenant_addons')->where('id', $row->id)->update($values + ($owned ? [] : ['since' => now(), 'monthly_price' => $addon->monthly_price]));
@@ -357,7 +334,6 @@ class Addons
 
     public static function remove(Subscription $subscription, string $addonId, User $user): array
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
         $row = self::current($subscription->tenant_id, $addonId);
         abort_unless($row && self::owned($row) > 0, 404, 'Tu empresa no tiene ese complemento.');
         $name = DB::table('saas_addons')->where('id', $addonId)->value('name');
@@ -384,7 +360,6 @@ class Addons
 
     public static function keep(Subscription $subscription, string $addonId): string
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
         $row = self::current($subscription->tenant_id, $addonId);
         abort_unless($row && self::owned($row) > 0 && $row->ends_at, 422, 'Ese complemento no tiene un retiro programado.');
         Rls::bypass(fn () => DB::table('tenant_addons')->where('id', $row->id)->update(['ends_at' => null, 'updated_at' => now()]));
@@ -397,20 +372,12 @@ class Addons
 
     public static function expireDue(): int
     {
-        if (!self::ready()) {
-            return 0;
-        }
-
         return Rls::bypass(fn () => DB::table('tenant_addons')->where('status', 'active')->whereNotNull('ends_at')->where('ends_at', '<=', now())
             ->update(['status' => 'removed', 'removed_at' => now(), 'updated_at' => now()]));
     }
 
     public static function present(Tenant $tenant, ?Subscription $subscription): ?array
     {
-        if (!self::ready()) {
-            return null;
-        }
-
         $cycle = $subscription?->billing_cycle ?: 'monthly';
         $zone = $tenant->zone();
         $mine = self::active($tenant->id);

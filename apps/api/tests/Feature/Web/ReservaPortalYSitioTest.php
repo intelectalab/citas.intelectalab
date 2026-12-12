@@ -240,11 +240,7 @@ describe('registro desde el sitio', function () {
         t6Signup($this, ['email' => $email, 'sample_data' => true, 'accept_terms' => true])->assertCreated();
         $tenant = DB::table('users')->where('email', $email)->value('tenant_id');
 
-        if (\App\Support\SampleData::ready()) {
-            expect(DB::table('customers')->where('tenant_id', $tenant)->count())->toBeGreaterThan(0);
-        } else {
-            expect($tenant)->not->toBeNull();
-        }
+        expect(DB::table('customers')->where('tenant_id', $tenant)->count())->toBeGreaterThan(0);
     });
 });
 

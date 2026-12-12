@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Access;
@@ -15,14 +16,11 @@ use Illuminate\Validation\ValidationException;
 
 class SurveyController extends Controller
 {
+    use ResolvesTenant;
+
     private function tenant(Request $request, string $permission = 'surveys.view'): Tenant
     {
-        $user = $request->user();
-        abort_unless($user?->tenant_id, 403);
-        abort_unless($user->allows($permission), 403, Access::denial($permission, $user->tenant));
-        abort_unless(Surveys::ready(), 503, Surveys::NOT_READY);
-
-        return $user->tenant->loadMissing('settings');
+        return $this->permittedTenant($request, $permission, 'settings');
     }
 
     private function filters(Request $request, Tenant $tenant): array

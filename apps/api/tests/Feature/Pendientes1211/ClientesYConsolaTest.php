@@ -148,7 +148,7 @@ describe('aviso al cliente cuando se revisa su transferencia', function () {
         expect($ajustes)->toHaveKeys(['transfer_approved', 'transfer_rejected'])
             ->and(collect($ajustes['transfer_rejected']['variables'])->pluck('token')->all())->toContain('[Motivo]', '[Link]');
     });
-})->skip(fn () => !CustomerTransfers::ready(), 'Falta la tabla de comprobantes');
+});
 
 describe('reenviar un presupuesto', function () {
     beforeEach(function () {

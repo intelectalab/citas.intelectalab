@@ -79,7 +79,7 @@ class PortalLook
 
     private static function stored(Tenant $tenant): array
     {
-        $stored = Branding::ready() ? Branding::stored($tenant) : [];
+        $stored = Branding::stored($tenant);
 
         return [
             'portal'  => is_array($stored['portal'] ?? null) ? $stored['portal'] : [],

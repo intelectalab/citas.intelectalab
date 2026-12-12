@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CalendarDays, Clock, Edit2, Eye, MapPin, Power, Star, Store, Trash2, Users } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type MetricCardItem } from '@/app/components/ui/table/DataTable';
+import { allCard, CARD_TONES, filterCards, toggleCard, type FilterCard } from '@/app/components/ui/table/filterCards';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
@@ -21,10 +22,10 @@ const VIEWS = [
   { id: 'inactive', label: 'Inactivas' },
 ];
 
-const CARDS: { id: string; title: string; match: (b: Branch) => boolean; icon: React.ReactNode; color: string; active: string; hover: string }[] = [
-  { id: 'open', title: 'Abren hoy', match: (b) => b.today !== null && b.today.length > 0, icon: <Clock size={18} />, color: 'text-emerald-600', active: 'border-emerald-500 ring-2 ring-emerald-500/20', hover: 'hover:border-emerald-300' },
-  { id: 'no-hours', title: 'Sin horario definido', match: (b) => !b.has_hours, icon: <Clock size={18} />, color: 'text-amber-600', active: 'border-amber-500 ring-2 ring-amber-500/20', hover: 'hover:border-amber-300' },
-  { id: 'no-team', title: 'Sin nadie que atienda', match: (b) => b.professionals_count === 0, icon: <Users size={18} />, color: 'text-rose-700', active: 'border-rose-500 ring-2 ring-rose-500/20', hover: 'hover:border-rose-300' },
+const CARDS: (FilterCard & { match: (b: Branch) => boolean })[] = [
+  { id: 'open', title: 'Abren hoy', match: (b) => b.today !== null && b.today.length > 0, icon: <Clock size={18} />, ...CARD_TONES.emerald },
+  { id: 'no-hours', title: 'Sin horario definido', match: (b) => !b.has_hours, icon: <Clock size={18} />, ...CARD_TONES.amber },
+  { id: 'no-team', title: 'Sin nadie que atienda', match: (b) => b.professionals_count === 0, icon: <Users size={18} />, ...CARD_TONES.rose },
 ];
 
 const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors disabled:opacity-50';
@@ -121,22 +122,8 @@ export default function BranchesTable() {
   );
 
   const metricCards: MetricCardItem[] = view !== 'active' ? [] : [
-    {
-      title: list?.limit ? `Sucursales activas de ${list.limit}` : 'Sucursales activas',
-      value: list?.active ?? 0,
-      icon: <Store size={18} />,
-      iconColorClass: 'text-slate-500',
-      borderColorClass: !activeCard ? 'border-slate-400 ring-2 ring-slate-400/20' : 'hover:border-slate-300',
-      onClick: () => setActiveCard(''),
-    },
-    ...CARDS.map((item) => ({
-      title: item.title,
-      value: branches.filter(item.match).length,
-      icon: item.icon,
-      iconColorClass: item.color,
-      borderColorClass: activeCard === item.id ? item.active : item.hover,
-      onClick: () => setActiveCard((current) => (current === item.id ? '' : item.id)),
-    })),
+    allCard({ title: list?.limit ? `Sucursales activas de ${list.limit}` : 'Sucursales activas', value: list?.active ?? 0, icon: <Store size={18} />, selected: !activeCard, onClick: () => setActiveCard('') }),
+    ...filterCards(CARDS, activeCard, (item) => branches.filter(item.match).length, toggleCard(setActiveCard)),
     {
       title: 'Citas de hoy',
       value: branches.reduce((sum, b) => sum + b.appointments_today, 0),

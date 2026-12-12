@@ -71,9 +71,7 @@ class Customer extends Authenticatable
             $q->whereExists(fn ($s) => $s->selectRaw('1')->from('appointments as va')->whereColumn('va.customer_id', 'customers.id')->where('va.professional_id', $professionalId))
                 ->orWhereExists(fn ($s) => $s->selectRaw('1')->from('care_records as vr')->whereColumn('vr.customer_id', 'customers.id')->where('vr.professional_id', $professionalId));
 
-            if (\App\Support\CustomerProfile::fieldsReady()) {
-                $q->orWhere('customers.preferred_professional_id', $professionalId);
-            }
+            $q->orWhere('customers.preferred_professional_id', $professionalId);
         });
     }
 
@@ -85,7 +83,7 @@ class Customer extends Authenticatable
             return null;
         }
 
-        return \App\Support\CustomerProfile::fieldsReady() ? $branch : null;
+        return $branch;
     }
 
     private static function branchVisibility($query, User $user)

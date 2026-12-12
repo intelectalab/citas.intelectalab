@@ -6,20 +6,10 @@ use App\Models\SaaSPlan;
 use App\Models\Subscription;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class PlanCoupons
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar cupones de planes. Pide que se ejecute la actualización (php artisan migrate).';
-
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('saas_coupon_redemptions');
-    }
-
     public static function normalize(?string $code): string
     {
         return mb_strtoupper(trim((string) $code));
@@ -27,7 +17,7 @@ class PlanCoupons
 
     public static function find(string $code): ?object
     {
-        return self::ready() ? DB::table('saas_coupons')->where('code', self::normalize($code))->first() : null;
+        return DB::table('saas_coupons')->where('code', self::normalize($code))->first();
     }
 
     public static function problem(?object $coupon, ?string $planId = null): ?string
@@ -61,7 +51,6 @@ class PlanCoupons
 
     public static function check(string $code, ?string $planId = null, string $field = 'coupon'): object
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
         $coupon = self::find($code);
 
         if ($message = self::problem($coupon, $planId)) {
@@ -90,8 +79,6 @@ class PlanCoupons
 
     public static function redeem(Subscription $subscription, string $code, string $source = 'signup'): object
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
-
         return DB::transaction(function () use ($subscription, $code, $source) {
             $coupon = DB::table('saas_coupons')->where('code', self::normalize($code))->lockForUpdate()->first();
 
@@ -131,10 +118,6 @@ class PlanCoupons
 
     public static function active(Subscription $subscription): ?object
     {
-        if (!self::ready()) {
-            return null;
-        }
-
         return DB::table('saas_coupon_redemptions')->where('subscription_id', $subscription->id)->where('cycles_left', '>', 0)->orderByDesc('created_at')->first();
     }
 

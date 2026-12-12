@@ -21,7 +21,6 @@ class BillingController extends Controller
     {
         $user = $request->user();
         abort_unless($user->tenant_id, 403);
-        abort_unless(Subscriptions::ready(), 503, 'Falta actualizar la base de datos para el cobro del plan: ejecuta php artisan migrate.');
 
         if ($admin) {
             abort_unless(Subscriptions::manages($user), 403, Subscriptions::NO_PERMISSION);
@@ -95,9 +94,9 @@ class BillingController extends Controller
                 'status_label' => $statuses[$invoice->status_id]->name ?? 'Pagado',
                 'document'     => \App\Support\PlanInvoices::present($invoice),
             ])->values(),
-            'billing_details' => \App\Support\PlanInvoices::ready() ? \App\Support\PlanInvoices::billingOf($tenant) : null,
+            'billing_details' => \App\Support\PlanInvoices::billingOf($tenant),
             'exports'  => \App\Support\DataExports::listFor($tenant->id),
-            'exports_ready' => \App\Support\DataExports::ready(),
+            'exports_ready' => true,
             'plans'    => SaaSPlan::where('status', 'active')->where('is_public_catalog', true)->orderBy('presentation_order')
                 ->get(['id', 'name', 'price_monthly', 'price_yearly', 'currency', 'description', 'limits', 'modules'])
                 ->map(fn ($plan) => [
@@ -383,7 +382,7 @@ class BillingController extends Controller
     public function cancelPending(Request $request)
     {
         $subscription = $this->subscription($request);
-        abort_unless(Subscriptions::ready() && $subscription->pending_plan_id, 422, 'No hay un cambio de plan programado.');
+        abort_unless(filled($subscription->pending_plan_id), 422, 'No hay un cambio de plan programado.');
         $before = $subscription->only(['pending_plan_id', 'pending_billing_cycle']);
         $subscription->update(['pending_plan_id' => null, 'pending_billing_cycle' => null]);
         Subscriptions::forget($subscription->tenant_id);
@@ -429,7 +428,7 @@ class BillingController extends Controller
         $user = $request->user();
         abort_unless(Subscriptions::manages($user), 403, Subscriptions::NO_PERMISSION);
 
-        return response()->json(['items' => \App\Support\DataExports::listFor($user->tenant_id), 'ready' => \App\Support\DataExports::ready()]);
+        return response()->json(['items' => \App\Support\DataExports::listFor($user->tenant_id), 'ready' => true]);
     }
 
     public function transferOptions(Request $request)

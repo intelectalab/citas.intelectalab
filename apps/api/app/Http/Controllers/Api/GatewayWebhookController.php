@@ -22,7 +22,7 @@ class GatewayWebhookController extends Controller
 
     public function index(Request $request)
     {
-        return response()->json(['ready' => GatewayWebhooks::ready(), 'webhooks' => GatewayWebhooks::list($this->owner($request, false))]);
+        return response()->json(['ready' => true, 'webhooks' => GatewayWebhooks::list($this->owner($request, false))]);
     }
 
     public function retry(Request $request, string $webhook)
@@ -34,7 +34,7 @@ class GatewayWebhookController extends Controller
 
     public function platformIndex(Request $request)
     {
-        return response()->json(['ready' => GatewayWebhooks::ready(), 'webhooks' => GatewayWebhooks::list('platform')]);
+        return response()->json(['ready' => true, 'webhooks' => GatewayWebhooks::list('platform')]);
     }
 
     public function platformRetry(Request $request, string $webhook)

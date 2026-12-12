@@ -14,12 +14,12 @@ use App\Support\AppointmentFlow;
 use App\Support\AppointmentScheduler;
 use App\Support\Cart;
 use App\Support\Currency;
+use App\Support\Inactive;
 use App\Support\Invoicing;
 use App\Support\Sales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -87,7 +87,6 @@ class PosController extends SaleController
 
     public function board(Request $request)
     {
-        $this->assertReady();
         $tenant = $this->tenant($request);
         $user = $request->user();
         $branches = $this->branches($request, $tenant);
@@ -101,7 +100,7 @@ class PosController extends SaleController
             'branch_id'      => $branch?->id,
             'currency'       => Currency::of($tenant),
             'tax'            => ['rate' => $rules['tax_rate'], 'included' => $rules['prices_include_tax']],
-            'discounts'      => Sales::discountRules($tenant) + ['can_exceed' => $user->allows('pos.discount'), 'ready' => Sales::discountReady()],
+            'discounts'      => Sales::discountRules($tenant) + ['can_exceed' => $user->allows('pos.discount'), 'ready' => true],
             'products_ready' => Cart::productsEnabled($tenant),
             'can'            => [
                 'create'   => $user->allows('pos.create'),
@@ -143,7 +142,7 @@ class PosController extends SaleController
             ->with('status')
             ->orderBy('name')
             ->get()
-            ->reject(fn (Service $s) => $s->status?->slug === 'inactive' || !$s->offeredAt($branch?->id))
+            ->reject(fn (Service $s) => Inactive::is($s) || !$s->offeredAt($branch?->id))
             ->map(fn (Service $s) => [
                 'id'               => $s->id,
                 'name'             => $s->name,
@@ -158,7 +157,7 @@ class PosController extends SaleController
             ->with('status')
             ->orderBy('display_name')
             ->get()
-            ->reject(fn (Professional $p) => $p->status?->slug === 'inactive')
+            ->reject(Inactive::is(...))
             ->map(fn (Professional $p) => ['id' => $p->id, 'display_name' => $p->display_name])
             ->values();
 
@@ -202,7 +201,6 @@ class PosController extends SaleController
 
     public function preview(Request $request)
     {
-        $this->assertReady();
         $tenant = $this->tenant($request);
         $input = $this->cartInput($request);
         $sale = $request->filled('sale_id') ? $this->sale($request, $tenant, (string) $request->input('sale_id')) : null;
@@ -276,7 +274,6 @@ class PosController extends SaleController
 
     public function createSale(Request $request)
     {
-        $this->assertReady();
         $tenant = $this->tenant($request);
         $sale = Cart::save($tenant, $request->user(), $this->cartInput($request));
 
@@ -285,7 +282,6 @@ class PosController extends SaleController
 
     public function showSale(Request $request, string $sale)
     {
-        $this->assertReady();
         $tenant = $this->tenant($request);
 
         return response()->json(Cart::load($tenant, $this->sale($request, $tenant, $sale)));
@@ -293,7 +289,6 @@ class PosController extends SaleController
 
     public function updateSale(Request $request, string $sale)
     {
-        $this->assertReady();
         $tenant = $this->tenant($request);
         $this->sale($request, $tenant, $sale);
         $row = Cart::save($tenant, $request->user(), $this->cartInput($request), $sale);
@@ -321,16 +316,14 @@ class PosController extends SaleController
             ->leftJoin('appointments as a', 'a.id', '=', 'i.appointment_id')
             ->where('i.sale_id', $sale->id)
             ->where('i.item_type', 'service')
-            ->when(Schema::hasColumn('sale_items', 'position'), fn ($q) => $q->orderBy('i.position'))
+            ->orderBy('i.position')
             ->first(['i.reference_id', 'i.professional_id', 'i.description', 'a.professional_id as appointment_professional_id', 'a.customer_dependent_id']);
 
         if (!$line || !$line->reference_id) {
             return null;
         }
 
-        $days = Schema::hasColumn('services', 'recall_days')
-            ? (int) DB::table('services')->where('tenant_id', $tenant->id)->where('id', $line->reference_id)->value('recall_days')
-            : 0;
+        $days = (int) DB::table('services')->where('tenant_id', $tenant->id)->where('id', $line->reference_id)->value('recall_days');
         $from = $days > 0 ? 'service' : null;
 
         if ($days <= 0) {
@@ -383,7 +376,6 @@ class PosController extends SaleController
 
     public function chargeShow(Request $request, string $sale)
     {
-        $this->assertReady();
         $tenant = $this->tenant($request);
 
         return response()->json($this->saleContext($tenant, $this->sale($request, $tenant, $sale)));
@@ -391,7 +383,6 @@ class PosController extends SaleController
 
     public function pay(Request $request, string $sale)
     {
-        $this->assertReady();
         $tenant = $this->tenant($request);
         $user = $request->user();
         $row = $this->sale($request, $tenant, $sale);
@@ -425,7 +416,6 @@ class PosController extends SaleController
 
     public function invoice(Request $request, string $sale)
     {
-        $this->assertReady();
         $tenant = $this->tenant($request);
         $row = $this->sale($request, $tenant, $sale);
         abort_unless($row->status === 'paid', 422, 'El comprobante se emite cuando la venta está pagada.');
@@ -461,7 +451,7 @@ class PosController extends SaleController
             ->with('status')
             ->orderBy('display_name')
             ->get()
-            ->reject(fn (Professional $p) => $p->status?->slug === 'inactive')
+            ->reject(Inactive::is(...))
             ->map(function (Professional $professional) use ($scheduler, $service, $branch, $now) {
                 $check = $scheduler->check($service, $professional, $branch, $now, (int) $service->duration_minutes);
                 $slots = collect($scheduler->slots($service, $branch, $now, $professional)[0]['slots'] ?? [])

@@ -3,23 +3,11 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class BranchHours
 {
-    public static function available(): bool
-    {
-        static $has = null;
-
-        return $has ??= Schema::hasTable('branch_hours');
-    }
-
     public static function of(string $branchId): array
     {
-        if (!self::available()) {
-            return [];
-        }
-
         $hours = [];
 
         foreach (DB::table('branch_hours')->where('branch_id', $branchId)->orderBy('weekday')->orderBy('opens_local')->get() as $row) {
@@ -31,10 +19,6 @@ class BranchHours
 
     public static function replace(string $tenantId, string $branchId, array $ranges): void
     {
-        if (!self::available()) {
-            return;
-        }
-
         DB::transaction(function () use ($tenantId, $branchId, $ranges) {
             DB::table('branch_hours')->where('branch_id', $branchId)->delete();
 

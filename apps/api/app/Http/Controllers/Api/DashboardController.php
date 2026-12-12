@@ -17,7 +17,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use App\Support\Access;
 use App\Support\Currency;
 
@@ -85,7 +84,7 @@ class DashboardController extends Controller
 
         $monthAgo = $dayStart->copy()->subDays($days - 1);
         $currency = Currency::of($tenant);
-        $value = Currency::ready() ? "coalesce(sum(price) filter (where appointments.currency = '{$currency}'), 0) as value" : 'coalesce(sum(price), 0) as value';
+        $value = "coalesce(sum(price) filter (where appointments.currency = '{$currency}'), 0) as value";
         $byStatus = $between($appointments(), $monthAgo, $now)->select('appointments.status', DB::raw('count(*) as total'), DB::raw($value))->groupBy('status')->get()->keyBy('status');
         $attended = (int) ($byStatus[AppointmentFlow::COMPLETED]->total ?? 0);
         $noShow = (int) ($byStatus[AppointmentFlow::NO_SHOW]->total ?? 0);
@@ -120,7 +119,7 @@ class DashboardController extends Controller
                 ->when($own, fn ($q) => $q->where('professional_id', $own))->count(), 'href' => '/records'];
         }
 
-        if ($tenant->hasModule('walkin') && $user->allows('walkin.view') && \App\Support\Walkin::ready()) {
+        if ($tenant->hasModule('walkin') && $user->allows('walkin.view')) {
             $pending[] = [
                 'key'   => 'walkin',
                 'count' => \App\Models\WalkinEntry::where('tenant_id', $tenant->id)
@@ -161,7 +160,7 @@ class DashboardController extends Controller
             ->orderByDesc('created_at')->limit(8)->get();
 
         $money = $own || $user->allows('reports.money') || $user->allows('sales.view');
-        $revenue = !$own && $money && \App\Support\Sales::ready() && $tenant->hasModule('pos') ? \App\Support\HomeBoard::revenue($tenant, $limit, $dayStart) : null;
+        $revenue = !$own && $money && $tenant->hasModule('pos') ? \App\Support\HomeBoard::revenue($tenant, $limit, $dayStart) : null;
         $stockList = $tenant->hasModule('inventory') && ($user->allows('products.view') || $user->allows('inventory.view')) && AppointmentFlow::rule($tenant, 'inventory.alert_min_stock') ? \App\Support\HomeBoard::lowStock($tenant, $limit) : [];
 
         return response()->json([
@@ -242,13 +241,11 @@ class DashboardController extends Controller
                     ->whereColumn('b.starts_at', '<', 'appointments.ends_at')
                     ->whereColumn('b.ends_at', '>', 'appointments.starts_at'));
 
-                if (Schema::hasTable('holidays')) {
-                    $q->orWhereExists(fn ($sub) => $sub->from('holidays as h')
-                        ->whereColumn('h.tenant_id', 'appointments.tenant_id')
-                        ->where('h.closed', true)
-                        ->where(fn ($w) => $w->whereNull('h.branch_id')->orWhereColumn('h.branch_id', 'appointments.branch_id'))
-                        ->whereRaw('h.date = (appointments.starts_at AT TIME ZONE ?)::date', [$timezone]));
-                }
+                $q->orWhereExists(fn ($sub) => $sub->from('holidays as h')
+                    ->whereColumn('h.tenant_id', 'appointments.tenant_id')
+                    ->where('h.closed', true)
+                    ->where(fn ($w) => $w->whereNull('h.branch_id')->orWhereColumn('h.branch_id', 'appointments.branch_id'))
+                    ->whereRaw('h.date = (appointments.starts_at AT TIME ZONE ?)::date', [$timezone]));
             })
             ->count();
     }
@@ -258,7 +255,7 @@ class DashboardController extends Controller
         return round((float) DB::table('payments')
             ->where('tenant_id', $tenantId)
             ->whereIn('status', ['confirmed', 'refunded'])
-            ->when(Currency::ready(), fn ($q) => $q->where('currency', $currency))
+            ->where('currency', $currency)
             ->when($branchId, fn ($q, $id) => $q->where('branch_id', $id))
             ->whereRaw('coalesce(confirmed_at, created_at) >= ?', [$from->copy()->utc()->toIso8601String()])
             ->whereRaw('coalesce(confirmed_at, created_at) < ?', [$to->copy()->utc()->toIso8601String()])
@@ -267,10 +264,6 @@ class DashboardController extends Controller
 
     private function otherCollected(string $tenantId, string $currency, ?string $branchId, Carbon $from, Carbon $to): array
     {
-        if (!Currency::ready()) {
-            return [];
-        }
-
         return DB::table('payments')
             ->where('tenant_id', $tenantId)
             ->whereIn('status', ['confirmed', 'refunded'])

@@ -7,7 +7,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -38,15 +37,6 @@ class Sales
         'pending' => 'Por cobrar', 'partial' => 'Pago parcial', 'paid' => 'Pagada',
         'void' => 'Anulada', 'partially_refunded' => 'Devuelta en parte', 'refunded' => 'Devuelta',
     ];
-
-    public const NOT_READY = 'Falta actualizar la base de datos para usar ventas y caja: ejecuta php artisan migrate.';
-
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('cash_registers') && Schema::hasTable('invoices') && Schema::hasTable('sale_refunds') && Schema::hasColumn('sales', 'code');
-    }
 
     public static function rules(Tenant $tenant): array
     {
@@ -87,13 +77,6 @@ class Sales
         ];
     }
 
-    public static function discountReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasColumn('sales', 'manual_discount');
-    }
-
     public static function discountRules(Tenant $tenant): array
     {
         return [
@@ -114,7 +97,7 @@ class Sales
 
     public static function mustPayFirst(Tenant $tenant): bool
     {
-        return $tenant->hasModule('pos') && self::ready() && (bool) AppointmentFlow::rule($tenant, 'pos.pay_before_service');
+        return $tenant->hasModule('pos') && (bool) AppointmentFlow::rule($tenant, 'pos.pay_before_service');
     }
 
     public static function holding(string $appointmentId)
@@ -124,7 +107,7 @@ class Sales
 
     public static function appointmentPaid(string $tenantId, string $appointmentId): bool
     {
-        if (Packages::ready() && DB::table('appointments')->where('id', $appointmentId)->whereNotNull('customer_package_id')->exists()) {
+        if (DB::table('appointments')->where('id', $appointmentId)->whereNotNull('customer_package_id')->exists()) {
             return true;
         }
 
@@ -137,13 +120,11 @@ class Sales
 
     public static function paidAppointments(string $tenantId, array $appointmentIds): array
     {
-        if ($appointmentIds === [] || !self::ready()) {
+        if ($appointmentIds === []) {
             return [];
         }
 
-        $byPackage = Packages::ready()
-            ? DB::table('appointments')->where('tenant_id', $tenantId)->whereIn('id', $appointmentIds)->whereNotNull('customer_package_id')->pluck('id')->all()
-            : [];
+        $byPackage = DB::table('appointments')->where('tenant_id', $tenantId)->whereIn('id', $appointmentIds)->whereNotNull('customer_package_id')->pluck('id')->all();
 
         $bySale = DB::table('sale_items as i')->join('sales as s', 's.id', '=', 'i.sale_id')
             ->where('s.tenant_id', $tenantId)
@@ -340,7 +321,7 @@ class Sales
         if ($isPaid) {
             Inventory::deductForSale($tenant, $sale, $user, strict: true);
             Invoicing::issueOnPayment($tenant, $sale, $doc, $user);
-            $packages = Packages::issueForSale($tenant, $sale, $user);
+            $packages = PackageSales::issueForSale($tenant, $sale, $user);
             $memberships = Memberships::issueForSale($tenant, $sale, $user);
             $giftCards = Loyalty::issueForSale($tenant, $sale, $user);
             Loyalty::earnForSale($tenant, $sale, $user);
@@ -432,7 +413,7 @@ class Sales
             'currency'           => $sale->currency ?? Currency::DEFAULT,
             'created_at'         => $iso($sale->created_at),
             'paid_at'            => $iso($sale->paid_at),
-            'items'              => DB::table('sale_items')->where('sale_id', $sale->id)->when(Schema::hasColumn('sale_items', 'position'), fn ($q) => $q->orderBy('position'))->get(['id', 'description', 'quantity', 'unit_price', 'discount', 'total'])
+            'items'              => DB::table('sale_items')->where('sale_id', $sale->id)->orderBy('position')->get(['id', 'description', 'quantity', 'unit_price', 'discount', 'total'])
                 ->map(fn ($i) => ['id' => $i->id, 'description' => $i->description, 'quantity' => (float) $i->quantity, 'unit_price' => round((float) $i->unit_price, 2), 'discount' => round((float) $i->discount, 2), 'total' => round((float) $i->total, 2)])
                 ->values(),
             'payments'           => $payments->map(fn ($p) => [
@@ -450,7 +431,7 @@ class Sales
             'coupon'             => Coupons::ofSale($sale->id, $sale->currency ?? null),
             'invoice'            => Invoicing::present(Invoicing::ofSale($sale->id)),
             'refunded'           => Refunds::total($sale->id),
-            'deposit'            => PaymentLinks::ready() ? PaymentLinks::depositPaid($sale->id) : 0.0,
+            'deposit'            => PaymentLinks::depositPaid($sale->id),
             'deposit_outcome'    => $sale->deposit_outcome ?? null,
             'free'               => $sale->status !== 'void' && Invoicing::nothingBilled($sale),
             'tip_professional'   => !empty($sale->tip_professional_id) ? ['id' => $sale->tip_professional_id, 'name' => DB::table('professionals')->where('id', $sale->tip_professional_id)->value('display_name')] : null,

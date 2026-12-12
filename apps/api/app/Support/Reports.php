@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class Reports
 {
@@ -205,9 +204,7 @@ class Reports
 
     private function byTax(): array
     {
-        $detail = Taxes::itemsReady();
-        $row = $this->sales()->selectRaw('coalesce(sum(s.total - s.tip - s.tax), 0) AS net, coalesce(sum(s.tax), 0) AS tax'
-            . ($detail ? ", coalesce(sum((s.tax_detail->>'exonerated')::numeric), 0) AS exonerated, coalesce(sum((s.tax_detail->>'unaffected')::numeric), 0) AS unaffected" : ', 0 AS exonerated, 0 AS unaffected'))->first();
+        $row = $this->sales()->selectRaw("coalesce(sum(s.total - s.tip - s.tax), 0) AS net, coalesce(sum(s.tax), 0) AS tax, coalesce(sum((s.tax_detail->>'exonerated')::numeric), 0) AS exonerated, coalesce(sum((s.tax_detail->>'unaffected')::numeric), 0) AS unaffected")->first();
         $exonerated = round((float) $row->exonerated, 2);
         $unaffected = round((float) $row->unaffected, 2);
 
@@ -265,7 +262,7 @@ class Reports
 
     private function classAttendees(): ?int
     {
-        if (!\Illuminate\Support\Facades\Schema::hasTable('class_enrollments') || !$this->tenant->hasModule('classes')) {
+        if (!$this->tenant->hasModule('classes')) {
             return null;
         }
 
@@ -308,10 +305,6 @@ class Reports
 
     public function byChannel(): ?array
     {
-        if (!Channels::ready()) {
-            return null;
-        }
-
         return $this->appointments()->whereIn('a.source', ['online', 'portal'])->where('a.status', '!=', AppointmentFlow::CANCELLED)
             ->groupBy('a.source', 'a.channel')
             ->selectRaw('a.source, a.channel, count(*) AS total, count(*) FILTER (WHERE a.status = ?) AS completed', [AppointmentFlow::COMPLETED])
@@ -447,7 +440,7 @@ class Reports
 
     public function withGoals(array $rows): array
     {
-        if (!$rows || !Schema::hasColumn('professionals', 'goal_month')) {
+        if (!$rows) {
             return $rows;
         }
 

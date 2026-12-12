@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Schema;
 
 class AvailabilityBlock extends Model
 {
@@ -44,23 +43,9 @@ class AvailabilityBlock extends Model
         'repeat_label',
     ];
 
-    public static function hasSeries(): bool
-    {
-        static $has = null;
-
-        return $has ??= Schema::hasColumn('availability_blocks', 'series_id');
-    }
-
-    public static function hasKind(): bool
-    {
-        static $has = null;
-
-        return $has ??= Schema::hasColumn('availability_blocks', 'kind');
-    }
-
     public function kindKey(): string
     {
-        return $this->kind ?: (self::hasKind() ? self::KIND_OTHER : self::KIND_VACATION);
+        return $this->kind ?: self::KIND_OTHER;
     }
 
     public function isOverridable(): bool

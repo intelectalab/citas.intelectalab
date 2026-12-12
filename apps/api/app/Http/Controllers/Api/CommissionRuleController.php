@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Audit;
 use App\Support\Cart;
 use App\Support\Commissions;
+use App\Support\Inactive;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -15,16 +17,9 @@ use Illuminate\Validation\ValidationException;
 
 class CommissionRuleController extends Controller
 {
+    use ResolvesTenant;
+
     private const COLUMNS = ['r.*', 'p.display_name as professional_name', 's.name as service_name', 'pr.name as product_name', 'c.name as category_name'];
-
-    private function tenant(Request $request): Tenant
-    {
-        $user = $request->user();
-        abort_unless($user->tenant, 403);
-        abort_unless(Commissions::ready(), 503, Commissions::NOT_READY);
-
-        return $user->tenant;
-    }
 
     private function rows(string $tenantId)
     {
@@ -67,7 +62,7 @@ class CommissionRuleController extends Controller
 
     public function index(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $products = Cart::productsEnabled($tenant);
         $own = \App\Support\Access::ownProfessionalId($request->user());
         $rules = $this->rows($tenant->id)
@@ -81,18 +76,18 @@ class CommissionRuleController extends Controller
             'base'          => Commissions::rules($tenant)['base'],
             'on_products'   => Commissions::rules($tenant)['on_products'],
             'professionals' => DB::table('professionals')->where('tenant_id', $tenant->id)
-                ->where(fn ($q) => $q->whereNull('status_id')->orWhereNotIn('status_id', DB::table('statuses')->where('slug', 'inactive')->select('id')))
+                ->tap(fn ($q) => Inactive::skip($q, 'status_id'))
                 ->when($own !== null, fn ($q) => $own === 'none' ? $q->whereRaw('false') : $q->where('id', $own))
                 ->orderBy('display_name')->get(['id', 'display_name as name', 'commission_percent']),
             'services'      => DB::table('services')->where('tenant_id', $tenant->id)->orderBy('name')->get(['id', 'name', 'price', 'category_id']),
-            'categories'    => DB::table('service_categories')->where('tenant_id', $tenant->id)->orderBy('name')->get(\App\Support\CatalogExtras::categoryColor() ? ['id', 'name', 'color'] : ['id', 'name']),
+            'categories'    => DB::table('service_categories')->where('tenant_id', $tenant->id)->orderBy('name')->get(['id', 'name', 'color']),
             'product_list'  => $products ? DB::table('products')->where('tenant_id', $tenant->id)->whereNull('deleted_at')->where('status', 'active')->whereIn('kind', Cart::SELLABLE)->orderBy('name')->get(['id', 'name', 'price']) : [],
         ]);
     }
 
     public function professional(Request $request, string $professional)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $user = $request->user();
         $pro = DB::table('professionals')->where('tenant_id', $tenant->id)->where('id', $professional)->first();
         abort_unless($pro, 404);
@@ -225,7 +220,7 @@ class CommissionRuleController extends Controller
 
     public function store(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $values = $this->validated($request, $tenant);
         $id = (string) Str::uuid();
 
@@ -240,7 +235,7 @@ class CommissionRuleController extends Controller
 
     public function update(Request $request, string $rule)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = DB::table('commission_rules')->where('tenant_id', $tenant->id)->where('id', $rule)->first();
         abort_unless($row, 404);
         $values = $this->validated($request, $tenant, $row->id);
@@ -257,7 +252,7 @@ class CommissionRuleController extends Controller
 
     public function destroy(Request $request, string $rule)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = DB::table('commission_rules')->where('tenant_id', $tenant->id)->where('id', $rule)->first();
         abort_unless($row, 404);
 
@@ -270,7 +265,7 @@ class CommissionRuleController extends Controller
 
     public function preview(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $data = $request->validate([
             'professional_id' => 'required|uuid',
             'kind'            => ['required', Rule::in(['service', 'product'])],

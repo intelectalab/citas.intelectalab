@@ -6,7 +6,6 @@ use App\Models\PlatformAuditLog;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class PlatformLog
@@ -31,13 +30,6 @@ class PlatformLog
         'tenant.deleted_after_term'    => ['Borró la empresa al cumplirse el plazo pedido desde la consola', 'companies'],
     ];
 
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('platform_audit_logs');
-    }
-
     public static function format(int $number): string
     {
         return self::PREFIX . '-' . str_pad((string) $number, self::DIGITS, '0', STR_PAD_LEFT);
@@ -57,10 +49,6 @@ class PlatformLog
 
     public static function record(array $data): ?string
     {
-        if (!self::ready()) {
-            return null;
-        }
-
         try {
             return Rls::bypass(function () use ($data) {
                 $number = (int) DB::selectOne("select nextval('platform_audit_logs_number_seq') as n")->n;
@@ -116,10 +104,6 @@ class PlatformLog
 
     public static function exists(string $action, string $tenantId, array $match = []): bool
     {
-        if (!self::ready()) {
-            return false;
-        }
-
         return Rls::bypass(function () use ($action, $tenantId, $match) {
             $query = DB::table('platform_audit_logs')->where('action', $action)->where('tenant_id', $tenantId);
 

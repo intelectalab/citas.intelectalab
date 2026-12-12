@@ -15,7 +15,6 @@ use App\Support\Payments\PaymentProvider;
 use App\Support\Payments\SimulatedPaymentProvider;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -52,16 +51,7 @@ class PaymentLinks
 
     public const SLOT_TAKEN = 'Ese horario se acaba de ocupar. Elige otro.';
 
-    public const NOT_READY = 'Falta actualizar la base de datos para usar los links de pago: ejecuta php artisan migrate.';
-
     public const HOLD_MINUTES = 10;
-
-    public static function holdReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= self::ready() && Schema::hasColumn('payment_links', 'held_until');
-    }
 
     public static function holdUntil(mixed $expiresAt): Carbon
     {
@@ -69,14 +59,6 @@ class PaymentLinks
         $expires = Carbon::parse($expiresAt);
 
         return $expires->lt($hold) ? $expires : $hold;
-    }
-
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('payment_links') && Schema::hasTable('payment_events')
-            && Schema::hasColumn('sales', 'deposit_outcome') && Schema::hasColumn('services', 'deposit_type');
     }
 
     public const PREFERENCE = ['culqi', 'niubiz', 'izipay', 'mercadopago'];
@@ -143,7 +125,7 @@ class PaymentLinks
 
     public static function available(Tenant|string $tenant): bool
     {
-        return self::ready() && (self::provider($tenant) !== null || CustomerTransfers::enabled($tenant instanceof Tenant ? $tenant->id : $tenant));
+        return self::provider($tenant) !== null || CustomerTransfers::enabled($tenant instanceof Tenant ? $tenant->id : $tenant);
     }
 
     public static function providerFor(string $tenantId, string $key): ?PaymentProvider
@@ -176,7 +158,7 @@ class PaymentLinks
 
     public static function priceAt(object $service, ?string $branchId): float
     {
-        if ($branchId && !empty($service->id) && \App\Models\Service::branchPricesReady()) {
+        if ($branchId && !empty($service->id)) {
             $price = DB::table('service_branch_prices')->where('service_id', $service->id)->where('branch_id', $branchId)->value('price');
             if ($price !== null) {
                 return (float) $price;
@@ -211,10 +193,6 @@ class PaymentLinks
 
     public static function expireDue(?string $tenantId = null): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         DB::table('payment_links')
             ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
             ->where('status', 'pending')
@@ -228,7 +206,7 @@ class PaymentLinks
     {
         $sales = DB::table('sales')
             ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
-            ->where('notes', Packages::ONLINE_NOTE)
+            ->where('notes', PackageSales::ONLINE_NOTE)
             ->where(fn ($q) => $q->where(fn ($p) => $p->where('status', 'pending')->where('paid', 0))
                 ->orWhere(fn ($p) => $p->where('status', 'partial')->whereNotExists(fn ($x) => $x->from('payments')->whereColumn('payments.sale_id', 'sales.id')->where('payments.status', 'confirmed')->where('payments.method', '!=', 'points'))))
             ->whereNotExists(fn ($q) => $q->from('payment_links')->whereColumn('payment_links.sale_id', 'sales.id')->whereIn('payment_links.status', ['pending', 'confirming', 'review']))
@@ -249,10 +227,6 @@ class PaymentLinks
 
     public static function latestForSale(string $saleId): ?object
     {
-        if (!self::ready()) {
-            return null;
-        }
-
         $link = DB::table('payment_links')->where('sale_id', $saleId)->orderByRaw("status = 'pending' desc")->orderByDesc('created_at')->first();
 
         if ($link && self::check($link)) {
@@ -326,7 +300,7 @@ class PaymentLinks
             'ends_at'               => $end->copy()->utc(),
             'notes'                 => $notes,
             'expires_at'            => now()->addMinutes($minutes),
-        ] + (self::holdReady() ? ['held_until' => self::holdUntil(now()->addMinutes($minutes))] : []) + Channels::linkColumn());
+        ] + ['held_until' => self::holdUntil(now()->addMinutes($minutes))] + Channels::linkColumn());
     }
 
     private static function create(Tenant $tenant, array $values): object
@@ -383,10 +357,6 @@ class PaymentLinks
 
     public static function cancelForSale(string $saleId, string $reason): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         DB::table('payment_links')->where('sale_id', $saleId)->whereIn('status', ['pending', 'confirming'])
             ->update(['status' => 'cancelled', 'cancel_reason' => mb_substr($reason, 0, 255), 'updated_at' => now()]);
     }
@@ -418,10 +388,6 @@ class PaymentLinks
 
     public static function publicView(string $token): ?array
     {
-        if (!self::ready()) {
-            return null;
-        }
-
         $link = DB::table('payment_links')->where('token', $token)->first();
 
         if (!$link) {
@@ -465,7 +431,7 @@ class PaymentLinks
             'status'       => $link->status,
             'status_label' => self::STATUS_LABELS[$link->status] ?? $link->status,
             'purpose'      => $link->purpose,
-            'online_package' => $link->sale_id && DB::table('sales')->where('id', $link->sale_id)->value('notes') === Packages::ONLINE_NOTE,
+            'online_package' => $link->sale_id && DB::table('sales')->where('id', $link->sale_id)->value('notes') === PackageSales::ONLINE_NOTE,
             'amount'       => round((float) $link->amount, 2),
             'currency'     => $link->currency,
             'currency_info' => Currency::present($link->currency),
@@ -487,8 +453,8 @@ class PaymentLinks
             'booking'      => $booking,
             'appointment'  => $link->appointment_id ? DB::table('appointments')->where('id', $link->appointment_id)->value('code') : null,
             'culqi'        => $link->status === 'pending' && $link->provider === 'culqi' ? self::culqiCheckout($link, $company->trade_name ?? $tenant->name) : null,
-            'transfer'     => CustomerTransfers::ready() ? CustomerTransfers::publicOptions($link) : null,
-            'voucher'      => CustomerTransfers::ready() ? CustomerTransfers::voucherView($link) : null,
+            'transfer'     => CustomerTransfers::publicOptions($link),
+            'voucher'      => CustomerTransfers::voucherView($link),
             'conversion'   => BookingConversion::view($tenant, $link, $booking),
         ];
     }
@@ -668,7 +634,7 @@ class PaymentLinks
 
     public static function rehold(object $link): void
     {
-        if (!self::holdReady() || $link->status !== 'pending' || $link->purpose !== 'deposit') {
+        if ($link->status !== 'pending' || $link->purpose !== 'deposit') {
             return;
         }
 
@@ -723,13 +689,6 @@ class PaymentLinks
         return self::handle($link->provider, $event);
     }
 
-    public static function confirmReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= self::ready() && Schema::hasColumn('payment_links', 'confirming_at');
-    }
-
     public static function waitsForNotice(string $provider): bool
     {
         return in_array($provider, self::WEBHOOK_PROVIDERS, true);
@@ -737,13 +696,9 @@ class PaymentLinks
 
     public static function markConfirming(object $link, string $provider, array $event): array
     {
-        if (!self::confirmReady()) {
-            return self::handle($provider, $event, $link->tenant_id);
-        }
-
         $values = ['status' => 'confirming', 'updated_at' => now(), 'confirming_at' => now(), 'gateway_reference' => mb_substr((string) ($event['external_id'] ?? $event['reference'] ?? ''), 0, 120) ?: null];
 
-        if ($link->purpose === 'deposit' && self::holdReady()) {
+        if ($link->purpose === 'deposit') {
             $values['held_until'] = now()->addDay();
         }
 
@@ -760,10 +715,6 @@ class PaymentLinks
 
     public static function checkPending(): int
     {
-        if (!self::ready()) {
-            return 0;
-        }
-
         $count = 0;
 
         DB::table('payment_links')
@@ -844,10 +795,6 @@ class PaymentLinks
 
     public static function checkConfirming(): int
     {
-        if (!self::confirmReady()) {
-            return 0;
-        }
-
         $count = 0;
 
         DB::table('payment_links')
@@ -915,7 +862,7 @@ class PaymentLinks
 
             if ($event['type'] === 'payment.rejected') {
                 if ($link->status === 'confirming') {
-                    DB::table('payment_links')->where('id', $link->id)->update(['status' => 'pending', 'updated_at' => now()] + ($link->purpose === 'deposit' && self::holdReady() ? ['held_until' => self::holdUntil($link->expires_at)] : []));
+                    DB::table('payment_links')->where('id', $link->id)->update(['status' => 'pending', 'updated_at' => now()] + ($link->purpose === 'deposit' ? ['held_until' => self::holdUntil($link->expires_at)] : []));
                 }
 
                 self::log($link, $provider, $event, 'processed', 'Pago rechazado: el cliente puede intentarlo de nuevo.');
@@ -1055,7 +1002,7 @@ class PaymentLinks
             'idempotency_key'    => 'link:' . $link->id,
             'created_by'         => $link->created_by,
             'created_at'         => now(),
-        ] + Currency::column($link->currency) + (isset($event['fee']) && Reconciliation::ready() ? ['fee_amount' => max(0, round((float) $event['fee'], 2))] : []));
+        ] + Currency::column($link->currency) + (isset($event['fee']) ? ['fee_amount' => max(0, round((float) $event['fee'], 2))] : []));
 
         return $paymentId;
     }
@@ -1078,7 +1025,7 @@ class PaymentLinks
 
         if ($isPaid) {
             Invoicing::issueOnPayment($tenant, $sale, Invoicing::validated($tenant, ['doc_type' => Invoicing::FACTURA === Invoicing::defaultType($tenant) ? Invoicing::types($tenant)[0] : Invoicing::defaultType($tenant)]), null);
-            Packages::issueForSale($tenant, $sale, null);
+            PackageSales::issueForSale($tenant, $sale, null);
             Memberships::issueForSale($tenant, $sale, null);
             Loyalty::issueForSale($tenant, $sale, null);
             Inventory::deductForSale($tenant, $sale, null);
@@ -1088,7 +1035,7 @@ class PaymentLinks
             Webhooks::salePaid($tenant->id, $sale);
         }
 
-        if (Quotes::ready() && ($quote = DB::table('quotes')->where('tenant_id', $tenant->id)->where('sale_id', $sale->id)->first())) {
+        if ($quote = DB::table('quotes')->where('tenant_id', $tenant->id)->where('sale_id', $sale->id)->first()) {
             Quotes::syncInstallmentsWithSale($tenant->id, $quote);
         }
 
@@ -1159,7 +1106,7 @@ class PaymentLinks
             'status'                => AppointmentFlow::CONFIRMED,
             'source'                => 'online',
             'price'                 => $service->priceAt($link->branch_id),
-        ] + Currency::column($tenant) + (!empty($link->channel) && Channels::ready() ? ['channel' => $link->channel] : []) + [
+        ] + Currency::column($tenant) + (!empty($link->channel) ? ['channel' => $link->channel] : []) + [
             'notes'                 => $link->notes,
             'confirmed_at'          => now(),
             'created_by'            => null,
@@ -1211,10 +1158,6 @@ class PaymentLinks
     public static function appointmentChanged(Tenant $tenant, Appointment $appointment, ?string $from, string $to): void
     {
         try {
-            if (!self::ready()) {
-                return;
-            }
-
             if (!in_array($to, AppointmentFlow::RELEASED, true)) {
                 self::invalidateClashing($tenant, $appointment);
 
@@ -1277,7 +1220,7 @@ class PaymentLinks
 
     public static function staffDeposit(Tenant $tenant, Appointment $appointment, ?object $sale): ?float
     {
-        if (!self::ready() || !self::available($tenant) || !in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true) || !$appointment->starts_at->isFuture() || ($sale && (float) $sale->paid > 0)) {
+        if (!self::available($tenant) || !in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true) || !$appointment->starts_at->isFuture() || ($sale && (float) $sale->paid > 0)) {
             return null;
         }
 
@@ -1289,7 +1232,7 @@ class PaymentLinks
 
     public static function releaseNotice(Tenant $tenant, Appointment $appointment): ?array
     {
-        if (!Sales::ready() || in_array($appointment->status, [...AppointmentFlow::RELEASED, AppointmentFlow::COMPLETED], true)) {
+        if (in_array($appointment->status, [...AppointmentFlow::RELEASED, AppointmentFlow::COMPLETED], true)) {
             return null;
         }
 
@@ -1300,7 +1243,7 @@ class PaymentLinks
         }
 
         $currency = $sale->currency ?? Currency::of($tenant);
-        $deposit = self::ready() ? self::depositPaid($sale->id) : 0.0;
+        $deposit = self::depositPaid($sale->id);
         $plain = 'Esta cita ya tiene pagado ' . Currency::format((float) $sale->paid, $currency) . " (venta {$sale->code}). Si la ";
         $after = ', la venta no cambia sola: si corresponde, haz la devolución desde Ventas.';
 
@@ -1324,7 +1267,7 @@ class PaymentLinks
 
     public static function onCancel(Tenant $tenant): string
     {
-        return AppointmentFlow::rule($tenant, 'booking.deposit_on_cancel') === 'refund' || !CustomerCredit::ready() ? 'refund' : 'credit';
+        return AppointmentFlow::rule($tenant, 'booking.deposit_on_cancel') === 'refund' ? 'refund' : 'credit';
     }
 
     private static function retain(Tenant $tenant, object $sale, Appointment $appointment, float $deposit, string $to): void
@@ -1404,10 +1347,6 @@ class PaymentLinks
 
     public static function afterRefund(object $sale): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         $fresh = DB::table('sales')->where('id', $sale->id)->first();
 
         if ($fresh && $fresh->deposit_outcome === 'refund_due' && (float) $fresh->paid <= 0.001) {
@@ -1420,10 +1359,6 @@ class PaymentLinks
 
     public static function forCustomer(string $tenantId, string $customerId): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         self::expireDue($tenantId);
 
         return DB::table('payment_links')
@@ -1433,7 +1368,7 @@ class PaymentLinks
             ->orderByDesc('created_at')
             ->limit(20)
             ->get()
-            ->map(fn ($link) => self::present($link) + ['token' => $link->token, 'can_drop' => $link->status === 'pending' && ($link->purpose === 'deposit' || ($link->sale_id && DB::table('sales')->where('id', $link->sale_id)->value('notes') === Packages::ONLINE_NOTE))])
+            ->map(fn ($link) => self::present($link) + ['token' => $link->token, 'can_drop' => $link->status === 'pending' && ($link->purpose === 'deposit' || ($link->sale_id && DB::table('sales')->where('id', $link->sale_id)->value('notes') === PackageSales::ONLINE_NOTE))])
             ->values()
             ->all();
     }

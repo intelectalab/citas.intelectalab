@@ -2,12 +2,13 @@
 
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowLeftRight, CheckCircle2, ClipboardCheck, Edit2, Eye, Globe, Lock, Plus, Scale, Unlock, Wallet } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import type { VentasSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
 import { money, momentOf, type CashBoardData, type CashRegister, type CashSession } from '@/features/sales/sales';
@@ -27,8 +28,6 @@ const iconButton = 'p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:b
 const squared = (session: CashSession) => (session.difference ?? 0) === 0;
 
 export default function CashBoard() {
-  const [data, setData] = useState<CashBoardData | null>(null);
-  const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState<Record<string, string>>({ branch_id: '', register_id: '' });
   const [activeCard, setActiveCard] = useState('');
@@ -41,13 +40,7 @@ export default function CashBoard() {
   const [editing, setEditing] = useState<CashRegister | null>(null);
   const [onlineBranch, setOnlineBranch] = useState<{ id: string; name: string } | null>(null);
 
-  const load = useCallback(() => {
-    api.get<VentasSchemas['CashBoardData']>('/cash')
-      .then((res) => { setData(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudo cargar la caja.')));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { data, error, reload: load } = useLoad<CashBoardData>(() => api.get<VentasSchemas['CashBoardData']>('/cash').then((res) => res.data), [], (err) => apiError(err, 'No se pudo cargar la caja.'));
 
   const registers = data?.registers ?? [];
   const sessions = data?.sessions ?? [];

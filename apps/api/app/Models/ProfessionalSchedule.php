@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Schema;
 
 class ProfessionalSchedule extends Model
 {
@@ -31,13 +30,6 @@ class ProfessionalSchedule extends Model
     protected $casts = [
         'weekday' => 'integer',
     ];
-
-    private static ?bool $periodsReady = null;
-
-    public static function periodsReady(): bool
-    {
-        return self::$periodsReady ??= Schema::hasColumn('professional_schedules', 'valid_from');
-    }
 
     public static function dateOf(mixed $value): ?string
     {

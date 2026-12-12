@@ -2,7 +2,7 @@
 
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Boxes, CalendarClock, Edit2, Eye, Hourglass, Layers, Trash2, Wallet } from 'lucide-react';
@@ -11,6 +11,7 @@ import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { CustomerLink } from '@/app/components/common/PersonLink';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import FormPackagePlan from './FormPackagePlan';
@@ -46,7 +47,6 @@ export function UsageBar({ pkg }: { pkg: Pick<CustomerPackage, 'sessions_total' 
 export default function PackagesBoard() {
   const vocab = useVocabulary();
   const router = useRouter();
-  const [data, setData] = useState<PackagesBoardData | null>(null);
   const [tab, setTab] = useState<Tab>('sold');
   const [view, setView] = useState<View>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -55,7 +55,6 @@ export default function PackagesBoard() {
   const [editing, setEditing] = useState<PackagePlan | null>(null);
   const [deleting, setDeleting] = useState<PackagePlan | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const changeOverdraw = async (allow: boolean) => {
@@ -72,13 +71,7 @@ export default function PackagesBoard() {
     }
   };
 
-  const load = useCallback(() => {
-    api.get<PackagesBoardData>('/packages')
-      .then((res) => { setData(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudieron cargar los paquetes.')));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { data, setData, error, setError, reload: load } = useLoad<PackagesBoardData>(() => api.get<PackagesBoardData>('/packages').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar los paquetes.'));
 
   const packages = data?.packages ?? [];
   const plans = data?.plans ?? [];

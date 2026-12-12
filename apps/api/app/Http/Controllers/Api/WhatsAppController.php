@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Assistant;
@@ -19,6 +20,8 @@ use Illuminate\Validation\ValidationException;
 
 class WhatsAppController extends Controller
 {
+    use ResolvesTenant;
+
     private const RULE_LABELS = [
         'email'          => 'Solo correo',
         'whatsapp'       => 'WhatsApp (si no se puede, correo)',
@@ -29,11 +32,7 @@ class WhatsAppController extends Controller
 
     private function tenant(Request $request): Tenant
     {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-        abort_unless(WhatsApp::ready(), 503, WhatsApp::NOT_READY);
-
-        return $tenant->loadMissing('settings');
+        return $this->currentTenant($request, 'settings');
     }
 
     private function canView(Request $request): void
@@ -53,9 +52,6 @@ class WhatsAppController extends Controller
 
     public static function status(Tenant $tenant): array
     {
-        if (!WhatsApp::ready()) {
-            return ['state' => 'not_ready', 'label' => WhatsApp::NOT_READY, 'channel' => 'email'];
-        }
 
         $config = WhatsApp::config($tenant->id);
         $channel = WhatsApp::channel($tenant);
@@ -119,9 +115,9 @@ class WhatsAppController extends Controller
                 'stats'     => Assistant::stats($tenant),
             ] + \App\Http\Controllers\Api\AssistantController::summary($tenant, $edit),
             'log'             => \App\Support\IntegrationLog::recent($tenant->id, 'whatsapp', 30),
-            'media_ready'     => WhatsApp::mediaReady(),
+            'media_ready'     => true,
             'meta_templates'  => [
-                'ready'      => \App\Support\WhatsAppTemplates::ready(),
+                'ready'      => true,
                 'verifiable' => \App\Support\WhatsAppTemplates::verifiable($config),
                 'catalog'    => \App\Support\WhatsAppTemplates::list($tenant->id),
                 'synced_at'  => \App\Support\WhatsAppTemplates::lastSync($tenant->id)?->toIso8601String(),
@@ -414,7 +410,7 @@ class WhatsAppController extends Controller
         $messages = DB::table('whatsapp_messages as w')->leftJoin('users as u', 'u.id', '=', 'w.sent_by')
             ->where('w.tenant_id', $tenant->id)->where('w.conversation_id', $conversation->id)
             ->orderBy('w.created_at')->orderByRaw("case when w.direction = 'in' then 0 else 1 end")->limit(500)->get(['w.*', 'u.first_name as by_first', 'u.last_name as by_last']);
-        $logs = Assistant::ready() ? DB::table('assistant_logs')->where('tenant_id', $tenant->id)->where('conversation_id', $conversation->id)->orderByDesc('created_at')->limit(50)->get() : collect();
+        $logs = DB::table('assistant_logs')->where('tenant_id', $tenant->id)->where('conversation_id', $conversation->id)->orderByDesc('created_at')->limit(50)->get();
 
         return [
             'conversation' => WhatsApp::presentConversation($conversation, $customer),
@@ -503,7 +499,6 @@ class WhatsAppController extends Controller
         $tenant = $this->tenant($request);
         $row = $this->find($tenant, $conversation);
         abort_if(($row->channel ?? 'whatsapp') === 'email', 422, 'Por correo todavía no se mandan archivos desde la bandeja: escribe el mensaje y adjunta el archivo desde tu correo.');
-        abort_unless(WhatsApp::mediaReady(), 503, 'Falta actualizar la base de datos para mandar archivos por WhatsApp: ejecuta php artisan migrate.');
         $data = $request->validate([
             'file'    => 'required|file|max:5120|mimetypes:image/jpeg,image/png,application/pdf',
             'caption' => 'nullable|string|max:1000',
@@ -534,7 +529,6 @@ class WhatsAppController extends Controller
     public function media(Request $request, string $message)
     {
         $tenant = $this->tenant($request);
-        abort_unless(WhatsApp::mediaReady(), 404);
         $row = DB::table('whatsapp_messages')->where('tenant_id', $tenant->id)->where('id', $message)->first();
         abort_unless($row && $row->media_path && \App\Support\Files::disk()->exists($row->media_path), 404, 'Este archivo ya no está disponible.');
         $conversation = $this->find($tenant, $row->conversation_id);
@@ -556,14 +550,6 @@ class WhatsAppController extends Controller
             return response()->json(['ok' => false, 'message' => 'Primero guarda los datos de WhatsApp.', 'templates' => []]);
         }
 
-        if (!\App\Support\WhatsAppTemplates::ready()) {
-            $provider = WhatsApp::provider($config);
-            $result = $provider->templates($config);
-            \App\Support\IntegrationLog::write($tenant->id, 'whatsapp', $provider->key(), 'templates', $result['ok'], $result['ok'] ? count($result['templates']) . ' plantillas leídas.' : $result['message']);
-            $result['templates'] = collect($result['templates'])->filter(fn ($t) => in_array($t['status'], ['APPROVED', ''], true))->values()->all();
-
-            return response()->json($result + ['catalog' => []]);
-        }
 
         $result = WhatsApp::simulated($config) ? ['ok' => true, 'message' => null] : \App\Support\WhatsAppTemplates::sync($tenant, $config);
 
@@ -579,7 +565,6 @@ class WhatsAppController extends Controller
     {
         $this->canEdit($request);
         $tenant = $this->tenant($request);
-        abort_unless(\App\Support\WhatsAppTemplates::ready(), 503, \App\Support\WhatsAppTemplates::NOT_READY);
 
         $data = $request->validate([
             'name'       => ['required', 'string', 'max:120', 'regex:/^[a-z0-9_]+$/'],
@@ -622,7 +607,7 @@ class WhatsAppController extends Controller
             throw ValidationException::withMessages(['conversation' => 'Esta conversación no estaba esperando a una persona.']);
         }
 
-        DB::table('whatsapp_conversations')->where('id', $row->id)->update(['status' => 'open', 'handoff_reason' => null, 'handoff_at' => null, 'unread' => 0, 'updated_at' => now()] + (Assistant::episodesReady() ? ['assistant_started_at' => null, 'handoff_summary' => null] : []));
+        DB::table('whatsapp_conversations')->where('id', $row->id)->update(['status' => 'open', 'handoff_reason' => null, 'handoff_at' => null, 'unread' => 0, 'updated_at' => now(), 'assistant_started_at' => null, 'handoff_summary' => null]);
 
         Audit::log($request, 'whatsapp.handled', [
             'tenant'       => $tenant->id,

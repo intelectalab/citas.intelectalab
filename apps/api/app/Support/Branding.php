@@ -7,23 +7,13 @@ use App\Models\Tenant;
 use App\Models\TenantSetting;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class Branding
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para personalizar la marca: ejecuta php artisan migrate.';
-
     public const DEFAULTS = ['primary' => '#022340', 'accent' => '#3F768C', 'menu' => '#0B192C'];
 
     public const VARIANTS = ['light' => 'logo', 'dark' => 'logo-dark'];
-
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasColumn('tenant_settings', 'branding');
-    }
 
     public static function stored(Tenant $tenant): array
     {
@@ -39,7 +29,7 @@ class Branding
 
     public static function present(Tenant $tenant): array
     {
-        $stored = self::ready() ? self::stored($tenant) : [];
+        $stored = self::stored($tenant);
 
         return [
             'primary'       => self::hex($tenant->settings?->brand_color),

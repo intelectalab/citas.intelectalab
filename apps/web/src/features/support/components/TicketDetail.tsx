@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, LogIn, Paperclip, Send, ShieldCheck, X } from 'lucide-react';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import Badge from '@/app/components/common/Badge';
 import BackLink from '@/app/components/common/BackLink';
 import Select from '@/app/components/common/Select';
@@ -62,20 +63,14 @@ function AttachmentLink({ attachment }: { attachment: NonNullable<TicketMessage[
 export default function TicketDetail({ id, platform = false }: { id: string; platform?: boolean }) {
   const path = platform ? `/admin/support/${id}` : `/support/tickets/${id}`;
   const back = platform ? '/admin/support' : '/support';
-  const [data, setData] = useState<Payload | null>(null);
   const [body, setBody] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [nextStatus, setNextStatus] = useState('waiting');
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [entering, setEntering] = useState(false);
 
-  const load = useCallback(() => {
-    api.get<Payload>(path).then((res) => { setData(res.data); setError(''); }).catch((err) => setError(apiError(err, 'No encontramos ese pedido de ayuda.')));
-  }, [path]);
-
-  useEffect(() => { load(); }, [load]);
+  const { data, setData, error, setError } = useLoad<Payload>(() => api.get<Payload>(path).then((res) => res.data), [path], (err) => apiError(err, 'No encontramos ese pedido de ayuda.'));
 
   const send = async () => {
     try {

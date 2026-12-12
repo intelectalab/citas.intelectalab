@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class TenantSetup
@@ -43,13 +42,13 @@ class TenantSetup
         $done = [];
         $setup = $values['setup'] ?? [];
 
-        if (!empty($values['hours']) && BranchHours::available()) {
+        if (!empty($values['hours'])) {
             $days = collect($values['hours']['days'] ?? self::DEFAULT_DAYS)->map(fn ($d) => (int) $d)->unique()->sort()->values();
             BranchHours::replace($tenant->id, $branchId, $days->map(fn ($day) => ['weekday' => $day, 'opens' => $values['hours']['opens'], 'closes' => $values['hours']['closes']])->all());
             $done['hours'] = $days->count();
         }
 
-        if (($setup['cash'] ?? true) && Schema::hasTable('cash_registers')
+        if (($setup['cash'] ?? true)
             && !DB::table('cash_registers')->where('tenant_id', $tenant->id)->where('branch_id', $branchId)->exists()) {
             DB::table('cash_registers')->insert([
                 'id' => (string) Str::uuid(), 'tenant_id' => $tenant->id, 'branch_id' => $branchId,
@@ -58,7 +57,7 @@ class TenantSetup
             $done['cash'] = true;
         }
 
-        if (($setup['warehouse'] ?? true) && Schema::hasTable('warehouses')
+        if (($setup['warehouse'] ?? true)
             && !DB::table('warehouses')->where('tenant_id', $tenant->id)->where('branch_id', $branchId)->exists()) {
             $branch = DB::table('branches')->where('id', $branchId)->value('name');
             DB::table('warehouses')->insert([
@@ -68,7 +67,7 @@ class TenantSetup
             $done['warehouse'] = true;
         }
 
-        if (($setup['series'] ?? true) && Schema::hasTable('invoice_series')) {
+        if ($setup['series'] ?? true) {
             $series = [
                 ['boleta', Invoicing::DEFAULT_SERIES['boleta']],
                 ['factura', Invoicing::DEFAULT_SERIES['factura']],
@@ -89,9 +88,7 @@ class TenantSetup
             $settings = TenantSetting::firstOrNew(['tenant_id' => $tenant->id]);
             $settings->rules = array_merge($settings->rules ?? [], ['booking.enabled' => (bool) $setup['booking']]);
 
-            if (PublicBooking::pageReady()) {
-                $settings->booking_page = array_merge($settings->booking_page ?? [], ['published' => (bool) $setup['booking']]);
-            }
+            $settings->booking_page = array_merge($settings->booking_page ?? [], ['published' => (bool) $setup['booking']]);
 
             $settings->save();
             $done['booking'] = (bool) $setup['booking'];

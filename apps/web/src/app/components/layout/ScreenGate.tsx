@@ -7,50 +7,7 @@ import { Lock, MapPinOff, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { MODULE_LABELS } from '@/lib/modules';
 import { useModuleCatalog } from '@/lib/useModuleCatalog';
-
-const SCREENS: { path: string; perm: string; exact?: boolean; module?: string }[] = [
-  { path: '/agenda', perm: 'agenda.view' },
-  { path: '/appointments', perm: 'agenda.view' },
-  { path: '/walkin', perm: 'walkin.view' },
-  { path: '/classes', perm: 'classes.view' },
-  { path: '/waitlist', perm: 'waitlist.view' },
-  { path: '/recalls', perm: 'recalls.view' },
-  { path: '/blocks', perm: 'blocks.view' },
-  { path: '/attention-times', perm: 'attention.view' },
-  { path: '/customers', perm: 'customers.view' },
-  { path: '/records', perm: 'records.view' },
-  { path: '/services', perm: 'services.view' },
-  { path: '/professionals', perm: 'professionals.view', exact: true },
-  { path: '/schedules', perm: 'schedules.view' },
-  { path: '/rooms', perm: 'rooms.view' },
-  { path: '/pos', perm: 'pos.view' },
-  { path: '/sales', perm: 'sales.view' },
-  { path: '/payments/vouchers', perm: 'payments.review' },
-  { path: '/payments', perm: 'payments.view' },
-  { path: '/cash', perm: 'cash.view' },
-  { path: '/coupons', perm: 'coupons.view' },
-  { path: '/products', perm: 'products.view' },
-  { path: '/packages', perm: 'packages.view' },
-  { path: '/messages/assistant', perm: 'messages.view', module: 'ai_assistant' },
-  { path: '/messages', perm: 'messages.view' },
-  { path: '/campaigns', perm: 'campaigns.view' },
-  { path: '/automations', perm: 'automations.view' },
-  { path: '/surveys', perm: 'surveys.view', module: 'surveys' },
-  { path: '/posts', perm: 'blog.view', module: 'blog' },
-  { path: '/reports', perm: 'reports.view|reports.own' },
-  { path: '/branches', perm: 'branches.view' },
-  { path: '/companies', perm: 'company.view' },
-  { path: '/complaints', perm: 'complaints.view' },
-  { path: '/users', perm: 'users.view' },
-  { path: '/settings/respaldos', perm: 'backups.manage' },
-  { path: '/settings/webhooks', perm: 'integrations.view' },
-  { path: '/settings', perm: 'settings.view' },
-  { path: '/audit', perm: 'audit.view' },
-  { path: '/personalization', perm: 'settings.view' },
-  { path: '/inventory', perm: 'inventory.view' },
-  { path: '/loyalty', perm: 'loyalty.view' },
-  { path: '/quotes', perm: 'quotes.view' },
-];
+import { screenFor } from './menu';
 
 export default function ScreenGate({ children }: { children: React.ReactNode }) {
   useModuleCatalog();
@@ -64,7 +21,7 @@ export default function ScreenGate({ children }: { children: React.ReactNode }) 
     return () => window.removeEventListener('screen-out-of-scope', listen);
   }, []);
 
-  const screen = SCREENS.find((s) => pathname === s.path || (!s.exact && pathname.startsWith(`${s.path}/`)));
+  const screen = screenFor(pathname);
   const isStaffOfTenant = Boolean(user?.tenant) && !user?.is_saas_admin && !user?.is_saas_support;
 
   const moduleOff = Boolean(screen?.module) && !loading && isStaffOfTenant && !hasModule(screen!.module!);

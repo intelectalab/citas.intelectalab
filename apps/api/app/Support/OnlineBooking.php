@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class OnlineBooking
 {
@@ -13,13 +12,6 @@ class OnlineBooking
     public const NOTE = 'note';
     public const BLOCK = 'block';
     public const DEPOSIT = 'deposit';
-
-    public static function canForgive(): bool
-    {
-        static $has = null;
-
-        return $has ??= Schema::hasColumn('customers', 'booking_strikes_reset_at');
-    }
 
     public static function policy(Tenant $tenant): array
     {
@@ -52,7 +44,7 @@ class OnlineBooking
                 ->when($policy['count_late_cancel'], fn ($late) => $late->orWhere(fn ($w) => $w->where('a.status', AppointmentFlow::CANCELLED)
                     ->where('a.cancelled_by', 'customer')
                     ->whereRaw('a.cancelled_at > a.starts_at - make_interval(hours => ?)', [$policy['window_hours']]))))
-            ->when(self::canForgive(), fn ($q) => $q->where(fn ($w) => $w->whereNull('c.booking_strikes_reset_at')->orWhereColumn('a.starts_at', '>', 'c.booking_strikes_reset_at')))
+            ->where(fn ($w) => $w->whereNull('c.booking_strikes_reset_at')->orWhereColumn('a.starts_at', '>', 'c.booking_strikes_reset_at'))
             ->groupBy('a.customer_id')
             ->selectRaw('a.customer_id, count(*) as misses, max(a.starts_at) as last_miss')
             ->get();
@@ -154,7 +146,7 @@ class OnlineBooking
                 ]);
             }
 
-            if ($reached && !in_array('notify', $skip, true) && Notifier::available()) {
+            if ($reached && !in_array('notify', $skip, true)) {
                 $customer = $appointment->customer()->first();
                 $title = Person::name($customer) . ($state['blocked'] ? ' ya no puede reservar en línea' : ' deberá pagar adelanto para reservar en línea');
                 $body = "Llegó a {$state['misses']} " . ($state['misses'] === 1 ? 'falta' : 'faltas') . ' en citas reservadas en línea. Puedes perdonarlas desde su ficha.';

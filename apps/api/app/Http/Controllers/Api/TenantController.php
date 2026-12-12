@@ -136,7 +136,7 @@ class TenantController extends Controller
         $setup = $branchId ? \App\Support\TenantSetup::apply($result['tenant'], $branchId, $validated) : [];
         $sample = null;
 
-        if (!empty($validated['load_sample']) && \App\Support\SampleData::ready()) {
+        if (!empty($validated['load_sample'])) {
             try {
                 $sample = \App\Support\SampleData::create($result['tenant']->fresh(), $result['user']);
             } catch (\Throwable $e) {
@@ -146,7 +146,7 @@ class TenantController extends Controller
 
         $invited = \App\Support\AccountSecurity::invite($result['user'], $result['tenant'], false);
 
-        if (!$invited && \Illuminate\Support\Facades\Schema::hasColumn('users', 'must_change_password')) {
+        if (!$invited) {
             $result['user']->forceFill(['must_change_password' => true])->saveQuietly();
         }
 
@@ -392,7 +392,8 @@ class TenantController extends Controller
                 'ends_at' => $cycle === 'yearly' ? now()->addYear() : now()->addMonth(),
                 'trial_ends_at' => null,
                 'canceled_at' => null,
-            ] + (\App\Support\Cancellations::ready() ? ['cancel_at' => null] : []);
+                'cancel_at' => null,
+            ];
 
             if ($subscription) {
                 $subscription->update($data);
@@ -484,7 +485,6 @@ class TenantController extends Controller
     {
         $tenant = Tenant::findOrFail($tenant);
         $target = \App\Models\User::where('tenant_id', $tenant->id)->findOrFail($user);
-        abort_unless(\App\Support\AccountSecurity::ready(), 503, 'Falta actualizar la base de datos: ejecuta php artisan migrate.');
         $action = $request->validate(['action' => ['required', \Illuminate\Validation\Rule::in(['unlock', 'code_off', 'code_default'])]])['action'];
         $before = ['mfa_mode' => $target->mfa_mode, 'locked' => (bool) \App\Support\AccountSecurity::lockedMinutes($target)];
 
@@ -516,12 +516,10 @@ class TenantController extends Controller
         $target = \App\Models\User::where('tenant_id', $tenant->id)->findOrFail($user);
         $password = Str::password(10, symbols: false);
 
-        $target->forceFill(['password_hash' => \Illuminate\Support\Facades\Hash::make($password), 'must_change_password' => true] + (\App\Support\AccountSecurity::ready() ? ['failed_logins' => 0, 'locked_until' => null] : []))->saveQuietly();
+        $target->forceFill(['password_hash' => \Illuminate\Support\Facades\Hash::make($password), 'must_change_password' => true, 'failed_logins' => 0, 'locked_until' => null])->saveQuietly();
         $target->tokens()->delete();
 
-        if (\App\Support\AccountSecurity::ready()) {
-            \App\Support\AccountSecurity::forgetDevices($target);
-        }
+        \App\Support\AccountSecurity::forgetDevices($target);
 
         AuditEvent::record($request, 'tenant.user_password', $tenant, [], ['user' => $target->email]);
 
@@ -546,9 +544,7 @@ class TenantController extends Controller
         if ($old !== $email) {
             $target->forceFill(['email' => $email])->saveQuietly();
 
-            if (\App\Support\AccountSecurity::ready()) {
-                \App\Support\AccountSecurity::forgetDevices($target);
-            }
+            \App\Support\AccountSecurity::forgetDevices($target);
 
             AuditEvent::record($request, 'tenant.user_email', $tenant, ['email' => $old], ['email' => $email]);
             $body = '<p>Hola ' . e($target->first_name) . ':</p><p>El correo con el que entras a <strong>' . e($tenant->name) . '</strong> cambió a <strong>' . e($email) . '</strong>. Lo cambió el equipo de soporte de la plataforma.</p><p>Si no lo pediste, escríbenos.</p>';
@@ -606,7 +602,7 @@ class TenantController extends Controller
             : collect();
 
         $voidable = $invoices->first(fn ($invoice) => $invoice->status?->slug === 'paid');
-        if ($voidable && (\Illuminate\Support\Facades\Schema::hasTable('plan_payments') && DB::table('plan_payments')->where('invoice_id', $voidable->id)->exists()
+        if ($voidable && (DB::table('plan_payments')->where('invoice_id', $voidable->id)->exists()
             || ($voidable->doc_type && !$voidable->simulated && $voidable->sunat_status === 'accepted'))) {
             $voidable = null;
         }

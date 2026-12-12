@@ -682,7 +682,7 @@ class RuleCatalog
 
     private static function reminderRow(Tenant $tenant): ?object
     {
-        return Messaging::ready() ? DB::table('message_settings')->where('tenant_id', $tenant->id)->where('kind', 'reminder')->first() : null;
+        return DB::table('message_settings')->where('tenant_id', $tenant->id)->where('kind', 'reminder')->first();
     }
 
     private static function optionsOf(?object $row): array
@@ -710,10 +710,6 @@ class RuleCatalog
 
     private static function saveReminder(Tenant $tenant, string $field, mixed $value): void
     {
-        if (!Messaging::ready()) {
-            throw ValidationException::withMessages(['value' => 'Los recordatorios todavía no están listos en esta empresa.']);
-        }
-
         $current = self::reminder($tenant);
         $current[$field] = $value;
         $row = self::reminderRow($tenant);

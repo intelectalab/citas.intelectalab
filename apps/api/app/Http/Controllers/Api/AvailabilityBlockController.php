@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\AvailabilityBlock;
@@ -12,6 +13,7 @@ use App\Models\User;
 use App\Support\AppointmentFlow;
 use App\Support\AppointmentScheduler;
 use App\Support\Audit;
+use App\Support\Inactive;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -22,6 +24,8 @@ use App\Support\Access;
 
 class AvailabilityBlockController extends Controller
 {
+    use ResolvesTenant;
+
     private const LOCAL_FORMAT = 'Y-m-d\TH:i';
 
     private const AFFECTED_STATUSES = [
@@ -30,14 +34,6 @@ class AvailabilityBlockController extends Controller
         AppointmentFlow::CHECKED_IN,
         AppointmentFlow::IN_PROGRESS,
     ];
-
-    private function tenant(Request $request): Tenant
-    {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-
-        return $tenant;
-    }
 
     private array $zones = [];
 
@@ -77,7 +73,7 @@ class AvailabilityBlockController extends Controller
 
     public function options(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $own = $this->ownProfessionalId($request->user());
 
         $kinds = fn (array $keys) => collect($keys)->map(fn (string $key) => ['key' => $key, 'label' => AvailabilityBlock::KINDS[$key]])->values();
@@ -89,7 +85,7 @@ class AvailabilityBlockController extends Controller
                 ->with('status')
                 ->orderBy('display_name')
                 ->get()
-                ->reject(fn (Professional $p) => $p->status?->slug === 'inactive')
+                ->reject(Inactive::is(...))
                 ->map(fn (Professional $p) => ['id' => $p->id, 'display_name' => $p->display_name])
                 ->values(),
             'professional_kinds' => $kinds(AvailabilityBlock::PROFESSIONAL_KINDS),
@@ -112,12 +108,12 @@ class AvailabilityBlockController extends Controller
 
     private function roomsOn(Tenant $tenant): bool
     {
-        return \App\Support\RoomBooking::enabled($tenant) && \App\Support\RoomBlocks::ready();
+        return \App\Support\RoomBooking::enabled($tenant);
     }
 
     private function findRoomBlock(Tenant $tenant, string $id): ?object
     {
-        if (!\App\Support\RoomBlocks::ready() || !\Illuminate\Support\Str::isUuid($id)) {
+        if (!\Illuminate\Support\Str::isUuid($id)) {
             return null;
         }
 
@@ -266,7 +262,7 @@ class AvailabilityBlockController extends Controller
 
     public function index(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
 
         $request->validate([
             'professional_id' => 'nullable|uuid',
@@ -314,7 +310,7 @@ class AvailabilityBlockController extends Controller
 
     public function show(Request $request, string $id)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $own = $this->ownProfessionalId($request->user());
 
         if ($own === null && ($room = $this->findRoomBlock($tenant, $id))) {
@@ -327,7 +323,7 @@ class AvailabilityBlockController extends Controller
         $this->assertBranch($request, $block->professional_id, $block->branch_id);
 
         return response()->json($this->present($block, $tenant, $own) + [
-            'series_following' => AvailabilityBlock::hasSeries() && $block->series_id
+            'series_following' => $block->series_id
                 ? AvailabilityBlock::where('tenant_id', $tenant->id)->where('series_id', $block->series_id)->where('starts_at', '>=', Carbon::parse($block->starts_at)->toIso8601String())->count()
                 : 0,
             'affected' => $this->affectedList($tenant, $block->professional_id, $block->branch_id, Carbon::parse($block->starts_at), Carbon::parse($block->ends_at)),
@@ -336,9 +332,8 @@ class AvailabilityBlockController extends Controller
 
     public function notifyCustomers(Request $request, string $id)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $own = $this->ownProfessionalId($request->user());
-        abort_unless(\App\Support\Messaging::ready(), 422, \App\Support\Messaging::NOT_READY);
 
         if ($own === null && ($room = $this->findRoomBlock($tenant, $id))) {
             $this->assertBranch($request, null, $room->branch_id);
@@ -390,7 +385,7 @@ class AvailabilityBlockController extends Controller
 
     public function affected(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $own = $this->ownProfessionalId($request->user());
 
         if ($request->filled('room_id')) {
@@ -406,7 +401,7 @@ class AvailabilityBlockController extends Controller
 
     public function store(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $own = $this->ownProfessionalId($request->user());
 
         if ($request->filled('room_id')) {
@@ -428,7 +423,7 @@ class AvailabilityBlockController extends Controller
 
         $blocks = DB::transaction(fn () => collect($dates)->map(fn (array $range) => AvailabilityBlock::create($this->columns($data, $range[0], $range[1]) + [
             'tenant_id' => $tenant->id,
-        ] + (AvailabilityBlock::hasKind() ? ['created_by' => $request->user()->id] : []) + $series)));
+        ] + ['created_by' => $request->user()->id] + $series)));
 
         $block = $blocks->first()->fresh(['professional:id,display_name', 'branch:id,name']);
         $this->audit($request, 'availability_block.created', $block, [], array_filter($this->auditable($block) + ($repeat ? ['block_repeat' => $series['repeat_label'], 'block_count' => count($dates)] : [])));
@@ -442,7 +437,7 @@ class AvailabilityBlockController extends Controller
 
     public function update(Request $request, string $id)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $own = $this->ownProfessionalId($request->user());
 
         if ($own === null && ($room = $this->findRoomBlock($tenant, $id))) {
@@ -484,7 +479,7 @@ class AvailabilityBlockController extends Controller
 
     private function repeatRequest(Request $request): ?array
     {
-        if (!AvailabilityBlock::hasSeries() || !$request->filled('repeat_until') || $request->filled('room_id')) {
+        if (!$request->filled('repeat_until') || $request->filled('room_id')) {
             return null;
         }
 
@@ -565,7 +560,7 @@ class AvailabilityBlockController extends Controller
 
     public function destroy(Request $request, string $id)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
 
         if ($this->ownProfessionalId($request->user()) === null && ($room = $this->findRoomBlock($tenant, $id))) {
             $this->assertBranch($request, null, $room->branch_id);
@@ -579,7 +574,7 @@ class AvailabilityBlockController extends Controller
         $this->assertBranch($request, $block->professional_id, $block->branch_id);
         $block->loadMissing(['professional:id,display_name', 'branch:id,name']);
 
-        if ($request->input('scope') === 'following' && AvailabilityBlock::hasSeries() && $block->series_id) {
+        if ($request->input('scope') === 'following' && $block->series_id) {
             $following = AvailabilityBlock::where('tenant_id', $tenant->id)->where('series_id', $block->series_id)->where('starts_at', '>=', Carbon::parse($block->starts_at)->toIso8601String())->get();
 
             foreach ($following as $item) {
@@ -769,7 +764,7 @@ class AvailabilityBlockController extends Controller
             'starts_at'       => $startsAt->toIso8601String(),
             'ends_at'         => $endsAt->toIso8601String(),
             'reason'          => $data['reason'],
-        ] + (AvailabilityBlock::hasKind() ? ['kind' => $data['kind']] : []);
+        ] + ['kind' => $data['kind']];
     }
 
     private function notifyAffected(Tenant $tenant, AvailabilityBlock $block, string $actorId): void
@@ -818,7 +813,7 @@ class AvailabilityBlockController extends Controller
                     'customer'     => $a->customer ? \App\Support\Person::name($a->customer) : null,
                     'service'      => $a->service?->name,
                     'professional' => $a->professional?->display_name,
-                    'package'      => \App\Support\Packages::ready() && $a->customer_package_id ? \Illuminate\Support\Facades\DB::table('customer_packages')->where('id', $a->customer_package_id)->value('code') : null,
+                    'package'      => $a->customer_package_id ? \Illuminate\Support\Facades\DB::table('customer_packages')->where('id', $a->customer_package_id)->value('code') : null,
                 ];
             })
             ->all();
@@ -850,8 +845,8 @@ class AvailabilityBlockController extends Controller
             'created_by_name' => $block->created_by ? (($creator = $block->creator) ? \App\Support\Person::name($creator) : null) : null,
             'created_at'      => $block->created_at ? Carbon::parse($block->created_at)->setTimezone($timezone)->format(self::LOCAL_FORMAT) : null,
             'timezone'        => $timezone,
-            'series_id'       => AvailabilityBlock::hasSeries() ? $block->series_id : null,
-            'repeat_label'    => AvailabilityBlock::hasSeries() ? $block->repeat_label : null,
+            'series_id'       => $block->series_id,
+            'repeat_label'    => $block->repeat_label,
         ];
     }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useRef, useState } from 'react';
@@ -206,14 +206,7 @@ export default function QuickCustomer({ isOpen, query, onClose, onChosen, onFull
           </button>
         </form>
 
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-white sticky bottom-0 py-3 mt-auto">
-          <button type="button" onClick={onClose} className="px-4 py-2.5 text-sm font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 transition-colors">
-            Cancelar
-          </button>
-          <Button type="submit" form={formId} disabled={saving} variant="classic">
-            {saving ? 'Guardando...' : duplicates.length > 0 ? 'Registrar de todos modos' : 'Registrar'}
-          </Button>
-        </div>
+        <DrawerFooter onCancel={onClose} form={formId} saving={saving} submitLabel={duplicates.length > 0 ? 'Registrar de todos modos' : 'Registrar'} />
       </div>
     </FormDrawer>
   );

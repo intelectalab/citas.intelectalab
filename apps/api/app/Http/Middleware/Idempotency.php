@@ -7,7 +7,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -17,18 +16,11 @@ class Idempotency
 
     public const HOURS = 24;
 
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('idempotency_keys');
-    }
-
     public function handle(Request $request, Closure $next): Response
     {
         $key = $request->header(self::HEADER);
 
-        if ($key === null || $key === '' || $request->method() !== 'POST' || !self::ready()) {
+        if ($key === null || $key === '' || $request->method() !== 'POST') {
             return $next($request);
         }
 

@@ -44,7 +44,7 @@ class ReportController extends Controller
     {
         abort_unless($request->user()->tenant !== null, 403);
 
-        return response()->json(['items' => \App\Support\ReportExports::listFor($request->user()), 'ready' => \App\Support\ReportExports::ready()]);
+        return response()->json(['items' => \App\Support\ReportExports::listFor($request->user()), 'ready' => true]);
     }
 
     public function filters(Request $request): array

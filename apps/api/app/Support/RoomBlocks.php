@@ -4,25 +4,12 @@ namespace App\Support;
 
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class RoomBlocks
 {
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('room_blocks');
-    }
-
-    public static function forget(): void
-    {
-        self::$ready = null;
-    }
-
     public static function between(string $tenantId, array $roomIds, CarbonInterface $from, CarbonInterface $to): array
     {
-        if (!self::ready() || $roomIds === []) {
+        if ($roomIds === []) {
             return [];
         }
 

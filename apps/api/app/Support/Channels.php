@@ -2,8 +2,6 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\Schema;
-
 class Channels
 {
     public const CHANNELS = [
@@ -31,13 +29,6 @@ class Channels
 
     public const SHAREABLE = ['instagram', 'facebook', 'tiktok', 'google', 'whatsapp', 'qr', 'web'];
 
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasColumn('appointments', 'channel');
-    }
-
     public static function normalize(mixed $value): string
     {
         $value = strtolower(trim((string) $value));
@@ -61,14 +52,14 @@ class Channels
     {
         $channel = self::current();
 
-        return $channel && self::ready() ? ['channel' => $channel] : [];
+        return $channel ? ['channel' => $channel] : [];
     }
 
     public static function linkColumn(): array
     {
         $channel = self::current();
 
-        return $channel && Schema::hasColumn('payment_links', 'channel') ? ['channel' => $channel] : [];
+        return $channel ? ['channel' => $channel] : [];
     }
 
     public static function label(?string $channel, ?string $source = null): string

@@ -60,26 +60,22 @@ class CustomerController extends Controller
             'department'              => $customer->department,
             'postal_code'             => $customer->postal_code,
             'medical_notes'           => $customer->medical_notes,
-        ] + (\App\Support\CustomerProfile::fieldsReady() ? [
+        ] + [
             'home_branch'             => $customer->home_branch_id ? DB::table('branches')->where('id', $customer->home_branch_id)->value('name') : null,
             'preferred_professional'  => $customer->preferred_professional_id ? DB::table('professionals')->where('id', $customer->preferred_professional_id)->value('display_name') : null,
             'alert'                   => $customer->alert,
-        ] : []);
+        ];
     }
 
     private function extraRules(Request $request, ?string $currentHeard = null): array
     {
-        if (!\App\Support\CustomerProfile::fieldsReady()) {
-            return [];
-        }
-
         $tenantId = $request->user()->tenant_id;
 
         return [
             'home_branch_id'            => ['nullable', 'uuid', \Illuminate\Validation\Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
             'preferred_professional_id' => ['nullable', 'uuid', \Illuminate\Validation\Rule::exists('professionals', 'id')->where('tenant_id', $tenantId)],
             'alert'                     => 'nullable|string|max:160',
-        ] + (\App\Support\CustomerSources::ready() ? ['heard_from' => ['nullable', 'string', 'max:60', \Illuminate\Validation\Rule::in(array_filter([...\App\Support\CustomerSources::options($request->user()->tenant instanceof \App\Models\Tenant ? $request->user()->tenant : null), $currentHeard]))]] : []);
+        ] + ['heard_from' => ['nullable', 'string', 'max:60', \Illuminate\Validation\Rule::in(array_filter([...\App\Support\CustomerSources::options($request->user()->tenant instanceof \App\Models\Tenant ? $request->user()->tenant : null), $currentHeard]))]];
     }
 
     private const EXTRA_MESSAGES = [
@@ -133,10 +129,8 @@ class CustomerController extends Controller
     {
         $relations = ['typeDocument', 'status'];
 
-        if (\App\Support\CustomerProfile::fieldsReady()) {
-            $relations[] = 'homeBranch:id,name';
-            $relations[] = 'preferredProfessional:id,display_name';
-        }
+        $relations[] = 'homeBranch:id,name';
+        $relations[] = 'preferredProfessional:id,display_name';
 
         if ($this->usesDependents($request)) {
             $relations[] = 'dependents';
@@ -201,15 +195,15 @@ class CustomerController extends Controller
             $query->whereIn('customers.id', \App\Support\CustomerInsights::segmentIds($tenant, $segment));
         }
 
-        if (!$pick && ($heard = $request->input('heard_from')) && is_string($heard) && \App\Support\CustomerSources::ready()) {
+        if (!$pick && ($heard = $request->input('heard_from')) && is_string($heard)) {
             $query->where('customers.heard_from', $heard);
         }
 
-        if (!$pick && ($branchId = $request->input('home_branch_id')) && \Illuminate\Support\Str::isUuid($branchId) && \App\Support\CustomerProfile::fieldsReady()) {
+        if (!$pick && ($branchId = $request->input('home_branch_id')) && \Illuminate\Support\Str::isUuid($branchId)) {
             $query->where('customers.home_branch_id', $branchId);
         }
 
-        if (($tagId = $request->input('tag_id')) && \Illuminate\Support\Str::isUuid($tagId) && \App\Support\CustomerProfile::tagsReady()) {
+        if (($tagId = $request->input('tag_id')) && \Illuminate\Support\Str::isUuid($tagId)) {
             $query->whereExists(fn ($q) => $q->select(DB::raw(1))->from('customer_tag_assignments as cta')
                 ->whereColumn('cta.customer_id', 'customers.id')->where('cta.customer_tag_id', $tagId));
         }
@@ -316,7 +310,7 @@ class CustomerController extends Controller
     {
         $stage = $request->input('stage_id');
 
-        if (!is_string($stage) || !\Illuminate\Support\Str::isUuid($stage) || !CustomerStages::ready()) {
+        if (!is_string($stage) || !\Illuminate\Support\Str::isUuid($stage)) {
             return;
         }
 
@@ -338,7 +332,7 @@ class CustomerController extends Controller
         $tenant = $request->user()->tenant;
         abort_unless($tenant instanceof \App\Models\Tenant, 403);
 
-        return response()->json(['ready' => \App\Support\CustomerSources::ready(), 'options' => \App\Support\CustomerSources::options($tenant)]);
+        return response()->json(['ready' => true, 'options' => \App\Support\CustomerSources::options($tenant)]);
     }
 
     public function segments(Request $request)
@@ -367,7 +361,7 @@ class CustomerController extends Controller
 
     private function moveStage(Request $request, Customer $customer, array $validated): void
     {
-        if (!array_key_exists('pipeline_stage_id', $validated) || !CustomerStages::ready() || !$request->user()->tenant) {
+        if (!array_key_exists('pipeline_stage_id', $validated) || !$request->user()->tenant) {
             return;
         }
 
@@ -462,8 +456,8 @@ class CustomerController extends Controller
 
         return response()->json([
             'customer' => $customer->load($this->relations($request)),
-            'can_forgive_booking' => $request->user()->allows('customers.forgive') && \App\Support\OnlineBooking::canForgive(),
-            'consents' => \App\Support\Messaging::ready() ? MessageController::consentsOf($customer->id) : null,
+            'can_forgive_booking' => $request->user()->allows('customers.forgive'),
+            'consents' => MessageController::consentsOf($customer->id),
             'privacy'  => $tenant ? [
                 'accepted_at' => PortalController::privacyAccepted($customer->id),
                 'updated_at'  => \App\Support\PortalLook::privacyHtml($tenant)['updated_at'] ?? null,
@@ -475,7 +469,6 @@ class CustomerController extends Controller
     public function forgiveBooking(Request $request, string $customer)
     {
         abort_unless($request->user()->allows('customers.forgive'), 403, 'Tu cuenta no tiene permiso para perdonar inasistencias.');
-        abort_unless(\App\Support\OnlineBooking::canForgive(), 503, 'Falta actualizar la base de datos: ejecuta php artisan migrate.');
 
         $customer = $this->findForTenant($request, $customer);
         \Illuminate\Support\Facades\DB::table('customers')->where('id', $customer->id)->update(['booking_strikes_reset_at' => now()]);
@@ -545,10 +538,6 @@ class CustomerController extends Controller
 
     public static function forgetEmailProof(Customer $customer): void
     {
-        if (!\App\Support\AccountSecurity::locksReady()) {
-            return;
-        }
-
         $customer->forceFill(['email_verified_at' => null, 'pending_email' => null] + ($customer->password_hash ? [] : ['portal_invited_at' => null]))->saveQuietly();
         \Illuminate\Support\Facades\DB::table('account_tokens')->whereIn('kind', ['invite', 'email_change'])->where('account_type', 'customer')->where('account_id', $customer->id)->whereNull('used_at')->update(['used_at' => now()]);
     }
@@ -664,7 +653,7 @@ class CustomerController extends Controller
         $duplicate = $this->findForTenant($request, $validated['duplicate_id']);
         abort_if($keep->id === $duplicate->id, 422, 'Elige otra ficha.');
 
-        $count = fn (string $table) => \Illuminate\Support\Facades\Schema::hasTable($table) ? DB::table($table)->where('customer_id', $duplicate->id)->count() : 0;
+        $count = fn (string $table) => DB::table($table)->where('customer_id', $duplicate->id)->count();
 
         return response()->json([
             'duplicate' => ['id' => $duplicate->id, 'code' => $duplicate->code, 'name' => \App\Support\Person::name($duplicate), 'document_number' => $duplicate->document_number, 'phone' => $duplicate->phone, 'email' => $duplicate->email],
@@ -701,7 +690,6 @@ class CustomerController extends Controller
 
     public function anonymize(Request $request, string $customer)
     {
-        abort_unless(\App\Support\CustomerRecords::ready(), 503, 'Falta actualizar la base de datos para borrar datos personales (php artisan migrate).');
         $customer = $this->findForTenant($request, $customer);
         $request->validate(['confirm' => 'required|in:BORRAR'], ['confirm.in' => 'Escribe BORRAR para confirmar.', 'confirm.required' => 'Escribe BORRAR para confirmar.']);
 

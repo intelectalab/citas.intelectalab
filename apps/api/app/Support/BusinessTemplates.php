@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\BusinessType;
 use App\Models\Tenant;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class BusinessTemplates
@@ -15,11 +14,6 @@ class BusinessTemplates
     public const FACTORY_KEYS = ['template', 'default_rules', 'modules_off', 'vocabulary', 'dependents'];
 
     public const ROOM_KINDS = ['room', 'equipment'];
-
-    public static function factoryReady(): bool
-    {
-        return Schema::hasColumn('business_types', 'factory');
-    }
 
     public static function extras(): array
     {
@@ -75,13 +69,8 @@ class BusinessTemplates
 
     public static function applyExtras(): int
     {
-        if (!Schema::hasTable('business_types')) {
-            return 0;
-        }
-
         $extras = self::extras();
         $changed = 0;
-        $factory = self::factoryReady();
 
         foreach (DB::table('business_types')->get() as $row) {
             $template = self::decode($row->template);
@@ -96,7 +85,7 @@ class BusinessTemplates
                 }
             }
 
-            if ($factory && empty($row->factory)) {
+            if (empty($row->factory)) {
                 $update['factory'] = json_encode(self::snapshot($row), JSON_UNESCAPED_UNICODE);
             }
 
@@ -111,10 +100,6 @@ class BusinessTemplates
 
     public static function factoryOf(BusinessType $type): ?array
     {
-        if (!self::factoryReady()) {
-            return null;
-        }
-
         $raw = DB::table('business_types')->where('id', $type->id)->value('factory');
         $factory = self::decode($raw);
 
@@ -167,7 +152,7 @@ class BusinessTemplates
         $statuses = \App\Models\Status::whereHas('module', fn ($q) => $q->where('name', 'services'))->whereNull('tenant_id')->get(['id', 'slug', 'is_default']);
         $active = $statuses->firstWhere('is_default', true)?->id;
         $inactive = $statuses->firstWhere('slug', 'inactive')?->id;
-        $deposit = Schema::hasColumn('services', 'deposit_value') ? ['deposit_value' => (float) ($tenant->rules()['booking.deposit_percent'] ?? 30)] : [];
+        $deposit = ['deposit_value' => (float) ($tenant->rules()['booking.deposit_percent'] ?? 30)];
         $now = now();
 
         return DB::transaction(function () use ($tenant, $type, $result, $active, $inactive, $deposit, $now, $skipCodes) {
@@ -194,7 +179,7 @@ class BusinessTemplates
 
                         if (!$categoryId) {
                             $categoryId = (string) Str::uuid();
-                            DB::table('service_categories')->insert(['id' => $categoryId, 'tenant_id' => $tenant->id, 'name' => trim((string) $category['name']), 'created_at' => $now, 'updated_at' => $now] + (CatalogExtras::categoryColor() ? ['color' => self::CATEGORY_COLORS[count($categories) % count(self::CATEGORY_COLORS)]] : []));
+                            DB::table('service_categories')->insert(['id' => $categoryId, 'tenant_id' => $tenant->id, 'name' => trim((string) $category['name']), 'created_at' => $now, 'updated_at' => $now, 'color' => self::CATEGORY_COLORS[count($categories) % count(self::CATEGORY_COLORS)]]);
                             $categories[$key] = $categoryId;
                             $result['categories']++;
                         }
@@ -301,10 +286,10 @@ class BusinessTemplates
         $template ??= $tenant->businessType?->template ?? [];
         $branchId ??= DB::table('branches')->where('tenant_id', $tenant->id)->orderBy('created_at')->value('id');
         $services = DB::table('services')->where('tenant_id', $tenant->id)->whereNotNull('code')->pluck('id', 'code');
-        $currency = Currency::ready() ? Currency::of($tenant) : 'PEN';
+        $currency = Currency::of($tenant);
         $now = now();
 
-        if ($branchId && !empty($template['rooms']) && Schema::hasTable('rooms') && !DB::table('rooms')->where('tenant_id', $tenant->id)->exists()) {
+        if ($branchId && !empty($template['rooms']) && !DB::table('rooms')->where('tenant_id', $tenant->id)->exists()) {
             $byType = [];
 
             foreach ($template['rooms'] as $room) {
@@ -329,15 +314,13 @@ class BusinessTemplates
                 $installed['rooms']++;
             }
 
-            if (Schema::hasTable('service_rooms')) {
-                foreach ($template['categories'] ?? [] as $category) {
-                    foreach ($category['services'] ?? [] as $service) {
-                        $serviceId = $services[$service['code'] ?? ''] ?? null;
+            foreach ($template['categories'] ?? [] as $category) {
+                foreach ($category['services'] ?? [] as $service) {
+                    $serviceId = $services[$service['code'] ?? ''] ?? null;
 
-                        foreach ($serviceId ? ($service['rooms'] ?? []) : [] as $type) {
-                            foreach ($byType[$type] ?? [] as $roomId) {
-                                DB::table('service_rooms')->insertOrIgnore(['tenant_id' => $tenant->id, 'service_id' => $serviceId, 'room_id' => $roomId, 'created_at' => $now]);
-                            }
+                    foreach ($serviceId ? ($service['rooms'] ?? []) : [] as $type) {
+                        foreach ($byType[$type] ?? [] as $roomId) {
+                            DB::table('service_rooms')->insertOrIgnore(['tenant_id' => $tenant->id, 'service_id' => $serviceId, 'room_id' => $roomId, 'created_at' => $now]);
                         }
                     }
                 }
@@ -346,7 +329,7 @@ class BusinessTemplates
 
         $items = fn (array $list) => collect($list)->map(fn ($i) => ['service_id' => $services[$i['code'] ?? ''] ?? null, 'sessions' => max(1, (int) ($i['sessions'] ?? 1))])->filter(fn ($i) => $i['service_id'])->values();
 
-        if (!empty($template['packages']) && Schema::hasTable('package_plans') && !DB::table('package_plans')->where('tenant_id', $tenant->id)->exists()) {
+        if (!empty($template['packages']) && !DB::table('package_plans')->where('tenant_id', $tenant->id)->exists()) {
             foreach ($template['packages'] as $package) {
                 $rows = $items($package['items'] ?? []);
 
@@ -371,7 +354,7 @@ class BusinessTemplates
             }
         }
 
-        if (!empty($template['memberships']) && Schema::hasTable('membership_plan_items') && !DB::table('membership_plans')->where('tenant_id', $tenant->id)->exists()) {
+        if (!empty($template['memberships']) && !DB::table('membership_plans')->where('tenant_id', $tenant->id)->exists()) {
             foreach ($template['memberships'] as $membership) {
                 $rows = $items($membership['items'] ?? []);
 

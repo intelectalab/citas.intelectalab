@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CalendarCheck, History, Mail, MailCheck, Pencil, Power } from 'lucide-react';
 import { CustomerLink } from '@/app/components/common/PersonLink';
@@ -9,6 +9,7 @@ import Switch from '@/app/components/common/Switch';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { DataTable, type Column, type ExportColumn, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
@@ -22,23 +23,15 @@ const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors disabled:o
 export default function AutomationsBoard() {
   const vocab = useVocabulary();
   const { can } = useAuth();
-  const [data, setData] = useState<AutomationsPayload | null>(null);
   const [editing, setEditing] = useState<Automation | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [onlyActive, setOnlyActive] = useState(false);
   const [tab, setTab] = useState<'list' | 'history'>('list');
   const [historySearch, setHistorySearch] = useState('');
   const [historyFilters, setHistoryFilters] = useState<Record<string, string>>({ result: '', automation: '' });
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = useCallback(() => {
-    api.get<AutomationsPayload>('/automations')
-      .then((res) => { setData(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudieron cargar las automatizaciones.')));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { data, setData, error, setError } = useLoad<AutomationsPayload>(() => api.get<AutomationsPayload>('/automations').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar las automatizaciones.'));
 
   const toggle = async (automation: Automation, active: boolean) => {
     try {

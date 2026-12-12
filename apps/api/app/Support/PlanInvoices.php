@@ -9,34 +9,19 @@ use App\Support\Billing\NubefactInvoiceProvider;
 use App\Support\Billing\SimulatedInvoiceProvider;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class PlanInvoices
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para emitir la boleta o factura del plan: ejecuta php artisan migrate.';
-
     public const SERIES = ['boleta' => 'B001', 'factura' => 'F001'];
 
     public const TAX_RATE = 18;
 
     public const MAX_ATTEMPTS = 12;
 
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasColumn('subscription_invoices', 'doc_type') && Schema::hasTable('saas_invoice_series') && Schema::hasColumn('tenants', 'billing');
-    }
-
-    public static function forget(): void
-    {
-        self::$ready = null;
-    }
-
     public static function integration(): ?object
     {
-        return Schema::hasTable('platform_integrations') ? DB::table('platform_integrations')->where('kind', 'invoicing')->first() : null;
+        return DB::table('platform_integrations')->where('kind', 'invoicing')->first();
     }
 
     public static function config(): array
@@ -93,7 +78,7 @@ class PlanInvoices
 
     public static function billingOf(Tenant $tenant): array
     {
-        $saved = self::ready() ? (is_array($tenant->billing) ? $tenant->billing : (json_decode((string) $tenant->billing, true) ?: [])) : [];
+        $saved = (is_array($tenant->billing) ? $tenant->billing : (json_decode((string) $tenant->billing, true) ?: []));
         $company = DB::table('companies')->where('tenant_id', $tenant->id)->orderBy('created_at')->first();
         $taxId = preg_replace('/\D/', '', (string) ($company->tax_id ?? ''));
         $type = in_array($saved['doc_type'] ?? null, ['boleta', 'factura'], true) ? $saved['doc_type'] : 'boleta';
@@ -111,7 +96,6 @@ class PlanInvoices
 
     public static function saveBilling(Tenant $tenant, array $input): array
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
         $type = $input['doc_type'] ?? 'boleta';
         $ruc = preg_replace('/\D/', '', (string) ($input['ruc'] ?? ''));
         $name = trim((string) ($input['business_name'] ?? ''));
@@ -152,7 +136,7 @@ class PlanInvoices
 
     public static function issue(SubscriptionInvoice $invoice): ?SubscriptionInvoice
     {
-        if (!self::ready() || (float) $invoice->amount <= 0) {
+        if ((float) $invoice->amount <= 0) {
             return null;
         }
 
@@ -283,10 +267,6 @@ class PlanInvoices
 
     public static function retryPending(int $limit = 100): int
     {
-        if (!self::ready()) {
-            return 0;
-        }
-
         $done = 0;
 
         Rls::bypass(function () use ($limit, &$done) {
@@ -325,7 +305,7 @@ class PlanInvoices
 
     public static function present(SubscriptionInvoice $invoice): ?array
     {
-        if (!self::ready() || !$invoice->doc_type) {
+        if (!$invoice->doc_type) {
             return null;
         }
 

@@ -94,13 +94,12 @@ class RoomController extends Controller
         $type = $validated['type'] ?? null;
         $kind = $type ? Rooms::TYPES[$type][1] : ($validated['kind'] ?? 'room');
         $validated['kind'] = $kind;
-        $typed = Rooms::typed() ? ['space_type' => $type ?? Rooms::typeOf((object) ['kind' => $kind, 'space_type' => $ignoreId ? DB::table('rooms')->where('id', $ignoreId)->value('space_type') : null])] : [];
+        $typed = ['space_type' => $type ?? Rooms::typeOf((object) ['kind' => $kind, 'space_type' => $ignoreId ? DB::table('rooms')->where('id', $ignoreId)->value('space_type') : null])];
 
-        $extras = \App\Support\CatalogExtras::roomFields();
-        $capacity = $extras && array_key_exists('capacity', $validated) ? ['capacity' => (int) ($validated['capacity'] ?? 1)] : [];
-        $back = $extras && ($validated['status'] ?? 'active') === 'active' ? ['maintenance_reason' => null, 'maintenance_since' => null] : [];
+        $capacity = array_key_exists('capacity', $validated) ? ['capacity' => (int) ($validated['capacity'] ?? 1)] : [];
+        $back = ($validated['status'] ?? 'active') === 'active' ? ['maintenance_reason' => null, 'maintenance_since' => null] : [];
 
-        return $typed + $capacity + $back + (Rooms::hasParent() ? ['parent_id' => $kind === 'equipment' ? ($validated['parent_id'] ?? null) : null] : []) + [
+        return $typed + $capacity + $back + ['parent_id' => $kind === 'equipment' ? ($validated['parent_id'] ?? null) : null] + [
             'name'        => trim($validated['name']),
             'description' => $validated['description'] ?? null,
             'kind'        => $validated['kind'] ?? 'room',
@@ -111,7 +110,7 @@ class RoomController extends Controller
 
     private function present(string $id): object
     {
-        $room = DB::table('rooms')->where('id', $id)->first(['id', 'branch_id', 'name', 'description', 'kind', 'status', ...(\App\Support\CatalogExtras::roomFields() ? ['capacity', 'maintenance_reason', 'maintenance_since'] : []), ...(Rooms::typed() ? ['space_type'] : [])]);
+        $room = DB::table('rooms')->where('id', $id)->first(['id', 'branch_id', 'name', 'description', 'kind', 'status', 'capacity', 'maintenance_reason', 'maintenance_since', 'space_type']);
         $room->type = Rooms::typeOf($room);
         $room->type_label = Rooms::typeLabel($room);
         unset($room->space_type);
@@ -123,7 +122,6 @@ class RoomController extends Controller
     {
         $this->assertCanManage($request);
         abort_unless($request->user()->allows('rooms.edit'), 403, 'Tu cuenta no tiene permiso para cambiar las salas y equipos.');
-        abort_unless(\App\Support\CatalogExtras::roomFields(), 409, 'Falta actualizar la base de datos para registrar mantenimientos.');
         $room = $this->find($request, $room);
 
         $validated = $request->validate([
@@ -162,13 +160,11 @@ class RoomController extends Controller
 
         if ($user->tenant && $rooms->isNotEmpty()) {
             $usage = \App\Support\CatalogExtras::roomUsageToday($user->tenant, $rooms->pluck('id')->all());
-            $services = \App\Support\RoomBooking::ready()
-                ? DB::table('service_rooms')->join('services', 'services.id', '=', 'service_rooms.service_id')
-                    ->where('service_rooms.tenant_id', $user->tenant_id)
-                    ->orderBy('services.name')
-                    ->get(['service_rooms.room_id', 'services.name'])
-                    ->groupBy('room_id')
-                : collect();
+            $services = DB::table('service_rooms')->join('services', 'services.id', '=', 'service_rooms.service_id')
+                ->where('service_rooms.tenant_id', $user->tenant_id)
+                ->orderBy('services.name')
+                ->get(['service_rooms.room_id', 'services.name'])
+                ->groupBy('room_id');
             $rooms = $rooms->map(fn (array $room) => $room + [
                 'services'      => ($services[$room['id']] ?? collect())->pluck('name')->values()->all(),
                 'minutes_today' => (int) ($usage[$room['id']] ?? 0),
@@ -178,7 +174,7 @@ class RoomController extends Controller
         return response()->json([
             'can_manage' => $user->allows('rooms.edit'),
             'equipment_down' => $mode,
-            'links_equipment' => Rooms::hasParent(),
+            'links_equipment' => true,
             'types'      => Rooms::typeOptions(),
             'branches'   => $branches->where('status', 'active')->map(fn (Branch $b) => ['id' => $b->id, 'name' => $b->name])->values(),
             'rooms'      => $rooms,
@@ -223,7 +219,7 @@ class RoomController extends Controller
         DB::transaction(function () use ($request, $room, $branchId) {
             DB::table('rooms')->where('id', $room->id)->update($this->validated($request, $branchId, $room->id) + ['branch_id' => $branchId]);
 
-            if ($branchId !== $room->branch_id && Rooms::hasParent()) {
+            if ($branchId !== $room->branch_id) {
                 DB::table('rooms')->where('parent_id', $room->id)->update(['branch_id' => $branchId, 'updated_at' => now()]);
             }
         });
@@ -256,14 +252,14 @@ class RoomController extends Controller
 
         Access::assertBranch($request->user(), $branch->id, true);
 
-        $ids = [$room->id, ...(Rooms::hasParent() ? DB::table('rooms')->where('parent_id', $room->id)->pluck('id')->all() : [])];
+        $ids = [$room->id, ...DB::table('rooms')->where('parent_id', $room->id)->pluck('id')->all()];
         $upcoming = DB::table('appointments')
             ->whereIn('room_id', $ids)
             ->where('starts_at', '>=', now())
             ->whereNotIn('status', [...AppointmentFlow::RELEASED, AppointmentFlow::COMPLETED])
             ->count();
 
-        if (!$upcoming && \App\Support\ClassSessions::ready()) {
+        if (!$upcoming) {
             $upcoming = DB::table('class_sessions')->whereIn('room_id', $ids)->where('starts_at', '>=', now())->where('status', '!=', 'cancelled')->count();
         }
 
@@ -279,7 +275,7 @@ class RoomController extends Controller
         $this->assertCanManage($request);
         $room = $this->find($request, $room);
 
-        if (DB::table('appointments')->where('room_id', $room->id)->exists() || (\App\Support\ClassSessions::ready() && DB::table('class_sessions')->where('room_id', $room->id)->exists())) {
+        if (DB::table('appointments')->where('room_id', $room->id)->exists() || DB::table('class_sessions')->where('room_id', $room->id)->exists()) {
             DB::table('rooms')->where('id', $room->id)->update(['status' => 'inactive', 'updated_at' => now()]);
             $this->notifyIfEquipmentChanged($request, $room);
             $this->auditRoom($request, 'room.deactivated', $room);

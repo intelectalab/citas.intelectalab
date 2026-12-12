@@ -31,7 +31,7 @@ class Penalties
 
     public static function enabled(Tenant $tenant): bool
     {
-        return Sales::ready() && $tenant->hasModule('pos') && self::rules($tenant)['enabled'];
+        return $tenant->hasModule('pos') && self::rules($tenant)['enabled'];
     }
 
     public static function percent(Tenant $tenant, string $kind): float
@@ -45,7 +45,7 @@ class Penalties
     {
         $sale = Sales::ofAppointment($tenant->id, $appointment->id);
 
-        if (!$sale || !PaymentLinks::ready()) {
+        if (!$sale) {
             return 0.0;
         }
 
@@ -59,7 +59,7 @@ class Penalties
 
     public static function noShowDeposit(Tenant $tenant, Appointment $appointment): ?array
     {
-        if (!in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true) || !PaymentLinks::ready()) {
+        if (!in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true)) {
             return null;
         }
 
@@ -134,10 +134,6 @@ class Penalties
 
     public static function find(string $tenantId, string $appointmentId): ?object
     {
-        if (!Sales::ready()) {
-            return null;
-        }
-
         return DB::table('sales')
             ->where('tenant_id', $tenantId)
             ->whereIn('id', DB::table('sale_items')->where('tenant_id', $tenantId)->where('item_type', 'penalty')->where('appointment_id', $appointmentId)->select('sale_id'))

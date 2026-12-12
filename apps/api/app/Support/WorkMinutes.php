@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class WorkMinutes
 {
@@ -21,16 +20,14 @@ class WorkMinutes
             ->where('b.status', 'active')
             ->when($branchId, fn ($q, $id) => $q->where('ps.branch_id', $id))
             ->when($professionalId, fn ($q, $id) => $q->where('ps.professional_id', $id))
-            ->get(['ps.professional_id', 'ps.branch_id', 'ps.weekday', 'ps.starts_local', 'ps.ends_local', ...(\App\Models\ProfessionalSchedule::periodsReady() ? ['ps.valid_from', 'ps.valid_until'] : [])]);
+            ->get(['ps.professional_id', 'ps.branch_id', 'ps.weekday', 'ps.starts_local', 'ps.ends_local', 'ps.valid_from', 'ps.valid_until']);
         $dated = $schedules->contains(fn ($row) => \App\Models\ProfessionalSchedule::periodKey($row) !== '|');
         $byWeekday = $schedules->groupBy('weekday');
 
-        $holidays = Schema::hasTable('holidays')
-            ? DB::table('holidays')->where('tenant_id', $tenant->id)->where('closed', true)
-                ->where('date', '>=', $from->toDateString())->where('date', '<', $to->copy()->addDay()->toDateString())
-                ->get(['date', 'branch_id'])
-                ->groupBy(fn ($h) => Carbon::parse($h->date)->toDateString())
-            : collect();
+        $holidays = DB::table('holidays')->where('tenant_id', $tenant->id)->where('closed', true)
+            ->where('date', '>=', $from->toDateString())->where('date', '<', $to->copy()->addDay()->toDateString())
+            ->get(['date', 'branch_id'])
+            ->groupBy(fn ($h) => Carbon::parse($h->date)->toDateString());
 
         $blocks = DB::table('availability_blocks')->where('tenant_id', $tenant->id)
             ->where('starts_at', '<', $to->copy()->utc()->toIso8601String())

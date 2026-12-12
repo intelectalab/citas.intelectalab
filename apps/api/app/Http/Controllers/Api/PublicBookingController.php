@@ -6,6 +6,7 @@ use App\Models\Tenant;
 use App\Support\AppointmentFlow;
 use App\Support\Backups\Restorer;
 use App\Support\Branding;
+use App\Support\Inactive;
 use App\Support\OnlineBooking;
 use App\Support\PortalLook;
 use App\Support\PublicBooking;
@@ -62,7 +63,7 @@ class PublicBookingController extends PortalController
             'initials'   => \App\Support\PublicHours::initials($tenant->name),
             'branches'   => \App\Support\PublicHours::branches($tenant),
             'services_online' => $open ? \App\Models\Service::where('tenant_id', $tenant->id)->where('online_booking', true)->where('kind', \App\Models\Service::KIND_INDIVIDUAL)
-                ->with('status')->get()->reject(fn ($s) => $s->status?->slug === 'inactive')->count() : 0,
+                ->with('status')->get()->reject(Inactive::is(...))->count() : 0,
         ]);
     }
 
@@ -186,7 +187,7 @@ class PublicBookingController extends PortalController
                 self::acceptPrivacy($tenant->id, $customer->id, 'public_booking');
             }
 
-            if (!empty($validated['marketing']) && \App\Support\Messaging::ready()) {
+            if (!empty($validated['marketing'])) {
                 MessageController::saveConsents($tenant->id, $customer->id, ['email' => true], 'public_booking');
             }
 

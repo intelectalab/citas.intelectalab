@@ -2,10 +2,11 @@
 
 import BackLink from '@/app/components/common/BackLink';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Copy, LayoutList, Loader2, Lock, Pencil, RotateCcw, ShieldCheck, Sparkles, Trash2, Users } from 'lucide-react';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { PagedList } from '@/app/components/common/Pager';
 import { UserLink } from '@/app/components/common/PersonLink';
@@ -28,9 +29,6 @@ const cardTitle = 'flex items-center gap-2 text-sm font-extrabold text-brand-ink
 export default function RoleDetail() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const [detail, setDetail] = useState<Detail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState('');
   const [needsBranch, setNeedsBranch] = useState<{ message: string; people: { id: string; name: string; email: string }[]; branches: { id: string; name: string }[] } | null>(null);
@@ -40,14 +38,7 @@ export default function RoleDetail() {
   const [copying, setCopying] = useState<{ id: string; name: string } | null>(null);
   const [confirm, setConfirm] = useState<'restore' | 'delete' | null>(null);
 
-  const load = useCallback(() => {
-    api.get<AccesosSchemas['RoleAccessDetail']>(`/access/roles/${params.id}`)
-      .then((res) => { setDetail(res.data); setError(''); })
-      .catch((err) => setError(err?.response?.status === 404 ? 'Este rol no existe.' : apiError(err, 'No se pudo cargar la información.')))
-      .finally(() => setLoading(false));
-  }, [params.id]);
-
-  useEffect(() => { load(); }, [load]);
+  const { data: detail, setData: setDetail, error, setError, loading, reload: load } = useLoad<Detail>(() => api.get<AccesosSchemas['RoleAccessDetail']>(`/access/roles/${params.id}`).then((res) => res.data), [params.id], (err) => err?.response?.status === 404 ? 'Este rol no existe.' : apiError(err, 'No se pudo cargar la información.'));
 
   const toggle = async (action: GridAction) => {
     if (!detail) return;

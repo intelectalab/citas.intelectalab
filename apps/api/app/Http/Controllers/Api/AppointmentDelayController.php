@@ -63,7 +63,6 @@ class AppointmentDelayController extends AppointmentController
             $notified = 0;
             $moved = 0;
             $arrived = 0;
-            $messages = Messaging::ready();
 
             foreach ($plan as &$item) {
                 $next = $item['appointment'];
@@ -78,7 +77,7 @@ class AppointmentDelayController extends AppointmentController
                 $item['notified'] = false;
                 $arrived += $next->status === AppointmentFlow::CHECKED_IN ? 1 : 0;
 
-                if ($messages && $next->status !== AppointmentFlow::CHECKED_IN && $next->customer) {
+                if ($next->status !== AppointmentFlow::CHECKED_IN && $next->customer) {
                     $detail = ($move ? "a las {$at}" : "cerca de las {$at}") . ', unos ' . $item['delay'] . ' minutos después de lo previsto';
                     $message = Messaging::queue($tenant, 'appointment_delayed', $next->customer, ['Detalle' => $detail] + Messaging::appointmentVars($tenant, $next), [
                         'force'       => true,

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ListOrdered } from 'lucide-react';
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import Select from '@/app/components/common/Select';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
@@ -215,18 +215,7 @@ export default function FormWalkin({ isOpen, onClose, initialData, context, onSa
           <ErrorAlert message={error} />
         </form>
 
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-white sticky bottom-0 py-3 mt-auto">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 text-sm font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 transition-colors"
-          >
-            Cancelar
-          </button>
-          <Button type="submit" form={formId} disabled={saving} variant="classic">
-            {saving ? 'Guardando...' : initialData ? 'Guardar cambios' : 'Anotar en la cola'}
-          </Button>
-        </div>
+        <DrawerFooter onCancel={onClose} form={formId} saving={saving} submitLabel={initialData ? 'Guardar cambios' : 'Anotar en la cola'} />
       </div>
     </FormDrawer>
   );

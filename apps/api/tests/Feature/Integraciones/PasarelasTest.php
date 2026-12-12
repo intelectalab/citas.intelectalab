@@ -157,6 +157,7 @@ describe('Izipay', function () {
             ->push(['status' => 'SUCCESS', 'answer' => ['value' => 'agenda']])
             ->push(['status' => 'ERROR', 'answer' => ['errorCode' => 'INT_905', 'errorMessage' => 'invalid credentials']], 401)]);
         $this->as($this->co->owner)->putJson('/api/integrations/payments', ['provider' => 'izipay', 'public_key' => '69876357', 'secret_key' => 'testpassword_abc'])->assertOk();
+        $this->travel(2)->seconds();
 
         $this->as($this->co->owner)->postJson('/api/integrations/payments/test', ['provider' => 'izipay'])->assertOk()->assertJsonPath('ok', false);
         $log = $this->as($this->co->owner)->getJson('/api/integrations')->assertOk()->json('payments.log');

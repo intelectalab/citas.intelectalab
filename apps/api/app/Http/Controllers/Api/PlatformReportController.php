@@ -3,10 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Support\PlanTransfers;
 use App\Support\PlatformReports;
 use App\Support\Reports;
-use App\Support\Subscriptions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -53,7 +51,7 @@ class PlatformReportController extends Controller
                 'prev_to'   => $day($range['prev_to']->copy()->subDay()),
             ],
             'currency' => $reports->currency(),
-            'ready'    => ['payments' => Subscriptions::ready(), 'transfers' => PlanTransfers::ready()],
+            'ready'    => ['payments' => true, 'transfers' => true],
             'data'     => match ($tab) {
                 'tenants' => $reports->tenantsTab(),
                 'usage'   => $reports->usage(),
@@ -67,6 +65,6 @@ class PlatformReportController extends Controller
     {
         $reports = new PlatformReports();
 
-        return response()->json($reports->summary() + ['ready' => ['payments' => Subscriptions::ready(), 'transfers' => PlanTransfers::ready()]]);
+        return response()->json($reports->summary() + ['ready' => ['payments' => true, 'transfers' => true]]);
     }
 }

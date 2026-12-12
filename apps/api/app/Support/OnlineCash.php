@@ -68,7 +68,7 @@ class OnlineCash
             ->leftJoin('branches as b', 'b.id', '=', 'p.branch_id')
             ->orderByRaw('coalesce(p.confirmed_at, p.created_at) DESC')
             ->limit(500)
-            ->get(array_merge(Reconciliation::ready() ? ['p.fee_amount'] : [], ['p.id', 'p.method', 'p.amount', 'p.provider', 'p.confirmed_at', 'p.created_at', 'p.sale_id', 's.code as sale_code', 'c.first_name', 'c.last_name', 'b.name as branch_name']))
+            ->get(['p.fee_amount', 'p.id', 'p.method', 'p.amount', 'p.provider', 'p.confirmed_at', 'p.created_at', 'p.sale_id', 's.code as sale_code', 'c.first_name', 'c.last_name', 'b.name as branch_name'])
             ->map(fn ($row) => [
                 'id'           => $row->id,
                 'at'           => Carbon::parse($row->confirmed_at ?? $row->created_at)->toIso8601String(),
@@ -84,7 +84,7 @@ class OnlineCash
             ])->values()->all();
 
         $totals = self::totals($query);
-        $fees = Reconciliation::ready() ? round((float) (clone $query)->where('p.amount', '>', 0)->sum('p.fee_amount'), 2) : 0.0;
+        $fees = round((float) (clone $query)->where('p.amount', '>', 0)->sum('p.fee_amount'), 2);
 
         return ['date' => $from->format('Y-m-d'), 'currency' => Currency::of($tenant), 'totals' => $totals + ['fees' => $fees, 'after_fees' => round($totals['net'] - $fees, 2)], 'payments' => $rows];
     }

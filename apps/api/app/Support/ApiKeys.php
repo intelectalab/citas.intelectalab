@@ -3,13 +3,10 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class ApiKeys
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar la API y los webhooks: ejecuta php artisan migrate.';
-
     public const PER_MINUTE = 120;
 
     public const RESOURCES = [
@@ -22,13 +19,6 @@ class ApiKeys
     public const LEVELS = ['none' => 'Sin acceso', 'read' => 'Solo lectura', 'write' => 'Lectura y escritura'];
 
     private const PREFIX = 'apk_';
-
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('api_keys') && Schema::hasTable('webhook_endpoints') && Schema::hasTable('webhook_deliveries') && Schema::hasTable('calendar_feeds');
-    }
 
     public static function hash(string $plain): string
     {
@@ -65,7 +55,7 @@ class ApiKeys
 
     public static function find(?string $plain): ?object
     {
-        if (!$plain || !str_starts_with($plain, self::PREFIX) || strlen($plain) > 100 || !self::ready()) {
+        if (!$plain || !str_starts_with($plain, self::PREFIX) || strlen($plain) > 100) {
             return null;
         }
 

@@ -8,14 +8,11 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class Inventory
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar el inventario: ejecuta php artisan migrate.';
-
     public const MOVEMENT_LABELS = [
         'initial'             => 'Carga inicial',
         'purchase'            => 'Compra / ingreso',
@@ -65,18 +62,9 @@ class Inventory
         'none'    => 'No actualizar automáticamente',
     ];
 
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('warehouses')
-            && Schema::hasTable('stock_balances')
-            && Schema::hasTable('inventory_movements');
-    }
-
     public static function enabled(Tenant $tenant): bool
     {
-        return $tenant->hasModule('inventory') && self::ready();
+        return $tenant->hasModule('inventory');
     }
 
     public static function rules(Tenant $tenant): array
@@ -112,10 +100,6 @@ class Inventory
 
     public static function ensureWarehouses(Tenant $tenant, ?string $onlyBranchId = null): Collection
     {
-        if (!self::ready()) {
-            return collect();
-        }
-
         self::ensurePermissions();
 
         $branches = DB::table('branches')
@@ -218,10 +202,6 @@ class Inventory
 
     public static function branchStocks(Tenant $tenant, string $branchId, array $productIds = []): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         $warehouse = DB::table('warehouses')
             ->where('tenant_id', $tenant->id)
             ->where('branch_id', $branchId)
@@ -516,7 +496,7 @@ class Inventory
             ->where('m.balance_after', '<', 0)
             ->get(['p.id', 'p.name', 'm.balance_after', 'b.name as branch_name']);
 
-        if ($short->isEmpty() || !Notifier::available()) {
+        if ($short->isEmpty()) {
             return $short->pluck('name')->all();
         }
 
@@ -545,10 +525,6 @@ class Inventory
 
     public static function returnable(string $tenantId, string $saleId): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         return DB::table('inventory_movements as m')
             ->join('products as p', 'p.id', '=', 'm.product_id')
             ->where('m.tenant_id', $tenantId)
@@ -573,10 +549,6 @@ class Inventory
 
     public static function returnForSale(Tenant $tenant, object $sale, ?User $actor = null, ?string $reason = null, ?array $only = null): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         $label = $reason ? "Devolución {$sale->code}: {$reason}" : "Devolución de venta {$sale->code}";
         $wanted = $only === null ? null : collect($only)->groupBy('product_id')->map(fn ($rows) => round((float) $rows->sum('quantity'), 4))->filter(fn ($q) => $q > 0)->all();
 
@@ -721,7 +693,7 @@ class Inventory
     private static function ensurePermissions(): void
     {
         static $synced = false;
-        if ($synced || !Access::ready()) {
+        if ($synced) {
             return;
         }
         $synced = true;
@@ -755,10 +727,6 @@ class Inventory
     private static function notifyLowStock(Tenant $tenant, object $warehouse, object $product, float $after): void
     {
         try {
-            if (!Notifier::available()) {
-                return;
-            }
-
             $recipients = Notifier::adminIds($tenant->id);
 
             $branchManagers = User::where('tenant_id', $tenant->id)

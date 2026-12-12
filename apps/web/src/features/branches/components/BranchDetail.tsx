@@ -3,11 +3,12 @@
 import SectionTitle from '@/app/components/common/SectionTitle';
 import BackLink from '@/app/components/common/BackLink';
 import { ErrorAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { AlertTriangle, CalendarDays, Clock, DoorOpen, Edit2, Globe2, Loader2, MapPin, Pencil, Phone, Plus, Store, Trash2, Users, Wrench } from 'lucide-react';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { apiError } from '@/features/appointments/appointments';
@@ -24,9 +25,6 @@ const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wide
 export default function BranchDetail() {
   const params = useParams<{ id: string }>();
   const vocab = useVocabulary();
-  const [branch, setBranch] = useState<BranchDetailData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [hoursOpen, setHoursOpen] = useState(false);
 
@@ -35,14 +33,7 @@ export default function BranchDetail() {
   const [roomSaving, setRoomSaving] = useState(false);
   const [roomDeleting, setRoomDeleting] = useState<Room | null>(null);
 
-  const load = useCallback(() => {
-    api.get<SedesSchemas['BranchDetailData']>(`/branches/${params.id}`)
-      .then((res) => { setBranch(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudo cargar la sucursal.')))
-      .finally(() => setLoading(false));
-  }, [params.id]);
-
-  useEffect(() => { load(); }, [load]);
+  const { data: branch, error, setError, loading, reload: load } = useLoad<BranchDetailData>(() => api.get<SedesSchemas['BranchDetailData']>(`/branches/${params.id}`).then((res) => res.data), [params.id], (err) => apiError(err, 'No se pudo cargar la sucursal.'));
 
   const backLink = (
     <BackLink href="/branches">Sucursales</BackLink>

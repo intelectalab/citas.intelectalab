@@ -7,7 +7,6 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class ExchangeRates
@@ -17,14 +16,7 @@ class ExchangeRates
         'exchangerate_api' => ['name' => 'ExchangeRate-API', 'url' => 'https://v6.exchangerate-api.com/v6'],
     ];
 
-    private static ?bool $ready = null;
-
     private static array $memo = [];
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('exchange_rates');
-    }
 
     public static function provider(): ?string
     {
@@ -54,10 +46,6 @@ class ExchangeRates
 
     public static function latest(string $tenantId, string $currency, ?string $base = null, ?string $onOrBefore = null): ?object
     {
-        if (!self::ready()) {
-            return null;
-        }
-
         return DB::table('exchange_rates')->where('tenant_id', $tenantId)->where('currency', $currency)
             ->when($base, fn ($q) => $q->where('base_currency', $base))
             ->when($onOrBefore, fn ($q) => $q->where('rate_date', '<=', $onOrBefore))
@@ -166,7 +154,7 @@ class ExchangeRates
 
     public static function fetch(Tenant $tenant): int
     {
-        if (!self::ready() || !self::provider()) {
+        if (!self::provider()) {
             return 0;
         }
 
@@ -189,7 +177,6 @@ class ExchangeRates
     public static function forget(): void
     {
         self::$memo = [];
-        self::$ready = null;
     }
 
     public static function present(Tenant $tenant): array
@@ -210,24 +197,22 @@ class ExchangeRates
             ];
         }
 
-        $recent = self::ready()
-            ? DB::table('exchange_rates as r')->leftJoin('users as u', 'u.id', '=', 'r.created_by')
-                ->where('r.tenant_id', $tenant->id)->where('r.base_currency', $base)
-                ->orderByDesc('r.rate_date')->orderByDesc('r.updated_at')->limit(30)
-                ->get(['r.id', 'r.currency', 'r.rate', 'r.rate_date', 'r.source', 'u.first_name', 'u.last_name'])
-                ->map(fn ($r) => [
-                    'id'       => $r->id,
-                    'currency' => Currency::present(trim($r->currency)),
-                    'rate'     => (float) $r->rate,
-                    'date'     => Carbon::parse($r->rate_date)->toDateString(),
-                    'source'   => self::sourceLabel((string) $r->source),
-                    'manual'   => $r->source === 'manual',
-                    'by'       => $r->first_name ? trim($r->first_name . ' ' . $r->last_name) : null,
-                ])->values()->all()
-            : [];
+        $recent = DB::table('exchange_rates as r')->leftJoin('users as u', 'u.id', '=', 'r.created_by')
+            ->where('r.tenant_id', $tenant->id)->where('r.base_currency', $base)
+            ->orderByDesc('r.rate_date')->orderByDesc('r.updated_at')->limit(30)
+            ->get(['r.id', 'r.currency', 'r.rate', 'r.rate_date', 'r.source', 'u.first_name', 'u.last_name'])
+            ->map(fn ($r) => [
+                'id'       => $r->id,
+                'currency' => Currency::present(trim($r->currency)),
+                'rate'     => (float) $r->rate,
+                'date'     => Carbon::parse($r->rate_date)->toDateString(),
+                'source'   => self::sourceLabel((string) $r->source),
+                'manual'   => $r->source === 'manual',
+                'by'       => $r->first_name ? trim($r->first_name . ' ' . $r->last_name) : null,
+            ])->values()->all();
 
         return [
-            'ready'    => self::ready(),
+            'ready'    => true,
             'base'     => Currency::present($base),
             'today'    => $today,
             'provider' => self::providerName(),

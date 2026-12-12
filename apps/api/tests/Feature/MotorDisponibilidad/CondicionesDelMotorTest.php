@@ -50,7 +50,7 @@ it('sede: un servicio que no se da en esa sede no se ofrece', function () {
     Service::forgetBranchMap($this->co->tenant->id);
 
     expect(($this->codigos)(($this->revisar)('2027-03-24 10:00')))->toContain('SERVICE_NOT_BRANCH');
-})->skip(fn () => !\Illuminate\Support\Facades\Schema::hasTable('service_branches'), 'Sin servicios por sede');
+});
 
 it('feriado: un feriado cerrado bloquea todo el día', function () {
     DB::table('holidays')->insert(['id' => (string) Str::uuid(), 'tenant_id' => $this->co->tenant->id, 'date' => '2027-03-24', 'name' => 'Feriado de prueba', 'closed' => true, 'created_at' => now(), 'updated_at' => now()]);

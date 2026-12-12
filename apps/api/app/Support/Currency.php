@@ -8,30 +8,16 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class Currency
 {
     public const DEFAULT = 'PEN';
 
-    public const NOT_READY = 'Falta actualizar la base de datos: ejecuta php artisan migrate.';
-
-    private static ?bool $ready = null;
-
     private static ?Collection $all = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('currencies') && Schema::hasColumn('sales', 'currency') && Schema::hasTable('currency_changes');
-    }
 
     public static function all(): Collection
     {
-        if (!self::ready()) {
-            return collect([(object) ['code' => self::DEFAULT, 'name' => 'Sol peruano', 'symbol' => 'S/', 'decimals' => 2, 'is_active' => true]]);
-        }
-
         return self::$all ??= DB::table('currencies')->orderBy('sort_order')->orderBy('code')->get();
     }
 
@@ -71,10 +57,6 @@ class Currency
 
     public static function column(Tenant|string $currency): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         return ['currency' => $currency instanceof Tenant ? self::of($currency) : $currency];
     }
 
@@ -254,7 +236,7 @@ class Currency
             }
 
             if ($scope['payments']) {
-                DB::table('payments')->whereIn('id', $scope['payments'])->update(['currency' => $to] + ($convert ? $scaled(['amount', 'change_amount']) + (Reconciliation::ready() ? $nullable(['fee_amount', 'reconciled_amount']) : []) : []));
+                DB::table('payments')->whereIn('id', $scope['payments'])->update(['currency' => $to] + ($convert ? $scaled(['amount', 'change_amount']) + $nullable(['fee_amount', 'reconciled_amount']) : []));
             }
 
             if ($scope['appointments']) {
@@ -286,7 +268,7 @@ class Currency
 
         $change = DB::table('currency_changes')->where('tenant_id', $tenant instanceof Tenant ? $tenant->id : $tenant)->whereNotNull('exchange_rate')
             ->whereIn('kind', ['convert', 'catalog'])
-            ->when(Schema::hasColumn('currency_changes', 'reverted_at'), fn ($q) => $q->whereNull('reverted_at'))
+            ->whereNull('reverted_at')
             ->where(fn ($q) => $q->where(fn ($w) => $w->where('from_currency', $from)->where('to_currency', $to))->orWhere(fn ($w) => $w->where('from_currency', $to)->where('to_currency', $from)))
             ->orderByDesc('created_at')->first();
 
@@ -299,15 +281,13 @@ class Currency
 
     public static function history(Tenant $tenant, int $limit = 12): array
     {
-        $undo = CurrencySnapshots::ready();
-
         return DB::table('currency_changes as c')
             ->leftJoin('users as u', 'u.id', '=', 'c.created_by')
-            ->when($undo, fn ($q) => $q->leftJoin('users as r', 'r.id', '=', 'c.reverted_by'))
+            ->leftJoin('users as r', 'r.id', '=', 'c.reverted_by')
             ->where('c.tenant_id', $tenant->id)
             ->orderByDesc('c.created_at')
             ->limit($limit)
-            ->get(array_merge(['c.*', 'u.first_name', 'u.last_name'], $undo ? ['r.first_name as reverted_first', 'r.last_name as reverted_last'] : []))
+            ->get(['c.*', 'u.first_name', 'u.last_name', 'r.first_name as reverted_first', 'r.last_name as reverted_last'])
             ->map(fn ($c) => self::undoState($tenant, $c) + [
                 'id'            => $c->id,
                 'kind'          => $c->kind,
@@ -326,7 +306,7 @@ class Currency
     private static function undoState(Tenant $tenant, object $change): array
     {
         $reverted = isset($change->reverted_at) && $change->reverted_at;
-        $check = $reverted || !CurrencySnapshots::ready() ? ['can' => false, 'reason' => null, 'skipped' => []] : CurrencyUndo::check($tenant, $change);
+        $check = $reverted ? ['can' => false, 'reason' => null, 'skipped' => []] : CurrencyUndo::check($tenant, $change);
 
         return [
             'reverted_at' => $reverted ? Carbon::parse($change->reverted_at)->toIso8601String() : null,

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BadgeCheck, CalendarX, Edit2, Eye, Hourglass, Trash2, Users, Wallet } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
@@ -11,6 +11,7 @@ import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { CustomerLink } from '@/app/components/common/PersonLink';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
 import FormMembershipPlan from './FormMembershipPlan';
@@ -24,7 +25,6 @@ const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
 
 export default function MembershipsBoard() {
   const router = useRouter();
-  const [data, setData] = useState<MembershipsBoardData | null>(null);
   const [tab, setTab] = useState<Tab>('members');
   const [view, setView] = useState<View>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -33,16 +33,9 @@ export default function MembershipsBoard() {
   const [editing, setEditing] = useState<MembershipPlan | null>(null);
   const [deleting, setDeleting] = useState<MembershipPlan | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = useCallback(() => {
-    api.get<MembershipsBoardData>('/memberships')
-      .then((res) => { setData(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudieron cargar las membresías.')));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { data, error, setError, reload: load } = useLoad<MembershipsBoardData>(() => api.get<MembershipsBoardData>('/memberships').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar las membresías.'));
 
   const memberships = data?.memberships ?? [];
   const plans = data?.plans ?? [];

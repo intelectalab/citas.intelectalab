@@ -7,14 +7,11 @@ use App\Models\AuditEvent;
 use App\Models\Professional;
 use App\Support\Files;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Schema;
 
 class ProfessionalPhotoController extends Controller
 {
     private function professional(Request $request, string $id): Professional
     {
-        abort_unless(Schema::hasColumn('professionals', 'photo_url'), 503, 'Falta actualizar la base de datos para guardar fotos: ejecuta php artisan migrate.');
-
         return Professional::where('tenant_id', $request->user()->tenant_id)->findOrFail($id);
     }
 

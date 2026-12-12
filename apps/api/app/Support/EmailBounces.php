@@ -4,7 +4,6 @@ namespace App\Support;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class EmailBounces
@@ -14,25 +13,6 @@ class EmailBounces
     public const REASONS = ['bounce' => 'Rebotó', 'complaint' => 'Marcado como spam'];
 
     public const PLATFORM = 'platform';
-
-    private static ?bool $ready = null;
-
-    private static ?bool $platformReady = null;
-
-    public static function ready(?string $tenantId = ''): bool
-    {
-        if ($tenantId === null) {
-            return self::$platformReady ??= Schema::hasTable('platform_email_suppressions');
-        }
-
-        return self::$ready ??= Schema::hasTable('email_suppressions');
-    }
-
-    public static function forget(): void
-    {
-        self::$ready = null;
-        self::$platformReady = null;
-    }
 
     private static function table(?string $tenantId)
     {
@@ -56,7 +36,7 @@ class EmailBounces
 
     public static function suppressed(?string $tenantId, string $email): bool
     {
-        if (!self::ready($tenantId) || trim($email) === '') {
+        if (trim($email) === '') {
             return false;
         }
 
@@ -153,10 +133,6 @@ class EmailBounces
 
     public static function suppress(?string $tenantId, string $email, string $reason, string $provider, ?string $detail): void
     {
-        if (!self::ready($tenantId)) {
-            return;
-        }
-
         $existing = self::table($tenantId)->where('email', $email)->first();
 
         if ($existing) {
@@ -177,15 +153,11 @@ class EmailBounces
 
     public static function release(?string $tenantId, string $id): bool
     {
-        return self::ready($tenantId) && Str::isUuid($id) && self::table($tenantId)->where('id', $id)->delete() > 0;
+        return Str::isUuid($id) && self::table($tenantId)->where('id', $id)->delete() > 0;
     }
 
     public static function list(?string $tenantId): array
     {
-        if (!self::ready($tenantId)) {
-            return [];
-        }
-
         return self::table($tenantId)->orderByDesc('updated_at')->limit(300)->get()
             ->map(fn ($row) => [
                 'id' => $row->id, 'email' => $row->email, 'reason' => $row->reason, 'reason_label' => self::REASONS[$row->reason] ?? $row->reason,

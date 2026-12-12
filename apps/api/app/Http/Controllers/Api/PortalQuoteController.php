@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Audit;
@@ -17,20 +18,13 @@ use Illuminate\Validation\ValidationException;
 
 class PortalQuoteController extends Controller
 {
+    use ResolvesTenant;
+
     public const REASONS = ['Precio', 'Lo pensaré', 'Me atenderé en otro lugar'];
-
-    private function tenant(Request $request): Tenant
-    {
-        abort_unless(Quotes::ready(), 503, Quotes::NOT_READY);
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-
-        return $tenant;
-    }
 
     public function index(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $customer = $request->user();
         Quotes::expireDue($tenant->id);
         $rules = Quotes::rules($tenant);
@@ -50,11 +44,11 @@ class PortalQuoteController extends Controller
         $ids = $rows->pluck('id')->all();
         $items = $ids ? DB::table('quote_items')->whereIn('quote_id', $ids)->orderBy('sort_order')->get()->groupBy('quote_id') : collect();
         $installments = $ids ? DB::table('quote_installments')->whereIn('quote_id', $ids)->orderBy('number')->get()->groupBy('quote_id') : collect();
-        $plans = $ids && Quotes::plansReady() ? DB::table('customer_packages')->whereIn('quote_id', $ids)->get()->keyBy('quote_id') : collect();
+        $plans = $ids ? DB::table('customer_packages')->whereIn('quote_id', $ids)->get()->keyBy('quote_id') : collect();
         $rejections = $ids ? DB::table('quote_status_history')->whereIn('quote_id', $ids)->where('to_status', 'rejected')->orderByDesc('created_at')->get()->groupBy('quote_id') : collect();
         $currency = Currency::of($tenant);
         $today = Quotes::today($tenant->id);
-        $canPay = \App\Support\PaymentLinks::ready() && \App\Support\PaymentLinks::available($tenant);
+        $canPay = \App\Support\PaymentLinks::available($tenant);
 
         $quotes = $rows->map(function ($q) use ($items, $installments, $plans, $rejections, $currency, $rules, $today, $canPay) {
             $plan = $plans[$q->id] ?? null;
@@ -120,7 +114,7 @@ class PortalQuoteController extends Controller
 
     public function pdf(Request $request, string $quote)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $customer = $request->user();
         abort_unless(DB::table('quotes')->where('tenant_id', $tenant->id)->where('id', $quote)->where('customer_id', $customer->id)->whereIn('status', ['sent', 'accepted', 'rejected', 'expired'])->exists(), 404, 'No se encontró el presupuesto.');
 
@@ -156,9 +150,9 @@ class PortalQuoteController extends Controller
 
     public function payInstallment(Request $request, string $quote)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $customer = $request->user();
-        abort_unless(\App\Support\PaymentLinks::ready() && \App\Support\PaymentLinks::available($tenant), 422, 'Por ahora las cuotas se pagan en la sede.');
+        abort_unless(\App\Support\PaymentLinks::available($tenant), 422, 'Por ahora las cuotas se pagan en la sede.');
 
         $link = DB::transaction(function () use ($tenant, $customer, $quote) {
             $row = DB::table('quotes')->where('tenant_id', $tenant->id)->where('id', $quote)->where('customer_id', $customer->id)->where('status', 'accepted')->lockForUpdate()->first();
@@ -226,7 +220,7 @@ class PortalQuoteController extends Controller
 
     public function accept(Request $request, string $quote)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $customer = $request->user();
         $rules = Quotes::rules($tenant);
 
@@ -247,7 +241,7 @@ class PortalQuoteController extends Controller
 
     public function reject(Request $request, string $quote)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $customer = $request->user();
         $validated = $request->validate(['reason' => 'required|string|max:255'], ['reason.required' => 'Cuéntanos el motivo.']);
         $reason = trim($validated['reason']);

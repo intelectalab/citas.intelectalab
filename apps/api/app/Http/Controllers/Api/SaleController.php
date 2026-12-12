@@ -16,14 +16,9 @@ use App\Support\Currency;
 
 class SaleController extends AppointmentController
 {
-    protected function assertReady(): void
-    {
-        abort_unless(Sales::ready(), 503, Sales::NOT_READY);
-    }
-
     private function blocked(Tenant $tenant, Appointment $appointment): ?string
     {
-        if (\App\Support\Packages::ready() && $appointment->customer_package_id) {
+        if ($appointment->customer_package_id) {
             $package = DB::table('customer_packages')->where('id', $appointment->customer_package_id)->first(['code', 'name']);
 
             return str_starts_with((string) $package?->name, 'Plan de tratamiento')
@@ -41,7 +36,7 @@ class SaleController extends AppointmentController
 
         $currency = Currency::of($tenant);
 
-        if (Currency::ready() && ($appointment->currency ?? $currency) !== $currency) {
+        if (($appointment->currency ?? $currency) !== $currency) {
             $from = Currency::present($appointment->currency);
             $to = Currency::present($currency);
 
@@ -109,7 +104,6 @@ class SaleController extends AppointmentController
 
     public function usePackage(Request $request, string $appointment)
     {
-        abort_unless(\App\Support\Packages::ready(), 503, \App\Support\Packages::NOT_READY);
         $appointment = $this->find($request, $appointment);
         $tenant = $this->tenant($request);
         $validated = $request->validate(['customer_package_id' => 'required|uuid'], ['customer_package_id.required' => 'Elige el paquete.']);
@@ -124,7 +118,6 @@ class SaleController extends AppointmentController
 
     public function releasePackage(Request $request, string $appointment)
     {
-        abort_unless(\App\Support\Packages::ready(), 503, \App\Support\Packages::NOT_READY);
         $appointment = $this->find($request, $appointment);
         $tenant = $this->tenant($request);
 
@@ -173,8 +166,8 @@ class SaleController extends AppointmentController
             'links'            => [
                 'ready'      => \App\Support\PaymentLinks::available($tenant),
                 'hours'      => (int) AppointmentFlow::rule($tenant, 'payments.link_hours'),
-                'simulated'  => \App\Support\PaymentLinks::ready() && (bool) \App\Support\PaymentLinks::provider($tenant)?->simulated(),
-                'current'    => $sale && \App\Support\PaymentLinks::ready() ? \App\Support\PaymentLinks::present(\App\Support\PaymentLinks::latestForSale($sale->id)) : null,
+                'simulated'  => (bool) \App\Support\PaymentLinks::provider($tenant)?->simulated(),
+                'current'    => $sale ? \App\Support\PaymentLinks::present(\App\Support\PaymentLinks::latestForSale($sale->id)) : null,
             ],
             'qr'               => PaymentController::qrCodes($tenant->id, $branchId),
         ];
@@ -182,8 +175,6 @@ class SaleController extends AppointmentController
 
     public function link(Request $request, string $appointment)
     {
-        $this->assertReady();
-        abort_unless(\App\Support\PaymentLinks::ready(), 503, \App\Support\PaymentLinks::NOT_READY);
         $appointment = $this->find($request, $appointment);
         $tenant = $this->tenant($request);
         $user = $request->user();
@@ -215,7 +206,6 @@ class SaleController extends AppointmentController
 
     public function forAppointment(Request $request, string $appointment)
     {
-        $this->assertReady();
         $appointment = $this->find($request, $appointment);
 
         $coupon = $request->validate(['coupon' => 'nullable|string|max:40'])['coupon'] ?? null;
@@ -225,7 +215,6 @@ class SaleController extends AppointmentController
 
     public function charge(Request $request, string $appointment)
     {
-        $this->assertReady();
         $appointment = $this->find($request, $appointment);
         $tenant = $this->tenant($request);
         $user = $request->user();
@@ -270,7 +259,6 @@ class SaleController extends AppointmentController
 
     public function issueInvoice(Request $request, string $appointment)
     {
-        $this->assertReady();
         $appointment = $this->find($request, $appointment);
         $tenant = $this->tenant($request);
 

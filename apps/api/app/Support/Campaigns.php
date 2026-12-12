@@ -10,12 +10,9 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class Campaigns
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar campañas: ejecuta php artisan migrate.';
-
     public const VOLUME_WARNING = 400;
 
     public const BOOKED_DAYS = 7;
@@ -72,15 +69,6 @@ class Campaigns
         'no_consent'    => 'No aceptó recibir mensajes por WhatsApp.',
     ];
 
-    public static function whatsappReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= self::ready() && WhatsApp::ready()
-            && Schema::hasColumn('marketing_campaigns', 'whatsapp')
-            && Schema::hasColumn('marketing_campaign_recipients', 'channel');
-    }
-
     public static function channelsOf(?string $channel): array
     {
         return match ($channel) {
@@ -124,13 +112,6 @@ class Campaigns
         'Portal'  => 'Dirección del portal',
     ];
 
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Messaging::ready() && Schema::hasColumn('marketing_campaign_recipients', 'message_id');
-    }
-
     public static function rules(Tenant $tenant): array
     {
         $inactive = (int) AppointmentFlow::rule($tenant, 'crm.inactive_days');
@@ -153,7 +134,7 @@ class Campaigns
             '[inactivo]' => $rules['inactive_days'],
         ];
 
-        return collect(self::GROUPS)->reject(fn ($group, $key) => $key === 'tag' && !CustomerProfile::tagsReady())->map(fn ($group, $key) => [
+        return collect(self::GROUPS)->map(fn ($group, $key) => [
             'key'   => $key,
             'label' => self::words($tenant, $group['label']),
             'hint'  => self::words($tenant, strtr($group['hint'], $replace)),
@@ -181,7 +162,7 @@ class Campaigns
         $label = match ($segment['group'] ?? null) {
             'service' => $group . ': ' . (DB::table('services')->where('tenant_id', $tenant->id)->where('id', $segment['service_id'] ?? null)->value('name') ?? '—'),
             'branch'  => $group . ': ' . (DB::table('branches')->where('tenant_id', $tenant->id)->where('id', $segment['branch_id'] ?? null)->value('name') ?? '—'),
-            'tag'     => $group . ': ' . (CustomerProfile::tagsReady() ? DB::table('customer_tags')->where('tenant_id', $tenant->id)->where('id', $segment['tag_id'] ?? null)->value('name') ?? '—' : '—'),
+            'tag'     => $group . ': ' . (DB::table('customer_tags')->where('tenant_id', $tenant->id)->where('id', $segment['tag_id'] ?? null)->value('name') ?? '—'),
             default   => $group,
         };
 
@@ -223,10 +204,10 @@ class Campaigns
             'new'            => $query->where('v.visits', 1)->where('v.last_visit', '>=', $now->copy()->subDays(45)->toIso8601String()),
             'frequent'       => $query->where('v.recent', '>=', max(1, $rules['frequent_visits'])),
             'vip'            => $query->where(fn ($q) => $q->where('s.spent', '>=', max(0.01, $rules['vip_spend']))
-                ->when(CustomerProfile::tagsReady(), fn ($q) => $q->orWhereExists(fn ($t) => $t->select(DB::raw(1))->from('customer_tag_assignments as ta')
+                ->orWhereExists(fn ($t) => $t->select(DB::raw(1))->from('customer_tag_assignments as ta')
                     ->join('customer_tags as tg', 'tg.id', '=', 'ta.customer_tag_id')
                     ->whereColumn('ta.customer_id', 'c.id')
-                    ->whereRaw("lower(trim(tg.name)) = 'vip'")))),
+                    ->whereRaw("lower(trim(tg.name)) = 'vip'"))),
             'at_risk'        => $query->where('v.last_visit', '<=', $now->copy()->subDays($rules['at_risk_days'])->toIso8601String())
                 ->where('v.last_visit', '>', $now->copy()->subDays($rules['inactive_days'])->toIso8601String())
                 ->whereNotExists($upcoming),
@@ -237,9 +218,7 @@ class Campaigns
                 ->where('a.status', 'completed')->where('a.service_id', $segment['service_id'] ?? null)),
             'branch'         => $query->whereExists(fn ($q) => $q->select(DB::raw(1))->from('appointments as a')->whereColumn('a.customer_id', 'c.id')
                 ->where('a.status', 'completed')->where('a.branch_id', $segment['branch_id'] ?? null)),
-            'tag'            => CustomerProfile::tagsReady()
-                ? $query->whereExists(fn ($q) => $q->select(DB::raw(1))->from('customer_tag_assignments as t')->whereColumn('t.customer_id', 'c.id')->where('t.customer_tag_id', $segment['tag_id'] ?? null))
-                : $query->whereRaw('false'),
+            'tag'            => $query->whereExists(fn ($q) => $q->select(DB::raw(1))->from('customer_tag_assignments as t')->whereColumn('t.customer_id', 'c.id')->where('t.customer_tag_id', $segment['tag_id'] ?? null)),
             default          => $query,
         };
 
@@ -254,7 +233,7 @@ class Campaigns
 
     public static function audience(Tenant $tenant, array $segment, bool $withList = false, string $channel = 'email'): array
     {
-        $channels = self::channelsOf(self::whatsappReady() ? $channel : 'email');
+        $channels = self::channelsOf($channel);
         $withWhatsApp = in_array('whatsapp', $channels, true);
 
         $query = self::customers($tenant, $segment)
@@ -333,7 +312,7 @@ class Campaigns
         }
 
         $segment = is_string($campaign->segment) ? json_decode($campaign->segment, true) : (array) $campaign->segment;
-        $channel = self::whatsappReady() ? ($campaign->channel ?: 'email') : 'email';
+        $channel = $campaign->channel ?: 'email';
         $audience = self::audience($tenant, $segment, true, $channel);
         $shortage = self::shortage(self::quotas($tenant, $audience, $channel));
         $stats = ['audience' => $audience['total'], 'eligible' => $audience['eligible'], 'no_consent' => $audience['no_consent'], 'no_email' => $audience['no_email'], 'channels' => $audience['channels']];
@@ -345,10 +324,8 @@ class Campaigns
                 'updated_at' => now(),
             ]);
 
-            if (Notifier::available()) {
-                foreach (Notifier::adminIds($tenant->id) as $userId) {
-                    Notifier::send($tenant->id, $userId, 'plan.limit', "La campaña «{$campaign->name}» no salió", $shortage, '/campaigns/' . $campaign->id, 'campaign', $campaign->id, "campaign-blocked:{$campaign->id}");
-                }
+            foreach (Notifier::adminIds($tenant->id) as $userId) {
+                Notifier::send($tenant->id, $userId, 'plan.limit', "La campaña «{$campaign->name}» no salió", $shortage, '/campaigns/' . $campaign->id, 'campaign', $campaign->id, "campaign-blocked:{$campaign->id}");
             }
 
             return;
@@ -361,7 +338,7 @@ class Campaigns
             'Cupón'   => $coupon->code ?? '',
             'Portal'  => rtrim((string) config('app.frontend_url'), '/') . '/login',
         ];
-        $withChannel = fn (array $row, string $one) => self::whatsappReady() ? $row + ['channel' => $one] : $row;
+        $withChannel = fn (array $row, string $one) => $row + ['channel' => $one];
 
         $skipped = [];
         foreach ($audience['ids'] as $one => $byReason) {
@@ -480,10 +457,6 @@ class Campaigns
 
     public static function dispatchDue(?string $tenantId = null): int
     {
-        if (!self::ready()) {
-            return 0;
-        }
-
         if ($tenantId && !Cache::add(TenantKeys::for($tenantId, 'campaigns-due'), 1, 30)) {
             return 0;
         }
@@ -518,13 +491,6 @@ class Campaigns
         return rtrim((string) config('app.frontend_url'), '/') . '/promociones/baja/' . $recipientId;
     }
 
-    public static function clicksReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasColumn('marketing_campaign_recipients', 'clicked_at');
-    }
-
     public static function clickUrl(string $recipientId, string $target): string
     {
         return url(\Illuminate\Support\Facades\URL::signedRoute('promotions.click', ['recipient' => $recipientId, 'to' => $target], null, false));
@@ -532,10 +498,6 @@ class Campaigns
 
     public static function trackLinks(string $html, string $recipientId): string
     {
-        if (!self::clicksReady()) {
-            return $html;
-        }
-
         return (string) preg_replace_callback('/(<a\b[^>]*?\bhref=)(["\'])(https?:\/\/[^"\']+)\2/i', function (array $m) use ($recipientId) {
             $target = html_entity_decode($m[3], ENT_QUOTES | ENT_HTML5);
 
@@ -545,21 +507,10 @@ class Campaigns
 
     public static function registerClick(string $recipientId): void
     {
-        if (!self::clicksReady()) {
-            return;
-        }
-
         DB::table('marketing_campaign_recipients')->where('id', $recipientId)->update(array_merge([
             'clicks'     => DB::raw('clicks + 1'),
             'clicked_at' => DB::raw('coalesce(clicked_at, now())'),
-        ], self::opensReady() ? ['opened_at' => DB::raw('coalesce(opened_at, now())')] : []));
-    }
-
-    public static function opensReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasColumn('marketing_campaign_recipients', 'opened_at');
+        ], ['opened_at' => DB::raw('coalesce(opened_at, now())')]));
     }
 
     public static function openUrl(string $recipientId): string
@@ -569,25 +520,16 @@ class Campaigns
 
     public static function openPixel(string $html, string $recipientId): string
     {
-        if (!self::opensReady()) {
-            return $html;
-        }
-
         return $html . '<img src="' . htmlspecialchars(self::openUrl($recipientId), ENT_QUOTES) . '" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;">';
     }
 
     public static function registerOpen(string $recipientId): void
     {
-        if (!self::opensReady()) {
-            return;
-        }
-
         DB::table('marketing_campaign_recipients')->where('id', $recipientId)->whereNull('opened_at')->update(['opened_at' => now()]);
     }
 
     public static function results(object $campaign): array
     {
-        $byChannel = self::whatsappReady();
         $query = DB::table('marketing_campaign_recipients as r')
             ->leftJoin('messages as m', 'm.id', '=', 'r.message_id')
             ->where('r.marketing_campaign_id', $campaign->id)
@@ -598,13 +540,11 @@ class Campaigns
             ->selectRaw("count(*) FILTER (WHERE m.status = 'simulated') AS simulated")
             ->selectRaw("count(*) FILTER (WHERE m.status IN ('delivered', 'read')) AS delivered")
             ->selectRaw("count(*) FILTER (WHERE m.status = 'read') AS read")
-            ->selectRaw("count(*) FILTER (WHERE m.status IN ('delivered', 'read') OR (m.channel = 'email' AND m.status IN ('sent', 'simulated')" . (Schema::hasTable('email_suppressions') ? " AND NOT EXISTS (SELECT 1 FROM email_suppressions es WHERE es.tenant_id = r.tenant_id AND lower(es.email) = lower(m.to_address) AND es.reason = 'bounce' AND es.updated_at >= m.created_at)" : '') . ')) AS reached')
-            ->selectRaw(self::opensReady()
-                ? "count(*) FILTER (WHERE m.status = 'read' OR r.opened_at IS NOT NULL" . (self::clicksReady() ? ' OR r.clicked_at IS NOT NULL' : '') . ') AS opened'
-                : "count(*) FILTER (WHERE m.status = 'read') AS opened")
-            ->selectRaw(self::clicksReady() ? 'count(*) FILTER (WHERE r.clicked_at IS NOT NULL) AS clicked' : '0 AS clicked');
+            ->selectRaw("count(*) FILTER (WHERE m.status IN ('delivered', 'read') OR (m.channel = 'email' AND m.status IN ('sent', 'simulated') AND NOT EXISTS (SELECT 1 FROM email_suppressions es WHERE es.tenant_id = r.tenant_id AND lower(es.email) = lower(m.to_address) AND es.reason = 'bounce' AND es.updated_at >= m.created_at))) AS reached")
+            ->selectRaw("count(*) FILTER (WHERE m.status = 'read' OR r.opened_at IS NOT NULL OR r.clicked_at IS NOT NULL) AS opened")
+            ->selectRaw('count(*) FILTER (WHERE r.clicked_at IS NOT NULL) AS clicked');
 
-        $rows = $byChannel ? $query->addSelect('r.channel')->groupBy('r.channel')->get()->keyBy('channel') : collect(['email' => $query->first()]);
+        $rows = $query->addSelect('r.channel')->groupBy('r.channel')->get()->keyBy('channel');
         $sum = fn (string $key) => (int) $rows->sum(fn ($row) => (int) $row->{$key});
         $channels = $rows->map(fn ($row) => [
             'sent'      => (int) $row->sent,

@@ -11,8 +11,6 @@ use Illuminate\Support\Str;
 
 class Access
 {
-    public const NOT_READY = 'Falta actualizar la base de datos: ejecuta php artisan migrate.';
-
     public const ACTIONS = ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Editar', 'delete' => 'Eliminar'];
 
     public const SPECIAL = [
@@ -414,13 +412,6 @@ class Access
     public const NO_BRANCH = '00000000-0000-0000-0000-000000000000';
 
     private static ?bool $ready = null;
-    private static ?bool $scoped = null;
-    private static ?bool $knownReady = null;
-
-    public static function scopeReady(): bool
-    {
-        return self::$scoped ??= Schema::hasColumn('roles', 'scope');
-    }
 
     public static function ownProfessionalId(User $user): ?string
     {
@@ -452,7 +443,7 @@ class Access
         }
 
         $role = self::roleOf($user);
-        $scope = $role && self::scopeReady() && $role->permissions_seeded_at ? $role->scope : (self::FACTORY[$role?->slug]['scope'] ?? 'tenant');
+        $scope = $role && $role->permissions_seeded_at ? $role->scope : (self::FACTORY[$role?->slug]['scope'] ?? 'tenant');
 
         return $user->scopeCache = isset(self::SCOPES[$scope]) ? $scope : 'tenant';
     }
@@ -481,16 +472,9 @@ class Access
         return $user->branch_id;
     }
 
-    private static ?bool $multiReady = null;
-
-    public static function multiBranchReady(): bool
-    {
-        return self::$multiReady ??= Schema::hasColumn('users', 'extra_branch_ids');
-    }
-
     public static function branchesOf(User $user): array
     {
-        $saved = self::multiBranchReady() ? $user->getAttribute('extra_branch_ids') : null;
+        $saved = $user->getAttribute('extra_branch_ids');
         $extra = is_array($saved) ? $saved : [];
         $ids = array_filter([$user->branch_id, ...$extra], fn ($id) => is_string($id) && \Illuminate\Support\Str::isUuid($id));
 
@@ -734,10 +718,6 @@ class Access
             return $user->accessCache = [];
         }
 
-        if (!self::ready()) {
-            return $user->accessCache = self::factoryPermissions($role->slug, $user->tenant instanceof Tenant ? $user->tenant : null);
-        }
-
         if (isset(self::FACTORY[$role->slug]) && !$role->permissions_seeded_at) {
             self::ensureRoles($user->tenant);
         } else {
@@ -773,10 +753,6 @@ class Access
 
     public static function overrides(string $userId): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         return DB::table('user_permissions')
             ->join('permissions', 'permissions.id', '=', 'user_permissions.permission_id')
             ->where('user_permissions.user_id', $userId)
@@ -819,14 +795,9 @@ class Access
         ));
     }
 
-    public static function knownReady(): bool
-    {
-        return self::$knownReady ??= Schema::hasColumn('roles', 'catalog_known');
-    }
-
     public static function grantNewPermissions(Role $role): void
     {
-        if (!self::knownReady() || !$role->is_system || !isset(self::FACTORY[$role->slug]) || $role->slug === 'owner' || !$role->permissions_seeded_at) {
+        if (!$role->is_system || !isset(self::FACTORY[$role->slug]) || $role->slug === 'owner' || !$role->permissions_seeded_at) {
             return;
         }
 
@@ -852,10 +823,6 @@ class Access
 
     public static function ensureRoles(Tenant $tenant): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         DB::transaction(function () use ($tenant) {
             foreach (array_keys(self::FACTORY) as $slug) {
                 $definition = $slug === 'owner' ? self::FACTORY[$slug] : self::factoryDefinition($slug, $tenant);
@@ -873,7 +840,7 @@ class Access
                     'description'           => $definition['description'],
                     'is_system'             => true,
                     'permissions_seeded_at' => now(),
-                ] + (self::scopeReady() ? ['scope' => $definition['scope']] : []) + (self::knownReady() ? ['catalog_known' => self::all()] : []))->save();
+                ] + ['scope' => $definition['scope']] + ['catalog_known' => self::all()])->save();
 
                 self::setRolePermissions($role->id, $slug === 'owner' ? [] : self::factoryPermissions($slug, $tenant));
             }
@@ -964,10 +931,6 @@ class Access
 
     public static function logChange(\Illuminate\Http\Request $request, Tenant $tenant, string $entityType, string $entityId, string $text): void
     {
-        if (!Schema::hasTable('audit_events')) {
-            return;
-        }
-
         \App\Models\AuditEvent::create([
             'tenant_id'     => $tenant->id,
             'actor_user_id' => $request->user()?->id,
@@ -982,10 +945,6 @@ class Access
 
     public static function history(string $tenantId, string $entityType, string $entityId, int $limit = 50): array
     {
-        if (!Schema::hasTable('audit_events')) {
-            return [];
-        }
-
         return DB::table('audit_events as e')
             ->leftJoin('users as u', 'u.id', '=', 'e.actor_user_id')
             ->where('e.tenant_id', $tenantId)->where('e.action', 'access.change')

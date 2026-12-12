@@ -75,7 +75,8 @@ class RecordTemplateController extends Controller
                 'require_consent' => $data['require_consent'],
                 'is_default'      => !RecordTemplate::where('tenant_id', $tenant->id)->exists(),
                 'status'          => $data['status'] ?? 'active',
-            ] + (RecordTemplate::confidentialReady() ? ['is_confidential' => $data['is_confidential']] : []));
+                'is_confidential' => $data['is_confidential'],
+            ]);
 
             $this->syncServices($template, $data['service_ids']);
 
@@ -111,7 +112,8 @@ class RecordTemplateController extends Controller
                 'require_consent' => $data['require_consent'],
                 'version'         => $template->version + ($fieldsChanged ? 1 : 0),
                 'status'          => $data['status'] ?? $template->status,
-            ] + (RecordTemplate::confidentialReady() ? ['is_confidential' => $data['is_confidential']] : []));
+                'is_confidential' => $data['is_confidential'],
+            ]);
 
             $this->syncServices($template, $data['service_ids']);
         });

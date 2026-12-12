@@ -6,7 +6,6 @@ use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class Rooms
 {
@@ -26,13 +25,6 @@ class Rooms
         'quirofano'   => ['Quirófano', 'room'],
         'equipo'      => ['Equipo', 'equipment'],
     ];
-
-    public static function typed(): bool
-    {
-        static $has = null;
-
-        return $has ??= Schema::hasColumn('rooms', 'space_type');
-    }
 
     public static function typeOf(object $room): string
     {
@@ -55,13 +47,6 @@ class Rooms
         return collect(self::TYPES)->map(fn (array $t, string $value) => ['value' => $value, 'label' => $t[0], 'kind' => $t[1]])->values()->all();
     }
 
-    public static function hasParent(): bool
-    {
-        static $has = null;
-
-        return $has ??= Schema::hasColumn('rooms', 'parent_id');
-    }
-
     public static function mode(?Tenant $tenant): string
     {
         $mode = $tenant ? (string) AppointmentFlow::rule($tenant, 'resources.equipment_down') : self::NONE;
@@ -77,10 +62,10 @@ class Rooms
             ->where('tenant_id', $tenant->id)
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->orderBy('name')
-            ->get([...$columns, ...(self::hasParent() ? ['parent_id'] : []), ...(\App\Support\CatalogExtras::roomFields() ? ['capacity', 'maintenance_reason', 'maintenance_since'] : []), ...(self::typed() ? ['space_type'] : [])]);
+            ->get([...$columns, 'parent_id', 'capacity', 'maintenance_reason', 'maintenance_since', 'space_type']);
 
         $mode = self::mode($tenant);
-        $blocksNow = RoomBlocks::ready() ? DB::table('room_blocks')->where('tenant_id', $tenant->id)->where('starts_at', '<=', now())->where('ends_at', '>', now())->orderBy('ends_at')->get(['id', 'room_id', 'reason', 'ends_at'])->keyBy('room_id') : collect();
+        $blocksNow = DB::table('room_blocks')->where('tenant_id', $tenant->id)->where('starts_at', '<=', now())->where('ends_at', '>', now())->orderBy('ends_at')->get(['id', 'room_id', 'reason', 'ends_at'])->keyBy('room_id');
         $branchNames = DB::table('branches')->where('tenant_id', $tenant->id)->pluck('name', 'id');
         $roomNames = $all->pluck('name', 'id');
         $down = $all
@@ -121,7 +106,7 @@ class Rooms
         try {
             $newMode = self::mode($tenant);
 
-            if ($oldMode === $newMode || ($oldMode !== self::DISABLE && $newMode === self::NONE) || !self::hasParent()) {
+            if ($oldMode === $newMode || ($oldMode !== self::DISABLE && $newMode === self::NONE)) {
                 return;
             }
 

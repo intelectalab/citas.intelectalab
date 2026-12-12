@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Workflow } from 'lucide-react';
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
 import TimeField from '@/app/components/common/TimeField';
@@ -170,12 +170,7 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
           <ErrorAlert message={error} />
         </form>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-          <Button type="button" onClick={onClose} variant="secondary">Cancelar</Button>
-          <Button type="submit" form={formId} data-save-automation disabled={saving || orphanCoupon} variant="primary">
-            {saving ? 'Guardando...' : 'Guardar'}
-          </Button>
-        </div>
+        <DrawerFooter look="modern" onCancel={onClose} form={formId} saving={saving} disabled={orphanCoupon} submitData={{ 'data-save-automation': true }} submitLabel="Guardar" />
       </div>
     </FormDrawer>
   );

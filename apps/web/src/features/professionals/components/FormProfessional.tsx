@@ -1,6 +1,6 @@
 'use client';
 
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { useState, useEffect, useRef } from 'react';
 import { useVocabulary } from '@/hooks/useVocabulary';
@@ -123,6 +123,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
         .then(([docRes, statusRes, specRes]) => {
           setTypeDocuments(docRes.data);
           setStatuses(statusRes.data);
+          setForm((current) => current.status_id ? current : { ...current, status_id: statusRes.data.find((s) => s.slug === 'active')?.id ?? '' });
           setSpecialtiesList(specRes.data);
         })
         .catch(err => console.error('Error cargando catálogos', err));
@@ -587,22 +588,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
           <ErrorAlert message={error} />
         </form>
 
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-white sticky bottom-0 py-3 mt-auto">
-          <button 
-            type="button" 
-            onClick={onClose}
-            className="px-4 py-2.5 text-sm font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 transition-colors"
-          >
-            Cancelar
-          </button>
-          <Button 
-            type="submit" 
-            form="professional-form"
-            disabled={loading} variant="classic"
-          >
-            {loading ? 'Guardando...' : (isEditing ? 'Guardar Cambios' : `Crear ${vocab.pro}`)}
-          </Button>
-        </div>
+        <DrawerFooter onCancel={onClose} form="professional-form" saving={loading} submitLabel={isEditing ? 'Guardar Cambios' : `Crear ${vocab.pro}`} />
       </div>
     </FormDrawer>
   );

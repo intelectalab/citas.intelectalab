@@ -7,7 +7,6 @@ use App\Models\Tenant;
 use App\Models\TenantSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class Codes
@@ -36,7 +35,7 @@ class Codes
             return self::$cache[$tenantId];
         }
 
-        $raw = Branding::ready() ? TenantSetting::where('tenant_id', $tenantId)->value('branding') : null;
+        $raw = TenantSetting::where('tenant_id', $tenantId)->value('branding');
         $branding = is_array($raw) ? $raw : (json_decode((string) $raw, true) ?: []);
         $codes = is_array($branding['codes'] ?? null) ? $branding['codes'] : [];
 
@@ -205,10 +204,5 @@ class Codes
         );
 
         return self::present($tenant);
-    }
-
-    public static function ready(): bool
-    {
-        return Branding::ready() && Schema::hasTable('tenant_sequences');
     }
 }

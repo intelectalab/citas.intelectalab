@@ -11,7 +11,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -47,27 +46,6 @@ class Invoicing
     private const TICKET_SERIE = 'T001';
 
     private const TICKET_CREDIT_SERIE = 'TC01';
-
-    private static ?bool $electronic = null;
-
-    private static ?bool $branchSeries = null;
-
-    private static ?bool $observed = null;
-
-    public static function observedReady(): bool
-    {
-        return self::$observed ??= (bool) DB::selectOne("select 1 as ok from pg_constraint where conname = 'invoices_sunat_status_check' and pg_get_constraintdef(oid) like '%observed%'");
-    }
-
-    public static function electronicReady(): bool
-    {
-        return self::$electronic ??= Schema::hasColumn('invoices', 'send_attempts');
-    }
-
-    public static function branchSeriesReady(): bool
-    {
-        return self::$branchSeries ??= Schema::hasColumn('branches', 'invoice_series');
-    }
 
     public static function types(Tenant $tenant): array
     {
@@ -105,7 +83,7 @@ class Invoicing
 
     public static function branchSeries(?string $branchId): array
     {
-        if (!$branchId || !self::branchSeriesReady()) {
+        if (!$branchId) {
             return [];
         }
 
@@ -361,11 +339,8 @@ class Invoicing
             'issued_by'            => $user?->id,
             'issued_at'            => now(),
             'created_at'           => now(),
+            'note_type'            => $noteType,
         ];
-
-        if (self::electronicReady()) {
-            $row['note_type'] = $noteType;
-        }
 
         $electronic = $origin->doc_type !== self::TICKET;
         $provider = self::provider($tenant);
@@ -398,7 +373,7 @@ class Invoicing
     {
         $total = round((float) $invoice->total, 2);
         $tax = round((float) $invoice->tax, 2);
-        $columns = Taxes::itemsReady() ? ['item_type', 'description', 'quantity', 'total', 'tax_kind', 'tax_rate'] : ['item_type', 'description', 'quantity', 'total'];
+        $columns = ['item_type', 'description', 'quantity', 'total', 'tax_kind', 'tax_rate'];
         $items = DB::table('sale_items')->where('sale_id', $invoice->sale_id)->orderBy('position')->get($columns);
         $gross = round((float) $items->sum('total'), 2);
         $partial = $invoice->doc_type === self::CREDIT_NOTE && ($invoice->note_type ?? null) === 'disminucion';
@@ -499,7 +474,7 @@ class Invoicing
         $provider = $invoice->provider === 'simulated' ? new SimulatedInvoiceProvider() : self::provider($tenant);
 
         if ($provider->key() !== $invoice->provider) {
-            DB::table('invoices')->where('id', $invoice->id)->update(['sunat_message' => 'Pendiente de envío: vuelve a conectar ' . (self::PROVIDERS[$invoice->provider]['label'] ?? 'tu proveedor de facturación') . ' en Configuración → Integraciones.'] + (self::electronicReady() ? ['next_attempt_at' => null] : []));
+            DB::table('invoices')->where('id', $invoice->id)->update(['sunat_message' => 'Pendiente de envío: vuelve a conectar ' . (self::PROVIDERS[$invoice->provider]['label'] ?? 'tu proveedor de facturación') . ' en Configuración → Integraciones.'] + ['next_attempt_at' => null]);
 
             return DB::table('invoices')->where('id', $invoice->id)->first();
         }
@@ -523,10 +498,6 @@ class Invoicing
         }
 
         $status = in_array($answer['status'] ?? '', ['accepted', 'observed', 'rejected', 'pending'], true) ? $answer['status'] : 'pending';
-
-        if ($status === 'observed' && !self::observedReady()) {
-            $status = 'accepted';
-        }
         $values = [
             'provider'      => $provider->key(),
             'simulated'     => (bool) ($answer['simulated'] ?? !$provider->real()),
@@ -535,19 +506,14 @@ class Invoicing
             'external_id'   => $answer['external_id'] ?? ($received ? $invoice->external_id : null),
         ];
 
-        if (Schema::hasColumn('invoices', 'sent_at')) {
-            $values['sent_at'] = now();
-        }
-
-        if (self::electronicReady()) {
-            $values += array_filter([
-                'pdf_url' => isset($answer['pdf_url']) ? mb_substr((string) $answer['pdf_url'], 0, 500) : null,
-                'xml_url' => isset($answer['xml_url']) ? mb_substr((string) $answer['xml_url'], 0, 500) : null,
-                'cdr_url' => isset($answer['cdr_url']) ? mb_substr((string) $answer['cdr_url'], 0, 500) : null,
-            ]);
-            $values['send_attempts'] = $status === 'pending' ? $attempts : 0;
-            $values['next_attempt_at'] = $status === 'pending' && !$stop && $attempts < self::MAX_ATTEMPTS ? self::backoff($attempts) : null;
-        }
+        $values['sent_at'] = now();
+        $values += array_filter([
+            'pdf_url' => isset($answer['pdf_url']) ? mb_substr((string) $answer['pdf_url'], 0, 500) : null,
+            'xml_url' => isset($answer['xml_url']) ? mb_substr((string) $answer['xml_url'], 0, 500) : null,
+            'cdr_url' => isset($answer['cdr_url']) ? mb_substr((string) $answer['cdr_url'], 0, 500) : null,
+        ]);
+        $values['send_attempts'] = $status === 'pending' ? $attempts : 0;
+        $values['next_attempt_at'] = $status === 'pending' && !$stop && $attempts < self::MAX_ATTEMPTS ? self::backoff($attempts) : null;
 
         DB::table('invoices')->where('id', $invoice->id)->update($values);
 
@@ -564,8 +530,7 @@ class Invoicing
     public static function void(Tenant $tenant, object $invoice, string $reason, User $user): array
     {
         $base = ['status' => 'voided', 'voided_at' => now(), 'voided_by' => $user->id, 'void_reason' => $reason];
-        $electronic = self::electronicReady();
-        $local = fn (string $message, string $method = 'local') => $base + ['sunat_message' => $message] + ($electronic ? ['void_method' => $method, 'void_status' => null, 'next_attempt_at' => null] : []);
+        $local = fn (string $message, string $method = 'local') => $base + ['sunat_message' => $message] + ['void_method' => $method, 'void_status' => null, 'next_attempt_at' => null];
 
         if ($invoice->doc_type === self::TICKET) {
             return $local('Anulado. Ticket interno.');
@@ -595,10 +560,6 @@ class Invoicing
             if (!$check['received']) {
                 throw ValidationException::withMessages(['invoice' => $check['message']]);
             }
-        }
-
-        if (!$electronic) {
-            return $local('Anulado: falta comunicar la baja a SUNAT desde tu proveedor.');
         }
 
         if (self::voidWindowOpen($invoice)) {
@@ -658,10 +619,6 @@ class Invoicing
 
     public static function retryPending(int $limit = 100): array
     {
-        if (!self::electronicReady()) {
-            return ['sent' => 0, 'voids' => 0];
-        }
-
         $due = fn ($q) => $q->where(fn ($w) => $w->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now()))->where('send_attempts', '<', self::MAX_ATTEMPTS);
         $tenants = [];
         $tenantOf = function (string $id) use (&$tenants) {
@@ -779,7 +736,7 @@ class Invoicing
             'state_label'    => self::stateLabel($invoice),
             'received'       => $invoice->external_id !== null,
             'next_attempt_at' => $next ? Carbon::parse($next)->toIso8601String() : null,
-            'gave_up'        => $invoice->status === 'issued' && $invoice->sunat_status === 'pending' && self::electronicReady() && !$next && (int) ($invoice->send_attempts ?? 0) > 0,
+            'gave_up'        => $invoice->status === 'issued' && $invoice->sunat_status === 'pending' && !$next && (int) ($invoice->send_attempts ?? 0) > 0,
             'pdf_url'        => self::fileLink($invoice, 'pdf'),
             'xml_url'        => self::fileLink($invoice, 'xml'),
             'cdr_url'        => self::fileLink($invoice, 'cdr'),

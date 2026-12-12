@@ -58,17 +58,10 @@ class Recall extends Model
     protected static function booted(): void
     {
         static::saving(function (Recall $recall) {
-            if ($recall->isDirty('status') && self::closedAtReady()) {
+            if ($recall->isDirty('status')) {
                 $recall->closed_at = in_array($recall->status, self::CLOSED, true) ? now() : null;
             }
         });
-    }
-
-    public static function closedAtReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('recalls', 'closed_at');
     }
 
     public function isOpen(): bool

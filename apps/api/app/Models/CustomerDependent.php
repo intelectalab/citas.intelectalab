@@ -53,32 +53,18 @@ class CustomerDependent extends Model
         ];
     }
 
-    public static function alertReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('customer_dependents', 'alert');
-    }
-
     public static function staffRules(string $prefix = ''): array
     {
         return self::rules($prefix)
-            + (self::alertReady() ? [$prefix . 'alert' => 'nullable|string|max:160'] : [])
-            + (self::detailsReady() ? [
+            + [
+                $prefix . 'alert'           => 'nullable|string|max:160',
                 $prefix . 'weight_kg'       => 'nullable|numeric|min:0|max:9999',
                 $prefix . 'color'           => 'nullable|string|max:60',
                 $prefix . 'sterilized'      => 'nullable|boolean',
                 $prefix . 'microchip'       => 'nullable|string|max:40',
                 $prefix . 'relationship'    => 'nullable|string|max:60',
                 $prefix . 'document_number' => 'nullable|string|max:30',
-            ] : []);
-    }
-
-    public static function detailsReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('customer_dependents', 'microchip');
+            ];
     }
 
     public static function cleanAlert(array $data): array

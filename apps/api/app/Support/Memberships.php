@@ -8,14 +8,11 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class Memberships
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar membresías: ejecuta php artisan migrate.';
-
     public const PERIODS = ['monthly' => 'Mensual', 'quarterly' => 'Trimestral', 'semiannual' => 'Semestral', 'yearly' => 'Anual'];
 
     public const MONTHS = ['monthly' => 1, 'quarterly' => 3, 'semiannual' => 6, 'yearly' => 12];
@@ -26,16 +23,9 @@ class Memberships
 
     public const STATUS_LABELS = ['active' => 'Vigente', 'grace' => 'En gracia', 'paused' => 'Pausada', 'expired' => 'Vencida', 'cancelled' => 'Cancelada'];
 
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('membership_plan_items') && Schema::hasTable('membership_usages') && Schema::hasColumn('memberships', 'benefits');
-    }
-
     public static function enabled(Tenant $tenant): bool
     {
-        return self::ready() && $tenant->hasModule('memberships');
+        return $tenant->hasModule('memberships');
     }
 
     private static function fail(string $field, string $message): never
@@ -132,10 +122,6 @@ class Memberships
 
     public static function expireDue(Tenant $tenant): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         $today = self::today($tenant)->toDateString();
         $floor = self::graceFloor($tenant);
         $base = fn () => DB::table('memberships')->where('tenant_id', $tenant->id);
@@ -165,7 +151,7 @@ class Memberships
 
     public static function holder(Tenant $tenant, ?string $customerId): ?object
     {
-        if (!$customerId || !self::ready()) {
+        if (!$customerId) {
             return null;
         }
 
@@ -184,12 +170,6 @@ class Memberships
 
     public static function event(Tenant $tenant, string $membershipId, string $kind, ?string $detail, ?User $user = null, ?string $saleId = null): void
     {
-        static $ready = null;
-
-        if (!($ready ??= Schema::hasTable('membership_events'))) {
-            return;
-        }
-
         DB::table('membership_events')->insert([
             'id'            => (string) Str::uuid(),
             'tenant_id'     => $tenant->id,
@@ -213,13 +193,6 @@ class Memberships
     private static function day(Carbon|string $date): string
     {
         return Carbon::parse($date)->format('d/m/Y');
-    }
-
-    private static ?bool $resumeReady = null;
-
-    public static function resumeReady(): bool
-    {
-        return self::$resumeReady ??= Schema::hasColumn('memberships', 'resume_on');
     }
 
     public static function maxPauseDays(Tenant $tenant): int
@@ -263,7 +236,7 @@ class Memberships
             $back = null;
         }
 
-        DB::table('memberships')->where('id', $row->id)->update(['status' => 'paused', 'paused_at' => now(), 'updated_at' => now()] + (self::resumeReady() ? ['resume_on' => $back?->toDateString()] : []));
+        DB::table('memberships')->where('id', $row->id)->update(['status' => 'paused', 'paused_at' => now(), 'updated_at' => now()] + ['resume_on' => $back?->toDateString()]);
         self::event($tenant, $row->id, 'paused', "Pausada: {$reason}" . ($back ? '. Se reactiva sola el ' . self::day($back) . '.' : ''), $user);
 
         return DB::table('memberships')->where('id', $row->id)->first();
@@ -289,7 +262,8 @@ class Memberships
             'paused_days' => (int) $row->paused_days + $days,
             'ends_at'     => $ends,
             'updated_at'  => now(),
-        ] + (self::resumeReady() ? ['resume_on' => null] : []));
+            'resume_on'   => null,
+        ]);
 
         $fresh = DB::table('memberships')->where('id', $row->id)->first();
         $newPeriod = self::periodStart($fresh, $today)->toDateString();
@@ -307,10 +281,6 @@ class Memberships
 
     public static function resumeDue(Tenant $tenant): int
     {
-        if (!self::ready() || !self::resumeReady()) {
-            return 0;
-        }
-
         $today = self::today($tenant);
         $due = DB::table('memberships')->where('tenant_id', $tenant->id)->where('status', 'paused')
             ->whereNotNull('resume_on')->where('resume_on', '<=', $today->toDateString())
@@ -497,7 +467,7 @@ class Memberships
     public static function line(Tenant $tenant, ?Customer $customer, array $item, string $field, string $currency): array
     {
         if (!self::enabled($tenant)) {
-            self::fail($field, self::ready() ? 'Tu plan no incluye membresías.' : self::NOT_READY);
+            self::fail($field, 'Tu plan no incluye membresías.');
         }
 
         $plan = DB::table('membership_plans')->where('tenant_id', $tenant->id)->whereNull('deleted_at')->where('id', $item['id'])->first();
@@ -580,10 +550,6 @@ class Memberships
 
     public static function recordUsages(Tenant $tenant, string $saleId, array $lines): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         DB::table('membership_usages')->where('sale_id', $saleId)->delete();
 
         $rows = [];
@@ -613,7 +579,7 @@ class Memberships
 
     public static function issueForSale(Tenant $tenant, object $sale, ?User $user): array
     {
-        if (!self::ready() || !$sale->customer_id) {
+        if (!$sale->customer_id) {
             return [];
         }
 
@@ -711,7 +677,7 @@ class Memberships
 
     public static function afterSaleRefunded(Tenant $tenant, object $sale, ?User $user): void
     {
-        if (!self::ready() || $sale->status !== 'refunded') {
+        if ($sale->status !== 'refunded') {
             return;
         }
 

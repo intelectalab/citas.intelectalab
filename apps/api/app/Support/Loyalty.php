@@ -6,14 +6,11 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class Loyalty
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar puntos y gift cards: ejecuta php artisan migrate.';
-
     public const POINT_TYPES = [
         'earn'     => 'Acumulación por compra',
         'redeem'   => 'Canje en compra',
@@ -56,18 +53,9 @@ class Loyalty
         'bronze' => ['label' => 'Bronce', 'from' => 0],
     ];
 
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('loyalty_transactions')
-            && Schema::hasTable('gift_cards')
-            && Schema::hasTable('gift_card_transactions');
-    }
-
     public static function enabled(Tenant $tenant): bool
     {
-        return $tenant->hasModule('loyalty') && self::ready();
+        return $tenant->hasModule('loyalty');
     }
 
     public static function rules(Tenant $tenant): array
@@ -91,7 +79,7 @@ class Loyalty
     public static function ensurePermissions(): void
     {
         static $synced = false;
-        if ($synced || !Access::ready()) {
+        if ($synced) {
             return;
         }
         $synced = true;
@@ -123,10 +111,6 @@ class Loyalty
 
     public static function expireDue(string $tenantId): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         DB::table('gift_cards')
             ->where('tenant_id', $tenantId)
             ->where('status', 'active')
@@ -137,10 +121,6 @@ class Loyalty
 
     public static function customerPoints(string $tenantId, string $customerId): int
     {
-        if (!self::ready()) {
-            return 0;
-        }
-
         self::expirePoints($tenantId, $customerId);
 
         return max(0, (int) DB::table('loyalty_transactions')
@@ -538,13 +518,6 @@ class Loyalty
         return ['key' => 'bronze', 'label' => 'Bronce'];
     }
 
-    public static function referralsReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('customer_referrals');
-    }
-
     public static function hasFirstVisit(string $tenantId, string $customerId): bool
     {
         $attended = DB::table('appointments')
@@ -562,7 +535,7 @@ class Loyalty
 
     public static function settleReferrals(Tenant $tenant, ?string $referredId, ?User $actor = null): int
     {
-        if (!$referredId || !self::referralsReady() || !self::rules($tenant)['points_enabled']) {
+        if (!$referredId || !self::rules($tenant)['points_enabled']) {
             return 0;
         }
 
@@ -603,10 +576,6 @@ class Loyalty
 
     public static function settlePendingReferrals(Tenant $tenant): void
     {
-        if (!self::referralsReady()) {
-            return;
-        }
-
         $ids = DB::table('customer_referrals')
             ->where('tenant_id', $tenant->id)
             ->where('status', 'pending')
@@ -620,7 +589,7 @@ class Loyalty
 
     public static function afterSaleRefunded(Tenant $tenant, object $sale, ?User $actor = null): void
     {
-        if (!self::ready() || ($sale->status ?? null) !== 'refunded') {
+        if (($sale->status ?? null) !== 'refunded') {
             return;
         }
 
@@ -630,7 +599,7 @@ class Loyalty
 
     public static function reverseEarned(Tenant $tenant, object $sale, float $share, ?User $actor = null): int
     {
-        if (!self::ready() || empty($sale->customer_id)) {
+        if (empty($sale->customer_id)) {
             return 0;
         }
 
@@ -671,10 +640,6 @@ class Loyalty
 
     public static function paidWithLoyalty(string $tenantId, string $saleId): array
     {
-        if (!self::ready()) {
-            return ['gift_cards' => [], 'points' => 0, 'points_money' => 0.0, 'total' => 0.0];
-        }
-
         $cards = DB::table('gift_card_transactions')
             ->where('tenant_id', $tenantId)
             ->where('sale_id', $saleId)
@@ -822,10 +787,6 @@ class Loyalty
 
     public static function expirePoints(string $tenantId, string $customerId): int
     {
-        if (!self::ready()) {
-            return 0;
-        }
-
         $state = self::pointLots($tenantId, $customerId);
 
         if ($state['expired_total'] <= 0) {
@@ -859,10 +820,6 @@ class Loyalty
 
     public static function expirePointsDue(string $tenantId): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         $customers = DB::table('loyalty_transactions')
             ->where('tenant_id', $tenantId)
             ->where('points', '>', 0)
@@ -904,7 +861,7 @@ class Loyalty
     public static function giftCardLine(Tenant $tenant, array $item, string $field, string $currency): array
     {
         if (!self::enabled($tenant) || !self::rules($tenant)['gift_cards_enabled']) {
-            throw ValidationException::withMessages([$field => self::ready() ? 'Las gift cards no están activas en tu empresa.' : self::NOT_READY]);
+            throw ValidationException::withMessages([$field => 'Las gift cards no están activas en tu empresa.']);
         }
 
         $details = (array) ($item['details'] ?? []);
@@ -944,7 +901,7 @@ class Loyalty
 
     public static function issueForSale(Tenant $tenant, object $sale, ?User $actor = null): array
     {
-        if (!self::ready() || ($sale->status ?? null) !== 'paid') {
+        if (($sale->status ?? null) !== 'paid') {
             return [];
         }
 
@@ -1001,10 +958,6 @@ class Loyalty
 
     public static function usedFromSale(string $saleId): float
     {
-        if (!self::ready()) {
-            return 0.0;
-        }
-
         return round((float) DB::table('gift_cards')
             ->where('sale_id', $saleId)
             ->where('status', '!=', 'cancelled')
@@ -1014,10 +967,6 @@ class Loyalty
 
     public static function cancelUncoveredGiftCards(Tenant $tenant, object $sale, ?User $actor = null): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         $unused = DB::table('gift_cards')
             ->where('tenant_id', $tenant->id)
             ->where('sale_id', $sale->id)

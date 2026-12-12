@@ -242,10 +242,6 @@ describe('gravedad baja', function () {
             'amount' => 149, 'currency' => 'PEN', 'billing_reason' => 'manual', 'invoice_date' => now(), 'paid_at' => now(),
         ]);
 
-        if (!PlanInvoices::ready()) {
-            $this->markTestSkipped('Sin boletas del plan en esta base.');
-        }
-
         $first = PlanInvoices::issue($stale);
         $next = (int) DB::table('saas_invoice_series')->where('doc_type', $first->doc_type)->where('serie', $first->serie)->value('next_number');
         $second = PlanInvoices::issue($stale);

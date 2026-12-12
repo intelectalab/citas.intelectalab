@@ -10,6 +10,7 @@ use App\Models\Service;
 use App\Models\User;
 use App\Support\Access;
 use App\Support\AppointmentFlow;
+use App\Support\Inactive;
 use App\Support\Search;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -108,7 +109,7 @@ class GlobalSearchController extends Controller
             $groups[] = ['key' => 'services', 'items' => $rows->map(fn (Service $s) => [
                 'id'       => $s->id,
                 'title'    => $s->name,
-                'subtitle' => trim(($s->code ? "{$s->code} · " : '') . "{$s->duration_minutes} min" . ($s->status?->slug === 'inactive' ? ' · Inactivo' : '')),
+                'subtitle' => trim(($s->code ? "{$s->code} · " : '') . "{$s->duration_minutes} min" . (Inactive::is($s) ? ' · Inactivo' : '')),
                 'url'      => '/services?buscar=' . rawurlencode($s->name),
             ])->all()];
         }

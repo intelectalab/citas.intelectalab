@@ -57,7 +57,7 @@ class SaaSPlanController extends Controller
             'description' => 'nullable|string',
             'price_monthly' => 'required|numeric|min:0',
             'price_yearly' => 'required|numeric|min:0',
-            'currency' => ['required', 'string', 'max:10', \App\Support\Currency::ready() ? \Illuminate\Validation\Rule::in(\App\Support\Currency::all()->where('is_active', true)->pluck('code')->all()) : 'string'],
+            'currency' => ['required', 'string', 'max:10', \Illuminate\Validation\Rule::in(\App\Support\Currency::all()->where('is_active', true)->pluck('code')->all())],
             'trial_config' => 'nullable|array',
             'subscription_config' => 'nullable|array',
             'modules' => 'nullable|array',
@@ -72,10 +72,6 @@ class SaaSPlanController extends Controller
             'is_popular' => 'sometimes|boolean',
             'tagline' => 'sometimes|nullable|string|max:160',
         ], ['currency.in' => 'Esa moneda no está disponible.']);
-
-        if (!\Illuminate\Support\Facades\Schema::hasColumn('saas_plans', 'is_popular')) {
-            unset($validated['is_popular'], $validated['tagline']);
-        }
 
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['name']);
@@ -130,7 +126,7 @@ class SaaSPlanController extends Controller
             'description' => 'nullable|string',
             'price_monthly' => 'sometimes|required|numeric|min:0',
             'price_yearly' => 'sometimes|required|numeric|min:0',
-            'currency' => ['sometimes', 'required', 'string', 'max:10', \App\Support\Currency::ready() ? \Illuminate\Validation\Rule::in(\App\Support\Currency::all()->pluck('code')->all()) : 'string'],
+            'currency' => ['sometimes', 'required', 'string', 'max:10', \Illuminate\Validation\Rule::in(\App\Support\Currency::all()->pluck('code')->all())],
             'trial_config' => 'nullable|array',
             'subscription_config' => 'nullable|array',
             'modules' => 'nullable|array',
@@ -145,10 +141,6 @@ class SaaSPlanController extends Controller
             'is_popular' => 'sometimes|boolean',
             'tagline' => 'sometimes|nullable|string|max:160',
         ], ['currency.in' => 'Esa moneda no está disponible.']);
-
-        if (!\Illuminate\Support\Facades\Schema::hasColumn('saas_plans', 'is_popular')) {
-            unset($validated['is_popular'], $validated['tagline']);
-        }
 
         if (isset($validated['name']) && empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['name']);

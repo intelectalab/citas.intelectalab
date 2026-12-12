@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Customer;
@@ -24,6 +25,8 @@ use App\Support\Access;
 
 class WaitlistController extends Controller
 {
+    use ResolvesTenant;
+
     private const RELATIONS = [
         'customer:id,code,first_name,last_name,phone,email,deleted_at',
         'dependent:id,name,species',
@@ -32,14 +35,6 @@ class WaitlistController extends Controller
         'branch:id,name,timezone',
         'appointment:id,code,starts_at,status',
     ];
-
-    private function tenant(Request $request): Tenant
-    {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-
-        return $tenant;
-    }
 
     private function ownProfessionalId(User $user): ?string
     {
@@ -57,7 +52,7 @@ class WaitlistController extends Controller
 
     public function index(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $own = $this->ownProfessionalId($request->user());
         \App\Support\Waitlist::advance($tenant);
 
@@ -167,7 +162,7 @@ class WaitlistController extends Controller
 
     public function store(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $own = $this->ownProfessionalId($request->user());
 
         abort_unless(\App\Support\Waitlist::enabled($tenant), 422, 'La lista de espera está apagada. Puedes encenderla en Configuración → Lista de espera.');
@@ -210,7 +205,7 @@ class WaitlistController extends Controller
 
     public function update(Request $request, string $entry)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $own = $this->ownProfessionalId($request->user());
         $entry = $this->find($tenant, $entry, $own);
         Access::assertBranch($request->user(), $entry->branch_id);
@@ -240,7 +235,7 @@ class WaitlistController extends Controller
 
     public function changeStatus(Request $request, string $entry)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $entry = $this->find($tenant, $entry, $this->ownProfessionalId($request->user()));
         Access::assertBranch($request->user(), $entry->branch_id);
 
@@ -296,7 +291,7 @@ class WaitlistController extends Controller
 
     public function slots(Request $request, string $entry)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $entry = $this->find($tenant, $entry, $this->ownProfessionalId($request->user()));
         Access::assertBranch($request->user(), $entry->branch_id);
 
@@ -403,7 +398,8 @@ class WaitlistController extends Controller
             'time_to'               => $timeTo,
             'priority'              => !empty($validated['priority']) ? 1 : 0,
             'notes'                 => $validated['notes'] ?? null,
-        ] + (Waitlist::windowsReady() ? ['windows' => $windows] : []);
+            'windows'               => $windows,
+        ];
     }
 
     private function present(WaitlistEntry $entry, Tenant $tenant, Carbon $today): array

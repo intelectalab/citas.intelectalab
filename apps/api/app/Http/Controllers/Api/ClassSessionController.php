@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Customer;
@@ -14,9 +15,9 @@ use App\Support\AppointmentFlow;
 use App\Support\AppointmentScheduler;
 use App\Support\Audit;
 use App\Support\ClassSessions;
+use App\Support\Inactive;
 use App\Support\Packages;
 use App\Support\Person;
-use App\Support\Sales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -26,14 +27,7 @@ use Illuminate\Validation\ValidationException;
 
 class ClassSessionController extends Controller
 {
-    private function tenant(Request $request): Tenant
-    {
-        abort_unless(ClassSessions::ready(), 503, ClassSessions::NOT_READY);
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-
-        return $tenant;
-    }
+    use ResolvesTenant;
 
     private function own(User $user): ?string
     {
@@ -85,7 +79,7 @@ class ClassSessionController extends Controller
 
         $branches = Branch::where('tenant_id', $tenant->id)->where('status', 'active')->when($limit, fn ($q, $id) => $q->where('id', $id))->orderBy('name')->get(['id', 'name']);
         $services = Service::where('tenant_id', $tenant->id)->where('kind', Service::KIND_GROUP)->with('status')->orderBy('name')->get()
-            ->reject(fn (Service $s) => $s->status?->slug === 'inactive');
+            ->reject(Inactive::is(...));
         $assigned = DB::table('service_professionals')->whereIn('service_id', $services->pluck('id'))->get()->groupBy('service_id');
         $schedules = DB::table('professional_schedules')->where('tenant_id', $tenant->id)->get(['professional_id', 'branch_id'])->groupBy('professional_id');
 
@@ -101,7 +95,7 @@ class ClassSessionController extends Controller
                 'professional_ids' => ($assigned[$s->id] ?? collect())->pluck('professional_id')->values(),
             ])->values(),
             'professionals' => Professional::where('tenant_id', $tenant->id)->with('status')->when($own, fn ($q, $id) => $q->where('id', $id))->orderBy('display_name')->get()
-                ->reject(fn (Professional $p) => $p->status?->slug === 'inactive')
+                ->reject(Inactive::is(...))
                 ->map(fn (Professional $p) => ['id' => $p->id, 'display_name' => $p->display_name, 'branch_ids' => ($schedules[$p->id] ?? collect())->pluck('branch_id')->unique()->values()])->values(),
             'rooms'         => DB::table('rooms')->where('tenant_id', $tenant->id)->where('kind', 'room')->where('status', 'active')->orderBy('name')->get(['id', 'name', 'branch_id'])
                 ->map(fn ($r) => ['id' => $r->id, 'name' => $r->name, 'branch_id' => $r->branch_id])->values(),
@@ -116,7 +110,7 @@ class ClassSessionController extends Controller
             'create'   => $user->allows('classes.create'),
             'edit'     => $user->allows('classes.edit'),
             'cancel'   => $user->allows('classes.cancel'),
-            'charge'   => $tenant->hasModule('pos') && Sales::ready() && $user->allows('pos.create'),
+            'charge'   => $tenant->hasModule('pos') && $user->allows('pos.create'),
             'packages' => Packages::enabled($tenant) && $user->allows('packages.use'),
             'override' => (bool) AppointmentFlow::rule($tenant, 'agenda.allow_override') && $user->allows('agenda.override'),
             'customers' => $user->allows('customers.create'),
@@ -125,7 +119,7 @@ class ClassSessionController extends Controller
 
     public function index(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $validated = $request->validate([
             'from'      => 'nullable|date_format:Y-m-d',
             'to'        => 'nullable|date_format:Y-m-d|after_or_equal:from',
@@ -164,7 +158,7 @@ class ClassSessionController extends Controller
 
     public function show(Request $request, string $class)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->session($request, $tenant, $class);
 
         return response()->json($this->detail($request, $tenant, $row));
@@ -246,7 +240,7 @@ class ClassSessionController extends Controller
 
     public function store(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $data = $this->validated($request, true);
         [$branch, $service, $professional] = $this->resolve($request, $tenant, $data);
         $zone = AppointmentScheduler::timezone($branch, $tenant);
@@ -314,7 +308,7 @@ class ClassSessionController extends Controller
 
     public function update(Request $request, string $class)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->session($request, $tenant, $class);
         abort_if($row->status === 'cancelled', 422, 'Esta clase está cancelada: ya no se cambia.');
         abort_if(Carbon::parse($row->ends_at)->isPast(), 422, 'La clase ya terminó: ya no se cambia.');
@@ -384,7 +378,7 @@ class ClassSessionController extends Controller
 
     public function cancel(Request $request, string $class)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->session($request, $tenant, $class);
         $reason = trim((string) $request->validate(['reason' => 'required|string|min:3|max:255'], [
             'reason.required' => 'Escribe por qué se cancela: se les avisa a los inscritos.',
@@ -399,7 +393,7 @@ class ClassSessionController extends Controller
 
     public function enroll(Request $request, string $class)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->session($request, $tenant, $class);
         $customerId = $request->validate(['customer_id' => 'required|uuid'], ['customer_id.required' => 'Elige a quién inscribir.'])['customer_id'];
         $customer = Customer::where('tenant_id', $tenant->id)->find($customerId);
@@ -416,7 +410,7 @@ class ClassSessionController extends Controller
 
     public function leave(Request $request, string $enrollment)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         [$row, $session] = $this->enrollment($request, $tenant, $enrollment);
         $result = ClassSessions::leave($tenant, $row->id, $request->user());
         $customer = Customer::where('tenant_id', $tenant->id)->find($row->customer_id);
@@ -428,7 +422,7 @@ class ClassSessionController extends Controller
 
     public function promote(Request $request, string $enrollment)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         [$row, $session] = $this->enrollment($request, $tenant, $enrollment);
         abort_if($row->status !== 'waitlist', 422, 'Esta persona no está en la lista de espera.');
         abort_if($session->status === 'cancelled', 422, 'La clase se canceló.');
@@ -450,7 +444,7 @@ class ClassSessionController extends Controller
 
     public function attendance(Request $request, string $enrollment)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         [$row, $session] = $this->enrollment($request, $tenant, $enrollment);
         $status = $request->validate(['status' => ['required', Rule::in(['attended', 'no_show', 'enrolled'])]])['status'];
         ClassSessions::mark($tenant, $row->id, $status);
@@ -464,7 +458,7 @@ class ClassSessionController extends Controller
 
     public function attendAll(Request $request, string $class)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->session($request, $tenant, $class);
         abort_if(Carbon::parse($row->starts_at)->isFuture(), 422, 'La asistencia se marca cuando la clase ya empezó.');
         abort_if($row->status === 'cancelled', 422, 'La clase se canceló.');
@@ -477,7 +471,7 @@ class ClassSessionController extends Controller
 
     public function charge(Request $request, string $enrollment)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         abort_unless($this->can($request, $tenant)['charge'], 403, 'Para cobrar necesitas el punto de venta y el permiso de vender.');
         [$row, $session] = $this->enrollment($request, $tenant, $enrollment);
         $sale = ClassSessions::charge($tenant, $row->id, $request->user());
@@ -488,7 +482,7 @@ class ClassSessionController extends Controller
 
     public function usePackage(Request $request, string $enrollment)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         abort_unless($this->can($request, $tenant)['packages'], 403, 'Necesitas el permiso de usar paquetes.');
         [$row, $session] = $this->enrollment($request, $tenant, $enrollment);
         $packageId = $request->validate(['package_id' => 'nullable|uuid'])['package_id'] ?? null;

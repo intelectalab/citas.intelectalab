@@ -1,6 +1,5 @@
 'use client';
 
-import Button from '@/app/components/common/Button';
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
@@ -8,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useEffect, useState } from 'react';
 import { CalendarPlus, Clock } from 'lucide-react';
 import { api } from '@/lib/axios';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Select from '@/app/components/common/Select';
 import { Pager, usePaged } from '@/app/components/common/Pager';
@@ -202,14 +202,7 @@ export default function WalkInPanel({ isOpen, onClose, branchId, services, custo
           <ErrorAlert message={error} />
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-          <Button type="button" onClick={onClose} variant="secondary">
-            Cancelar
-          </Button>
-          <Button type="button" data-walk-in-submit disabled={saving || !person || !service || !choice || (Boolean(choice?.force) && forceReason.trim().length < 3)} onClick={submit} variant="primary">
-            {saving ? 'Agendando...' : 'Agendar y pasar al carrito'}
-          </Button>
-        </div>
+        <DrawerFooter look="modern" onCancel={onClose} saving={saving} disabled={!person || !service || !choice || (Boolean(choice?.force) && forceReason.trim().length < 3)} onSubmit={submit} submitData={{ 'data-walk-in-submit': true }} savingLabel="Agendando..." submitLabel="Agendar y pasar al carrito" />
       </div>
     </FormDrawer>
   );

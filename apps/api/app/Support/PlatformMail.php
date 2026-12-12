@@ -7,7 +7,6 @@ use App\Models\Tenant;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class PlatformMail
@@ -18,7 +17,7 @@ class PlatformMail
 
     public static function row(): ?object
     {
-        self::$loaded ??= [Schema::hasTable('platform_integrations') ? DB::table('platform_integrations')->where('kind', 'email')->first() : null];
+        self::$loaded ??= [DB::table('platform_integrations')->where('kind', 'email')->first()];
 
         return self::$loaded[0];
     }
@@ -254,7 +253,7 @@ class PlatformMail
             'test_ok'      => (bool) ($config['test_ok'] ?? false),
             'test_message' => $config['test_message'] ?? null,
             'failed_at'    => !($config['test_ok'] ?? false) ? ($config['failed_at'] ?? null) : null,
-            'bounces'      => ['ready' => EmailBounces::ready(null), 'url' => EmailBounces::url(null)],
+            'bounces'      => ['ready' => true, 'url' => EmailBounces::url(null)],
         ];
     }
 }

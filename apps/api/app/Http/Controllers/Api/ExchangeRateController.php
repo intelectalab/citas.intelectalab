@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Audit;
@@ -12,12 +13,11 @@ use Illuminate\Validation\Rule;
 
 class ExchangeRateController extends Controller
 {
+    use ResolvesTenant;
+
     private function tenant(Request $request): Tenant
     {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant instanceof Tenant, 404);
-
-        return $tenant;
+        return $this->currentTenant($request, [], 404);
     }
 
     public function index(Request $request)
@@ -28,7 +28,6 @@ class ExchangeRateController extends Controller
     public function store(Request $request)
     {
         $tenant = $this->tenant($request);
-        abort_unless(ExchangeRates::ready(), 422, 'Falta actualizar la base de datos para guardar el tipo de cambio.');
 
         $validated = $request->validate([
             'currency' => ['required', 'string', Rule::in(ExchangeRates::foreignFor($tenant))],

@@ -11,10 +11,6 @@ class AccountDeviceController extends Controller
 {
     public function index(Request $request)
     {
-        if (!AccountSecurity::ready()) {
-            return response()->json(['ready' => false, 'devices' => [], 'trust_days' => AccountSecurity::TRUST_DAYS]);
-        }
-
         return response()->json([
             'ready'      => true,
             'trust_days' => AccountSecurity::TRUST_DAYS,
@@ -29,9 +25,7 @@ class AccountDeviceController extends Controller
         $role = $user->tenant_id ? \App\Support\Access::roleOf($user) : null;
         $scope = \App\Support\Access::scopeOf($user);
         $zone = $tenant?->zone() ?? 'America/Lima';
-        $previous = AccountSecurity::ready() && \Illuminate\Support\Facades\Schema::hasTable('audit_events')
-            ? \Illuminate\Support\Facades\DB::table('audit_events')->where('actor_user_id', $user->id)->where('action', 'auth.login')->orderByDesc('created_at')->skip(1)->value('created_at')
-            : null;
+        $previous = \Illuminate\Support\Facades\DB::table('audit_events')->where('actor_user_id', $user->id)->where('action', 'auth.login')->orderByDesc('created_at')->skip(1)->value('created_at');
 
         return response()->json([
             'name'          => trim("{$user->first_name} {$user->last_name}"),
@@ -48,8 +42,6 @@ class AccountDeviceController extends Controller
 
     public function destroy(Request $request, string $device)
     {
-        abort_unless(AccountSecurity::ready(), 404);
-
         $removed = AccountSecurity::forgetDevice($request->user(), $device);
         abort_unless($removed, 404, 'Ese equipo ya no está en tu lista.');
 

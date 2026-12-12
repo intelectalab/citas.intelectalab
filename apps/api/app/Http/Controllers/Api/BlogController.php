@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Audit;
@@ -17,13 +18,7 @@ use Illuminate\Validation\Rule;
 
 class BlogController extends Controller
 {
-    private function tenant(Request $request): Tenant
-    {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant instanceof Tenant, 403);
-
-        return $tenant;
-    }
+    use ResolvesTenant;
 
     private function row(object $post, Tenant $tenant): array
     {
@@ -35,7 +30,7 @@ class BlogController extends Controller
 
     private function find(Request $request, string $post): object
     {
-        $row = DB::table('blog_posts')->where('tenant_id', $this->tenant($request)->id)->where('id', $post)->first();
+        $row = DB::table('blog_posts')->where('tenant_id', $this->currentTenant($request)->id)->where('id', $post)->first();
         abort_if($row === null, 404, 'No encontramos ese artículo.');
 
         return $row;
@@ -43,11 +38,7 @@ class BlogController extends Controller
 
     public function index(Request $request)
     {
-        $tenant = $this->tenant($request);
-
-        if (!BlogPosts::ready()) {
-            return response()->json(['ready' => false, 'message' => BlogPosts::NOT_READY, 'items' => [], 'blog_url' => BlogPosts::publicUrl($tenant)]);
-        }
+        $tenant = $this->currentTenant($request);
 
         return response()->json([
             'ready'    => true,
@@ -58,7 +49,7 @@ class BlogController extends Controller
 
     private function values(Request $request, ?string $id = null): array
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $request->merge(['slug' => WebPosts::slug((string) ($request->filled('slug') ? $request->input('slug') : $request->input('title')))]);
 
         $values = $request->validate([
@@ -87,8 +78,7 @@ class BlogController extends Controller
 
     public function store(Request $request)
     {
-        abort_unless(BlogPosts::ready(), 503, BlogPosts::NOT_READY);
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $values = $this->values($request);
         $id = (string) Str::uuid();
         DB::table('blog_posts')->insert($values + [
@@ -102,8 +92,7 @@ class BlogController extends Controller
 
     public function update(Request $request, string $post)
     {
-        abort_unless(BlogPosts::ready(), 503, BlogPosts::NOT_READY);
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $before = $this->find($request, $post);
         $values = $this->values($request, $post);
         $values['published_at'] = $values['status'] === 'published' ? ($before->published_at ?? now()) : $before->published_at;
@@ -117,7 +106,6 @@ class BlogController extends Controller
 
     public function destroy(Request $request, string $post)
     {
-        abort_unless(BlogPosts::ready(), 503, BlogPosts::NOT_READY);
         $row = $this->find($request, $post);
 
         if ($row->cover_path) {
@@ -132,8 +120,7 @@ class BlogController extends Controller
 
     public function uploadCover(Request $request, string $post)
     {
-        abort_unless(BlogPosts::ready(), 503, BlogPosts::NOT_READY);
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->find($request, $post);
         $file = $request->validate(['file' => 'required|file|mimes:png,jpg,jpeg,webp|max:3072'], [
             'file.required' => 'Elige la imagen.',
@@ -157,7 +144,6 @@ class BlogController extends Controller
 
     public function removeCover(Request $request, string $post)
     {
-        abort_unless(BlogPosts::ready(), 503, BlogPosts::NOT_READY);
         $row = $this->find($request, $post);
 
         if ($row->cover_path) {
@@ -166,7 +152,7 @@ class BlogController extends Controller
 
         DB::table('blog_posts')->where('id', $post)->update(['cover_path' => null, 'updated_at' => now()]);
 
-        return response()->json(['item' => $this->row($this->find($request, $post), $this->tenant($request))]);
+        return response()->json(['item' => $this->row($this->find($request, $post), $this->currentTenant($request))]);
     }
 
     public function uploadImage(Request $request)

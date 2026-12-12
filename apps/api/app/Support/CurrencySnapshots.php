@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class CurrencySnapshots
 {
@@ -23,21 +22,9 @@ class CurrencySnapshots
         'coupons'               => ['discount_value' => 'numeric', 'min_purchase' => 'numeric'],
     ];
 
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('currency_change_rows') && Schema::hasColumn('currency_changes', 'reverted_at');
-    }
-
-    public static function forget(): void
-    {
-        self::$ready = null;
-    }
-
     private static function columns(string $table): array
     {
-        return array_values(array_filter(array_keys(self::COLUMNS[$table]), fn ($column) => Schema::hasColumn($table, $column)));
+        return array_keys(self::COLUMNS[$table]);
     }
 
     private static function json(string $table, string $alias): string
@@ -52,7 +39,7 @@ class CurrencySnapshots
 
     public static function before(string $changeId, string $tenantId, string $table, array $ids, string $column = 'id'): void
     {
-        if (!$ids || !self::ready()) {
+        if (!$ids) {
             return;
         }
 
@@ -65,10 +52,6 @@ class CurrencySnapshots
 
     public static function after(string $changeId): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         $tables = DB::table('currency_change_rows')->where('currency_change_id', $changeId)->distinct()->pluck('table_name');
 
         foreach ($tables as $table) {
@@ -81,7 +64,7 @@ class CurrencySnapshots
 
     public static function has(string $changeId): bool
     {
-        return self::ready() && DB::table('currency_change_rows')->where('currency_change_id', $changeId)->exists();
+        return DB::table('currency_change_rows')->where('currency_change_id', $changeId)->exists();
     }
 
     public static function drift(string $changeId): array

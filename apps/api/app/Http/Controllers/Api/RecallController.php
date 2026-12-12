@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\CustomerDependent;
@@ -22,6 +23,8 @@ use Illuminate\Validation\ValidationException;
 
 class RecallController extends Controller
 {
+    use ResolvesTenant;
+
     private const RELATIONS = [
         'customer:id,code,first_name,last_name,phone,email,deleted_at',
         'dependent:id,name,species',
@@ -31,14 +34,6 @@ class RecallController extends Controller
         'appointment.branch:id,timezone',
         'sourceAppointment:id,code',
     ];
-
-    private function tenant(Request $request): Tenant
-    {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-
-        return $tenant;
-    }
 
     private function ownProfessionalId(User $user): ?string
     {
@@ -56,12 +51,12 @@ class RecallController extends Controller
 
     private static function closedMoment(): string
     {
-        return Recall::closedAtReady() ? 'coalesce(recalls.closed_at, recalls.updated_at)' : 'recalls.updated_at';
+        return 'coalesce(recalls.closed_at, recalls.updated_at)';
     }
 
     public function index(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $own = $this->ownProfessionalId($request->user());
 
         $validated = $request->validate([
@@ -157,7 +152,7 @@ class RecallController extends Controller
 
     public function summary(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $own = $this->ownProfessionalId($request->user());
         $today = $this->today($tenant)->toDateString();
 
@@ -183,7 +178,7 @@ class RecallController extends Controller
 
     public function store(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $own = $this->ownProfessionalId($request->user());
 
         $validated = $request->validate(['customer_id' => 'required|uuid'] + $this->rules(), $this->messages());
@@ -227,7 +222,7 @@ class RecallController extends Controller
 
     public function update(Request $request, string $recall)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $own = $this->ownProfessionalId($request->user());
         $recall = $this->find($tenant, $recall, $own);
 
@@ -249,7 +244,7 @@ class RecallController extends Controller
 
     public function changeStatus(Request $request, string $recall)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $recall = $this->find($tenant, $recall, $this->ownProfessionalId($request->user()));
 
         $validated = $request->validate([

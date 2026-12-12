@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\Branch;
@@ -12,6 +13,7 @@ use App\Models\Tenant;
 use App\Support\AppointmentFlow;
 use App\Support\Audit;
 use App\Support\BranchHours;
+use App\Support\Inactive;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -22,20 +24,14 @@ use App\Support\Access;
 
 class BranchController extends Controller
 {
+    use ResolvesTenant;
+
     private const ACTIVE_STATUSES = [
         AppointmentFlow::PENDING,
         AppointmentFlow::CONFIRMED,
         AppointmentFlow::CHECKED_IN,
         AppointmentFlow::IN_PROGRESS,
     ];
-
-    private function tenant(Request $request): Tenant
-    {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-
-        return $tenant;
-    }
 
     private function assertCanManage(Request $request): void
     {
@@ -56,7 +52,7 @@ class BranchController extends Controller
 
     public function index(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
 
         $all = Branch::where('tenant_id', $tenant->id)->orderByRaw("status = 'active' desc")->orderBy('created_at')->get();
         $active = $all->where('status', 'active')->count();
@@ -76,7 +72,7 @@ class BranchController extends Controller
 
     public function show(Request $request, string $branch)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $branch = Branch::where('tenant_id', $tenant->id)->findOrFail($branch);
         Access::assertBranch($request->user(), $branch->id);
 
@@ -91,7 +87,7 @@ class BranchController extends Controller
             ->map(fn (Professional $p) => [
                 'id'           => $p->id,
                 'display_name' => $p->display_name,
-                'inactive'     => $p->status?->slug === 'inactive',
+                'inactive'     => Inactive::is($p),
                 'ranges'       => $schedules[$p->id]->map(fn (ProfessionalSchedule $s) => [
                     'weekday' => (int) $s->weekday,
                     'starts'  => substr($s->starts_local, 0, 5),
@@ -104,7 +100,7 @@ class BranchController extends Controller
             'hours'         => (object) $hours,
             'professionals' => $professionals,
             'rooms'         => $tenant->hasModule('resources') ? \App\Support\Rooms::listing($tenant, $branch->id) : [],
-            'links_equipment' => \App\Support\Rooms::hasParent(),
+            'links_equipment' => true,
             'uses_rooms'    => $tenant->hasModule('resources'),
             'can_manage'    => $request->user()->allows('branches.edit'),
         ]);
@@ -112,7 +108,7 @@ class BranchController extends Controller
 
     public function store(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
 
         $limit = $this->limit($tenant);
@@ -148,21 +144,19 @@ class BranchController extends Controller
 
         $withoutCash = false;
 
-        if ($tenant->hasModule('pos') && \App\Support\Sales::ready()) {
+        if ($tenant->hasModule('pos')) {
             \App\Support\Cash::ensureRegisters($tenant);
             $withoutCash = !DB::table('cash_registers')->where('tenant_id', $tenant->id)->where('branch_id', $branch->id)->exists();
         }
 
-        if (\App\Support\Inventory::ready()) {
-            \App\Support\Inventory::ensureWarehouses($tenant);
-        }
+        \App\Support\Inventory::ensureWarehouses($tenant);
 
         return response()->json($this->present($branch->fresh(), $tenant) + ['without_cash' => $withoutCash], 201);
     }
 
     public function update(Request $request, string $branch)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
         $branch = Branch::where('tenant_id', $tenant->id)->findOrFail($branch);
 
@@ -173,7 +167,7 @@ class BranchController extends Controller
 
     public function changeStatus(Request $request, string $branch)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
         $branch = Branch::where('tenant_id', $tenant->id)->findOrFail($branch);
 
@@ -214,9 +208,7 @@ class BranchController extends Controller
                 ], 422);
             }
 
-            $openCash = \Illuminate\Support\Facades\Schema::hasTable('cash_sessions')
-                ? \Illuminate\Support\Facades\DB::table('cash_sessions')->where('tenant_id', $tenant->id)->where('branch_id', $branch->id)->where('status', 'open')->count()
-                : 0;
+            $openCash = \Illuminate\Support\Facades\DB::table('cash_sessions')->where('tenant_id', $tenant->id)->where('branch_id', $branch->id)->where('status', 'open')->count();
 
             if ($openCash > 0) {
                 return response()->json([
@@ -237,7 +229,7 @@ class BranchController extends Controller
             }
         }
 
-        $branch->update(['status' => $to] + ($to === 'inactive' && Branch::hasMain() ? ['is_main' => false] : []));
+        $branch->update(['status' => $to] + ($to === 'inactive' ? ['is_main' => false] : []));
         Audit::log($request, $to === 'active' ? 'branch.activated' : 'branch.deactivated', [
             'tenant'       => $tenant->id,
             'entity_type'  => 'branch',
@@ -251,10 +243,9 @@ class BranchController extends Controller
 
     public function makeMain(Request $request, string $branch)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
         $branch = Branch::where('tenant_id', $tenant->id)->findOrFail($branch);
-        abort_unless(Branch::hasMain(), 422, 'Falta actualizar la base de datos para marcar la sede principal.');
 
         if ($branch->status !== 'active') {
             return response()->json(['message' => 'Solo una sucursal activa puede ser la principal.', 'code' => 'INACTIVE'], 422);
@@ -284,7 +275,7 @@ class BranchController extends Controller
 
     public function destroy(Request $request, string $branch)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
         $branch = Branch::where('tenant_id', $tenant->id)->findOrFail($branch);
 
@@ -293,7 +284,7 @@ class BranchController extends Controller
         }
 
         $used = collect(self::HISTORY_TABLES)
-            ->filter(fn (string $label, string $table) => \Illuminate\Support\Facades\Schema::hasTable($table) && DB::table($table)->where('branch_id', $branch->id)->exists())
+            ->filter(fn (string $label, string $table) => DB::table($table)->where('branch_id', $branch->id)->exists())
             ->values();
 
         if (\App\Models\User::where('tenant_id', $tenant->id)->where('branch_id', $branch->id)->exists()) {
@@ -329,7 +320,7 @@ class BranchController extends Controller
 
     public function updateHours(Request $request, string $branch)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
         $branch = Branch::where('tenant_id', $tenant->id)->findOrFail($branch);
 

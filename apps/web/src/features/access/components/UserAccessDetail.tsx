@@ -3,11 +3,12 @@
 import Badge from '@/app/components/common/Badge';
 import BackLink from '@/app/components/common/BackLink';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Clock, Contact, Eye, KeyRound, LayoutList, Loader2, Lock, Mail, MinusCircle, Pencil, Phone, PlusCircle, RotateCcw, ShieldCheck, Sparkles, Store } from 'lucide-react';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 import FormUser from './FormUser';
@@ -39,9 +40,6 @@ export default function UserAccessDetail() {
   const params = useParams<{ id: string }>();
   const { can, user: me } = useAuth();
   const isAdmin = Boolean(me?.is_tenant_admin);
-  const [detail, setDetail] = useState<Detail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState('');
   const [focus, setFocus] = useState('');
@@ -50,14 +48,7 @@ export default function UserAccessDetail() {
   const [confirm, setConfirm] = useState<'reset' | 'password' | null>(null);
   const [credentials, setCredentials] = useState<{ email: string; password: string } | null>(null);
 
-  const load = useCallback(() => {
-    api.get<AccesosSchemas['UserAccessDetail']>(`/access/users/${params.id}`)
-      .then((res) => { setDetail(res.data); setError(''); })
-      .catch((err) => setError(err?.response?.status === 404 ? 'Este usuario no existe.' : apiError(err, 'No se pudo cargar la información.')))
-      .finally(() => setLoading(false));
-  }, [params.id]);
-
-  useEffect(() => { load(); }, [load]);
+  const { data: detail, setData: setDetail, error, setError, loading, reload: load } = useLoad<Detail>(() => api.get<AccesosSchemas['UserAccessDetail']>(`/access/users/${params.id}`).then((res) => res.data), [params.id], (err) => err?.response?.status === 404 ? 'Este usuario no existe.' : apiError(err, 'No se pudo cargar la información.'));
 
   const toggle = async (action: GridAction) => {
     if (!detail) return;

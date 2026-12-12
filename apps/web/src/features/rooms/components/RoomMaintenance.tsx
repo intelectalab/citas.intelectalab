@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Wrench } from 'lucide-react';
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
@@ -60,12 +60,7 @@ export default function RoomMaintenance({ room, onClose, onDone }: Props) {
           </div>
         )}
         <ErrorAlert message={error} />
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-          <Button type="button" onClick={onClose} variant="secondary">Cancelar</Button>
-          <Button type="submit" disabled={busy || (!ending && !reason.trim())} variant="primary">
-            {busy ? 'Guardando...' : ending ? 'Volver a poner en uso' : 'Poner en mantenimiento'}
-          </Button>
-        </div>
+        <DrawerFooter look="modern" onCancel={onClose} saving={busy} disabled={!ending && !reason.trim()} submitLabel={ending ? 'Volver a poner en uso' : 'Poner en mantenimiento'} />
       </form>
     </FormDrawer>
   );

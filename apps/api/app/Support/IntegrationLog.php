@@ -4,7 +4,6 @@ namespace App\Support;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class IntegrationLog
@@ -37,21 +36,8 @@ class IntegrationLog
         'recurring' => 'Cobro automático',
     ];
 
-    private static array $ready = [];
-
-    public static function ready(?string $tenantId): bool
-    {
-        $table = $tenantId ? 'integration_logs' : 'platform_integration_logs';
-
-        return self::$ready[$table] ??= Schema::hasTable($table);
-    }
-
     public static function write(?string $tenantId, string $kind, string $provider, string $action, bool $ok, ?string $message = null): void
     {
-        if (!self::ready($tenantId)) {
-            return;
-        }
-
         $row = [
             'id'         => (string) Str::uuid(),
             'kind'       => mb_substr($kind, 0, 30),
@@ -73,10 +59,6 @@ class IntegrationLog
 
     public static function recent(?string $tenantId, ?string $kind = null, int $limit = 40): array
     {
-        if (!self::ready($tenantId)) {
-            return [];
-        }
-
         $query = $tenantId ? DB::table('integration_logs')->where('tenant_id', $tenantId) : DB::table('platform_integration_logs');
 
         if ($kind) {

@@ -31,31 +31,8 @@ class BusinessTemplateVersions
 
     public static ?int $restoredFrom = null;
 
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        if (self::$ready) {
-            return true;
-        }
-
-        $has = Schema::hasTable('business_type_versions');
-        self::$ready = $has ?: null;
-
-        return $has;
-    }
-
-    public static function forget(): void
-    {
-        self::$ready = null;
-    }
-
     public static function record(BusinessType $type): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         $snapshot = self::snapshotOf($type);
         $last = DB::table('business_type_versions')->where('business_type_id', $type->id)->orderByDesc('number')->first();
 
@@ -101,10 +78,6 @@ class BusinessTemplateVersions
 
     public static function list(BusinessType $type): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         $rows = DB::table('business_type_versions')->where('business_type_id', $type->id)->orderByDesc('number')->get();
 
         if ($rows->isEmpty()) {
@@ -201,8 +174,6 @@ class BusinessTemplateVersions
 
     private static function find(BusinessType $type, string $version): object
     {
-        abort_unless(self::ready(), 503, 'Falta actualizar la base de datos: ejecuta php artisan migrate.');
-
         $row = DB::table('business_type_versions')->where('business_type_id', $type->id)
             ->when(ctype_digit($version), fn ($q) => $q->where('number', (int) $version), fn ($q) => $q->where('id', $version))
             ->first();

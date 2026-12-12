@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { MessageSquareHeart, Settings2, Star } from 'lucide-react';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import Badge from '@/app/components/common/Badge';
 import Button from '@/app/components/common/Button';
@@ -63,22 +64,14 @@ function BreakdownCard({ title, rows }: { title: string; rows: Breakdown[] }) {
 
 export default function SurveysPage() {
   const vocab = useVocabulary();
-  const [data, setData] = useState<Payload | null>(null);
   const [period, setPeriod] = useState('90');
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [tab, setTab] = useState('answered');
   const [search, setSearch] = useState('');
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const load = useCallback(() => {
-    api.get<Payload>('/surveys', { params: { period, branch_id: filters.branch || undefined, professional_id: filters.professional || undefined, service_id: filters.service || undefined } })
-      .then((res) => { setData(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudieron cargar las encuestas.')));
-  }, [period, filters]);
-
-  useEffect(() => { load(); }, [load]);
+  const { data, setData, error } = useLoad<Payload>(() => api.get<Payload>('/surveys', { params: { period, branch_id: filters.branch || undefined, professional_id: filters.professional || undefined, service_id: filters.service || undefined } }).then((res) => res.data), [period, filters], (err) => apiError(err, 'No se pudieron cargar las encuestas.'));
 
   const rows = useMemo(() => {
     if (!data) return [];

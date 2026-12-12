@@ -186,25 +186,4 @@ describe('La auditoría no guarda datos personales de clientes', function () {
         $fila = DB::table('audit_events')->where('action', 'branch.updated')->where('tenant_id', $co->tenant->id)->first();
         expect(json_decode($fila->after_data, true)['phone'])->toBe('014446666');
     });
-
-    it('la migración limpia los datos personales ya guardados', function () {
-        $co = $this->company();
-        $id = (string) Str::uuid();
-        DB::unprepared('ALTER TABLE audit_events DISABLE TRIGGER audit_events_sin_cambios');
-        DB::table('audit_events')->insert([
-            'id' => $id, 'tenant_id' => $co->tenant->id, 'action' => 'customer.created', 'entity_type' => 'customer', 'entity_id' => (string) Str::uuid(),
-            'before_data' => null, 'after_data' => json_encode(['code' => 'CLI-1', 'email' => 'vieja@correo.test', 'phone' => '987000111', 'name' => 'Rosa']), 'created_at' => now(),
-        ]);
-        DB::unprepared('ALTER TABLE audit_events ENABLE TRIGGER audit_events_sin_cambios');
-
-        $migracion = require database_path('migrations/2026_12_02_000601_auditoria_sin_datos_personales.php');
-        $migracion->up();
-
-        $after = json_decode(DB::table('audit_events')->where('id', $id)->value('after_data'), true);
-        expect($after['email'])->toBe(AuditPrivacy::ADDED)
-            ->and($after['phone'])->toBe(AuditPrivacy::ADDED)
-            ->and($after['code'])->toBe('CLI-1');
-
-        expect(fn () => DB::table('audit_events')->where('id', $id)->update(['action' => 'x']))->toThrow(Exception::class);
-    });
 });

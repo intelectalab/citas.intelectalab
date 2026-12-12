@@ -13,7 +13,7 @@ class EmailInboxController extends Controller
     {
         $secret = (string) config('services.inbound_mail.secret');
 
-        abort_unless(EmailInbox::ready() && EmailInbox::inboundReady() && hash_equals($secret, $token), 404);
+        abort_unless(EmailInbox::inboundReady() && hash_equals($secret, $token), 404);
 
         $to = (string) ($request->input('to') ?? $request->input('recipient') ?? $request->input('To') ?? $request->input('OriginalRecipient') ?? '');
         $fromRaw = (string) ($request->input('from') ?? $request->input('sender') ?? $request->input('From') ?? '');

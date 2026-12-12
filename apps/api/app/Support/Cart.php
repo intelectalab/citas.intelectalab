@@ -11,7 +11,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -31,14 +30,7 @@ class Cart
 
     public static function productsEnabled(Tenant $tenant): bool
     {
-        return self::productsReady() && $tenant->hasModule('inventory');
-    }
-
-    public static function productsReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('products') && Schema::hasColumn('products', 'kind');
+        return $tenant->hasModule('inventory');
     }
 
     private static function fail(string $field, string $message): never
@@ -115,7 +107,7 @@ class Cart
                     self::fail($field, "La cita {$code} está " . mb_strtolower(AppointmentFlow::name($tenant, $appointment->status)) . ': no se cobra.');
                 }
 
-                if ($appointment->customer_package_id && Packages::ready()) {
+                if ($appointment->customer_package_id) {
                     self::fail($field, "La cita {$code} se paga con un paquete: no se cobra aparte.");
                 }
 
@@ -123,7 +115,7 @@ class Cart
                     self::fail($field, "La cita {$code} no tiene un monto por cobrar: su servicio se agendó con precio cero.");
                 }
 
-                if (Currency::ready() && ($appointment->currency ?? $currency) !== $currency) {
+                if (($appointment->currency ?? $currency) !== $currency) {
                     $from = Currency::present($appointment->currency)['symbol'];
                     $to = Currency::present($currency)['symbol'];
                     self::fail($field, "El precio de la cita {$code} está en {$from} y tu empresa ahora cobra en {$to}. Pásala a {$to} en Configuración → Moneda → \"Cambiar registros anteriores\".");
@@ -173,7 +165,7 @@ class Cart
             if ($type === 'service') {
                 $service = Service::where('tenant_id', $tenant->id)->with('status')->find($id);
 
-                if (!$service || $service->status?->slug === 'inactive') {
+                if (!$service || Inactive::is($service)) {
                     self::fail($field, 'Uno de los servicios del carrito ya no está activo. Quítalo del carrito.');
                 }
 
@@ -242,9 +234,6 @@ class Cart
                 continue;
             }
 
-            if (!self::productsReady()) {
-                self::fail($field, Sales::NOT_READY);
-            }
 
             if (!self::productsEnabled($tenant) && !($sale && DB::table('sale_items')->where('sale_id', $sale->id)->where('item_type', 'product')->where('reference_id', $id)->exists())) {
                 self::fail($field, self::NO_PRODUCTS);
@@ -522,9 +511,6 @@ class Cart
             return ['amount' => 0.0, 'reason' => null];
         }
 
-        if (!Sales::discountReady()) {
-            self::fail('manual_discount', 'Falta actualizar la base de datos para dar descuentos a mano: ejecuta php artisan migrate.');
-        }
 
         $room = round(max(0, $gross - $coupon), 2);
 
@@ -569,16 +555,9 @@ class Cart
         return $tip;
     }
 
-    public static function tipReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasColumn('sales', 'tip_professional_id');
-    }
-
     private static function tipProfessional(Tenant $tenant, Branch $branch, array $input, array $lines, float $tip): ?array
     {
-        if ($tip <= 0 || !self::tipReady()) {
+        if ($tip <= 0) {
             return null;
         }
 
@@ -608,7 +587,7 @@ class Cart
     private static function packageLine(Tenant $tenant, array $item, string $field, string $currency): array
     {
         if (!Packages::enabled($tenant)) {
-            self::fail($field, Packages::ready() ? 'Tu plan no incluye paquetes.' : Packages::NOT_READY);
+            self::fail($field, 'Tu plan no incluye paquetes.');
         }
 
         $plan = DB::table('package_plans')->where('tenant_id', $tenant->id)->whereNull('deleted_at')->where('id', $item['id'])->first();
@@ -662,7 +641,7 @@ class Cart
             'appointment_id'  => null,
             'appointment'     => null,
             'details'         => $details,
-            'snapshot'        => Packages::snapshot($plan),
+            'snapshot'        => PackageSales::snapshot($plan),
             'package'         => [
                 'sessions'       => (int) $items->sum('sessions'),
                 'booking_mode'   => $c['booking_mode'],
@@ -780,11 +759,11 @@ class Cart
                 'prices_include_tax' => $totals['prices_include_tax'],
                 'tip'                => $totals['tip'],
                 'updated_at'         => now(),
-            ] + (self::tipReady() ? ['tip_professional_id' => $resolved['tip_professional']['id'] ?? null] : []) + Taxes::saleColumns($totals) + Currency::column($resolved['currency']) + (Sales::discountReady() ? [
+            ] + ['tip_professional_id' => $resolved['tip_professional']['id'] ?? null] + Taxes::saleColumns($totals) + Currency::column($resolved['currency']) + [
                 'manual_discount' => $resolved['manual']['amount'],
                 'discount_reason' => $resolved['manual']['reason'],
                 'discount_by'     => $resolved['manual']['amount'] > 0 ? ($resolved['manual']['approved_id'] ?? $user->id) : null,
-            ] : []);
+            ];
 
             if ($sale) {
                 PaymentLinks::cancelForSale($sale->id, 'La venta cambió: genera un link nuevo.');
@@ -804,8 +783,6 @@ class Cart
                 ]);
             }
 
-            $ordered = Schema::hasColumn('sale_items', 'position');
-            $detailed = Schema::hasColumn('sale_items', 'details');
 
             foreach ($resolved['lines'] as $index => $line) {
                 if (($line['type'] ?? null) !== 'package' || empty($line['details']['slots'])) {
@@ -815,7 +792,7 @@ class Cart
                 $plan = DB::table('package_plans')->where('id', $line['id'])->first();
                 $service = Service::where('tenant_id', $tenant->id)->with('status')->find(Packages::planItems([$plan->id])[$plan->id]->first()->service_id ?? null);
                 $branch = Branch::where('tenant_id', $tenant->id)->find($line['details']['branch_id'] ?? $resolved['branch']->id) ?? $resolved['branch'];
-                $checked = Packages::check($tenant, $branch, $service, $resolved['customer']->id, $line['details']['slots'], $line['details']['professional_id'], Packages::expiresFrom($tenant, now(), (int) $plan->validity_days));
+                $checked = PackageDates::check($tenant, $branch, $service, $resolved['customer']->id, $line['details']['slots'], $line['details']['professional_id'], Packages::expiresFrom($tenant, now(), (int) $plan->validity_days));
                 $bad = collect($checked)->firstWhere('ok', false);
 
                 if ($bad) {
@@ -836,7 +813,7 @@ class Cart
                 'total'           => $line['total'],
                 'professional_id' => $line['professional_id'],
                 'appointment_id'  => $line['appointment_id'],
-            ] + Taxes::itemColumns($line['tax'] ?? Taxes::resolve(null, null, (float) $totals['tax_rate'])) + ($ordered ? ['position' => $position] : []) + ($detailed ? ['details' => self::storedDetails($line)] : []), $resolved['lines'], array_keys($resolved['lines'])));
+            ] + Taxes::itemColumns($line['tax'] ?? Taxes::resolve(null, null, (float) $totals['tax_rate'])) + ['position' => $position, 'details' => self::storedDetails($line)], $resolved['lines'], array_keys($resolved['lines'])));
 
             if ($resolved['applied']) {
                 Coupons::redeem($resolved['applied']['coupon'], $id, $resolved['customer']?->id, $resolved['applied']['discount']);
@@ -890,7 +867,7 @@ class Cart
             'tip'          => round((float) ($sale->tip ?? 0), 2),
             'tip_professional_id' => $sale->tip_professional_id ?? null,
             'edit_blocked' => self::editBlocked($sale),
-            'items'        => DB::table('sale_items')->where('sale_id', $sale->id)->when(Schema::hasColumn('sale_items', 'position'), fn ($q) => $q->orderBy('position'))->get()->map(fn ($i) => [
+            'items'        => DB::table('sale_items')->where('sale_id', $sale->id)->orderBy('position')->get()->map(fn ($i) => [
                 'type'            => $i->appointment_id ? 'appointment' : $i->item_type,
                 'id'              => $i->appointment_id ?? (in_array($i->item_type, ['gift_card', 'custom'], true) ? $i->id : $i->reference_id),
                 'quantity'        => (int) round((float) $i->quantity),
@@ -914,7 +891,7 @@ class Cart
             ->where('s.tenant_id', $tenant->id)
             ->where('s.branch_id', $branchId)
             ->whereIn('s.status', ['pending', 'partial'])
-            ->when(Schema::hasColumn('sales', 'deposit_outcome'), fn ($q) => $q->whereNull('s.deposit_outcome'))
+            ->whereNull('s.deposit_outcome')
             ->orderByDesc('s.created_at')
             ->limit(200)
             ->get(['s.*', 'c.first_name', 'c.last_name', 'u.first_name as user_first', 'u.last_name as user_last']);
@@ -932,7 +909,7 @@ class Cart
             'total'      => round((float) $s->total, 2),
             'balance'    => round((float) $s->balance, 2),
             'paid'       => round((float) $s->paid, 2),
-            'deposit'    => PaymentLinks::ready() ? PaymentLinks::depositPaid($s->id) : 0.0,
+            'deposit'    => PaymentLinks::depositPaid($s->id),
             'currency'   => $s->currency ?? Currency::DEFAULT,
         ])->values()->all();
     }
@@ -948,8 +925,8 @@ class Cart
             ->when($ownProfessionalId, fn ($q, $id) => $q->where('professional_id', $id))
             ->where('price', '>', 0)
             ->whereNotIn('status', AppointmentFlow::RELEASED)
-            ->when(Currency::ready(), fn ($q) => $q->where('currency', $currency))
-            ->when(Packages::ready(), fn ($q) => $q->whereNull('customer_package_id'))
+            ->where('currency', $currency)
+            ->whereNull('customer_package_id')
             ->whereNotIn('id', DB::table('sale_items as i')->join('sales as s', 's.id', '=', 'i.sale_id')->where('s.tenant_id', $tenant->id)->where('s.status', '!=', 'void')->whereNotNull('i.appointment_id')->select('i.appointment_id'))
             ->where(fn ($q) => $q
                 ->where(fn ($q) => $q->where('starts_at', '>=', $today->toIso8601String())->where('starts_at', '<', $today->copy()->addDay()->toIso8601String()))

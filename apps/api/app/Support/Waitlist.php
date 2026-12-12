@@ -37,22 +37,8 @@ class Waitlist
             'enabled'      => self::enabled($tenant),
             'notify_mode'  => self::mode($tenant),
             'reply_hours'  => self::replyHours($tenant),
-            'offers_ready' => self::offersReady(),
+            'offers_ready' => true,
         ];
-    }
-
-    public static function offersReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= \Illuminate\Support\Facades\Schema::hasTable('waitlist_offers');
-    }
-
-    public static function windowsReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= \Illuminate\Support\Facades\Schema::hasColumn('waitlist_entries', 'windows');
     }
 
     public const WINDOW_RULES = [
@@ -81,7 +67,7 @@ class Waitlist
 
     public static function windowsOf(WaitlistEntry $entry): array
     {
-        return self::windowsReady() ? array_values(array_map(fn ($w) => ['day' => (int) $w['day'], 'from' => $w['from'] ?? null, 'to' => $w['to'] ?? null], (array) ($entry->windows ?? []))) : [];
+        return array_values(array_map(fn ($w) => ['day' => (int) $w['day'], 'from' => $w['from'] ?? null, 'to' => $w['to'] ?? null], (array) ($entry->windows ?? [])));
     }
 
     public static function fits(WaitlistEntry $entry, Carbon $day, string $slot, string $end): bool
@@ -108,10 +94,8 @@ class Waitlist
     {
         $entry->update(['status' => WaitlistEntry::BOOKED, 'appointment_id' => $appointment->id]);
 
-        if (self::offersReady()) {
-            DB::table('waitlist_offers')->where('waitlist_entry_id', $entry->id)->where('status', 'open')
-                ->update(['status' => 'booked', 'closed_at' => now()]);
-        }
+        DB::table('waitlist_offers')->where('waitlist_entry_id', $entry->id)->where('status', 'open')
+            ->update(['status' => 'booked', 'closed_at' => now()]);
     }
 
     public static function bookMatching(Appointment $appointment): void
@@ -132,10 +116,6 @@ class Waitlist
 
     public static function openOffer(string $entryId): ?object
     {
-        if (!self::offersReady()) {
-            return null;
-        }
-
         return DB::table('waitlist_offers')->where('waitlist_entry_id', $entryId)->where('status', 'open')
             ->where('expires_at', '>', now()->toIso8601String())->orderByDesc('expires_at')->first();
     }
@@ -184,10 +164,6 @@ class Waitlist
     public static function advance(Tenant $tenant): void
     {
         try {
-            if (!self::offersReady()) {
-                return;
-            }
-
             $due = DB::table('waitlist_offers')->where('tenant_id', $tenant->id)->where('status', 'open')
                 ->where('expires_at', '<=', now()->toIso8601String())->orderBy('expires_at')->limit(50)->get();
 
@@ -253,7 +229,7 @@ class Waitlist
             if ($count > 0) {
                 Notifier::waitlistSlotFreed($tenant, $appointment, $count);
 
-                if (self::mode($tenant) === self::FIRST && self::offersReady()) {
+                if (self::mode($tenant) === self::FIRST) {
                     self::offerNext($tenant, $appointment);
                 } else {
                     Messaging::waitlistSlot($tenant, $appointment);
@@ -290,9 +266,9 @@ class Waitlist
             ->where(fn ($q) => $q->whereNull('date_to')->orWhere('date_to', '>=', $date))
             ->where(fn ($q) => $q->whereNull('time_from')->orWhere('time_from', '<=', $start->format('H:i:s')))
             ->where(fn ($q) => $q->whereNull('time_to')->orWhere('time_to', '>=', $end->format('H:i:s')))
-            ->when(self::windowsReady(), fn ($q) => $q->where(fn ($w) => $w->whereNull('windows')
+            ->where(fn ($w) => $w->whereNull('windows')
                 ->orWhereRaw("jsonb_array_length(windows) = 0")
-                ->orWhereRaw("exists (select 1 from jsonb_array_elements(windows) as w where (w->>'day')::int = ? and (w->>'from' is null or w->>'from' <= ?) and (w->>'to' is null or w->>'to' >= ?))", [$start->dayOfWeek, $start->format('H:i'), $end->format('H:i')])));
+                ->orWhereRaw("exists (select 1 from jsonb_array_elements(windows) as w where (w->>'day')::int = ? and (w->>'from' is null or w->>'from' <= ?) and (w->>'to' is null or w->>'to' >= ?))", [$start->dayOfWeek, $start->format('H:i'), $end->format('H:i')]));
     }
 
     public static function slots(Tenant $tenant, WaitlistEntry $entry, int $maxDays = 5, int $scan = 21, ?string $after = null): array

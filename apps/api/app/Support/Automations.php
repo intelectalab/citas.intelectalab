@@ -9,13 +9,10 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class Automations
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar automatizaciones: ejecuta php artisan migrate.';
-
     public const BOOKED_DAYS = 7;
 
     public const LOOKBACK_DAYS = 7;
@@ -170,13 +167,6 @@ class Automations
         return in_array($rule->channel ?? 'email', self::CHANNELS, true) ? $rule->channel : 'email';
     }
 
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Messaging::ready() && Schema::hasColumn('automation_rules', 'enabled_at');
-    }
-
     public static function rules(Tenant $tenant): array
     {
         $existing = DB::table('automation_rules')->where('tenant_id', $tenant->id)->pluck('trigger_event')->all();
@@ -207,10 +197,6 @@ class Automations
 
     public static function runDue(): int
     {
-        if (!self::ready()) {
-            return 0;
-        }
-
         $sent = 0;
         $tenantIds = DB::table('automation_rules')->where('is_active', true)->distinct()->pluck('tenant_id');
 
@@ -227,7 +213,7 @@ class Automations
 
     public static function run(Tenant $tenant, bool $force = false): int
     {
-        if (!self::ready() || !$tenant->hasModule('automations') || (!Messaging::emailReady($tenant->id) && !WhatsApp::connected($tenant->id))) {
+        if (!$tenant->hasModule('automations') || (!Messaging::emailReady($tenant->id) && !WhatsApp::connected($tenant->id))) {
             return 0;
         }
 
@@ -304,9 +290,6 @@ class Automations
                 break;
 
             case 'loyal':
-                if (!CustomerStages::automatic()) {
-                    return collect();
-                }
                 $query->whereExists(fn ($q) => $q->select(DB::raw(1))->from('customer_stage_changes as h')
                     ->join('pipeline_stages as s', 's.id', '=', 'h.to_stage_id')
                     ->whereColumn('h.customer_id', 'c.id')->where('s.system_key', 'loyal')
@@ -352,9 +335,6 @@ class Automations
                 break;
 
             case 'package_low':
-                if (!Schema::hasTable('package_usages')) {
-                    return collect();
-                }
                 $left = DB::table('customer_package_items')->groupBy('customer_package_id')
                     ->selectRaw('customer_package_id, sum(greatest(sessions_total - sessions_used, 0)) AS left_count');
                 $query->join('customer_packages as p', 'p.customer_id', '=', 'c.id')
@@ -371,9 +351,6 @@ class Automations
                 break;
 
             case 'membership_expiring':
-                if (!Schema::hasTable('memberships')) {
-                    return collect();
-                }
                 $today = $local->copy()->startOfDay();
                 $query->join('memberships as m', 'm.customer_id', '=', 'c.id')
                     ->where('m.tenant_id', $tenant->id)
@@ -445,7 +422,7 @@ class Automations
         $channel = self::channelOf($rule);
         $message = null;
 
-        if ($channel !== 'email' && WhatsApp::ready() && WhatsApp::blocker($tenant, $customer, 'automation') === null) {
+        if ($channel !== 'email' && WhatsApp::blocker($tenant, $customer, 'automation') === null) {
             $message = WhatsApp::store($tenant, $data + ['vars' => $vars, 'fallback' => $channel === 'whatsapp']);
         }
 

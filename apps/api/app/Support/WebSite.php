@@ -4,7 +4,6 @@ namespace App\Support;
 
 use App\Models\PlatformSetting;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class WebSite
 {
@@ -200,10 +199,6 @@ class WebSite
 
     public static function addons(): array
     {
-        if (!Addons::ready()) {
-            return [];
-        }
-
         return Addons::catalog()->map(fn ($a) => [
             'code'          => $a->code,
             'name'          => $a->name,
@@ -216,10 +211,8 @@ class WebSite
 
     public static function plans(): array
     {
-        $hasPopular = Schema::hasColumn('saas_plans', 'is_popular');
-
         return DB::table('saas_plans')->where('status', 'active')->where('is_public_catalog', true)->orderBy('presentation_order')->get()
-            ->map(function ($plan) use ($hasPopular) {
+            ->map(function ($plan) {
                 $json = fn ($value) => is_string($value) ? (json_decode($value, true) ?: []) : (array) $value;
 
                 return [
@@ -227,8 +220,8 @@ class WebSite
                     'name'            => $plan->name,
                     'slug'            => $plan->slug,
                     'description'     => $plan->description,
-                    'tagline'         => $hasPopular ? $plan->tagline : null,
-                    'is_popular'      => $hasPopular && (bool) $plan->is_popular,
+                    'tagline'         => $plan->tagline,
+                    'is_popular'      => (bool) $plan->is_popular,
                     'price_monthly'   => round((float) $plan->price_monthly, 2),
                     'price_yearly'    => round((float) $plan->price_yearly, 2),
                     'currency'        => $plan->currency ?? 'PEN',

@@ -46,7 +46,7 @@ class RegisterCustomerController extends Controller
             ->whereRaw('lower(email) = ?', [mb_strtolower($email)])
             ->first();
 
-        $byCode = AccountSecurity::ready() && PlatformMail::ready();
+        $byCode = PlatformMail::ready();
 
         if ($existing && !$byCode) {
             return response()->json([
@@ -81,7 +81,7 @@ class RegisterCustomerController extends Controller
                 'must_change_password' => false,
                 'password_changed_at'  => now(),
                 'last_login_at'        => now(),
-            ] + ($byCode && AccountSecurity::locksReady() ? ['verify_email_on_login' => true] : []))->save();
+            ] + ($byCode ? ['verify_email_on_login' => true] : []))->save();
 
             if ($byCode) {
                 return self::checkEmail($request, $customer);

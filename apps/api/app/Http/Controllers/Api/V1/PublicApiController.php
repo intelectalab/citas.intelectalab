@@ -15,7 +15,7 @@ use App\Models\Tenant;
 use App\Support\ApiKeys;
 use App\Support\AppointmentFlow;
 use App\Support\AppointmentScheduler;
-use App\Support\CustomerSources;
+use App\Support\Inactive;
 use App\Support\Search;
 use App\Support\Webhooks;
 use Illuminate\Http\JsonResponse;
@@ -86,12 +86,10 @@ class PublicApiController extends Controller
             return response()->json(['message' => 'Esa sede no existe.', 'errors' => ['branch_id' => ['Esa sede no existe.']]], 422);
         }
 
-        $branchPrices = Service::branchPricesReady()
-            ? DB::table('service_branch_prices')->where('tenant_id', $tenant->id)->get(['service_id', 'branch_id', 'price'])->groupBy('service_id')
-            : collect();
+        $branchPrices = DB::table('service_branch_prices')->where('tenant_id', $tenant->id)->get(['service_id', 'branch_id', 'price'])->groupBy('service_id');
 
         return response()->json(['data' => Service::where('tenant_id', $tenant->id)->with(['status', 'category:id,name'])->orderBy('name')->get()
-            ->reject(fn (Service $s) => $s->status?->slug === 'inactive')
+            ->reject(Inactive::is(...))
             ->map(fn (Service $s) => [
                 'id'               => $s->id,
                 'name'             => $s->name,
@@ -124,7 +122,7 @@ class PublicApiController extends Controller
         $worksAt = ProfessionalSchedule::where('tenant_id', $tenant->id)->get()->groupBy('professional_id');
 
         return response()->json(['data' => Professional::where('tenant_id', $tenant->id)->with('status')->orderBy('display_name')->get()
-            ->reject(fn (Professional $p) => $p->status?->slug === 'inactive')
+            ->reject(Inactive::is(...))
             ->map(fn (Professional $p) => [
                 'id'         => $p->id,
                 'name'       => $p->display_name,
@@ -230,7 +228,7 @@ class PublicApiController extends Controller
         $query = Customer::where('tenant_id', $tenant->id)
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => Search::orContains(Search::orContains(Search::orContains(Search::contains($q, "coalesce(first_name, '') || ' ' || coalesce(last_name, '')", $search), "coalesce(email, '')", $search), "coalesce(phone, '')", $search), "coalesce(document_number, '')", $search)))
             ->when($request->query('email'), fn ($q, $email) => $q->whereRaw('lower(email) = ?', [mb_strtolower((string) $email)]))
-            ->when(CustomerSources::ready() && is_string($request->query('heard_from')) && $request->query('heard_from') !== '', fn ($q) => $q->where('heard_from', $request->query('heard_from')))
+            ->when(is_string($request->query('heard_from')) && $request->query('heard_from') !== '', fn ($q) => $q->where('heard_from', $request->query('heard_from')))
             ->orderBy('first_name')->orderBy('last_name');
 
         return $this->page($request, $query, fn (Customer $c) => $this->customerData($c));
@@ -261,6 +259,6 @@ class PublicApiController extends Controller
 
     private function customerData(Customer $customer): array
     {
-        return Webhooks::customerData($customer) + (CustomerSources::ready() ? ['heard_from' => $customer->heard_from] : []);
+        return Webhooks::customerData($customer) + ['heard_from' => $customer->heard_from];
     }
 }

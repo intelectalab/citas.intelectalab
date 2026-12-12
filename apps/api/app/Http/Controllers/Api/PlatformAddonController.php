@@ -18,7 +18,6 @@ class PlatformAddonController extends Controller
 {
     public function index()
     {
-        abort_unless(Addons::ready(), 503, Addons::NOT_READY);
 
         return response()->json([
             'addons'  => Addons::catalog(false)->map(fn ($addon) => Addons::presentAdmin($addon))->values(),
@@ -69,7 +68,6 @@ class PlatformAddonController extends Controller
 
     public function store(Request $request)
     {
-        abort_unless(Addons::ready(), 503, Addons::NOT_READY);
         $values = $this->validated($request);
         $values['code'] ??= Str::slug($values['name']);
 
@@ -86,7 +84,6 @@ class PlatformAddonController extends Controller
 
     public function update(Request $request, string $addon)
     {
-        abort_unless(Addons::ready(), 503, Addons::NOT_READY);
         $row = DB::table('saas_addons')->where('id', $addon)->first();
         abort_if(!$row, 404, 'Ese complemento no existe.');
         $values = $this->validated($request, $addon);
@@ -103,7 +100,6 @@ class PlatformAddonController extends Controller
 
     public function destroy(Request $request, string $addon)
     {
-        abort_unless(Addons::ready(), 503, Addons::NOT_READY);
         $row = DB::table('saas_addons')->where('id', $addon)->first();
         abort_if(!$row, 404, 'Ese complemento no existe.');
 

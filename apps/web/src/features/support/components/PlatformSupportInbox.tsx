@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AlertTriangle, Inbox, KeyRound, LifeBuoy, Siren, UserCheck } from 'lucide-react';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import Badge from '@/app/components/common/Badge';
 import Switch from '@/app/components/common/Switch';
 import { ErrorAlert } from '@/app/components/common/Alert';
@@ -25,19 +26,13 @@ const TABS = [
 
 export default function PlatformSupportInbox() {
   const { user } = useAuth();
-  const [data, setData] = useState<Payload | null>(null);
   const [tab, setTab] = useState('pending');
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<Record<string, string>>({ priority: '', topic: '' });
   const [onlyLate, setOnlyLate] = useState(false);
   const [only, setOnly] = useState<'' | 'urgent' | 'access'>('');
-  const [error, setError] = useState('');
 
-  const load = useCallback(() => {
-    api.get<Payload>('/admin/support').then((res) => { setData(res.data); setError(''); }).catch((err) => setError(apiError(err, 'No se pudo cargar la bandeja.')));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { data, setData, error, setError } = useLoad<Payload>(() => api.get<Payload>('/admin/support').then((res) => res.data), [], (err) => apiError(err, 'No se pudo cargar la bandeja.'));
 
   const tickets = useMemo(() => data?.tickets ?? [], [data]);
   const me = data?.me;

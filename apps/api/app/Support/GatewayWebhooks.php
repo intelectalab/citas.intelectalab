@@ -8,7 +8,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -32,16 +31,9 @@ class GatewayWebhooks
 
     public const HEADERS = ['x-signature', 'x-request-id', 'kr-hash', 'kr-hash-algorithm', 'kr-hash-key', 'kr-answer-type', 'content-type'];
 
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('payment_webhooks');
-    }
-
     public static function tracks(string $provider, ?string $owner): bool
     {
-        return self::ready() && in_array($provider, self::PROVIDERS, true)
+        return in_array($provider, self::PROVIDERS, true)
             && ($owner === 'platform' || ($owner && Str::isUuid($owner)));
     }
 
@@ -242,10 +234,6 @@ class GatewayWebhooks
 
     public static function due(int $limit = 100): \Illuminate\Support\Collection
     {
-        if (!self::ready()) {
-            return collect();
-        }
-
         return Rls::bypass(fn () => DB::table('payment_webhooks')->where('status', 'failed')->where('attempts', '<', self::MAX_ATTEMPTS)
             ->where(fn ($q) => $q->whereNull('next_retry_at')->orWhere('next_retry_at', '<=', now()))
             ->orderBy('created_at')->limit($limit)->get());
@@ -253,17 +241,13 @@ class GatewayWebhooks
 
     public static function list(string $owner, int $limit = 100): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         return Rls::bypass(fn () => DB::table('payment_webhooks')->where('owner_key', $owner)->orderByDesc('created_at')->limit($limit)->get())
             ->map(fn ($row) => self::present($row))->values()->all();
     }
 
     public static function find(string $owner, string $id): ?object
     {
-        if (!self::ready() || !Str::isUuid($id)) {
+        if (!Str::isUuid($id)) {
             return null;
         }
 

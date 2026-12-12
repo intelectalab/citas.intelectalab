@@ -1,14 +1,14 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Anonymous function has an unused use \$tenant\.$#'
-			identifier: closure.unusedUse
+			message: '#^Parameter \#2 \$customer of static method App\\Support\\PackageSales\:\:sellOnline\(\) expects App\\Models\\Customer, App\\Models\\User\|null given\.$#'
+			identifier: argument.type
 			count: 1
-			path: app/Http/Controllers/Api/AccessController.php
+			path: app/Http/Controllers/Api/PortalShopController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\AccessController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
+			message: '#^Anonymous function has an unused use \$tenant\.$#'
+			identifier: closure.unusedUse
 			count: 1
 			path: app/Http/Controllers/Api/AccessController.php
 
@@ -25,19 +25,7 @@ parameters:
 			path: app/Http/Controllers/Api/AccessController.php
 
 		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/AccessController.php
-
-		-
 			message: '#^Parameter \#1 \$role of method App\\Http\\Controllers\\Api\\AccessController\:\:presentRole\(\) expects App\\Models\\Role\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/AccessController.php
-
-		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\Access\:\:ensureRoles\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/AccessController.php
@@ -73,55 +61,13 @@ parameters:
 			path: app/Http/Controllers/Api/AccountPasswordController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/ApiIntegrationController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\ApiIntegrationController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/ApiIntegrationController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/ApiIntegrationController.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
 			identifier: argument.type
 			count: 6
 			path: app/Http/Controllers/Api/ApiIntegrationController.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Appointment\:\:\$video_url\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/AppointmentController.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\Service\:\:\$category\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/AppointmentController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/AppointmentController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$customer_id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/AppointmentController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$status\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Http/Controllers/Api/AppointmentController.php
@@ -211,12 +157,6 @@ parameters:
 			path: app/Http/Controllers/Api/AppointmentController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/AppointmentController.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$species\.$#'
 			identifier: property.notFound
 			count: 2
@@ -249,18 +189,6 @@ parameters:
 		-
 			message: '#^Left side of && is always true\.$#'
 			identifier: booleanAnd.leftAlwaysTrue
-			count: 1
-			path: app/Http/Controllers/Api/AppointmentController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\AppointmentController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/AppointmentController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/AppointmentController.php
 
@@ -439,18 +367,6 @@ parameters:
 			path: app/Http/Controllers/Api/AuditController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\AutomationController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/AutomationController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/AutomationController.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$display_name\.$#'
 			identifier: property.notFound
 			count: 6
@@ -466,24 +382,6 @@ parameters:
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 7
-			path: app/Http/Controllers/Api/AvailabilityBlockController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/AvailabilityBlockController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\AvailabilityBlockController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/AvailabilityBlockController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
 			path: app/Http/Controllers/Api/AvailabilityBlockController.php
 
 		-
@@ -613,44 +511,8 @@ parameters:
 			path: app/Http/Controllers/Api/BillingController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\BookingPageController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/BookingPageController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/BookingPageController.php
-
-		-
-			message: '#^Parameter \#2 \$tenant of static method App\\Support\\Access\:\:denial\(\) expects App\\Models\\Tenant\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/BookingPageController.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$display_name\.$#'
 			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/BranchController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/BranchController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\BranchController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/BranchController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/BranchController.php
 
@@ -667,34 +529,10 @@ parameters:
 			path: app/Http/Controllers/Api/BrandingController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\BrandingController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/BrandingController.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, string\|null given\.$#'
 			identifier: argument.type
-			count: 3
+			count: 2
 			path: app/Http/Controllers/Api/BrandingController.php
-
-		-
-			message: '#^Parameter \#2 \$tenant of static method App\\Support\\Access\:\:denial\(\) expects App\\Models\\Tenant\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/BrandingController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\CampaignController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/CampaignController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/CampaignController.php
 
 		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, object\|null given\.$#'
@@ -751,12 +589,6 @@ parameters:
 			path: app/Http/Controllers/Api/CareRecordController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\CareRecordController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/CareRecordController.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_if expects bool, string\|null given\.$#'
 			identifier: argument.type
 			count: 2
@@ -764,12 +596,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, App\\Models\\CareRecord\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/CareRecordController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/CareRecordController.php
@@ -805,46 +631,10 @@ parameters:
 			path: app/Http/Controllers/Api/CashController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\CashController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/CashController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/CashController.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
 			identifier: argument.type
 			count: 3
 			path: app/Http/Controllers/Api/CashController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/ClassSessionController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/ClassSessionController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\ClassSessionController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/ClassSessionController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/ClassSessionController.php
 
 		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
@@ -857,30 +647,6 @@ parameters:
 			identifier: larastan.relationExistence
 			count: 2
 			path: app/Http/Controllers/Api/ClassSessionController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\CommissionController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/CommissionController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/CommissionController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\CommissionRuleController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/CommissionRuleController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/CommissionRuleController.php
 
 		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
@@ -931,18 +697,6 @@ parameters:
 			path: app/Http/Controllers/Api/CompanyController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\CompanyController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/CompanyController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/CompanyController.php
-
-		-
 			message: '#^Using nullsafe method call on non\-nullable type Carbon\\Carbon\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
@@ -985,28 +739,10 @@ parameters:
 			path: app/Http/Controllers/Api/CouponController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\CurrencyController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/CurrencyController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/CurrencyController.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, object\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/CurrencyController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$stage_manual_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/CustomerBoardController.php
 
 		-
 			message: '#^Parameter \#1 \$tenant of static method App\\Support\\CustomerStages\:\:changes\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
@@ -1183,18 +919,6 @@ parameters:
 			path: app/Http/Controllers/Api/CustomerImportController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\CustomerProfileController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/CustomerProfileController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/CustomerProfileController.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
 			identifier: argument.type
 			count: 3
@@ -1315,12 +1039,6 @@ parameters:
 			path: app/Http/Controllers/Api/GatewayWebhookController.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/GlobalSearchController.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
 			identifier: property.notFound
 			count: 5
@@ -1390,18 +1108,6 @@ parameters:
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 3
-			path: app/Http/Controllers/Api/HolidayController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\HolidayController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/HolidayController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
 			path: app/Http/Controllers/Api/HolidayController.php
 
 		-
@@ -1513,18 +1219,6 @@ parameters:
 			path: app/Http/Controllers/Api/InventoryController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\InvoiceController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/InvoiceController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/InvoiceController.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
 			identifier: argument.type
 			count: 2
@@ -1561,24 +1255,6 @@ parameters:
 			path: app/Http/Controllers/Api/InvoicingSettingsController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\LinkPageController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/LinkPageController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/LinkPageController.php
-
-		-
-			message: '#^Parameter \#2 \$tenant of static method App\\Support\\Access\:\:denial\(\) expects App\\Models\\Tenant\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/LinkPageController.php
-
-		-
 			message: '#^Method App\\Http\\Controllers\\Api\\LoyaltyController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
 			identifier: return.type
 			count: 1
@@ -1589,12 +1265,6 @@ parameters:
 			identifier: argument.type
 			count: 3
 			path: app/Http/Controllers/Api/LoyaltyController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/MembershipController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\Api\\MembershipController\:\:ready\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
@@ -1633,12 +1303,6 @@ parameters:
 			path: app/Http/Controllers/Api/MessageController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\MessageController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/MessageController.php
-
-		-
 			message: '#^Offset ''cancelled'' on array\{scheduled\: ''Programado'', queued\: ''Por enviar'', sent\: ''Enviado'', simulated\: ''Simulado'', delivered\: ''Entregado'', read\: ''Leído'', failed\: ''Falló'', not_sent\: ''No enviado'', \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
@@ -1653,7 +1317,7 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
 			identifier: argument.type
-			count: 2
+			count: 1
 			path: app/Http/Controllers/Api/MessageController.php
 
 		-
@@ -1717,18 +1381,6 @@ parameters:
 			path: app/Http/Controllers/Api/NotificationController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\OnboardingController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/OnboardingController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/OnboardingController.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$display_name\.$#'
 			identifier: property.notFound
 			count: 1
@@ -1744,12 +1396,6 @@ parameters:
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 2
-			path: app/Http/Controllers/Api/PackageController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
-			identifier: property.notFound
-			count: 1
 			path: app/Http/Controllers/Api/PackageController.php
 
 		-
@@ -1777,12 +1423,6 @@ parameters:
 			path: app/Http/Controllers/Api/PackageController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\PaymentController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/PaymentController.php
-
-		-
 			message: '#^Offset ''label'' on array\{label\: ''Culqi'', class\: ''App\\\\Support\\\\Payments\\\\CulqiPaymentProvider''\}\|array\{label\: ''Izipay'', class\: ''App\\\\Support\\\\Payments\\\\IzipayPaymentProvider''\}\|array\{label\: ''Mercado Pago'', class\: ''App\\\\Support\\\\Payments\\\\MercadoPagoPaymentProvider''\}\|array\{label\: ''Niubiz'', class\: ''App\\\\Support\\\\Payments\\\\NiubizPaymentProvider''\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
@@ -1792,12 +1432,6 @@ parameters:
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, App\\Support\\Payments\\PaymentProvider\|null given\.$#'
 			identifier: argument.type
 			count: 3
-			path: app/Http/Controllers/Api/PaymentController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
 			path: app/Http/Controllers/Api/PaymentController.php
 
 		-
@@ -1903,18 +1537,6 @@ parameters:
 			path: app/Http/Controllers/Api/PortalController.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/PortalController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Service\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Service\>\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/PortalController.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$display_name\.$#'
 			identifier: property.notFound
 			count: 1
@@ -1942,12 +1564,6 @@ parameters:
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 5
-			path: app/Http/Controllers/Api/PortalController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
-			identifier: property.notFound
-			count: 1
 			path: app/Http/Controllers/Api/PortalController.php
 
 		-
@@ -2035,58 +1651,16 @@ parameters:
 			path: app/Http/Controllers/Api/PortalController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\PortalQuoteController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/PortalQuoteController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/PortalQuoteController.php
-
-		-
 			message: '#^Parameter \#3 \$customer of static method App\\Support\\Notifier\:\:quoteAnswered\(\) expects App\\Models\\Customer, App\\Models\\User\|null given\.$#'
 			identifier: argument.type
 			count: 2
 			path: app/Http/Controllers/Api/PortalQuoteController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\PortalShopController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/PortalShopController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/PortalShopController.php
-
-		-
-			message: '#^Parameter \#2 \$customer of static method App\\Support\\Packages\:\:sellOnline\(\) expects App\\Models\\Customer, App\\Models\\User\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/PortalShopController.php
-
-		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:hasModule\(\)\.$#'
 			identifier: method.notFound
 			count: 1
 			path: app/Http/Controllers/Api/PortalSurveyController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/PosController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Api/PosController.php
 
 		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
@@ -2203,12 +1777,6 @@ parameters:
 			path: app/Http/Controllers/Api/ProfessionalSignatureController.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/PublicBookingController.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$allow_customer_signup\.$#'
 			identifier: property.notFound
 			count: 1
@@ -2249,18 +1817,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/PublicSurveyController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/QuoteController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/QuoteController.php
 
 		-
 			message: '#^Match arm comparison between mixed and ''accepted'' is always false\.$#'
@@ -2356,18 +1912,6 @@ parameters:
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
 			identifier: property.notFound
 			count: 2
-			path: app/Http/Controllers/Api/RecallController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\RecallController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/RecallController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
 			path: app/Http/Controllers/Api/RecallController.php
 
 		-
@@ -2491,28 +2035,10 @@ parameters:
 			path: app/Http/Controllers/Api/SaleController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\SalesController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/SalesController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/SalesController.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
 			identifier: argument.type
 			count: 3
 			path: app/Http/Controllers/Api/SalesController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Service\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Service\>\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Api/ServiceController.php
 
 		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:hasModule\(\)\.$#'
@@ -2567,36 +2093,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/SupportController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\SurveyController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/SurveyController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/SurveyController.php
-
-		-
-			message: '#^Parameter \#2 \$tenant of static method App\\Support\\Access\:\:denial\(\) expects App\\Models\\Tenant\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/SurveyController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TeamOverviewController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/TeamOverviewController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/TeamOverviewController.php
 
 		-
 			message: '#^Relation ''status'' is not found in App\\Models\\Service model\.$#'
@@ -2827,18 +2323,6 @@ parameters:
 			path: app/Http/Controllers/Api/V1/PublicApiController.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/V1/PublicApiController.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/V1/PublicApiController.php
-
-		-
 			message: '#^Relation ''category'' is not found in App\\Models\\Service model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
@@ -2911,18 +2395,6 @@ parameters:
 			path: app/Http/Controllers/Api/WaitlistController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\WaitlistController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/WaitlistController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/WaitlistController.php
-
-		-
 			message: '#^Parameter \#1 \$branch of static method App\\Support\\AppointmentScheduler\:\:timezone\(\) expects App\\Models\\Branch, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
 			count: 1
@@ -2939,108 +2411,6 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Http/Controllers/Api/WaitlistController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$appointment_id\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$arrived_at\.$#'
-			identifier: property.notFound
-			count: 5
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$branch_id\.$#'
-			identifier: property.notFound
-			count: 5
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$customer_dependent_id\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$customer_id\.$#'
-			identifier: property.notFound
-			count: 3
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$done_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$left_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$notes\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$professional_id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$served_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$service_id\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$source\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 8
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$tenant_id\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$ticket\.$#'
-			identifier: property.notFound
-			count: 8
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$waited_minutes\.$#'
-			identifier: property.notFound
-			count: 4
-			path: app/Http/Controllers/Api/WalkinController.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$code\.$#'
@@ -3109,19 +2479,7 @@ parameters:
 			path: app/Http/Controllers/Api/WalkinController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\WalkinController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, App\\Models\\Tenant\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, string\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/WalkinController.php
@@ -3159,12 +2517,6 @@ parameters:
 		-
 			message: '#^Parameter \#3 \$service of static method App\\Support\\Walkin\:\:candidates\(\) expects App\\Models\\Service, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/WalkinController.php
-
-		-
-			message: '#^Property App\\Models\\WalkinEntry\:\:\$id \(int\) does not accept string\.$#'
-			identifier: assign.propertyType
 			count: 1
 			path: app/Http/Controllers/Api/WalkinController.php
 
@@ -3211,15 +2563,9 @@ parameters:
 			path: app/Http/Controllers/Api/WhatsAppController.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\WhatsAppController\:\:tenant\(\) should return App\\Models\\Tenant but returns Illuminate\\Database\\Eloquent\\Model\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/WhatsAppController.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
 			identifier: argument.type
-			count: 2
+			count: 1
 			path: app/Http/Controllers/Api/WhatsAppController.php
 
 		-
@@ -3559,12 +2905,6 @@ parameters:
 			path: app/Models/Tenant.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Models/WalkinEntry.php
-
-		-
 			message: '#^Method App\\Support\\Access\:\:roleOf\(\) should return App\\Models\\Role\|null but returns \(Illuminate\\Database\\Eloquent\\Model&object\{pivot\: Illuminate\\Database\\Eloquent\\Relations\\Pivot\}\)\|null\.$#'
 			identifier: return.type
 			count: 1
@@ -3643,12 +2983,6 @@ parameters:
 			path: app/Support/AppointmentFlow.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/AppointmentScheduler.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$buffer_after_minutes\.$#'
 			identifier: property.notFound
 			count: 1
@@ -3656,12 +2990,6 @@ parameters:
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$buffer_before_minutes\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/AppointmentScheduler.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Support/AppointmentScheduler.php
@@ -3845,12 +3173,6 @@ parameters:
 			identifier: argument.type
 			count: 2
 			path: app/Support/Cancellations.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Service\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Service\>\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/Cart.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Customer\>\|Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
@@ -4147,12 +3469,6 @@ parameters:
 			path: app/Support/ErrorLogs.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/GoogleReserve.php
-
-		-
 			message: '#^Relation ''status'' is not found in App\\Models\\Service model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
@@ -4315,30 +3631,6 @@ parameters:
 			path: app/Support/Messaging.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$branch_id\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Support/Notifier.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$professional_id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/Notifier.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$source\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/Notifier.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$ticket\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Support/Notifier.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$display_name\.$#'
 			identifier: property.notFound
 			count: 5
@@ -4375,12 +3667,6 @@ parameters:
 			path: app/Support/Notifier.php
 
 		-
-			message: '#^Parameter \#8 \$entityId of static method App\\Support\\Notifier\:\:send\(\) expects string\|null, int given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/Notifier.php
-
-		-
 			message: '#^Using nullsafe property access "\?\-\>first_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
@@ -4399,12 +3685,6 @@ parameters:
 			path: app/Support/Packages.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/Packages.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -4414,13 +3694,13 @@ parameters:
 			message: '#^Relation ''status'' is not found in App\\Models\\Service model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
-			path: app/Support/Packages.php
+			path: app/Support/PackageDates.php
 
 		-
 			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
-			path: app/Support/Packages.php
+			path: app/Support/PackageSales.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$brand_color\.$#'
@@ -4765,18 +4045,6 @@ parameters:
 			path: app/Support/Sales.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/SampleData.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/SampleData.php
-
-		-
 			message: '#^Relation ''status'' is not found in App\\Models\\Service model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
@@ -4849,12 +4117,6 @@ parameters:
 			path: app/Support/TenantProvisioner.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Appointment\:\:\$video_url\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/VideoLinks.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_virtual\.$#'
 			identifier: property.notFound
 			count: 1
@@ -4919,24 +4181,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: app/Support/Waitlist.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\WalkinEntry\:\:\$arrived_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/Walkin.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/Walkin.php
-
-		-
-			message: '#^Property App\\Models\\WalkinEntry\:\:\$id \(int\) does not accept string\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: app/Support/Walkin.php
 
 		-
 			message: '#^Relation ''status'' is not found in App\\Models\\Service model\.$#'

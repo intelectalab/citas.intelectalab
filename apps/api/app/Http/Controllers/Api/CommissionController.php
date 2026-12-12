@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Access;
@@ -18,13 +19,11 @@ use Illuminate\Validation\ValidationException;
 
 class CommissionController extends Controller
 {
+    use ResolvesTenant;
+
     private function tenant(Request $request): Tenant
     {
-        $user = $request->user();
-        abort_unless($user->tenant, 403);
-        abort_unless(Commissions::ready(), 503, Commissions::NOT_READY);
-
-        return $user->tenant->loadMissing(['settings', 'activeSubscription.plan']);
+        return $this->currentTenant($request, ['settings', 'activeSubscription.plan']);
     }
 
     private function periods(Tenant $tenant): array

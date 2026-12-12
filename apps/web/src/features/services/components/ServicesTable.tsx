@@ -10,6 +10,7 @@ import ServiceCategoriesPanel from './ServiceCategoriesPanel';
 import ServiceView from './ServiceView';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api, readBranchFocus } from '@/lib/axios';
+import { apiError } from '@/features/appointments/appointments';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { categoryColor, taxBadge, type ServiceCategoryRow } from '../services';
@@ -183,7 +184,7 @@ export default function ServicesTable() {
             setModalConfig(prev => ({ ...prev, isOpen: false }));
           }
         } catch (error) {
-          console.error('SERVICES_TABLE: Error deleting service:', error);
+          setModalConfig({ isOpen: true, type: 'alert', title: 'No se pudo eliminar', message: apiError(error, 'Inténtalo de nuevo.'), confirmText: 'Entendido', onConfirm: () => setModalConfig((prev) => ({ ...prev, isOpen: false })) });
         } finally {
           setIsActionLoading(false);
         }

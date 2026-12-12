@@ -18,8 +18,6 @@ use Illuminate\Validation\ValidationException;
 
 class WhatsApp
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar WhatsApp: ejecuta php artisan migrate.';
-
     public const WINDOW_HOURS = 24;
 
     public const CHANNELS = ['email', 'whatsapp', 'both'];
@@ -88,10 +86,6 @@ class WhatsApp
 
     public static function connected(string $tenantId): bool
     {
-        if (!self::ready()) {
-            return false;
-        }
-
         $config = self::config($tenantId);
 
         return $config && ($config['provider'] === 'simulated' || (!empty($config['token']) && ($config['provider'] === '360dialog' || !empty($config['phone_number_id']))));
@@ -213,7 +207,7 @@ class WhatsApp
 
     public static function blocker(Tenant $tenant, ?Customer $customer, string $kind): ?string
     {
-        if (!self::ready() || in_array($kind, self::EMAIL_ONLY_KINDS, true)) {
+        if (in_array($kind, self::EMAIL_ONLY_KINDS, true)) {
             return 'Este aviso solo sale por correo.';
         }
 
@@ -411,7 +405,7 @@ class WhatsApp
     {
         $meta = self::meta($message);
 
-        if (empty($meta['fallback']) || !Messaging::ready()) {
+        if (empty($meta['fallback'])) {
             return null;
         }
 
@@ -488,7 +482,7 @@ class WhatsApp
         }
 
         if (!$assistant) {
-            DB::table('whatsapp_conversations')->where('id', $conversation->id)->update(['unread' => 0] + (Assistant::episodesReady() ? ['assistant_started_at' => null] : []));
+            DB::table('whatsapp_conversations')->where('id', $conversation->id)->update(['unread' => 0, 'assistant_started_at' => null]);
         }
 
         return self::record($conversation, [
@@ -626,7 +620,7 @@ class WhatsApp
 
     public static function storeInboundMedia(Tenant $tenant, object $row, string $mediaId, ?string $filename): void
     {
-        if (!self::mediaReady() || !($config = self::config($tenant->id))) {
+        if (!($config = self::config($tenant->id))) {
             return;
         }
 
@@ -708,7 +702,7 @@ class WhatsApp
             'sent_by'             => $user?->id,
             'error'               => $error,
             'sent_at'             => $status === 'failed' ? null : now(),
-        ] + (self::mediaReady() ? ['media_path' => $path, 'media_mime' => $mime, 'media_name' => mb_substr($name, 0, 190)] : []));
+        ] + ['media_path' => $path, 'media_mime' => $mime, 'media_name' => mb_substr($name, 0, 190)]);
 
         if ($status === 'failed') {
             throw ValidationException::withMessages(['file' => $error]);

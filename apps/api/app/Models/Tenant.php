@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Inactive;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,7 +10,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class Tenant extends Model
@@ -244,10 +244,10 @@ class Tenant extends Model
             'users'              => DB::table('users')->where('tenant_id', $this->id)->where('is_owner', false)->where('status', 'active')->count(),
             'branches'           => DB::table('branches')->where('tenant_id', $this->id)->where('status', 'active')->count(),
             'professionals'      => DB::table('professionals')->where('tenant_id', $this->id)
-                ->where(fn ($q) => $q->whereNull('status_id')->orWhereNotIn('status_id', DB::table('statuses')->where('slug', 'inactive')->select('id')))
+                ->tap(fn ($q) => Inactive::skip($q, 'status_id'))
                 ->count(),
             'appointments_month' => DB::table('appointments')->where('tenant_id', $this->id)->where('starts_at', '>=', $monthStart->toIso8601String())->where('starts_at', '<', $monthEnd->toIso8601String())
-                ->when(Schema::hasColumn('appointments', 'status'), fn ($q) => $q->where('status', '!=', 'cancelled'))
+                ->where('status', '!=', 'cancelled')
                 ->count(),
             'whatsapp_month'        => \App\Support\MessageQuota::used($this, 'whatsapp'),
             'campaign_emails_month' => \App\Support\MessageQuota::used($this, 'campaign_email'),
@@ -314,7 +314,7 @@ class Tenant extends Model
 
         $hours = $template['reminders.hours_before'] ?? null;
 
-        if (is_numeric($hours) && (int) $hours >= 1 && (int) $hours <= 168 && \App\Support\Messaging::ready()) {
+        if (is_numeric($hours) && (int) $hours >= 1 && (int) $hours <= 168) {
             DB::table('message_settings')->insertOrIgnore([
                 'id'         => (string) Str::uuid(),
                 'tenant_id'  => $this->id,
@@ -381,7 +381,7 @@ class Tenant extends Model
                     'buffer_after_minutes' => $service['buffer_after_minutes'] ?? 0,
                     'price'                => $service['price'] ?? 0,
                     'requires_deposit'     => $service['requires_deposit'] ?? false,
-                ] + (\Illuminate\Support\Facades\Schema::hasColumn('services', 'deposit_value') ? ['deposit_value' => (float) ($this->rules()['booking.deposit_percent'] ?? 30)] : []) + [
+                    'deposit_value'        => (float) ($this->rules()['booking.deposit_percent'] ?? 30),
                     'online_booking'       => $service['online_booking'] ?? true,
                     'is_virtual'           => $service['is_virtual'] ?? false,
                     'kind'                 => $service['kind'] ?? Service::KIND_INDIVIDUAL,

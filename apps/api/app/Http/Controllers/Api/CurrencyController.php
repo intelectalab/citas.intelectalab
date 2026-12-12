@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Audit;
 use App\Support\Currency;
 use App\Support\CurrencyCatalog;
-use App\Support\CurrencySnapshots;
 use App\Support\CurrencyUndo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,13 +15,11 @@ use Illuminate\Validation\Rule;
 
 class CurrencyController extends Controller
 {
+    use ResolvesTenant;
+
     private function tenant(Request $request): Tenant
     {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403, 'Esta cuenta no pertenece a una empresa.');
-        abort_unless(Currency::ready(), 503, Currency::NOT_READY);
-
-        return $tenant->loadMissing('settings');
+        return $this->currentTenant($request, 'settings', 403, self::NO_COMPANY);
     }
 
     private function payload(Request $request, Tenant $tenant): array
@@ -35,7 +33,7 @@ class CurrencyController extends Controller
             'records'    => collect(Currency::recordsByCurrency($tenant))->sortByDesc('sales')->values(),
             'history'    => Currency::history($tenant),
             'can_edit'   => $request->user()->allows('settings.edit'),
-            'catalog_groups' => collect(CurrencyCatalog::available())->map(fn ($key) => ['key' => $key, 'label' => CurrencyCatalog::GROUPS[$key]])->values(),
+            'catalog_groups' => collect(array_keys(CurrencyCatalog::GROUPS))->map(fn ($key) => ['key' => $key, 'label' => CurrencyCatalog::GROUPS[$key]])->values(),
         ];
     }
 
@@ -196,7 +194,6 @@ class CurrencyController extends Controller
     public function catalog(Request $request)
     {
         $tenant = $this->tenant($request);
-        abort_unless(CurrencySnapshots::ready(), 503, Currency::NOT_READY);
         $data = $this->validatedCatalog($request, $tenant, true);
         $total = collect(CurrencyCatalog::preview($tenant, $data['groups'], $data['from'], $data['to'], $data['factor']))->sum('count');
 
@@ -222,7 +219,6 @@ class CurrencyController extends Controller
     public function undo(Request $request, string $change)
     {
         $tenant = $this->tenant($request);
-        abort_unless(CurrencySnapshots::ready(), 503, Currency::NOT_READY);
         $row = DB::table('currency_changes')->where('tenant_id', $tenant->id)->where('id', $change)->first();
         abort_if($row === null, 404);
 
@@ -253,8 +249,6 @@ class CurrencyController extends Controller
     }
     public function platform()
     {
-        abort_unless(Currency::ready(), 503, Currency::NOT_READY);
-
         $tenants = DB::table('tenant_settings')->whereNotNull('rules')->get(['rules'])
             ->map(fn ($s) => json_decode($s->rules, true)['currency.code'] ?? Currency::DEFAULT)
             ->countBy();
@@ -271,7 +265,6 @@ class CurrencyController extends Controller
 
     public function toggle(Request $request, string $code)
     {
-        abort_unless(Currency::ready(), 503, Currency::NOT_READY);
         abort_unless(Currency::find($code), 404);
 
         $validated = $request->validate(['is_active' => 'required|boolean']);

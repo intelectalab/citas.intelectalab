@@ -9,7 +9,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class Referrals
@@ -26,13 +25,6 @@ class Referrals
         'rewarded' => 'Premio entregado',
         'void'     => 'Sin premio',
     ];
-
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('saas_referrals') && Schema::hasColumn('tenants', 'referral_code');
-    }
 
     public static function config(): array
     {
@@ -68,7 +60,7 @@ class Referrals
         $text = self::referredText($config);
         $subscription = Subscriptions::latest($referred->id);
 
-        if (!$text || !$subscription || !Cancellations::ready() || (int) $subscription->discount_cycles > 0) {
+        if (!$text || !$subscription || (int) $subscription->discount_cycles > 0) {
             return null;
         }
 
@@ -107,10 +99,6 @@ class Referrals
 
     public static function codeFor(Tenant $tenant): ?string
     {
-        if (!self::ready()) {
-            return null;
-        }
-
         if ($tenant->referral_code) {
             return $tenant->referral_code;
         }
@@ -129,7 +117,7 @@ class Referrals
     {
         $code = Str::upper(trim((string) $code));
 
-        return self::ready() && $code !== '' ? Tenant::whereNull('deleted_at')->where('referral_code', $code)->first() : null;
+        return $code !== '' ? Tenant::whereNull('deleted_at')->where('referral_code', $code)->first() : null;
     }
 
     public static function attach(Tenant $referred, ?string $code, ?string $ownerEmail = null): bool
@@ -163,7 +151,7 @@ class Referrals
 
     public static function onPaid(Subscription $subscription, SubscriptionInvoice $invoice): void
     {
-        if (!self::ready() || (float) $invoice->amount <= 0 || !self::config()['enabled']) {
+        if ((float) $invoice->amount <= 0 || !self::config()['enabled']) {
             return;
         }
 
@@ -217,7 +205,7 @@ class Referrals
         }
 
         if ($config['kind'] === 'discount' && $subscription->billing_cycle === 'monthly' && $subscription->status !== 'trialing'
-            && Cancellations::ready() && (int) $subscription->discount_cycles <= 0) {
+            && (int) $subscription->discount_cycles <= 0) {
             $subscription->update(['discount_percent' => $config['percent'], 'discount_cycles' => 1]);
 
             return ['rewarded', 'discount', $config['percent'], "Tu siguiente cobro mensual tendrá {$config['percent']} % de descuento."];
@@ -236,10 +224,6 @@ class Referrals
     public static function forTenant(Tenant $tenant): array
     {
         $config = self::config();
-
-        if (!self::ready()) {
-            return ['ready' => false, 'enabled' => false];
-        }
 
         $rows = DB::table('saas_referrals as r')->join('tenants as t', 't.id', '=', 'r.referred_tenant_id')
             ->where('r.referrer_tenant_id', $tenant->id)->orderByDesc('r.created_at')->get(['r.*', 't.name']);
@@ -269,10 +253,6 @@ class Referrals
 
     public static function forPlatform(): array
     {
-        if (!self::ready()) {
-            return ['ready' => false, 'config' => self::config(), 'rows' => []];
-        }
-
         $rows = DB::table('saas_referrals as r')
             ->join('tenants as a', 'a.id', '=', 'r.referrer_tenant_id')
             ->join('tenants as b', 'b.id', '=', 'r.referred_tenant_id')

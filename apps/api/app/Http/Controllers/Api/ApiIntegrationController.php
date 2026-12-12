@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Professional;
@@ -9,6 +10,7 @@ use App\Models\Tenant;
 use App\Support\ApiKeys;
 use App\Support\Audit;
 use App\Support\CalendarFeeds;
+use App\Support\Inactive;
 use App\Support\Person;
 use App\Support\Webhooks;
 use Illuminate\Http\Request;
@@ -20,14 +22,7 @@ use Illuminate\Validation\ValidationException;
 
 class ApiIntegrationController extends Controller
 {
-    private function tenant(Request $request): Tenant
-    {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-        abort_unless(ApiKeys::ready(), 409, ApiKeys::NOT_READY);
-
-        return $tenant;
-    }
+    use ResolvesTenant;
 
     private function users(array $ids): array
     {
@@ -43,11 +38,7 @@ class ApiIntegrationController extends Controller
 
     public function show(Request $request)
     {
-        if (!ApiKeys::ready()) {
-            return response()->json(['ready' => false, 'message' => ApiKeys::NOT_READY]);
-        }
-
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $keys = DB::table('api_keys')->where('tenant_id', $tenant->id)->orderByRaw('revoked_at is not null')->orderByDesc('created_at')->get();
         $endpoints = DB::table('webhook_endpoints')->where('tenant_id', $tenant->id)->orderBy('created_at')->get();
         $last = DB::table('webhook_deliveries')->where('tenant_id', $tenant->id)
@@ -72,7 +63,7 @@ class ApiIntegrationController extends Controller
 
     public function storeKey(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
 
         $validated = $request->validate([
             'name'   => 'required|string|max:120',
@@ -107,7 +98,7 @@ class ApiIntegrationController extends Controller
 
     public function revokeKey(Request $request, string $key)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = DB::table('api_keys')->where('tenant_id', $tenant->id)->where('id', $key)->first();
         abort_unless($row, 404, 'No encontramos esa clave.');
 
@@ -153,7 +144,7 @@ class ApiIntegrationController extends Controller
 
     public function storeWebhook(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $validated = $request->validate($this->webhookRules(), ['events.required' => 'Elige por lo menos un aviso.', 'url.required' => 'Escribe la dirección que recibirá los avisos.']);
         $url = $this->checkUrl($validated['url']);
         $secret = Webhooks::newSecret();
@@ -176,7 +167,7 @@ class ApiIntegrationController extends Controller
 
     public function updateWebhook(Request $request, string $webhook)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->findWebhook($tenant, $webhook);
         $validated = $request->validate($this->webhookRules(), ['events.required' => 'Elige por lo menos un aviso.']);
         $url = $this->checkUrl($validated['url']);
@@ -196,7 +187,7 @@ class ApiIntegrationController extends Controller
 
     public function rotateSecret(Request $request, string $webhook)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->findWebhook($tenant, $webhook);
         $secret = Webhooks::newSecret();
 
@@ -208,7 +199,7 @@ class ApiIntegrationController extends Controller
 
     public function destroyWebhook(Request $request, string $webhook)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->findWebhook($tenant, $webhook);
 
         DB::table('webhook_endpoints')->where('id', $row->id)->delete();
@@ -219,7 +210,7 @@ class ApiIntegrationController extends Controller
 
     public function testWebhook(Request $request, string $webhook)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $ok = Webhooks::test($this->findWebhook($tenant, $webhook));
 
         return response()->json(['ok' => (bool) $ok, 'message' => $ok ? 'La prueba llegó bien.' : 'La prueba no llegó. Revisa el detalle en la lista de envíos.']);
@@ -227,7 +218,7 @@ class ApiIntegrationController extends Controller
 
     public function deliveries(Request $request, string $webhook)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->findWebhook($tenant, $webhook);
 
         $rows = DB::table('webhook_deliveries')->where('tenant_id', $tenant->id)->where('webhook_id', $row->id)
@@ -239,7 +230,7 @@ class ApiIntegrationController extends Controller
 
     public function resend(Request $request, string $webhook, string $delivery)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = $this->findWebhook($tenant, $webhook);
         $found = DB::table('webhook_deliveries')->where('tenant_id', $tenant->id)->where('webhook_id', $row->id)->where('id', $delivery)->first();
         abort_unless($found, 404, 'No encontramos ese envío.');
@@ -256,7 +247,7 @@ class ApiIntegrationController extends Controller
 
     public function feeds(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $feeds = DB::table('calendar_feeds')->where('tenant_id', $tenant->id)->get();
         $byPro = $feeds->whereNotNull('professional_id')->keyBy('professional_id');
         $byBranch = $feeds->whereNotNull('branch_id')->keyBy('branch_id');
@@ -264,7 +255,7 @@ class ApiIntegrationController extends Controller
         return response()->json([
             'details'       => CalendarFeeds::DETAILS,
             'professionals' => Professional::where('tenant_id', $tenant->id)->with('status')->orderBy('display_name')->get()
-                ->reject(fn ($p) => $p->status?->slug === 'inactive')
+                ->reject(Inactive::is(...))
                 ->map(fn ($p) => ['id' => $p->id, 'name' => $p->display_name, 'feed' => ($f = $byPro->get($p->id)) ? CalendarFeeds::present($f) : null])->values(),
             'branches'      => Branch::where('tenant_id', $tenant->id)->where('status', 'active')->orderBy('name')->get()
                 ->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'feed' => ($f = $byBranch->get($b->id)) ? CalendarFeeds::present($f) : null])->values(),
@@ -273,7 +264,7 @@ class ApiIntegrationController extends Controller
 
     public function storeFeed(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
 
         $validated = $request->validate([
             'professional_id' => 'required_without:branch_id|nullable|uuid',
@@ -310,7 +301,7 @@ class ApiIntegrationController extends Controller
 
     public function updateFeed(Request $request, string $feed)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = DB::table('calendar_feeds')->where('tenant_id', $tenant->id)->where('id', $feed)->first();
         abort_unless($row, 404, 'No encontramos ese enlace.');
         $validated = $request->validate(['detail' => ['required', Rule::in(array_keys(CalendarFeeds::DETAILS))]]);
@@ -323,7 +314,7 @@ class ApiIntegrationController extends Controller
 
     public function destroyFeed(Request $request, string $feed)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $row = DB::table('calendar_feeds')->where('tenant_id', $tenant->id)->where('id', $feed)->first();
         abort_unless($row, 404, 'No encontramos ese enlace.');
 
@@ -335,7 +326,7 @@ class ApiIntegrationController extends Controller
 
     public function calendar(Request $request, string $token)
     {
-        abort_unless(ApiKeys::ready() && preg_match('/^[A-Za-z0-9]{48}$/', $token), 404);
+        abort_unless(preg_match('/^[A-Za-z0-9]{48}$/', $token), 404);
         $feed = DB::table('calendar_feeds')->where('token', $token)->first();
         abort_unless($feed, 404, 'Este enlace de calendario ya no existe.');
         $tenant = Tenant::with('settings')->find($feed->tenant_id);

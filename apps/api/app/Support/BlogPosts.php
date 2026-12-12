@@ -5,23 +5,13 @@ namespace App\Support;
 use App\Models\Tenant;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class BlogPosts
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar el blog. Pide que se ejecute la actualización (php artisan migrate).';
-
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('blog_posts');
-    }
-
     public static function enabled(Tenant $tenant): bool
     {
-        return self::ready() && $tenant->hasModule('blog');
+        return $tenant->hasModule('blog');
     }
 
     public static function coverUrl(object $post, Tenant $tenant): ?string

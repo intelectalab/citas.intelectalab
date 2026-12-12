@@ -6,13 +6,10 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class WebLeads
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para ver el embudo del sitio. Pide que se ejecute la actualización (php artisan migrate).';
-
     public const STAGES = [
         'new'       => 'Nuevo',
         'contacted' => 'Contactado',
@@ -40,20 +37,6 @@ class WebLeads
     ];
 
     public const PAGES = ['home', 'pricing', 'business', 'blog', 'post', 'legal', 'signup'];
-
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('web_visits') && Schema::hasTable('web_lead_events');
-    }
-
-    public static function heardReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasColumn('web_leads', 'heard_from');
-    }
 
     public static function cleanUtm(mixed $utm): array
     {
@@ -99,7 +82,7 @@ class WebLeads
 
     public static function recordVisit(string $page, string $source, ?string $businessType = null): void
     {
-        if (!self::ready() || !in_array($page, self::PAGES, true)) {
+        if (!in_array($page, self::PAGES, true)) {
             return;
         }
 
@@ -130,7 +113,7 @@ class WebLeads
                 'trial_at'      => $values['trial_at'] ?? null,
                 'created_at'    => now(),
                 'updated_at'    => now(),
-            ] + (!empty($values['heard_from']) && self::heardReady() ? ['heard_from' => $values['heard_from']] : []));
+            ] + (!empty($values['heard_from']) ? ['heard_from' => $values['heard_from']] : []));
             self::event($id, 'stage', null, $values['stage'] ?? 'new', $values['note'] ?? null, $user);
 
             return $id;
@@ -154,10 +137,6 @@ class WebLeads
 
     public static function fromSignup(Tenant $tenant, array $values): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         try {
             Rls::bypass(function () use ($tenant, $values) {
                 $email = mb_strtolower(trim($values['email']));
@@ -173,7 +152,7 @@ class WebLeads
                         'business_type' => $existing->business_type ?: $businessType,
                         'coupon'        => $values['coupon'] ?? $existing->coupon,
                         'updated_at'    => now(),
-                    ] + (!empty($values['heard_from']) && self::heardReady() ? ['heard_from' => $values['heard_from']] : []));
+                    ] + (!empty($values['heard_from']) ? ['heard_from' => $values['heard_from']] : []));
                     self::event($existing->id, 'stage', $existing->stage, 'trial', 'Se registró en la web y empezó su prueba.');
 
                     return;
@@ -202,10 +181,6 @@ class WebLeads
 
     public static function onPaid(Subscription $subscription): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
         try {
             Rls::bypass(function () use ($subscription) {
                 $leads = DB::table('web_leads')->where('tenant_id', $subscription->tenant_id)->whereNull('paid_at')->get(['id', 'stage']);

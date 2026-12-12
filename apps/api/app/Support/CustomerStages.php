@@ -44,13 +44,6 @@ class CustomerStages
             && Schema::hasTable('customer_stage_changes');
     }
 
-    public static function automatic(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= self::ready() && Schema::hasColumn('customers', 'stage_manual_at');
-    }
-
     public static function boardId(Tenant $tenant): string
     {
         $id = DB::table('pipelines')->where('tenant_id', $tenant->id)->value('id');
@@ -166,7 +159,7 @@ class CustomerStages
 
         DB::transaction(function () use ($tenant, $customerId, $stageId, $by, $source, $stages, $from, $to) {
             DB::table('customers')->where('id', $customerId)->update(['pipeline_stage_id' => $stageId, 'updated_at' => now()]
-                + (self::automatic() && in_array($source, self::MANUAL_SOURCES, true) ? ['stage_manual_at' => now()] : []));
+                + (in_array($source, self::MANUAL_SOURCES, true) ? ['stage_manual_at' => now()] : []));
 
             if ($from !== $to) {
                 self::record($tenant->id, $customerId, $from, $stages[$from]['name'] ?? null, $to, $stages[$to]['name'] ?? null, $source, $by?->id);
@@ -191,24 +184,20 @@ class CustomerStages
 
     public static function release(Tenant $tenant, string $customerId): void
     {
-        if (!self::automatic()) {
-            return;
-        }
-
         DB::table('customers')->where('tenant_id', $tenant->id)->where('id', $customerId)->update(['stage_manual_at' => null]);
         self::refresh($tenant, [$customerId], true);
     }
 
     public static function refreshStale(Tenant $tenant): void
     {
-        if (self::automatic() && Cache::add(TenantKeys::for($tenant->id, 'customer-stages', now($tenant->zone())->toDateString()), true, now()->addDay())) {
+        if (Cache::add(TenantKeys::for($tenant->id, 'customer-stages', now($tenant->zone())->toDateString()), true, now()->addDay())) {
             self::refresh($tenant);
         }
     }
 
     public static function refreshFor(string $tenantId, ?string $customerId): void
     {
-        if (!$customerId || !self::automatic()) {
+        if (!$customerId) {
             return;
         }
 
@@ -223,10 +212,6 @@ class CustomerStages
 
     public static function refresh(Tenant $tenant, ?array $customerIds = null, bool $force = false): int
     {
-        if (!self::automatic()) {
-            return 0;
-        }
-
         $stages = collect(self::stages($tenant));
         $byKey = $stages->whereNotNull('system_key')->keyBy('system_key');
         $byId = $stages->keyBy('id');
@@ -391,7 +376,7 @@ class CustomerStages
                         self::record($tenant->id, $customerId, null, $existing[$removedId]['name'], $target, $names[$target] ?? null, 'column_deleted', $by->id);
                     }
 
-                    $manual = self::automatic() && !in_array($existing[$target]['system_key'] ?? null, self::AUTOMATIC, true) ? ['stage_manual_at' => now()] : [];
+                    $manual = !in_array($existing[$target]['system_key'] ?? null, self::AUTOMATIC, true) ? ['stage_manual_at' => now()] : [];
                     DB::table('customers')->whereIn('id', $customers)->update(['pipeline_stage_id' => $target, 'updated_at' => now()] + $manual);
                 }
 

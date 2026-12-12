@@ -28,11 +28,6 @@ class PlatformBillingController extends Controller
         'mercadopago' => ['public_key' => 'Public Key', 'secret_key' => 'Access Token'],
     ];
 
-    private function ready(): void
-    {
-        abort_unless(Subscriptions::ready(), 503, 'Falta actualizar la base de datos para el cobro de planes: ejecuta php artisan migrate.');
-    }
-
     private function provider(string $key): array
     {
         $row = PlanBilling::integration($key);
@@ -59,8 +54,6 @@ class PlatformBillingController extends Controller
 
     public function show()
     {
-        $this->ready();
-
         return response()->json([
             'providers'  => [$this->provider('culqi'), $this->provider('mercadopago')],
             'primary'    => PlanBilling::primary(),
@@ -68,8 +61,8 @@ class PlatformBillingController extends Controller
             'connected'  => PlanBilling::connected(),
             'simulation' => PaymentLinks::simulationAllowed(),
             'dunning'    => Dunning::config(),
-            'dunning_ready' => Dunning::ready(),
-            'cancel_offer' => \App\Support\Cancellations::ready() ? \App\Support\Cancellations::offerConfig() + ['reason_list' => collect(\App\Support\Cancellations::REASONS)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values()] : null,
+            'dunning_ready' => true,
+            'cancel_offer' => \App\Support\Cancellations::offerConfig() + ['reason_list' => collect(\App\Support\Cancellations::REASONS)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values()],
             'methods'    => [
                 'mercadopago' => (bool) (PlatformSetting::value('plan_mercadopago') ?? true),
                 'transfer'    => \App\Support\PlanTransfers::config(),
@@ -78,15 +71,13 @@ class PlatformBillingController extends Controller
                 'cards'   => DB::table('subscriptions')->where('card_status', 'authorized')->count(),
                 'failed'  => DB::table('subscriptions')->whereNotNull('last_charge_failed_at')->count(),
                 'online'  => DB::table('plan_payments')->where('status', 'paid')->whereIn('kind', ['link', 'charge'])->where('paid_at', '>', now()->subDays(30))->count(),
-                'overdue' => Dunning::ready() ? count(Dunning::overdueList()) : 0,
+                'overdue' => count(Dunning::overdueList()),
             ],
         ]);
     }
 
     public function update(Request $request)
     {
-        $this->ready();
-
         $validated = $request->validate([
             'provider'       => ['nullable', Rule::in(array_keys(PlanBilling::PROVIDERS))],
             'connect'        => 'nullable|boolean',
@@ -187,7 +178,6 @@ class PlatformBillingController extends Controller
 
     public function dunning(Request $request)
     {
-        $this->ready();
         $validated = $request->validate([
             'retry_days'    => 'required|array|max:8',
             'retry_days.*'  => 'integer|min:0|max:60',
@@ -225,8 +215,6 @@ class PlatformBillingController extends Controller
 
     public function cancelOffer(Request $request)
     {
-        $this->ready();
-        abort_unless(\App\Support\Cancellations::ready(), 503, \App\Support\Cancellations::NOT_READY);
         $validated = $request->validate([
             'enabled'   => 'boolean',
             'percent'   => 'required|integer|min:5|max:100',
@@ -256,23 +244,18 @@ class PlatformBillingController extends Controller
 
     public function cancellations()
     {
-        $this->ready();
-
         return response()->json(['cancellations' => \App\Support\Cancellations::forPlatform()]);
     }
 
     public function overdue()
     {
-        $this->ready();
-
         $list = Dunning::overdueList();
 
-        return response()->json(['overdue' => $list, 'summary' => Dunning::summary($list), 'dunning' => Dunning::config(), 'ready' => Dunning::ready()]);
+        return response()->json(['overdue' => $list, 'summary' => Dunning::summary($list), 'dunning' => Dunning::config(), 'ready' => true]);
     }
 
     public function overdueAction(Request $request, string $subscription, string $action)
     {
-        abort_unless(Dunning::ready(), 503, 'Falta actualizar la base de datos para los pagos vencidos: ejecuta php artisan migrate.');
         $subscription = Subscription::with('plan')->findOrFail($subscription);
         abort_unless(Subscriptions::latest($subscription->tenant_id)?->id === $subscription->id, 422, 'Esta no es la suscripción vigente de la empresa.');
 

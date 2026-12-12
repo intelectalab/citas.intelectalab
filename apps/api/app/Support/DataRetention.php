@@ -11,18 +11,12 @@ use App\Support\Backups\TenantBackups;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class DataRetention
 {
     public const DEFAULTS = ['enabled' => false, 'days' => 90, 'warn_days' => [15, 7]];
-
-    public static function ready(): bool
-    {
-        return Schema::hasColumn('tenants', 'data_purged_at') && PlatformLog::ready() && CustomerRecords::ready();
-    }
 
     public static function config(): array
     {
@@ -68,7 +62,7 @@ class DataRetention
     {
         $counts = ['avisos' => 0, 'borradas' => 0];
 
-        if (!self::ready() || !self::config()['enabled']) {
+        if (!self::config()['enabled']) {
             return $counts;
         }
 
@@ -126,7 +120,7 @@ class DataRetention
             . ' Si quieres conservarlos, descarga todos tus datos en Mi empresa → Plan o paga tu plan para volver.';
         $file = null;
 
-        if ($prepareFile && DataExports::ready() && ($owner = self::owner($tenant->id))) {
+        if ($prepareFile && ($owner = self::owner($tenant->id))) {
             try {
                 $file = DataExports::request($tenant, $owner);
                 $text .= ' Ya te preparamos el archivo con todos tus datos.';
@@ -179,12 +173,10 @@ class DataRetention
 
             $files = 0;
 
-            if (DataExports::ready()) {
-                foreach (DB::table('data_exports')->where('tenant_id', $tenant->id)->whereNotNull('file_path')->get(['id', 'file_path']) as $row) {
-                    \App\Support\Files::disk()->delete($row->file_path);
-                    DB::table('data_exports')->where('id', $row->id)->update(['file_path' => null, 'updated_at' => now()]);
-                    $files++;
-                }
+            foreach (DB::table('data_exports')->where('tenant_id', $tenant->id)->whereNotNull('file_path')->get(['id', 'file_path']) as $row) {
+                \App\Support\Files::disk()->delete($row->file_path);
+                DB::table('data_exports')->where('id', $row->id)->update(['file_path' => null, 'updated_at' => now()]);
+                $files++;
             }
 
             DB::table('tenants')->where('id', $tenant->id)->update(['data_purged_at' => now(), 'updated_at' => now()]);
@@ -210,12 +202,12 @@ class DataRetention
         $config = self::config();
 
         return $config + [
-            'ready'    => self::ready(),
-            'upcoming' => self::ready() ? self::candidates()->map(fn ($pair) => [
+            'ready'    => true,
+            'upcoming' => self::candidates()->map(fn ($pair) => [
                 'tenant'   => ['id' => $pair[0]->id, 'name' => $pair[0]->name],
                 'canceled' => Carbon::parse($pair[1]->canceled_at)->setTimezone($pair[0]->zone())->format('Y-m-d'),
                 'purge_on' => self::purgeOn($pair[1])->setTimezone($pair[0]->zone())->format('Y-m-d'),
-            ])->sortBy('purge_on')->values()->take(50)->all() : [],
+            ])->sortBy('purge_on')->values()->take(50)->all(),
         ];
     }
 }

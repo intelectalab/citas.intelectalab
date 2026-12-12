@@ -7,7 +7,6 @@ use App\Models\CustomerDependent;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class PublicBooking
@@ -16,26 +15,14 @@ class PublicBooking
 
     public const SOCIALS = ['instagram', 'facebook', 'tiktok', 'whatsapp'];
 
-    private static ?bool $professionalsFlag = null;
-
-    public static function professionalsFlag(): bool
-    {
-        return self::$professionalsFlag ??= Schema::hasColumn('professionals', 'online_booking');
-    }
-
     public static function scheduledProfessionals(Tenant $tenant): \Illuminate\Support\Collection
     {
         $today = now($tenant->zone())->toDateString();
 
         return \App\Models\ProfessionalSchedule::where('tenant_id', $tenant->id)
-            ->when(\App\Models\ProfessionalSchedule::periodsReady(), fn ($q) => $q->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', $today)))
+            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', $today))
             ->get(['professional_id', 'branch_id'])
             ->groupBy('professional_id');
-    }
-
-    public static function pageReady(): bool
-    {
-        return Schema::hasColumn('tenant_settings', 'booking_page');
     }
 
     public static function tenant(string $slug): ?Tenant
@@ -51,7 +38,7 @@ class PublicBooking
     {
         return $tenant->hasModule('booking')
             && (bool) AppointmentFlow::rule($tenant, 'booking.enabled')
-            && (bool) (self::pageReady() ? ($tenant->settings?->booking_page['published'] ?? true) : true)
+            && (bool) ($tenant->settings?->booking_page['published'] ?? true)
             && !Subscriptions::lockedFor($tenant);
     }
 
@@ -62,7 +49,7 @@ class PublicBooking
 
     public static function page(Tenant $tenant): array
     {
-        $stored = self::pageReady() ? ($tenant->settings?->booking_page ?? []) : [];
+        $stored = $tenant->settings?->booking_page ?? [];
         $socials = [];
 
         foreach (self::SOCIALS as $key) {
@@ -245,7 +232,8 @@ class PublicBooking
             'document_number'  => trim((string) ($data['document_number'] ?? '')) ?: null,
             'phone'            => Phones::normalize($data['phone'] ?? null, Phones::prefixFor($tenant)) ?? (trim((string) ($data['phone'] ?? '')) ?: null),
             'email'            => trim((string) ($data['email'] ?? '')) ?: null,
-        ] + (CustomerSources::ready() ? ['heard_from' => CustomerSources::clean($tenant, $data['heard_from'] ?? null)] : []));
+            'heard_from'       => CustomerSources::clean($tenant, $data['heard_from'] ?? null),
+        ]);
 
         $customer->syncPortalPassword();
 

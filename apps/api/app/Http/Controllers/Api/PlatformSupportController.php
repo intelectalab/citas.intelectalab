@@ -15,8 +15,6 @@ class PlatformSupportController extends Controller
 {
     private function ticket(string $id): object
     {
-        abort_unless(SupportDesk::ready(), 503, SupportDesk::NOT_READY);
-
         return SupportDesk::find($id) ?? abort(404, 'No encontramos ese pedido de ayuda.');
     }
 
@@ -40,10 +38,6 @@ class PlatformSupportController extends Controller
 
     public function index(Request $request)
     {
-        if (!SupportDesk::ready()) {
-            return response()->json(['ready' => false, 'tickets' => [], 'message' => SupportDesk::NOT_READY] + $this->options());
-        }
-
         $tickets = DB::table('saas_support_tickets')
             ->orderByRaw("case when status in ('open', 'in_progress') and due_at < now() then 0 when status in ('open', 'in_progress') then 1 when status = 'waiting' then 2 else 3 end")
             ->orderBy('due_at')->orderByDesc('last_message_at')

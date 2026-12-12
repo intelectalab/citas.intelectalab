@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
 import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import OptionCard from '@/app/components/common/OptionCard';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
@@ -125,14 +126,11 @@ export default function ServeWalkin({ entry, onClose, onServed }: ServeWalkinPro
           <ErrorAlert message={error} />
         </div>
 
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-white sticky bottom-0 py-3 mt-auto">
-          <button type="button" onClick={onClose} className="px-4 py-2.5 text-sm font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 transition-colors">
-            Cancelar
-          </button>
+        <DrawerFooter onCancel={onClose}>
           <Button type="button" variant="classic" data-serve-confirm disabled={saving || loading || blocked || (forcing && !reason.trim())} onClick={serve}>
             {saving ? 'Pasando...' : 'Empezar la atención'}
           </Button>
-        </div>
+        </DrawerFooter>
       </div>
     </FormDrawer>
   );

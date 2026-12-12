@@ -12,7 +12,6 @@ use App\Support\WebPosts;
 use App\Support\WebSite;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -24,7 +23,7 @@ class WebController extends Controller
             'site'           => WebSite::publicPayload(),
             'plans'          => WebSite::plans(),
             'business_types' => WebSite::businessTypes(),
-            'posts'          => WebPosts::ready() ? WebPosts::published(3) : [],
+            'posts'          => WebPosts::published(3),
             'addons'         => WebSite::addons(),
             'rubro_groups'   => collect(\App\Support\WebRubros::GROUPS)->map(fn ($slugs, $name) => ['name' => $name, 'benefits' => \App\Support\WebRubros::GROUP_BENEFITS[$name] ?? []])->values(),
             'heard_from'     => collect(WebLeads::HEARD_FROM)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
@@ -40,16 +39,12 @@ class WebController extends Controller
             'business_type' => $type,
             'testimonials'  => collect(WebSite::settings()['testimonials'])->where('rubro', $slug)->values(),
             'others'        => collect(WebSite::businessTypes())->where('slug', '!=', $slug)->values(),
-            'posts'         => WebPosts::ready() ? WebPosts::published(3, $slug) : [],
+            'posts'         => WebPosts::published(3, $slug),
         ]);
     }
 
     public function posts(Request $request)
     {
-        if (!WebPosts::ready()) {
-            return response()->json(['items' => [], 'business_types' => WebSite::businessTypes()]);
-        }
-
         $rubro = $request->query('rubro');
 
         return response()->json([
@@ -60,7 +55,6 @@ class WebController extends Controller
 
     public function post(string $slug)
     {
-        abort_unless(WebPosts::ready(), 404);
         $post = DB::table('web_posts')->where('slug', $slug)->where('status', 'published')->where('published_at', '<=', now())->first();
         abort_unless($post, 404, 'No encontramos ese artículo.');
 
@@ -72,7 +66,6 @@ class WebController extends Controller
 
     public function cover(string $post)
     {
-        abort_unless(WebPosts::ready(), 404);
         abort_unless(\Illuminate\Support\Str::isUuid($post), 404);
         $path = DB::table('web_posts')->where('id', $post)->value('cover_path');
         abort_unless($path && \App\Support\Files::disk()->exists($path), 404);
@@ -85,9 +78,7 @@ class WebController extends Controller
         return response()->json([
             'plans_updated_at' => DB::table('saas_plans')->where('status', 'active')->where('is_public_catalog', true)->max('updated_at'),
             'business_types'   => collect(WebSite::businessTypes())->map(fn ($type) => ['slug' => $type['slug'], 'updated_at' => $type['updated_at']])->values(),
-            'posts'            => WebPosts::ready()
-                ? DB::table('web_posts')->where('status', 'published')->where('published_at', '<=', now())->orderByDesc('published_at')->get(['slug', 'title', 'excerpt', 'seo_description', 'published_at', 'updated_at'])
-                : [],
+            'posts'            => DB::table('web_posts')->where('status', 'published')->where('published_at', '<=', now())->orderByDesc('published_at')->get(['slug', 'title', 'excerpt', 'seo_description', 'published_at', 'updated_at']),
             'legal_updated_at' => WebSite::settings()['legal_updated_at'],
         ]);
     }
@@ -125,7 +116,6 @@ class WebController extends Controller
 
     public function lead(Request $request)
     {
-        abort_unless(WebLeads::ready(), 503, WebLeads::NOT_READY);
         abort_unless(WebSite::settings()['contact_form'], 404);
 
         $values = $request->validate([
@@ -168,7 +158,6 @@ class WebController extends Controller
             'cycle'   => 'nullable|in:monthly,yearly',
         ], ['code.required' => 'Escribe el cupón.']);
 
-        abort_unless(PlanCoupons::ready(), 503, PlanCoupons::NOT_READY);
         $coupon = PlanCoupons::check($values['code'], $values['plan_id'] ?? null, 'code');
         $plan = !empty($values['plan_id']) ? SaaSPlan::find($values['plan_id']) : null;
         $cycle = $values['cycle'] ?? 'monthly';

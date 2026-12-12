@@ -9,13 +9,10 @@ use App\Models\TenantSetting;
 use App\Support\Backups\Restorer;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class Surveys
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar las encuestas: ejecuta php artisan migrate.';
-
     public const STATUSES = [
         'scheduled' => 'Por enviar',
         'sent'      => 'Enviada',
@@ -34,16 +31,9 @@ class Surveys
 
     public const PROMOTER_MIN = 9;
 
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('surveys');
-    }
-
     public static function enabled(Tenant $tenant): bool
     {
-        return self::ready() && $tenant->hasModule('surveys') && (bool) AppointmentFlow::rule($tenant, 'surveys.enabled');
+        return $tenant->hasModule('surveys') && (bool) AppointmentFlow::rule($tenant, 'surveys.enabled');
     }
 
     public static function config(Tenant $tenant): array
@@ -135,10 +125,6 @@ class Surveys
 
     public static function sendDue(?string $tenantId = null): int
     {
-        if (!self::ready()) {
-            return 0;
-        }
-
         DB::table('surveys')->when($tenantId, fn ($q, $id) => $q->where('tenant_id', $id))
             ->whereIn('status', ['scheduled', 'sent'])->where('expires_at', '<', now()->toIso8601String())
             ->update(['status' => 'expired', 'updated_at' => now()]);
@@ -218,7 +204,7 @@ class Surveys
 
     public static function findByToken(string $token): ?object
     {
-        if (!self::ready() || !preg_match('/^[A-Za-z0-9]{20,64}$/', $token)) {
+        if (!preg_match('/^[A-Za-z0-9]{20,64}$/', $token)) {
             return null;
         }
 
@@ -408,7 +394,7 @@ class Surveys
 
     public static function publicReviews(Tenant $tenant, int $limit = 6): ?array
     {
-        if (!self::ready() || !$tenant->hasModule('surveys') || !(bool) AppointmentFlow::rule($tenant, 'surveys.publish_reviews')) {
+        if (!$tenant->hasModule('surveys') || !(bool) AppointmentFlow::rule($tenant, 'surveys.publish_reviews')) {
             return null;
         }
 

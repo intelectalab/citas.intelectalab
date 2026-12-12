@@ -11,14 +11,11 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ClassSessions
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar las clases: ejecuta php artisan migrate.';
-
     public const STATUS_LABELS = [
         'enrolled'  => 'Inscrito',
         'waitlist'  => 'En espera',
@@ -43,18 +40,11 @@ class ClassSessions
 
     public const MAX_WEEKS = 12;
 
-    private static ?bool $ready = null;
-
     public static ?string $ignore = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('class_enrollments');
-    }
 
     public static function enabled(Tenant $tenant): bool
     {
-        return self::ready() && $tenant->hasModule('classes');
+        return $tenant->hasModule('classes');
     }
 
     public static function rules(Tenant $tenant): array
@@ -73,10 +63,6 @@ class ClassSessions
 
     public static function busy(string $tenantId, array $professionalIds, Carbon $from, Carbon $to, ?string $branchId = null): Collection
     {
-        if (!self::ready()) {
-            return collect();
-        }
-
         return DB::table('class_sessions')
             ->where('tenant_id', $tenantId)
             ->where('status', 'scheduled')
@@ -91,7 +77,7 @@ class ClassSessions
 
     public static function agendaRows(string $tenantId, string $branchId, Carbon $from, Carbon $to, ?string $professionalId = null): Collection
     {
-        if (!self::ready() || ($professionalId && !Str::isUuid($professionalId))) {
+        if ($professionalId && !Str::isUuid($professionalId)) {
             return collect();
         }
 
@@ -109,7 +95,7 @@ class ClassSessions
 
     public static function counts(array $ids): array
     {
-        if ($ids === [] || !self::ready()) {
+        if ($ids === []) {
             return [];
         }
 
@@ -449,9 +435,7 @@ class ClassSessions
             ->decrement('sessions_used');
         DB::table('customer_packages')->where('id', $enrollment->customer_package_id)->where('status', 'consumed')->update(['status' => 'active', 'updated_at' => now()]);
 
-        if (Schema::hasTable('commission_entries') && Schema::hasColumn('commission_entries', 'package_usage_id')) {
-            DB::table('commission_entries')->where('package_usage_id', $usage->id)->where('status', 'calculated')->delete();
-        }
+        DB::table('commission_entries')->where('package_usage_id', $usage->id)->where('status', 'calculated')->delete();
     }
 
     public static function usePackage(Tenant $tenant, string $enrollmentId, ?string $packageId, User $user): object
@@ -541,7 +525,7 @@ class ClassSessions
         $packages = DB::table('customer_packages')->whereIn('id', $rows->pluck('customer_package_id')->filter())->get(['id', 'code', 'name'])->keyBy('id');
         $waitPosition = 0;
         $start = Carbon::parse($session->starts_at);
-        $memberships = Memberships::ready() && $tenant->hasModule('memberships');
+        $memberships = $tenant->hasModule('memberships');
         $withPackages = Packages::enabled($tenant);
 
         return $rows->map(function ($e) use ($customers, $sales, $packages, &$waitPosition, $session, $tenant, $start, $memberships, $withPackages) {

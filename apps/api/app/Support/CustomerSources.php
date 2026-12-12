@@ -31,6 +31,6 @@ class CustomerSources
     {
         $value = is_string($value) ? trim($value) : '';
 
-        return $value !== '' && self::ready() && in_array($value, self::options($tenant), true) ? $value : null;
+        return $value !== '' && in_array($value, self::options($tenant), true) ? $value : null;
     }
 }

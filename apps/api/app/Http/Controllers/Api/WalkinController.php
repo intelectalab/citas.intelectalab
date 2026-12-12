@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\Branch;
@@ -16,6 +17,7 @@ use App\Support\AppointmentFlow;
 use App\Support\Audit;
 use App\Support\Branding;
 use App\Support\Currency;
+use App\Support\Inactive;
 use App\Support\Notifier;
 use App\Support\Walkin;
 use Illuminate\Http\JsonResponse;
@@ -26,18 +28,11 @@ use Illuminate\Support\Facades\DB;
 
 class WalkinController extends Controller
 {
+    use ResolvesTenant;
+
     private const HISTORY_DAYS = 90;
 
     private const RELATIONS = ['customer', 'dependent', 'service', 'professional', 'branch', 'appointment'];
-
-    private function tenant(Request $request): Tenant
-    {
-        $user = $request->user();
-        abort_unless($user?->tenant_id, 403);
-        abort_unless(Walkin::ready(), 503, Walkin::NOT_READY);
-
-        return $user->tenant;
-    }
 
     private function ownProfessionalId(Request $request, Tenant $tenant): ?string
     {
@@ -64,7 +59,7 @@ class WalkinController extends Controller
             ->with('status')
             ->orderBy('name')
             ->get()
-            ->reject(fn (Service $s) => $s->status?->slug === 'inactive')
+            ->reject(Inactive::is(...))
             ->values();
     }
 
@@ -90,7 +85,7 @@ class WalkinController extends Controller
 
     public function index(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $branchLimit = Access::branchLimit($request->user());
         $ownPro = $this->ownProfessionalId($request, $tenant);
         $history = $request->query('view') === 'history';
@@ -175,7 +170,7 @@ class WalkinController extends Controller
 
     public function choices(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
 
         $validated = $request->validate([
             'branch_id'  => 'required|uuid',
@@ -192,7 +187,7 @@ class WalkinController extends Controller
 
     public function store(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $dependentsRule = $tenant->dependents();
 
         $validated = $request->validate([
@@ -272,7 +267,7 @@ class WalkinController extends Controller
 
     public function update(Request $request, WalkinEntry $walkin)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->find($request, $tenant, $walkin);
         abort_unless($walkin->status === WalkinEntry::WAITING, 422, 'Solo se cambia a quien sigue en espera.');
 
@@ -312,7 +307,7 @@ class WalkinController extends Controller
 
     public function options(Request $request, WalkinEntry $walkin)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->find($request, $tenant, $walkin);
         $walkin->loadMissing(['branch', 'service', 'professional']);
         abort_unless($walkin->branch && $walkin->service, 422, 'Este turno no tiene sede o servicio.');
@@ -330,7 +325,7 @@ class WalkinController extends Controller
 
     public function serve(Request $request, WalkinEntry $walkin)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $user = $request->user();
         $this->find($request, $tenant, $walkin);
         abort_unless($user->allows('agenda.create'), 403, Access::denial('agenda.create', $tenant));
@@ -419,7 +414,7 @@ class WalkinController extends Controller
 
     public function changeStatus(Request $request, WalkinEntry $walkin)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->find($request, $tenant, $walkin);
 
         $validated = $request->validate([
@@ -454,7 +449,6 @@ class WalkinController extends Controller
     private function publicTenant(string $code): Tenant
     {
         abort_unless(preg_match('/^\d{' . Tenant::CODE_LENGTH . '}$/', $code), 404, 'El código del kiosko no es válido.');
-        abort_unless(Walkin::ready(), 503, Walkin::NOT_READY);
 
         $tenant = Tenant::with(['settings', 'businessType'])->where('code', $code)->where('status', 'active')->first();
 
@@ -747,7 +741,7 @@ class WalkinController extends Controller
     private function present(WalkinEntry $e, Tenant $tenant, ?array $estimate = null, array $noShows = []): array
     {
         $zone = $e->branch?->timezone ?: $tenant->zone();
-        $local = fn (?Carbon $date) => $date?->copy()->setTimezone($zone)->format('H:i');
+        $local = fn (?\Carbon\CarbonInterface $date) => $date?->copy()->setTimezone($zone)->format('H:i');
 
         return [
             'id'                     => $e->id,
@@ -759,7 +753,7 @@ class WalkinController extends Controller
             'notes'                  => $e->notes,
             'waited_minutes'         => $e->waited_minutes,
             'elapsed_minutes'        => $e->status === WalkinEntry::WAITING ? max(0, (int) $e->arrived_at->diffInMinutes(now())) : $e->waited_minutes,
-            'arrived_at'             => $e->arrived_at?->toIso8601String(),
+            'arrived_at'             => $e->arrived_at->toIso8601String(),
             'arrived_time'           => $local($e->arrived_at),
             'served_time'            => $local($e->served_at),
             'done_time'              => $local($e->done_at),

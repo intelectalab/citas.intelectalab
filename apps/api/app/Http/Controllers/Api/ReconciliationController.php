@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Access;
 use App\Support\Audit;
 use App\Support\Currency;
 use App\Support\Reconciliation;
-use App\Support\Sales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -17,13 +17,11 @@ use Illuminate\Validation\ValidationException;
 
 class ReconciliationController extends Controller
 {
+    use ResolvesTenant;
+
     private function tenant(Request $request): Tenant
     {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant instanceof Tenant, 403);
-        abort_unless(Sales::ready() && Reconciliation::ready(), 503, 'Falta actualizar la base de datos: ejecuta php artisan migrate.');
-
-        return $tenant->loadMissing('settings');
+        return $this->currentTenant($request, 'settings');
     }
 
     public function index(Request $request)

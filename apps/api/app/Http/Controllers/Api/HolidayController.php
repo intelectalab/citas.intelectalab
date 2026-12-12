@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\Branch;
@@ -19,20 +20,14 @@ use App\Support\Access;
 
 class HolidayController extends Controller
 {
+    use ResolvesTenant;
+
     private const AFFECTED_STATUSES = [
         AppointmentFlow::PENDING,
         AppointmentFlow::CONFIRMED,
         AppointmentFlow::CHECKED_IN,
         AppointmentFlow::IN_PROGRESS,
     ];
-
-    private function tenant(Request $request): Tenant
-    {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-
-        return $tenant;
-    }
 
     private function timezone(Tenant $tenant): string
     {
@@ -47,7 +42,7 @@ class HolidayController extends Controller
 
     public function index(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
 
         $validated = $request->validate([
             'year'      => 'nullable|integer|min:2000|max:2100',
@@ -79,7 +74,7 @@ class HolidayController extends Controller
 
     public function show(Request $request, string $holiday)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $holiday = Holiday::where('tenant_id', $tenant->id)->with('branch:id,name')->findOrFail($holiday);
         $today = now($this->timezone($tenant))->startOfDay();
 
@@ -101,7 +96,7 @@ class HolidayController extends Controller
                     'customer'     => $a->customer ? \App\Support\Person::name($a->customer) : null,
                     'service'      => $a->service?->name,
                     'professional' => $a->professional?->display_name,
-                    'package'      => \App\Support\Packages::ready() && $a->customer_package_id ? \Illuminate\Support\Facades\DB::table('customer_packages')->where('id', $a->customer_package_id)->value('code') : null,
+                    'package'      => $a->customer_package_id ? \Illuminate\Support\Facades\DB::table('customer_packages')->where('id', $a->customer_package_id)->value('code') : null,
                 ];
             });
 
@@ -110,7 +105,7 @@ class HolidayController extends Controller
 
     public function store(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
 
         $holiday = Holiday::create($this->validated($request, $tenant) + [
@@ -126,7 +121,7 @@ class HolidayController extends Controller
 
     public function update(Request $request, string $holiday)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
         $holiday = Holiday::where('tenant_id', $tenant->id)->findOrFail($holiday);
         Access::assertBranch($request->user(), $holiday->branch_id, true);
@@ -146,7 +141,7 @@ class HolidayController extends Controller
 
     public function destroy(Request $request, string $holiday)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
         $holiday = Holiday::where('tenant_id', $tenant->id)->findOrFail($holiday);
         Access::assertBranch($request->user(), $holiday->branch_id, true);
@@ -169,7 +164,7 @@ class HolidayController extends Controller
 
     public function affected(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
 
         $validated = $request->validate([
             'date'      => 'required|date_format:Y-m-d',
@@ -179,7 +174,7 @@ class HolidayController extends Controller
             'open_until' => 'nullable|date_format:H:i',
         ]);
 
-        $holiday = new Holiday(['date' => $validated['date'], 'branch_id' => $validated['branch_id'] ?? null, 'closed' => true] + (Holidays::hasHours() && !empty($validated['open_from']) && !empty($validated['open_until']) ? ['open_from' => $validated['open_from'], 'open_until' => $validated['open_until']] : []));
+        $holiday = new Holiday(['date' => $validated['date'], 'branch_id' => $validated['branch_id'] ?? null, 'closed' => true] + (!empty($validated['open_from']) && !empty($validated['open_until']) ? ['open_from' => $validated['open_from'], 'open_until' => $validated['open_until']] : []));
         $query = $this->affectedQuery($tenant, $holiday)->when(Access::branchLimit($request->user()), fn ($q, $id) => $q->where('branch_id', $id));
 
         return response()->json([
@@ -193,7 +188,7 @@ class HolidayController extends Controller
 
     public function bulkDestroy(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
 
         $validated = $request->validate([
@@ -225,7 +220,7 @@ class HolidayController extends Controller
 
     public function loadNational(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
 
         $validated = $request->validate(['year' => 'required|integer|min:2000|max:2100']);
@@ -324,10 +319,6 @@ class HolidayController extends Controller
 
     private function openHours(array $validated, bool $closed): array
     {
-        if (!Holidays::hasHours()) {
-            return [];
-        }
-
         $from = $closed ? ($validated['open_from'] ?? null) : null;
         $until = $closed ? ($validated['open_until'] ?? null) : null;
 

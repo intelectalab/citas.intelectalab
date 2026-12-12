@@ -114,7 +114,7 @@ class TenantSubscriptionController extends Controller
 
         abort_unless($invoice->status instanceof Status && $invoice->status->slug === 'paid', 422, 'Este pago ya está anulado.');
         abort_unless($latest?->id === $invoice->id, 422, 'Solo se anula el último pago registrado. Si hay otro más nuevo, anula ese primero.');
-        abort_if(\Illuminate\Support\Facades\Schema::hasTable('plan_payments') && DB::table('plan_payments')->where('invoice_id', $invoice->id)->exists(), 422, 'Este pago entró por la pasarela. Devuélvelo desde la pasarela de pagos; aquí solo se anulan los pagos registrados a mano.');
+        abort_if(DB::table('plan_payments')->where('invoice_id', $invoice->id)->exists(), 422, 'Este pago entró por la pasarela. Devuélvelo desde la pasarela de pagos; aquí solo se anulan los pagos registrados a mano.');
         abort_if($invoice->doc_type && !$invoice->simulated && $invoice->sunat_status === 'accepted', 422, 'Este pago ya tiene comprobante electrónico aceptado. Para anularlo hace falta una nota de crédito.');
 
         $voidId = Status::whereHas('module', fn ($q) => $q->where('name', 'payments'))->whereNull('tenant_id')->where('slug', 'void')->value('id');

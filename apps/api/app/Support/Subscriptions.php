@@ -11,7 +11,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class Subscriptions
 {
@@ -32,13 +31,6 @@ class Subscriptions
         return (bool) ($user && $user->tenant_id && !$user->isCustomer() && Access::allows($user, 'admin.plan'));
     }
 
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('plan_payments') && Schema::hasColumn('subscriptions', 'requires_card');
-    }
-
     public static function graceDays(): int
     {
         return Dunning::config()['readonly_day'];
@@ -51,9 +43,7 @@ class Subscriptions
 
     public static function graceSql(string $column = 'ends_at'): string
     {
-        $extra = Dunning::ready() ? ' + coalesce(grace_extra_days, 0)' : '';
-
-        return "{$column} + make_interval(days => " . self::graceDays() . "{$extra}) > now()";
+        return "{$column} + make_interval(days => " . self::graceDays() . ' + coalesce(grace_extra_days, 0)) > now()';
     }
 
     public static function periodFor(Subscription $subscription, string $cycle, ?Carbon $paidAt = null): array
@@ -197,23 +187,15 @@ class Subscriptions
                 'canceled_at'   => null,
             ];
 
-            if (self::ready()) {
-                $update += ['last_charge_failed_at' => null];
+            $update += ['last_charge_failed_at' => null, 'grace_extra_days' => 0];
 
-                if (Dunning::ready()) {
-                    $update += ['grace_extra_days' => 0];
-                }
-
-                if ($subscription->pending_plan_id === $plan->id) {
-                    $update += ['pending_plan_id' => null, 'pending_billing_cycle' => null];
-                }
+            if ($subscription->pending_plan_id === $plan->id) {
+                $update += ['pending_plan_id' => null, 'pending_billing_cycle' => null];
             }
 
-            if (Cancellations::ready()) {
-                $update += ['cancel_at' => null] + Cancellations::usedDiscount($subscription, $cycle);
-                DB::table('saas_cancellations')->where('subscription_id', $subscription->id)->where('status', 'scheduled')
-                    ->update(['status' => 'resumed', 'resumed_at' => now(), 'updated_at' => now()]);
-            }
+            $update += ['cancel_at' => null] + Cancellations::usedDiscount($subscription, $cycle);
+            DB::table('saas_cancellations')->where('subscription_id', $subscription->id)->where('status', 'scheduled')
+                ->update(['status' => 'resumed', 'resumed_at' => now(), 'updated_at' => now()]);
 
             PlanCoupons::consume($subscription, $plan, $cycle);
             $subscription->update($update);
@@ -242,10 +224,7 @@ class Subscriptions
 
     public static function listAmount(Subscription $subscription, SaaSPlan $plan, string $cycle): array
     {
-        static $ready = null;
-        $ready ??= Schema::hasColumn('subscription_invoices', 'list_amount');
-
-        return $ready ? ['list_amount' => round(self::price($plan, $cycle) + (self::price($plan, $cycle) > 0 ? Addons::total($subscription->tenant_id, $cycle) : 0), 2)] : [];
+        return ['list_amount' => round(self::price($plan, $cycle) + (self::price($plan, $cycle) > 0 ? Addons::total($subscription->tenant_id, $cycle) : 0), 2)];
     }
 
     public static function recordYearlyNow(Subscription $subscription, SaaSPlan $plan, float $amount, array $values = []): SubscriptionInvoice
@@ -271,7 +250,7 @@ class Subscriptions
             ] + self::listAmount($subscription, $plan, 'yearly'));
 
             PlanCoupons::consume($subscription, $plan, 'yearly');
-            $subscription->update(['plan_id' => $plan->id, 'billing_cycle' => 'yearly', 'status' => 'active', 'ends_at' => now()->addYear()] + (self::ready() ? ['pending_plan_id' => null, 'pending_billing_cycle' => null, 'last_charge_failed_at' => null] : []));
+            $subscription->update(['plan_id' => $plan->id, 'billing_cycle' => 'yearly', 'status' => 'active', 'ends_at' => now()->addYear(), 'pending_plan_id' => null, 'pending_billing_cycle' => null, 'last_charge_failed_at' => null]);
 
             return $invoice;
         });
@@ -304,7 +283,7 @@ class Subscriptions
                 'notes'               => mb_substr('Cambio de ' . ($previous?->name ?? 'plan') . " a {$plan->name} por los días que faltan", 0, 255),
             ]);
 
-            $subscription->update(['plan_id' => $plan->id, 'billing_cycle' => $cycle] + (self::ready() ? ['pending_plan_id' => null, 'pending_billing_cycle' => null] : []));
+            $subscription->update(['plan_id' => $plan->id, 'billing_cycle' => $cycle, 'pending_plan_id' => null, 'pending_billing_cycle' => null]);
 
             return $invoice;
         });
@@ -369,7 +348,7 @@ class Subscriptions
         $plan = $subscription?->plan;
         $zone = $tenant->zone();
         $day = fn ($value) => $value ? Carbon::parse($value)->setTimezone($zone)->format('Y-m-d') : null;
-        $pending = $subscription && self::ready() && $subscription->pending_plan_id ? SaaSPlan::find($subscription->pending_plan_id) : null;
+        $pending = $subscription && $subscription->pending_plan_id ? SaaSPlan::find($subscription->pending_plan_id) : null;
         $overdue = $subscription && in_array($state['state'], ['grace', 'locked'], true) && ($state['reason'] ?? null) !== 'canceled';
         $lastFailure = $overdue ? DB::table('plan_payments')->where('subscription_id', $subscription->id)->where('kind', 'charge')->where('status', 'failed')->orderByDesc('created_at')->value('message') : null;
 
@@ -406,14 +385,14 @@ class Subscriptions
             'addons'        => self::manages($user) ? Addons::present($tenant, $subscription) : null,
             'charge'        => self::charge($subscription),
             'coupon'        => PlanCoupons::present($subscription),
-            'coupons'       => PlanCoupons::ready(),
+            'coupons'       => true,
             'plan'          => $plan ? ['id' => $plan->id, 'name' => $plan->name, 'currency' => $plan->currency ?? 'PEN'] : null,
             'billing_cycle' => $subscription?->billing_cycle,
             'price'         => $subscription ? self::price($plan, $subscription->billing_cycle) : 0,
             'next_period'   => $subscription ? array_map($day, self::periodFor($subscription, $subscription->pending_billing_cycle ?? $subscription->billing_cycle)) : null,
             'notices'       => $subscription ? self::notices($tenant, $subscription, $state['state'], $pending, $user) : [],
             'pending_plan'  => $pending ?['id' => $pending->id, 'name' => $pending->name, 'billing_cycle' => $subscription->pending_billing_cycle, 'price' => self::charge($subscription, $pending, $subscription->pending_billing_cycle ?? 'monthly'), 'list_price' => self::price($pending, $subscription->pending_billing_cycle ?? 'monthly')] : null,
-            'card'          => $subscription && self::ready() ? [
+            'card'          => $subscription ? [
                 'status'        => $subscription->card_status,
                 'saved'         => PlanBilling::savedCard($subscription),
                 'provider'      => $subscription->external_provider,

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ArrowRightLeft, CheckCircle2, Plus, Trash2 } from 'lucide-react';
-import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import Select from '@/app/components/common/Select';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
@@ -308,20 +308,7 @@ export default function TransferDrawer({
           <ErrorAlert message={error} />
         </form>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-          <Button type="button" onClick={onClose} variant="secondary">
-            Cancelar
-          </Button>
-          <Button type="submit" form={formId} disabled={saving} variant="primary">
-            {saving
-              ? 'Procesando...'
-              : receivingTransfer
-                ? 'Confirmar recepción'
-                : twoStep
-                  ? 'Enviar traslado'
-                  : 'Registrar traslado'}
-          </Button>
-        </div>
+        <DrawerFooter look="modern" onCancel={onClose} form={formId} saving={saving} savingLabel="Procesando..." submitLabel={receivingTransfer ? 'Confirmar recepción' : twoStep ? 'Enviar traslado' : 'Registrar traslado'} />
       </div>
     </FormDrawer>
   );

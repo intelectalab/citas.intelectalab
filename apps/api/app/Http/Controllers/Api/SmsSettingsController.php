@@ -180,13 +180,12 @@ class SmsSettingsController extends Controller
     {
         $tenant = $this->tenant($request, 'settings.view');
 
-        return response()->json(['ready' => EmailBounces::ready(), 'url' => EmailBounces::url($tenant->id), 'items' => EmailBounces::list($tenant->id)]);
+        return response()->json(['ready' => true, 'url' => EmailBounces::url($tenant->id), 'items' => EmailBounces::list($tenant->id)]);
     }
 
     public function forgive(Request $request, string $suppression)
     {
         $tenant = $this->tenant($request, 'settings.edit');
-        abort_unless(EmailBounces::ready(), 503, self::NOT_READY);
         $row = DB::table('email_suppressions')->where('tenant_id', $tenant->id)->where('id', $suppression)->first();
         abort_if($row === null, 404);
         DB::table('email_suppressions')->where('id', $row->id)->delete();

@@ -35,9 +35,7 @@ class AccountPasswordController extends Controller
         $user->forceFill(['password_hash' => Hash::make($validated['password']), 'must_change_password' => false])->saveQuietly();
         $user->tokens()->when($current, fn ($q) => $q->where('id', '!=', $current))->delete();
 
-        if (AccountSecurity::ready()) {
-            AccountSecurity::forgetDevices($user);
-        }
+        AccountSecurity::forgetDevices($user);
 
         Audit::log($request, 'auth.password_changed', [
             'tenant'      => $user->tenant_id,

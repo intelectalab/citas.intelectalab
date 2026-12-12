@@ -126,10 +126,6 @@ class DataExportController extends Controller
 
     private function warnOwners($user, array $validated): void
     {
-        if (!\App\Support\Notifier::available()) {
-            return;
-        }
-
         $who = trim("{$user->first_name} {$user->last_name}") ?: $user->email;
         $rows = (int) $validated['rows'];
         $body = "{$who} descargó {$rows} " . ($rows === 1 ? 'cliente' : 'clientes') . ' en ' . strtoupper($validated['format']) . '.';

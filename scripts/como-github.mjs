@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,10 +50,39 @@ function localOnlyReads() {
   if (found.length) finish(1);
 }
 
+function leftovers() {
+  console.log('\n=== Restos de compilaciones y pruebas temporales');
+  const found = [];
+  for (const name of readdirSync(web)) {
+    if (/^\.next-/.test(name)) found.push(`apps/web/${name} (carpeta de una compilación aparte)`);
+  }
+  for (const name of readdirSync(api)) {
+    if (/^phpunit\..+\.xml$/.test(name)) found.push(`apps/api/${name} (configuración de pruebas temporal)`);
+  }
+  for (const name of ['tsconfig.json', 'next-env.d.ts', 'next.config.ts']) {
+    const path = join(web, name);
+    if (existsSync(path) && /\.next-|NEXT_DIST_DIR/.test(readFileSync(path, 'utf8'))) found.push(`apps/web/${name} apunta a una compilación aparte`);
+  }
+  const untracked = spawnSync('git', ['ls-files', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout.split('\n').filter(Boolean);
+  if (untracked.length > 300) {
+    const byFolder = {};
+    for (const path of untracked) {
+      const folder = path.split('/').slice(0, 3).join('/');
+      byFolder[folder] = (byFolder[folder] || 0) + 1;
+    }
+    const top = Object.entries(byFolder).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([f, n]) => `${f} (${n})`).join(', ');
+    found.push(`${untracked.length} archivos nuevos sin subir, demasiados: ${top}`);
+  }
+  for (const line of found) console.log(`  ${line}`);
+  results.push({ name: 'Restos de compilaciones y pruebas temporales', ok: found.length === 0, seconds: 0 });
+  if (found.length) finish(1);
+}
+
 function psql(sql) {
   return spawnSync('docker', ['exec', CONTAINER, 'psql', '-U', 'postgres', '-c', sql], { stdio: 'pipe', encoding: 'utf8' });
 }
 
+leftovers();
 localOnlyReads();
 
 step('API: paquetes sin fallas de seguridad', 'composer', ['audit', '--locked', '--abandoned=ignore'], api);

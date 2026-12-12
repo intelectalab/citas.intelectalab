@@ -17,7 +17,6 @@ use App\Support\Quotes;
 use App\Support\Sales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -231,7 +230,7 @@ class TenantSettingController extends Controller
             }
         }
 
-        if (array_key_exists('appointment_statuses', $validated) && Schema::hasColumn('tenant_settings', 'appointment_statuses')) {
+        if (array_key_exists('appointment_statuses', $validated)) {
             $settings->appointment_statuses = collect($validated['appointment_statuses'])
                 ->only(AppointmentFlow::keys())
                 ->map(fn ($value) => trim((string) $value))
@@ -514,7 +513,7 @@ class TenantSettingController extends Controller
                 'manager_scope'   => AppointmentFlow::rule($tenant, 'campaigns.manager_scope') === 'choose' ? 'choose' : 'branch',
             ] : null,
             'booking_misses' => $tenant->hasModule('booking') ? \App\Support\OnlineBooking::policy($tenant) : null,
-            'payment_rules' => $tenant->hasModule('pos') && \App\Support\PaymentLinks::ready() ? [
+            'payment_rules' => $tenant->hasModule('pos') ? [
                 'require_deposit'      => (bool) AppointmentFlow::rule($tenant, 'booking.require_deposit'),
                 'deposit_minutes'      => (int) AppointmentFlow::rule($tenant, 'booking.deposit_minutes'),
                 'deposit_refund_hours' => (int) AppointmentFlow::rule($tenant, 'booking.deposit_refund_hours'),

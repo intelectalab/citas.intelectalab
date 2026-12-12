@@ -7,6 +7,7 @@ import { useServerList } from '@/app/components/ui/table/useServerList';
 import Link from 'next/link';
 import { AlertTriangle, CalendarCheck2, CalendarClock, CalendarPlus, CheckCircle, Edit2, Eye, Hourglass, PhoneCall, Repeat, RotateCcw, XCircle } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
+import { allCard, CARD_TONES, filterCards, toggleCard, type FilterCard } from '@/app/components/ui/table/filterCards';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
@@ -26,11 +27,11 @@ const VIEWS = [
   { id: 'closed', label: 'Cerrados' },
 ];
 
-const CARDS: { id: string; title: string; match: (r: Recall) => boolean; icon: React.ReactNode; color: string; active: string; hover: string }[] = [
-  { id: 'overdue', title: 'Vencidos', match: (r) => r.days_left < 0, icon: <AlertTriangle size={18} />, color: 'text-rose-700', active: 'border-rose-500 ring-2 ring-rose-500/20', hover: 'hover:border-rose-300' },
-  { id: 'week', title: 'Hoy y próximos 7 días', match: (r) => r.days_left >= 0 && r.days_left <= 7, icon: <Hourglass size={18} />, color: 'text-amber-600', active: 'border-amber-500 ring-2 ring-amber-500/20', hover: 'hover:border-amber-300' },
-  { id: 'later', title: 'Más adelante', match: (r) => r.days_left > 7, icon: <CalendarClock size={18} />, color: 'text-slate-500', active: 'border-slate-500 ring-2 ring-slate-500/20', hover: 'hover:border-slate-300' },
-  { id: 'notified', title: 'Ya avisados', match: (r) => r.status === 'notified', icon: <PhoneCall size={18} />, color: 'text-sky-600', active: 'border-sky-500 ring-2 ring-sky-500/20', hover: 'hover:border-sky-300' },
+const CARDS: (FilterCard & { match: (r: Recall) => boolean })[] = [
+  { id: 'overdue', title: 'Vencidos', match: (r) => r.days_left < 0, icon: <AlertTriangle size={18} />, ...CARD_TONES.rose },
+  { id: 'week', title: 'Hoy y próximos 7 días', match: (r) => r.days_left >= 0 && r.days_left <= 7, icon: <Hourglass size={18} />, ...CARD_TONES.amber },
+  { id: 'later', title: 'Más adelante', match: (r) => r.days_left > 7, icon: <CalendarClock size={18} />, ...CARD_TONES.slate },
+  { id: 'notified', title: 'Ya avisados', match: (r) => r.status === 'notified', icon: <PhoneCall size={18} />, ...CARD_TONES.sky },
 ];
 
 const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors disabled:opacity-50';
@@ -142,14 +143,7 @@ export default function RecallsTable() {
   const rows = recalls;
 
   const metricCards: MetricCardItem[] = view !== 'open' ? [] : [
-    {
-      title: 'Por agendar',
-      value: counts?.all ?? 0,
-      icon: <Repeat size={18} />,
-      iconColorClass: 'text-slate-500',
-      borderColorClass: !activeCard ? 'border-slate-400 ring-2 ring-slate-400/20' : 'hover:border-slate-300',
-      onClick: () => setActiveCard(''),
-    },
+    allCard({ title: 'Por agendar', value: counts?.all ?? 0, icon: <Repeat size={18} />, selected: !activeCard, onClick: () => setActiveCard('') }),
     ...(summary ? [{
       title: 'Terminaron en cita',
       value: summary.rate === null ? '—' : `${summary.booked} (${summary.rate} %)`,
@@ -159,14 +153,7 @@ export default function RecallsTable() {
       borderColorClass: 'hover:border-slate-300',
       onClick: () => setView('booked'),
     }] : []),
-    ...CARDS.map((item) => ({
-      title: item.title,
-      value: counts?.[item.id as 'overdue' | 'week' | 'later' | 'notified'] ?? 0,
-      icon: item.icon,
-      iconColorClass: item.color,
-      borderColorClass: activeCard === item.id ? item.active : item.hover,
-      onClick: () => setActiveCard((current) => (current === item.id ? '' : item.id)),
-    })),
+    ...filterCards(CARDS, activeCard, (item) => counts?.[item.id as 'overdue' | 'week' | 'later' | 'notified'] ?? 0, toggleCard(setActiveCard)),
   ];
 
   const filterConfigs: FilterConfig[] = [
@@ -372,6 +359,7 @@ export default function RecallsTable() {
         services={services}
         professionals={professionals}
         onSaved={load}
+        onServiceCreated={(created) => setServices((current) => current.some((s) => s.id === created.id) ? current : [...current, { id: created.id, name: created.name }])}
       />
 
       {panels}

@@ -50,7 +50,7 @@ class GoogleReserve
 
         return \App\Models\Service::where('tenant_id', $tenant->id)->where('online_booking', true)
             ->where('kind', '!=', 'group')->with('status')->orderBy('name')->get()
-            ->reject(fn ($service) => $service->status?->slug === 'inactive')
+            ->reject(Inactive::is(...))
             ->map(fn ($service) => [
                 'service_id'       => $service->id,
                 'name'             => $service->name,

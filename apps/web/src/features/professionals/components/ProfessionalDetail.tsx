@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Award, CalendarCheck, CalendarClock, CalendarDays, CalendarOff, CalendarX2, Clock, FileBadge, IdCard, Loader2, Mail, Pencil, Phone, Repeat, Sun, Timer, Wrench } from 'lucide-react';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import FormProfessional from './FormProfessional';
@@ -59,13 +60,10 @@ export default function ProfessionalDetail() {
   const params = useParams<{ id: string }>();
   const { user, hasModule, can } = useAuth();
   const vocab = useVocabulary();
-  const [professional, setProfessional] = useState<ProfessionalData | null>(null);
   const [schedule, setSchedule] = useState<ScheduleData | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [pastBlocks, setPastBlocks] = useState<Block[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [photoError, setPhotoError] = useState('');
   const [editing, setEditing] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -79,12 +77,7 @@ export default function ProfessionalDetail() {
   const usesLicense = Boolean(user?.tenant?.rules?.['professionals.license']);
   const today = todayISO();
 
-  const loadProfessional = useCallback(() => {
-    api.get<ProfesionalesSchemas['ProfessionalDetail']>(`/professionals/${params.id}`)
-      .then((res) => { setProfessional(res.data); setError(''); })
-      .catch((err) => setError(err?.response?.status === 403 ? (err.response.data?.message || 'Tu cuenta no tiene acceso a esta página.') : err?.response?.status === 404 ? `${vocab.pick('pro', 'Este', 'Esta')} ${vocab.pro.toLowerCase()} no existe.` : 'No se pudo cargar la información.'))
-      .finally(() => setLoading(false));
-  }, [params.id, vocab.pro]);
+  const { data: professional, setData: setProfessional, error, loading, reload: loadProfessional } = useLoad<ProfessionalData>(() => api.get<ProfesionalesSchemas['ProfessionalDetail']>(`/professionals/${params.id}`).then((res) => res.data), [params.id, vocab.pro], (err) => err?.response?.status === 403 ? (err.response.data?.message || 'Tu cuenta no tiene acceso a esta página.') : err?.response?.status === 404 ? `${vocab.pick('pro', 'Este', 'Esta')} ${vocab.pro.toLowerCase()} no existe.` : 'No se pudo cargar la información.');
 
   const loadSchedule = useCallback(() => {
     api.get<ProfesionalesSchemas['ProfessionalScheduleData']>(`/professionals/${params.id}/schedule`)
@@ -118,8 +111,6 @@ export default function ProfessionalDetail() {
       .then((res) => setRecalls((Array.isArray(res.data) ? res.data : []).filter((r) => r.professional?.id === params.id)))
       .catch(() => setRecalls(null));
   }, [params.id, seesRecalls]);
-
-  useEffect(() => { loadProfessional(); }, [loadProfessional]);
   useEffect(() => { loadSchedule(); }, [loadSchedule]);
   useEffect(() => { loadAppointments(); }, [loadAppointments]);
 

@@ -15,14 +15,11 @@ use App\Support\WebLeads;
 use App\Support\WebSite;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class PlanOperationsController extends Controller
 {
-    public const HELP_NOT_READY = 'Falta actualizar la base de datos para administrar los artículos de ayuda: ejecuta php artisan migrate.';
-
     public function download(string $export)
     {
         return DataExports::download($export);
@@ -46,7 +43,6 @@ class PlanOperationsController extends Controller
 
     public function chatLead(Request $request)
     {
-        abort_unless(WebLeads::ready(), 503, WebLeads::NOT_READY);
         abort_unless(WebSite::settings()['chat_enabled'], 404);
 
         $values = $request->validate([
@@ -99,7 +95,6 @@ class PlanOperationsController extends Controller
 
     public function invoicing()
     {
-        abort_unless(PlanInvoices::ready(), 503, PlanInvoices::NOT_READY);
         $config = PlanInvoices::config();
         $row = PlanInvoices::integration();
 
@@ -114,7 +109,6 @@ class PlanOperationsController extends Controller
 
     public function saveInvoicing(Request $request)
     {
-        abort_unless(PlanInvoices::ready(), 503, PlanInvoices::NOT_READY);
         $values = $request->validate([
             'mode'           => 'required|in:simulated,live',
             'ruc'            => ['nullable', 'regex:/^(10|15|17|20)\d{9}$/'],
@@ -143,7 +137,6 @@ class PlanOperationsController extends Controller
 
     public function resendDocument(Request $request, string $invoice)
     {
-        abort_unless(PlanInvoices::ready(), 503, PlanInvoices::NOT_READY);
         $row = Rls::bypass(fn () => SubscriptionInvoice::findOrFail($invoice));
         $result = $row->doc_type ? PlanInvoices::deliver($row) : PlanInvoices::issue($row);
         Audit::log($request, 'platform.plan_document_sent', ['tenant' => $row->tenant_id, 'entity_type' => 'subscription_invoice', 'entity_id' => $row->id, 'entity_label' => $result ? PlanInvoices::label($result) : null]);
@@ -241,11 +234,7 @@ class PlanOperationsController extends Controller
     private static function encodeRoles(array $values): array
     {
         if (array_key_exists('roles', $values)) {
-            $values['roles'] = Schema::hasColumn('help_articles', 'roles') ? (empty($values['roles']) ? null : json_encode(array_values(array_unique($values['roles'])))) : null;
-
-            if (!Schema::hasColumn('help_articles', 'roles')) {
-                unset($values['roles']);
-            }
+            $values['roles'] = empty($values['roles']) ? null : json_encode(array_values(array_unique($values['roles'])));
         }
 
         return $values;
@@ -253,20 +242,11 @@ class PlanOperationsController extends Controller
 
     public function portalHelp()
     {
-        if (!$this->helpReady() || !Schema::hasColumn('help_articles', 'roles')) {
-            return response()->json(['items' => []]);
-        }
-
         return response()->json([
             'items' => DB::table('help_articles')->where('is_active', true)->whereRaw("roles @> '[\"customer\"]'::jsonb")
                 ->orderBy('sort_order')->orderBy('title')->get()
                 ->map(fn ($row) => ['id' => $row->id, 'title' => $row->title, 'summary' => $row->summary, 'body' => $row->body])->values(),
         ]);
-    }
-
-    private function helpReady(): bool
-    {
-        return Schema::hasTable('help_articles');
     }
 
     private function articleRules(?string $id = null): array
@@ -318,8 +298,6 @@ class PlanOperationsController extends Controller
 
     public function helpArticles()
     {
-        abort_unless($this->helpReady(), 503, self::HELP_NOT_READY);
-
         return response()->json([
             'items'       => DB::table('help_articles')->orderBy('category')->orderBy('sort_order')->orderBy('title')->get()->map(fn ($row) => $this->presentArticle($row))->values(),
             'roles'       => collect(self::HELP_ROLES)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
@@ -329,7 +307,6 @@ class PlanOperationsController extends Controller
 
     public function storeHelpArticle(Request $request)
     {
-        abort_unless($this->helpReady(), 503, self::HELP_NOT_READY);
         $values = $request->validate($this->articleRules(), $this->articleMessages());
         $values['body'] = \App\Support\RichText::normalize($values['body']);
         $values = self::encodeRoles($values);
@@ -344,7 +321,6 @@ class PlanOperationsController extends Controller
 
     public function updateHelpArticle(Request $request, string $article)
     {
-        abort_unless($this->helpReady(), 503, self::HELP_NOT_READY);
         $row = DB::table('help_articles')->where('id', $article)->first();
         abort_unless($row, 404);
         $rules = collect($this->articleRules())->map(fn ($rule) => is_array($rule) ? array_merge(['sometimes'], array_values(array_diff($rule, ['required']))) : 'sometimes|' . str_replace('required|', '', $rule))->all();
@@ -362,10 +338,6 @@ class PlanOperationsController extends Controller
 
     public function publishedHelp(Request $request)
     {
-        if (!$this->helpReady()) {
-            return response()->json(['items' => [], 'hidden' => [], 'ready' => false]);
-        }
-
         $user = $request->user();
         $rows = DB::table('help_articles')->get();
         $mine = $user->roles()->pluck('slug')->all();

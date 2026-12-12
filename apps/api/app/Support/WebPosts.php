@@ -3,21 +3,11 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class WebPosts
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para usar el blog. Pide que se ejecute la actualización (php artisan migrate).';
-
     public const SEO_DESCRIPTION_MAX = 160;
-
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('web_posts');
-    }
 
     public static function slug(string $text): string
     {
@@ -99,26 +89,13 @@ class WebPosts
         return $warnings;
     }
 
-    public static function statsReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= self::ready() && Schema::hasColumn('web_posts', 'views') && Schema::hasColumn('web_posts', 'keyword');
-    }
-
     public static function countView(string $slug): void
     {
-        if (self::statsReady()) {
-            DB::table('web_posts')->where('slug', $slug)->where('status', 'published')->increment('views');
-        }
+        DB::table('web_posts')->where('slug', $slug)->where('status', 'published')->increment('views');
     }
 
     public static function stats(): array
     {
-        if (!Schema::hasTable('web_leads')) {
-            return [];
-        }
-
         return DB::table('web_leads')->whereRaw("utm->>'post' IS NOT NULL")
             ->selectRaw("utm->>'post' AS slug, COUNT(*) AS leads, COUNT(*) FILTER (WHERE source = 'registro') AS signups")
             ->groupByRaw("utm->>'post'")->get()

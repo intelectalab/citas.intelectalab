@@ -165,8 +165,8 @@ class ProfessionalScheduleController extends Controller
 
         $periods = collect($validated['periods'] ?? [['valid_from' => null, 'valid_until' => null, 'ranges' => $validated['ranges'] ?? []]])
             ->map(fn (array $period) => [
-                'valid_from'  => ProfessionalSchedule::periodsReady() ? ($period['valid_from'] ?? null) : null,
-                'valid_until' => ProfessionalSchedule::periodsReady() ? ($period['valid_until'] ?? null) : null,
+                'valid_from'  => $period['valid_from'] ?? null,
+                'valid_until' => $period['valid_until'] ?? null,
                 'ranges'      => $period['ranges'] ?? [],
             ])
             ->values();
@@ -234,7 +234,9 @@ class ProfessionalScheduleController extends Controller
                         'weekday'         => $range['weekday'],
                         'starts_local'    => $range['starts'],
                         'ends_local'      => $range['ends'],
-                    ] + (ProfessionalSchedule::periodsReady() ? ['valid_from' => $period['valid_from'], 'valid_until' => $period['valid_until']] : []));
+                        'valid_from'      => $period['valid_from'],
+                        'valid_until'     => $period['valid_until'],
+                    ]);
                 }
             }
         });
@@ -446,7 +448,7 @@ class ProfessionalScheduleController extends Controller
                 ->where('status', 'active')
                 ->orderBy('name')
                 ->get(['id', 'name']),
-            'periods_ready' => ProfessionalSchedule::periodsReady(),
+            'periods_ready' => true,
             'branch_hours' => \Illuminate\Support\Facades\DB::table('branch_hours')
                 ->where('tenant_id', $professional->tenant_id)
                 ->orderBy('weekday')

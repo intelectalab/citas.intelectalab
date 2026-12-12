@@ -13,6 +13,7 @@ use App\Support\Audit;
 use App\Support\Cart;
 use App\Support\Cash;
 use App\Support\Currency;
+use App\Support\Inactive;
 use App\Support\Packages;
 use App\Support\Person;
 use App\Support\Quotes;
@@ -28,7 +29,6 @@ class QuoteController extends Controller
 {
     private function tenant(Request $request): Tenant
     {
-        abort_unless(Quotes::ready(), 503, Quotes::NOT_READY);
         Quotes::ensurePermissions();
 
         return $request->user()->tenant;
@@ -57,7 +57,7 @@ class QuoteController extends Controller
             ->with('status')
             ->orderBy('display_name')
             ->get()
-            ->reject(fn (Professional $p) => $p->status?->slug === 'inactive')
+            ->reject(Inactive::is(...))
             ->map(fn (Professional $p) => [
                 'id'           => $p->id,
                 'display_name' => $p->display_name,
@@ -69,7 +69,7 @@ class QuoteController extends Controller
             ->with('status')
             ->orderBy('name')
             ->get()
-            ->reject(fn (Service $s) => $s->status?->slug === 'inactive')
+            ->reject(Inactive::is(...))
             ->map(fn (Service $s) => [
                 'id'               => $s->id,
                 'name'             => $s->name,
@@ -186,7 +186,7 @@ class QuoteController extends Controller
                 ->groupBy('quote_id')
             : collect();
 
-        $plansByQuote = $quoteIds && Quotes::plansReady()
+        $plansByQuote = $quoteIds
             ? DB::table('customer_packages')->where('tenant_id', $tenant->id)->whereIn('quote_id', $quoteIds)->orderBy('created_at')->get()->keyBy('quote_id')
             : collect();
 

@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Gift, LifeBuoy, Loader2, MessageCircle, Send } from 'lucide-react';
 import { PagedList } from '@/app/components/common/Pager';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import Badge from '@/app/components/common/Badge';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
@@ -110,22 +111,16 @@ function ReferralCard() {
 
 export default function SupportPage() {
   const { user } = useAuth();
-  const [data, setData] = useState<Payload | null>(null);
   const [tab, setTab] = useState('open');
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = useCallback(() => {
-    api.get<Payload>('/support/tickets').then((res) => { setData(res.data); setError(''); }).catch((err) => setError(apiError(err, 'No se pudieron cargar tus pedidos de ayuda.')));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { data, error, reload: load } = useLoad<Payload>(() => api.get<Payload>('/support/tickets').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar tus pedidos de ayuda.'));
 
   const tickets = useMemo(() => data?.tickets ?? [], [data]);
   const counts = { open: tickets.filter((t) => t.status !== 'resolved').length, resolved: tickets.filter((t) => t.status === 'resolved').length, all: tickets.length };

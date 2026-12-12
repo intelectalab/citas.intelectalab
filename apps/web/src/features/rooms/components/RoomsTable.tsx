@@ -2,13 +2,14 @@
 
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { DoorOpen, Edit2, Layers, PowerOff, Trash2, Wrench } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { addDays, apiError, dateOf, formatDate, formatDateTime, timeOf } from '@/features/appointments/appointments';
 import { useAuth } from '@/hooks/useAuth';
 import FormBlock from '@/features/blocks/components/FormBlock';
@@ -37,7 +38,6 @@ const untilLabel = (local: string): string =>
   timeOf(local) === '00:00' ? `el ${formatDate(addDays(dateOf(local), -1), { day: '2-digit', month: 'short', year: 'numeric' })}` : formatDateTime(local);
 
 export default function RoomsTable() {
-  const [list, setList] = useState<RoomList | null>(null);
   const [view, setView] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState<Record<string, string>>({ branch_id: '', status: '' });
@@ -51,16 +51,9 @@ export default function RoomsTable() {
   const [blockOptions, setBlockOptions] = useState<BlockOptions | null>(null);
   const [blockFor, setBlockFor] = useState<{ room: RoomRow; block: Block | null } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = useCallback(() => {
-    api.get<SedesSchemas['RoomList']>('/rooms')
-      .then((res) => { setList(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudieron cargar las salas y equipos.')));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { data: list, error, setError, reload: load } = useLoad<RoomList>(() => api.get<SedesSchemas['RoomList']>('/rooms').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar las salas y equipos.'));
 
   const openMaintenance = async (room: RoomRow) => {
     setError('');

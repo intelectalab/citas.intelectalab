@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class IntegrationStatus
 {
@@ -32,10 +31,6 @@ class IntegrationStatus
 
     private static function lastFailure(string $kind): ?string
     {
-        if (!Schema::hasTable('platform_integration_logs')) {
-            return null;
-        }
-
         $last = DB::table('platform_integration_logs')->where('kind', $kind)->orderByDesc('created_at')->first();
 
         return $last && !$last->ok && now()->diffInDays($last->created_at, true) <= 7 ? (string) $last->message : null;
@@ -122,19 +117,13 @@ class IntegrationStatus
 
     public static function tenants(): array
     {
-        if (!Schema::hasTable('tenant_integrations')) {
-            return [];
-        }
-
         return Rls::bypass(function () {
             $total = DB::table('tenants')->count();
             $rows = DB::table('tenant_integrations')->whereIn('kind', array_keys(self::TENANT_KINDS))->get(['tenant_id', 'kind', 'provider', 'status']);
-            $failures = Schema::hasTable('integration_logs')
-                ? DB::table('integration_logs as l')
-                    ->whereRaw('l.created_at = (SELECT MAX(x.created_at) FROM integration_logs x WHERE x.tenant_id = l.tenant_id AND x.kind = l.kind)')
-                    ->where('l.ok', false)->where('l.created_at', '>=', now()->subDays(7))
-                    ->get(['l.tenant_id', 'l.kind'])->map(fn ($r) => $r->kind . '|' . $r->tenant_id)->flip()
-                : collect();
+            $failures = DB::table('integration_logs as l')
+                ->whereRaw('l.created_at = (SELECT MAX(x.created_at) FROM integration_logs x WHERE x.tenant_id = l.tenant_id AND x.kind = l.kind)')
+                ->where('l.ok', false)->where('l.created_at', '>=', now()->subDays(7))
+                ->get(['l.tenant_id', 'l.kind'])->map(fn ($r) => $r->kind . '|' . $r->tenant_id)->flip();
 
             return collect(self::TENANT_KINDS)->map(function ($label, $kind) use ($rows, $failures, $total) {
                 $own = $rows->where('kind', $kind)->filter(fn ($r) => $r->provider !== 'none' && $r->status === 'active');

@@ -12,14 +12,11 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class Messaging
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para enviar mensajes: ejecuta php artisan migrate.';
-
     public const NOT_CONFIGURED = 'No enviado: tu empresa aún no configura su correo (Configuración → Correo).';
 
     public const NO_MARKETING_CONSENT = 'No enviado: el cliente ya no acepta recibir promociones por correo.';
@@ -266,13 +263,6 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         'brevo'   => ['label' => 'Brevo', 'host' => 'smtp-relay.brevo.com', 'port' => 587, 'security' => 'tls', 'hint' => 'En Brevo: SMTP y API → SMTP. El usuario es el que muestra ahí y la contraseña es la "clave SMTP".'],
     ];
 
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Schema::hasTable('messages') && Schema::hasTable('message_settings');
-    }
-
     public static function kindLabel(string $kind): string
     {
         return match ($kind) {
@@ -311,7 +301,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
 
     public static function settings(string $tenantId): array
     {
-        $saved = self::ready() ? DB::table('message_settings')->where('tenant_id', $tenantId)->get()->keyBy('kind') : collect();
+        $saved = DB::table('message_settings')->where('tenant_id', $tenantId)->get()->keyBy('kind');
         $result = [];
 
         foreach (self::KINDS as $kind => $def) {
@@ -356,6 +346,17 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         return $date->copy()->locale('es')->isoFormat('dddd D [de] MMMM');
     }
 
+    public static function branchPlace(?\App\Models\Branch $branch): string
+    {
+        if (!$branch) {
+            return '';
+        }
+
+        $where = implode(', ', array_filter([trim((string) $branch->address), trim((string) $branch->district)]));
+
+        return $where !== '' && !str_contains($branch->name, $where) ? $branch->name . ' (' . $where . ')' : $branch->name;
+    }
+
     public static function appointmentVars(Tenant $tenant, Appointment $appointment): array
     {
         $appointment->loadMissing(['customer', 'service', 'professional', 'branch', 'dependent']);
@@ -370,7 +371,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             'Fecha'       => self::longDate($local),
             'Hora'        => Packages::hour($local->format('H:i')),
             'Profesional' => $appointment->professional?->display_name ?? '',
-            'Sede'        => $appointment->branch?->name ?? '',
+            'Sede'        => self::branchPlace($appointment->branch),
             'Código'      => $appointment->code,
             'Enlace'      => AppointmentLinks::url($appointment),
             'Videollamada' => VideoLinks::for($appointment) ?? '',
@@ -383,10 +384,6 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
     public static function queue(Tenant $tenant, string $kind, ?Customer $customer, array $vars, array $extra = []): ?object
     {
         try {
-            if (!self::ready()) {
-                return null;
-            }
-
             $settings = self::settings($tenant->id)[$kind] ?? null;
 
             if (!$settings || (!$settings['enabled'] && empty($extra['force']))) {
@@ -416,7 +413,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
                 'user'        => $extra['user'] ?? null,
             ];
 
-            $channel = WhatsApp::ready() ? WhatsApp::channel($tenant) : 'email';
+            $channel = WhatsApp::channel($tenant);
 
             if ($channel !== 'email' && $data['dedupe_key'] && DB::table('messages')->where('tenant_id', $tenant->id)->whereIn('dedupe_key', [$data['dedupe_key'], 'wa:' . $data['dedupe_key']])->exists()) {
                 return null;
@@ -516,10 +513,6 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
     {
         $done = ['sent' => 0, 'failed' => 0, 'not_sent' => 0];
 
-        if (!self::ready()) {
-            return $done;
-        }
-
         foreach (self::due($tenantId)->orderBy('created_at')->limit($limit)->get() as $message) {
             $claimed = DB::table('messages')->where('id', $message->id)->where('status', $message->status)->where('attempts', $message->attempts)
                 ->update(['attempts' => $message->attempts + 1, 'updated_at' => now()]);
@@ -537,7 +530,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
 
     public static function marketingAllowed(object $message): bool
     {
-        if (!$message->customer_id || !Schema::hasTable('customer_consents')) {
+        if (!$message->customer_id) {
             return true;
         }
 
@@ -703,10 +696,6 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
     public static function releaseSeries(Tenant $tenant, array $held, string $seriesKey, ?string $label = null): void
     {
         try {
-            if (!self::ready()) {
-                return;
-            }
-
             $booked = collect($held)->filter(fn (array $h) => $h['from'] === null && in_array($h['to'], [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED], true))->pluck('appointment');
             $cancelled = collect($held)->filter(fn (array $h) => $h['to'] === AppointmentFlow::CANCELLED && $h['from'] !== $h['to'] && $h['appointment']->starts_at->isFuture())->pluck('appointment');
             $other = collect($held)->reject(fn (array $h) => ($h['from'] === null && in_array($h['to'], [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED], true)) || $h['to'] === AppointmentFlow::CANCELLED);
@@ -758,7 +747,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
     public static function appointmentChanged(Tenant $tenant, Appointment $appointment, ?string $from, string $to): void
     {
         try {
-            if (!self::ready() || !$appointment->customer_id) {
+            if (!$appointment->customer_id) {
                 return;
             }
 
@@ -815,7 +804,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
     public static function receipt(Tenant $tenant, object $sale, ?User $user = null, bool $force = false): ?object
     {
         try {
-            if (!self::ready() || !$sale->customer_id) {
+            if (!$sale->customer_id) {
                 return null;
             }
 
@@ -885,7 +874,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
     public static function waitlistSlot(Tenant $tenant, Appointment $appointment, ?\App\Models\WaitlistEntry $only = null): void
     {
         try {
-            if (!self::ready() || !$appointment->starts_at->isFuture()) {
+            if (!$appointment->starts_at->isFuture()) {
                 return;
             }
 
@@ -905,10 +894,6 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
 
     public static function waitlistNotice(Tenant $tenant, \App\Models\WaitlistEntry $entry, ?User $user): array
     {
-        if (!self::ready()) {
-            return ['sent' => false, 'blocked' => true, 'message' => 'Los mensajes aún no están disponibles: falta actualizar la base de datos.'];
-        }
-
         $entry->loadMissing(['customer', 'service', 'branch', 'professional']);
         $day = Waitlist::slots($tenant, $entry, 1)['days'][0] ?? null;
         $group = $day['groups'][0] ?? null;
@@ -931,10 +916,6 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
 
     public static function recallNotice(Tenant $tenant, \App\Models\Recall $recall, ?User $user): array
     {
-        if (!self::ready()) {
-            return ['sent' => false, 'blocked' => true, 'message' => 'Los mensajes aún no están disponibles: falta actualizar la base de datos.'];
-        }
-
         $recall->loadMissing('customer');
         $message = self::queue($tenant, 'recall_due', $recall->customer, [
             'Control' => $recall->label ?: 'control',
@@ -1036,7 +1017,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
     public static function generate(Tenant $tenant, bool $force = false): void
     {
         try {
-            if (!self::ready() || (!self::emailReady($tenant->id) && !(WhatsApp::connected($tenant->id) && WhatsApp::channel($tenant) !== 'email') && !Sms::connected($tenant->id)) || (!$force && !Cache::add(TenantKeys::for($tenant->id, 'messaging-generate'), 1, 300))) {
+            if ((!self::emailReady($tenant->id) && !(WhatsApp::connected($tenant->id) && WhatsApp::channel($tenant) !== 'email') && !Sms::connected($tenant->id)) || (!$force && !Cache::add(TenantKeys::for($tenant->id, 'messaging-generate'), 1, 300))) {
                 return;
             }
 
@@ -1066,29 +1047,27 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
                 }
             }
 
-            if (($settings['package_expiring']['enabled'] || Notifier::available()) && Packages::ready()) {
-                $days = max(1, (int) ($settings['package_expiring']['options']['days'] ?? 7));
+            $days = max(1, (int) ($settings['package_expiring']['options']['days'] ?? 7));
 
-                foreach (DB::table('customer_packages')->where('tenant_id', $tenant->id)->where('status', 'active')
-                    ->where('expires_at', '>', now()->toIso8601String())->where('expires_at', '<=', now()->addDays($days)->toIso8601String())->limit(300)->get() as $package) {
-                    $left = (int) DB::table('customer_package_items')->where('customer_package_id', $package->id)->selectRaw('sum(sessions_total - sessions_used) as left_count')->value('left_count');
+            foreach (DB::table('customer_packages')->where('tenant_id', $tenant->id)->where('status', 'active')
+                ->where('expires_at', '>', now()->toIso8601String())->where('expires_at', '<=', now()->addDays($days)->toIso8601String())->limit(300)->get() as $package) {
+                $left = (int) DB::table('customer_package_items')->where('customer_package_id', $package->id)->selectRaw('sum(sessions_total - sessions_used) as left_count')->value('left_count');
 
-                    if ($left <= 0) {
-                        continue;
-                    }
-
-                    Notifier::packageAlert($tenant, $package, 'expiring', $left, Carbon::parse($package->expires_at)->setTimezone($timezone));
-
-                    if (!$settings['package_expiring']['enabled']) {
-                        continue;
-                    }
-
-                    self::queue($tenant, 'package_expiring', Customer::find($package->customer_id), [
-                        'Paquete'  => $package->name,
-                        'Sesiones' => Packages::sessions($left),
-                        'Vence'    => self::longDate(Carbon::parse($package->expires_at)->setTimezone($timezone)),
-                    ], ['entity_type' => 'package', 'entity_id' => $package->id, 'dedupe_key' => "pkgexp:{$package->id}:" . Carbon::parse($package->expires_at)->format('Ymd')]);
+                if ($left <= 0) {
+                    continue;
                 }
+
+                Notifier::packageAlert($tenant, $package, 'expiring', $left, Carbon::parse($package->expires_at)->setTimezone($timezone));
+
+                if (!$settings['package_expiring']['enabled']) {
+                    continue;
+                }
+
+                self::queue($tenant, 'package_expiring', Customer::find($package->customer_id), [
+                    'Paquete'  => $package->name,
+                    'Sesiones' => Packages::sessions($left),
+                    'Vence'    => self::longDate(Carbon::parse($package->expires_at)->setTimezone($timezone)),
+                ], ['entity_type' => 'package', 'entity_id' => $package->id, 'dedupe_key' => "pkgexp:{$package->id}:" . Carbon::parse($package->expires_at)->format('Ymd')]);
             }
 
             if ($settings['membership_expiring']['enabled'] && Memberships::enabled($tenant)) {
@@ -1104,13 +1083,13 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
                 }
             }
 
-            if ($settings['recall_due']['enabled'] && Schema::hasTable('recalls')) {
+            if ($settings['recall_due']['enabled']) {
                 $days = max(0, (int) ($settings['recall_due']['options']['days'] ?? Recalls::noticeDays($tenant)));
                 $today = now($timezone)->startOfDay();
 
                 foreach (\App\Models\Recall::where('tenant_id', $tenant->id)->whereIn('status', \App\Models\Recall::OPEN)
                     ->whereBetween('due_date', [$today->format('Y-m-d'), $today->copy()->addDays($days)->format('Y-m-d')])
-                    ->when(Schema::hasTable('customer_consents'), fn ($q) => $q->whereNotExists(fn ($c) => $c->select(DB::raw(1))->from('customer_consents as cc')->whereColumn('cc.customer_id', 'recalls.customer_id')->where('cc.channel', 'email')->where('cc.granted', false)))
+                    ->whereNotExists(fn ($c) => $c->select(DB::raw(1))->from('customer_consents as cc')->whereColumn('cc.customer_id', 'recalls.customer_id')->where('cc.channel', 'email')->where('cc.granted', false))
                     ->with('customer')->limit(300)->get() as $recall) {
                     self::queue($tenant, 'recall_due', $recall->customer, [
                         'Control' => $recall->label ?: 'control',

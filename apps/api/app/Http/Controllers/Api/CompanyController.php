@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Tenant;
@@ -11,12 +12,11 @@ use Illuminate\Support\Str;
 
 class CompanyController extends Controller
 {
+    use ResolvesTenant;
+
     private function tenant(Request $request): Tenant
     {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403, 'Esta cuenta no pertenece a una empresa.');
-
-        return $tenant->loadMissing(['settings', 'activeSubscription.plan', 'businessType', 'company']);
+        return $this->currentTenant($request, ['settings', 'activeSubscription.plan', 'businessType', 'company'], 403, self::NO_COMPANY);
     }
 
     public function show(Request $request)
@@ -118,7 +118,7 @@ class CompanyController extends Controller
                 'business_type' => $tenant->businessType?->name,
                 'member_since'  => $tenant->created_at?->copy()->setTimezone($timezone)->format('Y-m-d'),
                 'contact_email' => DB::table('tenant_contacts')->where('tenant_id', $tenant->id)->orderBy('created_at')->value('email') ?? DB::table('users')->where('tenant_id', $tenant->id)->where('is_owner', true)->value('email'),
-                'currency'      => \App\Support\Currency::ready() ? \App\Support\Currency::present(\App\Support\Currency::of($tenant)) : null,
+                'currency'      => \App\Support\Currency::present(\App\Support\Currency::of($tenant)),
             ],
             'company' => [
                 'legal_name' => $company?->legal_name,

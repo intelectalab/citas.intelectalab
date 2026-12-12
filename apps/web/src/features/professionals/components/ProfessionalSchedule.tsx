@@ -352,7 +352,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
                         const nameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? 'otra sede';
                         return (
                           <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500" data-day-hints={day.weekday}>
-                            <span data-branch-hours>{open.length ? `Sede: ${open.map((h) => `${h.starts}–${h.ends}`).join(', ')}` : 'Sede cerrada'}</span>
+                            <span data-branch-hours>{open.length ? `Sede: ${open.map((h) => `${h.starts}–${h.ends}`).join(', ')}` : branchHours.some((h) => h.branch_id === branchId) ? 'Sede cerrada' : 'La sede no tiene horario fijo'}</span>
                             {elsewhere.length > 0 && (
                               <span data-other-branch className="text-amber-700">En {elsewhere.map((r) => `${nameOf(r.branch_id)} ${r.starts}–${r.ends}`).join(', ')}</span>
                             )}

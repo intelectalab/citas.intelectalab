@@ -7,7 +7,6 @@ use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class Cancellations
@@ -23,15 +22,6 @@ class Cancellations
     ];
 
     public const OFFER_DEFAULTS = ['enabled' => false, 'percent' => 50, 'months' => 2, 'reasons' => ['price', 'not_using', 'hard']];
-
-    public const NOT_READY = 'Falta actualizar la base de datos para dar de baja la empresa: ejecuta php artisan migrate.';
-
-    public static function ready(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= Subscriptions::ready() && Schema::hasTable('saas_cancellations') && Schema::hasColumn('subscriptions', 'cancel_at');
-    }
 
     public static function offerConfig(): array
     {
@@ -81,7 +71,7 @@ class Cancellations
     {
         $price = Subscriptions::price($plan, $cycle);
 
-        if (self::ready() && $cycle === 'monthly' && (int) $subscription->discount_cycles > 0 && (float) $subscription->discount_percent > 0) {
+        if ($cycle === 'monthly' && (int) $subscription->discount_cycles > 0 && (float) $subscription->discount_percent > 0) {
             $price = round($price * (100 - (float) $subscription->discount_percent) / 100, 2);
         }
 
@@ -92,7 +82,7 @@ class Cancellations
 
     public static function usedDiscount(Subscription $subscription, string $cycle): array
     {
-        if (!self::ready() || $cycle !== 'monthly' || (int) $subscription->discount_cycles <= 0) {
+        if ($cycle !== 'monthly' || (int) $subscription->discount_cycles <= 0) {
             return [];
         }
 
@@ -103,7 +93,7 @@ class Cancellations
 
     public static function scheduled(string $subscriptionId): ?object
     {
-        return self::ready() ? DB::table('saas_cancellations')->where('subscription_id', $subscriptionId)->where('status', 'scheduled')->orderByDesc('created_at')->first() : null;
+        return DB::table('saas_cancellations')->where('subscription_id', $subscriptionId)->where('status', 'scheduled')->orderByDesc('created_at')->first();
     }
 
     public static function effectiveDate(Subscription $subscription): Carbon
@@ -115,7 +105,6 @@ class Cancellations
 
     public static function request(Subscription $subscription, User $user, string $reason, ?string $details, bool $acceptOffer): array
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
 
         if (!isset(self::REASONS[$reason])) {
             throw ValidationException::withMessages(['reason' => 'Elige por qué te vas.']);
@@ -184,7 +173,6 @@ class Cancellations
 
     public static function resume(Subscription $subscription): void
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
         $row = self::scheduled($subscription->id);
 
         if (!$row) {
@@ -209,10 +197,6 @@ class Cancellations
 
     public static function runDue(): int
     {
-        if (!self::ready()) {
-            return 0;
-        }
-
         $count = 0;
 
         foreach (Subscription::whereNotNull('cancel_at')->where('cancel_at', '<=', now())->where('status', '!=', 'canceled')->get() as $subscription) {
@@ -229,10 +213,6 @@ class Cancellations
 
     public static function present(Subscription $subscription): ?array
     {
-        if (!self::ready()) {
-            return null;
-        }
-
         $row = self::scheduled($subscription->id);
 
         return [
@@ -246,10 +226,6 @@ class Cancellations
 
     public static function forPlatform(int $limit = 200): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         return DB::table('saas_cancellations as c')
             ->join('tenants as t', 't.id', '=', 'c.tenant_id')
             ->leftJoin('users as u', 'u.id', '=', 'c.requested_by')

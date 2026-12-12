@@ -8,10 +8,11 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { CustomerLink } from '@/app/components/common/PersonLink';
 import { PagedList } from '@/app/components/common/Pager';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { AlertTriangle, Ban, CalendarCheck, CalendarClock, Clock, Copy, Loader2, Mail, MailCheck, Megaphone, MessageCircle, Pencil, Send, Ticket, User, Users } from 'lucide-react';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
@@ -36,23 +37,15 @@ const FILTERS: { id: Filter; label: string; match: (r: Recipient) => boolean }[]
 export default function CampaignDetail() {
   const { id } = useParams<{ id: string }>();
   const { can } = useAuth();
-  const [data, setData] = useState<Detail | null>(null);
   const [options, setOptions] = useState<CampaignOptions | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const router = useRouter();
   const [form, setForm] = useState<'edit' | 'duplicate' | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = useCallback(() => {
-    api.get<Detail>(`/campaigns/${id}`)
-      .then((res) => { setData(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudo cargar la campaña.')));
-  }, [id]);
-
-  useEffect(() => { load(); }, [load]);
+  const { data, error, setError, reload: load } = useLoad<Detail>(() => api.get<Detail>(`/campaigns/${id}`).then((res) => res.data), [id], (err) => apiError(err, 'No se pudo cargar la campaña.'));
 
   const cancel = async () => {
     setConfirmCancel(false);

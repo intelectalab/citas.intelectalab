@@ -8,7 +8,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -32,7 +31,7 @@ class PlatformWhatsApp
 
     public static function row(): ?object
     {
-        self::$loaded ??= [Schema::hasTable('platform_integrations') ? DB::table('platform_integrations')->where('kind', 'whatsapp')->first() : null];
+        self::$loaded ??= [DB::table('platform_integrations')->where('kind', 'whatsapp')->first()];
 
         return self::$loaded[0];
     }
@@ -173,9 +172,7 @@ class PlatformWhatsApp
 
     public static function remove(): void
     {
-        if (Schema::hasTable('platform_integrations')) {
-            DB::table('platform_integrations')->where('kind', 'whatsapp')->delete();
-        }
+        DB::table('platform_integrations')->where('kind', 'whatsapp')->delete();
 
         self::forget();
     }

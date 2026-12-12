@@ -79,7 +79,7 @@ class RegisterTenantController extends Controller
             SignupGuard::lockEmail($validated['email']);
 
             $result = TenantProvisioner::provision([
-                'name'             => $validated['company_name'],
+                'name'             => trim((string) ($validated['commercial_name'] ?? '')) ?: $validated['company_name'],
                 'legal_name'       => $validated['company_name'],
                 'trade_name'       => $validated['commercial_name'] ?? $validated['company_name'],
                 'tax_id'           => $validated['ruc'],
@@ -112,7 +112,7 @@ class RegisterTenantController extends Controller
             'heard_from' => $validated['heard_from'] ?? null,
         ]);
 
-        if (!empty($validated['sample_data']) && \App\Support\SampleData::ready()) {
+        if (!empty($validated['sample_data'])) {
             try {
                 \App\Support\Rls::asTenant($result['tenant']->id, fn () => \App\Support\SampleData::create($result['tenant']->fresh(), $result['user']));
             } catch (\Throwable $e) {
@@ -122,6 +122,7 @@ class RegisterTenantController extends Controller
 
         \App\Support\Referrals::attach($result['tenant'], $validated['ref'] ?? null, $validated['email']);
 
+        $result['user']->forceFill(['last_login_at' => now()])->saveQuietly();
         $token = $result['user']->createToken('auth_token')->plainTextToken;
 
         return response()->json([

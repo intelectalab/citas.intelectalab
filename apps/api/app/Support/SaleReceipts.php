@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class SaleReceipts
 {
@@ -45,7 +44,7 @@ class SaleReceipts
         $branch = DB::table('branches')->where('id', $sale->branch_id)->value('name');
         $invoice = Invoicing::ofSale($sale->id);
         $coupon = Coupons::ofSale($sale->id, $currency);
-        $items = DB::table('sale_items')->where('sale_id', $sale->id)->when(Schema::hasColumn('sale_items', 'position'), fn ($q) => $q->orderBy('position'))->get();
+        $items = DB::table('sale_items')->where('sale_id', $sale->id)->orderBy('position')->get();
         $payments = DB::table('payments')->where('sale_id', $sale->id)->where('status', 'confirmed')->where('amount', '>', 0)->orderBy('created_at')->get(['method', 'amount']);
         $labels = Sales::METHODS + Sales::OTHER_METHODS;
         $date = Carbon::parse($sale->paid_at ?? $sale->created_at)->setTimezone($zone)->locale('es')->isoFormat('D [de] MMMM [de] YYYY, HH:mm');

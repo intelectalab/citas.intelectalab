@@ -16,8 +16,6 @@ class PasswordController extends Controller
     {
         $email = $request->validate(['email' => 'required|email|max:190'], ['email.required' => 'Escribe tu correo.', 'email.email' => 'Ese correo no es válido.'])['email'];
 
-        abort_unless(AccountSecurity::ready(), 503, 'Falta actualizar la base de datos: ejecuta php artisan migrate.');
-
         if (!PlatformMail::ready()) {
             return response()->json(['message' => 'La recuperación por correo todavía no está disponible. Pídele al administrador de tu empresa (o a la sede donde te atiendes) que te asigne una contraseña nueva.', 'code' => 'MAIL_NOT_READY'], 503);
         }
@@ -31,7 +29,7 @@ class PasswordController extends Controller
 
     public function show(string $token)
     {
-        $info = AccountSecurity::ready() ? AccountSecurity::resetInfo($token) : null;
+        $info = AccountSecurity::resetInfo($token);
         abort_unless($info, 404, 'Este enlace ya no sirve: venció o ya se usó. Pide uno nuevo.');
 
         return response()->json($info);

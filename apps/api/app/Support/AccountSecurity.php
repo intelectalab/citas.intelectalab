@@ -66,7 +66,7 @@ class AccountSecurity
 
     public static function lockedMinutes(User|Customer $account): ?int
     {
-        if (!self::ready() || !$account->locked_until || Carbon::parse($account->locked_until)->isPast()) {
+        if (!$account->locked_until || Carbon::parse($account->locked_until)->isPast()) {
             return null;
         }
 
@@ -87,12 +87,12 @@ class AccountSecurity
 
     public static function lockMinutesFor(User|Customer $account): int
     {
-        $recent = Schema::hasTable('audit_events') ? (int) Rls::bypass(fn () => DB::table('audit_events')
+        $recent = (int) Rls::bypass(fn () => DB::table('audit_events')
             ->where('action', 'auth.locked')
             ->where('entity_type', self::type($account))
             ->where('entity_id', $account->id)
             ->where('created_at', '>', now()->subDay())
-            ->count()) : 0;
+            ->count());
 
         return min(self::LOCK_MINUTES_CAP, self::LOCK_MINUTES * (2 ** min($recent, 5)));
     }
@@ -114,13 +114,6 @@ class AccountSecurity
 
     private const ALL_SOURCES = '*todos';
 
-    public static function locksReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= self::ready() && Schema::hasColumn('customers', 'pending_email');
-    }
-
     public static function source(Request $request): string
     {
         $device = (string) $request->input('device_id', '');
@@ -137,10 +130,6 @@ class AccountSecurity
 
     public static function lockedFor(Request $request, User|Customer $account): ?int
     {
-        if (!self::locksReady()) {
-            return self::lockedMinutes($account);
-        }
-
         $until = self::lockRows($account)
             ->whereIn('token_hash', [self::hash(self::source($request)), self::hash(self::ALL_SOURCES)])
             ->whereNotNull('used_at')
@@ -152,13 +141,7 @@ class AccountSecurity
 
     public static function failed(Request $request, User|Customer $account): void
     {
-        if (!self::ready() || self::lockedFor($request, $account)) {
-            return;
-        }
-
-        if (!self::locksReady()) {
-            self::failedWholeAccount($request, $account);
-
+        if (self::lockedFor($request, $account)) {
             return;
         }
 
@@ -216,24 +199,6 @@ class AccountSecurity
         ]);
     }
 
-    private static function failedWholeAccount(Request $request, User|Customer $account): void
-    {
-        $count = (int) $account->failed_logins + 1;
-        $values = ['failed_logins' => $count];
-        $max = self::maxAttempts($account);
-        $minutes = $count >= $max ? self::lockMinutesFor($account) : 0;
-
-        if ($count >= $max) {
-            $values = ['failed_logins' => 0, 'locked_until' => now()->addMinutes($minutes)];
-        }
-
-        $account->forceFill($values)->saveQuietly();
-
-        if ($count >= $max) {
-            self::lockedNotice($request, $account, $max, $minutes, 'account');
-        }
-    }
-
     private static function lockedNotice(Request $request, User|Customer $account, int $attempts, int $minutes, string $scope): void
     {
         Audit::log($request, 'auth.locked', [
@@ -266,11 +231,7 @@ class AccountSecurity
 
     public static function succeeded(User|Customer $account, ?Request $request = null): void
     {
-        if (!self::ready()) {
-            return;
-        }
-
-        if (self::locksReady() && $request) {
+        if ($request) {
             self::lockRows($account)->where('token_hash', self::hash(self::source($request)))->delete();
             $until = self::lockRows($account)->whereNotNull('used_at')->where('expires_at', '>', now())->max('expires_at');
 
@@ -288,21 +249,19 @@ class AccountSecurity
 
     public static function unlock(User|Customer $account): void
     {
-        if (self::locksReady()) {
-            self::lockRows($account)->delete();
-        }
+        self::lockRows($account)->delete();
 
         $account->forceFill(['failed_logins' => 0, 'locked_until' => null])->saveQuietly();
     }
 
     public static function codeRequired(User|Customer $account): bool
     {
-        if (!self::ready() || !PlatformMail::ready()) {
+        if (!PlatformMail::ready()) {
             return false;
         }
 
         if ($account instanceof Customer) {
-            return self::locksReady() && (bool) $account->verify_email_on_login && !$account->email_verified_at;
+            return (bool) $account->verify_email_on_login && !$account->email_verified_at;
         }
 
         if ($account->mfa_mode === 'off') {
@@ -329,7 +288,7 @@ class AccountSecurity
 
     public static function trusted(User|Customer $account, ?string $device): bool
     {
-        if (!$device || !self::ready()) {
+        if (!$device) {
             return false;
         }
 
@@ -552,7 +511,7 @@ class AccountSecurity
 
     public static function trustedCount(User|Customer $account): int
     {
-        return self::ready() ? DB::table('account_tokens')->where('kind', 'trusted_device')->where('account_type', self::type($account))->where('account_id', $account->id)->where('expires_at', '>', now())->count() : 0;
+        return DB::table('account_tokens')->where('kind', 'trusted_device')->where('account_type', self::type($account))->where('account_id', $account->id)->where('expires_at', '>', now())->count();
     }
 
     public static function resetSecondFactor(User|Customer $account): int
@@ -679,11 +638,7 @@ class AccountSecurity
             DB::table('account_tokens')->where('id', $row->id)->update(['used_at' => now()]);
             DB::table('account_tokens')->whereIn('kind', ['reset', 'invite'])->where('account_type', $row->account_type)->where('account_id', $account->id)->whereNull('used_at')->update(['used_at' => now()]);
 
-            $values = ['password_hash' => Hash::make($password), 'failed_logins' => 0, 'locked_until' => null];
-
-            if ($account instanceof Customer || Schema::hasColumn('users', 'must_change_password')) {
-                $values['must_change_password'] = false;
-            }
+            $values = ['password_hash' => Hash::make($password), 'failed_logins' => 0, 'locked_until' => null, 'must_change_password' => false];
 
             $account->forceFill($values)->saveQuietly();
             $account->tokens()->delete();
@@ -707,9 +662,9 @@ class AccountSecurity
         return ['account' => $account, 'invite' => $row->kind === 'invite'];
     }
 
-    public static function invite(User $user, Tenant $tenant, bool $card): bool
+    public static function invite(User $user, ?Tenant $tenant, bool $card): bool
     {
-        if (!self::ready() || !PlatformMail::ready()) {
+        if (!PlatformMail::ready()) {
             return false;
         }
 
@@ -727,12 +682,13 @@ class AccountSecurity
         ]);
 
         $url = rtrim((string) config('app.frontend_url'), '/') . '/restablecer/' . $token;
-        $tenant->loadMissing(['settings', 'businessType']);
+        $tenant?->loadMissing(['settings', 'businessType']);
+        $place = $tenant ? $tenant->name : 'la administración de ' . PlatformMail::productName();
 
         return PlatformMail::trySend(
             $user->email,
-            'Te damos la bienvenida a ' . $tenant->name,
-            '<p>Hola ' . e($user->first_name) . ':</p><p>Ya está lista la cuenta de <strong>' . e($tenant->name) . '</strong> en ' . e(PlatformMail::productName()) . '. Entras con este correo y una contraseña que eliges tú.</p>'
+            'Te damos la bienvenida a ' . $place,
+            '<p>Hola ' . e($user->first_name) . ':</p><p>Ya está lista la cuenta de <strong>' . e($place) . '</strong> en ' . e(PlatformMail::productName()) . '. Entras con este correo y una contraseña que eliges tú.</p>'
                 . '<p><a href="' . e($url) . '">Crear mi contraseña</a></p>'
                 . ($card ? '<p>Después te pediremos autorizar tu tarjeta en Mercado Pago para el pago del plan. Ahí la escribes tú; nadie más la ve.</p>' : '')
                 . '<p>El enlace vale ' . self::INVITE_DAYS . ' días. Si vence, pídenos uno nuevo.</p>',
@@ -746,7 +702,7 @@ class AccountSecurity
 
     public static function portalLink(?Tenant $tenant): bool
     {
-        if (!$tenant || !self::locksReady() || !PlatformMail::ready()) {
+        if (!$tenant || !PlatformMail::ready()) {
             return false;
         }
 
@@ -764,9 +720,7 @@ class AccountSecurity
 
     public static function markEmailVerified(Customer $customer): void
     {
-        if (self::locksReady()) {
-            $customer->forceFill(['email_verified_at' => now(), 'verify_email_on_login' => false])->saveQuietly();
-        }
+        $customer->forceFill(['email_verified_at' => now(), 'verify_email_on_login' => false])->saveQuietly();
     }
 
     public static function inviteCustomer(Customer $customer, Tenant $tenant): bool
@@ -907,8 +861,8 @@ class AccountSecurity
             && ($tenant = self::tenantOf($account)) && self::adminRule($tenant);
 
         return [
-            'mfa_mode'      => self::ready() ? ($account->mfa_mode ?? null) : null,
-            'mfa_active'    => self::ready() && $account instanceof User && $account->mfa_mode !== 'off' && ($account->mfa_mode === 'required' || $tenantRequired),
+            'mfa_mode'      => $account->mfa_mode ?? null,
+            'mfa_active'    => $account instanceof User && $account->mfa_mode !== 'off' && ($account->mfa_mode === 'required' || $tenantRequired),
             'locked_until'  => self::lockedMinutes($account) ? Carbon::parse($account->locked_until)->toIso8601String() : null,
             'locked_minutes' => self::lockedMinutes($account),
             'trusted_devices' => self::trustedCount($account),

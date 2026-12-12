@@ -48,7 +48,7 @@ class AuditController extends Controller
         if ($scope === 'own') {
             $query->where('actor_user_id', $user->id);
         } elseif ($branch !== null) {
-            Audit::hasColumn('branch_id') ? $query->where('branch_id', $branch) : $query->whereRaw('false');
+            $query->where('branch_id', $branch);
         }
 
         if (!empty($validated['actor_id'])) {
@@ -81,7 +81,7 @@ class AuditController extends Controller
             'entities'  => $facets->map(fn ($f) => $f->entity_type ?? 'none')->unique()->map(fn ($type) => ['value' => $type, 'label' => AuditEntities::label($type === 'none' ? null : $type)])->sortBy('label')->values(),
             'actions'   => $facets->pluck('action')->unique()->map(fn ($action) => ['value' => $action, 'label' => Audit::describe($action)[0]])->sortBy('label')->values(),
             'truncated' => $events->count() > $limit,
-            'ready'     => Audit::hasColumn('actor_type'),
+            'ready'     => true,
             'scope'     => $scope === 'own' ? 'own' : ($branch !== null ? 'branch' : 'tenant'),
             'areas'     => Audit::AREAS,
         ]);
@@ -101,46 +101,13 @@ class AuditController extends Controller
         $to = isset($validated['to']) ? Carbon::parse($validated['to'], 'America/Lima')->endOfDay() : now('America/Lima')->endOfDay();
         $limit = (int) ($validated['limit'] ?? self::MAX_ROWS);
 
-        if (\App\Support\PlatformLog::ready()) {
-            $log = \App\Support\PlatformLog::list(['from' => $from, 'to' => $to, 'tenant_id' => $validated['tenant_id'] ?? null, 'code' => $request->input('code')], $limit);
+        $log = \App\Support\PlatformLog::list(['from' => $from, 'to' => $to, 'tenant_id' => $validated['tenant_id'] ?? null, 'code' => $request->input('code')], $limit);
 
-            return response()->json($log + [
-                'ready'    => true,
-                'separate' => true,
-                'tenants'  => Tenant::orderBy('name')->get(['id', 'name']),
-                'areas'    => Audit::AREAS,
-            ]);
-        }
-
-        $query = AuditEvent::query()
-            ->select('audit_events.*')
-            ->leftJoin('users as actor', 'actor.id', '=', 'audit_events.actor_user_id')
-            ->where(function ($scope) {
-                $scope->where(fn ($q) => $q->whereNotNull('audit_events.actor_user_id')->whereNull('actor.tenant_id'));
-
-                if (Audit::hasColumn('impersonator_user_id')) {
-                    $scope->orWhereNotNull('audit_events.impersonator_user_id');
-                }
-
-                if (Audit::hasColumn('actor_type')) {
-                    $scope->orWhere('audit_events.actor_type', 'platform');
-                }
-            })
-            ->whereBetween('audit_events.created_at', [$from->utc(), $to->utc()])
-            ->orderByDesc('audit_events.created_at');
-
-        if (!empty($validated['tenant_id'])) {
-            $query->where('audit_events.tenant_id', $validated['tenant_id']);
-        }
-
-        $events = $query->limit($limit + 1)->get();
-
-        return response()->json([
-            'events'    => Audit::present($events->take($limit)),
-            'truncated' => $events->count() > $limit,
-            'ready'     => Audit::hasColumn('actor_type'),
-            'tenants'   => Tenant::orderBy('name')->get(['id', 'name']),
-            'areas'     => Audit::AREAS,
+        return response()->json($log + [
+            'ready'    => true,
+            'separate' => true,
+            'tenants'  => Tenant::orderBy('name')->get(['id', 'name']),
+            'areas'    => Audit::AREAS,
         ]);
     }
 }

@@ -44,7 +44,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
     first_name: '',
     last_name: '',
     birth_date: '',
-    biological_sex: 'M',
+    biological_sex: '',
     blood_type: '',
     type_document_id: '',
     document_number: '',
@@ -81,7 +81,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
         first_name: initialData.first_name || '',
         last_name: initialData.last_name || '',
         birth_date: initialData.birth_date ? initialData.birth_date.split('T')[0] : '',
-        biological_sex: initialData.biological_sex || 'M',
+        biological_sex: initialData.biological_sex || '',
         blood_type: initialData.blood_type || '',
         type_document_id: initialData.type_document_id || '',
         document_number: initialData.document_number || '',
@@ -106,7 +106,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
         first_name: '',
         last_name: '',
         birth_date: '',
-        biological_sex: 'M',
+        biological_sex: '',
         blood_type: '',
         type_document_id: '',
         document_number: '',
@@ -268,7 +268,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">{clinical ? 'Sexo Biológico' : 'Sexo'}</label>
                           <Select
                             ariaLabel="Sexo"
-                            clearable={false}
+                            placeholder="Sin indicar"
                             value={form.biological_sex}
                             onChange={(e) => setForm({ ...form, biological_sex: String(e.target.value) })}
                             options={[{ value: 'M', label: 'Masculino' }, { value: 'F', label: 'Femenino' }]}

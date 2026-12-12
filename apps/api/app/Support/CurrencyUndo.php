@@ -42,10 +42,6 @@ class CurrencyUndo
 
     public static function check(Tenant $tenant, object $change): array
     {
-        if (!CurrencySnapshots::ready()) {
-            return ['can' => false, 'reason' => Currency::NOT_READY, 'skipped' => []];
-        }
-
         if ($change->reverted_at) {
             return ['can' => false, 'reason' => 'Este cambio ya se deshizo.', 'skipped' => []];
         }

@@ -7,7 +7,6 @@ use App\Models\Subscription;
 use App\Models\SubscriptionInvoice;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class SaasEvents
@@ -26,18 +25,6 @@ class SaasEvents
 
     public const MOVEMENTS = ['new', 'expansion', 'contraction', 'churn', 'reactivation'];
 
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('saas_events');
-    }
-
-    public static function forget(): void
-    {
-        self::$ready = null;
-    }
-
     public static function mrrOf(?Subscription $subscription): float
     {
         if (!$subscription || !$subscription->plan) {
@@ -51,10 +38,6 @@ class SaasEvents
 
     public static function reconcile(): int
     {
-        if (!self::ready()) {
-            return 0;
-        }
-
         $fixed = 0;
 
         foreach (Rls::bypass(fn () => DB::table('subscriptions')->distinct()->pluck('tenant_id')) as $tenantId) {
@@ -77,10 +60,6 @@ class SaasEvents
 
     public static function record(string $tenantId, ?string $hint = null, array $extra = []): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
         try {
             return Rls::bypass(fn () => DB::transaction(function () use ($tenantId, $hint, $extra) {
                 $subscription = Subscriptions::latest($tenantId);
@@ -153,10 +132,6 @@ class SaasEvents
 
     public static function bookedMrr(?Carbon $at = null): float
     {
-        if (!self::ready()) {
-            return 0.0;
-        }
-
         $at ??= now();
 
         return round((float) Rls::bypass(fn () => DB::selectOne('SELECT coalesce(sum(mrr_after), 0) AS total FROM (SELECT DISTINCT ON (tenant_id) tenant_id, mrr_after FROM saas_events WHERE occurred_at <= ? ORDER BY tenant_id, occurred_at DESC, seq DESC) AS last', [$at])->total), 2);
@@ -175,10 +150,6 @@ class SaasEvents
     public static function movements(Carbon $from, Carbon $to): array
     {
         $empty = array_fill_keys(self::MOVEMENTS, 0.0);
-
-        if (!self::ready()) {
-            return ['by_type' => $empty, 'counts' => array_fill_keys(self::MOVEMENTS, 0), 'net' => 0.0, 'start' => 0.0, 'end' => 0.0, 'balanced' => true, 'nrr' => null, 'trials' => ['trials' => 0, 'converted' => 0, 'rate' => null], 'rows' => []];
-        }
 
         $rows = Rls::bypass(fn () => DB::table('saas_events as e')
             ->join('tenants as t', 't.id', '=', 'e.tenant_id')

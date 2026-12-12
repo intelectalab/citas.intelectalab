@@ -8,7 +8,6 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -18,27 +17,11 @@ class DataExports
 {
     public const DAYS = 7;
 
-    public const NOT_READY = 'Falta actualizar la base de datos para preparar el archivo con todos los datos: ejecuta php artisan migrate.';
-
     public const STATUSES = ['queued' => 'En cola', 'running' => 'Preparando', 'ready' => 'Listo', 'failed' => 'No se pudo preparar'];
-
-    private static ?bool $ready = null;
-
-    public static function ready(): bool
-    {
-        return self::$ready ??= Schema::hasTable('data_exports');
-    }
-
-    public static function forget(): void
-    {
-        self::$ready = null;
-    }
 
     public static function request(Tenant $tenant, User $user, ?Request $request = null): object
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
-
-        $busy = DB::table('data_exports')->where('tenant_id', $tenant->id)->when(ReportExports::ready(), fn ($q) => $q->where('kind', 'all'))->whereIn('status', ['queued', 'running'])->where('created_at', '>', now()->subHour())->first();
+        $busy = DB::table('data_exports')->where('tenant_id', $tenant->id)->where('kind', 'all')->whereIn('status', ['queued', 'running'])->where('created_at', '>', now()->subHour())->first();
 
         if ($busy) {
             throw ValidationException::withMessages(['export' => 'Ya estamos preparando un archivo con tus datos. Te avisaremos cuando esté listo.']);
@@ -57,7 +40,7 @@ class DataExports
             'after_data'    => ['title' => 'Todos los datos de la empresa', 'format' => 'xlsx', 'scope' => 'all', 'rows' => 0, 'export_id' => $id],
         ]);
 
-        if ($request && Notifier::available()) {
+        if ($request) {
             $who = trim("{$user->first_name} {$user->last_name}") ?: 'Una persona del equipo';
 
             foreach (array_diff(Notifier::adminIds($tenant->id), [$user->id]) as $adminId) {
@@ -120,10 +103,6 @@ class DataExports
 
     public static function runPending(): array
     {
-        if (!self::ready()) {
-            return ['run' => 0, 'removed' => 0];
-        }
-
         $pending = Rls::bypass(fn () => DB::table('data_exports')->where(fn ($q) => $q->where('status', 'queued')->orWhere(fn ($r) => $r->where('status', 'running')->where('started_at', '<', now()->subMinutes(30))))->where('created_at', '<', now()->subMinute())->get(['id', 'tenant_id']));
 
         $run = TenantJobs::forEachTenant($pending, function (object $row) {
@@ -171,11 +150,7 @@ class DataExports
 
     public static function listFor(string $tenantId): array
     {
-        if (!self::ready()) {
-            return [];
-        }
-
-        return DB::table('data_exports')->where('tenant_id', $tenantId)->when(ReportExports::ready(), fn ($q) => $q->where('kind', 'all'))->orderByDesc('created_at')->limit(10)->get()->map(fn ($row) => self::present($row))->values()->all();
+        return DB::table('data_exports')->where('tenant_id', $tenantId)->where('kind', 'all')->orderByDesc('created_at')->limit(10)->get()->map(fn ($row) => self::present($row))->values()->all();
     }
 
     public static function download(string $id)

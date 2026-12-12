@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\Tenant;
@@ -16,12 +17,11 @@ use Illuminate\Validation\Rule;
 
 class AccessController extends Controller
 {
+    use ResolvesTenant;
+
     private function tenant(Request $request): Tenant
     {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403, 'Esta cuenta no pertenece a una empresa.');
-        abort_unless(Access::ready(), 503, Access::NOT_READY);
-
+        $tenant = $this->currentTenant($request, [], 403, self::NO_COMPANY);
         Access::ensureRoles($tenant);
 
         return $tenant->loadMissing(['settings', 'activeSubscription.plan', 'businessType']);
@@ -120,7 +120,7 @@ class AccessController extends Controller
 
     private function scopeOfRole(Role $role): string
     {
-        return Access::scopeReady() ? $role->scope : (Access::FACTORY[$role->slug]['scope'] ?? 'tenant');
+        return $role->scope;
     }
 
     private function openCashOf(User $user): ?object
@@ -158,7 +158,7 @@ class AccessController extends Controller
         sort($current);
         sort($factory);
 
-        return $current !== $factory || (Access::scopeReady() && $role->scope !== Access::factoryScope($role->slug, Tenant::find($role->tenant_id)));
+        return $current !== $factory || $role->scope !== Access::factoryScope($role->slug, Tenant::find($role->tenant_id));
     }
 
     private function assertNotLastAdmin(Tenant $tenant, User $target): void
@@ -183,7 +183,7 @@ class AccessController extends Controller
 
     private function roleOptions(Tenant $tenant, ?User $actor = null): array
     {
-        $scoped = $actor && Access::ownBranchLimit($actor) !== null && Access::scopeReady();
+        $scoped = $actor && Access::ownBranchLimit($actor) !== null;
 
         return Role::where('tenant_id', $tenant->id)->when($scoped, fn ($q) => $q->where('scope', '!=', 'tenant'))->get()
             ->sortBy(fn (Role $r) => [array_search($r->slug, array_keys(Access::FACTORY), true) === false ? 99 : array_search($r->slug, array_keys(Access::FACTORY), true), $r->name])
@@ -193,7 +193,7 @@ class AccessController extends Controller
                 'name'        => $r->name,
                 'description' => $r->description,
                 'is_system'   => (bool) $r->is_system,
-                'scope'       => Access::scopeReady() ? $r->scope : (Access::FACTORY[$r->slug]['scope'] ?? 'tenant'),
+                'scope'       => $r->scope,
             ])->values()->all();
     }
 
@@ -328,7 +328,7 @@ class AccessController extends Controller
         abort_if($role->slug !== 'professional' && $isProfessional, 422, 'Esta persona atiende citas, así que conserva el rol Profesional. Si necesita hacer algo más, enciéndele esos permisos en su página.');
         abort_if($role->slug === 'manager' && !$branchId, 422, 'Elige la sede que tiene a su cargo.');
 
-        $scope = Access::scopeReady() ? $role->scope : (Access::FACTORY[$role->slug]['scope'] ?? 'tenant');
+        $scope = $role->scope;
         abort_if($scope === 'branch' && !$branchId, 422, "Quien tiene el rol {$role->name} trabaja solo con su sede: elige cuál es.");
 
         if (($limit = Access::ownBranchLimit($actor)) !== null) {
@@ -534,7 +534,6 @@ class AccessController extends Controller
         $target = $this->findUser($tenant, $user);
         $this->assertMyStaff($actor, $target);
 
-        abort_unless(Access::multiBranchReady(), 422, 'Falta actualizar la base de datos para que una persona trabaje en varias sedes.');
         Access::outOfScopeIf(Access::ownBranchLimit($actor) !== null, 'Solo quien ve toda la empresa puede darle a una persona otra sede más.');
 
         $validated = $request->validate([
@@ -578,7 +577,7 @@ class AccessController extends Controller
         abort_if($this->isAdminRole(Access::roleOf($target)) && !$actor->isTenantAdmin(), 403, 'Solo un administrador puede cambiar a otro administrador.');
 
         $password = Str::password(10, symbols: false);
-        $target->forceFill(['password_hash' => Hash::make($password)] + (\Illuminate\Support\Facades\Schema::hasColumn('users', 'must_change_password') ? ['must_change_password' => true] : []))->saveQuietly();
+        $target->forceFill(['password_hash' => Hash::make($password), 'must_change_password' => true])->saveQuietly();
         $target->tokens()->delete();
         Access::logChange($request, $tenant, 'user', $target->id, 'Le dio una contraseña nueva.');
         $this->audit($request, $tenant, 'user.password_reset', 'user', $target->id, trim("{$target->first_name} {$target->last_name}"), [], [], $target->branch_id);
@@ -592,7 +591,6 @@ class AccessController extends Controller
         $actor = $request->user();
         $target = $this->findUser($tenant, $user);
         $this->assertMyStaff($actor, $target);
-        abort_unless(\App\Support\AccountSecurity::ready(), 503, 'Falta actualizar la base de datos: ejecuta php artisan migrate.');
 
         $validated = $request->validate(['action' => ['required', Rule::in(['unlock', 'require_code', 'default_code', 'reset_code'])]]);
         abort_if($validated['action'] !== 'unlock' && !$actor->isTenantAdmin(), 403, 'Solo un administrador cambia quién entra con código.');
@@ -681,7 +679,7 @@ class AccessController extends Controller
             'name'        => $role->name,
             'description' => $role->description,
             'is_system'   => (bool) $role->is_system,
-            'scope'       => Access::scopeReady() ? $role->scope : (Access::FACTORY[$role->slug]['scope'] ?? 'tenant'),
+            'scope'       => $role->scope,
             'locked'      => $admin,
             'users'       => $users,
             'permissions' => $admin ? $total : $permissions,
@@ -739,7 +737,7 @@ class AccessController extends Controller
             'can_copy'    => $whole && $actor->allows('users.create'),
             'modified'    => $this->roleModified($role),
             'scopes'      => Access::SCOPES,
-            'scope_ready' => Access::scopeReady(),
+            'scope_ready' => true,
             'grid'        => $grid,
             'admin_only'  => Access::adminOnly($tenant),
             'history'     => Access::history($tenant->id, 'role', $role->id),
@@ -781,7 +779,8 @@ class AccessController extends Controller
                 'description'           => $validated['description'] ?? null,
                 'is_system'             => false,
                 'permissions_seeded_at' => now(),
-            ] + (Access::scopeReady() ? ['scope' => $source && $source->scope !== 'own' && !$this->isAdminRole($source) ? $source->scope : 'tenant'] : []));
+                'scope'                 => $source && $source->scope !== 'own' && !$this->isAdminRole($source) ? $source->scope : 'tenant',
+            ]);
 
             Access::setRolePermissions($role->id, $names);
 
@@ -867,7 +866,6 @@ class AccessController extends Controller
     {
         $tenant = $this->tenant($request);
         $this->assertWholeCompany($request->user());
-        abort_unless(Access::scopeReady(), 503, Access::NOT_READY);
         $role = $this->findRole($tenant, $role);
 
         $validated = $request->validate(['scope' => ['required', Rule::in(array_keys(Access::SCOPES))]], ['scope.in' => 'Elige qué tanto ve.']);
@@ -921,9 +919,7 @@ class AccessController extends Controller
         abort_unless($request->user()->isTenantAdmin(), 403, 'Solo un administrador restablece un rol de fábrica.');
 
         Access::setRolePermissions($role->id, Access::factoryPermissions($role->slug, $tenant));
-        if (Access::scopeReady()) {
-            $role->update(['scope' => Access::factoryScope($role->slug, $tenant)]);
-        }
+        $role->update(['scope' => Access::factoryScope($role->slug, $tenant)]);
         Access::logChange($request, $tenant, 'role', $role->id, 'Lo volvió a como viene de fábrica.');
 
         return $this->showRole($request, $role->id);

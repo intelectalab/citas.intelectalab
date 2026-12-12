@@ -14,6 +14,9 @@ use App\Support\AppointmentScheduler;
 use App\Support\Audit;
 use App\Support\Cash;
 use App\Support\Currency;
+use App\Support\Inactive;
+use App\Support\PackageCancellation;
+use App\Support\PackageDates;
 use App\Support\Packages;
 use App\Support\Sales;
 use Illuminate\Http\Request;
@@ -27,7 +30,6 @@ class PackageController extends AppointmentController
 {
     private function ready(Request $request): Tenant
     {
-        abort_unless(Packages::ready(), 503, Packages::NOT_READY);
         $tenant = $this->tenant($request);
         Packages::expireDue($tenant->id);
 
@@ -195,9 +197,9 @@ class PackageController extends AppointmentController
             'usages'        => $usages,
             'appointments'  => $appointments,
             'events'        => $events,
-            'refund'        => in_array($row->status, ['active', 'expired'], true) ? Packages::refundQuote($tenant, $row) : null,
+            'refund'        => in_array($row->status, ['active', 'expired'], true) ? PackageCancellation::refundQuote($tenant, $row) : null,
             'refund_methods' => collect(Sales::METHODS)->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values(),
-            'cash_sessions' => $sale && Sales::ready() ? Cash::openSessions($tenant->id, $sale->branch_id)->map(fn ($s) => ['id' => $s->id, 'register_name' => $s->register_name])->values() : [],
+            'cash_sessions' => $sale ? Cash::openSessions($tenant->id, $sale->branch_id)->map(fn ($s) => ['id' => $s->id, 'register_name' => $s->register_name])->values() : [],
             'can'           => [
                 'edit'     => $user->allows('packages.edit'),
                 'delete'   => $user->allows('packages.delete'),
@@ -289,9 +291,7 @@ class PackageController extends AppointmentController
             'updated_at'        => now(),
         ] + \App\Support\Taxes::values($data, 'package_plans');
 
-        if (Packages::onlineReady()) {
-            $values['sell_online'] = $data['booking_mode'] === 'free' && !empty($data['sell_online']);
-        }
+        $values['sell_online'] = $data['booking_mode'] === 'free' && !empty($data['sell_online']);
 
         return DB::transaction(function () use ($tenant, $data, $values, $id) {
             if ($id) {
@@ -472,7 +472,7 @@ class PackageController extends AppointmentController
             'method.required_if' => 'Elige cómo se devuelve el dinero.',
         ]);
 
-        $result = DB::transaction(fn () => Packages::cancel($tenant, $package, $validated, $request->user()));
+        $result = DB::transaction(fn () => PackageCancellation::cancel($tenant, $package, $validated, $request->user()));
         $this->auditPackage($request, $tenant, 'package.cancelled', $package, array_filter([
             'reason'       => trim($validated['reason']),
             'refund'       => $result['refunded'] > 0 ? $result['refunded'] : 'Sin devolución',
@@ -514,7 +514,7 @@ class PackageController extends AppointmentController
             throw ValidationException::withMessages(['slots' => "Al paquete {$row->code} no le quedan sesiones libres para agendar."]);
         }
 
-        $result = DB::transaction(fn () => Packages::book($tenant, DB::table('customer_packages')->where('id', $row->id)->lockForUpdate()->first(), $validated['slots'], $request->user(), $branchId));
+        $result = DB::transaction(fn () => PackageDates::book($tenant, DB::table('customer_packages')->where('id', $row->id)->lockForUpdate()->first(), $validated['slots'], $request->user(), $branchId));
 
         return response()->json($this->detail($request, $tenant, DB::table('customer_packages')->where('id', $row->id)->first()) + ['result' => $result]);
     }
@@ -577,10 +577,10 @@ class PackageController extends AppointmentController
 
         if ($slots === null) {
             $first = !empty($validated['first_date']) ? Carbon::createFromFormat('Y-m-d', $validated['first_date'], $timezone)->startOfDay() : now($timezone)->addDay()->startOfDay();
-            $slots = Packages::generate($c, $first, $validated['time'] ?? null, $count);
+            $slots = PackageDates::generate($c, $first, $validated['time'] ?? null, $count);
         }
 
-        $checked = Packages::check($tenant, $branch, $service, $validated['customer_id'], $slots, $validated['professional_id'] ?? null, $expires);
+        $checked = PackageDates::check($tenant, $branch, $service, $validated['customer_id'], $slots, $validated['professional_id'] ?? null, $expires);
 
         return response()->json([
             'service'    => ['id' => $service->id, 'name' => $service->name, 'duration_minutes' => (int) $service->duration_minutes],
@@ -592,7 +592,7 @@ class PackageController extends AppointmentController
                 ->whereIn('id', Access::professionalsAt($branch->id))
                 ->when(DB::table('service_professionals')->where('service_id', $service->id)->pluck('professional_id')->all(), fn ($q, $ids) => $q->whereIn('id', $ids))
                 ->with('status')->orderBy('display_name')->get()
-                ->reject(fn (Professional $p) => $p->status?->slug === 'inactive')
+                ->reject(Inactive::is(...))
                 ->map(fn (Professional $p) => ['id' => $p->id, 'name' => $p->display_name])->values(),
         ]);
     }
@@ -616,6 +616,6 @@ class PackageController extends AppointmentController
         $professional = !empty($validated['professional_id']) ? Professional::where('tenant_id', $tenant->id)->with('status')->findOrFail($validated['professional_id']) : null;
         $date = Carbon::createFromFormat('Y-m-d', $validated['date'], AppointmentScheduler::timezone($branch, $tenant))->startOfDay();
 
-        return response()->json(Packages::freeTimes($tenant, $branch, $service, $date, $professional, $customerId));
+        return response()->json(PackageDates::freeTimes($tenant, $branch, $service, $date, $professional, $customerId));
     }
 }

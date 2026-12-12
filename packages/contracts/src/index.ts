@@ -94,3 +94,5 @@ export type PlanesSchemas = import('./panel/planes').components['schemas'];
 export type EmpresasConsolaSchemas = import('./panel/empresas-consola').components['schemas'];
 
 export type PlataformaSchemas = import('./panel/plataforma').components['schemas'];
+
+export type UsuariosPlataformaSchemas = import('./panel/usuarios-plataforma').components['schemas'];

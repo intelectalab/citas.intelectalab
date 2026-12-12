@@ -14,7 +14,6 @@ class PaymentVoucherController extends Controller
     private function ready(Request $request): void
     {
         abort_unless($request->user()->tenant_id, 403);
-        abort_unless(CustomerTransfers::ready(), 503, CustomerTransfers::NOT_READY);
     }
 
     public function index(Request $request)
@@ -132,8 +131,6 @@ class PaymentVoucherController extends Controller
 
     public function submit(Request $request, string $token)
     {
-        abort_unless(CustomerTransfers::ready(), 404);
-
         $validated = $request->validate([
             'method_id'        => 'required|string|max:20',
             'operation_number' => 'required|string|min:3|max:60',

@@ -10,7 +10,6 @@ use App\Support\Notifier;
 use App\Support\SupportDesk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class ImpersonationController extends Controller
@@ -57,19 +56,17 @@ class ImpersonationController extends Controller
             'ticket'     => $ticket?->code,
         ]));
 
-        if (Schema::hasTable('saas_support_sessions')) {
-            DB::table('saas_support_sessions')->insert([
-                'id'               => (string) Str::uuid(),
-                'tenant_id'        => $tenant->id,
-                'platform_user_id' => $request->user()->id,
-                'as_user_id'       => $owner->id,
-                'token_id'         => $token->accessToken->id,
-                'reason'           => $reason,
-                'ticket_id'        => $ticket?->id,
-                'started_at'       => now(),
-                'expires_at'       => $token->accessToken->expires_at,
-            ]);
-        }
+        DB::table('saas_support_sessions')->insert([
+            'id'               => (string) Str::uuid(),
+            'tenant_id'        => $tenant->id,
+            'platform_user_id' => $request->user()->id,
+            'as_user_id'       => $owner->id,
+            'token_id'         => $token->accessToken->id,
+            'reason'           => $reason,
+            'ticket_id'        => $ticket?->id,
+            'started_at'       => now(),
+            'expires_at'       => $token->accessToken->expires_at,
+        ]);
 
         $who = trim($request->user()->first_name . ' ' . $request->user()->last_name) ?: 'Soporte';
 
@@ -97,9 +94,7 @@ class ImpersonationController extends Controller
 
         $tenant = $request->user()->tenant;
 
-        if (Schema::hasTable('saas_support_sessions')) {
-            DB::table('saas_support_sessions')->where('token_id', $token->id)->whereNull('ended_at')->update(['ended_at' => now()]);
-        }
+        DB::table('saas_support_sessions')->where('token_id', $token->id)->whereNull('ended_at')->update(['ended_at' => now()]);
 
         $token->delete();
 

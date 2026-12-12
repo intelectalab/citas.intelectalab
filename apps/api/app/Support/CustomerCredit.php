@@ -51,7 +51,7 @@ class CustomerCredit
 
     public static function balance(string $tenantId, ?string $customerId): float
     {
-        if (!$customerId || !self::ready()) {
+        if (!$customerId) {
             return 0.0;
         }
 
@@ -60,7 +60,7 @@ class CustomerCredit
 
     public static function summary(string $tenantId, ?string $customerId): array
     {
-        if (!$customerId || !self::ready()) {
+        if (!$customerId) {
             return ['balance' => 0.0, 'items' => []];
         }
 
@@ -151,10 +151,6 @@ class CustomerCredit
 
     public static function pay(Tenant $tenant, object $sale, float $amount): string
     {
-        if (!self::ready()) {
-            throw ValidationException::withMessages(['method' => self::NOT_READY]);
-        }
-
         if (!$sale->customer_id) {
             throw ValidationException::withMessages(['method' => 'Esta venta no tiene cliente: el saldo a favor solo se usa en las compras del mismo cliente.']);
         }

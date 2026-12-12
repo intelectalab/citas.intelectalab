@@ -171,18 +171,6 @@ describe('IDN-4 roles de fábrica', function () {
         expect(Access::rolePermissions($caja->id))->not->toContain('sales.approve');
     });
 
-    it('la migración agrega Marketing y Almacén a empresas que no los tienen', function () {
-        DB::table('roles')->where('tenant_id', $this->co->tenant->id)->whereIn('slug', ['marketing', 'warehouse'])->delete();
-        DB::table('roles')->insert(['id' => (string) \Illuminate\Support\Str::uuid(), 'tenant_id' => $this->co->tenant->id, 'name' => 'Marketing', 'slug' => 'custom-mkt', 'is_system' => false, 'permissions_seeded_at' => now()]);
-
-        $migracion = require database_path('migrations/2026_12_01_000101_roles_marketing_y_almacen.php');
-        $migracion->up();
-
-        expect(($this->rol)('marketing')->name)->toBe('Marketing (de fábrica)')
-            ->and(($this->rol)('warehouse')->name)->toBe('Almacén')
-            ->and(Access::rolePermissions(($this->rol)('warehouse')->id))->toContain('inventory.create');
-    });
-
 
     it('la cuenta del dueño no se desactiva ni cambia de rol', function () {
         $admin = $this->staff($this->co, 'owner', null, 'Segunda Admin');

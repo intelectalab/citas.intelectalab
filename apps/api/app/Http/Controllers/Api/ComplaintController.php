@@ -44,7 +44,6 @@ class ComplaintController extends Controller
 
     private function store(Request $request, ?Tenant $tenant)
     {
-        abort_unless(Complaints::ready(), 503, 'El Libro de Reclamaciones no está disponible en este momento.');
         \App\Support\Captcha::assert($request, 'complaints');
         $data = $request->validate(Complaints::rules(), Complaints::messages());
         $row = Complaints::submit($data, $tenant);
@@ -76,7 +75,7 @@ class ComplaintController extends Controller
     {
         $user = $request->user();
         $tenant = $user->tenant;
-        $payload = Complaints::ready() ? Complaints::list($this->scope($request), $this->tab($request)) : ['complaints' => [], 'counts' => []];
+        $payload = Complaints::list($this->scope($request), $this->tab($request));
 
         if ($tenant) {
             $tenant->loadMissing('company');

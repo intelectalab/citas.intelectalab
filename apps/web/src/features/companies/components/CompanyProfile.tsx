@@ -2,10 +2,11 @@
 
 import SectionTitle from '@/app/components/common/SectionTitle';
 import { ErrorAlert } from '@/app/components/common/Alert';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { Building2, CalendarDays, Check, ChevronRight, Clock, Coins, Copy, CreditCard, FileText, KeyRound, Mail, MapPin, MessageCircle, Pencil, Phone, Settings, Store, Users } from 'lucide-react';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { apiError, formatDate } from '@/features/appointments/appointments';
@@ -23,18 +24,10 @@ const shortDate = (date: string) => formatDate(date, { day: 'numeric', month: 'l
 export default function CompanyProfile() {
   const { refetchUser } = useAuth();
   const vocab = useVocabulary();
-  const [data, setData] = useState<CompanyProfileData | null>(null);
-  const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const load = useCallback(() => {
-    api.get<CompanyProfileData>('/company')
-      .then((res) => { setData(res.data); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudieron cargar los datos de la empresa.')));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { data, setData, error, reload: load } = useLoad<CompanyProfileData>(() => api.get<CompanyProfileData>('/company').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar los datos de la empresa.'));
 
   if (!data) {
     return <p role={error ? 'alert' : undefined} className={`text-sm ${error ? 'text-red-600' : 'text-slate-500'}`}>{error || 'Cargando datos de la empresa...'}</p>;

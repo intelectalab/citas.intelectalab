@@ -7,7 +7,6 @@ use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class PlatformReports
 {
@@ -119,10 +118,6 @@ class PlatformReports
 
     private function review(): array
     {
-        if (!PlanTransfers::ready()) {
-            return ['count' => 0, 'amount' => 0.0];
-        }
-
         $rows = DB::table('plan_payments')->where('kind', 'transfer')->where('status', 'review')->get(['amount', 'currency']);
 
         return ['count' => $rows->count(), 'amount' => round((float) $rows->where('currency', $this->currency())->sum('amount'), 2)];
@@ -176,10 +171,6 @@ class PlatformReports
 
     private function failed(Carbon $from, Carbon $to): array
     {
-        if (!Subscriptions::ready()) {
-            return ['count' => 0, 'amount' => 0.0];
-        }
-
         $rows = DB::table('plan_payments')->where('status', 'failed')
             ->where('created_at', '>=', $this->iso($from))->where('created_at', '<', $this->iso($to))
             ->get(['amount', 'currency']);
@@ -211,17 +202,15 @@ class PlatformReports
         $failed = $this->failed($this->from, $this->to);
         $failedPrev = $this->failed($this->prevFrom, $this->prevTo);
         $summary = $this->summary();
-        $ready = Subscriptions::ready();
-        $transfers = PlanTransfers::ready();
 
         $rows = $this->invoices($this->from, $this->to)
             ->where('i.currency', $main)
             ->join('subscriptions as s', 's.id', '=', 'i.subscription_id')
-            ->when($ready, fn ($q) => $q->leftJoin('plan_payments as pp', 'pp.invoice_id', '=', 'i.id'))
+            ->leftJoin('plan_payments as pp', 'pp.invoice_id', '=', 'i.id')
             ->get(array_merge(
                 ['i.id', 'i.amount', 'i.paid_at', 's.plan_id as sub_plan'],
-                $ready ? ['pp.kind as pp_kind', 'pp.provider as pp_provider', 'pp.plan_id as pp_plan'] : [DB::raw('null as pp_kind'), DB::raw('null as pp_provider'), DB::raw('null as pp_plan')],
-                $transfers ? ['pp.method_label as pp_method'] : [DB::raw('null as pp_method')],
+                ['pp.kind as pp_kind', 'pp.provider as pp_provider', 'pp.plan_id as pp_plan'],
+                ['pp.method_label as pp_method'],
             ))
             ->unique('id');
 
@@ -298,12 +287,9 @@ class PlatformReports
             ->where('i.period_end', '>', $this->iso($first))
             ->get(['i.tenant_id', 'i.amount', 'i.period_start', 'i.period_end']);
 
-        $cancelReady = Cancellations::ready();
-        $done = $cancelReady
-            ? DB::table('saas_cancellations')->where('status', 'done')->whereNotNull('effective_at')->where('effective_at', '>=', $this->iso($first))->get(['tenant_id', 'effective_at'])
-            : collect();
+        $done = DB::table('saas_cancellations')->where('status', 'done')->whereNotNull('effective_at')->where('effective_at', '>=', $this->iso($first))->get(['tenant_id', 'effective_at']);
 
-        $firstEvent = SaasEvents::ready() ? Rls::bypass(fn () => DB::table('saas_events')->min('occurred_at')) : null;
+        $firstEvent = Rls::bypass(fn () => DB::table('saas_events')->min('occurred_at'));
         $months = [];
         for ($month = $first->copy(); $month->lte($current); $month->addMonth()) {
             $close = $month->copy()->addMonth()->min(now(self::ZONE));
@@ -332,16 +318,14 @@ class PlatformReports
         $startMrr = $months[0]['mrr'] ?? 0;
         $nowMrr = end($months)['mrr'] ?? 0;
 
-        $reasons = $cancelReady
-            ? DB::table('saas_cancellations')->whereIn('status', ['scheduled', 'done'])
-                ->where('created_at', '>=', $this->iso($this->from))->where('created_at', '<', $this->iso($this->to))
-                ->get(['reason', 'details'])
-            : collect();
+        $reasons = DB::table('saas_cancellations')->whereIn('status', ['scheduled', 'done'])
+            ->where('created_at', '>=', $this->iso($this->from))->where('created_at', '<', $this->iso($this->to))
+            ->get(['reason', 'details']);
 
         $movements = SaasEvents::movements($this->from ?? now()->subMonth(), min($this->to ?? now(), now()));
 
         return [
-            'ready'   => ['cancellations' => $cancelReady, 'events' => SaasEvents::ready()],
+            'ready'   => ['cancellations' => true, 'events' => true],
             'movements' => $movements,
             'summary' => [
                 'mrr'        => $summary['mrr'],
@@ -443,7 +427,7 @@ class PlatformReports
     {
         return DB::table('appointments')
             ->where('starts_at', '>=', $this->iso($from))->where('starts_at', '<', $this->iso($to))
-            ->when(Schema::hasColumn('appointments', 'status'), fn ($q) => $q->where('status', '!=', 'cancelled'))
+            ->where('status', '!=', 'cancelled')
             ->groupBy('tenant_id')->selectRaw('tenant_id, count(*) as total')->pluck('total', 'tenant_id');
     }
 
@@ -457,11 +441,9 @@ class PlatformReports
         $users = DB::table('users')->whereNotNull('tenant_id')->where('is_owner', false)->where('status', 'active')->groupBy('tenant_id')->selectRaw('tenant_id, count(*) as total')->pluck('total', 'tenant_id');
         $branches = DB::table('branches')->where('status', 'active')->groupBy('tenant_id')->selectRaw('tenant_id, count(*) as total')->pluck('total', 'tenant_id');
         $professionals = DB::table('professionals')
-            ->where(fn ($q) => $q->whereNull('status_id')->orWhereNotIn('status_id', DB::table('statuses')->where('slug', 'inactive')->select('id')))
+            ->tap(fn ($q) => Inactive::skip($q, 'status_id'))
             ->groupBy('tenant_id')->selectRaw('tenant_id, count(*) as total')->pluck('total', 'tenant_id');
-        $lastLogin = Schema::hasColumn('users', 'last_login_at')
-            ? DB::table('users')->whereNotNull('tenant_id')->groupBy('tenant_id')->selectRaw('tenant_id, max(last_login_at) as last_at')->pluck('last_at', 'tenant_id')
-            : collect();
+        $lastLogin = DB::table('users')->whereNotNull('tenant_id')->groupBy('tenant_id')->selectRaw('tenant_id, max(last_login_at) as last_at')->pluck('last_at', 'tenant_id');
         $idleSince = now()->subDays(self::IDLE_DAYS);
 
         $rows = $tenants->map(function ($t) use ($now, $month, $users, $branches, $professionals, $lastLogin, $idleSince) {
@@ -516,7 +498,7 @@ class PlatformReports
             ],
             'near_limit'  => self::NEAR_LIMIT,
             'idle_days'   => self::IDLE_DAYS,
-            'login_ready' => Schema::hasColumn('users', 'last_login_at'),
+            'login_ready' => true,
             'rows'        => $rows->sortByDesc('appointments')->values()->all(),
         ];
     }

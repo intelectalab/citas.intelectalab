@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Tenant;
@@ -23,15 +24,13 @@ use Illuminate\Validation\ValidationException;
 
 class MessageController extends Controller
 {
+    use ResolvesTenant;
+
     private const LOCAL_FORMAT = 'Y-m-d\TH:i';
 
     private function tenant(Request $request): Tenant
     {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant, 403);
-        abort_unless(Messaging::ready(), 503, Messaging::NOT_READY);
-
-        return $tenant->loadMissing('settings');
+        return $this->currentTenant($request, 'settings');
     }
 
     private function timezone(Tenant $tenant): string
@@ -700,7 +699,6 @@ class MessageController extends Controller
     public function sendPaymentLink(Request $request, string $link)
     {
         $tenant = $this->tenant($request);
-        abort_unless(PaymentLinks::ready(), 503, PaymentLinks::NOT_READY);
         $row = DB::table('payment_links')->where('tenant_id', $tenant->id)->where('id', $link)->first();
         abort_unless($row, 404);
         Access::assertBranch($request->user(), $row->branch_id);
@@ -842,7 +840,7 @@ class MessageController extends Controller
             ->where('a.starts_at', '>', now()->toIso8601String())
             ->orderBy('a.starts_at')
             ->first(['a.starts_at', 'b.name as branch']);
-        $home = \App\Support\CustomerProfile::fieldsReady() && $customer->home_branch_id ? DB::table('branches')->where('id', $customer->home_branch_id)->value('name') : null;
+        $home = $customer->home_branch_id ? DB::table('branches')->where('id', $customer->home_branch_id)->value('name') : null;
 
         return [
             '[Nombre]'       => (string) $customer->first_name,
@@ -858,7 +856,7 @@ class MessageController extends Controller
         $tenant = $this->tenant($request);
         $row = Customer::visibleTo($request->user())->findOrFail($customer);
         $email = trim((string) $row->email);
-        $whatsapp = \App\Support\WhatsApp::ready() ? \App\Support\WhatsApp::blocker($tenant, $row, 'manual') : 'Tu empresa aún no conecta WhatsApp.';
+        $whatsapp = \App\Support\WhatsApp::blocker($tenant, $row, 'manual');
 
         return response()->json([
             'email'     => ['available' => $email !== '', 'to' => $email ?: null, 'reason' => $email === '' ? 'No tiene un correo registrado.' : null],
@@ -880,7 +878,6 @@ class MessageController extends Controller
             'outcome.required' => 'Elige cómo terminó la llamada.',
         ]);
 
-        abort_unless(\App\Support\CustomerInsights::callsReady(), 503, 'Falta actualizar la base de datos para registrar llamadas: ejecuta php artisan migrate.');
 
         $outcome = \App\Support\CustomerInsights::CALL_OUTCOMES[$validated['outcome']];
         $id = (string) Str::uuid();

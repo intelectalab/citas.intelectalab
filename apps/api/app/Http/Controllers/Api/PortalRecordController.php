@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\CareRecord;
 use App\Models\Tenant;
@@ -10,15 +11,9 @@ use Illuminate\Http\Request;
 
 class PortalRecordController extends Controller
 {
+    use ResolvesTenant;
+
     private const RELATIONS = ['customer', 'dependent', 'professional', 'author', 'appointment.service', 'addenda.author'];
-
-    private function tenant(Request $request): Tenant
-    {
-        $tenant = $request->user()->tenant;
-        abort_unless($tenant instanceof Tenant, 403);
-
-        return $tenant;
-    }
 
     private function visible(Tenant $tenant, string $customerId)
     {
@@ -38,12 +33,12 @@ class PortalRecordController extends Controller
 
     private static function shared(CareRecord $record): bool
     {
-        return CareRecord::sharingReady() && (bool) $record->getAttribute('shared_with_customer');
+        return (bool) $record->getAttribute('shared_with_customer');
     }
 
     public function index(Request $request)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $customer = $request->user();
 
         $items = $this->visible($tenant, $customer->id)
@@ -84,7 +79,7 @@ class PortalRecordController extends Controller
 
     public function pdf(Request $request, string $record)
     {
-        $tenant = $this->tenant($request);
+        $tenant = $this->currentTenant($request);
         $customer = $request->user();
         $found = $this->visible($tenant, $customer->id)->firstWhere('id', $record);
         abort_unless($found && self::shared($found), 404, 'Esta ficha no está compartida contigo.');

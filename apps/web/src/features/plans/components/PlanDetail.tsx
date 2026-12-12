@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -8,6 +8,7 @@ import {
   Layers, Loader2, Minus, Pencil, Store, Ticket, Users,
 } from 'lucide-react';
 import { api } from '@/lib/axios';
+import { useLoad } from '@/hooks/useLoad';
 import SectionTitle from '@/app/components/common/SectionTitle';
 import { CORE_MODULE_LABELS, MODULE_GROUPS, MODULE_LABELS } from '@/lib/modules';
 import { useModuleCatalog } from '@/lib/useModuleCatalog';
@@ -51,21 +52,11 @@ const limitText = (value: number | undefined) =>
 export default function PlanDetail() {
   useModuleCatalog();
   const params = useParams<{ id: string }>();
-  const [plan, setPlan] = useState<PlanDetailData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState('');
   const screens = useMemo(() => screensByModule(makeVocabulary({})), []);
 
-  const load = useCallback(() => {
-    api.get<PlanDetailData>(`/saas-plans/${params.id}`)
-      .then((res) => { setPlan(res.data); setError(''); })
-      .catch((err) => setError(err.response?.status === 404 ? 'Este plan no existe.' : 'No se pudo cargar el plan.'))
-      .finally(() => setLoading(false));
-  }, [params.id]);
-
-  useEffect(() => { load(); }, [load]);
+  const { data: plan, error, setError, loading, reload: load } = useLoad<PlanDetailData>(() => api.get<PlanDetailData>(`/saas-plans/${params.id}`).then((res) => res.data), [params.id], (err) => err.response?.status === 404 ? 'Este plan no existe.' : 'No se pudo cargar el plan.');
 
   if (loading) {
     return (

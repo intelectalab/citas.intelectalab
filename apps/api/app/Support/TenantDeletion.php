@@ -7,18 +7,10 @@ use App\Models\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class TenantDeletion
 {
-    public const NOT_READY = 'Falta actualizar la base de datos para borrar empresas con plazo: ejecuta php artisan migrate.';
-
-    public static function ready(): bool
-    {
-        return Schema::hasColumn('tenants', 'delete_on');
-    }
-
     public static function days(): int
     {
         return DataRetention::config()['days'];
@@ -43,7 +35,6 @@ class TenantDeletion
 
     public static function schedule(Request $request, Tenant $tenant): Tenant
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
 
         if ($tenant->deleted_at) {
             throw ValidationException::withMessages(['reason' => 'Esta empresa ya fue borrada.']);
@@ -71,7 +62,7 @@ class TenantDeletion
             ]);
 
             if ($subscription && $subscription->status !== 'canceled') {
-                $subscription->update(['status' => 'canceled', 'canceled_at' => now()] + (Cancellations::ready() ? ['cancel_at' => null] : []));
+                $subscription->update(['status' => 'canceled', 'canceled_at' => now()] + ['cancel_at' => null]);
             }
 
             self::closeSessions($tenant->id);
@@ -93,7 +84,6 @@ class TenantDeletion
 
     public static function cancel(Request $request, Tenant $tenant): Tenant
     {
-        abort_unless(self::ready(), 503, self::NOT_READY);
 
         if (!$tenant->delete_on || $tenant->deleted_at) {
             throw ValidationException::withMessages(['reason' => 'Esta empresa no tiene un borrado programado.']);
@@ -122,16 +112,12 @@ class TenantDeletion
 
     public static function runDue(): int
     {
-        if (!self::ready()) {
-            return 0;
-        }
-
         $done = 0;
         $due = Rls::bypass(fn () => Tenant::whereNotNull('delete_on')->whereNull('deleted_at')->where('delete_on', '<=', now())->get());
 
         foreach ($due as $tenant) {
             try {
-                $purged = $tenant->data_purged_at || !DataRetention::ready() ? null : DataRetention::purge($tenant);
+                $purged = $tenant->data_purged_at ? null : DataRetention::purge($tenant);
                 Rls::bypass(fn () => DB::table('tenants')->where('id', $tenant->id)->update(['deleted_at' => now(), 'status' => 'inactive', 'updated_at' => now()]));
                 PlatformLog::system('tenant.deleted_after_term', $tenant->id, ['motivo' => $tenant->deletion_reason, 'clientes' => $purged['customers'] ?? 0, 'usuarios' => $purged['users'] ?? 0], $tenant->name);
                 $done++;
@@ -145,7 +131,7 @@ class TenantDeletion
 
     public static function present(Tenant $tenant): ?array
     {
-        if (!self::ready() || !$tenant->delete_on) {
+        if (!$tenant->delete_on) {
             return null;
         }
 

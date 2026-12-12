@@ -6,32 +6,9 @@ use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class CatalogExtras
 {
-    private static array $ready = [];
-
-    public static function has(string $table, string $column): bool
-    {
-        return self::$ready["{$table}.{$column}"] ??= Schema::hasColumn($table, $column);
-    }
-
-    public static function serviceFields(): bool
-    {
-        return self::has('services', 'requires_record');
-    }
-
-    public static function categoryColor(): bool
-    {
-        return self::has('service_categories', 'color');
-    }
-
-    public static function roomFields(): bool
-    {
-        return self::has('rooms', 'maintenance_reason');
-    }
-
     public static function codeTaken(string $tenantId, string $code, ?string $ignoreId = null): bool
     {
         $code = mb_strtolower(trim($code));
@@ -60,7 +37,7 @@ class CatalogExtras
 
     public static function roomUsageToday(Tenant $tenant, array $roomIds): array
     {
-        if ($roomIds === [] || !Schema::hasColumn('appointments', 'room_id')) {
+        if ($roomIds === []) {
             return [];
         }
 

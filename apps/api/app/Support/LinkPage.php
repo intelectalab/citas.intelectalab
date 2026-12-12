@@ -12,7 +12,7 @@ class LinkPage
 
     private static function stored(Tenant $tenant): array
     {
-        return PublicBooking::pageReady() ? ($tenant->settings?->booking_page ?? []) : [];
+        return $tenant->settings?->booking_page ?? [];
     }
 
     private static function put(Tenant $tenant, string $key, array $value): void
@@ -140,7 +140,7 @@ class LinkPage
 
     public static function promotions(Tenant $tenant): array
     {
-        if (!Packages::onlineReady() || !$tenant->hasModule('packages')) {
+        if (!$tenant->hasModule('packages')) {
             return [];
         }
 
@@ -152,16 +152,9 @@ class LinkPage
             ->only(['id', 'name', 'description', 'price', 'currency', 'sessions', 'savings', 'savings_percent', 'validity_days'])->all())->values()->all();
     }
 
-    public static function visitsReady(): bool
-    {
-        static $ready = null;
-
-        return $ready ??= \Illuminate\Support\Facades\Schema::hasTable('link_page_visits');
-    }
-
     public static function recordVisit(Tenant $tenant, string $kind = 'visits'): void
     {
-        if (!self::visitsReady() || !in_array($kind, ['visits', 'bookings'], true)) {
+        if (!in_array($kind, ['visits', 'bookings'], true)) {
             return;
         }
 
@@ -174,10 +167,6 @@ class LinkPage
 
     public static function visits(Tenant $tenant): ?array
     {
-        if (!self::visitsReady()) {
-            return null;
-        }
-
         $since = now($tenant->zone())->subDays(29)->toDateString();
         $row = DB::table('link_page_visits')->where('tenant_id', $tenant->id)->where('day', '>=', $since)
             ->selectRaw('COALESCE(SUM(visits), 0) AS visits, COALESCE(SUM(bookings), 0) AS bookings')->first();

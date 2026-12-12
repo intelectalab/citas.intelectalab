@@ -7,7 +7,6 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class PlanChanges
 {
@@ -72,7 +71,7 @@ class PlanChanges
             return [];
         }
 
-        $names = Schema::hasTable('saas_modules') ? DB::table('saas_modules')->whereIn('key', $keys)->pluck('name', 'key')->all() : [];
+        $names = DB::table('saas_modules')->whereIn('key', $keys)->pluck('name', 'key')->all();
 
         return array_map(fn ($key) => ['key' => $key, 'name' => $names[$key] ?? $key], $keys);
     }
@@ -139,8 +138,8 @@ class PlanChanges
         }
 
         $blocked = $exceeded && !in_array($kind, ['same'], true);
-        $immediate = in_array($kind, ['upgrade', 'yearly_now'], true) && PlanBilling::savedCard($subscription) && Schema::hasColumn('plan_payments', 'intent');
-        $transfer = $kind === 'yearly_now' && !$blocked && !$immediate && $today > 0 && PlanTransfers::enabled() && Schema::hasColumn('plan_payments', 'intent');
+        $immediate = in_array($kind, ['upgrade', 'yearly_now'], true) && PlanBilling::savedCard($subscription);
+        $transfer = $kind === 'yearly_now' && !$blocked && !$immediate && $today > 0 && PlanTransfers::enabled();
 
         return [
             'kind'          => $kind,

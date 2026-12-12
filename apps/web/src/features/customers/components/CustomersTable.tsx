@@ -256,7 +256,7 @@ export default function CustomersTable() {
           fetchCustomers();
           setModalConfig(prev => ({ ...prev, isOpen: false }));
         } catch (error) {
-          console.error('Error al eliminar cliente:', error);
+          setModalConfig({ isOpen: true, type: 'alert', variant: 'danger', title: 'No se pudo eliminar', message: apiError(error, 'Inténtalo de nuevo.'), confirmText: 'Entendido' });
         } finally {
           setIsActionLoading(false);
         }

@@ -91,7 +91,7 @@ class ProfessionalHistory
 
         return Professional::where('tenant_id', $professional->tenant_id)
             ->where('id', '!=', $professional->id)
-            ->where(fn ($q) => $q->whereNull('status_id')->orWhereNotIn('status_id', DB::table('statuses')->where('slug', 'inactive')->select('id')))
+            ->tap(fn ($q) => Inactive::skip($q, 'status_id'))
             ->whereIn('id', \App\Models\ProfessionalSchedule::whereIn('branch_id', $branches)->select('professional_id'))
             ->orderBy('display_name')
             ->get()

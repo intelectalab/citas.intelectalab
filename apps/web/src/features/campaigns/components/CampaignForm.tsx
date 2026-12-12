@@ -1,6 +1,7 @@
 'use client';
 
 import Button from '@/app/components/common/Button';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
 import { useVocabulary } from '@/hooks/useVocabulary';
@@ -455,15 +456,11 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
           <ErrorAlert message={error} />
         </form>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-          <Button type="button" onClick={onClose} variant="secondary">Cancelar</Button>
+        <DrawerFooter look="modern" onCancel={onClose} form={formId} saving={saving} disabled={!ready} submitData={{ 'data-submit': true }} submitLabel={editing ? (when === 'now' ? 'Enviar ahora' : 'Guardar cambios') : when === 'later' ? 'Programar campaña' : 'Enviar ahora'}>
           {(!editing || editing.status === 'draft') && (
             <Button type="button" data-save-draft variant="secondary" disabled={saving || !name.trim() || !segmentReady} onClick={() => send(true)}>Guardar borrador</Button>
           )}
-          <Button type="submit" form={formId} data-submit disabled={saving || !ready} variant="primary">
-            {saving ? 'Guardando...' : editing ? (when === 'now' ? 'Enviar ahora' : 'Guardar cambios') : when === 'later' ? 'Programar campaña' : 'Enviar ahora'}
-          </Button>
-        </div>
+        </DrawerFooter>
       </div>
 
       <AppModal

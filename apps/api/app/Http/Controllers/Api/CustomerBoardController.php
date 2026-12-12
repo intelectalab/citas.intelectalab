@@ -9,11 +9,6 @@ use Illuminate\Http\Request;
 
 class CustomerBoardController extends Controller
 {
-    private function notReady()
-    {
-        return response()->json(['ready' => false, 'message' => 'Falta actualizar la base de datos para usar el tablero: ejecuta php artisan migrate.']);
-    }
-
     private function payload(Request $request, array $stages): array
     {
         return [
@@ -29,10 +24,6 @@ class CustomerBoardController extends Controller
 
     public function show(Request $request)
     {
-        if (!CustomerStages::ready()) {
-            return $this->notReady();
-        }
-
         CustomerStages::refreshStale($request->user()->tenant);
 
         return response()->json($this->payload($request, CustomerStages::stages($request->user()->tenant, $request->user())));
@@ -40,8 +31,6 @@ class CustomerBoardController extends Controller
 
     public function saveColumns(Request $request)
     {
-        abort_unless(CustomerStages::ready(), 503, 'Falta actualizar la base de datos: ejecuta php artisan migrate.');
-
         $validated = $request->validate([
             'columns'               => 'required|array|min:1|max:' . CustomerStages::MAX_COLUMNS,
             'columns.*.id'          => 'nullable|uuid',
@@ -66,8 +55,6 @@ class CustomerBoardController extends Controller
 
     public function move(Request $request, string $customer)
     {
-        abort_unless(CustomerStages::ready(), 503, 'Falta actualizar la base de datos: ejecuta php artisan migrate.');
-
         $tenant = $request->user()->tenant;
         $customer = Customer::visibleTo($request->user())->findOrFail($customer);
 
@@ -90,17 +77,13 @@ class CustomerBoardController extends Controller
 
     public function changes(Request $request, string $customer)
     {
-        if (!CustomerStages::ready()) {
-            return $this->notReady();
-        }
-
         $tenant = $request->user()->tenant;
         $customer = Customer::visibleTo($request->user())->findOrFail($customer);
         $stages = CustomerStages::stages($tenant, $request->user());
 
         return response()->json($this->payload($request, $stages) + [
             'stage_id' => $customer->pipeline_stage_id,
-            'manual'   => CustomerStages::automatic() ? (bool) $customer->stage_manual_at : null,
+            'manual'   => (bool) $customer->stage_manual_at,
             'changes'  => CustomerStages::changes($tenant, $customer->id),
         ]);
     }
