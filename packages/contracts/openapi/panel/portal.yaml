@@ -1929,6 +1929,7 @@ components:
         - savings_percent
         - validity_days
         - terms_text
+        - branch_ids
       properties:
         id:
           type: string
@@ -1971,6 +1972,10 @@ components:
           type: number
         terms_text:
           type: string
+        branch_ids:
+          type: array
+          items:
+            type: string
     ShopData:
       type: object
       required:

@@ -37,6 +37,7 @@ interface BookingFlowProps {
   reschedule?: PortalAppointment | null;
   guest?: GuestBooking;
   onDone: () => void;
+  onSaved?: () => void;
   onExit: () => void;
   onDependentAdded: (dependent: PortalDependent) => void;
   onWaitlisted: () => void;
@@ -71,7 +72,7 @@ const optionClass = (active: boolean, disabled = false) =>
 const inputClass =
   'w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand text-slate-800 bg-white';
 
-export default function BookingFlow({ overview, catalog, reschedule, guest, onDone, onExit, onDependentAdded, onWaitlisted }: BookingFlowProps) {
+export default function BookingFlow({ overview, catalog, reschedule, guest, onDone, onSaved, onExit, onDependentAdded, onWaitlisted }: BookingFlowProps) {
   const ownVocab = useVocabulary();
   const vocab = useMemo(() => (guest ? makeVocabulary(guest.vocabulary) : ownVocab), [guest, ownVocab]);
   const router = useRouter();
@@ -414,7 +415,10 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
         setPortalInfo('portal' in res.data ? res.data.portal : null);
         guest.onBooked?.({ value: service ? Number(service.price) : null, service: service?.name ?? null });
       }
-      if ('id' in res.data) setDone(res.data);
+      if ('id' in res.data) {
+        setDone(res.data);
+        onSaved?.();
+      }
     } catch (err: any) {
       setError(portalError(err, 'No se pudo completar la reserva.'));
       if (guest && err?.response?.status !== 409) setRequestKey(newKey());
@@ -937,7 +941,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
             {hold && (
               <p data-slot-held className="flex items-start gap-2 text-xs font-medium text-brand-ink bg-brand-soft/20 rounded-xl px-3 py-2">
                 <Clock size={14} className="shrink-0 mt-0.5" />
-                Te guardamos este horario hasta las {new Date(hold.held_until).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}. Termina tu reserva antes de esa hora para no perderlo.
+                Te guardamos este horario hasta las {new Date(hold.held_until).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }).replace(/\.$/, '')}. Termina tu reserva antes de esa hora para no perderlo.
               </p>
             )}
             <dl className="rounded-2xl border border-slate-200 divide-y divide-slate-100" data-summary>

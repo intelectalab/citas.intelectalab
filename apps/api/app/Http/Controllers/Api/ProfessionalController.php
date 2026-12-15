@@ -363,7 +363,7 @@ class ProfessionalController extends Controller
         if ($future > 0 && !in_array($validated['future_action'] ?? null, ['keep', 'transfer'], true)) {
             return response()->json([
                 'code'         => 'HAS_FUTURE',
-                'message'      => "{$professional->display_name} tiene {$future} " . ($future === 1 ? 'cita por venir' : 'citas por venir') . '. Pásalas a otra persona o confirma que quieres desactivarlo igual.',
+                'message'      => "{$professional->display_name} tiene {$future} " . ($future === 1 ? 'cita por venir' : 'citas por venir') . '. ' . ($future === 1 ? 'Pásala' : 'Pásalas') . ' a otra persona o confirma que quieres desactivarlo igual.',
                 'future_count' => $future,
                 'appointments' => \App\Support\ProfessionalHistory::futureList($professional),
                 'transfer_options' => $currentUser->allows('agenda.edit') ? \App\Support\ProfessionalHistory::transferOptions($professional) : [],
@@ -427,7 +427,8 @@ class ProfessionalController extends Controller
             $notice = $moved > 0 ? "Quedó inactivo. Se " . ($moved === 1 ? 'pasó 1 cita' : "pasaron {$moved} citas") . " a {$name}." : 'Quedó inactivo.';
 
             if ($transfer['blocked']) {
-                $notice .= ' No se ' . ($future === 1 ? 'pudo pasar 1 cita' : "pudieron pasar {$future} citas") . ', que siguen a su nombre: ' . collect($transfer['blocked'])->map(fn (array $row) => "{$row['code']} ({$row['reason']})")->join('; ') . '. Pásalas a otra persona desde Citas.';
+                $left = count($transfer['blocked']);
+                $notice .= ' No se ' . ($left === 1 ? 'pudo pasar 1 cita, que sigue' : "pudieron pasar {$left} citas, que siguen") . ' a su nombre: ' . collect($transfer['blocked'])->map(fn (array $row) => "{$row['code']} ({$row['reason']})")->join('; ') . '. ' . ($left === 1 ? 'Pásala' : 'Pásalas') . ' a otra persona desde Citas.';
             }
 
             return response()->json($professional->toArray() + ['future_appointments' => $future, 'transfer' => $transfer, 'notice' => $notice]);
@@ -435,7 +436,7 @@ class ProfessionalController extends Controller
 
         return response()->json($professional->toArray() + ($future > 0 ? [
             'future_appointments' => $future,
-            'notice'              => "Quedó inactivo. Sus {$future} " . ($future === 1 ? 'cita por venir sigue agendada' : 'citas por venir siguen agendadas') . ': pásalas a otra persona desde Citas.',
+            'notice'              => 'Quedó inactivo. ' . ($future === 1 ? 'Su cita por venir sigue agendada: pásala' : "Sus {$future} citas por venir siguen agendadas: pásalas") . ' a otra persona desde Citas.',
         ] : []));
     }
 

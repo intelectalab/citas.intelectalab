@@ -219,6 +219,7 @@ describe('cuotas y compras en el portal', function () {
 
     describe('tienda', function () {
         beforeEach(function () {
+            $this->professional($this->co, 'Ana Torres');
             $this->paquete = $this->as($this->co->owner)->postJson('/api/package-plans', [
                 'name' => 'Cuatro controles', 'price' => 200, 'validity_days' => 90,
                 'booking_mode' => 'free', 'frequency' => 'weekly', 'professional_mode' => 'any',

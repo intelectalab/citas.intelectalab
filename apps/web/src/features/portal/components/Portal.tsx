@@ -530,6 +530,7 @@ export default function Portal() {
               catalog={catalog}
               reschedule={rescheduling}
               onDone={() => { load(); openTab('appointments'); }}
+              onSaved={refresh}
               onExit={() => openTab(rescheduling ? 'appointments' : 'home')}
               onWaitlisted={() => { loadWaiting(); openTab('appointments'); setNotice('Te anotamos en la lista de espera. Cuando se libere un horario que te sirva, lo verás aquí.'); }}
               onDependentAdded={(dependent) => setOverview({ ...overview, dependents: { ...overview.dependents, items: [...overview.dependents.items, dependent] } })}

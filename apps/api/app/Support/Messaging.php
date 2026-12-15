@@ -371,7 +371,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             'Fecha'       => self::longDate($local),
             'Hora'        => Packages::hour($local->format('H:i')),
             'Profesional' => $appointment->professional?->display_name ?? '',
-            'Sede'        => self::branchPlace($appointment->branch),
+            'Sede'        => self::branchPlace($appointment->branch instanceof \App\Models\Branch ? $appointment->branch : null),
             'Código'      => $appointment->code,
             'Enlace'      => AppointmentLinks::url($appointment),
             'Videollamada' => VideoLinks::for($appointment) ?? '',

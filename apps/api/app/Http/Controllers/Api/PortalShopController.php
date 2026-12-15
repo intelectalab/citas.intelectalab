@@ -33,17 +33,38 @@ class PortalShopController extends Controller
             ->get();
     }
 
+    private function branchesByPlan(Tenant $tenant, $plans, $items): array
+    {
+        $active = Branch::where('tenant_id', $tenant->id)->where('status', 'active')->pluck('id')->all();
+        $worksAt = \App\Support\PublicBooking::scheduledProfessionals($tenant);
+        $assigned = DB::table('service_professionals')->where('tenant_id', $tenant->id)->get()->groupBy('service_id');
+        $services = \App\Models\Service::where('tenant_id', $tenant->id)->get()->keyBy('id');
+
+        $staffed = function (string $serviceId) use ($worksAt, $assigned, $services): array {
+            $service = $services[$serviceId] ?? null;
+            $professionals = isset($assigned[$serviceId]) ? $assigned[$serviceId]->pluck('professional_id') : $worksAt->keys();
+
+            return $professionals->flatMap(fn ($id) => ($worksAt[$id] ?? collect())->pluck('branch_id'))
+                ->unique()->filter(fn ($branchId) => $service && $service->offeredAt((string) $branchId))->values()->all();
+        };
+
+        return collect($plans)->mapWithKeys(fn ($plan) => [$plan->id => array_values(collect($items[$plan->id] ?? [])->pluck('service_id')->unique()
+            ->reduce(fn (array $carry, string $serviceId) => array_intersect($carry, $staffed($serviceId)), $active))])->all();
+    }
+
     public function index(Request $request)
     {
         $tenant = $this->currentTenant($request);
         $plans = $this->plans($tenant);
         $items = Packages::planItems($plans->pluck('id')->all());
+        $where = $this->branchesByPlan($tenant, $plans, $items);
 
         return response()->json([
-            'packages' => $plans->map(fn ($plan) => collect(Packages::presentPlan($tenant, $plan, $items[$plan->id] ?? collect()))
+            'packages' => $plans->filter(fn ($plan) => !empty($where[$plan->id]))->map(fn ($plan) => collect(Packages::presentPlan($tenant, $plan, $items[$plan->id] ?? collect()))
                 ->only(['id', 'name', 'description', 'price', 'currency', 'items', 'sessions', 'normal_total', 'savings', 'savings_percent', 'validity_days', 'terms_text'])
+                ->put('branch_ids', $where[$plan->id] ?? [])
                 ->all())->values(),
-            'branches' => Branch::where('tenant_id', $tenant->id)->where('status', 'active')->orderBy('name')->get(['id', 'name'])->values(),
+            'branches' => Branch::where('tenant_id', $tenant->id)->where('status', 'active')->whereIn('id', collect($where)->flatten()->unique()->all())->orderBy('name')->get(['id', 'name'])->values(),
             'coupons'  => DB::table('coupons')->where('tenant_id', $tenant->id)->where('status', 'active')->exists(),
             'points'   => $this->points($tenant, $request->user()),
         ]);
@@ -99,6 +120,10 @@ class PortalShopController extends Controller
 
         if (!$branch) {
             throw ValidationException::withMessages(['branch_id' => 'Elige una de nuestras sedes.']);
+        }
+
+        if (!in_array($branch->id, $this->branchesByPlan($tenant, [$row], Packages::planItems([$row->id]))[$row->id] ?? [], true)) {
+            throw ValidationException::withMessages(['branch_id' => "En {$branch->name} no se atiende este paquete. Elige otra sede."]);
         }
 
         PaymentLinks::expireDue($tenant->id);

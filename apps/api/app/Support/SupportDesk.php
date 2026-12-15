@@ -144,7 +144,7 @@ class SupportDesk
         $ticket = self::find($ticketId);
         $tenant = Tenant::find($user->tenant_id);
         $title = "Pedido de ayuda {$ticket->code} de {$tenant?->name}";
-        $body = "{$ticket->subject} · " . self::PRIORITIES[$priority] . ' · Responder hasta el ' . self::when($ticket->due_at) . '.';
+        $body = "{$ticket->subject} · " . self::PRIORITIES[$priority] . ' · Responder hasta el ' . rtrim(self::when($ticket->due_at), '.') . '.';
 
         foreach (self::platformIds() as $userId) {
             self::notifyPlatform($userId, 'support.new', $title, $body, $ticket->id, "support-new:{$ticket->id}");

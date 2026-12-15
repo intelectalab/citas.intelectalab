@@ -1103,6 +1103,7 @@ export interface components {
             savings_percent: number;
             validity_days: number;
             terms_text: string;
+            branch_ids: string[];
         };
         ShopData: {
             packages: components["schemas"]["ShopPackage"][];
