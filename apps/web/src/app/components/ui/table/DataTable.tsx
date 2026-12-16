@@ -26,6 +26,7 @@ const ROW_OPTIONS = [6, 10, 25, 50, 100];
 import { dateRangeOf, describeDateFilter, inDateRange, type DateFilterValue, type DateRange } from './dateFilters';
 import ExportMenu from './ExportMenu';
 import ScreenJump from './ScreenJump';
+import TableTabs from './TableTabs';
 import type { ExportColumn } from './exportTable';
 import type { ServerPaging } from './useServerList';
 import { useAuth } from '@/hooks/useAuth';
@@ -289,7 +290,9 @@ export function DataTable<T extends Record<string, any>>({
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented) return;
       if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
+      if (target?.closest('[data-date-field], [data-time-field], [role=dialog], [aria-modal="true"], form')) return;
       if (!searchRef.current) return;
       e.preventDefault();
       searchRef.current.focus();
@@ -511,38 +514,7 @@ export function DataTable<T extends Record<string, any>>({
           </div>
         </div>
 
-        {tabs.length > 0 && (
-          <div className={styles.tabsContainer}>
-            <div className={styles.tabsList}>
-              {tabs.map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => chooseTab(tab.id)}
-                    className={styles.tabBtn}
-                  >
-                    {isActive && (
-                      <motion.div
-                        layoutId="activeTabBackground"
-                        className={styles.activeIndicator}
-                        transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-                      />
-                    )}
-                    <span className={isActive ? styles.tabTextActive : styles.tabText}>
-                      {tab.label}
-                    </span>
-                    {tab.count !== undefined && (
-                      <span className={`${styles.tabCount} ${isActive ? styles.tabCountActive : ''}`}>
-                        {tab.count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        {tabs.length > 0 && <TableTabs tabs={tabs} activeTab={activeTab ?? ''} onChoose={chooseTab} storageKey={`table-tabs:${exportScreen || title}`} />}
       </div>
 
       {metricCards && metricCards.length > 0 && (

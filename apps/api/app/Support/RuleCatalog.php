@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\InvoiceType;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
 use Illuminate\Http\Request;
@@ -74,7 +75,7 @@ class RuleCatalog
         'pos.refund_same_method' => ['group' => 'pos', 'type' => 'bool', 'def' => true, 'label' => 'Devolver por el mismo medio del pago', 'desc' => 'Si la venta no se pagó en efectivo, no se devuelve en efectivo (por ejemplo, lo pagado con tarjeta vuelve a la tarjeta). Siempre se sugiere el medio con que se pagó.'],
         'cash.tolerance' => ['group' => 'pos', 'type' => 'number', 'def' => 5, 'label' => 'Tolerancia de diferencia en arqueo (S/)', 'desc' => 'Diferencias mayores exigen justificación y quedan para aprobación.', 'min' => 0, 'max' => 500],
         'invoice.auto_issue' => ['group' => 'invoice', 'type' => 'bool', 'def' => true, 'label' => 'Emitir comprobante al cobrar el total', 'desc' => 'Al quedar pagada la venta, sale sola la boleta, factura o nota de venta. Si se apaga, la venta queda pagada sin comprobante y se emite después con «Emitir comprobante».'],
-        'invoice.default_type' => ['group' => 'invoice', 'type' => 'select', 'def' => 'boleta', 'label' => 'Comprobante por defecto', 'desc' => 'Factura exige RUC del cliente.'],
+        'invoice.default_type' => ['group' => 'invoice', 'type' => 'select', 'def' => InvoiceType::Boleta->value, 'label' => 'Comprobante por defecto', 'desc' => 'Factura exige RUC del cliente.'],
         'invoice.boleta_dni_from' => ['group' => 'invoice', 'type' => 'number', 'def' => 700, 'label' => 'Boleta: DNI obligatorio desde (S/)', 'desc' => 'Referencial; validar con el área contable.', 'min' => 0, 'max' => 5000],
         'commission.base' => ['group' => 'commission', 'type' => 'select', 'def' => 'neto', 'label' => 'Base de cálculo', 'desc' => 'Neto = después de descuentos y sin IGV.'],
         'commission.on_products' => ['group' => 'commission', 'type' => 'bool', 'def' => true, 'label' => 'Comisionar venta de productos', 'desc' => ''],
@@ -639,7 +640,7 @@ class RuleCatalog
             'loyalty.points_per_sol' => (float) $raw > 0 ? round(1 / (float) $raw, 4) : 0,
             'loyalty.expiry_months'  => ((int) $raw) % 365 === 0 ? intdiv((int) $raw, 365) * 12 : (int) round((float) $raw / 30),
             'crm.marketing_consent'  => $raw !== 'unless_revoked',
-            'invoice.default_type'   => $raw === 'nota_venta' ? 'ticket' : $raw,
+            'invoice.default_type'   => $raw === 'nota_venta' ? InvoiceType::Ticket->value : $raw,
             'commission.base'        => $raw === 'neto' ? 'net' : ($raw === 'bruto' ? 'gross' : $raw),
             default                  => $raw,
         };

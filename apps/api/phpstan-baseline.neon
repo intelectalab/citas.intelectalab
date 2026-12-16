@@ -403,7 +403,7 @@ parameters:
 			path: app/Http/Controllers/Api/AvailabilityBlockController.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, code\: string, status\: string, status_name\: string, starts_at\: non\-falsy\-string, ends_at\: non\-falsy\-string, customer\: string\|null, service\: mixed, professional\: mixed, package\: mixed\}, Closure\(App\\Models\\Appointment\)\: array\{id\: string, code\: string, status\: string, status_name\: string, starts_at\: non\-falsy\-string, ends_at\: non\-falsy\-string, customer\: string\|null, service\: mixed, professional\: mixed, package\: mixed\} given\.$#'
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, code\: string, status\: ''cancelled''\|''checked_in''\|''completed''\|''confirmed''\|''in_progress''\|''no_show''\|''pending'', status_name\: string, starts_at\: non\-falsy\-string, ends_at\: non\-falsy\-string, customer\: string\|null, service\: mixed, professional\: mixed, package\: mixed\}, Closure\(App\\Models\\Appointment\)\: array\{id\: string, code\: string, status\: ''cancelled''\|''checked_in''\|''completed''\|''confirmed''\|''in_progress''\|''no_show''\|''pending'', status_name\: string, starts_at\: non\-falsy\-string, ends_at\: non\-falsy\-string, customer\: string\|null, service\: mixed, professional\: mixed, package\: mixed\} given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/AvailabilityBlockController.php
@@ -985,7 +985,7 @@ parameters:
 			path: app/Http/Controllers/Api/DashboardController.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, starts_at\: non\-falsy\-string\|null, who\: mixed, service\: mixed, professional\: mixed, branch\: mixed, status\: string, status_name\: string, source\: string\|null, customer_id\: string\}, Closure\(App\\Models\\Appointment\)\: array\{id\: string, starts_at\: non\-falsy\-string\|null, who\: mixed, service\: mixed, professional\: mixed, branch\: mixed, status\: string, status_name\: string, source\: string\|null, customer_id\: string\} given\.$#'
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, starts_at\: non\-falsy\-string\|null, who\: mixed, service\: mixed, professional\: mixed, branch\: mixed, status\: ''cancelled''\|''checked_in''\|''completed''\|''confirmed''\|''in_progress''\|''no_show''\|''pending'', status_name\: string, source\: string\|null, customer_id\: string\}, Closure\(App\\Models\\Appointment\)\: array\{id\: string, starts_at\: non\-falsy\-string\|null, who\: mixed, service\: mixed, professional\: mixed, branch\: mixed, status\: ''cancelled''\|''checked_in''\|''completed''\|''confirmed''\|''in_progress''\|''no_show''\|''pending'', status_name\: string, source\: string\|null, customer_id\: string\} given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/DashboardController.php
@@ -1123,7 +1123,7 @@ parameters:
 			path: app/Http/Controllers/Api/HolidayController.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, code\: string, status\: string, status_name\: string, starts_at\: non\-falsy\-string, ends_at\: non\-falsy\-string, customer\: string\|null, service\: mixed, professional\: mixed, package\: mixed\}, Closure\(App\\Models\\Appointment\)\: array\{id\: string, code\: string, status\: string, status_name\: string, starts_at\: non\-falsy\-string, ends_at\: non\-falsy\-string, customer\: string\|null, service\: mixed, professional\: mixed, package\: mixed\} given\.$#'
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, code\: string, status\: ''cancelled''\|''checked_in''\|''completed''\|''confirmed''\|''in_progress''\|''no_show''\|''pending'', status_name\: string, starts_at\: non\-falsy\-string, ends_at\: non\-falsy\-string, customer\: string\|null, service\: mixed, professional\: mixed, package\: mixed\}, Closure\(App\\Models\\Appointment\)\: array\{id\: string, code\: string, status\: ''cancelled''\|''checked_in''\|''completed''\|''confirmed''\|''in_progress''\|''no_show''\|''pending'', status_name\: string, starts_at\: non\-falsy\-string, ends_at\: non\-falsy\-string, customer\: string\|null, service\: mixed, professional\: mixed, package\: mixed\} given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/HolidayController.php
@@ -1477,12 +1477,6 @@ parameters:
 			path: app/Http/Controllers/Api/PlanOperationsController.php
 
 		-
-			message: '#^Match expression does not handle remaining value\: string$#'
-			identifier: match.unhandled
-			count: 1
-			path: app/Http/Controllers/Api/PlatformBillingController.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -1655,12 +1649,6 @@ parameters:
 			identifier: argument.type
 			count: 2
 			path: app/Http/Controllers/Api/PortalQuoteController.php
-
-		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:hasModule\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Http/Controllers/Api/PortalSurveyController.php
 
 		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
@@ -2014,25 +2002,25 @@ parameters:
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 1
-			path: app/Http/Controllers/Api/SaleController.php
+			path: app/Http/Controllers/Api/AppointmentSaleController.php
 
 		-
 			message: '#^Parameter \#1 \$boolean of function abort_if expects bool, string\|null given\.$#'
 			identifier: argument.type
 			count: 2
-			path: app/Http/Controllers/Api/SaleController.php
+			path: app/Http/Controllers/Api/AppointmentSaleController.php
 
 		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, object\|null given\.$#'
 			identifier: argument.type
 			count: 1
-			path: app/Http/Controllers/Api/SaleController.php
+			path: app/Http/Controllers/Api/AppointmentSaleController.php
 
 		-
 			message: '#^Parameter \#4 \$at of static method App\\Support\\Packages\:\:usable\(\) expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon given\.$#'
 			identifier: argument.type
 			count: 1
-			path: app/Http/Controllers/Api/SaleController.php
+			path: app/Http/Controllers/Api/AppointmentSaleController.php
 
 		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
@@ -2907,18 +2895,6 @@ parameters:
 		-
 			message: '#^Method App\\Support\\Access\:\:roleOf\(\) should return App\\Models\\Role\|null but returns \(Illuminate\\Database\\Eloquent\\Model&object\{pivot\: Illuminate\\Database\\Eloquent\\Relations\\Pivot\}\)\|null\.$#'
 			identifier: return.type
-			count: 1
-			path: app/Support/Access.php
-
-		-
-			message: '#^Offset ''admin''\|''agenda''\|''attention''\|''audit''\|''automations''\|''backups''\|''blocks''\|''blog''\|''branches''\|''campaigns''\|''cash''\|''classes''\|''commissions''\|''company''\|''complaints''\|''coupons''\|''customers''\|''data''\|''holidays''\|''integrations''\|''inventory''\|''loyalty''\|''memberships''\|''messages''\|''packages''\|''payments''\|''pos''\|''products''\|''professionals''\|''quotes''\|''recalls''\|''record_templates''\|''records''\|''reports''\|''rooms''\|''sales''\|''schedules''\|''services''\|''settings''\|''surveys''\|''users''\|''waitlist''\|''walkin'' on array\{reports\: 0, agenda\: 1, walkin\: 2, waitlist\: 3, recalls\: 4, classes\: 5, blocks\: 6, holidays\: 7, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 2
-			path: app/Support/Access.php
-
-		-
-			message: '#^Offset ''admin''\|''agenda''\|''attention''\|''audit''\|''automations''\|''backups''\|''blocks''\|''blog''\|''branches''\|''campaigns''\|''cash''\|''classes''\|''commissions''\|''company''\|''complaints''\|''coupons''\|''customers''\|''data''\|''holidays''\|''integrations''\|''inventory''\|''loyalty''\|''memberships''\|''messages''\|''packages''\|''payments''\|''pos''\|''products''\|''professionals''\|''quotes''\|''recalls''\|''record_templates''\|''records''\|''reports''\|''rooms''\|''sales''\|''schedules''\|''services''\|''settings''\|''surveys''\|''users''\|''waitlist''\|''walkin'' on array\{reports\: array\{section\: ''start'', screens\: array\{''Reportes''\}, short\: array\{view\: ''Ver'', money\: ''Ver montos'', own\: ''Sus números''\}\}, agenda\: array\{section\: ''agenda'', screens\: array\{''Agenda'', ''Citas''\}, short\: array\{view\: ''Ver'', create\: ''Agendar'', edit\: ''Reprogramar y notas'', confirm\: ''Confirmar'', checkin\: ''Marcar llegada'', start\: ''Empezar atención'', complete\: ''Completar'', noshow\: ''No asistió'', \.\.\.\}\}, walkin\: array\{section\: ''agenda'', screens\: array\{''Cola sin cita''\}, short\: array\{view\: ''Ver'', create\: ''Anotar'', edit\: ''Atender o retirar''\}\}, waitlist\: array\{section\: ''agenda'', screens\: array\{''Lista de espera''\}, short\: array\{view\: ''Ver'', create\: ''Anotar'', edit\: ''Cambiar o cerrar''\}\}, recalls\: array\{section\: ''agenda'', screens\: array\{''Controles y…''\}, short\: array\{view\: ''Ver'', create\: ''Registrar'', edit\: ''Cambiar o dar por…''\}\}, classes\: array\{section\: ''agenda'', screens\: array\{''Clases''\}, short\: array\{view\: ''Ver'', create\: ''Programar'', edit\: ''Inscribir y…'', cancel\: ''Cancelar clase''\}\}, blocks\: array\{section\: ''agenda'', screens\: array\{''Bloqueos y ausencias''\}, short\: array\{view\: ''Ver'', create\: ''Registrar'', edit\: ''Cambiar'', delete\: ''Eliminar''\}\}, holidays\: array\{section\: ''agenda'', screens\: array\{\}, note\: ''Es la pestaña…'', short\: array\{view\: ''Ver'', create\: ''Agregar'', edit\: ''Cambiar'', delete\: ''Eliminar''\}\}, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
 			count: 1
 			path: app/Support/Access.php
 

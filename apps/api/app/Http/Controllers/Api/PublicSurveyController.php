@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Branding;
 use App\Support\Rls;
+use App\Support\Marketplace;
+use App\Support\ReviewPhoto;
 use App\Support\Surveys;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -20,7 +22,7 @@ class PublicSurveyController extends Controller
 
         Rls::tenant($survey->tenant_id);
         $tenant = Tenant::with('settings')->find($survey->tenant_id);
-        abort_unless($tenant && $tenant->status === 'active' && $tenant->hasModule('surveys'), 404, 'Esta encuesta ya no está disponible.');
+        abort_unless($tenant && $tenant->status === 'active' && Surveys::available($tenant), 404, 'Esta encuesta ya no está disponible.');
 
         return [$survey, $tenant];
     }
@@ -40,7 +42,9 @@ class PublicSurveyController extends Controller
             'score'        => $survey->score === null ? null : (int) $survey->score,
             'google'       => $state === 'answered' && $survey->google_invited && $config['google_url'] ? true : false,
             'detractor'    => $survey->score !== null && (int) $survey->score <= Surveys::DETRACTOR_MAX,
-            'can_publish'  => $config['publish_reviews'],
+            'can_publish'  => Surveys::canPublish($tenant),
+            'marketplace'  => Marketplace::settings($tenant)['published'],
+            'photo'        => !empty($survey->photo_path),
         ];
     }
 
@@ -58,9 +62,10 @@ class PublicSurveyController extends Controller
             'score'           => 'required|integer|min:0|max:10',
             'comment'         => 'nullable|string|max:1000',
             'publish_consent' => 'nullable|boolean',
+            'photo'           => 'nullable|' . ReviewPhoto::RULE,
         ], [
             'score.required' => 'Elige una nota del 0 al 10.',
-        ]);
+        ] + ReviewPhoto::MESSAGES);
 
         if ($survey->status === 'answered') {
             return response()->json(['message' => 'Ya respondiste esta encuesta. ¡Gracias!', 'code' => 'ALREADY_ANSWERED'] + $this->payload($survey, $tenant), 409);
@@ -68,13 +73,18 @@ class PublicSurveyController extends Controller
 
         abort_unless(Surveys::answerable($survey), 410, 'Esta encuesta venció. Si quieres contarnos algo, escríbenos directamente.');
 
-        $fresh = Surveys::answer($tenant, $survey, (int) $validated['score'], $validated['comment'] ?? null, (bool) ($validated['publish_consent'] ?? false) && Surveys::config($tenant)['publish_reviews']);
+        $fresh = Surveys::answer($tenant, $survey, (int) $validated['score'], $validated['comment'] ?? null, (bool) ($validated['publish_consent'] ?? false) && Surveys::canPublish($tenant));
 
         if (!$fresh) {
             $current = DB::table('surveys')->where('id', $survey->id)->first();
             abort_unless($current->status === 'answered', 410, 'Esta encuesta venció. Si quieres contarnos algo, escríbenos directamente.');
 
             return response()->json(['message' => 'Ya respondiste esta encuesta. ¡Gracias!', 'code' => 'ALREADY_ANSWERED'] + $this->payload($current, $tenant), 409);
+        }
+
+        if (isset($validated['photo']) && $fresh->publish_consent && Marketplace::settings($tenant)['published']) {
+            ReviewPhoto::save($tenant->id, $fresh, $validated['photo']);
+            $fresh = DB::table('surveys')->where('id', $fresh->id)->first();
         }
 
         return response()->json($this->payload($fresh, $tenant));

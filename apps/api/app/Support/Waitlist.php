@@ -191,7 +191,7 @@ class Waitlist
 
     public static function stillFree(Appointment $appointment): bool
     {
-        if (!in_array($appointment->status, AppointmentFlow::RELEASED, true) || !$appointment->starts_at->isFuture()) {
+        if (!$appointment->status->isReleased() || !$appointment->starts_at->isFuture()) {
             return false;
         }
 
@@ -205,7 +205,7 @@ class Waitlist
 
     public static function appointmentChanged(Tenant $tenant, Appointment $appointment): void
     {
-        if (!in_array($appointment->status, AppointmentFlow::RELEASED, true)) {
+        if (!$appointment->status->isReleased()) {
             return;
         }
 

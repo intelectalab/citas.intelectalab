@@ -10,6 +10,10 @@ class BusinessType extends Model
 {
     use HasUuids;
 
+    public const GROUPS = ['Belleza y cuidado personal', 'Salud y bienestar', 'Mascotas'];
+
+    public const OTHER_GROUP = 'Otro rubro';
+
     protected $table = 'business_types';
 
     protected $fillable = [
@@ -26,6 +30,7 @@ class BusinessType extends Model
         'template',
         'sort_order',
         'status',
+        'group',
     ];
 
     protected $casts = [
@@ -44,6 +49,13 @@ class BusinessType extends Model
     protected static function booted(): void
     {
         static::saved(fn (BusinessType $type) => \App\Support\BusinessTemplateVersions::record($type));
+    }
+
+    public static function groupPosition(?string $group): int
+    {
+        $at = array_search($group, self::GROUPS, true);
+
+        return $at === false ? count(self::GROUPS) : $at;
     }
 
     public function tenants(): HasMany

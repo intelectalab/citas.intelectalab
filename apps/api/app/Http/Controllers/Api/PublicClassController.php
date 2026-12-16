@@ -90,7 +90,8 @@ class PublicClassController extends Controller
             }
         }
 
-        $body = DB::transaction(function () use ($request, $tenant, $validated, $existing, $row) {
+        $customer = null;
+        $body = DB::transaction(function () use ($request, $tenant, $validated, $existing, $row, &$customer) {
             $customer = $existing ?? PublicBooking::createCustomer($tenant, $validated);
 
             if (!$existing || !PortalController::privacyAccepted($customer->id)) {
@@ -117,6 +118,10 @@ class PublicClassController extends Controller
                 'class'   => ClassSessions::presentMany($tenant, collect([$row]))[0]['title'],
             ];
         });
+
+        if (!$existing && PublicBooking::invite($tenant, $customer)) {
+            $body['message'] .= ' Te enviamos a ' . \App\Support\PlatformMail::mask($customer->email) . ' un enlace para crear tu contraseña del portal.';
+        }
 
         Cache::put($cacheKey, $body, now()->addMinutes(30));
 

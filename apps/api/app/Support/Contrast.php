@@ -8,7 +8,7 @@ class Contrast
 
     public const INK = '#0F172A';
 
-    public static function hex(?string $color, string $fallback = '#022340'): string
+    public static function hex(?string $color, string $fallback = '#002D5A'): string
     {
         $color = trim((string) $color);
 

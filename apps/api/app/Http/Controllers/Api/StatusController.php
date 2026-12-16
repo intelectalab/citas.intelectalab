@@ -61,7 +61,7 @@ class StatusController extends Controller
             'module_id' => $validated['module_id'],
             'name' => $validated['name'],
             'slug' => $validated['slug'],
-            'color' => $validated['color'] ?? '#022340',
+            'color' => $validated['color'] ?? '#002D5A',
             'is_default' => $validated['is_default'] ?? false,
             'sort_order' => $validated['sort_order'] ?? 0,
         ]);

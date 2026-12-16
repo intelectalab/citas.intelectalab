@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
@@ -132,7 +133,7 @@ class CompanyController extends Controller
                 'plan'          => $plan?->name,
                 'status'        => $subscription->status,
                 'billing_cycle' => $subscription->billing_cycle,
-                'trial_ends_at' => $subscription->status === 'trialing' ? $subscription->trial_ends_at?->copy()->setTimezone($timezone)->format('Y-m-d') : null,
+                'trial_ends_at' => $subscription->status === SubscriptionStatus::Trialing ? $subscription->trial_ends_at?->copy()->setTimezone($timezone)->format('Y-m-d') : null,
                 'ends_at'       => $subscription->ends_at?->copy()->setTimezone($timezone)->format('Y-m-d'),
             ] : null,
             'usage' => [

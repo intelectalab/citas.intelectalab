@@ -31,9 +31,9 @@ type BrandData = ConfiguracionSchemas['BrandData'];
 type Variant = 'light' | 'dark';
 type Draft = { primary: string | null; accent: string | null; menu: string | null; short_name: string };
 
-const PRIMARY_PRESETS = ['#022340', '#1D4F91', '#0F766E', '#15803D', '#9F1239', '#7C3AED', '#B45309', '#334155'];
-const ACCENT_PRESETS = ['#3F768C', '#D97706', '#0E7490', '#16A34A', '#DB2777', '#6D28D9', '#C2410C', '#475569'];
-const MENU_PRESETS = ['#0B192C', '#111827', '#1E293B', '#0F2A24', '#2E1065', '#3B0A18', '#F8FAFC', '#FFFFFF'];
+const PRIMARY_PRESETS = ['#002D5A', '#1D4F91', '#0F766E', '#15803D', '#9F1239', '#7C3AED', '#B45309', '#334155'];
+const ACCENT_PRESETS = ['#01C6BC', '#D97706', '#0E7490', '#16A34A', '#DB2777', '#6D28D9', '#C2410C', '#475569'];
+const MENU_PRESETS = ['#001F3E', '#111827', '#1E293B', '#0F2A24', '#2E1065', '#3B0A18', '#F8FAFC', '#FFFFFF'];
 const MAX_LOGO = 1024 * 1024;
 
 const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
@@ -319,7 +319,7 @@ export default function BrandEditor() {
               original={DEFAULT_BRAND.accent}
               presets={ACCENT_PRESETS}
               check={accentCheck}
-              checkText={(ratio) => `Como texto sobre fondo blanco se lee poco (${ratio.toFixed(1)}:1; lo recomendado es 4.5:1 o más).`}
+              checkText={(ratio) => `Ni el texto blanco ni el oscuro se leen bien encima (${ratio.toFixed(1)}:1; lo recomendado es 4.5:1 o más).`}
               disabled={!canEdit}
               onChange={(value) => setDraft((current) => ({ ...current, accent: value }))}
             />

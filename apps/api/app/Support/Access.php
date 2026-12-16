@@ -218,6 +218,11 @@ class Access
             'view' => 'Ver los artículos del blog de la empresa, publicados y borradores',
             'edit' => 'Escribir, cambiar, publicar y eliminar artículos del blog de la empresa',
         ]],
+        'marketplace' => ['label' => 'Marketplace', 'module' => null, 'actions' => [
+            'view'  => 'Ver la ficha del negocio en el marketplace, sus reseñas y las reservas que llegaron por ahí',
+            'edit'  => 'Publicar o quitar el negocio del marketplace y cambiar su ficha, fotos y ubicación',
+            'reply' => 'Responder y reportar las reseñas del marketplace',
+        ]],
         'branches' => ['label' => 'Sucursales', 'module' => null, 'actions' => [
             'view'   => 'Ver las sucursales',
             'create' => 'Crear sucursales',
@@ -298,6 +303,7 @@ class Access
         'automations'      => ['section' => 'marketing', 'screens' => ['Automatizaciones'], 'short' => ['view' => 'Ver', 'edit' => 'Encender y cambiar']],
         'surveys'          => ['section' => 'marketing', 'screens' => ['Encuestas y reseñas'], 'short' => ['view' => 'Ver', 'edit' => 'Gestionar y publicar']],
         'blog'             => ['section' => 'marketing', 'screens' => ['Blog'], 'short' => ['view' => 'Ver', 'edit' => 'Escribir y publicar']],
+        'marketplace'      => ['section' => 'marketing', 'screens' => ['Configuración → Marketplace'], 'short' => ['view' => 'Ver', 'edit' => 'Publicar y cambiar la ficha', 'reply' => 'Responder reseñas']],
         'messages'         => ['section' => 'marketing', 'screens' => ['Mensajes'], 'short' => ['view' => 'Ver', 'create' => 'Escribir', 'edit' => 'Cambiar, cancelar y reintentar', 'reply' => 'Responder WhatsApp']],
         'coupons'          => ['section' => 'marketing', 'screens' => ['Cupones'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar', 'delete' => 'Eliminar']],
         'branches'         => ['section' => 'company', 'screens' => ['Sucursales'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar']],
@@ -337,7 +343,7 @@ class Access
                 'quotes' => self::EVERYTHING, 'pos' => ['view', 'create', 'edit', 'discount', 'price'], 'products' => self::EVERYTHING, 'inventory' => self::EVERYTHING,
                 'sales' => [...self::EVERYTHING, 'refund', 'approve'], 'payments' => ['view', 'review'], 'cash' => [...self::EVERYTHING, 'others', 'approve'], 'coupons' => ['view'],
                 'packages' => ['view', 'create', 'edit', 'delete', 'use'], 'memberships' => self::EVERYTHING, 'loyalty' => self::EVERYTHING, 'messages' => ['view', 'create', 'edit', 'reply'],
-                'campaigns' => ['view'], 'automations' => ['view'], 'surveys' => ['view', 'edit'], 'blog' => ['view'], 'reports' => ['view', 'money'], 'commissions' => ['view', 'calculate', 'approve'],
+                'campaigns' => ['view'], 'automations' => ['view'], 'surveys' => ['view', 'edit'], 'blog' => ['view'], 'marketplace' => ['view', 'reply'], 'reports' => ['view', 'money'], 'commissions' => ['view', 'calculate', 'approve'],
                 'branches' => ['view'], 'complaints' => ['view'], 'audit' => ['view'],
                 'data' => ['export'],
             ],
@@ -354,7 +360,7 @@ class Access
                 'quotes' => ['view', 'create', 'edit'], 'pos' => ['view', 'create', 'edit'], 'products' => ['view'], 'inventory' => ['view'],
                 'sales' => ['view', 'create'], 'payments' => ['view'], 'cash' => ['view', 'edit'], 'coupons' => ['view'],
                 'packages' => ['view', 'use'], 'memberships' => ['view'], 'loyalty' => ['view', 'create'], 'messages' => ['view', 'create', 'edit', 'reply'],
-                'surveys' => ['view'],
+                'surveys' => ['view'], 'marketplace' => ['view'],
             ],
         ],
         'cashier' => [
@@ -388,7 +394,7 @@ class Access
             'permissions' => [
                 'customers' => ['view', 'edit', 'export'], 'services' => ['view'],
                 'loyalty' => ['view'], 'memberships' => self::EVERYTHING, 'packages' => ['view', 'create', 'edit'], 'coupons' => self::EVERYTHING,
-                'campaigns' => ['view', 'create', 'edit'], 'messages' => ['view', 'create', 'edit'], 'automations' => ['view', 'edit'], 'surveys' => ['view', 'edit'], 'blog' => ['view', 'edit'],
+                'campaigns' => ['view', 'create', 'edit'], 'messages' => ['view', 'create', 'edit'], 'automations' => ['view', 'edit'], 'surveys' => ['view', 'edit'], 'blog' => ['view', 'edit'], 'marketplace' => ['view', 'edit', 'reply'],
                 'reports' => ['view'], 'data' => ['export'],
             ],
         ],
@@ -883,7 +889,7 @@ class Access
                 ];
             }
 
-            $layout = self::LAYOUT[$key] ?? ['section' => 'company', 'screens' => []];
+            $layout = self::LAYOUT[$key];
             $modules[] = [
                 'key'      => $key,
                 'label'    => $text($definition['label']),
@@ -898,7 +904,7 @@ class Access
 
         $order = array_flip(array_keys(self::SECTIONS));
         $position = array_flip(array_keys(self::LAYOUT));
-        usort($modules, fn ($a, $b) => [$order[$a['section']], $position[$a['key']] ?? 99] <=> [$order[$b['section']], $position[$b['key']] ?? 99]);
+        usort($modules, fn ($a, $b) => [$order[$a['section']], $position[$a['key']]] <=> [$order[$b['section']], $position[$b['key']]]);
 
         return $modules;
     }

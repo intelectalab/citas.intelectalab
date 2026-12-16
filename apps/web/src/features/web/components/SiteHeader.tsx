@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Building2 } from 'lucide-react';
 import type { SitePayload } from '../web';
 import SiteMenu from './SiteMenu';
+import { PRODUCT_LOGO, PRODUCT_NAME } from '@/lib/brand';
 
 export const NAV = [
   { href: '/#funciones', label: 'Funciones' },
@@ -12,14 +13,15 @@ export const NAV = [
 
 export default function SiteHeader({ site }: { site: SitePayload }) {
   const brand = site.brand;
+  const logo = brand?.logo_url ?? (site.product_name === PRODUCT_NAME ? PRODUCT_LOGO.light : null);
   const demo = site.contact_form && site.content?.demo !== false;
 
   return (
     <header className="w-full bg-white border-b border-slate-200/80 sticky top-0 z-40" data-site-header>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
         <Link href="/" className="flex items-center gap-2.5 min-w-0" aria-label={`${site.product_name}, inicio`}>
-          {brand?.logo_url ? (
-            <img src={brand.logo_url} alt={site.product_name} className="h-9 max-w-36 object-contain" />
+          {logo ? (
+            <img src={logo} alt={site.product_name} className="h-9 max-w-44 object-contain" data-site-logo />
           ) : (
             <>
               <span className="min-w-9 h-9 px-1.5 rounded-xl bg-brand text-brand-soft flex items-center justify-center font-bold text-xs">

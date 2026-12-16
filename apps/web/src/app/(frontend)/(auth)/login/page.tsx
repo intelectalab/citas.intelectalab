@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/axios';
+import { withProductLogo } from '@/lib/brand';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlatform } from '@/hooks/usePlatform';
 import { LookIcon } from '@/features/platform/lookIcons';
@@ -32,7 +33,8 @@ export default function AuthPage() {
   const router = useRouter();
   const { login: authContextLogin } = useAuth();
   const { platform } = usePlatform();
-  const { brand, login: look } = platform.look;
+  const look = platform.look.login;
+  const brand = withProductLogo(platform.look.brand, platform.product_name);
   const panelBackground = look.background === 'image' && look.image_url
     ? { backgroundImage: `url("${look.image_url}")`, backgroundSize: 'cover', backgroundPosition: 'center' }
     : LOGIN_PATTERNS[look.background];
@@ -84,7 +86,31 @@ export default function AuthPage() {
     return () => { active = false; };
   }, [regTenantCode]);
 
-  const regInfo = regCompany && regCompany.code === regTenantCode ? regCompany : null;
+  const [regSlug, setRegSlug] = useState<string | null>(null);
+  const [regSite, setRegSite] = useState<{ name: string; privacy: string } | null>(null);
+  const [regSiteError, setRegSiteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const slug = new URLSearchParams(window.location.search).get('registro');
+    if (!slug) return;
+    let active = true;
+    setRegSlug(slug);
+    setAuthMode('register');
+    api.get(`/signup-info/site/${encodeURIComponent(slug)}`)
+      .then((res) => { if (active) setRegSite({ name: res.data.name, privacy: res.data.privacy?.html ?? '' }); })
+      .catch((err) => { if (active) setRegSiteError(err.response?.data?.message || 'No encontramos esa empresa.'); });
+    return () => { active = false; };
+  }, []);
+
+  const useCode = () => {
+    setRegSlug(null);
+    setRegSite(null);
+    setRegSiteError(null);
+    setRegPrivacy(false);
+    setRegPrivacyOpen(false);
+  };
+
+  const regInfo = regSlug ? regSite : regCompany && regCompany.code === regTenantCode ? regCompany : null;
 
   const [accounts, setAccounts] = useState<LoginAccount[]>([]);
   const [loadingAccountId, setLoadingAccountId] = useState<string | null>(null);
@@ -260,7 +286,7 @@ export default function AuthPage() {
 
     try {
       const response = await api.post<AccesosSchemas['LoginResult']>('/register-customer', {
-        tenant_code: regTenantCode,
+        ...(regSlug ? { tenant_slug: regSlug } : { tenant_code: regTenantCode }),
         first_name: regFirstName,
         last_name: regLastName,
         email: regEmail,
@@ -300,7 +326,7 @@ export default function AuthPage() {
       <div className="w-full max-w-5xl bg-white rounded-3xl border border-slate-200/80 shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[620px]">
         
         <div
-          className={`hidden lg:flex lg:col-span-5 ${look.background === 'image' && look.image_url ? 'bg-brand' : 'bg-gradient-to-br from-brand via-brand-hover to-[#011B30]'} text-white p-10 flex-col justify-between relative overflow-hidden ${look.panel_side === 'right' ? 'lg:order-last' : ''}`}
+          className={`hidden lg:flex lg:col-span-5 ${look.background === 'image' && look.image_url ? 'bg-brand' : 'bg-gradient-to-br from-brand via-brand-hover to-[#001F3E]'} text-white p-10 flex-col justify-between relative overflow-hidden ${look.panel_side === 'right' ? 'lg:order-last' : ''}`}
           style={panelBackground}
           data-login-panel={look.background}
         >
@@ -588,7 +614,7 @@ export default function AuthPage() {
                     Crea tu cuenta
                   </h1>
                   <p className="text-xs text-slate-500 font-medium">
-                    Ingresa tus datos y el código que te entregó la empresa.
+                    {regSlug ? 'Ingresa tus datos para entrar a su portal.' : 'Ingresa tus datos y el código que te entregó la empresa.'}
                   </p>
                 </div>
 
@@ -599,6 +625,19 @@ export default function AuthPage() {
                 )}
 
                 <form onSubmit={handleRegisterSubmit} className="space-y-3">
+                  {regSlug ? (
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl" data-signup-site={regSlug}>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Building2 className="w-4 h-4 shrink-0 text-slate-500" />
+                      <p className="text-xs text-slate-600 font-medium truncate">
+                        {regSite ? <>Te registras en <span className="font-bold text-brand-ink">{regSite.name}</span></> : regSiteError ?? 'Buscando la empresa…'}
+                      </p>
+                    </div>
+                    <button type="button" onClick={useCode} className="shrink-0 text-[11px] font-bold text-brand-accent hover:underline">
+                      Tengo un código
+                    </button>
+                  </div>
+                  ) : (
                   <div className="space-y-1">
                     <label htmlFor="reg-tenant-code" className="block text-[11px] font-bold text-brand-ink uppercase tracking-wider">
                       Código de Empresa
@@ -623,6 +662,7 @@ export default function AuthPage() {
                     </div>
                     {regInfo && <p className="text-[11px] text-slate-500 font-medium" data-signup-company>Te registras en <span className="font-bold text-brand-ink">{regInfo.name}</span></p>}
                   </div>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">

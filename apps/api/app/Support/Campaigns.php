@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Customer;
 use App\Models\Tenant;
 use App\Models\User;
@@ -177,7 +178,7 @@ class Campaigns
 
         $visits = DB::table('appointments')
             ->where('tenant_id', $tenant->id)
-            ->where('status', 'completed')
+            ->where('status', AppointmentStatus::Completed)
             ->groupBy('customer_id')
             ->selectRaw('customer_id, count(*) AS visits, max(starts_at) AS last_visit, count(*) FILTER (WHERE starts_at >= ?) AS recent', [$now->copy()->subDays(90)->toIso8601String()]);
 
@@ -197,7 +198,7 @@ class Campaigns
 
         $upcoming = fn ($q) => $q->select(DB::raw(1))->from('appointments as a')
             ->whereColumn('a.customer_id', 'c.id')
-            ->whereIn('a.status', ['pending', 'confirmed'])
+            ->whereIn('a.status', [AppointmentStatus::Pending, AppointmentStatus::Confirmed])
             ->where('a.starts_at', '>', $now->toIso8601String());
 
         match ($group) {
@@ -215,16 +216,16 @@ class Campaigns
             'no_visits'      => $query->whereNull('v.visits'),
             'birthday_month' => $query->whereRaw('extract(month from c.birth_date) = ?', [(int) now($tenant->zone())->month]),
             'service'        => $query->whereExists(fn ($q) => $q->select(DB::raw(1))->from('appointments as a')->whereColumn('a.customer_id', 'c.id')
-                ->where('a.status', 'completed')->where('a.service_id', $segment['service_id'] ?? null)),
+                ->where('a.status', AppointmentStatus::Completed)->where('a.service_id', $segment['service_id'] ?? null)),
             'branch'         => $query->whereExists(fn ($q) => $q->select(DB::raw(1))->from('appointments as a')->whereColumn('a.customer_id', 'c.id')
-                ->where('a.status', 'completed')->where('a.branch_id', $segment['branch_id'] ?? null)),
+                ->where('a.status', AppointmentStatus::Completed)->where('a.branch_id', $segment['branch_id'] ?? null)),
             'tag'            => $query->whereExists(fn ($q) => $q->select(DB::raw(1))->from('customer_tag_assignments as t')->whereColumn('t.customer_id', 'c.id')->where('t.customer_tag_id', $segment['tag_id'] ?? null)),
             default          => $query,
         };
 
         if (!empty($segment['only_branch'])) {
             $query->whereExists(fn ($q) => $q->select(DB::raw(1))->from('appointments as b')->whereColumn('b.customer_id', 'c.id')
-                ->where('b.branch_id', $segment['only_branch'])->where('b.status', '!=', 'cancelled')
+                ->where('b.branch_id', $segment['only_branch'])->where('b.status', '!=', AppointmentStatus::Cancelled)
                 ->where('b.starts_at', '>=', $now->copy()->subMonths(12)->toIso8601String()));
         }
 

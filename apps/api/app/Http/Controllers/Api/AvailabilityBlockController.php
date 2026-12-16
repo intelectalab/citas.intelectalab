@@ -806,7 +806,7 @@ class AvailabilityBlockController extends Controller
                 return [
                     'id'           => $a->id,
                     'code'         => $a->code,
-                    'status'       => $a->status,
+                    'status'       => $a->status->value,
                     'status_name'  => AppointmentFlow::name($tenant, $a->status),
                     'starts_at'    => $a->starts_at->copy()->setTimezone($timezone)->format(self::LOCAL_FORMAT),
                     'ends_at'      => $a->ends_at->copy()->setTimezone($timezone)->format(self::LOCAL_FORMAT),

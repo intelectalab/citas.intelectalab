@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Branch;
 use App\Models\Professional;
@@ -245,9 +246,9 @@ class Walkin
             return;
         }
 
-        if ($appointment->status === AppointmentFlow::COMPLETED) {
+        if ($appointment->status === AppointmentStatus::Completed) {
             $entry->update(['status' => WalkinEntry::DONE, 'done_at' => now()]);
-        } elseif (in_array($appointment->status, AppointmentFlow::RELEASED, true)) {
+        } elseif ($appointment->status->isReleased()) {
             $entry->update(['status' => WalkinEntry::LEFT, 'left_at' => now()]);
         }
     }

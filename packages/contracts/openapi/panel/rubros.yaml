@@ -251,7 +251,7 @@ components:
           type: boolean
     BusinessTypeBase:
       type: object
-      required: [id, slug, name, short_name, description, icon, color, vocabulary, modules_off, default_rules, dependents, sort_order, status, created_at, updated_at]
+      required: [id, slug, name, short_name, description, icon, color, vocabulary, modules_off, default_rules, dependents, sort_order, status, group, created_at, updated_at]
       properties:
         id:
           type: string
@@ -289,6 +289,10 @@ components:
         status:
           type: string
           enum: [active, inactive]
+        group:
+          type: string
+          nullable: true
+          enum: [Belleza y cuidado personal, Salud y bienestar, Mascotas, null]
         created_at:
           type: string
         updated_at:
@@ -352,6 +356,10 @@ components:
         status:
           type: string
           enum: [active, inactive]
+        group:
+          type: string
+          nullable: true
+          enum: [Belleza y cuidado personal, Salud y bienestar, Mascotas, null]
         vocabulary:
           type: object
           additionalProperties:

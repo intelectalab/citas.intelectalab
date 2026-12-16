@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Check, Loader2, Star } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarClock, Check, ImagePlus, Loader2, Star, X } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { previewStyle, resolveColors } from '@/lib/brand';
 import { formatDate } from '@/features/appointments/appointments';
 import { portalError } from '@/features/portal/portal';
+import { REVIEW_PHOTO_ACCEPT, reviewPhotoProblem } from '@/features/marketplace/reviewPhoto';
 
 import type { EncuestasSchemas } from '@/types/panel';
 type PublicSurvey = EncuestasSchemas['PublicSurvey'];
@@ -17,6 +18,29 @@ export default function SurveyAnswerPage({ token }: { token: string }) {
   const [consent, setConsent] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const pickPhoto = (file: File | undefined) => {
+    if (fileRef.current) fileRef.current.value = '';
+    if (!file) return;
+    const problem = reviewPhotoProblem(file);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError('');
+    setPhoto(file);
+    setPreview(URL.createObjectURL(file));
+  };
+
+  const clearPhoto = () => {
+    setPhoto(null);
+    setPreview('');
+  };
 
   useEffect(() => {
     api.get<PublicSurvey>(`/public/surveys/${token}`)
@@ -31,10 +55,20 @@ export default function SurveyAnswerPage({ token }: { token: string }) {
     try {
       setSending(true);
       setError('');
-      const res = await api.post<PublicSurvey>(`/public/surveys/${token}`, { score, comment: comment.trim() || null, publish_consent: consent });
+      const withPhoto = photo && consent && comment.trim() !== '' && data?.marketplace;
+      let body: FormData | Record<string, unknown> = { score, comment: comment.trim() || null, publish_consent: consent };
+      if (withPhoto) {
+        body = new FormData();
+        body.append('score', String(score));
+        body.append('comment', comment.trim());
+        body.append('publish_consent', '1');
+        body.append('photo', photo);
+      }
+      const res = await api.post<PublicSurvey>(`/public/surveys/${token}`, body, withPhoto ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined);
       setData(res.data);
-    } catch (err: any) {
-      if (err?.response?.status === 409 && err.response.data?.state) setData(err.response.data);
+    } catch (err) {
+      const response = (err as { response?: { status?: number; data?: PublicSurvey } }).response;
+      if (response?.status === 409 && response.data?.state) setData(response.data);
       else setError(portalError(err, 'No se pudo enviar tu respuesta.'));
     } finally {
       setSending(false);
@@ -78,6 +112,7 @@ export default function SurveyAnswerPage({ token }: { token: string }) {
           <div className="space-y-4" data-survey-thanks>
             <span className="w-12 h-12 mx-auto rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center"><Check size={24} /></span>
             <h1 className="text-xl font-black text-brand-ink">¡Gracias por tu respuesta!</h1>
+            {data.photo && <p className="text-sm text-slate-600" data-survey-photo-saved>Tu foto se agregó a tu reseña. Puedes quitarla cuando quieras desde Mis citas.</p>}
             {data.google ? (
               <>
                 <p className="text-sm text-slate-600">¿Nos ayudas con una reseña en Google? Toma menos de un minuto y ayuda a otras personas a encontrarnos.</p>
@@ -112,8 +147,25 @@ export default function SurveyAnswerPage({ token }: { token: string }) {
             {data.can_publish && comment.trim() !== '' && (
               <button type="button" role="checkbox" aria-checked={consent} onClick={() => setConsent(!consent)} data-survey-consent className="w-full flex items-start gap-3 text-left text-xs text-slate-600 cursor-pointer">
                 <span className={`mt-0.5 w-4 h-4 shrink-0 rounded border flex items-center justify-center ${consent ? 'bg-brand border-brand text-white' : 'border-slate-300 bg-white'}`}>{consent && <Check size={12} />}</span>
-                Acepto que mi comentario se muestre en la página de reservas con mi nombre abreviado (por ejemplo, «Lucía P.»).
+                Acepto que mi comentario se muestre {data.marketplace ? 'en la página de reservas y en la ficha del negocio en CitasPro360' : 'en la página de reservas'} con mi nombre abreviado (por ejemplo, «Lucía P.»).
               </button>
+            )}
+            {data.marketplace && data.can_publish && consent && comment.trim() !== '' && (
+              <div className="text-left space-y-2" data-survey-photo>
+                <input ref={fileRef} type="file" accept={REVIEW_PHOTO_ACCEPT} className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0])} data-survey-photo-input />
+                {preview ? (
+                  <div className="flex items-center gap-3 rounded-xl border border-slate-200 p-2">
+                    <img src={preview} alt="Tu foto" className="w-16 h-16 rounded-lg object-cover" />
+                    <p className="flex-1 min-w-0 text-xs text-slate-600 truncate">{photo?.name}</p>
+                    <button type="button" onClick={clearPhoto} aria-label="Quitar la foto" data-survey-photo-clear className="p-2 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"><X size={16} /></button>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => fileRef.current?.click()} data-survey-photo-pick className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold border border-dashed border-slate-300 text-slate-700 rounded-xl hover:border-brand hover:text-brand cursor-pointer">
+                    <ImagePlus size={16} /> Agregar una foto (opcional)
+                  </button>
+                )}
+                <p className="text-[11px] text-slate-500">Por ejemplo, cómo quedó tu corte o tu mascota. Se muestra con tu reseña. JPG, PNG o WEBP de hasta 5 MB. Evita fotos con datos personales.</p>
+              </div>
             )}
             {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
             <button type="button" disabled={score === null || sending} onClick={send} data-survey-send className="w-full px-5 py-3 text-sm font-bold bg-brand text-white rounded-2xl hover:bg-brand-hover disabled:opacity-50 cursor-pointer">

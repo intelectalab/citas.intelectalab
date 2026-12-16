@@ -72,7 +72,7 @@ describe('borrar una empresa desde la consola (A7)', function () {
         expect($tenant->deleted_at)->toBeNull()
             ->and(now()->diffInDays($tenant->delete_on))->toBeGreaterThan(89.9)
             ->and($tenant->deletion_reason)->toBe('Lo pidió la dueña por correo')
-            ->and(cprSub($co->tenant->id)->status)->toBe('canceled')
+            ->and(cprSub($co->tenant->id)->status)->toBe(\App\Enums\SubscriptionStatus::Canceled)
             ->and(DB::table('personal_access_tokens')->where('tokenable_id', $co->owner->id)->count())->toBe(0)
             ->and(DB::table('customers')->where('tenant_id', $co->tenant->id)->count())->toBeGreaterThan(0);
 
@@ -159,14 +159,14 @@ describe('cambiar el plan desde la consola (A8)', function () {
         cprExpire($co->tenant->id);
 
         $this->as($admin)->putJson("/api/tenants/{$co->tenant->id}/plan", ['plan_id' => self::PLAN_PROFESIONAL])->assertStatus(422)->assertJsonPath('code', 'NEEDS_REACTIVATION');
-        expect(cprSub($co->tenant->id)->status)->toBe('past_due')->and(cprSub($co->tenant->id)->plan_id)->toBe(self::PLAN_ESENCIAL);
+        expect(cprSub($co->tenant->id)->status)->toBe(\App\Enums\SubscriptionStatus::PastDue)->and(cprSub($co->tenant->id)->plan_id)->toBe(self::PLAN_ESENCIAL);
 
         $this->as($admin)->putJson("/api/tenants/{$co->tenant->id}/plan", ['plan_id' => self::PLAN_PROFESIONAL, 'reactivate' => true, 'reason' => 'poco'])->assertStatus(422)->assertJsonValidationErrors('reason');
-        expect(cprSub($co->tenant->id)->status)->toBe('past_due');
+        expect(cprSub($co->tenant->id)->status)->toBe(\App\Enums\SubscriptionStatus::PastDue);
 
         $this->as($admin)->putJson("/api/tenants/{$co->tenant->id}/plan", ['plan_id' => self::PLAN_PROFESIONAL, 'reactivate' => true, 'reason' => 'Pagó por transferencia y llega mañana'])->assertOk();
         $sub = cprSub($co->tenant->id);
-        expect($sub->status)->toBe('active')->and($sub->plan_id)->toBe(self::PLAN_PROFESIONAL)->and($sub->ends_at->isFuture())->toBeTrue()
+        expect($sub->status)->toBe(\App\Enums\SubscriptionStatus::Active)->and($sub->plan_id)->toBe(self::PLAN_PROFESIONAL)->and($sub->ends_at->isFuture())->toBeTrue()
             ->and(SubscriptionInvoice::where('subscription_id', $sub->id)->count())->toBe(0);
 
         $log = DB::table('platform_audit_logs')->where('tenant_id', $co->tenant->id)->where('action', 'tenant.plan_changed')->orderByDesc('number')->first();

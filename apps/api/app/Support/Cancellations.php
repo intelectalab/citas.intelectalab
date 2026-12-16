@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\SubscriptionStatus;
 use App\Models\PlatformSetting;
 use App\Models\Subscription;
 use App\Models\User;
@@ -53,7 +54,7 @@ class Cancellations
         $config = self::offerConfig();
 
         if (!$config['enabled'] || !in_array($reason, $config['reasons'], true) || $subscription->billing_cycle !== 'monthly'
-            || $subscription->status === 'trialing' || Subscriptions::price($subscription->plan, 'monthly') <= 0 || (float) $subscription->discount_percent > 0) {
+            || $subscription->status === SubscriptionStatus::Trialing || Subscriptions::price($subscription->plan, 'monthly') <= 0 || (float) $subscription->discount_percent > 0) {
             return null;
         }
 
@@ -110,7 +111,7 @@ class Cancellations
             throw ValidationException::withMessages(['reason' => 'Elige por qué te vas.']);
         }
 
-        if ($subscription->status === 'canceled') {
+        if ($subscription->status === SubscriptionStatus::Canceled) {
             throw ValidationException::withMessages(['reason' => 'Tu plan ya está cancelado.']);
         }
 
@@ -176,7 +177,7 @@ class Cancellations
         $row = self::scheduled($subscription->id);
 
         if (!$row) {
-            throw ValidationException::withMessages(['cancel' => $subscription->status === 'canceled' ? 'Tu plan ya terminó: para volver, paga tu plan en esta misma página.' : 'No hay una baja pedida.']);
+            throw ValidationException::withMessages(['cancel' => $subscription->status === SubscriptionStatus::Canceled ? 'Tu plan ya terminó: para volver, paga tu plan en esta misma página.' : 'No hay una baja pedida.']);
         }
 
         DB::table('saas_cancellations')->where('id', $row->id)->update(['status' => 'resumed', 'resumed_at' => now(), 'updated_at' => now()]);
@@ -188,7 +189,7 @@ class Cancellations
 
     public static function finish(Subscription $subscription): void
     {
-        $subscription->update(['status' => 'canceled', 'canceled_at' => now(), 'cancel_at' => null]);
+        $subscription->update(['status' => SubscriptionStatus::Canceled, 'canceled_at' => now(), 'cancel_at' => null]);
         DB::table('saas_cancellations')->where('subscription_id', $subscription->id)->where('status', 'scheduled')->update(['status' => 'done', 'updated_at' => now()]);
         Subscriptions::forget($subscription->tenant_id);
         SaasEvents::record($subscription->tenant_id, null, ['meta' => ['reason' => 'cancelled']]);
@@ -199,7 +200,7 @@ class Cancellations
     {
         $count = 0;
 
-        foreach (Subscription::whereNotNull('cancel_at')->where('cancel_at', '<=', now())->where('status', '!=', 'canceled')->get() as $subscription) {
+        foreach (Subscription::whereNotNull('cancel_at')->where('cancel_at', '<=', now())->where('status', '!=', SubscriptionStatus::Canceled)->get() as $subscription) {
             try {
                 self::finish($subscription);
                 $count++;

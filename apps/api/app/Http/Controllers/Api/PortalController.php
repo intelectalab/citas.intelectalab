@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Branch;
 use App\Models\Customer;
@@ -86,7 +87,7 @@ class PortalController extends AppointmentController
 
     private function lateCancelOf(Tenant $tenant, Appointment $appointment): ?array
     {
-        if (!$this->lateOnline($tenant) || !in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true) || !$appointment->starts_at->isFuture() || !$this->insideWindow($tenant, $appointment)) {
+        if (!$this->lateOnline($tenant) || !$appointment->status->isReschedulable() || !$appointment->starts_at->isFuture() || !$this->insideWindow($tenant, $appointment)) {
             return null;
         }
 
@@ -351,14 +352,15 @@ class PortalController extends AppointmentController
                 return ['date' => $date->toDateString(), 'free' => 0, 'state' => 'out'];
             }
 
-            $opens = in_array($date->dayOfWeek, $weekdays, true) && \App\Support\PublicHours::opensOn($tenant, $branch, $date);
+            $branchOpens = \App\Support\PublicHours::opensOn($tenant, $branch, $date);
+            $opens = in_array($date->dayOfWeek, $weekdays, true) && $branchOpens;
             $free = $opens
                 ? collect($scheduler->slots($service, $branch, $date->copy(), $professional, $ignoreId))->flatMap(fn (array $group) => $group['slots'])->unique()->count()
                 : 0;
 
             $holiday = $free > 0 ? null : (\App\Support\Holidays::describe(\App\Support\Holidays::closure($tenant, $branch->id, $date->toDateString())) ?: null);
 
-            return ['date' => $date->toDateString(), 'free' => $free, 'state' => $free > 0 ? 'free' : ($holiday || !$opens ? 'closed' : 'full'), 'holiday' => $holiday];
+            return ['date' => $date->toDateString(), 'free' => $free, 'state' => $free > 0 ? 'free' : ($holiday || !$branchOpens ? 'closed' : ($opens ? 'full' : ($professional ? 'off' : 'closed'))),'holiday' => $holiday];
         })->values();
 
         return response()->json(['days' => $days]);
@@ -603,7 +605,7 @@ class PortalController extends AppointmentController
         $tenant = $this->tenant($request);
         $appointment = $this->ownAppointment($request, $appointment);
 
-        if ($appointment->status !== AppointmentFlow::PENDING) {
+        if ($appointment->status !== AppointmentStatus::Pending) {
             return response()->json(['message' => 'Esta cita ya no está pendiente de confirmar.', 'code' => 'INVALID_TRANSITION'], 422);
         }
 
@@ -1065,7 +1067,7 @@ class PortalController extends AppointmentController
 
     private function cannotChange(Tenant $tenant, Appointment $appointment, string $verb): ?JsonResponse
     {
-        if (!in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true)) {
+        if (!$appointment->status->isReschedulable()) {
             return response()->json(['message' => "Esta cita ya no se puede {$verb}.", 'code' => 'INVALID_TRANSITION'], 422);
         }
 
@@ -1456,8 +1458,8 @@ class PortalController extends AppointmentController
     {
         $full = $this->present($appointment, $tenant);
         $policies = $this->policies($tenant);
-        $upcoming = $appointment->starts_at->isFuture() && in_array($appointment->status, [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED], true);
-        $open = in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true)
+        $upcoming = $appointment->starts_at->isFuture() && $appointment->status->isReschedulable();
+        $open = $appointment->status->isReschedulable()
             && $appointment->starts_at->isFuture()
             && !$this->insideWindow($tenant, $appointment);
         $late = $this->lateCancelOf($tenant, $appointment);
@@ -1479,20 +1481,43 @@ class PortalController extends AppointmentController
             'branch'           => $full['branch'],
             'dependent'        => $full['dependent'],
             'cancel_reason'    => $full['cancel_reason'],
-            'confirm_by'       => $appointment->status === AppointmentFlow::PENDING ? $full['confirm_by'] : null,
+            'confirm_by'       => $appointment->status === AppointmentStatus::Pending ? $full['confirm_by'] : null,
             'confirmation_overdue' => $full['confirmation_overdue'],
             'source'           => $appointment->source,
-            'is_upcoming'      => $appointment->starts_at->isFuture() && in_array($appointment->status, [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED], true),
+            'is_upcoming'      => $appointment->starts_at->isFuture() && $appointment->status->isReschedulable(),
             'is_virtual'       => (bool) $appointment->service?->is_virtual,
-            'video_url'        => in_array($appointment->status, [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED, AppointmentFlow::CHECKED_IN, AppointmentFlow::IN_PROGRESS], true) ? \App\Support\VideoLinks::for($appointment) : null,
+            'video_url'        => $appointment->status->isOpen() ? \App\Support\VideoLinks::for($appointment) : null,
             'pay_on_arrival'   => $upcoming && (float) $appointment->price > 0 && $policies['pay_before_service']
                 && !\App\Support\Sales::appointmentPaid($tenant->id, $appointment->id),
             'deposit'          => $this->depositOf($tenant, $appointment),
             'package'          => $package ? \App\Support\Packages::summary($package) + ['late_policy' => \App\Support\Packages::conditions($package)['late_policy']] : null,
-            'can_confirm'      => $policies['booking_enabled'] && $appointment->status === AppointmentFlow::PENDING && $appointment->starts_at->isFuture(),
+            'can_confirm'      => $policies['booking_enabled'] && $appointment->status === AppointmentStatus::Pending && $appointment->starts_at->isFuture(),
             'can_cancel'       => $policies['booking_enabled'] && $policies['cancel_allowed'] && ($open || $late !== null),
             'late_cancel'      => $policies['booking_enabled'] ? $late : null,
             'can_reschedule'   => $policies['booking_enabled'] && $open && $appointment->reschedule_count < $policies['reschedule_max'],
+            'review'           => $this->reviewOf($appointment),
         ];
+    }
+
+    private function reviewOf(Appointment $appointment): ?array
+    {
+        if ($appointment->status->value !== AppointmentFlow::COMPLETED) {
+            return null;
+        }
+
+        $survey = DB::table('surveys')->where('tenant_id', $appointment->tenant_id)->where('appointment_id', $appointment->id)->where('customer_id', $appointment->customer_id)->first();
+
+        if (!$survey) {
+            return null;
+        }
+
+        if ($survey->status === 'answered') {
+            return ['id' => $survey->id, 'answered' => true, 'stars' => max(1, min(5, (int) round((int) $survey->score / 2))), 'comment' => $survey->comment, 'reply' => $survey->reply, 'shown' => (bool) $survey->publish_consent, 'url' => null,
+                'photo' => (bool) $survey->photo_path, 'photo_hidden' => $survey->photo_path ? DB::table('marketplace_reviews')->where('survey_ref', $survey->id)->whereNotNull('photo_hidden_at')->exists() : false];
+        }
+
+        return \App\Support\Surveys::answerable($survey)
+            ? ['id' => $survey->id, 'answered' => false, 'stars' => null, 'comment' => null, 'reply' => null, 'shown' => false, 'url' => '/encuesta/' . $survey->token, 'photo' => false, 'photo_hidden' => false]
+            : null;
     }
 }

@@ -1,0 +1,56 @@
+/* CitasPro360 — tokens de color de marca
+   Reemplaza el bloque :root de apps/web/src/app/globals.css
+   Construido sobre el logotipo: marino #002D5A y turquesa #01C6BC
+   Todos los contrastes están calculados contra la norma WCAG AA (mínimo 4,5:1) */
+
+:root {
+  --bg-app: #F4F7FA;              /* marino encima: 12,82 */
+
+  /* Marca */
+  --brand-ink: #002D5A;           /* texto principal, sobre blanco: 13,79 */
+  --brand-solid: #002D5A;         /* fondo fuerte, blanco encima: 13,79 */
+  --brand-solid-hover: #00417F;   /* blanco encima: 10,18 */
+  --brand-on: #ffffff;
+
+  /* Acento (turquesa del logotipo) */
+  --brand-accent-solid: #01C6BC;
+  --brand-accent-on: #002D5A;     /* OBLIGATORIO: con blanco da 2,14 — ilegible */
+  --brand-accent-hover: #00A89F;  /* marino encima: 4,66 */
+
+  /* Tintes suaves */
+  --brand-soft: #E0F7F5;          /* SOLO fondo. Marino encima: 12,34 */
+  --brand-soft-ink: #00615C;      /* SOLO texto. Sobre blanco 7,33 · sobre el tinte 6,56 */
+  --brand-menu: #001F3E;          /* menú lateral */
+
+  /* Texto */
+  --text-primary: #002D5A;        /* sobre blanco: 13,79 */
+  --text-secondary: #44607F;      /* sobre blanco: 6,51 */
+  --text-muted: #5C7490;          /* sobre blanco: 4,82 */
+
+  /* Líneas */
+  --line: #E4E8F1;
+  --line-strong: #D0D7E4;
+
+  /* Estados: cada color con su tinte de fondo */
+  --ok: #0A7D56;                  /* blanco encima 5,15 */
+  --ok-soft: #DDF6EC;             /* color encima 4,53 */
+  --bad: #C62828;                 /* blanco encima 5,62 */
+  --bad-soft: #FDE4E4;            /* color encima 4,66 */
+  --warn: #F5B301;                /* MARINO encima 7,44 — nunca blanco */
+  --warn-soft: #FEF3C7;
+  --info: #0A6FA8;                /* blanco encima 5,45 */
+  --info-soft: #DFF2FC;           /* color encima 4,74 */
+
+  /* Alias heredados del tema actual */
+  --accent: var(--ok);
+  --brand-link: var(--brand-accent-hover);
+  --ring-track: #ffffff;
+}
+
+/* Tokens que se eliminan: no los usa ningún componente,
+   solo aparecen en el archivo que los define.
+   --color-accent-cyan
+   --color-accent-blue
+   --color-cta-orange
+   --color-sidebar-bg
+   --color-sidebar-hover */

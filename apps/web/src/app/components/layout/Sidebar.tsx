@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { matchesPath, recordRecent, useMenu } from './menu';
 import { useAuth } from '@/hooks/useAuth';
-import { initials, isLight, resolveColors } from '@/lib/brand';
+import { PRODUCT_LOGO, initials, isLight, resolveColors, withProductLogo } from '@/lib/brand';
 
 interface SidebarProps {
   isCollapsed: boolean;
@@ -57,7 +57,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
 
   if (loading) return <div className="hidden lg:block w-60 bg-brand-menu h-screen" />;
 
-  const platformBrand = platform.look.brand;
+  const platformBrand = withProductLogo(platform.look.brand, platform.product_name);
   const branding = user?.tenant ? user.tenant.branding : platformBrand;
   const lightMenu = isLight(resolveColors(branding).menu);
   const pickLogo = (b: { logo_url: string | null; logo_dark_url: string | null } | null | undefined) =>
@@ -67,12 +67,15 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
   const logo = tenantMark ? tenantLogo : pickLogo(platformBrand);
   const mark = tenantMark ? branding?.short_name || initials(user!.tenant!.name) : platformBrand.short_name || platform.product_name.charAt(0).toUpperCase() || 'C';
   const title = tenantMark ? user!.tenant!.name : platform.product_name;
+  const productIcon = !tenantMark && logo === PRODUCT_LOGO.light ? PRODUCT_LOGO.icon : !tenantMark && logo === PRODUCT_LOGO.dark ? PRODUCT_LOGO.iconDark : null;
 
   return (
     <aside data-menu-tone={lightMenu ? 'light' : 'dark'} data-mobile-open={mobileOpen ? 'true' : 'false'} className={`app-menu bg-brand-menu text-slate-300 flex flex-col h-screen transition-all duration-300 select-none fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shadow-2xl lg:shadow-none lg:max-w-none lg:relative lg:inset-auto lg:z-auto lg:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'} ${isCollapsed ? 'lg:w-16' : 'lg:w-60'}`}>
 
       <div className={`p-4 flex items-center ${isCollapsed ? 'justify-center' : 'gap-3'}`} data-menu-brand>
-        {logo && !isCollapsed ? (
+        {productIcon && isCollapsed ? (
+          <img src={productIcon} alt={title} className="w-8 h-8 object-contain" data-product-icon />
+        ) : logo && !isCollapsed ? (
           <img src={logo} alt={title} className="h-9 max-w-full object-contain object-left" />
         ) : (
           <>

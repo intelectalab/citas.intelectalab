@@ -11,16 +11,16 @@ Artisan::command('inspire', function () {
 
 Artisan::command('subscriptions:expire', function () {
     $trials = DB::table('subscriptions')
-        ->where('status', 'trialing')
+        ->where('status', \App\Enums\SubscriptionStatus::Trialing->value)
         ->whereRaw('coalesce(trial_ends_at, ends_at) is not null')
         ->whereRaw('not (' . \App\Support\Subscriptions::graceSql('coalesce(trial_ends_at, ends_at)') . ')')
-        ->update(['status' => 'expired', 'updated_at' => now()]);
+        ->update(['status' => \App\Enums\SubscriptionStatus::Expired->value, 'updated_at' => now()]);
 
     $pastDue = DB::table('subscriptions')
-        ->where('status', 'active')
+        ->where('status', \App\Enums\SubscriptionStatus::Active->value)
         ->whereNotNull('ends_at')
         ->whereRaw('not (' . \App\Support\Subscriptions::graceSql() . ')')
-        ->update(['status' => 'past_due', 'updated_at' => now()]);
+        ->update(['status' => \App\Enums\SubscriptionStatus::PastDue->value, 'updated_at' => now()]);
 
     $this->info("Pruebas que pasaron a solo lectura: {$trials}. Suscripciones que pasaron a solo lectura: {$pastDue}.");
 })->purpose('Marca en solo lectura las suscripciones que pasaron el plazo para pagar');
@@ -52,6 +52,21 @@ Artisan::command('tenants:retention', function () {
 })->purpose('Avisa y, pasado el plazo, borra los datos personales de las empresas dadas de baja (si está encendido)');
 
 Schedule::command('tenants:retention')->dailyAt('04:20')->withoutOverlapping();
+
+Artisan::command('marketplace:proyectar {empresa? : id o nombre corto de una empresa}', function () {
+    $empresa = (string) $this->argument('empresa');
+    $ids = $empresa !== ''
+        ? DB::table('tenants')->where(\Illuminate\Support\Str::isUuid($empresa) ? 'id' : 'slug', $empresa)->pluck('id')->all()
+        : DB::table('tenant_settings')->whereRaw("(marketplace->>'published')::boolean IS TRUE")->pluck('tenant_id')
+            ->merge(DB::table('marketplace_listings')->pluck('tenant_ref'))->unique()->values()->all();
+
+    foreach ($ids as $id) {
+        \App\Support\Marketplace::project($id);
+    }
+    $this->info('Fichas del marketplace revisadas: ' . count($ids) . '.');
+})->purpose('Vuelve a copiar al marketplace las fichas de las empresas publicadas y quita las que ya no deben verse');
+
+Schedule::command('marketplace:proyectar')->dailyAt('03:40')->withoutOverlapping();
 
 Artisan::command('billing:sync', function () {
     $links = \App\Support\PaymentLinks::checkPending();
@@ -262,7 +277,7 @@ Artisan::command('integrations:watch', function () {
     $avisos = 0;
 
     foreach (\App\Support\GatewayWebhooks::due() as $row) {
-        \App\Support\GatewayWebhooks::retry($row, fn (\Illuminate\Http\Request $req) => app(\App\Http\Controllers\Api\PaymentController::class)->processWebhook($req, $row->provider, $row->owner_key));
+        \App\Support\Queues::onHigh(new \App\Jobs\RetryPaymentWebhookJob($row->id), fn () => \App\Support\GatewayWebhooks::retry($row, fn (\Illuminate\Http\Request $req) => app(\App\Http\Controllers\Api\PaymentController::class)->processWebhook($req, $row->provider, $row->owner_key)));
         $avisos++;
     }
 
@@ -531,3 +546,48 @@ Artisan::command('memberships:resume', function () {
 })->purpose('Reactiva las membresías pausadas cuya fecha de regreso ya llegó');
 
 Schedule::command('memberships:resume')->hourlyAt(12)->withoutOverlapping();
+
+Artisan::command('db:aislamiento', function () {
+    $check = \App\Support\DatabaseOwner::check();
+    $yes = fn (bool $value) => $value ? 'sí' : 'no';
+
+    $this->line("Rol con que entra la aplicación: {$check['role']}");
+    $this->line('Es superusuario: ' . $yes($check['superuser']));
+    $this->line('Puede saltarse la protección por empresa (BYPASSRLS): ' . $yes($check['bypass_rls']));
+    $this->line("Tablas, vistas o secuencias de las que es dueño: {$check['owned_tables']}");
+    $this->line('Puede apagar la protección de una tabla: ' . $yes(!$check['disable_rls']));
+    $this->line('Puede borrar una regla de protección: ' . $yes(!$check['drop_policy']));
+    $this->line('Rol para las migraciones: ' . ($check['owner_for_migrations'] ?? 'el mismo de la aplicación (falta DB_MIGRATE_USERNAME)'));
+
+    if (!\App\Support\DatabaseOwner::safe($check)) {
+        $this->error('La aplicación entra con un rol que puede cambiar o saltarse la protección por empresa.');
+
+        return 1;
+    }
+
+    $this->info('Bien: la aplicación no puede cambiar ni saltarse la protección por empresa.');
+
+    return 0;
+})->purpose('Revisa que la aplicación entre a la base con un rol que no puede apagar la protección por empresa');
+
+Artisan::command('colas:revisar', function () {
+    $this->line('Conexión de colas: ' . config('queue.default') . (\App\Support\Queues::supervised() ? ' (con trabajadores aparte)' : ' (sin trabajadores aparte: se hacen al terminar cada acción)'));
+
+    try {
+        $pending = \App\Support\Queues::pending();
+    } catch (\Throwable $e) {
+        $this->error('No se pudo leer la cola: ' . $e->getMessage());
+
+        return 1;
+    }
+
+    foreach (\App\Support\Queues::NAMES as $name => $label) {
+        $this->line("{$label} ({$name}): " . (int) ($pending[$name]['total'] ?? 0) . ' en espera');
+    }
+
+    foreach (\App\Support\Queues::WORKERS as $worker => $queues) {
+        $this->line("Trabajador citas-cola-{$worker}: atiende " . implode(', ', $queues));
+    }
+
+    return 0;
+})->purpose('Muestra la conexión de colas y cuántos trabajos esperan en cada una');

@@ -213,6 +213,7 @@ export interface components {
         QueueOverview: {
             supervised: boolean;
             connection: string;
+            reachable?: boolean;
             queues: components["schemas"]["QueueSummary"][];
             failed: components["schemas"]["FailedJob"][];
         };

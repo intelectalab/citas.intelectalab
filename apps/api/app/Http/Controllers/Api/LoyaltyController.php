@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Audit;
 use App\Support\Campaigns;
+use App\Support\Coupons;
 use App\Support\Currency;
 use App\Support\Loyalty;
 use App\Support\Person;
@@ -259,7 +260,7 @@ class LoyaltyController extends Controller
             'points'      => 'required|integer|min:1|max:999999',
             'reason'      => 'required|string|max:255',
         ], [
-            'customer_id.required' => 'Elige al cliente.',
+            'customer_id.required' => 'Elige ' . Coupons::who($tenant->id)['to_the'] . '.',
             'points.required'      => 'Escribe la cantidad de puntos.',
             'points.min'           => 'La cantidad debe ser al menos 1 punto.',
             'reason.required'      => 'Escribe el motivo del movimiento.',
@@ -659,15 +660,17 @@ class LoyaltyController extends Controller
     public function storeReferral(Request $request)
     {
         $tenant = $this->tenant($request);
+        $who = Coupons::who($tenant->id);
+        $female = str_starts_with($who['to_the'], 'a la');
 
         $validated = $request->validate([
             'referrer_id'  => 'required|uuid',
             'referred_id'  => 'required|uuid|different:referrer_id',
             'bonus_points' => 'required|integer|min:0|max:100000',
         ], [
-            'referrer_id.required'  => 'Elige al cliente que recomendó.',
-            'referred_id.required'  => 'Elige al cliente que llegó recomendado.',
-            'referred_id.different' => 'Elige dos clientes distintos.',
+            'referrer_id.required'  => 'Elige ' . $who['to_the'] . ' que recomendó.',
+            'referred_id.required'  => 'Elige ' . $who['to_the'] . ' que llegó ' . ($female ? 'recomendada.' : 'recomendado.'),
+            'referred_id.different' => 'Elige dos ' . explode(' ', $who['new'])[0] .($female ? ' distintas.' : ' distintos.'),
             'bonus_points.required' => 'Escribe los puntos de bono.',
         ]);
 

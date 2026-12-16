@@ -53,7 +53,7 @@ export async function webGet<T>(path: string): Promise<T | null> {
 }
 
 const EMPTY_SITE: SitePayload = {
-  product_name: 'AGENDA360',
+  product_name: 'CitasPro360',
   allow_signup: true,
   url: null,
   phone: null,
@@ -73,6 +73,8 @@ const EMPTY_SITE: SitePayload = {
   landing: null,
   brand: null,
 };
+
+export const siteOfSlug = (slug: string) => webGet<import('./tenantHost').SiteHost>(`/public/sites?slug=${encodeURIComponent(slug)}`);
 
 export async function getSiteBase(): Promise<SiteData> {
   const data = await webGet<SiteData>('/web/site');

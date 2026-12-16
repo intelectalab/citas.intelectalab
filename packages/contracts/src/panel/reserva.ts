@@ -550,7 +550,7 @@ export interface components {
             date: string;
             free: number;
             /** @enum {string} */
-            state: "free" | "full" | "closed" | "out";
+            state: "free" | "full" | "closed" | "off" | "out";
             holiday?: string | null;
         };
         PublicClass: {
@@ -619,6 +619,7 @@ export interface components {
                 email: string | null;
                 first_use: boolean;
                 known: boolean;
+                invite_sent?: boolean;
             };
         };
         PublicDepositHold: {
@@ -630,6 +631,7 @@ export interface components {
                 email: string | null;
                 first_use: boolean;
                 known: boolean;
+                invite_sent?: boolean;
             };
         };
         PublicClassesData: {

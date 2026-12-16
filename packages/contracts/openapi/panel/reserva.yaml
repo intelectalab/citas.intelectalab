@@ -1276,6 +1276,7 @@ components:
             - free
             - full
             - closed
+            - 'off'
             - out
         holiday:
           type: string
@@ -1480,6 +1481,8 @@ components:
                   type: boolean
                 known:
                   type: boolean
+                invite_sent:
+                  type: boolean
     PublicDepositHold:
       type: object
       required:
@@ -1511,6 +1514,8 @@ components:
             first_use:
               type: boolean
             known:
+              type: boolean
+            invite_sent:
               type: boolean
     PublicClassesData:
       type: object

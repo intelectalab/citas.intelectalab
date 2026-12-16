@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Professional;
 use App\Models\Tenant;
@@ -35,9 +36,9 @@ class HomeBoard
 
     public static function advance(Tenant $tenant, Appointment $appointment, User $user): ?string
     {
-        $to = $appointment->status === AppointmentFlow::CONFIRMED
+        $to = $appointment->status === AppointmentStatus::Confirmed
             ? (AppointmentFlow::rule($tenant, 'agenda.checkin_step') ? AppointmentFlow::CHECKED_IN : AppointmentFlow::COMPLETED)
-            : (self::ADVANCE[$appointment->status] ?? null);
+            : (self::ADVANCE[$appointment->status->value] ?? null);
 
         return $to && in_array($to, AppointmentFlow::allowedNext($tenant, $appointment->status, $user), true) ? $to : null;
     }

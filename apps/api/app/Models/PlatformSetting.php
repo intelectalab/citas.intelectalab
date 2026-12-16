@@ -19,7 +19,7 @@ class PlatformSetting extends Model
     protected $casts = ['value' => 'array'];
 
     public const DEFAULTS = [
-        'product_name'          => 'AGENDA360',
+        'product_name'          => 'CitasPro360',
         'support_email'         => null,
         'accent_color'          => '#10B981',
         'usage_warning_percent' => 70,
@@ -41,6 +41,7 @@ class PlatformSetting extends Model
         'legal_tax_id'          => null,
         'legal_address'         => null,
         'site'                  => null,
+        'marketplace'           => null,
     ];
 
     public const PUBLIC_KEYS = [

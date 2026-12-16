@@ -42,7 +42,7 @@ it('calcula la razón de contraste como la norma WCAG', function () {
 it('normaliza el color y usa el de respaldo si no es válido', function () {
     expect(Contrast::hex('fc0'))->toBe('#FFCC00')
         ->and(Contrast::hex('#abcdef'))->toBe('#ABCDEF')
-        ->and(Contrast::hex('rojo'))->toBe('#022340')
+        ->and(Contrast::hex('rojo'))->toBe('#002D5A')
         ->and(Contrast::hex(null, '#10B981'))->toBe('#10B981')
         ->and(Contrast::on('no-es-color'))->toBe('#FFFFFF');
 });

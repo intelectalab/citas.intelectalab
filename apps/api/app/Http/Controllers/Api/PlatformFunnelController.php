@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -22,7 +23,7 @@ class PlatformFunnelController extends Controller
             ->join('tenants as t', 't.id', '=', 's.tenant_id')
             ->join('saas_plans as p', 'p.id', '=', 's.plan_id')
             ->whereNull('t.deleted_at')
-            ->where('s.status', 'trialing')
+            ->where('s.status', SubscriptionStatus::Trialing)
             ->whereNotNull('s.trial_ends_at')
             ->whereBetween('s.trial_ends_at', [now(), now()->addDays(self::EXPIRING_DAYS)->endOfDay()])
             ->where(fn ($w) => $w->whereNull('s.card_status')->orWhere('s.card_status', '!=', 'authorized'))

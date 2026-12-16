@@ -10,6 +10,7 @@ import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
+import { useVocabulary } from '@/hooks/useVocabulary';
 import type { LoyaltyBoardData, LoyaltyCustomerRow, LoyaltyRules } from '../loyalty';
 
 interface Props {
@@ -22,6 +23,10 @@ interface Props {
 }
 
 export default function ReferralDrawer({ isOpen, onClose, customers, rules, currency, onSaved }: Props) {
+  const vocab = useVocabulary();
+  const one = vocab.client.toLowerCase();
+  const many = vocab.clients.toLowerCase();
+  const theOne = `${vocab.pick('client', 'el', 'la')} ${one}`;
   const [referrerId, setReferrerId] = useState('');
   const [referredId, setReferredId] = useState('');
   const [bonus, setBonus] = useState('');
@@ -45,7 +50,7 @@ export default function ReferralDrawer({ isOpen, onClose, customers, rules, curr
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (referrerId && referrerId === referredId) {
-      setError('Elige dos clientes distintos.');
+      setError(`Elige dos ${many} ${vocab.pick('client', 'distintos', 'distintas')}.`);
       return;
     }
     try {
@@ -76,26 +81,26 @@ export default function ReferralDrawer({ isOpen, onClose, customers, rules, curr
       isOpen={isOpen}
       onClose={onClose}
       title="Registrar referido"
-      subtitle="Quien recomienda recibe puntos de bono cuando el cliente nuevo completa su primera atención."
+      subtitle={`Quien recomienda recibe puntos de bono cuando ${theOne} ${vocab.pick('client', 'nuevo', 'nueva')} completa su primera atención.`}
       icon={<UserPlus size={20} />}
     >
       <form id="referral-form" onSubmit={handleSubmit} className="space-y-4">
         <ErrorAlert message={error} />
 
         <Select
-          label="Cliente que recomendó *"
+          label={`${vocab.client} que recomendó *`}
           value={referrerId}
           onChange={(e) => setReferrerId(String(e.target.value))}
           options={options}
-          placeholder="Elige al cliente"
+          placeholder={`Elige ${vocab.pick('client', 'al', 'a la')} ${one}`}
         />
 
         <Select
-          label="Cliente que llegó recomendado *"
+          label={`${vocab.client} que llegó ${vocab.pick('client', 'recomendado', 'recomendada')} *`}
           value={referredId}
           onChange={(e) => setReferredId(String(e.target.value))}
           options={options.filter((o) => o.value !== referrerId)}
-          placeholder="Elige al cliente"
+          placeholder={`Elige ${vocab.pick('client', 'al', 'a la')} ${one}`}
         />
 
         <div className="grid grid-cols-2 gap-3">
@@ -117,7 +122,7 @@ export default function ReferralDrawer({ isOpen, onClose, customers, rules, curr
         </div>
 
         <p className="text-xs text-slate-500">
-          Si el cliente recomendado ya fue atendido, el bono se suma al guardar. Cada cliente solo puede tener a una persona que lo recomendó.
+          Si {theOne} {vocab.pick('client', 'recomendado', 'recomendada')} ya fue {vocab.pick('client', 'atendido', 'atendida')}, el bono se suma al guardar. Cada {one} solo puede tener a una persona que {vocab.pick('client', 'lo', 'la')} recomendó.
         </p>
 
         <DrawerFooter look="modern" onCancel={onClose} saving={saving} disabled={!referrerId || !referredId} submitLabel="Registrar referido" />

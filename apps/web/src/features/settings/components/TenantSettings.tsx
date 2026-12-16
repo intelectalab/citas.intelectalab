@@ -15,12 +15,14 @@ import Select from '@/app/components/common/Select';
 import CurrencySettings from './CurrencySettings';
 import CompanyAccessCard from './CompanyAccessCard';
 import BookingPageSettings from './BookingPageSettings';
+import SiteAddressSettings from './SiteAddressSettings';
 import ChannelSettings from './ChannelSettings';
 import IntegrationsSettings from './IntegrationsSettings';
 import ApiSettings from '@/features/integrations/components/ApiSettings';
 import MessagingSettings from './MessagingSettings';
 import WhatsAppSettings from './WhatsAppSettings';
 import DataExportsLog from './DataExportsLog';
+import MarketplaceSettings from '@/features/marketplace/panel/MarketplaceSettings';
 import { currencySymbol } from '@/lib/currency';
 import { MODULE_HINTS, MODULE_OFF_EFFECTS } from '@/lib/modules';
 import { useModuleCatalog } from '@/lib/useModuleCatalog';
@@ -361,7 +363,9 @@ export default function TenantSettings() {
     const fromHash = () => {
       const hash = window.location.hash.replace('#', '') as SectionId;
       if ((hash as string) === 'vocabulario') { router.replace('/personalization#vocabulario'); return; }
-      if (ALL_IDS.includes(hash)) setActive(hash);
+      if (ALL_IDS.includes(hash)) { setActive(hash); return; }
+      const query = new URLSearchParams(window.location.search).get('seccion') as SectionId | null;
+      if (query && ALL_IDS.includes(query)) setActive(query);
     };
     fromHash();
     window.addEventListener('hashchange', fromHash);
@@ -469,6 +473,7 @@ export default function TenantSettings() {
     ayuda: Boolean(user?.is_tenant_admin),
     fases: (data.appointment_statuses?.length ?? 0) > 0,
     pagina: true,
+    marketplace: can('marketplace.view'),
     reservas: Boolean(bookingRules),
     inasistencias: Boolean(misses),
     salas: Boolean(equipmentDown),
@@ -822,7 +827,10 @@ export default function TenantSettings() {
       {show('moneda') && <CurrencySettings onDirtyChange={markExternal('moneda')} />}
 
       {show('pagina') && <BookingPageSettings />}
+      {show('pagina') && <SiteAddressSettings />}
       {show('pagina') && <ChannelSettings />}
+
+      {show('marketplace') && <MarketplaceSettings />}
 
       {show('ayuda') && (
       <section className={cardClass} data-card="help">
@@ -847,7 +855,7 @@ export default function TenantSettings() {
       )}
 
       {show('ventas') && salesRules && (
-        <SalesRulesCard salesRules={salesRules} setMessage={setMessage} setSalesRules={setSalesRules} saveBar={saveBar} />
+        <SalesRulesCard salesRules={salesRules} setMessage={setMessage} setSalesRules={setSalesRules} saveBar={saveBar} vocab={vocab} />
       )}
 
       {show('inventario') && inventoryRules && (

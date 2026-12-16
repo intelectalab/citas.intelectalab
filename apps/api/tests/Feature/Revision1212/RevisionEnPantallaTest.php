@@ -18,6 +18,7 @@ it('al alargarse la atención no dice que no pudo avisar cuando la siguiente per
     $ana = $this->professional($this->co, 'Ana Torres');
     $actual = $this->book($this->co, $this->customer($this->co->tenant, 'Lucía', 'Paredes'), $servicio, $ana, $this->at($this->co->tenant, '08:00'))->assertCreated()->json('id');
     $siguiente = $this->book($this->co, $this->customer($this->co->tenant, 'Rosa', 'Quispe'), $servicio, $ana, $this->at($this->co->tenant, '10:00'))->assertCreated()->json('id');
+    $this->travelTo($this->at($this->co->tenant, '08:50'));
     $base = now()->startOfMinute();
     DB::table('appointments')->where('id', $actual)->update([
         'status' => AppointmentFlow::IN_PROGRESS, 'starts_at' => $base->copy()->subMinutes(50), 'ends_at' => $base->copy()->addMinutes(10),
@@ -34,11 +35,12 @@ it('al alargarse la atención no dice que no pudo avisar cuando la siguiente per
 });
 
 it('el tipo de cambio guardado se confirma con la fecha en días, mes y año', function () {
-    $fecha = now()->format('Y-m-d');
+    $hoy = now($this->co->tenant->zone());
+    $fecha = $hoy->format('Y-m-d');
 
     $this->as($this->co->owner)->postJson('/api/currency/rates', ['currency' => 'USD', 'rate' => 3.75, 'date' => $fecha])
         ->assertOk()
-        ->assertJsonPath('message', 'Listo: se guardó el tipo de cambio del ' . now()->format('d/m/Y') . '.');
+        ->assertJsonPath('message', 'Listo: se guardó el tipo de cambio del ' . $hoy->format('d/m/Y') . '.');
 });
 
 it('una especialidad repetida avisa con el nombre que ya existe', function () {

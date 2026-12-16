@@ -20,7 +20,11 @@ beforeEach(function () {
 });
 
 it('programar una serie y ver el tablero siguen el contrato', function () {
-    $creada = ($this->programar)(['repeat_weeks' => 2])->assertCreated()->json();
+    $dia = $this->workday($this->co->tenant);
+    while (DB::table('holidays')->where('tenant_id', $this->co->tenant->id)->where('date', $dia->copy()->addWeek()->format('Y-m-d'))->exists()) {
+        $dia = $this->workday($this->co->tenant, (int) now('America/Lima')->startOfDay()->diffInDays($dia) + 1);
+    }
+    $creada = ($this->programar)(['repeat_weeks' => 2, 'date' => $dia->format('Y-m-d')])->assertCreated()->json();
     $this->assertContrato($creada, 'clases', 'ClassCreated');
 
     $tablero = $this->getJson('/api/classes')->assertOk()->json();

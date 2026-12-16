@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\InvoiceType;
 use App\Models\SubscriptionInvoice;
 use App\Models\Tenant;
 use App\Support\Billing\InvoiceProvider;
@@ -13,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class PlanInvoices
 {
-    public const SERIES = ['boleta' => 'B001', 'factura' => 'F001'];
+    public const SERIES = [InvoiceType::Boleta->value => 'B001', InvoiceType::Factura->value => 'F001'];
 
     public const TAX_RATE = 18;
 
@@ -81,7 +82,7 @@ class PlanInvoices
         $saved = (is_array($tenant->billing) ? $tenant->billing : (json_decode((string) $tenant->billing, true) ?: []));
         $company = DB::table('companies')->where('tenant_id', $tenant->id)->orderBy('created_at')->first();
         $taxId = preg_replace('/\D/', '', (string) ($company->tax_id ?? ''));
-        $type = in_array($saved['doc_type'] ?? null, ['boleta', 'factura'], true) ? $saved['doc_type'] : 'boleta';
+        $type = in_array($saved['doc_type'] ?? null, [InvoiceType::Boleta->value, InvoiceType::Factura->value], true) ? $saved['doc_type'] : InvoiceType::Boleta->value;
 
         return [
             'doc_type'      => $type,
@@ -96,11 +97,11 @@ class PlanInvoices
 
     public static function saveBilling(Tenant $tenant, array $input): array
     {
-        $type = $input['doc_type'] ?? 'boleta';
+        $type = $input['doc_type'] ?? InvoiceType::Boleta->value;
         $ruc = preg_replace('/\D/', '', (string) ($input['ruc'] ?? ''));
         $name = trim((string) ($input['business_name'] ?? ''));
 
-        if ($type === 'factura') {
+        if ($type === InvoiceType::Factura->value) {
             if (!preg_match('/^(10|15|17|20)\d{9}$/', $ruc)) {
                 throw ValidationException::withMessages(['ruc' => 'La factura necesita un RUC válido de 11 dígitos.']);
             }
@@ -117,7 +118,7 @@ class PlanInvoices
 
         $tenant->forceFill(['billing' => array_filter([
             'doc_type'      => $type,
-            'ruc'           => $type === 'factura' ? $ruc : null,
+            'ruc'           => $type === InvoiceType::Factura->value ? $ruc : null,
             'business_name' => $name !== '' ? mb_substr($name, 0, 200) : null,
             'address'       => isset($input['address']) && trim($input['address']) !== '' ? mb_substr(trim($input['address']), 0, 255) : null,
             'dni'           => $dni !== '' ? $dni : null,
@@ -149,7 +150,7 @@ class PlanInvoices
 
             $tenant = Tenant::find($invoice->tenant_id);
             $billing = self::billingOf($tenant);
-            $type = $billing['doc_type'] === 'factura' && $billing['ruc'] ? 'factura' : 'boleta';
+            $type = $billing['doc_type'] === InvoiceType::Factura->value && $billing['ruc'] ? InvoiceType::Factura->value : InvoiceType::Boleta->value;
             $serie = self::config()['series'][$type];
             $total = round((float) $invoice->amount, 2);
             $tax = round($total - $total / (1 + self::TAX_RATE / 100), 2);
@@ -166,8 +167,8 @@ class PlanInvoices
                     'doc_type'            => $type,
                     'serie'               => $serie,
                     'number'              => self::nextNumber($type, $serie),
-                    'customer_doc_type'   => $type === 'factura' ? 'RUC' : ($billing['dni'] ? 'DNI' : null),
-                    'customer_doc_number' => $type === 'factura' ? $billing['ruc'] : $billing['dni'],
+                    'customer_doc_type'   => $type === InvoiceType::Factura->value ? 'RUC' : ($billing['dni'] ? 'DNI' : null),
+                    'customer_doc_number' => $type === InvoiceType::Factura->value ? $billing['ruc'] : $billing['dni'],
                     'customer_name'       => mb_substr((string) $billing['business_name'], 0, 200),
                     'customer_address'    => $billing['address'] ? mb_substr($billing['address'], 0, 255) : null,
                     'tax'                 => $tax,
@@ -181,7 +182,17 @@ class PlanInvoices
                 return true;
             });
 
-            return $issued ? self::deliver($invoice->fresh()) : $invoice->fresh();
+            if (!$issued) {
+                return $invoice->fresh();
+            }
+
+            if ($provider->real() && Queues::supervised()) {
+                dispatch(new \App\Jobs\DeliverPlanInvoiceJob($invoice->id));
+
+                return $invoice->fresh();
+            }
+
+            return self::deliver($invoice->fresh());
         });
     }
 
@@ -283,7 +294,7 @@ class PlanInvoices
 
     public static function label(SubscriptionInvoice $invoice): ?string
     {
-        return $invoice->doc_type ? (($invoice->doc_type === 'factura' ? 'Factura' : 'Boleta') . " {$invoice->serie}-" . str_pad((string) $invoice->number, 8, '0', STR_PAD_LEFT)) : null;
+        return $invoice->doc_type ? (($invoice->doc_type === InvoiceType::Factura->value ? 'Factura' : 'Boleta') . " {$invoice->serie}-" . str_pad((string) $invoice->number, 8, '0', STR_PAD_LEFT)) : null;
     }
 
     public static function stateLabel(SubscriptionInvoice $invoice): ?string

@@ -68,7 +68,7 @@ export default function BookingPageSettings() {
 
   useEffect(() => {
     if (!data?.url) return;
-    const color = getComputedStyle(document.documentElement).getPropertyValue('--brand-solid').trim() || '#022340';
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--brand-solid').trim() || '#002D5A';
     QRCode.toDataURL(data.url, { width: 1024, margin: 2, color: { dark: color, light: '#FFFFFF' } })
       .then(setQr)
       .catch(() => setQr(''));

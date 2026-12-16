@@ -2,27 +2,19 @@
 
 namespace App\Support;
 
+use App\Enums\InvoiceType;
+use App\Enums\AppointmentStatus;
 use App\Models\Tenant;
 
 class AppointmentFlow
 {
-    public const PENDING = 'pending';
-    public const CONFIRMED = 'confirmed';
-    public const CHECKED_IN = 'checked_in';
-    public const IN_PROGRESS = 'in_progress';
-    public const COMPLETED = 'completed';
-    public const CANCELLED = 'cancelled';
-    public const NO_SHOW = 'no_show';
-
-    public const STATUSES = [
-        self::PENDING     => ['name' => 'Pendiente',   'tone' => 'warn'],
-        self::CONFIRMED   => ['name' => 'Confirmada',  'tone' => 'info'],
-        self::CHECKED_IN  => ['name' => 'Llegó',       'tone' => 'accent'],
-        self::IN_PROGRESS => ['name' => 'En atención', 'tone' => 'accent'],
-        self::COMPLETED   => ['name' => 'Atendida',    'tone' => 'ok'],
-        self::CANCELLED   => ['name' => 'Cancelada',   'tone' => 'muted'],
-        self::NO_SHOW     => ['name' => 'No asistió',  'tone' => 'bad'],
-    ];
+    public const PENDING = AppointmentStatus::Pending->value;
+    public const CONFIRMED = AppointmentStatus::Confirmed->value;
+    public const CHECKED_IN = AppointmentStatus::CheckedIn->value;
+    public const IN_PROGRESS = AppointmentStatus::InProgress->value;
+    public const COMPLETED = AppointmentStatus::Completed->value;
+    public const CANCELLED = AppointmentStatus::Cancelled->value;
+    public const NO_SHOW = AppointmentStatus::NoShow->value;
 
     public const TRANSITIONS = [
         self::PENDING     => [self::CONFIRMED, self::CHECKED_IN, self::CANCELLED, self::NO_SHOW],
@@ -77,7 +69,7 @@ class AppointmentFlow
         'pos.refund_days'             => 30,
         'pos.refund_same_method'      => true,
         'cash.auto_register'          => true,
-        'invoice.default_type'        => 'boleta',
+        'invoice.default_type'        => InvoiceType::Boleta->value,
         'pos.pay_before_service'      => true,
         'pos.arrive_minutes'          => 15,
         'pos.tips_enabled'            => false,
@@ -157,7 +149,7 @@ class AppointmentFlow
 
     public static function keys(): array
     {
-        return array_keys(self::STATUSES);
+        return AppointmentStatus::values();
     }
 
     public static function rule(Tenant $tenant, string $key): mixed
@@ -171,8 +163,9 @@ class AppointmentFlow
             || (bool) ($appointment?->service?->requires_record ?? false);
     }
 
-    public static function next(Tenant $tenant, string $status): array
+    public static function next(Tenant $tenant, AppointmentStatus|string $status): array
     {
+        $status = AppointmentStatus::valueOf($status);
         $next = self::TRANSITIONS[$status] ?? [];
 
         if (!self::rule($tenant, 'agenda.checkin_step') && in_array($status, [self::PENDING, self::CONFIRMED], true)) {
@@ -182,9 +175,11 @@ class AppointmentFlow
         return $next;
     }
 
-    public static function permission(string $from, string $to): string
+    public static function permission(AppointmentStatus|string $from, AppointmentStatus|string $to): string
     {
-        return match ($to) {
+        $from = AppointmentStatus::valueOf($from);
+
+        return match (AppointmentStatus::valueOf($to)) {
             self::PENDING     => 'agenda.confirm',
             self::CONFIRMED   => $from === self::CHECKED_IN ? 'agenda.checkin' : 'agenda.confirm',
             self::CHECKED_IN  => 'agenda.checkin',
@@ -196,8 +191,9 @@ class AppointmentFlow
         };
     }
 
-    public static function allowedNext(Tenant $tenant, string $status, mixed $user): array
+    public static function allowedNext(Tenant $tenant, AppointmentStatus|string $status, mixed $user): array
     {
+        $status = AppointmentStatus::valueOf($status);
         $next = self::next($tenant, $status);
 
         if (!$user instanceof \App\Models\User) {
@@ -211,16 +207,18 @@ class AppointmentFlow
     {
         $names = $tenant->settings?->appointment_statuses ?? [];
 
-        return collect(self::STATUSES)->map(fn (array $status, string $key) => [
-            'key'          => $key,
-            'name'         => $names[$key] ?? $status['name'],
-            'default_name' => $status['name'],
-            'tone'         => $status['tone'],
-        ])->values()->all();
+        return array_map(fn (AppointmentStatus $status) => [
+            'key'          => $status->value,
+            'name'         => $names[$status->value] ?? $status->label(),
+            'default_name' => $status->label(),
+            'tone'         => $status->tone(),
+        ], AppointmentStatus::cases());
     }
 
-    public static function name(Tenant $tenant, string $status): string
+    public static function name(Tenant $tenant, AppointmentStatus|string $status): string
     {
-        return $tenant->settings?->appointment_statuses[$status] ?? self::STATUSES[$status]['name'] ?? $status;
+        $key = AppointmentStatus::valueOf($status);
+
+        return $tenant->settings?->appointment_statuses[$key] ?? AppointmentStatus::tryFrom($key)?->label() ?? $key;
     }
 }

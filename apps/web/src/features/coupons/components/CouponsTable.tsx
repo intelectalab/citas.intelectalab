@@ -18,6 +18,7 @@ import CouponDetail from './CouponDetail';
 type Coupon = CuponesSchemas['Coupon'];
 import Can from '@/app/components/common/Can';
 import { useAuth } from '@/hooks/useAuth';
+import { useVocabulary, type Vocabulary } from '@/hooks/useVocabulary';
 
 const STATES: Record<Coupon['state'], { label: string; badge: string }> = {
   valid: { label: 'Vigente', badge: 'bg-emerald-50 text-emerald-600' },
@@ -38,12 +39,12 @@ const isClosed = (coupon: Coupon) => coupon.state !== 'valid' && coupon.state !=
 const benefitOf = (coupon: Coupon) => (coupon.discount_type === 'percent' ? `${coupon.discount_value} %` : money(coupon.discount_value));
 type CouponOptions = { services: CuponesSchemas['CouponOption'][]; branches: CuponesSchemas['CouponOption'][] };
 
-const limitsOf = (coupon: Coupon, options: CouponOptions) => {
+const limitsOf = (coupon: Coupon, options: CouponOptions, vocab: Vocabulary) => {
   const names = (ids: string[] | undefined, list: CuponesSchemas['CouponOption'][]) => (ids ?? []).map((id) => list.find((o) => o.id === id)?.name).filter(Boolean).join(', ');
 
   return [
-    coupon.per_customer_limit ? (coupon.per_customer_limit === 1 ? 'Una vez por cliente' : `${coupon.per_customer_limit} veces por cliente`) : null,
-    coupon.new_customers_only ? 'Solo clientes nuevos' : null,
+    coupon.per_customer_limit ? (coupon.per_customer_limit === 1 ? `Una vez por ${vocab.client.toLowerCase()}` : `${coupon.per_customer_limit} veces por ${vocab.client.toLowerCase()}`) : null,
+    coupon.new_customers_only ? `Solo ${vocab.clients.toLowerCase()} ${vocab.pick('client', 'nuevos', 'nuevas')}` : null,
     coupon.service_ids?.length ? `Solo ${names(coupon.service_ids, options.services)}` : null,
     coupon.branch_ids?.length ? `En ${names(coupon.branch_ids, options.branches)}` : null,
   ].filter(Boolean).join(' · ');
@@ -60,6 +61,7 @@ export default function CouponsTable() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Coupon | null>(null);
   const { can } = useAuth();
+  const vocab = useVocabulary();
   const canEdit = can('coupons.edit');
   const [deleting, setDeleting] = useState<Coupon | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -177,7 +179,7 @@ export default function CouponsTable() {
       cell: (coupon) => (
         <span key={`uses-${coupon.id}`} className="text-sm text-slate-700 tabular-nums">
           <button type="button" data-open-uses={coupon.code} onClick={() => setViewing(coupon.id)} className="font-semibold text-brand-accent hover:text-brand-ink">{coupon.used_count} de {coupon.max_uses ?? '∞'}</button>
-          {limitsOf(coupon, options) && <span className="block text-xs text-slate-500">{limitsOf(coupon, options)}</span>}
+          {limitsOf(coupon, options, vocab) && <span className="block text-xs text-slate-500">{limitsOf(coupon, options, vocab)}</span>}
         </span>
       ),
     },
@@ -257,7 +259,7 @@ export default function CouponsTable() {
       />
 
       {coupons && all.length === 0 && (
-        <p className="text-sm text-slate-500 px-1">Aún no hay cupones. Crea uno con "Nuevo cupón" y el cliente lo dice al pagar: se escribe en el campo "Cupón" al cobrar.</p>
+        <p className="text-sm text-slate-500 px-1">Aún no hay cupones. Crea uno con "Nuevo cupón" y {vocab.pick('client', 'el', 'la')} {vocab.client.toLowerCase()} lo dice al pagar: se escribe en el campo "Cupón" al cobrar.</p>
       )}
 
       <FormCoupon isOpen={formOpen} onClose={() => setFormOpen(false)} initialData={editing} onSaved={load} services={options.services} branches={options.branches} />

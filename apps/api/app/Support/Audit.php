@@ -141,7 +141,6 @@ class Audit
         'referral.settings_changed'       => ['Cambió el premio de Recomienda y gana', 'platform'],
         'referral.rewarded'               => ['Recibió el premio por recomendar a otra empresa', 'companies'],
         'plan_coupon.created'             => ['Creó un cupón de planes', 'platform'],
-        'platform.cms_entered'            => ['Entró al gestor de contenidos del sitio', 'platform'],
         'plan_coupon.updated'             => ['Cambió un cupón de planes', 'platform'],
         'plan_coupon.deleted'             => ['Eliminó un cupón de planes', 'platform'],
         'plan_coupon.redeemed'            => ['Usó un cupón en su plan', 'companies'],

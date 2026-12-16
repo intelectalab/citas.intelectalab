@@ -19,13 +19,6 @@ $AS git -C $R rev-parse HEAD > /var/backups/citas/citas_$FECHA.commit
 ls -t /var/backups/citas/citas_2*.dump | tail -n +15 | xargs -r rm -f
 ls -t /var/backups/citas/citas_2*.commit 2>/dev/null | tail -n +15 | xargs -r rm -f
 echo "Guardada en /var/backups/citas/citas_$FECHA.dump"
-if $PSQL -lqt | cut -d'|' -f1 | grep -qw citas_cms; then
-  $PG_DUMP -F c citas_cms > /var/backups/citas/citas_cms_$FECHA.dump
-  ls -t /var/backups/citas/citas_cms_*.dump | tail -n +15 | xargs -r rm -f
-  [ -d $R/apps/web/media ] && tar -czf /var/backups/citas/media_$FECHA.tar.gz -C $R/apps/web media
-  ls -t /var/backups/citas/media_*.tar.gz 2>/dev/null | tail -n +15 | xargs -r rm -f
-  echo "Gestor de contenidos guardado en /var/backups/citas/citas_cms_$FECHA.dump"
-fi
 
 echo "== 2. Código nuevo"
 cd $R
@@ -37,6 +30,7 @@ $AS php8.4 /usr/local/bin/composer install --no-dev --optimize-autoloader --no-i
 $AS php8.4 artisan migrate --force
 $AS php8.4 artisan plataforma:clave || echo "!! Las cuentas de la plataforma siguen con la contraseña de prueba: pon PLATFORM_ADMIN_PASSWORD en el .env o corre php8.4 artisan plataforma:clave"
 $AS php8.4 artisan optimize:clear >/dev/null
+$AS php8.4 artisan queue:restart >/dev/null || true
 
 echo "== 4. Web"
 cd $R/apps/web

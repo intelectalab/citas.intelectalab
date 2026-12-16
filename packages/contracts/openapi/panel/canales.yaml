@@ -384,6 +384,110 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BookingPage'
+  /site-address:
+    get:
+      operationId: getSiteAddress
+      summary: Subdominio y dominios propios de la empresa
+      responses:
+        '200':
+          description: Subdominio y dominios propios de la empresa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteAddress'
+  /site-address/subdomain:
+    put:
+      operationId: putSiteAddressSubdomain
+      summary: Cambiar el subdominio (una sola vez)
+      responses:
+        '200':
+          description: Cambiar el subdominio (una sola vez)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteAddress'
+  /site-address/domains:
+    post:
+      operationId: postSiteAddressDomain
+      summary: Agregar un dominio propio
+      responses:
+        '201':
+          description: Agregar un dominio propio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteAddress'
+  /site-address/domains/{domain}/check:
+    post:
+      operationId: postSiteAddressDomainCheck
+      summary: Comprobar el TXT y el CNAME de un dominio propio
+      parameters:
+        - name: domain
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Comprobar el TXT y el CNAME de un dominio propio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteAddress'
+  /site-address/domains/{domain}/primary:
+    put:
+      operationId: putSiteAddressDomainPrimary
+      summary: Elegir el dominio propio principal
+      parameters:
+        - name: domain
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Elegir el dominio propio principal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteAddress'
+  /site-address/domains/{domain}:
+    delete:
+      operationId: deleteSiteAddressDomain
+      summary: Quitar un dominio propio
+      parameters:
+        - name: domain
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quitar un dominio propio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteAddress'
+  /public/sites:
+    get:
+      operationId: getPublicSites
+      summary: Empresa que vive en una dirección (subdominio o dominio propio) o por su ruta
+      parameters:
+        - name: host
+          in: query
+          schema:
+            type: string
+        - name: slug
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Empresa que vive en una dirección
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteHost'
   /link-page:
     get:
       operationId: getLinkPage
@@ -418,6 +522,110 @@ paths:
                 $ref: '#/components/schemas/LinkPage'
 components:
   schemas:
+    SiteAddress:
+      type: object
+      required: [root_domain, route_url, canonical_url, subdomain, subdomain_url, subdomain_editable, subdomain_changed_at, domains_enabled, domains_offered, cname_target, max_domains, domains]
+      properties:
+        root_domain:
+          type: string
+        route_url:
+          type: string
+        canonical_url:
+          type: string
+        subdomain:
+          type: string
+          nullable: true
+        subdomain_url:
+          type: string
+          nullable: true
+        subdomain_editable:
+          type: boolean
+        subdomain_changed_at:
+          type: string
+          nullable: true
+        domains_enabled:
+          type: boolean
+        domains_offered:
+          type: boolean
+        cname_target:
+          type: string
+        max_domains:
+          type: integer
+        message:
+          type: string
+        domains:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteDomain'
+    SiteDomain:
+      type: object
+      required: [id, host, url, is_primary, verified, verified_at, points, active, checked_at, steps, txt_name, txt_value, cname_name, cname_value]
+      properties:
+        id:
+          type: string
+        host:
+          type: string
+        url:
+          type: string
+        is_primary:
+          type: boolean
+        verified:
+          type: boolean
+        verified_at:
+          type: string
+          nullable: true
+        points:
+          type: boolean
+        active:
+          type: boolean
+        checked_at:
+          type: string
+          nullable: true
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteDomainStep'
+        txt_name:
+          type: string
+        txt_value:
+          type: string
+        cname_name:
+          type: string
+        cname_value:
+          type: string
+    SiteDomainStep:
+      type: object
+      required: [key, ok, text]
+      properties:
+        key:
+          type: string
+          enum: [txt, cname]
+        ok:
+          type: boolean
+        text:
+          type: string
+    SiteHost:
+      type: object
+      required: [slug, name, kind, subdomain, subdomain_url, domain_url, canonical_url]
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [subdomain, domain, route]
+        subdomain:
+          type: string
+          nullable: true
+        subdomain_url:
+          type: string
+          nullable: true
+        domain_url:
+          type: string
+          nullable: true
+        canonical_url:
+          type: string
     WhatsAppState:
       type: string
       enum: [not_ready, none, simulated, untested, ok, error]

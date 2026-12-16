@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\InvoiceType;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Billing\InvoiceProvider;
@@ -16,12 +17,12 @@ use Illuminate\Validation\ValidationException;
 
 class Invoicing
 {
-    public const TICKET = 'ticket';
-    public const BOLETA = 'boleta';
+    public const TICKET = InvoiceType::Ticket->value;
+    public const BOLETA = InvoiceType::Boleta->value;
 
     public const BOLETA_DOCUMENT_FROM = 700;
-    public const FACTURA = 'factura';
-    public const CREDIT_NOTE = 'nota_credito';
+    public const FACTURA = InvoiceType::Factura->value;
+    public const CREDIT_NOTE = InvoiceType::NotaCredito->value;
 
     public const LABELS = [
         self::TICKET  => 'Comprobante interno',
@@ -30,9 +31,9 @@ class Invoicing
         self::CREDIT_NOTE => 'Nota de crédito',
     ];
 
-    public const DEFAULT_SERIES = ['boleta' => 'B001', 'factura' => 'F001', 'nota_boleta' => 'BC01', 'nota_factura' => 'FC01'];
+    public const DEFAULT_SERIES = [self::BOLETA => 'B001', self::FACTURA => 'F001', 'nota_boleta' => 'BC01', 'nota_factura' => 'FC01'];
 
-    public const SERIES_PATTERNS = ['boleta' => '/^B[A-Z0-9]{3}$/', 'factura' => '/^F[A-Z0-9]{3}$/', 'nota_boleta' => '/^B[A-Z0-9]{3}$/', 'nota_factura' => '/^F[A-Z0-9]{3}$/'];
+    public const SERIES_PATTERNS = [self::BOLETA => '/^B[A-Z0-9]{3}$/', self::FACTURA => '/^F[A-Z0-9]{3}$/', 'nota_boleta' => '/^B[A-Z0-9]{3}$/', 'nota_factura' => '/^F[A-Z0-9]{3}$/'];
 
     public const PROVIDERS = [
         'simulated' => ['label' => 'Simulación', 'class' => null],
@@ -363,7 +364,7 @@ class Invoicing
     private static function schedule(Tenant $tenant, string $id, InvoiceProvider $provider): void
     {
         if ($provider->real()) {
-            DB::afterCommit(fn () => self::deliver($tenant, $id));
+            DB::afterCommit(fn () => Queues::onHigh(new \App\Jobs\DeliverInvoiceJob($tenant->id, $id), fn () => self::deliver($tenant, $id)));
         } else {
             self::deliver($tenant, $id);
         }

@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Enums\SubscriptionStatus;
+use App\Enums\DunningStep;
 use App\Models\PlatformSetting;
 use App\Models\Subscription;
 use App\Models\Tenant;
@@ -55,15 +57,15 @@ class Dunning
         return (int) floor($end->diffInSeconds(now(), true) / 86400);
     }
 
-    public static function attempted(Subscription $subscription, string $kind, int $day): bool
+    public static function attempted(Subscription $subscription, DunningStep $kind, int $day): bool
     {
         $end = Subscriptions::endOf($subscription);
 
         return DB::table('saas_dunning_attempts')->where('subscription_id', $subscription->id)->where('period_end', $end)
-            ->where('day', $day)->where('kind', $kind)->whereNull('actor_id')->exists();
+            ->where('day', $day)->where('kind', $kind->value)->whereNull('actor_id')->exists();
     }
 
-    public static function log(Subscription $subscription, string $kind, string $result, ?string $message = null, ?string $paymentId = null, ?string $actorId = null, ?int $day = null): void
+    public static function log(Subscription $subscription, DunningStep $kind, string $result, ?string $message = null, ?string $paymentId = null, ?string $actorId = null, ?int $day = null): void
     {
         $end = Subscriptions::endOf($subscription);
 
@@ -73,7 +75,7 @@ class Dunning
             'subscription_id' => $subscription->id,
             'period_end'      => $end ?? now(),
             'day'             => $day ?? (self::dayOf($subscription) ?? 0),
-            'kind'            => $kind,
+            'kind'            => $kind->value,
             'result'          => $result,
             'message'         => $message ? mb_substr($message, 0, 250) : null,
             'plan_payment_id' => $paymentId,
@@ -92,10 +94,10 @@ class Dunning
     public static function candidates()
     {
         return Subscription::with('plan')
-            ->whereIn('status', ['active', 'trialing', 'expired', 'past_due'])
+            ->whereIn('status', [SubscriptionStatus::Active, SubscriptionStatus::Trialing, SubscriptionStatus::Expired, SubscriptionStatus::PastDue])
             ->whereNull('cancel_at')
-            ->where(fn ($q) => $q->where(fn ($c) => $c->where('status', 'trialing')->whereRaw('coalesce(trial_ends_at, ends_at) <= now()'))
-                ->orWhere(fn ($c) => $c->where('status', '!=', 'trialing')->where('ends_at', '<=', now())))
+            ->where(fn ($q) => $q->where(fn ($c) => $c->where('status', SubscriptionStatus::Trialing)->whereRaw('coalesce(trial_ends_at, ends_at) <= now()'))
+                ->orWhere(fn ($c) => $c->where('status', '!=', SubscriptionStatus::Trialing)->where('ends_at', '<=', now())))
             ->get()
             ->filter(fn (Subscription $subscription) => Subscriptions::latest($subscription->tenant_id)?->id === $subscription->id
                 && Subscriptions::price($subscription->plan, $subscription->billing_cycle) > 0);
@@ -140,9 +142,9 @@ class Dunning
 
         $retry = self::due($config['retry_days'], $day);
 
-        if ($retry !== null && PlanBilling::savedCard($subscription) && !self::attempted($subscription, 'retry', $retry)) {
+        if ($retry !== null && PlanBilling::savedCard($subscription) && !self::attempted($subscription, DunningStep::Retry, $retry)) {
             $result = PlanBilling::chargeSaved($subscription, $retry === 0 ? 'cycle' : 'retry');
-            self::log($subscription, 'retry', $result['ok'] ? 'ok' : 'failed', $result['message'], $result['payment_id'] ?? null, null, $retry);
+            self::log($subscription, DunningStep::Retry, $result['ok'] ? 'ok' : 'failed', $result['message'], $result['payment_id'] ?? null, null, $retry);
             $done[] = 'cobros';
 
             if ($result['ok']) {
@@ -154,17 +156,17 @@ class Dunning
 
         $remind = self::due($config['remind_days'], $day);
 
-        if ($remind !== null && !self::attempted($subscription, 'remind', $remind)) {
+        if ($remind !== null && !self::attempted($subscription, DunningStep::Remind, $remind)) {
             self::remind($subscription, $day);
-            self::log($subscription, 'remind', 'sent', null, null, null, $remind);
+            self::log($subscription, DunningStep::Remind, 'sent', null, null, null, $remind);
             $done[] = 'avisos';
         }
 
         $readonly = $config['readonly_day'] + $extra;
 
-        if ($day >= $readonly && !self::attempted($subscription, 'readonly', $readonly)) {
+        if ($day >= $readonly && !self::attempted($subscription, DunningStep::ReadOnly, $readonly)) {
             self::announceReadOnly($subscription);
-            self::log($subscription, 'readonly', 'sent', null, null, null, $readonly);
+            self::log($subscription, DunningStep::ReadOnly, 'sent', null, null, null, $readonly);
             $done[] = 'avisos';
         }
 
@@ -238,8 +240,8 @@ class Dunning
 
     private static function cancel(Subscription $subscription, int $day): void
     {
-        $subscription->update(['status' => 'canceled', 'canceled_at' => now()]);
-        self::log($subscription, 'cancel', 'ok', 'Cancelado por falta de pago.', null, null, $day);
+        $subscription->update(['status' => SubscriptionStatus::Canceled, 'canceled_at' => now()]);
+        self::log($subscription, DunningStep::Cancel, 'ok', 'Cancelado por falta de pago.', null, null, $day);
         Subscriptions::forget($subscription->tenant_id);
         SaasEvents::record($subscription->tenant_id, null, ['meta' => ['reason' => 'unpaid']]);
         $text = 'Tu plan se canceló por falta de pago. Tus datos se conservan: si pagas el plan, tu empresa vuelve a tener todo como estaba.';
@@ -255,7 +257,7 @@ class Dunning
         }
 
         $result = PlanBilling::chargeSaved($subscription, 'retry');
-        self::log($subscription, 'retry', $result['ok'] ? 'ok' : 'failed', $result['message'], $result['payment_id'] ?? null, $actor->id);
+        self::log($subscription, DunningStep::Retry, $result['ok'] ? 'ok' : 'failed', $result['message'], $result['payment_id'] ?? null, $actor->id);
 
         return ['ok' => $result['ok'], 'message' => $result['ok'] ? 'Cobro aprobado: la empresa quedó al día.' : 'El cobro no pasó: ' . $result['message']];
     }
@@ -263,17 +265,21 @@ class Dunning
     public static function remindNow(Subscription $subscription, User $actor): array
     {
         self::remind($subscription, self::dayOf($subscription) ?? 0);
-        self::log($subscription, 'remind', 'sent', null, null, $actor->id);
+        self::log($subscription, DunningStep::Remind, 'sent', null, null, $actor->id);
 
         return ['ok' => true, 'message' => PlatformWhatsApp::enabled() ? 'Le enviamos el recordatorio por correo, por WhatsApp y dentro del sistema.' : 'Le enviamos el recordatorio por correo y dentro del sistema.'];
     }
 
     public static function extend(Subscription $subscription, User $actor): array
     {
-        $restore = ['past_due' => 'active', 'expired' => 'trialing'][$subscription->status] ?? $subscription->status;
+        $restore = match ($subscription->status) {
+            SubscriptionStatus::PastDue => SubscriptionStatus::Active,
+            SubscriptionStatus::Expired => SubscriptionStatus::Trialing,
+            default                     => $subscription->status,
+        };
         $subscription->update(['grace_extra_days' => self::extraDays($subscription) + self::EXTEND_DAYS, 'status' => $restore]);
         Subscriptions::forget($subscription->tenant_id);
-        self::log($subscription, 'extend', 'ok', 'Prórroga de ' . self::EXTEND_DAYS . ' días.', null, $actor->id);
+        self::log($subscription, DunningStep::Extend, 'ok', 'Prórroga de ' . self::EXTEND_DAYS . ' días.', null, $actor->id);
         $readOnly = self::readOnlyOn($subscription->fresh());
         PlanBilling::notify($subscription->tenant_id, 'subscription.extended', 'Te dimos más días para pagar', 'Tienes ' . self::EXTEND_DAYS . ' días más para pagar tu plan: hasta el ' . self::dateText($readOnly) . '.', "extend:{$subscription->id}:" . now()->format('YmdHis'));
 
@@ -336,8 +342,8 @@ class Dunning
                     'saved_card'      => PlanBilling::savedCard($subscription),
                     'card'            => $subscription->card_last4 ? trim(ucfirst((string) $subscription->card_brand) . ' ' . $subscription->card_last4) : null,
                     'last_failure'    => self::lastFailure($subscription),
-                    'retries'         => $attempts->where('kind', 'retry')->count(),
-                    'reminders'       => $attempts->where('kind', 'remind')->count(),
+                    'retries'         => $attempts->where('kind', DunningStep::Retry->value)->count(),
+                    'reminders'       => $attempts->where('kind', DunningStep::Remind->value)->count(),
                     'attempts'        => $attempts->take(12)->map(fn ($row) => [
                         'kind'    => $row->kind,
                         'result'  => $row->result,

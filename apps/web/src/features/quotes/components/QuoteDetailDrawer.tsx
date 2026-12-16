@@ -26,6 +26,7 @@ import { money, momentOf, SALE_BADGES } from '@/features/sales/sales';
 import { TEETH_ROWS } from '@/features/records/records';
 import { markedTeeth, teethByLine as linesWithTeeth } from '../teeth';
 import { useAuth } from '@/hooks/useAuth';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 const STEPS = ['Borrador', 'Enviado', 'Aprobado', 'En tratamiento', 'Terminado'];
 
@@ -75,6 +76,7 @@ export default function QuoteDetailDrawer({
   dentalChart = false,
 }: Props) {
   const { can: allowed, hasModule } = useAuth();
+  const vocab = useVocabulary();
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [pickedTooth, setPickedTooth] = useState<string | null>(null);
@@ -273,7 +275,7 @@ export default function QuoteDetailDrawer({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => changeStatus('sent', 'Presupuesto marcado como enviado al cliente.')}
+                  onClick={() => changeStatus('sent', `Presupuesto marcado como enviado ${vocab.pick('client', 'al', 'a la')} ${vocab.client.toLowerCase()}.`)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 transition-colors disabled:opacity-50"
                 >
                   <Send size={13} /> Marcar enviado

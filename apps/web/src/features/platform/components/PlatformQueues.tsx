@@ -94,6 +94,10 @@ export default function PlatformQueues() {
         <p className="text-xs text-slate-500" data-queues-mode>Ahora los trabajos se hacen justo después de cada acción, sin cola aparte. Para usar colas con reintentos, el servidor necesita QUEUE_SUPERVISED=true y los procesos de colas encendidos.</p>
       )}
 
+      {data && data.reachable === false && (
+        <p className="text-xs font-semibold text-red-600" data-queues-unreachable>No se pudo leer cuántos trabajos esperan: el servidor de colas (Redis) no responde. Los trabajos fallidos sí se ven abajo.</p>
+      )}
+
       {loading && !data ? <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={15} className="animate-spin" /> Cargando…</p> : data && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">

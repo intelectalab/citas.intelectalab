@@ -10,6 +10,7 @@ import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
+import { useVocabulary } from '@/hooks/useVocabulary';
 import { money } from '@/features/sales/sales';
 import type { LoyaltyBoardData, LoyaltyCustomerRow, LoyaltyRules } from '../loyalty';
 
@@ -26,10 +27,10 @@ interface Props {
   onSaved: (data: LoyaltyBoardData, notice: string) => void;
 }
 
-const MOVEMENT_TYPES: { id: 'earn' | 'redeem' | 'referral' | 'adjust'; title: string; hint: string; icon: React.ReactNode }[] = [
-  { id: 'earn', title: 'Sumar puntos', hint: 'Bonificación o puntos ganados por el cliente.', icon: <PlusCircle size={18} /> },
+const movementTypes = (client: string, other: string): { id: 'earn' | 'redeem' | 'referral' | 'adjust'; title: string; hint: string; icon: React.ReactNode }[] => [
+  { id: 'earn', title: 'Sumar puntos', hint: `Bonificación o puntos ganados por ${client}.`, icon: <PlusCircle size={18} /> },
   { id: 'redeem', title: 'Canjear puntos', hint: 'Descuenta puntos por un beneficio o atención.', icon: <Gift size={18} /> },
-  { id: 'referral', title: 'Premio por referido', hint: 'Puntos otorgados por recomendar a otro cliente.', icon: <UserPlus size={18} /> },
+  { id: 'referral', title: 'Premio por referido', hint: `Puntos otorgados por recomendar a ${other}.`, icon: <UserPlus size={18} /> },
   { id: 'adjust', title: 'Ajuste manual', hint: 'Corrección de saldo a favor o en contra.', icon: <Award size={18} /> },
 ];
 
@@ -43,6 +44,8 @@ export default function PointsAdjustDrawer({
   currency,
   onSaved,
 }: Props) {
+  const vocab = useVocabulary();
+  const clientLower = vocab.client.toLowerCase();
   const [customerId, setCustomerId] = useState('');
   const [type, setType] = useState<'earn' | 'redeem' | 'adjust' | 'referral'>('earn');
   const [direction, setDirection] = useState<'add' | 'subtract'>('add');
@@ -53,7 +56,7 @@ export default function PointsAdjustDrawer({
 
   useEffect(() => {
     if (!isOpen) return;
-    setCustomerId(initialCustomer?.id ?? customers[0]?.id ?? '');
+    setCustomerId(initialCustomer?.id ?? '');
     setType(initialType);
     setDirection('add');
     setPoints('10');
@@ -92,7 +95,7 @@ export default function PointsAdjustDrawer({
       isOpen={isOpen}
       onClose={onClose}
       title="Movimiento de puntos"
-      subtitle="Suma, canjea o corrige el saldo de puntos de un cliente."
+      subtitle={`Suma, canjea o corrige el saldo de puntos de ${vocab.pick('client', 'un', 'una')} ${clientLower}.`}
       icon={<Sparkles size={20} />}
     >
       <form id="points-adjust-form" onSubmit={handleSubmit} className="space-y-4">
@@ -101,7 +104,7 @@ export default function PointsAdjustDrawer({
         <div>
           <span className={labelClass}>Tipo de movimiento</span>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="Tipo de movimiento de puntos">
-            {MOVEMENT_TYPES.map((option) => {
+            {movementTypes(`${vocab.pick('client', 'el', 'la')} ${clientLower}`, `${vocab.pick('client', 'otro', 'otra')} ${clientLower}`).map((option) => {
               const active = type === option.id;
               return (
                 <OptionCard
@@ -130,8 +133,9 @@ export default function PointsAdjustDrawer({
         </div>
 
         <Select
-          label="Cliente *"
+          label={`${vocab.client} *`}
           value={customerId}
+          placeholder={`Elige ${vocab.pick('client', 'al', 'a la')} ${clientLower}`}
           onChange={(e) => setCustomerId(String(e.target.value))}
           options={customers.map((c) => ({
             value: c.id,

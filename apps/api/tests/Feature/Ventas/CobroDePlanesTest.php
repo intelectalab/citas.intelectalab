@@ -183,7 +183,7 @@ describe('Culqi para cobrar el plan', function () {
             ->and($metodo->brand)->toBe('visa')
             ->and($sub->card_status)->toBe('authorized')
             ->and($sub->external_provider)->toBe('culqi')
-            ->and($sub->status)->toBe('trialing')
+            ->and($sub->status)->toBe(\App\Enums\SubscriptionStatus::Trialing)
             ->and($this->estado['cobros'])->toBeEmpty();
     });
 
@@ -194,7 +194,7 @@ describe('Culqi para cobrar el plan', function () {
         $sub = suscripcion($this->co->tenant->id);
         $precio = Subscriptions::price($sub->plan, $sub->billing_cycle);
 
-        expect($sub->status)->toBe('active')
+        expect($sub->status)->toBe(\App\Enums\SubscriptionStatus::Active)
             ->and($this->estado['cobros'])->toHaveCount(1)
             ->and($this->estado['cobros'][0]['amount'])->toBe((int) round($precio * 100))
             ->and($this->estado['cobros'][0]['source_id'])->toBe('crd_test_1')
@@ -386,7 +386,7 @@ describe('mora: cobros, avisos, solo lectura y cancelación', function () {
 
         correrMora($this, 45);
         $sub = suscripcion($this->co->tenant->id);
-        expect($sub->status)->toBe('canceled')
+        expect($sub->status)->toBe(\App\Enums\SubscriptionStatus::Canceled)
             ->and(Subscriptions::state($this->co->tenant->id)['reason'])->toBe('canceled');
 
         $res = $this->as($this->co->owner)->postJson('/api/billing/pay')->assertOk();

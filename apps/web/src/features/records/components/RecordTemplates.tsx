@@ -214,7 +214,7 @@ export default function RecordTemplates() {
               <RecordSheetEditor
                 template={blank}
                 isNew
-                color={user?.tenant?.color || '#022340'}
+                color={user?.tenant?.color || '#002D5A'}
                 companyName={user?.tenant?.name ?? ''}
                 onSaved={(template) => { setCreating(false); setSheetDirty(false); load(template.id); }}
                 onCancel={() => { setCreating(false); setSheetDirty(false); }}
@@ -224,7 +224,7 @@ export default function RecordTemplates() {
             {!creating && selected && canEdit && (
               <RecordSheetEditor
                 template={selected}
-                color={user?.tenant?.color || '#022340'}
+                color={user?.tenant?.color || '#002D5A'}
                 companyName={user?.tenant?.name ?? ''}
                 onSaved={(template) => load(template.id)}
                 onDirtyChange={setSheetDirty}
@@ -233,7 +233,7 @@ export default function RecordTemplates() {
             {!creating && selected && !canEdit && (
               <RecordPreview
                 record={{ name: selected.name, consent_text: selected.consent_text, require_consent: selected.require_consent, fields: selected.fields }}
-                color={user?.tenant?.color || '#022340'}
+                color={user?.tenant?.color || '#002D5A'}
                 businessTypeName={user?.tenant?.name ?? ''}
               />
             )}

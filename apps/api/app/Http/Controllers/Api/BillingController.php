@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\InvoiceType;
+use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\AuditEvent;
 use App\Models\SaaSPlan;
@@ -297,7 +299,7 @@ class BillingController extends Controller
 
         if ($price <= 0) {
             PlanBilling::cancelCard($subscription);
-            $subscription->update(['plan_id' => $plan->id, 'billing_cycle' => $cycle, 'status' => 'active', 'ends_at' => null, 'trial_ends_at' => null, 'canceled_at' => null, 'pending_plan_id' => null, 'pending_billing_cycle' => null]);
+            $subscription->update(['plan_id' => $plan->id, 'billing_cycle' => $cycle, 'status' => SubscriptionStatus::Active, 'ends_at' => null, 'trial_ends_at' => null, 'canceled_at' => null, 'pending_plan_id' => null, 'pending_billing_cycle' => null]);
             Subscriptions::forget($subscription->tenant_id);
             AuditEvent::record($request, 'subscription.plan_changed', $user->tenant, $before, $subscription->only(['plan_id', 'billing_cycle', 'status']));
             \App\Support\SaasEvents::record($subscription->tenant_id);
@@ -307,7 +309,7 @@ class BillingController extends Controller
 
         abort_unless(PlanBilling::enabled(), 422, PlanBilling::NOT_CONNECTED);
 
-        if (in_array($state, ['grace', 'locked', 'none'], true) || $subscription->status === 'canceled') {
+        if (in_array($state, ['grace', 'locked', 'none'], true) || $subscription->status === SubscriptionStatus::Canceled) {
             if (!PlanBilling::cardEnabled() || PlanBilling::savedCard($subscription)) {
                 $subscription->update(['pending_plan_id' => $plan->id, 'pending_billing_cycle' => $cycle]);
                 Subscriptions::forget($subscription->tenant_id);
@@ -395,7 +397,7 @@ class BillingController extends Controller
     {
         $this->subscription($request);
         $validated = $request->validate([
-            'doc_type'      => 'required|in:boleta,factura',
+            'doc_type'      => ['required', \Illuminate\Validation\Rule::in([InvoiceType::Boleta->value, InvoiceType::Factura->value])],
             'ruc'           => 'nullable|string|max:11',
             'business_name' => 'nullable|string|max:200',
             'address'       => 'nullable|string|max:255',

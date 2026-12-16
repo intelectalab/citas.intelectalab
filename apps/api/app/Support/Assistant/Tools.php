@@ -2,6 +2,7 @@
 
 namespace App\Support\Assistant;
 
+use App\Enums\AppointmentStatus;
 use App\Http\Controllers\Api\ChatBookingController;
 use App\Models\Appointment;
 use App\Models\Branch;
@@ -278,7 +279,7 @@ class Tools
                 'cuando'      => $a->starts_at->copy()->setTimezone(AppointmentScheduler::timezone($a->branch ?? new Branch(), $this->tenant))->format('Y-m-d H:i'),
                 'sede'        => $a->branch?->name,
                 'profesional' => $a->professional?->display_name,
-                'estado'      => $a->status === AppointmentFlow::PENDING ? 'por confirmar' : 'confirmada',
+                'estado'      => $a->status === AppointmentStatus::Pending ? 'por confirmar' : 'confirmada',
             ])->all()];
     }
 

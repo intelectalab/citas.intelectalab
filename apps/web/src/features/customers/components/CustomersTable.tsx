@@ -450,6 +450,7 @@ export default function CustomersTable() {
       header: 'Sexo Biológico',
       cell: (pat) => {
         const sex = pat.biological_sex;
+        if (!sex) return <span key={`sex-${pat.id}`} className="text-xs text-slate-500">Sin indicar</span>;
         const label = sex === 'M' ? 'Masculino' : sex === 'F' ? 'Femenino' : 'Otro';
         const badgeColor = sex === 'M' ? 'bg-blue-50 text-blue-600' : sex === 'F' ? 'bg-pink-50 text-pink-600' : 'bg-slate-100 text-slate-600';
         return (
@@ -500,7 +501,7 @@ export default function CustomersTable() {
           primaryActionLabel={`${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client}`}
           onPrimaryAction={() => { setEditingCustomer(null); setShowFormModal(true); }} primaryPermission="customers.create"
           tabs={[
-            { id: 'all', label: `${vocab.pick('client', 'Todos los', 'Todas las')} ${vocab.clients.toLowerCase()}`, count: segments?.total ?? safeCustomers.length },
+            { id: 'all', label: `${vocab.pick('client', 'Todos los', 'Todas las')} ${vocab.clients.toLowerCase()}`, count: segments?.total ?? Number(list.response?.total ?? safeCustomers.length) },
             ...(segments?.segments ?? []).map((seg) => ({ id: seg.key, label: segmentLabel(seg.key, vocab.pick), count: seg.count })),
           ]}
           activeTab={activeTab}

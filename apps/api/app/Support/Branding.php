@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 
 class Branding
 {
-    public const DEFAULTS = ['primary' => '#022340', 'accent' => '#3F768C', 'menu' => '#0B192C'];
+    public const DEFAULTS = ['primary' => '#002D5A', 'accent' => '#01C6BC', 'menu' => '#001F3E'];
 
     public const VARIANTS = ['light' => 'logo', 'dark' => 'logo-dark'];
 

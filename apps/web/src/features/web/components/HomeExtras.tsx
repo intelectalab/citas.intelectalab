@@ -76,7 +76,7 @@ export function Testimonials({ items, title = 'Lo que dicen quienes ya lo usan' 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {items.slice(0, 6).map((item, index) => (
           <figure key={`${item.name}-${index}`} data-reveal style={{ ['--d' as string]: `${(index % 3) * 90}ms` }} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col gap-3">
-            <Quote size={22} className="text-brand-soft" aria-hidden="true" />
+            <Quote size={22} className="text-brand-soft-ink" aria-hidden="true" />
             <blockquote className="text-sm text-slate-700 leading-relaxed flex-1">{item.text}</blockquote>
             {item.result && <span className="self-start text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-full px-2.5 py-0.5">{item.result}</span>}
             <figcaption className="text-sm">

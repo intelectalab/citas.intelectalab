@@ -1,0 +1,58 @@
+\o /dev/null
+SELECT set_config('citas.rol_app', :'app', false), set_config('citas.rol_clave', :'pass', false), set_config('citas.rol_dueno', :'owner', false);
+
+DO $$
+DECLARE
+    app text := current_setting('citas.rol_app');
+    pass text := current_setting('citas.rol_clave');
+    owner text := current_setting('citas.rol_dueno');
+    membership text;
+BEGIN
+    IF app = '' OR owner = '' OR app = owner THEN
+        RAISE EXCEPTION 'El rol de la aplicación (%) tiene que ser distinto del dueño de las tablas (%).', app, owner;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = owner) THEN
+        RAISE EXCEPTION 'No existe el rol dueño de las tablas: %.', owner;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = app) THEN
+        EXECUTE format('CREATE ROLE %I LOGIN', app);
+    END IF;
+
+    EXECUTE format('ALTER ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS', app);
+
+    IF pass <> '' THEN
+        EXECUTE format('ALTER ROLE %I PASSWORD %L', app, pass);
+    END IF;
+
+    FOR membership IN SELECT r.rolname FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid WHERE m.member = app::regrole LOOP
+        EXECUTE format('REVOKE %I FROM %I', membership, app);
+    END LOOP;
+
+    IF EXISTS (SELECT 1 FROM pg_class WHERE relowner = app::regrole) OR EXISTS (SELECT 1 FROM pg_proc WHERE proowner = app::regrole)
+        OR EXISTS (SELECT 1 FROM pg_namespace WHERE nspowner = app::regrole) OR EXISTS (SELECT 1 FROM pg_database WHERE datdba = app::regrole) THEN
+        RAISE EXCEPTION 'El rol % es dueño de tablas, funciones o esquemas: pásalos a % antes (REASSIGN OWNED BY % TO %).', app, owner, app, owner;
+    END IF;
+
+    EXECUTE format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), app);
+    EXECUTE format('GRANT USAGE ON SCHEMA public TO %I', app);
+    EXECUTE format('REVOKE CREATE ON SCHEMA public FROM %I', app);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %I', app);
+    EXECUTE format('GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO %I', app);
+    EXECUTE format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I', owner, app);
+    EXECUTE format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public GRANT USAGE ON SEQUENCES TO %I', owner, app);
+
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'marketplace_reader') THEN
+        CREATE ROLE marketplace_reader NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
+    END IF;
+    EXECUTE 'GRANT USAGE ON SCHEMA public TO marketplace_reader';
+    FOR membership IN SELECT c.relname FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+        AND c.relname IN ('marketplace_listings', 'marketplace_locations', 'marketplace_services', 'marketplace_photos', 'marketplace_reviews', 'marketplace_redirects') LOOP
+        EXECUTE format('GRANT SELECT ON %I TO marketplace_reader', membership);
+    END LOOP;
+    EXECUTE format('GRANT marketplace_reader TO %I', app);
+END $$;
+
+SELECT set_config('citas.rol_clave', '', false);
+\o

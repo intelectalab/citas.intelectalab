@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\InvoiceType;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
 use Illuminate\Support\Facades\DB;
@@ -69,10 +70,10 @@ class TenantSetup
 
         if ($setup['series'] ?? true) {
             $series = [
-                ['boleta', Invoicing::DEFAULT_SERIES['boleta']],
-                ['factura', Invoicing::DEFAULT_SERIES['factura']],
-                ['nota_credito', Invoicing::DEFAULT_SERIES['nota_boleta']],
-                ['nota_credito', Invoicing::DEFAULT_SERIES['nota_factura']],
+                [InvoiceType::Boleta->value, Invoicing::DEFAULT_SERIES[InvoiceType::Boleta->value]],
+                [InvoiceType::Factura->value, Invoicing::DEFAULT_SERIES[InvoiceType::Factura->value]],
+                [InvoiceType::NotaCredito->value, Invoicing::DEFAULT_SERIES['nota_boleta']],
+                [InvoiceType::NotaCredito->value, Invoicing::DEFAULT_SERIES['nota_factura']],
             ];
 
             foreach ($series as [$type, $serie]) {

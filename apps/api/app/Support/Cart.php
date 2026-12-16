@@ -103,7 +103,7 @@ class Cart
                     self::fail($field, "La cita {$code} es de otra sede: se cobra en su sede.");
                 }
 
-                if (in_array($appointment->status, AppointmentFlow::RELEASED, true)) {
+                if ($appointment->status->isReleased()) {
                     self::fail($field, "La cita {$code} está " . mb_strtolower(AppointmentFlow::name($tenant, $appointment->status)) . ': no se cobra.');
                 }
 

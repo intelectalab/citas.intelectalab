@@ -12,7 +12,7 @@ class CustomerProfile
 {
     public const SEGMENT_GROUPS = ['new', 'frequent', 'vip', 'at_risk', 'inactive', 'no_visits', 'birthday_month'];
 
-    public const TAG_COLORS = ['#022340', '#3F768C', '#84D0D9', '#0F766E', '#B45309', '#BE123C', '#7C3AED', '#475569'];
+    public const TAG_COLORS = ['#002D5A', '#016F6A', '#01C6BC', '#0F766E', '#B45309', '#BE123C', '#7C3AED', '#475569'];
 
     public static function fieldsReady(): bool
     {

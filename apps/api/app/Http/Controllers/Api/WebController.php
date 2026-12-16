@@ -25,7 +25,7 @@ class WebController extends Controller
             'business_types' => WebSite::businessTypes(),
             'posts'          => WebPosts::published(3),
             'addons'         => WebSite::addons(),
-            'rubro_groups'   => collect(\App\Support\WebRubros::GROUPS)->map(fn ($slugs, $name) => ['name' => $name, 'benefits' => \App\Support\WebRubros::GROUP_BENEFITS[$name] ?? []])->values(),
+            'rubro_groups'   => collect(\App\Models\BusinessType::GROUPS)->map(fn ($name) => ['name' => $name, 'benefits' => \App\Support\WebRubros::GROUP_BENEFITS[$name] ?? []])->values(),
             'heard_from'     => collect(WebLeads::HEARD_FROM)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
         ]);
     }

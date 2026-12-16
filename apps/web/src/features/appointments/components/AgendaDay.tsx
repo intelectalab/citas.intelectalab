@@ -87,7 +87,7 @@ function mergeRanges(parts: { branchName: string; data: RangePayload }[]): Range
     holidays: mergeHolidays(parts.map((part) => ({ branchName: part.branchName, holidays: part.data.holidays })), true),
     professionals: [...people.values()].sort((a, b) => a.display_name.localeCompare(b.display_name)),
     blocks: parts.flatMap((part) => part.data.blocks),
-    appointments: parts.flatMap((part) => part.data.appointments).sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
+    appointments: parts.flatMap((part) => part.data.appointments.map((appointment) => ({ ...appointment, branch_name: part.branchName }))).sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
   };
 }
 

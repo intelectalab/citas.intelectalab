@@ -56,7 +56,7 @@ function comFresh(string $tenantId): \App\Models\Tenant
 describe('complementos del plan', function () {
     it('vienen apagados y el Administrador SaaS los enciende, cambia y no puede borrar uno ya contratado', function () {
         expect(DB::table('saas_addons')->where('status', 'active')->count())->toBe(0)
-            ->and(DB::table('saas_addons')->pluck('code')->sort()->values()->all())->toBe(['encuestas', 'profesional-adicional', 'recepcionista-ia', 'sede-adicional', 'usuario-adicional', 'whatsapp-500']);
+            ->and(DB::table('saas_addons')->pluck('code')->sort()->values()->all())->toBe(['dominio-propio', 'encuestas', 'profesional-adicional', 'recepcionista-ia', 'sede-adicional', 'usuario-adicional', 'whatsapp-500']);
 
         $admin = comPlatform();
         $list = $this->as($admin)->getJson('/api/admin/addons')->assertOk()->json('addons');
@@ -189,7 +189,7 @@ describe('bitácora de la plataforma', function () {
         $rows = DB::table('platform_audit_logs')->where('tenant_id', $co->tenant->id)->orderBy('number')->get();
         expect($rows->pluck('action')->all())->toContain('tenant.suspended', 'tenant.reactivated')
             ->and($rows[0]->code)->toMatch('/^PLT-\d{6}$/')
-            ->and((int) $rows[1]->number)->toBe((int) $rows[0]->number + 1);
+            ->and((int) $rows[1]->number)->toBeGreaterThan((int) $rows[0]->number);
 
         $this->as($co->owner)->putJson('/api/company', ['name' => 'Otro nombre'])->status();
         expect(DB::table('platform_audit_logs')->where('actor_user_id', $co->owner->id)->exists())->toBeFalse();

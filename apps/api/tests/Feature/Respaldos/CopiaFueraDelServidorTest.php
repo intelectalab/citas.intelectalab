@@ -179,7 +179,7 @@ it('backups:restore-from-copy --list muestra las copias sin descifrar nada', fun
     $codigo = Artisan::call('backups:restore-from-copy', ['--list' => true]);
     $salida = Artisan::output();
 
-    expect($codigo)->toBe(0)->and($salida)->toContain($respaldo->id)->toContain('Salón Aurora')->toContain($respaldo->created_at->format('d/m/Y'));
+    expect($codigo)->toBe(0)->and($salida)->toContain($respaldo->id)->toContain('Salón Aurora')->toContain($respaldo->created_at->copy()->setTimezone('America/Lima')->format('d/m/Y'));
 });
 
 it('backups:restore-from-copy --list sin copias o sin claves lo dice claro', function () {

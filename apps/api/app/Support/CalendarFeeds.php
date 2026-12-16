@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Tenant;
 use Illuminate\Support\Carbon;
@@ -119,7 +120,7 @@ class CalendarFeeds
             'DESCRIPTION:' . self::text(implode("\n", $details)),
             $location !== '' ? 'LOCATION:' . self::text($location) : null,
             $video ? 'URL:' . $video : null,
-            'STATUS:' . ($appointment->status === AppointmentFlow::PENDING ? 'TENTATIVE' : 'CONFIRMED'),
+            'STATUS:' . ($appointment->status === AppointmentStatus::Pending ? 'TENTATIVE' : 'CONFIRMED'),
             'TRANSP:OPAQUE',
             'END:VEVENT',
         ]));

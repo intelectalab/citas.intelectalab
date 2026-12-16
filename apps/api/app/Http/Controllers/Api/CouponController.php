@@ -82,6 +82,7 @@ class CouponController extends Controller
     private function validated(Request $request, string $tenantId, ?string $ignoreId = null): array
     {
         $request->merge(['code' => mb_strtoupper(trim((string) $request->input('code')))]);
+        $one = Coupons::who($tenantId)['one'];
 
         $validated = $request->validate([
             'code'           => ['required', 'string', 'max:40', 'regex:/^[A-Z0-9_-]+$/', Rule::unique('coupons', 'code')->where('tenant_id', $tenantId)->ignore($ignoreId)],
@@ -100,8 +101,8 @@ class CouponController extends Controller
             'branch_ids'     => 'nullable|array|max:200',
             'branch_ids.*'   => ['uuid', Rule::exists('branches', 'id')->where('tenant_id', $tenantId)],
         ], [
-            'per_customer_limit.integer' => 'Escribe los usos por cliente como un número entero.',
-            'per_customer_limit.min'     => 'Los usos por cliente deben ser al menos 1. Déjalo vacío para no limitarlos.',
+            'per_customer_limit.integer' => 'Escribe los usos por ' . $one . ' como un número entero.',
+            'per_customer_limit.min'     => 'Los usos por ' . $one . ' deben ser al menos 1. Déjalo vacío para no limitarlos.',
             'service_ids.*.exists'       => 'Uno de los servicios elegidos ya no existe.',
             'branch_ids.*.exists'        => 'Una de las sedes elegidas ya no existe.',
             'code.required'           => 'Escribe el código del cupón.',

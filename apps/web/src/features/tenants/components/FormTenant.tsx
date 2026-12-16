@@ -8,6 +8,7 @@ import { Building2 } from 'lucide-react';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { api } from '@/lib/axios';
 import type { EmpresasConsolaSchemas, PlanesSchemas, RubrosSchemas } from '@/types/panel';
+import { rubroOptions } from '@/features/business-types/groups';
 
 interface Tenant {
   id?: string;
@@ -238,7 +239,7 @@ export default function FormTenant({
                 placeholder="Selecciona el rubro"
                 value={formData.business_type_id}
                 onChange={(e) => set('business_type_id', String(e.target.value))}
-                options={businessTypes.map((type) => ({ value: type.id, label: type.name }))}
+                options={rubroOptions(businessTypes)}
               />
               {selectedType && (
                 <p className="text-[11px] text-slate-500 mt-1.5">

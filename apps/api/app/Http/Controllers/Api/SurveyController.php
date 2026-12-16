@@ -157,6 +157,7 @@ class SurveyController extends Controller
 
         $reply = trim((string) ($validated['reply'] ?? '')) ?: null;
         DB::table('surveys')->where('id', $row->id)->update(['reply' => $reply, 'replied_at' => $reply ? now() : null, 'replied_by' => $reply ? $request->user()->id : null, 'updated_at' => now()]);
+        \App\Support\Marketplace::touch($tenant->id);
         $this->audit($request, $tenant, $row, 'review.replied', ['respuesta' => $row->reply], ['respuesta' => $reply]);
 
         return $this->show($request, $row->id);

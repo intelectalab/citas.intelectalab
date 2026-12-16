@@ -89,6 +89,36 @@ class PlatformLook
         return $path ? rtrim((string) config('app.url'), '/') . "/api/platform/files/{$name}?v=" . \App\Support\Files::disk()->lastModified($path) : null;
     }
 
+    public static function productLogo(bool $small = false): ?string
+    {
+        $path = self::filePath('logo');
+
+        if ($path) {
+            $local = Files::localPath($path);
+
+            return is_file($local) ? $local : null;
+        }
+
+        if (PlatformSetting::value('product_name') !== PlatformSetting::DEFAULTS['product_name']) {
+            return null;
+        }
+
+        return resource_path($small ? 'marca/citaspro360-correo.png' : 'marca/citaspro360.png');
+    }
+
+    public static function productLogoData(bool $small = false): ?string
+    {
+        $path = self::productLogo($small);
+
+        if (!$path || filesize($path) > 2 * 1024 * 1024) {
+            return null;
+        }
+
+        $mime = mime_content_type($path) ?: 'image/png';
+
+        return in_array($mime, ['image/png', 'image/jpeg', 'image/webp'], true) ? "data:{$mime};base64," . base64_encode((string) file_get_contents($path)) : null;
+    }
+
     public static function filePath(string $name): ?string
     {
         if (!in_array($name, self::FILES, true)) {
@@ -205,9 +235,9 @@ class PlatformLook
         'cards.*.text.max'          => 'El texto de una tarjeta puede tener hasta 140 letras.',
         'made_by_url.url'           => 'Escribe el enlace completo, por ejemplo https://intelectalab.com.',
         'ends_at.after'             => 'El aviso debe terminar después de empezar.',
-        'primary.regex'             => 'Escribe el color como # y seis letras o números, por ejemplo #3F768C.',
-        'accent.regex'              => 'Escribe el color como # y seis letras o números, por ejemplo #3F768C.',
-        'menu.regex'                => 'Escribe el color como # y seis letras o números, por ejemplo #3F768C.',
+        'primary.regex'             => 'Escribe el color como # y seis letras o números, por ejemplo #01C6BC.',
+        'accent.regex'              => 'Escribe el color como # y seis letras o números, por ejemplo #01C6BC.',
+        'menu.regex'                => 'Escribe el color como # y seis letras o números, por ejemplo #01C6BC.',
         'accent_color.regex'        => 'Escribe el color como # y seis letras o números, por ejemplo #10B981.',
     ];
 

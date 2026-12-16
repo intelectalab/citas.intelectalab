@@ -10,6 +10,7 @@ import { usePlatform } from '@/hooks/usePlatform';
 import PasswordRules, { PASSWORD_HINT, PASSWORD_WEAK, strongPassword } from '@/features/auth/components/PasswordRules';
 import { X, ArrowRight, User, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { PERU_DEPARTMENTS } from '@/lib/departments';
+import { rubroOptions } from '@/features/business-types/groups';
 
 interface Plan {
   currency_symbol?: string;
@@ -324,7 +325,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
                 clearable={false}
                 value={formData.business_type_id}
                 onChange={(e) => setFormData({ ...formData, business_type_id: String(e.target.value) })}
-                options={businessTypes.map((type) => ({ value: type.id, label: type.name }))}
+                options={rubroOptions(businessTypes)}
               />
               <p className="text-[11px] text-slate-500 font-medium">
                 {selectedBusinessType?.description

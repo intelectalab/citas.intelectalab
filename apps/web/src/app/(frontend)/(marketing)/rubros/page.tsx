@@ -3,6 +3,7 @@ import { Check } from 'lucide-react';
 import { BusinessTypeGrid, SignupBand } from '@/features/web/components/Sections';
 import { clip, jsonLd, siteUrl } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
+import { shareImages } from '@/lib/brand';
 
 export const revalidate = 60;
 
@@ -11,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = 'Software para tu rubro';
   const description = clip(`${site.texts.rubros_text} ${business_types.map((type) => type.short_name).join(', ')}.`);
 
-  return { title, description, alternates: { canonical: '/rubros' }, openGraph: { title, description, url: '/rubros' } };
+  return { title, description, alternates: { canonical: '/rubros' }, openGraph: { title, description, url: '/rubros', images: shareImages(site.product_name) } };
 }
 
 export default async function BusinessTypesPage() {

@@ -42,7 +42,7 @@ Se revisa antes de abrir el sistema a la primera empresa real (historia QA-9 del
 | Punto | Estado |
 |---|---|
 | Flujo de GitHub `despliegue.yml` con staging automático y producción con aprobación | Listo en el repositorio; falta crear secretos (ver `deploy/staging.md`) |
-| Entorno staging en `staging.citas.intelectalab.com` | Guía lista; falta montarlo |
+| Entorno staging en `staging.citaspro360.com` | Guía lista; falta montarlo |
 | Vuelta atrás automática si un despliegue falla | `deploy/desplegar.sh` |
 | Vuelta atrás manual a una copia | `deploy/vuelta-atras.sh` |
 | **Simulacro de restauración** | Hecho en local el 2026-12-01 con `deploy/simulacro-restauracion.sh` sobre una base de muestra: 172 tablas y 16 118 filas iguales tras restaurar, 88 migraciones, en 33 s. Repetirlo en el servidor con la base real una vez al mes y anotar la fecha aquí. |

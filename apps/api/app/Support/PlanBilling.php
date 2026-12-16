@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Enums\DunningStep;
+use App\Enums\SubscriptionStatus;
 use App\Models\PlatformSetting;
 use App\Models\SaaSPlan;
 use App\Models\Subscription;
@@ -434,7 +436,7 @@ class PlanBilling
         $result = self::chargeSaved($subscription, $activate ? 'activate' : 'retry');
 
         if (!$activate) {
-            Dunning::log($subscription, 'retry', $result['ok'] ? 'ok' : 'failed', $result['message'], $result['payment_id'] ?? null, $user?->id);
+            Dunning::log($subscription, DunningStep::Retry, $result['ok'] ? 'ok' : 'failed', $result['message'], $result['payment_id'] ?? null, $user?->id);
         }
 
         return $result['ok']
@@ -637,7 +639,7 @@ class PlanBilling
             ];
 
             if ($row->plan_id !== $subscription->plan_id || $row->billing_cycle !== $subscription->billing_cycle) {
-                $update += in_array($subscription->status, ['trialing', 'canceled'], true) || !Subscriptions::endOf($subscription)?->isFuture()
+                $update += in_array($subscription->status, [SubscriptionStatus::Trialing, SubscriptionStatus::Canceled], true) || !Subscriptions::endOf($subscription)?->isFuture()
                     ? ['plan_id' => $row->plan_id, 'billing_cycle' => $row->billing_cycle, 'pending_plan_id' => null, 'pending_billing_cycle' => null]
                     : ['pending_plan_id' => $row->plan_id, 'pending_billing_cycle' => $row->billing_cycle];
             }

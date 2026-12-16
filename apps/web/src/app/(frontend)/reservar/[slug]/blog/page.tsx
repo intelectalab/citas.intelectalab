@@ -3,17 +3,19 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { CompanyBlogShell, CompanyPostCards, companyBlogList } from '@/features/booking/components/CompanyBlog';
+import { siteOfSlug } from '@/features/web/web';
 
 export const revalidate = 60;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const data = await companyBlogList(slug);
+  const [data, site] = await Promise.all([companyBlogList(slug), siteOfSlug(slug)]);
   if (!data) return { title: 'Blog no encontrado', robots: { index: false } };
+  const url = `${site?.canonical_url ?? `/reservar/${slug}`}/blog`;
   const title = `Blog de ${data.company.name}`;
   const description = `Consejos y novedades de ${data.company.name}.`;
 
-  return { title: { absolute: title }, description, alternates: { canonical: `/reservar/${slug}/blog` }, openGraph: { title, description, url: `/reservar/${slug}/blog` } };
+  return { title: { absolute: title }, description, alternates: { canonical: url }, openGraph: { title, description, url } };
 }
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {

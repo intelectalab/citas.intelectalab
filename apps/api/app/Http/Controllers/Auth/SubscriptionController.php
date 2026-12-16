@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Controller;
 use App\Models\SaaSPlan;
@@ -30,7 +31,7 @@ class SubscriptionController extends Controller
             'id'            => (string) Str::uuid(),
             'tenant_id'     => $user->tenant_id,
             'plan_id'       => $plan->id,
-            'status'        => 'canceled',
+            'status'        => SubscriptionStatus::Canceled,
             'billing_cycle' => $validated['billing_cycle'],
             'starts_at'     => now(),
             'ends_at'       => now(),

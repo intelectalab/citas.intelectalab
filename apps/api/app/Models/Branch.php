@@ -27,6 +27,8 @@ class Branch extends Model
         'timezone',
         'status',
         'is_main',
+        'latitude',
+        'longitude',
     ];
 
     public static function mainId(string $tenantId): ?string

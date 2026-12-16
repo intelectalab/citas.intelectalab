@@ -21,9 +21,10 @@ interface CartAdjustmentsProps {
   limitError: string;
   approval: { token: string; name: string } | null;
   setApprovalOpen: (open: boolean) => void;
+  commissionsOn: boolean;
 }
 
-export default function CartAdjustments({ board, cart, setCart, preview, professionals, couponInput, setCouponInput, couponError, setCouponError, applyCoupon, limitError, approval, setApprovalOpen }: CartAdjustmentsProps) {
+export default function CartAdjustments({ board, cart, setCart, preview, professionals, couponInput, setCouponInput, couponError, setCouponError, applyCoupon, limitError, approval, setApprovalOpen, commissionsOn }: CartAdjustmentsProps) {
   const vocab = useVocabulary();
 
   return (
@@ -43,7 +44,7 @@ export default function CartAdjustments({ board, cart, setCart, preview, profess
               <input
                 id="pos-coupon"
                 maxLength={40}
-                placeholder="Código que trae el cliente"
+                placeholder={`Código que trae ${vocab.pick('client', 'el', 'la')} ${vocab.client.toLowerCase()}`}
                 className={`${inputClass} uppercase placeholder:normal-case`}
                 value={couponInput}
                 onChange={(e) => { setCouponInput(e.target.value.toUpperCase().replace(/\s/g, '')); setCouponError(''); }}
@@ -88,7 +89,7 @@ export default function CartAdjustments({ board, cart, setCart, preview, profess
               />
               <input
                 maxLength={255}
-                placeholder="Motivo, por ejemplo: cliente frecuente"
+                placeholder={`Motivo, por ejemplo: ${vocab.client.toLowerCase()} frecuente`}
                 className={inputClass}
                 value={cart.discountReason}
                 onChange={(e) => setCart((current) => ({ ...current, discountReason: e.target.value }))}
@@ -125,7 +126,7 @@ export default function CartAdjustments({ board, cart, setCart, preview, profess
                 onChange={(e) => setCart((current) => ({ ...current, tipProfessional: String(e.target.value) }))}
                 options={professionals.map((p) => ({ value: p.id, label: p.display_name }))}
               />
-              <p className="text-xs text-slate-500 mt-1.5">Le llega completa en sus comisiones del mes.</p>
+              {commissionsOn && <p className="text-xs text-slate-500 mt-1.5" data-tip-commission>Le llega completa en sus comisiones del mes.</p>}
             </div>
           )}
         </div>

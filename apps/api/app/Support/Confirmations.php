@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\AppointmentStatusHistory;
 use App\Models\Tenant;
@@ -54,7 +55,7 @@ class Confirmations
 
     public static function overdue(Tenant $tenant, Appointment $appointment): bool
     {
-        if ($appointment->status !== AppointmentFlow::PENDING || !$appointment->starts_at->isFuture()) {
+        if ($appointment->status !== AppointmentStatus::Pending || !$appointment->starts_at->isFuture()) {
             return false;
         }
 

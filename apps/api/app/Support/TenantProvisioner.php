@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\SubscriptionStatus;
 use App\Models\Branch;
 use App\Models\BusinessType;
 use App\Models\Company;
@@ -112,9 +113,9 @@ class TenantProvisioner
             if ($data['start_trial'] ?? true) {
                 $trialDays = (int) (SaaSPlan::find($data['plan_id'])->trial_config['trial_days'] ?? 14);
                 $endsAt = now()->addDays($trialDays);
-                $subscription = ['status' => 'trialing', 'trial_ends_at' => $endsAt, 'ends_at' => $endsAt];
+                $subscription = ['status' => SubscriptionStatus::Trialing, 'trial_ends_at' => $endsAt, 'ends_at' => $endsAt];
             } else {
-                $subscription = ['status' => 'active', 'trial_ends_at' => null, 'ends_at' => $cycle === 'yearly' ? now()->addYear() : now()->addMonth()];
+                $subscription = ['status' => SubscriptionStatus::Active, 'trial_ends_at' => null, 'ends_at' => $cycle === 'yearly' ? now()->addYear() : now()->addMonth()];
             }
 
             Subscription::create($subscription + [

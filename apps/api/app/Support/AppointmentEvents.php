@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\AppointmentStatusHistory;
 use App\Models\Customer;
@@ -13,8 +14,11 @@ class AppointmentEvents
 {
     public const QUIET = ['notify', 'payment_links', 'packages', 'messaging'];
 
-    public static function record(Appointment $appointment, ?string $from, string $to, User|Customer|null $actor, ?string $reason, array $skip = []): void
+    public static function record(Appointment $appointment, AppointmentStatus|string|null $from, AppointmentStatus|string $to, User|Customer|null $actor, ?string $reason, array $skip = []): void
     {
+        $from = AppointmentStatus::valueOf($from);
+        $to = (string) AppointmentStatus::valueOf($to);
+
         AppointmentStatusHistory::create([
             'tenant_id'         => $appointment->tenant_id,
             'appointment_id'    => $appointment->id,

@@ -11,7 +11,6 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 import SiteContentEditor, { type ContentValues } from './SiteContentEditor';
-import CmsLink from './CmsLink';
 
 import type { SitioSchemas } from '@/types/panel';
 type Settings = SitioSchemas['SiteSettings'];
@@ -47,10 +46,9 @@ export default function SiteSettingsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [dirty, setDirty] = useState(false);
-  const [cms, setCms] = useState(false);
 
   useEffect(() => {
-    api.get<SitioSchemas['SiteSettingsData']>('/admin/web/settings').then((res) => { setValues(res.data.values); setPages(res.data.legal_pages); setCms(Boolean(res.data.cms_enabled)); if (new URLSearchParams(window.location.search).get('cms') === 'vencido') setError('El pase al gestor de contenidos venció. Vuelve a pulsar «Abrir el gestor de contenidos».'); }).catch((err) => setError(apiError(err, 'No se pudieron cargar los ajustes del sitio.')));
+    api.get<SitioSchemas['SiteSettingsData']>('/admin/web/settings').then((res) => { setValues(res.data.values); setPages(res.data.legal_pages); }).catch((err) => setError(apiError(err, 'No se pudieron cargar los ajustes del sitio.')));
   }, []);
 
   if (!values) return <div className="space-y-3"><ErrorAlert message={error} />{!error && <Loader2 className="animate-spin text-slate-500" />}</div>;
@@ -99,11 +97,9 @@ export default function SiteSettingsPage() {
 
       <SuccessAlert message={notice} />
       <ErrorAlert message={error} />
-      {cms && <CmsLink what="El contenido del sitio" />}
 
       <section className={card}>
-        <SectionTitle>{cms ? 'Formulario y chat' : 'Textos de la portada'}</SectionTitle>
-        {!cms && (<>
+        <SectionTitle>Textos de la portada</SectionTitle>
         <p className="text-xs text-slate-500">El título grande, la descripción, los botones y el logo se cambian en <Link href="/admin/personalization" className="font-semibold text-brand-accent hover:text-brand-ink">Personalización → Portada</Link>. Aquí van los demás bloques del sitio.</p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field id="site-rubros-title" label="Título de rubros" value={values.rubros_title} onChange={(v) => set('rubros_title', v)} max={120} />
@@ -113,7 +109,6 @@ export default function SiteSettingsPage() {
           <Field id="site-cta-title" label="Título de la invitación a probar" value={values.cta_title} onChange={(v) => set('cta_title', v)} max={120} />
           <Area id="site-cta-text" label="Texto de la invitación a probar" value={values.cta_text} onChange={(v) => set('cta_text', v)} max={300} />
         </div>
-        </>)}
         <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
           <span className="text-sm"><span className="block font-semibold text-slate-700">Formulario «¿Prefieres que te llamemos?»</span><span className="block text-xs text-slate-500">Quien lo llena aparece en Embudo e interesados.</span></span>
           <Switch label="Formulario de contacto" checked={values.contact_form} onChange={(v) => set('contact_form', v)} />
@@ -139,10 +134,9 @@ export default function SiteSettingsPage() {
         <SectionTitle>Buscadores</SectionTitle>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field id="site-url" label="Dirección del sitio" value={values.url} onChange={(v) => set('url', v)} max={190} placeholder="https://www.tusitio.com" hint="Se usa en el mapa del sitio y las direcciones oficiales de cada página." />
-          {!cms && <Field id="site-seo-title" label="Título de la portada en Google" value={values.seo_title} onChange={(v) => set('seo_title', v)} max={70} hint="Entre 30 y 65 caracteres se ve completo." />}
+          <Field id="site-seo-title" label="Título de la portada en Google" value={values.seo_title} onChange={(v) => set('seo_title', v)} max={70} hint="Entre 30 y 65 caracteres se ve completo." />
         </div>
-        {!cms && <Area id="site-seo-description" label="Descripción de la portada en Google" value={values.seo_description} onChange={(v) => set('seo_description', v)} max={160} />}
-        {cms && <p className="text-xs text-slate-500">El título y la descripción de cada página para Google, y qué direcciones deben quedar fuera, se editan en el gestor de contenidos.</p>}
+        <Area id="site-seo-description" label="Descripción de la portada en Google" value={values.seo_description} onChange={(v) => set('seo_description', v)} max={160} />
         <p className="text-xs text-slate-500">El mapa del sitio está en <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-accent">/sitemap.xml</a> y el blog tiene <a href="/blog/rss.xml" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-accent">RSS</a>.</p>
       </section>
 
@@ -161,9 +155,9 @@ export default function SiteSettingsPage() {
         <Area id="site-cookie-text" label="Texto del aviso" value={values.cookie_text} onChange={(v) => set('cookie_text', v)} max={400} />
       </section>
 
-      <SiteContentEditor cms={cms} values={values} set={(key, value) => set(key, value as Settings[typeof key])} />
+      <SiteContentEditor values={values} set={(key, value) => set(key, value as Settings[typeof key])} />
 
-      {!cms && <section className={card}>
+      <section className={card}>
         <div className="flex items-center justify-between gap-3">
           <SectionTitle>Preguntas frecuentes de la portada</SectionTitle>
           <button type="button" disabled={faq.length >= 12} onClick={() => set('faq', [...faq, { q: '', a: '' }])} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 cursor-pointer"><Plus size={14} /> Agregar</button>
@@ -178,7 +172,7 @@ export default function SiteSettingsPage() {
             <button type="button" aria-label="Quitar pregunta" onClick={() => set('faq', faq.filter((_, i) => i !== index))} className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"><Trash2 size={15} /></button>
           </div>
         ))}
-      </section>}
+      </section>
 
       <section className={card}>
         <SectionTitle>Páginas legales</SectionTitle>

@@ -48,6 +48,22 @@ class DataExportController extends Controller
         return $this->pdfResponse($request, $validated, (string) config('app.name'), $color, \App\Support\Contrast::on($color), null);
     }
 
+    public const PDF_COLUMNS = 8;
+
+    public static function columnBlocks(int $count): array
+    {
+        if ($count <= self::PDF_COLUMNS) {
+            return [range(0, max(0, $count - 1))];
+        }
+
+        return array_map(fn (array $chunk) => [0, ...$chunk], array_chunk(range(1, $count - 1), self::PDF_COLUMNS - 1));
+    }
+
+    public static function fontSize(int $count): int
+    {
+        return $count > 5 ? 9 : 10;
+    }
+
     private function pdfResponse(Request $request, array $validated, string $company, string $color, string $onColor, ?string $logo)
     {
         $user = $request->user();
@@ -70,7 +86,8 @@ class DataExportController extends Controller
             'align'    => array_values($table['align'] ?? []),
             'rows'     => array_map(fn ($row) => array_map(fn ($cell) => mb_substr((string) $cell, 0, 500), array_values((array) $row)), $table['rows']),
             'totals'   => isset($table['totals']) ? array_values($table['totals']) : null,
-            'fontSize' => count($headers) > 10 ? 7 : (count($headers) > 6 ? 8 : 9),
+            'blocks'   => self::columnBlocks(count($headers)),
+            'fontSize' => self::fontSize(count($headers)),
         ])->render();
 
         $options = new \Dompdf\Options();

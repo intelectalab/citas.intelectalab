@@ -18,6 +18,12 @@ if [ ! -d "$R/.git" ]; then
   exit 1
 fi
 
+if [ "$(grep -E '^DB_PORT=' "$R/apps/api/.env" | cut -d= -f2 | tr -d "'\"")" = "5433" ]; then
+  PG_DUMP="docker exec -u postgres citas-postgres-1 pg_dump"
+else
+  PG_DUMP="sudo -u postgres pg_dump"
+fi
+
 cd "$R"
 ANTES=$($AS git rev-parse HEAD)
 echo "== Versión actual: $ANTES"
@@ -39,7 +45,7 @@ volver() {
 
 echo "== 1. Copia de la base $DB"
 mkdir -p "$COPIAS"
-sudo -u postgres pg_dump -F c "$DB" > "$COPIAS/${DB}_$FECHA.dump"
+$PG_DUMP -F c "$DB" > "$COPIAS/${DB}_$FECHA.dump"
 ls -t "$COPIAS"/*.dump | tail -n +$((GUARDAR + 1)) | xargs -r rm -f
 echo "$ANTES" > "$COPIAS/${DB}_$FECHA.commit"
 echo "Guardada en $COPIAS/${DB}_$FECHA.dump"
@@ -61,6 +67,7 @@ $AS $PHP /usr/local/bin/composer install --no-dev --optimize-autoloader --no-int
 $AS $PHP artisan migrate --force
 $AS $PHP artisan plataforma:clave || echo "!! Las cuentas de la plataforma siguen con la contraseña de prueba: pon PLATFORM_ADMIN_PASSWORD en el .env o corre php artisan plataforma:clave"
 $AS $PHP artisan optimize:clear >/dev/null
+$AS $PHP artisan queue:restart >/dev/null || true
 
 echo "== 4. Web"
 cd "$R/apps/web"

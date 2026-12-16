@@ -10,12 +10,13 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 import type { EmpresaSchemas } from '@/types/panel';
+import { rubroOptions } from '@/features/business-types/groups';
 
 type Preview = EmpresaSchemas['CatalogPreview'];
 
 export default function CatalogImport() {
   const { can } = useAuth();
-  const [types, setTypes] = useState<{ value: string; label: string }[]>([]);
+  const [types, setTypes] = useState<{ value: string | number; label: string; group?: string }[]>([]);
   const [typeId, setTypeId] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,7 +24,7 @@ export default function CatalogImport() {
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    api.get('/business-types').then((res) => setTypes((res.data ?? []).map((t: { id: string; name: string }) => ({ value: t.id, label: t.name })))).catch(() => setTypes([]));
+    api.get('/business-types').then((res) => setTypes(rubroOptions(res.data ?? []))).catch(() => setTypes([]));
   }, []);
 
   useEffect(() => {

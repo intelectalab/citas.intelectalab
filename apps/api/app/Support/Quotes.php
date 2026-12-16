@@ -168,7 +168,7 @@ class Quotes
             'from_status'   => $quote->status,
             'to_status'     => 'accepted',
             'actor_user_id' => $user?->id,
-            'note'          => $note ?: ($via === 'portal' ? 'El cliente aprobó el presupuesto desde el portal.' : 'Presupuesto aprobado por el cliente.'),
+            'note'          => $note ?: ($via === 'portal' ? ucfirst(Coupons::who($tenant->id)['the']) . ' aprobó el presupuesto desde el portal.' : 'Presupuesto aprobado por ' . Coupons::who($tenant->id)['the'] . '.'),
             'created_at'    => now(),
         ]);
 

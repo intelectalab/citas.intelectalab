@@ -331,6 +331,8 @@ components:
           type: boolean
         connection:
           type: string
+        reachable:
+          type: boolean
         queues:
           type: array
           items:

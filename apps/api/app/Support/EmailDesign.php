@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 class EmailDesign
 {
-    public const COLORS = ['#3F768C', '#022340', '#0F766E', '#15803D', '#B45309', '#BE123C', '#7C3AED', '#334155'];
+    public const COLORS = ['#016F6A', '#002D5A', '#0F766E', '#15803D', '#B45309', '#BE123C', '#7C3AED', '#334155'];
 
     public const LOGO_PLACEHOLDER = '__LOGO_SRC__';
 

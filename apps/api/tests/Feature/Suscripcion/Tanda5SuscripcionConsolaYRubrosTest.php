@@ -206,7 +206,7 @@ describe('consola', function () {
 
         $this->as($admin)->postJson("/api/tenants/{$co->tenant->id}/subscription/cancel")->assertStatus(422)->assertJsonValidationErrors('reason');
         $this->as($admin)->postJson("/api/tenants/{$co->tenant->id}/subscription/cancel", ['reason' => 'La dueña cerró el negocio'])->assertOk();
-        expect(t5Sub($co->tenant->id)->status)->toBe('canceled');
+        expect(t5Sub($co->tenant->id)->status)->toBe(\App\Enums\SubscriptionStatus::Canceled);
     });
 
     it('crear una empresa valida el RUC, avisa de duplicados y puede cargar datos de ejemplo', function () {

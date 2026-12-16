@@ -11,17 +11,9 @@
     "contract:types": "node ../../scripts/contratos.mjs",
     "contract:check": "node ../../scripts/contratos.mjs --check",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "payload": "payload",
-    "cms:types": "payload generate:types",
-    "cms:importmap": "payload generate:importmap"
+    "test:watch": "vitest"
   },
   "dependencies": {
-    "@payloadcms/db-postgres": "3.94.2",
-    "@payloadcms/next": "3.94.2",
-    "@payloadcms/plugin-seo": "3.94.2",
-    "@payloadcms/richtext-lexical": "3.94.2",
-    "@payloadcms/ui": "3.94.2",
     "@tiptap/extension-image": "3.32.0",
     "@tiptap/pm": "3.32.0",
     "@tiptap/react": "3.32.0",
@@ -29,15 +21,11 @@
     "@types/qrcode": "^1.5.5",
     "axios": "^1.20.0",
     "framer-motion": "^13.4.2",
-    "graphql": "16.11.0",
-    "jsdom": "26.1.0",
     "lucide-react": "^1.45.0",
     "next": "16.4.6",
-    "payload": "3.94.2",
     "qrcode": "^1.5.4",
     "react": "19.2.9",
     "react-dom": "19.2.9",
-    "sharp": "0.35.6",
     "write-excel-file": "4.1.1"
   },
   "devDependencies": {
@@ -50,6 +38,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "jsdom": "26.1.0",
     "openapi-typescript": "^7.13.0",
     "tailwindcss": "^4",
     "typescript": "^5",

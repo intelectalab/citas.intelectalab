@@ -1,27 +1,28 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { ArrowRight, BellRing, Check, Globe, HeartHandshake, Receipt, Sparkles, Stethoscope } from 'lucide-react';
-import PricingPlans from '@/features/web/components/PricingPlans';
 import HeroLive from '@/features/web/components/HeroLive';
+import { ContactForm, FeatureShowcase, PricingPlans, RubroTabs, VideoChapters } from '@/features/web/components/HomeIslands';
 import FeatureBento from '@/features/web/components/FeatureBento';
-import FeatureShowcase from '@/features/web/components/FeatureShowcase';
-import ContactForm from '@/features/web/components/ContactForm';
 import { BusinessTypeGrid, Faq, PostCards, SignupBand } from '@/features/web/components/Sections';
 import { Partners, Results, Testimonials, ThreeSteps, TrustBadges } from '@/features/web/components/HomeExtras';
-import { HeroVideoButton, VideoChapters } from '@/features/web/components/SiteVideo';
-import RubroTabs from '@/features/web/components/RubroTabs';
+import { HeroVideoButton } from '@/features/web/components/SiteVideo';
 import SiteShell, { baseMetadata } from '@/features/web/components/SiteShell';
 import { EMPTY_CONTENT, jsonLd, money, offers, siteUrl } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
+import { shareImages } from '@/lib/brand';
 
 export const revalidate = 60;
+
+const LATER = '[content-visibility:auto] [contain-intrinsic-size:auto_720px]';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { site } = await getSite();
   const title = site.seo_title || `${site.product_name}: agenda, clientes y caja para tu negocio`;
   const description = site.seo_description || site.landing?.description || 'Agenda en línea, recordatorios, fichas, caja y reportes para negocios de servicios. Prueba gratis sin tarjeta.';
 
-  return { ...(await baseMetadata()), title: { absolute: title }, description, alternates: { canonical: '/' }, openGraph: { title, description, url: '/' } };
+  return { ...(await baseMetadata()), title: { absolute: title }, description, alternates: { canonical: '/' }, openGraph: { title, description, url: '/', images: shareImages(site.product_name) } };
 }
 
 const JOURNEY = [
@@ -57,7 +58,17 @@ export default async function HomePage() {
       description: site.seo_description || landing?.description,
       offers: offers(plans, url),
     },
-    { '@context': 'https://schema.org', '@type': 'Organization', name: site.legal_name || site.product_name, url, ...(site.email ? { email: site.email } : {}), ...(site.phone ? { telephone: site.phone } : {}) },
+    { '@context': 'https://schema.org', '@type': 'Organization', '@id': `${url}/#organizacion`, name: site.legal_name || site.product_name, url, ...(site.email ? { email: site.email } : {}), ...(site.phone ? { telephone: site.phone } : {}) },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      '@id': `${url}/#portada`,
+      name: site.seo_title || site.product_name,
+      url,
+      about: { '@id': `${url}/#organizacion` },
+      publisher: { '@id': `${url}/#organizacion` },
+      speakable: { '@type': 'SpeakableSpecification', cssSelector: ['[data-landing-title]', '[data-landing-description]', '[data-faq] summary', '[data-faq] p'] },
+    },
     ...(site.faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: site.faq.map((item) => ({ '@type': 'Question', name: item.q, acceptedAnswer: { '@type': 'Answer', text: item.a } })) }] : []),
   ];
 
@@ -77,7 +88,7 @@ export default async function HomePage() {
             <h1 data-reveal style={{ ['--d' as string]: '80ms' }} className="text-3xl sm:text-5xl font-black text-brand-ink tracking-tight leading-tight break-words" data-landing-title>
               {landing?.title || site.product_name}{landing?.highlight && <> <span className="site-underline text-brand-accent">{landing.highlight}</span></>}
             </h1>
-            {landing?.description && <p data-reveal style={{ ['--d' as string]: '160ms' }} className="text-slate-500 text-sm sm:text-base font-medium leading-relaxed">{landing.description}</p>}
+            {landing?.description && <p data-landing-description data-reveal style={{ ['--d' as string]: '160ms' }} className="text-slate-500 text-sm sm:text-base font-medium leading-relaxed">{landing.description}</p>}
             <div data-reveal style={{ ['--d' as string]: '240ms' }} className="flex flex-wrap items-center gap-3 pt-2">
               <Link href="#planes" data-cta="hero" className="group bg-brand hover:bg-brand-hover text-white font-bold py-3 px-6 rounded-xl text-sm shadow-md inline-flex items-center gap-2">
                 {landing?.primary_button || 'Prueba gratis'} <ArrowRight className="w-4 h-4 text-brand-soft transition-transform group-hover:translate-x-1" />
@@ -122,9 +133,10 @@ export default async function HomePage() {
         </section>
       </div>
 
+      <Suspense>
       <TrustBadges badges={content.trust_badges} />
 
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 space-y-10" id="como-funciona" data-journey>
+      <section className={`max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 space-y-10 ${LATER}`} id="como-funciona" data-journey>
         <div data-reveal className="text-center space-y-2 max-w-2xl mx-auto">
           <span className="text-xs font-bold text-brand-accent">Cómo funciona</span>
           <h2 className="text-2xl sm:text-4xl font-black text-brand-ink tracking-tight">La historia de una cita</h2>
@@ -148,7 +160,7 @@ export default async function HomePage() {
         </ol>
       </section>
 
-      <section className="bg-white border-y border-slate-200/80 py-14 sm:py-20" id="rubros">
+      <section className={`bg-white border-y border-slate-200/80 py-14 sm:py-20 ${LATER}`} id="rubros">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
           <div data-reveal className="text-center space-y-2 max-w-2xl mx-auto">
             <h2 className="text-2xl sm:text-4xl font-black text-brand-ink tracking-tight">{site.texts.rubros_title}</h2>
@@ -156,7 +168,7 @@ export default async function HomePage() {
           </div>
           {(rubro_groups ?? []).length > 1 && business_types.some((t) => t.group) ? (
             <>
-              <RubroTabs types={business_types} groups={rubro_groups ?? []} />
+              <RubroTabs types={business_types.map(({ slug, name, short_name, color, group }) => ({ slug, name, short_name, color, group }))} groups={rubro_groups ?? []} />
               <p className="text-center"><Link href="/rubros" className="text-sm font-bold text-brand-accent hover:text-brand-ink">Ver todos los rubros →</Link></p>
             </>
           ) : (
@@ -165,7 +177,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 space-y-8 scroll-mt-20" id="funciones">
+      <section className={`max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 space-y-8 scroll-mt-20 ${LATER}`} id="funciones">
         <div data-reveal className="text-center space-y-2 max-w-2xl mx-auto">
           <h2 className="text-2xl sm:text-4xl font-black text-brand-ink tracking-tight">Todo tu negocio en un solo lugar</h2>
           <p className="text-slate-500 text-sm">La agenda, los avisos, la caja y las fichas trabajan juntas. Lo que pasa en una se ve en las demás.</p>
@@ -175,7 +187,7 @@ export default async function HomePage() {
       </section>
 
       {content.video && (
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-14 sm:pb-20 space-y-6" id="video">
+        <section className={`max-w-6xl mx-auto px-4 sm:px-6 pb-14 sm:pb-20 space-y-6 ${LATER}`} id="video">
           <h2 data-reveal className="text-2xl sm:text-3xl font-black text-brand-ink tracking-tight text-center">{content.video.title || `Mira ${site.product_name} en acción`}</h2>
           <div data-reveal><VideoChapters video={content.video} /></div>
         </section>
@@ -197,7 +209,7 @@ export default async function HomePage() {
       </section>
 
       {site.faq.length > 0 && (
-        <section className="max-w-3xl mx-auto px-4 sm:px-6 py-14 sm:py-20 space-y-6">
+        <section className={`max-w-3xl mx-auto px-4 sm:px-6 py-14 sm:py-20 space-y-6 ${LATER}`}>
           <h2 data-reveal className="text-2xl sm:text-3xl font-black text-brand-ink tracking-tight text-center">Preguntas frecuentes</h2>
           <div data-reveal style={{ ['--d' as string]: '100ms' }}><Faq items={site.faq} /></div>
         </section>
@@ -208,7 +220,7 @@ export default async function HomePage() {
       <ThreeSteps allowSignup={site.allow_signup} />
 
       {posts.length > 0 && (
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-14 space-y-6">
+        <section className={`max-w-6xl mx-auto px-4 sm:px-6 pb-14 space-y-6 ${LATER}`}>
           <div data-reveal className="flex items-end justify-between gap-3">
             <h2 className="text-2xl font-black text-brand-ink tracking-tight">Del blog</h2>
             <Link href="/blog" className="text-sm font-bold text-brand-accent hover:text-brand-ink">Ver todo</Link>
@@ -217,10 +229,11 @@ export default async function HomePage() {
         </section>
       )}
 
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-16 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch scroll-mt-20" id="demo">
+      <section className={`max-w-6xl mx-auto px-4 sm:px-6 pb-16 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch scroll-mt-20 ${LATER}`} id="demo">
         <div data-reveal className="flex"><SignupBand site={site} /></div>
         {site.contact_form && <div data-reveal style={{ ['--d' as string]: '120ms' }} className="flex"><ContactForm /></div>}
       </section>
+      </Suspense>
     </SiteShell>
   );
 }

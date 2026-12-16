@@ -389,7 +389,6 @@ export interface components {
             legal_pages: {
                 [key: string]: string;
             };
-            cms_enabled: boolean;
         };
         AdminPostsList: {
             ready: boolean;

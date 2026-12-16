@@ -17,6 +17,7 @@ import type { CuponesSchemas } from '@/types/panel';
 
 type Coupon = CuponesSchemas['Coupon'];
 import { currencySymbol } from '@/lib/currency';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 interface FormCouponProps {
   isOpen: boolean;
@@ -39,6 +40,11 @@ export default function FormCoupon({ isOpen, onClose, initialData, onSaved, serv
   const [form, setForm] = useState(empty);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const vocab = useVocabulary();
+  const clientLower = vocab.client.toLowerCase();
+  const clientsLower = vocab.clients.toLowerCase();
+  const theClient = `${vocab.pick('client', 'el', 'la')} ${clientLower}`;
+  const newOnlyLabel = `Solo para ${clientsLower} ${vocab.pick('client', 'nuevos', 'nuevas')}`;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -106,7 +112,7 @@ export default function FormCoupon({ isOpen, onClose, initialData, onSaved, serv
       isOpen={isOpen}
       onClose={onClose}
       title={initialData ? `Editar: ${initialData.code}` : 'Nuevo cupón'}
-      subtitle={initialData ? `Usado ${initialData.used_count} ${initialData.used_count === 1 ? 'vez' : 'veces'}` : 'Un código que el cliente dice al pagar para recibir un descuento'}
+      subtitle={initialData ? `Usado ${initialData.used_count} ${initialData.used_count === 1 ? 'vez' : 'veces'}` : `Un código que ${theClient} dice al pagar para recibir un descuento`}
       icon={<TicketPercent size={20} />}
     >
       <div className="flex flex-col h-full justify-between">
@@ -122,7 +128,7 @@ export default function FormCoupon({ isOpen, onClose, initialData, onSaved, serv
               value={form.code}
               onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })}
             />
-            <p className="text-xs text-slate-500 mt-1.5">Letras, números y guiones, sin espacios. Es lo que el cliente dice o muestra al pagar.</p>
+            <p className="text-xs text-slate-500 mt-1.5">Letras, números y guiones, sin espacios. Es lo que {theClient} dice o muestra al pagar.</p>
           </div>
 
           <div>
@@ -175,21 +181,21 @@ export default function FormCoupon({ isOpen, onClose, initialData, onSaved, serv
           <div>
             <label className={labelClass} htmlFor="coupon-uses">Cuántas veces se puede usar</label>
             <input id="coupon-uses" inputMode="numeric" placeholder="Sin límite" className={inputClass} value={form.uses} onChange={(e) => set({ uses: e.target.value.replace(/\D/g, '').slice(0, 7) })} />
-            <p className="text-xs text-slate-500 mt-1.5">En total, entre todos los clientes. Al llegar a ese número el cupón queda agotado.</p>
+            <p className="text-xs text-slate-500 mt-1.5">En total, entre {vocab.pick('client', 'todos los', 'todas las')} {clientsLower}. Al llegar a ese número el cupón queda agotado.</p>
           </div>
 
           <div>
-            <label className={labelClass} htmlFor="coupon-per-customer">Veces por cliente</label>
+            <label className={labelClass} htmlFor="coupon-per-customer">Veces por {clientLower}</label>
             <input id="coupon-per-customer" inputMode="numeric" placeholder="Sin límite" className={inputClass} value={form.perCustomer} onChange={(e) => set({ perCustomer: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
-            <p className="text-xs text-slate-500 mt-1.5">Con 1, cada cliente lo usa una sola vez. Pide elegir al cliente al cobrar.</p>
+            <p className="text-xs text-slate-500 mt-1.5">Con 1, cada {clientLower} lo usa una sola vez. Pide elegir {vocab.pick('client', 'al', 'a la')} {clientLower} al cobrar.</p>
           </div>
 
           <div className="flex items-center justify-between gap-3 border border-slate-200 rounded-xl px-4 py-3">
             <div>
-              <span className="block text-sm font-semibold text-slate-800">Solo para clientes nuevos</span>
+              <span className="block text-sm font-semibold text-slate-800">{newOnlyLabel}</span>
               <span className="block text-xs text-slate-500">Vale para quien todavía no ha comprado nada.</span>
             </div>
-            <Switch checked={form.newOnly} onChange={(newOnly) => set({ newOnly })} label="Solo para clientes nuevos" />
+            <Switch checked={form.newOnly} onChange={(newOnly) => set({ newOnly })} label={newOnlyLabel} />
           </div>
 
           {services.length > 0 && (

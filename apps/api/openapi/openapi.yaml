@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: API pública de AGENDA360
+  title: API pública de CitasPro360
   version: 1.0.0
   summary: Conecta tus sistemas con la agenda de tu empresa.
   description: |
@@ -23,7 +23,7 @@ info:
       devuelve la misma respuesta durante 24 horas sin crear nada de nuevo.
     - Solo ves los datos de la empresa dueña de la clave.
 servers:
-  - url: https://citas.intelectalab.com/api/v1
+  - url: https://citaspro360.com/api/v1
     description: Producción
   - url: http://localhost:8001/api/v1
     description: Desarrollo local

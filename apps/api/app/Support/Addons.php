@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\SubscriptionStatus;
 use App\Models\SaaSPlan;
 use App\Models\Status;
 use App\Models\Subscription;
@@ -173,7 +174,7 @@ class Addons
             return ['kind' => 'blocked', 'blocked' => true, 'message' => "Puedes tener hasta {$addon->max_quantity} de «{$addon->name}». Ya tienes {$owned}."] + $base;
         }
 
-        if ($subscription->status === 'canceled' || in_array($state, ['grace', 'locked', 'none'], true)) {
+        if ($subscription->status === SubscriptionStatus::Canceled || in_array($state, ['grace', 'locked', 'none'], true)) {
             return ['kind' => 'blocked', 'blocked' => true, 'message' => 'Primero paga tu plan; después puedes sumar complementos.'] + $base;
         }
 

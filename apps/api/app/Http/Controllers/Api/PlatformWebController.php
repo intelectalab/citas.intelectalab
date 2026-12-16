@@ -249,7 +249,7 @@ class PlatformWebController extends Controller
 
     public function settings()
     {
-        return response()->json(['values' => WebSite::settings(), 'defaults' => WebSite::defaults(), 'legal_pages' => WebSite::LEGAL, 'cms_enabled' => \App\Support\Cms::enabled()]);
+        return response()->json(['values' => WebSite::settings(), 'defaults' => WebSite::defaults(), 'legal_pages' => WebSite::LEGAL]);
     }
 
     public function updateSettings(Request $request)

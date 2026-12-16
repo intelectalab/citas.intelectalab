@@ -31,15 +31,7 @@ class PlanReceipts
 
     private static function logo(): ?string
     {
-        $path = PlatformLook::filePath('logo');
-
-        if (!$path || !is_file($path) || filesize($path) > 2 * 1024 * 1024) {
-            return null;
-        }
-
-        $mime = mime_content_type($path) ?: 'image/png';
-
-        return in_array($mime, ['image/png', 'image/jpeg', 'image/webp'], true) ? "data:{$mime};base64," . base64_encode((string) file_get_contents($path)) : null;
+        return PlatformLook::productLogoData();
     }
 
     public static function pdf(SubscriptionInvoice $invoice): string

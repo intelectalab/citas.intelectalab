@@ -22,6 +22,7 @@ const minutesLeft = (iso: string) => Math.max(0, Math.round((new Date(iso).getTi
 export default function PayPage() {
   const params = useParams<{ token: string }>();
   const [returned, setReturned] = useState(false);
+  const [fromPortal, setFromPortal] = useState(false);
   const [checking, setChecking] = useState(false);
   const [starting, setStarting] = useState(false);
   const [link, setLink] = useState<PublicLink | null>(null);
@@ -46,11 +47,15 @@ export default function PayPage() {
   }, [params.token]);
 
   useEffect(() => {
-    const back = new URLSearchParams(window.location.search).get('volver') === '1';
+    const query = new URLSearchParams(window.location.search);
+    const back = query.get('volver') === '1';
+    const portalKey = `pay-from-portal:${params.token}`;
+    if (query.get('desde') === 'portal') sessionStorage.setItem(portalKey, '1');
+    setFromPortal(sessionStorage.getItem(portalKey) === '1');
     setReturned(back);
     setChecking(back);
     load(back);
-  }, [load]);
+  }, [load, params.token]);
 
   useEffect(() => {
     if (!checking || !link || link.status !== 'pending' || link.simulated) {
@@ -180,7 +185,7 @@ export default function PayPage() {
   }
 
   const left = minutesLeft(link.expires_at);
-  const accent = link.company.color || '#022340';
+  const accent = link.company.color || '#002D5A';
   const isDeposit = link.purpose === 'deposit';
   const onlyTransfer = link.gateway === 'transfer';
   const showTransfer = Boolean(link.transfer) && (onlyTransfer || way === 'transfer');
@@ -354,6 +359,12 @@ export default function PayPage() {
             {error && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">{error}</p>}
 
             {link.online_package && !['pending', 'confirming', 'review'].includes(link.status) && (
+              <Link href="/portal" data-back-portal className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover transition-colors">
+                <CalendarCheck size={16} /> Volver a mi portal
+              </Link>
+            )}
+
+            {fromPortal && !link.online_package && !isDeposit && link.status !== 'pending' && (
               <Link href="/portal" data-back-portal className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover transition-colors">
                 <CalendarCheck size={16} /> Volver a mi portal
               </Link>

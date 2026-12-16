@@ -4,16 +4,10 @@ namespace App\Support;
 
 class WebRubros
 {
-    public const GROUPS = [
-        'Belleza y cuidado personal' => ['salon', 'barber', 'nails', 'aesthetics', 'tattoo'],
-        'Salud y bienestar'          => ['dental', 'physio', 'podiatry', 'psychology', 'kids_therapy', 'nutrition', 'medical', 'fitness'],
-        'Mascotas'                   => ['vet', 'grooming'],
-    ];
-
     public const GROUP_BENEFITS = [
         'Belleza y cuidado personal' => ['Reservas desde Instagram y WhatsApp', 'Comisiones que se calculan solas', 'Paquetes y gift cards'],
         'Salud y bienestar'          => ['Fichas de atención privadas', 'Controles que se avisan solos', 'Atención en línea con su enlace'],
-        'Mascotas'                   => ['Ficha por mascota', 'Vacunas y baños recordados al tutor', 'Varias mascotas por tutor'],
+        'Mascotas'                   => ['Ficha por mascota', 'Vacunas, baños y sesiones recordados al tutor', 'Varias mascotas por tutor'],
     ];
 
     private const PLAN = ['plan_ind' => 'individual', 'plan_es' => 'esencial', 'plan_pro' => 'profesional'];
@@ -110,18 +104,28 @@ class WebRubros
             'plan' => 'plan_ind',
             'faq' => [['¿El precio cambia por tamaño?', 'Sí, cada servicio tiene su versión por raza pequeña o grande.'], ['¿Se guarda el corte de cada perro?', 'Sí, en su ficha junto con el temperamento.'], ['¿Puedo vender una membresía de baños?', 'Sí, con cobro mensual y baños incluidos.'], ['¿Sirve si además tengo veterinaria?', 'Sí; la plantilla de veterinaria también incluye grooming.']],
         ],
+        'medical' => [
+            'h1' => 'Tu consultorio con la agenda ordenada y cada historia a mano', 'sub' => 'Tus pacientes reservan en línea o por videollamada, WhatsApp les recuerda la cita y la nota médica y la receta quedan en su historia.',
+            'pains' => [['Pacientes que llaman todo el día para sacar cita', 'Reserva en línea con médico, consulta y hora'], ['Historias en papel que no se encuentran', 'Historia clínica digital con nota y receta'], ['Controles que el paciente olvida', 'Aviso automático del próximo control']],
+            'feats' => [['Agenda por médico y consultorio', 'Cada consulta reserva al médico y el consultorio libre.'], ['Teleconsulta', 'Consulta por videollamada con su enlace en el recordatorio.'], ['Nota médica y receta', 'Motivo, examen, diagnóstico y receta en la historia del paciente.'], ['Controles recordados', 'El próximo control se avisa solo por WhatsApp.'], ['Colegiatura del médico', 'El número de colegiatura en el perfil y en los documentos.'], ['Datos clínicos privados', 'Recepción y caja no ven los antecedentes del paciente.']],
+            'plan' => 'plan_es',
+            'faq' => [['¿Puedo atender por videollamada?', 'Sí. Marcas la consulta como en línea y el paciente recibe su enlace en el recordatorio.'], ['¿Recepción ve la historia clínica?', 'No. Los antecedentes y las notas solo los ven los médicos.'], ['¿Se puede emitir boleta?', 'Sí, al cobrar la consulta sale la boleta o la factura.'], ['¿Sirve para varios médicos?', 'Sí, cada uno con su agenda, su horario y su consultorio.']],
+        ],
+        'fitness' => [
+            'h1' => 'Tus clases llenas y tus alumnos con su membresía al día', 'sub' => 'Los alumnos reservan su cupo en línea, la lista de espera se mueve sola y la membresía se cobra cada mes.',
+            'pains' => [['Clases que se llenan por WhatsApp y nadie sabe quién va', 'Reserva de cupo en línea con lista de espera'], ['Alumnos que faltan sin avisar', 'Recordatorio y cargo por no asistir si así lo decides'], ['Mensualidades que se cobran tarde', 'Membresía con cobro mensual y aviso antes de vencer']],
+            'feats' => [['Clases con cupo', 'Yoga, pilates o funcional con su cupo máximo por horario.'], ['Lista de espera', 'Si alguien sale, el primero en espera entra solo y se le avisa.'], ['Membresías', 'Planes mensuales con clases incluidas y cobro recurrente.'], ['Paquetes de clases', '10 clases con su vigencia y su saldo.'], ['Asistencia', 'Quién vino a cada clase y quién faltó.'], ['Reserva desde Instagram', 'Tu enlace en la biografía para elegir clase y hora.']],
+            'plan' => 'plan_es',
+            'faq' => [['¿El alumno ve cuántos cupos quedan?', 'Sí, al reservar ve los cupos libres de cada clase.'], ['¿Puedo cobrar por no asistir?', 'Sí, si lo activas; también puedes dejarlo apagado.'], ['¿Sirve para clases privadas?', 'Sí, puedes tener clases grupales y sesiones personales.'], ['¿Cómo cobro la mensualidad?', 'Con una membresía: se cobra cada mes y se avisa antes de vencer.']],
+        ],
+        'dog_training' => [
+            'h1' => 'Cada perro con su plan de sesiones y sus avances anotados', 'sub' => 'El tutor reserva para su perro, compra su paquete de sesiones y recibe la tarea para la casa; tú ves en la ficha qué órdenes ya aprendió.',
+            'pains' => [['Tutores que preguntan por WhatsApp cuándo es la próxima sesión', 'Reserva en línea eligiendo a su perro'], ['Olvidas en qué se quedó cada perro', 'Ficha con órdenes trabajadas, avance y tarea'], ['Paquetes de sesiones que se cuentan en una libreta', 'Paquete de 8 sesiones con su saldo y su vigencia']],
+            'feats' => [['Ficha por perro', 'Raza, edad, temperamento y objetivo del tutor.'], ['Avance por sesión', 'Órdenes trabajadas, cómo le fue y tarea para la casa.'], ['Paquetes de sesiones', '8 sesiones de obediencia o 4 de cachorro con su saldo.'], ['Clases grupales', 'Socialización con cupo y lista de espera.'], ['Sesiones a domicilio', 'Con tiempo de traslado para que no se crucen las citas.'], ['Próxima sesión', 'Recordatorio al tutor con enlace para reservar.']],
+            'plan' => 'plan_ind',
+            'faq' => [['¿Un tutor puede tener varios perros?', 'Sí, y reserva eligiendo a cuál lleva.'], ['¿Puedo vender paquetes de sesiones?', 'Sí, con su precio, su vigencia y el saldo que se descuenta en cada sesión.'], ['¿Sirve si voy a domicilio?', 'Sí, la sesión a domicilio deja tiempo de traslado después.'], ['¿También doy clases grupales?', 'Sí, con cupo máximo y lista de espera.']],
+        ],
     ];
-
-    public static function groupOf(string $slug): ?string
-    {
-        foreach (self::GROUPS as $group => $slugs) {
-            if (in_array($slug, $slugs, true)) {
-                return $group;
-            }
-        }
-
-        return null;
-    }
 
     public static function content(string $slug): ?array
     {

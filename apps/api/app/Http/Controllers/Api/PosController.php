@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Branch;
 use App\Models\Customer;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-class PosController extends SaleController
+class PosController extends AppointmentSaleController
 {
     private const WALK_IN_SLOTS = 6;
 
@@ -351,7 +352,7 @@ class PosController extends SaleController
             ->where('tenant_id', $tenant->id)
             ->where('customer_id', $customerId)
             ->where('service_id', $serviceId)
-            ->where('status', 'completed')
+            ->where('status', AppointmentStatus::Completed)
             ->when($dependentId, fn ($q) => $q->where('customer_dependent_id', $dependentId))
             ->orderByDesc('starts_at')
             ->limit(6)
@@ -529,7 +530,7 @@ class PosController extends SaleController
         $appointment = Appointment::where('tenant_id', $tenant->id)->findOrFail($response->getData(true)['id']);
 
         if ($now) {
-            $from = $appointment->status;
+            $from = $appointment->status->value;
             $to = AppointmentFlow::rule($tenant, 'agenda.checkin_step') ? AppointmentFlow::CHECKED_IN : AppointmentFlow::CONFIRMED;
 
             if ($from !== $to) {

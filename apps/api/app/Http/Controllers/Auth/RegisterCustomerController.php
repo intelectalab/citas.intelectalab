@@ -14,10 +14,13 @@ use Illuminate\Support\Facades\Hash;
 
 class RegisterCustomerController extends Controller
 {
+    public const CLOSED = 'Esta empresa no permite crear cuentas en línea. Reserva tu cita en su página y tu cuenta se crea sola, o pídele a la empresa que te registre.';
+
     public function register(Request $request)
     {
         $validated = $request->validate([
-            'tenant_code' => 'required|digits:' . Tenant::CODE_LENGTH,
+            'tenant_code' => 'required_without:tenant_slug|nullable|digits:' . Tenant::CODE_LENGTH,
+            'tenant_slug' => 'required_without:tenant_code|nullable|string|max:100',
             'first_name'  => 'required|string|max:100',
             'last_name'   => 'required|string|max:100',
             'email'       => 'required|email|max:190',
@@ -28,15 +31,17 @@ class RegisterCustomerController extends Controller
             'accept_privacy.accepted' => 'Para crear tu cuenta, acepta la política de privacidad de la empresa.',
         ] + PasswordRule::messages('password', 'Escribe una contraseña.'));
 
-        $tenant = Tenant::with('settings')
-            ->where('code', $validated['tenant_code'])
-            ->where('status', 'active')
-            ->first();
+        $bySlug = empty($validated['tenant_code']);
+        $tenant = $bySlug
+            ? \App\Support\PublicBooking::tenant((string) $validated['tenant_slug'])
+            : Tenant::with('settings')->where('code', $validated['tenant_code'])->where('status', 'active')->first();
 
         if (!$tenant || $tenant->settings?->allow_customer_signup === false) {
+            $message = $bySlug ? self::CLOSED : 'El código de empresa no es válido.';
+
             return response()->json([
-                'message' => 'El código de empresa no es válido.',
-                'errors'  => ['tenant_code' => ['El código de empresa no es válido.']],
+                'message' => $message,
+                'errors'  => [$bySlug ? 'tenant_slug' : 'tenant_code' => [$message]],
             ], 422);
         }
 

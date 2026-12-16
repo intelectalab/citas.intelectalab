@@ -44,6 +44,7 @@ describe('atención que se alarga', function () {
     beforeEach(function () {
         $this->actual = $this->book($this->co, $this->clienta, $this->servicio, $this->ana, $this->at($this->co->tenant, '08:00'))->assertCreated()->json('id');
         $this->siguiente = $this->book($this->co, $this->otra, $this->servicio, $this->ana, $this->at($this->co->tenant, '10:00'))->assertCreated()->json('id');
+        $this->travelTo($this->at($this->co->tenant, '08:50'));
         $base = now()->startOfMinute();
         DB::table('appointments')->where('id', $this->actual)->update([
             'status' => AppointmentFlow::IN_PROGRESS, 'starts_at' => $base->copy()->subMinutes(50), 'ends_at' => $base->copy()->addMinutes(10),

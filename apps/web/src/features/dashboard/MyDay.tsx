@@ -56,6 +56,12 @@ export default function MyDay({ data, onOpen, onChanged }: { data: MyDayData; on
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
 
+  const [errorData, setErrorData] = useState(data);
+  if (errorData !== data) {
+    setErrorData(data);
+    setError('');
+  }
+
   const advance = async (id: string, to: string) => {
     setBusy(id);
     setError('');
@@ -146,7 +152,7 @@ export default function MyDay({ data, onOpen, onChanged }: { data: MyDayData; on
                   {a.record && (
                     <button
                       type="button"
-                      onClick={() => onOpen(a.id)}
+                      onClick={() => { setError(''); onOpen(a.id); }}
                       data-open-record={a.id}
                       className="px-3 py-1.5 bg-white hover:bg-slate-50 text-brand-ink text-[11px] font-bold rounded-lg border border-slate-200 transition-all cursor-pointer inline-flex items-center gap-1.5"
                     >
@@ -155,7 +161,7 @@ export default function MyDay({ data, onOpen, onChanged }: { data: MyDayData; on
                   )}
                   <button
                     type="button"
-                    onClick={() => onOpen(a.id)}
+                    onClick={() => { setError(''); onOpen(a.id); }}
                     data-open={a.id}
                     aria-label="Abrir la cita"
                     className="p-1.5 bg-white hover:bg-slate-50 text-slate-500 rounded-lg border border-slate-200 transition-all cursor-pointer"

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -21,8 +22,8 @@ class AppointmentTiming
     public static function of(Appointment $appointment): array
     {
         $now = now();
-        $waiting = $appointment->status === AppointmentFlow::CHECKED_IN;
-        $attending = $appointment->status === AppointmentFlow::IN_PROGRESS;
+        $waiting = $appointment->status === AppointmentStatus::CheckedIn;
+        $attending = $appointment->status === AppointmentStatus::InProgress;
 
         return [
             'planned_seconds' => self::seconds($appointment->starts_at, $appointment->ends_at),
@@ -35,7 +36,7 @@ class AppointmentTiming
 
     public static function isMeasured(Appointment $appointment): bool
     {
-        if ($appointment->status !== AppointmentFlow::COMPLETED) {
+        if ($appointment->status !== AppointmentStatus::Completed) {
             return false;
         }
 
@@ -51,7 +52,7 @@ class AppointmentTiming
     {
         $finished = $appointment->completed_at;
 
-        if ($appointment->status === AppointmentFlow::COMPLETED
+        if ($appointment->status === AppointmentStatus::Completed
             && $finished
             && $finished->lt($appointment->ends_at)
             && $finished->gt($appointment->starts_at)) {

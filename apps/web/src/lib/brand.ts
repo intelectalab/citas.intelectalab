@@ -13,7 +13,7 @@ export interface TenantBranding {
   logo_dark_url: string | null;
 }
 
-export const DEFAULT_BRAND: BrandColors = { primary: '#022340', accent: '#3F768C', menu: '#0B192C' };
+export const DEFAULT_BRAND: BrandColors = { primary: '#002D5A', accent: '#01C6BC', menu: '#001F3E' };
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -96,7 +96,7 @@ export const checkPrimary = (hex: string): ColorCheck => {
 };
 
 export const checkAccent = (hex: string): ColorCheck => {
-  const ratio = contrast(hex, '#FFFFFF');
+  const ratio = contrast(hex, onColor(hex));
   return { ok: ratio >= ACCENT_MIN, ratio, suggestion: darkenUntil(hex, '#FFFFFF', ACCENT_MIN) };
 };
 
@@ -109,17 +109,22 @@ export const resolveColors = (branding: Partial<TenantBranding> | null | undefin
 export const isCustom = (branding: Partial<TenantBranding> | null | undefined) =>
   isHex(branding?.primary) || isHex(branding?.accent) || isHex(branding?.menu);
 
-const DARK_BG = '#0A1626';
+const DARK_BG = '#08131F';
+
+const DARK_CARD = '#0E1C2C';
 
 const DEFAULT_DARK = {
-  '--brand-solid': '#2F6F9F',
-  '--brand-solid-hover': '#3A80B5',
-  '--brand-ink': '#DBE7F3',
-  '--brand-link': '#84D0D9',
-  '--brand-dark-tint': '#84D0D91F',
-  '--brand-dark-border': '#5AA0D0',
+  '--brand-solid': '#0B6B70',
+  '--brand-solid-hover': '#0E7F85',
+  '--brand-ink': '#EAF2F9',
+  '--brand-link': '#3FD9CF',
+  '--brand-soft': '#01C6BC26',
+  '--brand-soft-tone': '#01C6BC',
+  '--brand-soft-ink': '#5EE3DA',
+  '--brand-dark-tint': '#01C6BC1F',
+  '--brand-dark-border': '#01C6BC',
   '--brand-on': '#FFFFFF',
-  '--brand-solid-soft': '#84D0D9',
+  '--brand-solid-soft': '#A8F0EA',
 };
 
 export const softOn = (background: string, soft: string): string => (contrast(soft, background) >= 3 ? soft : onColor(background));
@@ -135,16 +140,18 @@ export const tokens = (colors: BrandColors, force = false) => {
     if (!force) return null;
     return {
       light: {
-        '--brand-solid': '#022340',
-        '--brand-solid-hover': '#03315A',
-        '--brand-ink': '#022340',
-        '--brand-link': '#3B7086',
-        '--brand-accent-solid': '#3F768C',
-        '--brand-soft': '#84D0D9',
-        '--brand-solid-soft': '#84D0D9',
-        '--brand-menu': '#0B192C',
+        '--brand-solid': '#002D5A',
+        '--brand-solid-hover': '#00417F',
+        '--brand-ink': '#002D5A',
+        '--brand-link': '#016F6A',
+        '--brand-accent-solid': '#01C6BC',
+        '--brand-soft': '#E0F7F5',
+        '--brand-soft-tone': '#01C6BC',
+        '--brand-soft-ink': '#00615C',
+        '--brand-solid-soft': '#01C6BC',
+        '--brand-menu': '#001F3E',
         '--brand-on': '#FFFFFF',
-        '--brand-accent-on': '#FFFFFF',
+        '--brand-accent-on': '#002D5A',
       },
       dark: DEFAULT_DARK,
     };
@@ -158,9 +165,11 @@ export const tokens = (colors: BrandColors, force = false) => {
       '--brand-solid': primary,
       '--brand-solid-hover': mix(primary, '#FFFFFF', 0.12),
       '--brand-ink': darkenUntil(primary, '#FFFFFF', 7),
-      '--brand-link': darkenUntil(accent, '#F2F2F2', 4.6),
+      '--brand-link': darkenUntil(accent, '#F4F7FA', 5.2),
       '--brand-accent-solid': accent,
-      '--brand-soft': soft,
+      '--brand-soft': mix(accent, '#FFFFFF', 0.86),
+      '--brand-soft-tone': soft,
+      '--brand-soft-ink': darkenUntil(accent, '#FFFFFF', 6.5),
       '--brand-menu': menu,
       '--brand-on': onColor(primary),
       '--brand-accent-on': onColor(accent),
@@ -170,7 +179,10 @@ export const tokens = (colors: BrandColors, force = false) => {
       '--brand-solid': darkSolid,
       '--brand-solid-hover': mix(darkSolid, '#FFFFFF', 0.12),
       '--brand-ink': mix(primary, '#FFFFFF', 0.86),
-      '--brand-link': lightenUntil(accent, DARK_BG, 4.5),
+      '--brand-link': lightenUntil(accent, DARK_CARD, 4.6),
+      '--brand-soft': `${mix(accent, '#FFFFFF', 0.2)}26`,
+      '--brand-soft-tone': soft,
+      '--brand-soft-ink': lightenUntil(accent, DARK_CARD, 7),
       '--brand-dark-tint': `${mix(accent, '#FFFFFF', 0.45)}1F`,
       '--brand-dark-border': lightenUntil(primary, DARK_BG, 3),
       '--brand-on': onColor(darkSolid),
@@ -275,3 +287,18 @@ export const paletteFromImage = (image: HTMLImageElement): LogoPalette => {
     },
   };
 };
+
+export const PRODUCT_NAME = 'CitasPro360';
+
+export const PRODUCT_LOGO = {
+  light: '/marca/citaspro360.png',
+  dark: '/marca/citaspro360-oscuro.png',
+  icon: '/marca/icono.png',
+  iconDark: '/marca/icono-oscuro.png',
+  share: '/marca/compartir.png',
+};
+
+export const shareImages = (productName: string) => (productName === PRODUCT_NAME ? [{ url: PRODUCT_LOGO.share, width: 1200, height: 630, alt: PRODUCT_NAME }] : undefined);
+
+export const withProductLogo = <T extends { logo_url: string | null; logo_dark_url: string | null }>(brand: T, productName: string): T =>
+  brand.logo_url || brand.logo_dark_url || productName !== PRODUCT_NAME ? brand : { ...brand, logo_url: PRODUCT_LOGO.light, logo_dark_url: PRODUCT_LOGO.dark };

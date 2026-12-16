@@ -216,6 +216,7 @@ class BusinessTypeController extends Controller
             'color'       => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'sort_order'  => 'sometimes|integer|min:0',
             'status'      => ['sometimes', Rule::in(['active', 'inactive'])],
+            'group'       => ['nullable', Rule::in(BusinessType::GROUPS)],
 
             'vocabulary'   => 'sometimes|array',
             'vocabulary.*' => 'nullable|string|max:40',

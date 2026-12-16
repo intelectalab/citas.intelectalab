@@ -24,7 +24,7 @@ describe('colores de marca y contraste', () => {
     for (const primary of SAMPLES) {
       const vars = tokens({ ...DEFAULT_BRAND, primary, accent: primary }, true)!;
       expect(contrast(vars.light['--brand-ink'], '#FFFFFF')).toBeGreaterThanOrEqual(7);
-      expect(contrast(vars.dark['--brand-link'], '#0A1626')).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(vars.dark['--brand-link'], '#0E1C2C')).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -35,9 +35,14 @@ describe('colores de marca y contraste', () => {
     expect(contrast(light['--brand-link'], '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
     expect(contrast('#475569', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
     expect(contrast('#64748B', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
-    expect(contrast('#2F6F9F', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
-    expect(contrast('#84D0D9', '#101F33')).toBeGreaterThanOrEqual(4.5);
-    expect(contrast('#98ABC1', '#101F33')).toBeGreaterThanOrEqual(4.5);
-    expect(contrast('#DBE3EC', '#0A1626')).toBeGreaterThanOrEqual(7);
+    expect(contrast(light['--brand-accent-on'], light['--brand-accent-solid'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(light['--brand-soft-ink'], '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(light['--brand-soft-ink'], light['--brand-soft'])).toBeGreaterThanOrEqual(4.5);
+    const dark = tokens(DEFAULT_BRAND, true)!.dark;
+    expect(contrast(dark['--brand-on'], dark['--brand-solid'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark['--brand-link'], '#0E1C2C')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark['--brand-soft-ink'], '#0E1C2C')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#A3B5C9', '#0E1C2C')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#EAF2F9', '#08131F')).toBeGreaterThanOrEqual(7);
   });
 });

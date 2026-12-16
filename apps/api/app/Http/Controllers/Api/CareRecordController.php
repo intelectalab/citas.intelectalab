@@ -648,7 +648,7 @@ class CareRecordController extends Controller
             'correction_reason' => 'nullable|string|max:500',
         ]);
 
-        if (in_array($appointment->status, AppointmentFlow::RELEASED, true)) {
+        if ($appointment->status->isReleased()) {
             throw ValidationException::withMessages(['data' => 'Una cita cancelada o a la que no asistieron no lleva ficha.']);
         }
 

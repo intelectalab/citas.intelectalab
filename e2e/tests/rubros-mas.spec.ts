@@ -189,3 +189,37 @@ test('18. Asistente: una consulta de salud pasa a una persona y nunca se respond
   await page.goto('/messages/assistant');
   await expect(page.locator('main')).toBeVisible();
 });
+
+test('19. Rubros: el registro los muestra por grupo, cada página de rubro abre y el sitemap no tiene rubros muertos', async ({ page, request }) => {
+  const res = await request.get(`${API}/business-types`, { headers: { Accept: 'application/json' } });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  const rubros = (await res.json()) as { slug: string; name: string; group: string | null }[];
+
+  expect(rubros.map((r) => r.slug)).toContain('dog_training');
+  expect(rubros.filter((r) => r.slug !== 'generic').every((r) => r.group), 'Cada rubro activo tiene su grupo').toBeTruthy();
+  expect(rubros.at(-1)?.slug, 'El rubro genérico va al final').toBe('generic');
+
+  await page.goto('/register');
+  await page.getByRole('button', { name: /Elegir Plan y Registrarse/i }).first().click();
+  await page.getByRole('combobox', { name: 'Rubro del negocio' }).click();
+  const list = page.getByRole('listbox');
+
+  for (const group of ['Belleza y cuidado personal', 'Salud y bienestar', 'Mascotas', 'Otro rubro']) {
+    await expect(list.locator('[data-option-group]', { hasText: group })).toBeVisible();
+  }
+
+  await expect(list.getByRole('option')).toHaveCount(rubros.length);
+  await list.getByRole('option', { name: 'Adiestramiento canino' }).click();
+  await expect(page.getByText(/sesiones de obediencia/i).first()).toBeVisible();
+
+  for (const rubro of rubros.filter((r) => r.slug !== 'generic')) {
+    const visit = await page.request.get(`/rubros/${rubro.slug}`);
+    expect(visit.status(), `/rubros/${rubro.slug}`).toBe(200);
+  }
+
+  expect((await page.request.get('/rubros/no-existe-este-rubro')).status()).toBe(404);
+
+  const sitemap = await (await page.request.get('/sitemap.xml')).text();
+  const listed = [...sitemap.matchAll(/\/rubros\/([a-z0-9_-]+)</g)].map((m) => m[1]);
+  expect(listed.sort()).toEqual(rubros.filter((r) => r.slug !== 'generic').map((r) => r.slug).sort());
+});

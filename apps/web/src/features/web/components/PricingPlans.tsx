@@ -1,16 +1,20 @@
 'use client';
 
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import dynamic from 'next/dynamic';
 import type { PublicPlan } from '@/features/subscriptions/components/PlanCard';
 import SitePlanCard from './SitePlanCard';
-import { RegisterModal } from '@/features/subscriptions/components/RegisterModal';
 import type { WebPlan } from '../web';
+
+const RegisterModal = dynamic(() => import('@/features/subscriptions/components/RegisterModal').then((mod) => mod.RegisterModal), { ssr: false });
 
 export default function PricingPlans({ plans: list, allowSignup, showToggle = true, recommended, recommendedLabel }: { plans: WebPlan[]; allowSignup: boolean; showToggle?: boolean; recommended?: string | null; recommendedLabel?: string }) {
   const hit = recommended ? list.some((plan) => plan.slug === recommended) : false;
   const plans = hit ? list.map((plan) => ({ ...plan, is_popular: plan.slug === recommended })) : list;
   const [cycle, setCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [selected, setSelected] = useState<PublicPlan | null>(null);
+  const [opened, setOpened] = useState(false);
   const bestSaving = plans.reduce((best, plan) => {
     const full = plan.price_monthly * 12;
     return full > 0 && plan.price_yearly > 0 ? Math.max(best, Math.round(((full - plan.price_yearly) / full) * 100)) : best;
@@ -23,6 +27,7 @@ export default function PricingPlans({ plans: list, allowSignup, showToggle = tr
       window.location.href = '/register';
       return;
     }
+    setOpened(true);
     setSelected(plan);
   };
 
@@ -58,7 +63,7 @@ export default function PricingPlans({ plans: list, allowSignup, showToggle = tr
         <p className="text-center text-xs text-slate-500" data-yearly-note>El pago anual se hace por adelantado y también puede ser por transferencia, Yape o Plin. Durante la prueba gratis no se cobra nada.</p>
       )}
 
-      <RegisterModal isOpen={Boolean(selected)} onClose={() => setSelected(null)} selectedPlan={selected as never} />
+      {opened && createPortal(<RegisterModal isOpen={Boolean(selected)} onClose={() => setSelected(null)} selectedPlan={selected as never} />, document.body)}
     </div>
   );
 }

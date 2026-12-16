@@ -63,7 +63,8 @@ describe('Permiso de cada pantalla en una sola lista', () => {
     expect(screenFor('/professionals')?.perm).toBe('professionals.view');
     expect(screenFor('/professionals/123')).toBeUndefined();
     expect(screenFor('/surveys')?.module).toBe('surveys');
-    expect(screenFor('/agenda')?.module).toBeUndefined();
+    expect(screenFor('/agenda')?.module).toBe('agenda');
+    expect(screenFor('/inventory/kardex')?.module).toBe('inventory');
     expect(screenFor('/inventory/kardex')?.perm).toBe('inventory.view');
     expect(screenFor('/home')).toBeUndefined();
   });

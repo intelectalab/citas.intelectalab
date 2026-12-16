@@ -70,14 +70,14 @@ describe('Marca clara: lo que va sobre el color principal se lee', () => {
   it('con los colores de fábrica no cambia nada', () => {
     const vars = tokens(DEFAULT_BRAND, true)!;
 
-    expect(vars.light['--brand-solid-soft']).toBe('#84D0D9');
-    expect(vars.dark['--brand-solid-soft']).toBe('#84D0D9');
+    expect(vars.light['--brand-solid-soft']).toBe('#01C6BC');
+    expect(vars.dark['--brand-solid-soft']).toBe('#A8F0EA');
   });
 
   it('con un color oscuro propio, mantiene el tono suave si se lee', () => {
     const vars = tokens({ primary: '#1E3A8A', accent: '#3F768C', menu: '#0B192C' })!;
 
-    expect(vars.light['--brand-solid-soft']).toBe(vars.light['--brand-soft']);
+    expect(vars.light['--brand-solid-soft']).toBe(vars.light['--brand-soft-tone']);
   });
 });
 

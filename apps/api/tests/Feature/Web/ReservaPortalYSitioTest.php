@@ -85,7 +85,7 @@ describe('portada de la reserva pública', function () {
         expect($res)->toHaveCount(7)
             ->and($res[0]['state'])->toBe('free')
             ->and($res[0]['free'])->toBeGreaterThan(0)
-            ->and(collect($res)->pluck('state')->unique()->diff(['free', 'full', 'closed', 'out'])->all())->toBe([]);
+            ->and(collect($res)->pluck('state')->unique()->diff(['free', 'full', 'closed', 'off', 'out'])->all())->toBe([]);
     });
 });
 

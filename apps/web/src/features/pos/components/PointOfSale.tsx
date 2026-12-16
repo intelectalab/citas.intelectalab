@@ -589,7 +589,7 @@ export default function PointOfSale() {
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
               <input
                 aria-label="Buscar en el catálogo"
-                placeholder={tab === 'pending' ? 'Cliente, cita o venta' : tab === 'services' ? 'Buscar servicio' : tab === 'packages' ? 'Buscar paquete' : tab === 'memberships' ? 'Buscar membresía' : 'Nombre, código o lector'}
+                placeholder={tab === 'pending' ? `${vocab.client}, cita o venta` : tab === 'services' ? 'Buscar servicio' : tab === 'packages' ? 'Buscar paquete' : tab === 'memberships' ? 'Buscar membresía' : 'Nombre, código o lector'}
                 className={`${inputClass} pl-9`}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -694,7 +694,7 @@ export default function PointOfSale() {
             </p>
           )}
 
-          <CartAdjustments board={board} cart={cart} setCart={setCart} preview={preview} professionals={professionals} couponInput={couponInput} setCouponInput={setCouponInput} couponError={couponError} setCouponError={setCouponError} applyCoupon={applyCoupon} limitError={limitError} approval={approval} setApprovalOpen={setApprovalOpen} />
+          <CartAdjustments board={board} cart={cart} setCart={setCart} preview={preview} professionals={professionals} couponInput={couponInput} setCouponInput={setCouponInput} couponError={couponError} setCouponError={setCouponError} applyCoupon={applyCoupon} limitError={limitError} approval={approval} setApprovalOpen={setApprovalOpen} commissionsOn={commissionsOn} />
 
           {cart.items.length > 0 && (
             <CartTotals cart={cart} totals={totals} currency={currency} lineCount={lineCount} lineSaving={lineSaving} membershipSaving={membershipSaving} previewing={previewing} />

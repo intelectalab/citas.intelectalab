@@ -74,7 +74,7 @@ export default function PortalQuotes({ data, onChanged, onBook }: { data: Portal
       setPaying(quote.id);
       setError('');
       const res = await api.post<{ token: string }>(`/portal/quotes/${quote.id}/installments/pay`);
-      router.push(`/pay/${res.data.token}`);
+      router.push(`/pay/${res.data.token}?desde=portal`);
     } catch (err) {
       setError(portalError(err, 'No se pudo preparar el pago de la cuota.'));
       setPaying(null);

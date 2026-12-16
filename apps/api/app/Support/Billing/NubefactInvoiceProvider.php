@@ -2,6 +2,7 @@
 
 namespace App\Support\Billing;
 
+use App\Enums\InvoiceType;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -13,7 +14,7 @@ class NubefactInvoiceProvider implements InvoiceProvider
 
     public const ALLOWED_HOSTS = ['nubefact.com', 'pse.pe'];
 
-    private const TYPES = ['factura' => 1, 'boleta' => 2, 'nota_credito' => 3];
+    private const TYPES = [InvoiceType::Factura->value => 1, InvoiceType::Boleta->value => 2, InvoiceType::NotaCredito->value => 3];
 
     private const IGV_TYPES = ['taxed' => 1, 'exonerated' => 8, 'unaffected' => 9];
 
@@ -202,7 +203,7 @@ class NubefactInvoiceProvider implements InvoiceProvider
             $result = $this->call([
                 'operacion'           => 'consultar_comprobante',
                 'tipo_de_comprobante' => 2,
-                'serie'               => $series['boleta'] ?? 'B001',
+                'serie'               => $series[InvoiceType::Boleta->value] ?? 'B001',
                 'numero'              => 99999999,
             ]);
         } catch (\Throwable $e) {
@@ -318,7 +319,7 @@ class NubefactInvoiceProvider implements InvoiceProvider
             'items'                             => $items,
         ];
 
-        if ($type === 'nota_credito') {
+        if ($type === InvoiceType::NotaCredito->value) {
             $reference = $document['reference'];
             $payload['documento_que_se_modifica_tipo'] = self::TYPES[$reference['doc_type']] ?? 2;
             $payload['documento_que_se_modifica_serie'] = $reference['serie'];

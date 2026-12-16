@@ -303,14 +303,14 @@ it('la numeración de comprobantes de la plataforma nunca baja', function () {
 });
 
 it('la configuración de la consola vuelve a como estaba', function () {
-    DB::table('platform_settings')->updateOrInsert(['key' => 'product_name'], ['value' => json_encode('AGENDA360')]);
+    DB::table('platform_settings')->updateOrInsert(['key' => 'product_name'], ['value' => json_encode('CitasPro360')]);
     $respaldo = plRespaldar($this->admin);
     DB::table('platform_settings')->where('key', 'product_name')->update(['value' => json_encode('Otro nombre')]);
     DB::table('platform_settings')->insert(['key' => 'ajuste_nuevo', 'value' => json_encode(true)]);
 
     PlatformBackups::restore($respaldo, $this->admin);
 
-    expect(json_decode((string) DB::table('platform_settings')->where('key', 'product_name')->value('value'), true))->toBe('AGENDA360')
+    expect(json_decode((string) DB::table('platform_settings')->where('key', 'product_name')->value('value'), true))->toBe('CitasPro360')
         ->and(DB::table('platform_settings')->where('key', 'ajuste_nuevo')->exists())->toBeFalse();
 });
 

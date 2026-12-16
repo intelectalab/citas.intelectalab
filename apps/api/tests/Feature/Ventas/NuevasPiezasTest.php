@@ -249,7 +249,7 @@ describe('dar de baja', function () {
         Cancellations::runDue();
         Tests\TestCase::forgetCaches();
 
-        expect($sub->fresh()->status)->toBe('canceled')
+        expect($sub->fresh()->status)->toBe(\App\Enums\SubscriptionStatus::Canceled)
             ->and(\App\Support\Subscriptions::lockedFor($co->tenant->id))->toBeTrue()
             ->and(DB::table('saas_cancellations')->where('subscription_id', $sub->id)->value('status'))->toBe('done');
     });
@@ -263,7 +263,7 @@ describe('dar de baja', function () {
 
         $this->travel(11)->days();
         Cancellations::runDue();
-        expect($sub->fresh()->status)->toBe('active')->and($sub->fresh()->cancel_at)->toBeNull();
+        expect($sub->fresh()->status)->toBe(\App\Enums\SubscriptionStatus::Active)->and($sub->fresh()->cancel_at)->toBeNull();
     });
 
     it('solo el administrador la pide, y pide motivo y confirmación', function () {

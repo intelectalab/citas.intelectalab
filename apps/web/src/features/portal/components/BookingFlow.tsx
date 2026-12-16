@@ -29,6 +29,8 @@ export interface GuestBooking {
   onStart?: () => void;
   onBooked?: (detail: { value: number | null; service: string | null }) => void;
   branches?: { id: string; name: string; address: string | null }[];
+  serviceId?: string | null;
+  date?: string | null;
 }
 
 interface BookingFlowProps {
@@ -83,16 +85,17 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
   const [requestKey, setRequestKey] = useState(newKey);
   const [hold, setHold] = useState<{ token: string; held_until: string } | null>(null);
   const [holding, setHolding] = useState(false);
-  const [portalInfo, setPortalInfo] = useState<{ email: string | null; first_use: boolean; known?: boolean } | null>(null);
+  const [portalInfo, setPortalInfo] = useState<{ email: string | null; first_use: boolean; known?: boolean; invite_sent?: boolean } | null>(null);
 
   const [dependentId, setDependentId] = useState(overview.dependents.items.length === 1 ? overview.dependents.items[0].id : '');
-  const [serviceId, setServiceId] = useState(reschedule?.service?.id ?? '');
+  const [serviceId, setServiceId] = useState(reschedule?.service?.id ?? (guest?.serviceId && catalog.services.some((item) => item.id === guest.serviceId) ? guest.serviceId : ''));
   const [branchId, setBranchId] = useState(reschedule?.branch?.id ?? (catalog.branches.length === 1 ? catalog.branches[0].id : ''));
   const [professionalId, setProfessionalId] = useState(reschedule?.professional?.id ?? '');
-  const [date, setDate] = useState(todayISO());
+  const startDay = !reschedule && guest?.date && /^\d{4}-\d{2}-\d{2}$/.test(guest.date) && guest.date >= todayISO() ? guest.date : todayISO();
+  const [date, setDate] = useState(startDay);
   const [time, setTime] = useState('');
   const [notes, setNotes] = useState('');
-  const [pageStart, setPageStart] = useState(todayISO());
+  const [pageStart, setPageStart] = useState(startDay);
   const [dayCounts, setDayCounts] = useState<Record<string, PortalDay>>({});
   const [jumped, setJumped] = useState(false);
   const [query, setQuery] = useState('');
@@ -483,7 +486,9 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
               {portalInfo?.email ? <>Para ver, confirmar{policies.cancel_allowed ? `, cambiar o cancelar (hasta ${policies.cancel_window_hours} ${policies.cancel_window_hours === 1 ? 'hora' : 'horas'} antes)` : ''} tu cita, entra al portal con tu correo.</> : 'Si necesitas cambiar o cancelar tu cita, comunícate con la sede.'}
               {!portalInfo?.email ? '' : portalInfo?.known
                 ? ' Ya tenías una cuenta: entra con tu correo y tu contraseña. Si no la recuerdas, pídele a la empresa que te dé una nueva.'
-                : portalInfo?.first_use ? ' Como es tu primera vez, tu contraseña es tu número de documento; luego te pediremos crear una propia.' : ''}
+                : portalInfo?.invite_sent ? ` Te enviamos a ${portalInfo.email} un enlace para crear tu contraseña.`
+                : portalInfo?.first_use ? ' Como es tu primera vez, tu contraseña es tu número de documento; luego te pediremos crear una propia.'
+                : ' Si es tu primera vez, entra con «¿Olvidaste tu contraseña?» para crear una.'}
             </p>
           </div>
         ) : (
@@ -734,7 +739,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
                 {days.map((day) => {
                   const info = dayCounts[day];
                   const empty = info ? info.free === 0 : false;
-                  const label = !info ? formatDate(day, { month: 'short' }).replace('.', '') : info.free > 0 ? `${info.free} ${info.free === 1 ? 'libre' : 'libres'}` : info.holiday ? 'Feriado' : info.state === 'closed' ? 'Cerrado' : info.state === 'out' ? '—' : day === todayISO() ? 'Sin cupo' : 'Lleno';
+                  const label = !info ? formatDate(day, { month: 'short' }).replace('.', '') : info.free > 0 ? `${info.free} ${info.free === 1 ? 'libre' : 'libres'}` : info.holiday ? 'Feriado' : info.state === 'closed' ? 'Cerrado' : info.state === 'off' ? 'No atiende' :info.state === 'out' ? '—' : day === todayISO() ? 'Sin cupo' : 'Lleno';
                   return (
                     <button
                       key={day}
@@ -1045,7 +1050,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
                 {policies.cancel_allowed && policies.reschedule_max > 0 && (
                   <li>Puedes cambiar la fecha {guest ? 'desde el portal' : 'desde aquí'} hasta {policies.reschedule_max === 1 ? '1 vez' : `${policies.reschedule_max} veces`}.</li>
                 )}
-                <li>{policies.auto_confirm ? 'Tu cita queda confirmada al instante.' : 'Tu cita queda pendiente hasta que la sede la confirme; también podrás confirmarla tú desde el portal.'}</li>
+                <li>{isReschedule ? (reschedule?.status === 'confirmed' ? 'Tu cita sigue confirmada con la nueva fecha.' : 'Tu cita sigue pendiente; podrás confirmarla tú desde el portal.') : policies.auto_confirm ? 'Tu cita queda confirmada al instante.' : 'Tu cita queda pendiente hasta que la sede la confirme; también podrás confirmarla tú desde el portal.'}</li>
               </ul>
             </div>
           </div>

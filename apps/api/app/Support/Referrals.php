@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\SubscriptionStatus;
 use App\Models\PlatformSetting;
 use App\Models\Subscription;
 use App\Models\SubscriptionInvoice;
@@ -200,11 +201,11 @@ class Referrals
         $config = self::config();
         $subscription = Subscriptions::latest($referrerId);
 
-        if (!$subscription || $subscription->status === 'canceled') {
+        if (!$subscription || $subscription->status === SubscriptionStatus::Canceled) {
             return ['void', null, null, 'No se entregó: la empresa que recomendó ya no tiene un plan vigente.'];
         }
 
-        if ($config['kind'] === 'discount' && $subscription->billing_cycle === 'monthly' && $subscription->status !== 'trialing'
+        if ($config['kind'] === 'discount' && $subscription->billing_cycle === 'monthly' && $subscription->status !== SubscriptionStatus::Trialing
             && (int) $subscription->discount_cycles <= 0) {
             $subscription->update(['discount_percent' => $config['percent'], 'discount_cycles' => 1]);
 
@@ -212,7 +213,7 @@ class Referrals
         }
 
         $days = $config['days'];
-        $field = $subscription->status === 'trialing' && $subscription->trial_ends_at ? 'trial_ends_at' : 'ends_at';
+        $field = $subscription->status === SubscriptionStatus::Trialing && $subscription->trial_ends_at ? 'trial_ends_at' : 'ends_at';
         $base = $subscription->{$field} ? Carbon::parse($subscription->{$field}) : null;
         $base = $base && $base->isFuture() ? $base : now();
         $subscription->update([$field => $base->copy()->addDays($days)]);

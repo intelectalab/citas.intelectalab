@@ -440,7 +440,7 @@ components:
               type: string
     PublicSurvey:
       type: object
-      required: [state, company, service, professional, date, score, google, detractor, can_publish]
+      required: [state, company, service, professional, date, score, google, detractor, can_publish, marketplace, photo]
       properties:
         state:
           type: string
@@ -478,6 +478,10 @@ components:
         detractor:
           type: boolean
         can_publish:
+          type: boolean
+        marketplace:
+          type: boolean
+        photo:
           type: boolean
     PortalPendingSurvey:
       type: object

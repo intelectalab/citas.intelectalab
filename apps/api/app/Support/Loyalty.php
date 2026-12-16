@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -223,6 +224,10 @@ class Loyalty
         $earnPreview = $rules['points_enabled'] && $customerId && $rules['amount_per_point'] > 0
             ? (int) floor(($balanceToPay + 0.001) / $rules['amount_per_point'])
             : 0;
+
+        if ($earnPreview > 0 && $rules['vip_multiplier'] > 1 && self::isVip($tenant, $customerId)) {
+            $earnPreview = (int) floor($earnPreview * $rules['vip_multiplier']);
+        }
 
         $giftCards = [];
         if ($rules['gift_cards_enabled'] && $customerId) {
@@ -523,7 +528,7 @@ class Loyalty
         $attended = DB::table('appointments')
             ->where('tenant_id', $tenantId)
             ->where('customer_id', $customerId)
-            ->where('status', 'completed')
+            ->where('status', AppointmentStatus::Completed)
             ->exists();
 
         return $attended || DB::table('sales')

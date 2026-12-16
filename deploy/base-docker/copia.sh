@@ -20,22 +20,38 @@ anotar() {
   echo "$(date -Is) $*"
 }
 
+hay_s3() {
+  docker exec "$C" printenv PGBACKREST_REPO2_TYPE >/dev/null 2>&1
+}
+
 copiar() {
-  local tipo="$1"
-  anotar "Copia $tipo: empieza"
-  if pgb --type="$tipo" backup; then
+  local tipo="$1" falla=0
+  anotar "Copia $tipo en este servidor: empieza"
+  if pgb --repo=1 --type="$tipo" backup; then
     rm -f "$EST/copia-fallo"
-    anotar "Copia $tipo: lista"
+    anotar "Copia $tipo en este servidor: lista"
   else
     echo "$HOY" > "$EST/copia-fallo"
-    anotar "Copia $tipo: FALLÓ"
-    return 1
+    anotar "Copia $tipo en este servidor: FALLÓ"
+    falla=1
   fi
+  if hay_s3; then
+    anotar "Copia $tipo fuera del servidor: empieza"
+    if pgb --repo=2 --type="$tipo" backup; then
+      rm -f "$EST/copia-s3-fallo"
+      anotar "Copia $tipo fuera del servidor: lista"
+    else
+      echo "$HOY" > "$EST/copia-s3-fallo"
+      anotar "Copia $tipo fuera del servidor: FALLÓ"
+      falla=1
+    fi
+  fi
+  return $falla
 }
 
 ultima_copia_horas() {
   local stop
-  stop=$(pgb info --output=json 2>/dev/null | grep -o '"stop":[0-9]*' | tail -n 1 | cut -d: -f2)
+  stop=$(pgb --repo="${1:-1}" info --output=json 2>/dev/null | grep -o '"stop":[0-9]*' | tail -n 1 | cut -d: -f2)
   [ -n "$stop" ] || { echo 9999; return; }
   echo $(( ( $(date +%s) - stop ) / 3600 ))
 }
@@ -59,8 +75,12 @@ revisar() {
     problema="la copia de los cambios minuto a minuto no se está guardando (pgbackrest check falló)"
   elif [ -f "$EST/copia-fallo" ]; then
     problema="la copia de la noche del $(cat "$EST/copia-fallo") falló"
-  elif [ "$(ultima_copia_horas)" -gt 48 ]; then
+  elif [ "$(ultima_copia_horas 1)" -gt 48 ]; then
     problema="la última copia completa o de diferencias tiene más de 48 horas"
+  elif hay_s3 && [ -f "$EST/copia-s3-fallo" ]; then
+    problema="la copia de la noche del $(cat "$EST/copia-s3-fallo") no llegó fuera del servidor (S3)"
+  elif hay_s3 && [ "$(ultima_copia_horas 2)" -gt 48 ]; then
+    problema="la última copia fuera del servidor (S3) tiene más de 48 horas"
   fi
 
   if [ -z "$problema" ]; then

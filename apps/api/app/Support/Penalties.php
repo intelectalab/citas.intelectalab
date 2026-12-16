@@ -59,7 +59,7 @@ class Penalties
 
     public static function noShowDeposit(Tenant $tenant, Appointment $appointment): ?array
     {
-        if (!in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true)) {
+        if (!$appointment->status->isReschedulable()) {
             return null;
         }
 
@@ -111,7 +111,7 @@ class Penalties
 
     public static function preview(Tenant $tenant, Appointment $appointment): ?array
     {
-        if (!self::enabled($tenant) || !in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true)) {
+        if (!self::enabled($tenant) || !$appointment->status->isReschedulable()) {
             return null;
         }
 

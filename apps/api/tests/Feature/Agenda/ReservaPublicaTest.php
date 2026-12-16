@@ -83,6 +83,27 @@ describe('reservar sin cuenta', function () {
             ->and(DB::table('customer_consents')->where('customer_id', $clienta->id)->where('channel', 'data_processing')->value('granted'))->toBeTrue();
     });
 
+    it('si la empresa da la contraseña por enlace, la clienta nueva recibe el enlace al reservar', function () {
+        DB::table('platform_integrations')->insert([
+            'id' => (string) Str::uuid(), 'kind' => 'email', 'provider' => 'smtp', 'mode' => 'production',
+            'settings' => json_encode(['host' => 'smtp.prueba.test', 'port' => 587, 'security' => 'tls', 'from_address' => 'avisos@prueba.test', 'test_ok' => true]),
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        Tests\TestCase::forgetCaches();
+        \App\Support\PlatformMail::forget();
+        $this->setRules($this->co->tenant, ['security.portal_link' => true]);
+
+        $cita = ($this->reservar)()->assertCreated()->json();
+        $correo = collect(\App\Support\PlatformMail::$outbox)->firstWhere('to', 'rosa.huaman@cliente.test');
+
+        expect($cita['portal']['invite_sent'])->toBeTrue()
+            ->and($cita['portal']['first_use'])->toBeFalse()
+            ->and($correo['body'] ?? '')->toContain('/restablecer/');
+
+        $otra = ($this->reservar)(['starts_at' => $this->at($this->co->tenant, '12:00')])->assertCreated()->json();
+        expect($otra['portal']['invite_sent'])->toBeFalse();
+    });
+
     it('sin aceptar la privacidad no reserva', function () {
         ($this->reservar)(['accept_privacy' => false])->assertStatus(422)->assertJsonValidationErrors('accept_privacy');
     });

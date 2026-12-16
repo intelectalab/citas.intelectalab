@@ -248,7 +248,7 @@ class WebSite
                     'color'       => $type->color,
                     'vocabulary'  => $vocabulary,
                     'updated_at'  => $type->updated_at,
-                    'group'       => WebRubros::groupOf($type->slug),
+                    'group'       => $type->group ?? null,
                 ];
 
                 if ($withTemplate) {

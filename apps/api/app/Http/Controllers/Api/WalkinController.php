@@ -380,7 +380,7 @@ class WalkinController extends Controller
         $checkin = (bool) AppointmentFlow::rule($tenant, 'agenda.checkin_step');
 
         for ($step = 0; $step < 3; $step++) {
-            $status = $appointment->refresh()->status;
+            $status = $appointment->refresh()->status->value;
 
             $target = match ($status) {
                 AppointmentFlow::PENDING    => $checkin ? AppointmentFlow::CHECKED_IN : AppointmentFlow::CONFIRMED,

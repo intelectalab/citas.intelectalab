@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Recall;
 use App\Models\Tenant;
@@ -22,10 +23,10 @@ class Recalls
     {
         $linked = Recall::where('tenant_id', $tenant->id)->where('appointment_id', $appointment->id)->where('status', Recall::BOOKED);
 
-        if ($appointment->status === AppointmentFlow::COMPLETED) {
+        if ($appointment->status === AppointmentStatus::Completed) {
             $linked->update(['status' => Recall::DONE, 'updated_at' => now(), 'closed_at' => now()]);
             self::fromService($tenant, $appointment);
-        } elseif (in_array($appointment->status, AppointmentFlow::RELEASED, true)) {
+        } elseif ($appointment->status->isReleased()) {
             $linked->update(['status' => Recall::PENDING, 'appointment_id' => null, 'updated_at' => now(), 'closed_at' => null]);
         }
     }

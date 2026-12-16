@@ -232,7 +232,7 @@ class RoomBooking
 
         try {
             if (!$appointment->service_id || !$appointment->branch_id
-                || in_array($appointment->status, AppointmentFlow::RELEASED, true)
+                || $appointment->status->isReleased()
                 || !DB::table('service_rooms')->where('service_id', $appointment->service_id)->exists()) {
                 return $current;
             }

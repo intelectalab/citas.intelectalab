@@ -22,6 +22,8 @@
         table.rows tr.total td { font-weight: bold; border-top: 2px solid {{ $color }}; border-bottom: none; }
         thead { display: table-header-group; }
         tr { page-break-inside: avoid; }
+        .part { margin-top: 12px; font-size: 8.5px; color: #475569; font-weight: bold; }
+        .next { page-break-before: always; }
     </style>
 </head>
 <body>
@@ -43,30 +45,35 @@
         <div class="notice">{{ $notice }}</div>
     @endif
 
-    <table class="rows">
-        <thead>
-            <tr>
-                @foreach ($headers as $i => $header)
-                    <th class="{{ ($align[$i] ?? 'left') === 'right' ? 'right' : '' }}">{{ $header }}</th>
+    @foreach ($blocks as $b => $cols)
+        @if (count($blocks) > 1)
+            <div class="part {{ $b > 0 ? 'next' : '' }}">Parte {{ $b + 1 }} de {{ count($blocks) }}: {{ implode(', ', array_map(fn ($i) => $headers[$i], array_slice($cols, $b > 0 ? 1 : 0))) }}</div>
+        @endif
+        <table class="rows">
+            <thead>
+                <tr>
+                    @foreach ($cols as $i)
+                        <th class="{{ ($align[$i] ?? 'left') === 'right' ? 'right' : '' }}">{{ $headers[$i] }}</th>
+                    @endforeach
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($rows as $r => $row)
+                    <tr class="{{ $r % 2 === 1 ? 'zebra' : '' }}">
+                        @foreach ($cols as $i)
+                            <td class="{{ ($align[$i] ?? 'left') === 'right' ? 'right' : '' }}">{{ $row[$i] ?? '' }}</td>
+                        @endforeach
+                    </tr>
                 @endforeach
-            </tr>
-        </thead>
-        <tbody>
-            @foreach ($rows as $r => $row)
-                <tr class="{{ $r % 2 === 1 ? 'zebra' : '' }}">
-                    @foreach ($headers as $i => $header)
-                        <td class="{{ ($align[$i] ?? 'left') === 'right' ? 'right' : '' }}">{{ $row[$i] ?? '' }}</td>
-                    @endforeach
-                </tr>
-            @endforeach
-            @if ($totals)
-                <tr class="total">
-                    @foreach ($headers as $i => $header)
-                        <td class="{{ ($align[$i] ?? 'left') === 'right' ? 'right' : '' }}">{{ $totals[$i] ?? '' }}</td>
-                    @endforeach
-                </tr>
-            @endif
-        </tbody>
-    </table>
+                @if ($totals)
+                    <tr class="total">
+                        @foreach ($cols as $i)
+                            <td class="{{ ($align[$i] ?? 'left') === 'right' ? 'right' : '' }}">{{ $totals[$i] ?? '' }}</td>
+                        @endforeach
+                    </tr>
+                @endif
+            </tbody>
+        </table>
+    @endforeach
 </body>
 </html>

@@ -16,6 +16,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         \App\Support\Webhooks::listen();
+        foreach ([\App\Models\Service::class, \App\Models\Branch::class, \App\Models\Professional::class, \App\Models\ProfessionalSchedule::class, \App\Models\ServiceCategory::class, \App\Models\TenantSetting::class] as $model) {
+            $model::saved(fn ($row) => \App\Support\Marketplace::touch($row->tenant_id));
+            $model::deleted(fn ($row) => \App\Support\Marketplace::touch($row->tenant_id));
+        }
+        \App\Models\Tenant::saved(fn (\App\Models\Tenant $tenant) => \App\Support\Marketplace::touch($tenant->id));
 
         \Illuminate\Support\Facades\Mail::extend('mailapi', fn (array $config) => new \App\Support\Mail\ApiTransport($config));
 
@@ -23,9 +28,12 @@ class AppServiceProvider extends ServiceProvider
 
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Database\Events\ConnectionEstablished::class, fn ($event) => \App\Support\Rls::apply($event->connection));
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Database\Events\TransactionRolledBack::class, fn ($event) => \App\Support\Rls::apply($event->connection));
-        \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandStarting::class, fn () => \App\Support\Rls::commandStarted());
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandStarting::class, fn ($event) => \App\Support\DatabaseOwner::useFor($event->command));
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandStarting::class, fn ($event) => \App\Support\Rls::commandStarted($event->command));
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandFinished::class, fn () => \App\Support\Rls::commandFinished());
         \App\Support\TenantJobs::register();
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobProcessing::class, fn ($event) => \App\Support\RlsAudit::job($event->job));
+        \Illuminate\Support\Facades\Event::listen([\Illuminate\Queue\Events\JobProcessed::class, \Illuminate\Queue\Events\JobExceptionOccurred::class], fn () => \App\Support\RlsAudit::finish());
 
         $tooMany = fn (string $message) => fn () => response()->json(['message' => $message, 'code' => 'TOO_MANY_REQUESTS'], 429);
 

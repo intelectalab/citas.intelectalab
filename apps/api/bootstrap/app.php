@@ -12,6 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(\App\Http\Middleware\AllowTenantSiteOrigins::class);
         $middleware->prepend(\App\Http\Middleware\AssignRequestId::class);
         $middleware->alias([
             'staff' => \App\Http\Middleware\EnsureStaffAccount::class,

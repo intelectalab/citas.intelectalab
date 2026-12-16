@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AppointmentStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -59,6 +60,7 @@ class Appointment extends Model
         'cancelled_at'     => 'datetime',
         'price'            => 'decimal:2',
         'reschedule_count' => 'integer',
+        'status'           => AppointmentStatus::class,
     ];
 
     protected $dateFormat = 'Y-m-d H:i:sP';

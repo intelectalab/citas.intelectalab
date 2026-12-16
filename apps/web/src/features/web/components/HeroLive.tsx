@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, Check, Globe, MessageCircle } from 'lucide-react';
 import { LookIcon } from '@/features/platform/lookIcons';
+import { whenIdle } from './whenIdle';
 
 type Card = { icon: string; title: string; text?: string | null };
 
@@ -11,8 +12,8 @@ const END = 13;
 const HOUR = 56;
 
 const PROS = [
-  { name: 'Carla', color: '#3F768C' },
-  { name: 'Jorge', color: '#022340' },
+  { name: 'Carla', color: '#016F6A' },
+  { name: 'Jorge', color: '#002D5A' },
 ];
 
 const BOOKED = [
@@ -43,11 +44,30 @@ function status(from: number, to: number, now: number) {
 
 export default function HeroLive({ cards }: { cards: Card[] }) {
   const [tick, setTick] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const id = window.setInterval(() => setTick((value) => value + 1), 2600);
-    return () => window.clearInterval(id);
+    let id = 0;
+    let started = false;
+    let visible = true;
+    const run = () => {
+      window.clearInterval(id);
+      id = 0;
+      if (started && visible && !document.hidden) id = window.setInterval(() => setTick((value) => value + 1), 2600);
+    };
+    const observer = 'IntersectionObserver' in window && box.current
+      ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); })
+      : null;
+    if (observer && box.current) observer.observe(box.current);
+    document.addEventListener('visibilitychange', run);
+    const cancel = whenIdle(() => { started = true; run(); });
+    return () => {
+      cancel();
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', run);
+      window.clearInterval(id);
+    };
   }, []);
 
   const loop = tick % 14;
@@ -58,7 +78,7 @@ export default function HeroLive({ cards }: { cards: Card[] }) {
   const active = cards.length ? tick % Math.min(3, cards.length) : 0;
 
   return (
-    <div className="pb-14" data-landing-live>
+    <div ref={box} className="pb-14" data-landing-live>
       {cards.length > 0 && (
         <div className="mb-3 grid grid-cols-3 gap-2" data-landing-cards>
           {cards.slice(0, 3).map((card, index) => (

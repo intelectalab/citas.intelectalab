@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AppointmentStatus;
 use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
@@ -628,7 +629,7 @@ class MessageController extends Controller
             'footer'    => 'nullable|string|max:500',
         ], [
             'color.required' => 'Elige el color de tus correos.',
-            'color.regex'    => 'Escribe el color como # y seis letras o números, por ejemplo #3F768C.',
+            'color.regex'    => 'Escribe el color como # y seis letras o números, por ejemplo #01C6BC.',
             'footer.max'     => 'El pie del correo puede tener hasta 500 letras.',
         ]);
     }
@@ -836,7 +837,7 @@ class MessageController extends Controller
             ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
             ->where('a.tenant_id', $tenant->id)
             ->where('a.customer_id', $customer->id)
-            ->whereIn('a.status', ['pending', 'confirmed'])
+            ->whereIn('a.status', [AppointmentStatus::Pending, AppointmentStatus::Confirmed])
             ->where('a.starts_at', '>', now()->toIso8601String())
             ->orderBy('a.starts_at')
             ->first(['a.starts_at', 'b.name as branch']);

@@ -147,6 +147,10 @@ class CustomerRecords
 
         DB::table('gift_cards')->where('recipient_customer_id', $id)->update(['recipient_name' => null, 'recipient_email' => null]);
 
+        foreach (DB::table('surveys')->where('customer_id', $id)->whereNotNull('photo_path')->get(['id']) as $survey) {
+            ReviewPhoto::remove((string) $customer->tenant_id, $survey);
+        }
+
         $conversations = DB::table('whatsapp_conversations')->where('customer_id', $id)->pluck('id');
 
         if ($conversations->isNotEmpty()) {

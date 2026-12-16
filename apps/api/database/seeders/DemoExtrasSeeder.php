@@ -40,6 +40,12 @@ class DemoExtrasSeeder extends Seeder
 
         $this->commissions();
         $this->call(DemoMembershipsSeeder::class);
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('marketplace_listings')) {
+            foreach (DB::table('tenant_settings')->whereRaw("(marketplace->>'published')::boolean IS TRUE")->pluck('tenant_id') as $tenantId) {
+                \App\Support\Marketplace::project($tenantId);
+            }
+        }
     }
 
     private const COMMISSION_DEMOS = [

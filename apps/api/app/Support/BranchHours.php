@@ -32,6 +32,7 @@ class BranchHours
                 ]);
             }
         });
+        Marketplace::touch($tenantId);
     }
 
     public static function covers(array $hours, int $weekday, string $starts, string $ends): bool

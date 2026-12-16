@@ -1318,7 +1318,6 @@ export interface components {
             defaults?: {
                 [key: string]: unknown;
             };
-            cms_enabled?: boolean;
         };
         PlatformSettingsValues: {
             product_name: string;

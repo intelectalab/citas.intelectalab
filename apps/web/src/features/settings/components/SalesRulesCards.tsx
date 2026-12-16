@@ -14,9 +14,11 @@ interface SalesRulesCardProps {
   setMessage: Dispatch<SetStateAction<{ type: "ok" | "error"; text: string; section?: SectionId; } | null>>;
   setSalesRules: Dispatch<SetStateAction<{ includeTax: boolean; taxRate: string; requireCash: boolean; partial: boolean; tolerance: string; autoRegister: boolean; refundDays: string; payFirst: boolean; arriveMinutes: string; reviewOver: string; approvalOver: string; tips: boolean; maxDiscount: string; } | null>>;
   saveBar: (id: SectionId) => JSX.Element;
+  vocab: Vocabulary;
 }
 
-export function SalesRulesCard({ salesRules, setMessage, setSalesRules, saveBar }: SalesRulesCardProps) {
+export function SalesRulesCard({ salesRules, setMessage, setSalesRules, saveBar, vocab }: SalesRulesCardProps) {
+  const theClient = `${vocab.pick('client', 'el', 'la')} ${vocab.client.toLowerCase()}`;
   return (
     <section className={cardClass} data-card="sales-rules">
       <div>
@@ -31,10 +33,10 @@ export function SalesRulesCard({ salesRules, setMessage, setSalesRules, saveBar 
       <div className="divide-y divide-slate-100">
         {([
           ['payFirst', 'Cobrar antes de atender', 'La cita no pasa a "En atención" ni se da por atendida si no está pagada. Si lo apagas, se puede atender primero y cobrar después; Ventas mostrará las citas atendidas sin cobrar.'],
-          ['includeTax', 'Los precios ya incluyen el IGV', 'El precio del servicio es lo que paga el cliente; el impuesto se desglosa en el comprobante. Si lo apagas, el IGV se suma encima del precio.'],
+          ['includeTax', 'Los precios ya incluyen el IGV', `El precio del servicio es lo que paga ${theClient}; el impuesto se desglosa en el comprobante. Si lo apagas, el IGV se suma encima del precio.`],
           ['requireCash', 'Exigir caja abierta para cobrar en efectivo', 'Sin un turno de caja abierto en la sede no se puede cobrar en efectivo. Si lo apagas, el cobro se registra igual, sin caja.'],
           ['partial', 'Aceptar pagos por partes', 'Una cita se puede cobrar en varios pagos o con dos medios. Si lo apagas, se cobra el total de una vez.'],
-          ['tips', 'Recibir propinas al cobrar', 'En el punto de venta aparece la casilla Propina. Se suma a lo que paga el cliente, pero no lleva IGV ni va en la boleta. Si lo apagas, no se pide propina (así viene).'],
+          ['tips', 'Recibir propinas al cobrar', `En el punto de venta aparece la casilla Propina. Se suma a lo que paga ${theClient}, pero no lleva IGV ni va en la boleta. Si lo apagas, no se pide propina (así viene).`],
           ['autoRegister', 'Crear una caja en cada sucursal nueva', 'Cada sucursal nace con su "Caja principal". Si lo apagas, las cajas de las sucursales nuevas las creas tú desde Caja; las que ya existen no se tocan.'],
         ] as const).map(([key, title, hint]) => (
           <div key={key} className="flex items-center justify-between gap-4 py-3 first:pt-0">

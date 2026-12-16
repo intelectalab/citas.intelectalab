@@ -68,14 +68,17 @@ final class Rls
         return self::within($tenantId, false, $callback);
     }
 
-    public static function commandStarted(): void
+    public static function commandStarted(?string $command = null): void
     {
         self::$stack[] = [self::$tenant, self::$bypass];
         self::platform();
+        RlsAudit::begin('command', $command ?: 'artisan');
+        RlsAudit::whole('tarea de consola');
     }
 
     public static function commandFinished(): void
     {
+        RlsAudit::finish();
         [$tenant, $bypass] = array_pop(self::$stack) ?? [null, false];
         self::set($tenant, $bypass);
     }
@@ -125,12 +128,17 @@ final class Rls
     private static function set(?string $tenantId, bool $bypass): void
     {
         $changed = !self::$touched || self::$tenant !== $tenantId || self::$bypass !== $bypass;
+        $opened = $bypass && !self::$bypass;
         self::$tenant = $tenantId;
         self::$bypass = $bypass;
         self::$touched = true;
 
         if ($changed) {
             self::apply();
+        }
+
+        if ($opened) {
+            RlsAudit::activated();
         }
     }
 

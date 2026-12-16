@@ -77,7 +77,7 @@ export default function CustomerDetail() {
 
   const usesDependents = Boolean(user?.tenant?.dependents?.enabled);
   const usesAgenda = hasModule('agenda');
-  const usesRecords = hasModule('records');
+  const usesRecords = hasModule('records') && can('records.view');
 
   const loadHistory = useCallback(() => {
     if (usesAgenda) {

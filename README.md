@@ -123,26 +123,10 @@ Cada respuesta lleva la cabecera `X-Request-Id`. El mismo identificador queda en
 
 ## Colas y tareas programadas
 
-Colas: `default`, `messages`, `invoices`, `webhooks` y `reports`. Cada trabajo se reintenta hasta 5 veces, esperando 30 s, 2 min, 10 min y 30 min. Los que fallan del todo aparecen en la consola, en **Trabajos en segundo plano**, con botón para reintentar o quitar.
+Colas: `high` (comprobantes y pagos, prioridad alta), `default`, `messages`, `webhooks` y `reports`. Cada trabajo se reintenta hasta 5 veces, esperando 30 s, 2 min, 10 min y 30 min. Los que fallan del todo aparecen en la consola, en **Trabajos en segundo plano**, con botón para reintentar o quitar.
 
-- Sin `QUEUE_SUPERVISED=true` los trabajos se hacen al terminar cada respuesta, como hasta ahora, y no hace falta ningún proceso aparte.
-- Con `QUEUE_SUPERVISED=true` (y `QUEUE_CONNECTION=database` o `redis`) hay que tener encendidos los trabajadores. En un servidor Linux con Supervisor, un programa por cola da a cada una su propia concurrencia, por ejemplo:
-
-```
-[program:citas-cola-mensajes]
-command=php8.4 /var/www/citas/apps/api/artisan queue:work --queue=messages --tries=5 --sleep=3
-numprocs=2
-process_name=%(program_name)s_%(process_num)02d
-user=citas
-autorestart=true
-
-[program:citas-cola-general]
-command=php8.4 /var/www/citas/apps/api/artisan queue:work --queue=invoices,webhooks,reports,default --tries=5 --sleep=3
-numprocs=1
-process_name=%(program_name)s_%(process_num)02d
-user=citas
-autorestart=true
-```
+- Sin `QUEUE_SUPERVISED=true` los trabajos se hacen al terminar cada respuesta (los comprobantes, al momento), y no hace falta ningún proceso aparte.
+- En producción: `QUEUE_CONNECTION=redis`, `QUEUE_SUPERVISED=true` y los trabajadores de `deploy/supervisor/citas-colas.conf` (`citas-cola-alta` solo para `high`; `citas-cola-mensajes` y `citas-cola-general`, que también toman `high`). Los pasos están en `deploy/aislamiento-y-colas.md` (`deploy/base-docker/colas.sh`). `php artisan colas:revisar` muestra cuántos esperan en cada cola.
 
 Las tareas programadas necesitan `php artisan schedule:run` cada minuto (cron) o `php artisan schedule:work` en desarrollo.
 

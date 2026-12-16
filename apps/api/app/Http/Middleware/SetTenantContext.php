@@ -5,6 +5,8 @@ namespace App\Http\Middleware;
 use App\Support\ApiKeys;
 use App\Support\AppointmentLinks;
 use App\Support\Rls;
+use App\Support\RlsAudit;
+use App\Support\TenantSites;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +26,8 @@ class SetTenantContext
         'api/register-tenant',
         'api/admin/backups/{backup}/download',
         'api/complaints-book',
+        'api/public/sites',
+        'api/tls/ask',
     ];
 
     public const SYSTEM_PREFIXES = [
@@ -46,10 +50,13 @@ class SetTenantContext
 
     public function handle(Request $request, Closure $next): Response
     {
-        Rls::platform();
         $uri = (string) $request->route()?->uri();
+        RlsAudit::begin('request', $request->method() . ' ' . $uri);
+        Rls::platform();
 
         if ($this->isSystemRoute($uri)) {
+            RlsAudit::whole('ruta del sistema');
+
             return $next($request);
         }
 
@@ -65,18 +72,63 @@ class SetTenantContext
 
         if ($resolved !== false) {
             Rls::tenant($resolved);
+            RlsAudit::forget($resolved);
+
+            return $this->closeFor($resolved, $uri, $next($request));
+        }
+
+        $user = $request->user('sanctum');
+        Rls::forUser($user);
+        $this->guardSite($request, $user);
+        ['tenant' => $tenant, 'bypass' => $bypass] = Rls::current();
+        RlsAudit::forget($bypass ? null : $tenant);
+
+        if ($bypass) {
+            RlsAudit::whole('usuario de la plataforma');
 
             return $next($request);
         }
 
-        Rls::forUser($request->user('sanctum'));
-
-        return $next($request);
+        return $this->closeFor($tenant, $uri, $next($request));
     }
 
     public function terminate(Request $request, Response $response): void
     {
+        RlsAudit::finish($request->user('sanctum'), $request->ip(), $request->userAgent());
         Rls::clear();
+    }
+
+    private function closeFor(?string $tenantId, string $uri, Response $response): Response
+    {
+        if ($tenantId !== null && Rls::current()['bypass']) {
+            RlsAudit::leak($uri);
+            Rls::tenant($tenantId);
+        }
+
+        return $response;
+    }
+
+    private function guardSite(Request $request, mixed $user): void
+    {
+        $tenantId = $user->tenant_id ?? null;
+
+        if (!$tenantId) {
+            return;
+        }
+
+        $from = $request->headers->get('Origin') ?: $request->headers->get('Referer');
+        $host = $from ? (string) parse_url($from, PHP_URL_HOST) : '';
+
+        if ($host === '' || TenantSites::isPlatformHost($host)) {
+            return;
+        }
+
+        $site = TenantSites::forHost($host);
+
+        if ($site !== null && $site['tenant'] !== (string) $tenantId) {
+            Rls::clear();
+            abort(403, 'Esta dirección es de otra empresa. Entra desde la dirección de tu propia empresa.');
+        }
     }
 
     private function closedWithoutTenant(string $uri): bool

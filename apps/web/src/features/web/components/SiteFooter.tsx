@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { BadgeCheck, BookOpenText, Mail, MessageCircle, Phone, ShieldCheck } from 'lucide-react';
 import type { SitePayload, WebBusinessType } from '../web';
 import CookieSettingsLink from './CookieSettingsLink';
+import { PRODUCT_LOGO, PRODUCT_NAME } from '@/lib/brand';
 
 export default function SiteFooter({ site, businessTypes, groups = [] }: { site: SitePayload; businessTypes: WebBusinessType[]; groups?: { name: string }[] }) {
   const year = new Date().getFullYear();
@@ -14,7 +15,9 @@ export default function SiteFooter({ site, businessTypes, groups = [] }: { site:
     <footer className="bg-white border-t border-slate-200/80" data-site-footer>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
         <div className="space-y-2">
-          <span className="block text-base font-black text-brand-ink">{site.product_name}</span>
+          {site.product_name === PRODUCT_NAME && !site.brand?.logo_url
+            ? <img src={PRODUCT_LOGO.light} alt={site.product_name} className="h-8 w-auto" />
+            : <span className="block text-base font-black text-brand-ink">{site.product_name}</span>}
           {site.landing?.description && <p className="text-slate-500 text-xs leading-relaxed">{site.landing.description}</p>}
           {site.legal_name && <p className="text-xs text-slate-500">{site.legal_name}{site.legal_tax_id ? ` · RUC ${site.legal_tax_id}` : ''}</p>}
         </div>

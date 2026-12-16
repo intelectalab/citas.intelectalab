@@ -698,6 +698,17 @@ export interface components {
                 currency: string;
                 deposit_kept: boolean;
             } | null;
+            review?: {
+                id: string;
+                answered: boolean;
+                stars: number | null;
+                comment: string | null;
+                reply: string | null;
+                shown: boolean;
+                url: string | null;
+                photo: boolean;
+                photo_hidden: boolean;
+            } | null;
         };
         PortalPolicies: {
             waitlist_enabled: boolean;
@@ -902,7 +913,7 @@ export interface components {
             date: string;
             free: number;
             /** @enum {string} */
-            state: "free" | "full" | "closed" | "out";
+            state: "free" | "full" | "closed" | "off" | "out";
             holiday?: string | null;
         };
         PortalAvailability: {

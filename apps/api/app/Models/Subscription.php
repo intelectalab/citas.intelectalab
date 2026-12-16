@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SubscriptionStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -65,11 +66,12 @@ class Subscription extends Model
         'card_authorized_at' => 'datetime',
         'last_charge_failed_at' => 'datetime',
         'cancel_at' => 'datetime',
+        'status' => SubscriptionStatus::class,
     ];
 
     public function isCurrent(): bool
     {
-        return in_array($this->status, ['active', 'trialing'], true)
+        return $this->status->isCurrent()
             && (is_null($this->ends_at) || $this->ends_at->isFuture());
     }
 

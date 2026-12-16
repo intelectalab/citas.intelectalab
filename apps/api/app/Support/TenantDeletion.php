@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\SubscriptionStatus;
 use App\Models\AuditEvent;
 use App\Models\Tenant;
 use Illuminate\Http\Request;
@@ -61,8 +62,8 @@ class TenantDeletion
                 'updated_at'            => now(),
             ]);
 
-            if ($subscription && $subscription->status !== 'canceled') {
-                $subscription->update(['status' => 'canceled', 'canceled_at' => now()] + ['cancel_at' => null]);
+            if ($subscription && $subscription->status !== SubscriptionStatus::Canceled) {
+                $subscription->update(['status' => SubscriptionStatus::Canceled, 'canceled_at' => now()] + ['cancel_at' => null]);
             }
 
             self::closeSessions($tenant->id);

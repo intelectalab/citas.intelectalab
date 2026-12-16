@@ -29,12 +29,12 @@ function revisionOchoCsv(string $content): UploadedFile
 }
 
 describe('revisión en pantalla de la octava tanda', function () {
-    it('el estado de integraciones usa el nombre de la plataforma, no AGENDA360', function () {
+    it('el estado de integraciones usa el nombre de la plataforma, no CitasPro360', function () {
         PlatformSetting::put(['product_name' => 'Citas Lima']);
 
         $texts = collect(IntegrationStatus::platform())->pluck('purpose')->implode(' ');
 
-        expect($texts)->not->toContain('AGENDA360')
+        expect($texts)->not->toContain('CitasPro360')
             ->and($texts)->toContain('Boleta o factura de Citas Lima')
             ->and($texts)->toContain('sitio de Citas Lima');
     });

@@ -19,10 +19,10 @@ function rubroAdmin(): User
 }
 
 describe('plantillas de rubro con esquema', function () {
-    it('las 16 plantillas cumplen el esquema', function () {
+    it('las 17 plantillas cumplen el esquema', function () {
         $types = DB::table('business_types')->get(['slug', 'template']);
 
-        expect($types)->toHaveCount(16);
+        expect($types)->toHaveCount(17);
 
         foreach ($types as $type) {
             expect(TemplateSchema::errors(json_decode((string) $type->template, true)))->toBe([], "La plantilla {$type->slug} no cumple el esquema");

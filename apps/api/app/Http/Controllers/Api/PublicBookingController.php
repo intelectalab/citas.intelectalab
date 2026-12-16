@@ -207,6 +207,10 @@ class PublicBookingController extends PortalController
                 return $response;
             }
 
+            if ($appointmentId = $response->getData(true)['id'] ?? null) {
+                DB::table('appointments')->where('tenant_id', $tenant->id)->where('id', $appointmentId)->update(['new_customer' => !$existing]);
+            }
+
             if (!$existing) {
                 \App\Support\Audit::log($request, 'customer.created', [
                     'tenant'       => $tenant->id,
@@ -224,6 +228,8 @@ class PublicBookingController extends PortalController
             throw $e;
         }
 
+        $inviteSent = !$existing && PublicBooking::invite($tenant, $customer);
+
         $data = $response->getData(true);
         $sameEmail = $customer->email && mb_strtolower(trim((string) ($validated['email'] ?? ''))) === mb_strtolower((string) $customer->email);
 
@@ -232,6 +238,7 @@ class PublicBookingController extends PortalController
                 'email'     => !$existing || $sameEmail ? $customer->email : self::maskEmail($customer->email),
                 'first_use' => !$existing && (bool) $customer->must_change_password,
                 'known'     => (bool) $existing,
+                'invite_sent' => (bool) $inviteSent,
             ],
         ], $response->getStatusCode());
     }

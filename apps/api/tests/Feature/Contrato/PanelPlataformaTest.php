@@ -140,7 +140,7 @@ it('Recomienda y gana, la personalización y los ajustes generales siguen el con
     $this->assertContrato($this->postJson('/api/admin/personalization/maintenance/reset')->assertOk()->json(), 'plataforma', 'LookPayload');
 
     $this->assertContrato($this->getJson('/api/admin/platform-settings')->assertOk()->json(), 'plataforma', 'PlatformSettingsData');
-    $this->assertContrato($this->putJson('/api/admin/platform-settings', ['product_name' => 'AGENDA360', 'support_email' => 'ayuda@plataforma.test', 'impersonation_hours' => 3])->assertOk()->json(), 'plataforma', 'PlatformSettingsData');
+    $this->assertContrato($this->putJson('/api/admin/platform-settings', ['product_name' => 'CitasPro360', 'support_email' => 'ayuda@plataforma.test', 'impersonation_hours' => 3])->assertOk()->json(), 'plataforma', 'PlatformSettingsData');
 });
 
 it('el contrato de la plataforma está completo y sus rutas existen', function () {

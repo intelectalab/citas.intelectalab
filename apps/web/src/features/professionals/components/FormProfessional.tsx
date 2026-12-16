@@ -16,7 +16,7 @@ import { ColorPicker } from '@/features/customers/components/TagChip';
 import { CATEGORY_COLORS } from '@/features/services/services';
 
 import type { ProfesionalesSchemas, ServiciosSchemas, ConfiguracionSchemas } from '@/types/panel';
-const AGENDA_COLORS = ['#022340', ...CATEGORY_COLORS];
+const AGENDA_COLORS = ['#002D5A', ...CATEGORY_COLORS];
 
 interface FutureAppointment {
   id: string;

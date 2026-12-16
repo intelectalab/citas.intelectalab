@@ -240,6 +240,14 @@ class PublicBooking
         return $customer;
     }
 
+    public static function invite(Tenant $tenant, Customer $customer): bool
+    {
+        return $customer->email
+            && !$customer->password_hash
+            && $customer->portal_enabled !== false
+            && AccountSecurity::inviteCustomer($customer, $tenant);
+    }
+
     public static function dependentFor(Tenant $tenant, Customer $customer, array $data): ?string
     {
         $config = $tenant->dependents();

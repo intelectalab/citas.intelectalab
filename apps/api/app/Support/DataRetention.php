@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\SubscriptionStatus;
 use App\Models\Customer;
 use App\Models\PlatformSetting;
 use App\Models\Subscription;
@@ -49,7 +50,7 @@ class DataRetention
         return Rls::bypass(fn () => Tenant::whereNull('data_purged_at')->get()->map(function (Tenant $tenant) {
             $subscription = Subscriptions::latest($tenant->id);
 
-            return $subscription && $subscription->status === 'canceled' && $subscription->canceled_at ? [$tenant, $subscription] : null;
+            return $subscription && $subscription->status === SubscriptionStatus::Canceled && $subscription->canceled_at ? [$tenant, $subscription] : null;
         })->filter()->values());
     }
 

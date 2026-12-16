@@ -15,6 +15,7 @@ class Channels
         'web'       => 'Tu página web',
         'direct'    => 'Directo (sin origen)',
         'portal'    => 'Portal de clientes',
+        'marketplace' => 'Marketplace de CitasPro360',
     ];
 
     public const SOURCES = [

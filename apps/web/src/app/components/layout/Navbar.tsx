@@ -87,12 +87,12 @@ export default function Navbar({ onOpenMenu }: { onOpenMenu?: () => void }) {
             aria-expanded={isOpen}
             className="flex items-center gap-3 rounded-xl pl-1 pr-2 py-1 hover:bg-gray-100 transition-colors cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-full bg-brand text-white flex items-center justify-center font-semibold text-sm">
+            <div className="w-8 h-8 shrink-0 rounded-full bg-brand text-white flex items-center justify-center font-semibold text-sm">
               {initial}
             </div>
-            <span className="hidden sm:block text-left leading-tight">
-              <span className="block text-sm font-semibold text-gray-700">{userName}</span>
-              {context && <span className="block text-[11px] text-slate-500">{context}</span>}
+            <span className="hidden sm:block text-left leading-tight min-w-0 max-w-[200px]">
+              <span className="block text-sm font-semibold text-gray-700 whitespace-nowrap truncate" title={userName}>{userName}</span>
+              {context && <span className="block text-[11px] text-slate-500 whitespace-nowrap truncate" title={context}>{context}</span>}
             </span>
             <ChevronDown size={14} className={`text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
           </button>

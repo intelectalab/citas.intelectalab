@@ -79,7 +79,7 @@ class OnlineBooking
 
         if (!$policy['count_late_cancel'] || $policy['action'] === self::NONE || $appointment->source !== 'online'
             || !$appointment->customer_id || $hoursLeft <= 0 || $hoursLeft >= $policy['window_hours']
-            || in_array($appointment->status, [...AppointmentFlow::RELEASED, AppointmentFlow::COMPLETED], true)) {
+            || $appointment->status->isClosed()) {
             return null;
         }
 

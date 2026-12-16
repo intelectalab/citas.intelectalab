@@ -17,6 +17,7 @@ final class TenantRecords
         'availability_block' => 'availability_blocks',
         'branch'             => 'branches',
         'campaign'           => 'marketing_campaigns',
+        'domain'             => 'tenant_domains',
         'careRecord'         => 'care_records',
         'recordFile'         => 'care_record_files',
         'register'           => 'cash_registers',

@@ -27,6 +27,7 @@ import ReceiptButton from '@/features/billing/components/ReceiptButton';
 import BusinessTypeChangePreview from './BusinessTypeChangePreview';
 import BusinessTypeUndo from './BusinessTypeUndo';
 import { BILLING_STATES, PAYMENT_KINDS, PAYMENT_STATUS, cardLabel, type Billing, type PlanPayment } from '@/features/billing/billing';
+import { rubroOptions } from '@/features/business-types/groups';
 
 type TenantDetailData = EmpresasConsolaSchemas['TenantDetail'];
 
@@ -202,7 +203,7 @@ export default function TenantDetail() {
   }
 
   const status = TENANT_STATUS[detail.status] ?? TENANT_STATUS.inactive;
-  const color = detail.settings?.brand_color || detail.business_type?.color || '#3F768C';
+  const color = detail.settings?.brand_color || detail.business_type?.color || '#016F6A';
   const subscription = detail.subscription;
   const selectedPlan = plans.find((plan) => plan.id === planId);
   const defaultAmount = subscription?.plan && subscription.charge !== undefined && payment.billing_cycle === subscription.billing_cycle
@@ -668,7 +669,7 @@ export default function TenantDetail() {
         <section className={`xl:col-span-4 ${card}`}>
           <CardTitle icon={<Layers size={16} />} title="Rubro" />
           <div className="flex items-center gap-3 mb-4">
-            <span className="p-3 rounded-2xl" style={{ backgroundColor: `${detail.business_type?.color ?? '#3F768C'}1A`, color: detail.business_type?.color ?? '#3F768C' }}>
+            <span className="p-3 rounded-2xl" style={{ backgroundColor: `${detail.business_type?.color ?? '#016F6A'}1A`, color: detail.business_type?.color ?? '#016F6A' }}>
               <Layers size={20} />
             </span>
             <div>
@@ -705,7 +706,7 @@ export default function TenantDetail() {
                   placeholder="Selecciona un rubro"
                   value={businessTypeId}
                   onChange={(e) => setBusinessTypeId(String(e.target.value))}
-                  options={businessTypes.map((type) => ({ value: type.id, label: `${type.name}${type.status !== 'active' ? ' (inactivo)' : ''}` }))}
+                  options={rubroOptions(businessTypes, (type) => `${type.name}${type.status !== 'active' ? ' (inactivo)' : ''}`)}
                 />
                 <button
                   type="button"

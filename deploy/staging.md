@@ -6,7 +6,7 @@ Esta guía deja todo listo para que GitHub despliegue solo. **Mientras no se cre
 
 | Qué pasa | Qué hace GitHub (`.github/workflows/despliegue.yml`) |
 |---|---|
-| Se sube algo a la rama `staging` | Despliega en staging, corre los recorridos en el navegador contra staging y mide la carga (k6). |
+| Se sube algo a la rama `staging` | Despliega en staging, corre los recorridos en el navegador contra staging, mide la carga (k6) y la velocidad de la web con Lighthouse (ver abajo). |
 | Se crea una etiqueta que empieza con `v` (por ejemplo `v1.0.0`) | Despliega en producción **después de que alguien lo apruebe** en GitHub. |
 | Botón «Run workflow» en Actions | Permite elegir staging o producción a mano. |
 
@@ -35,6 +35,7 @@ GitHub → el repositorio → Settings → Secrets and variables → Actions.
 | `STAGING_SSH_PORT` | Puerto SSH si no es 22 | No |
 | `STAGING_CARGA_EMAIL` | Correo de una cuenta de prueba en staging para medir agenda y cobro | No |
 | `STAGING_CARGA_PASSWORD` | Su contraseña | No |
+| `STAGING_BASIC_AUTH` | `usuario:contraseña` del candado de nginx de staging, para que Lighthouse pueda entrar | Solo si staging tiene `auth_basic` en la web |
 | `PROD_SSH_HOST` | Dirección del servidor de producción | Sí, para producción |
 | `PROD_SSH_USER` | Usuario SSH de producción | Sí, para producción |
 | `PROD_SSH_KEY` | Llave privada SSH de producción | Sí, para producción |
@@ -45,7 +46,7 @@ GitHub → el repositorio → Settings → Secrets and variables → Actions.
 
 | Nombre exacto | Valor por defecto si no se crea | Para qué |
 |---|---|---|
-| `STAGING_URL` | (ninguno) | Dirección de staging, por ejemplo `https://staging.citas.intelectalab.com`. Sin ella no se corren recorridos ni carga. |
+| `STAGING_URL` | (ninguno) | Dirección de staging, por ejemplo `https://staging.citaspro360.com`. Sin ella no se corren recorridos ni carga. |
 | `STAGING_API_URL` | `<STAGING_URL>/api` | Solo si la API está en otro dominio. |
 | `STAGING_APP_DIR` | `/var/www/citas-staging` | Carpeta del sistema en el servidor. |
 | `STAGING_APP_USER` | `citas` | Usuario que corre PHP y la web. |
@@ -68,11 +69,11 @@ GitHub → Settings → Environments → New environment → `produccion` → «
 
 Pasos para quien administra el servidor. **No se han hecho.** Siguen las reglas del servidor compartido (no tocar los otros sistemas, `nginx -t` antes de recargar).
 
-1. DNS: registro `A` de `staging.citas.intelectalab.com` hacia el servidor.
+1. DNS: registro `A` de `staging.citaspro360.com` hacia el servidor.
 2. Copia del código: `git clone` del repositorio en `/var/www/citas-staging` (dueño `citas`), rama `staging`.
 3. Base: `createdb -O citas citas_staging` (PostgreSQL). Solo datos de muestra: `php8.4 artisan migrate --force` y `php8.4 artisan db:seed --force`. **Nunca copiar ahí datos reales de clientes.**
 4. `apps/api/.env`: copiar el de producción y cambiar `APP_URL`, `FRONTEND_URL`, `DB_DATABASE=citas_staging`, `APP_ENV=staging`, correo en modo de prueba y todas las integraciones en modo simulado (sin claves reales).
-5. `apps/web/.env.production`: `NEXT_PUBLIC_API_URL=https://staging.citas.intelectalab.com/api` y `NEXT_PUBLIC_SITE_URL=https://staging.citas.intelectalab.com`.
+5. `apps/web/.env.production`: `NEXT_PUBLIC_API_URL=https://staging.citaspro360.com/api` y `NEXT_PUBLIC_SITE_URL=https://staging.citaspro360.com`.
 6. Web en otro puerto (por ejemplo 3101) con su propio programa de supervisor:
 
 ```ini
@@ -91,13 +92,33 @@ redirect_stderr=true
 8. Llave de despliegue: generar una llave nueva (`ssh-keygen -t ed25519 -f despliegue`), poner la pública en `~/.ssh/authorized_keys` del usuario que usará GitHub y la privada en el secreto `STAGING_SSH_KEY`.
 9. Cron del programador de tareas de staging en el crontab de `citas` (igual que producción, con la carpeta de staging).
 
+### Velocidad de la web (Lighthouse CI)
+
+Tras cada despliegue a staging, el trabajo «Velocidad de la web en staging» mide la portada, `/precios` y `/rubros` como un celular de gama media (3 pasadas, se toma la del medio). Los umbrales están en `.lighthouserc.yml` y, si alguno se pasa, el flujo queda en rojo:
+
+| Métrica del kit (SEO-04) | Qué mide Lighthouse en laboratorio | Límite |
+|---|---|---|
+| LCP < 2,5 s | Largest Contentful Paint | 2 500 ms |
+| CLS < 0,1 | Cumulative Layout Shift | 0,1 |
+| INP < 200 ms | Total Blocking Time (TBT) | 200 ms |
+
+INP solo se mide con personas reales tocando la página; en una prueba automática no hay toques, por eso Lighthouse usa TBT, que mide lo mismo de fondo: cuánto rato el navegador queda ocupado y no podría responder. Google recomienda TBT ≤ 200 ms como equivalente de laboratorio. El INP real se ve después en Search Console (Core Web Vitals) con visitas de verdad.
+
+Si falta la variable `STAGING_URL`, el trabajo no mide nada y deja un aviso amarillo; no pone el flujo en rojo. Los informes completos quedan como artefacto `lighthouse-staging` (30 días).
+
+Para medir desde una computadora (carpeta del repositorio):
+
+```powershell
+npx --yes @lhci/cli@0.17 autorun --config=.lighthouserc.yml --collect.url=https://staging.citaspro360.com/ --collect.url=https://staging.citaspro360.com/precios
+```
+
 ### Recorridos contra staging desde una computadora
 
 ```bash
 # en el servidor de staging (ssh licoria), crea las cuentas de prueba:
 cd /var/www/citas-staging/apps/api && sudo -u citas -H env E2E_STAGING=si php8.4 ../../e2e/support/prepare.php > /tmp/data.json
 # en tu computadora, copia ese archivo a e2e/.cache/data.json y luego, dentro de la carpeta e2e:
-BASE_URL=https://staging.citas.intelectalab.com node run.mjs --remote
+BASE_URL=https://staging.citaspro360.com node run.mjs --remote
 ```
 
 `prepare.php` cambia la contraseña de las cuentas de muestra y abre el horario del día de la barbería de muestra: por eso solo acepta bases que terminen en `_test`, `_demo` o `_staging` (esta última solo con `E2E_STAGING=si`).

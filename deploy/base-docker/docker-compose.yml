@@ -8,6 +8,7 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en .env}
       CITAS_DB_PASSWORD: ${CITAS_DB_PASSWORD:?falta CITAS_DB_PASSWORD en .env}
+      CITAS_APP_DB_PASSWORD: ${CITAS_APP_DB_PASSWORD:-}
       PGBACKREST_REPO1_RETENTION_FULL: ${PITR_DIAS:-14}
     env_file:
       - path: s3.env
@@ -51,6 +52,41 @@ services:
       timeout: 5s
       retries: 6
 
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    profiles: ["colas"]
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:-sin-clave-revisar-env}
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 200mb
+      - --maxmemory-policy
+      - noeviction
+    ports:
+      - "127.0.0.1:${REDIS_PUERTO:-6390}:6379"
+    volumes:
+      - redis_data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+
 volumes:
   pg_data:
     name: citas_pg_data
+  redis_data:
+    name: citas_redis_data

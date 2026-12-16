@@ -9,8 +9,8 @@ C=citas-postgres-1
 
 echo "== 1. Archivos en $DIR"
 mkdir -p "$DIR/initdb" "$DIR/estado"
-cp "$ORIGEN"/{Dockerfile,docker-compose.yml,pgbackrest.conf,copia.sh,pasar-datos.sh,volver-a-un-minuto.sh,s3.env.ejemplo} "$DIR/"
-cp "$ORIGEN/initdb/10-citas.sh" "$DIR/initdb/"
+cp "$ORIGEN"/{Dockerfile,docker-compose.yml,pgbackrest.conf,copia.sh,pasar-datos.sh,volver-a-un-minuto.sh,rol-app.sh,s3.env.ejemplo} "$DIR/"
+cp "$ORIGEN/initdb/10-citas.sh" "$ORIGEN/initdb/rol-app.psql" "$DIR/initdb/"
 chmod 700 "$DIR" "$DIR/estado"
 chmod 755 "$DIR"/*.sh "$DIR/initdb/10-citas.sh"
 

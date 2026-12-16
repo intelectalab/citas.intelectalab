@@ -30,13 +30,9 @@ export default function SiteMotion() {
       el.querySelectorAll<HTMLElement>('[data-count]').forEach(countUp);
     };
 
-    items.forEach((el) => {
-      if (el.getBoundingClientRect().top < window.innerHeight * 0.92) show(el);
-    });
-    root.classList.add('motion-ready');
-
     if (!('IntersectionObserver' in window)) {
       items.forEach(show);
+      root.classList.add('motion-ready');
       return;
     }
 
@@ -47,9 +43,10 @@ export default function SiteMotion() {
           observer.unobserve(entry.target);
         }
       });
+      root.classList.add('motion-ready');
     }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
 
-    items.filter((el) => !el.hasAttribute('data-shown')).forEach((el) => observer.observe(el));
+    items.forEach((el) => observer.observe(el));
 
     return () => {
       observer.disconnect();

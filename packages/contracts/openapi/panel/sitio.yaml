@@ -379,7 +379,7 @@ components:
               type: string
     SiteSettingsData:
       type: object
-      required: [values, defaults, legal_pages, cms_enabled]
+      required: [values, defaults, legal_pages]
       properties:
         values:
           $ref: '#/components/schemas/SiteSettings'
@@ -389,8 +389,6 @@ components:
           type: object
           additionalProperties:
             type: string
-        cms_enabled:
-          type: boolean
     AdminPostsList:
       type: object
       required: [ready, items, business_types]

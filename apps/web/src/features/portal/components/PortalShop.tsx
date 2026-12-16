@@ -17,6 +17,9 @@ export type ShopData = PortalSchemas['ShopData'];
 
 type ShopCoupon = PortalSchemas['ShopCoupon'];
 
+export const shopPointsOff = (price: number, points: ShopData['points'] | null | undefined) =>
+  points && points.can_redeem ? Math.round(Math.min(points.value, price) * 100) / 100 : 0;
+
 export default function PortalShop({ data, onPaid }: { data: ShopData; onPaid?: (name: string) => void }) {
   const router = useRouter();
   const [branchId, setBranchId] = useState(data.branches.length === 1 ? data.branches[0].id : '');
@@ -120,25 +123,31 @@ export default function PortalShop({ data, onPaid }: { data: ShopData; onPaid?: 
         {error && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">{error}</p>}
       </div>
       <ul className="border-t border-slate-100 divide-y divide-slate-100">
-        {data.packages.map((pkg) => (
+        {data.packages.map((pkg) => {
+          const base = coupons[pkg.id] ? coupons[pkg.id].total : pkg.price;
+          const pointsOff = shopPointsOff(base, usePoints ? data.points : null);
+          const toPay = Math.round((base - pointsOff) * 100) / 100;
+
+          return (
           <li key={pkg.id} className="px-5 py-4 space-y-2" data-shop-package={pkg.name}>
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-3 max-sm:flex-col max-sm:gap-1">
               <div className="min-w-0">
                 <span className="block text-sm font-bold text-slate-800">{pkg.name}</span>
                 <span className="block text-xs text-slate-500">{pkg.items.map((i) => `${i.sessions} × ${i.name}`).join(' · ')}</span>
                 <span className="block text-xs text-slate-500">Válido {pkg.validity_days} {pkg.validity_days === 1 ? 'día' : 'días'} desde la compra</span>
               </div>
-              <div className="text-right shrink-0">
-                {coupons[pkg.id] ? (
+              <div className="text-right shrink-0 max-sm:text-left">
+                {coupons[pkg.id] || pointsOff > 0 ? (
                   <>
                     <span className="block text-xs text-slate-500 line-through tabular-nums">{money(pkg.price, pkg.currency)}</span>
-                    <span className="block text-base font-black text-brand-ink tabular-nums" data-coupon-price>{money(coupons[pkg.id].total, pkg.currency)}</span>
-                    <span className="block text-xs font-semibold text-emerald-700">Con tu cupón: {money(coupons[pkg.id].discount, pkg.currency)} menos</span>
+                    <span className="block text-base font-black text-brand-ink tabular-nums" data-coupon-price>{money(toPay, pkg.currency)}</span>
+                    {coupons[pkg.id] && <span className="block text-xs font-semibold text-emerald-700">Con tu cupón: {money(coupons[pkg.id].discount, pkg.currency)} menos</span>}
+                    {pointsOff > 0 && <span className="block text-xs font-semibold text-emerald-700" data-points-off>{toPay === 0 ? 'Lo pagas todo con tus puntos' : `Con tus puntos: ${money(pointsOff, pkg.currency)} menos`}</span>}
                   </>
                 ) : (
                   <span className="block text-base font-black text-brand-ink tabular-nums">{money(pkg.price, pkg.currency)}</span>
                 )}
-                {pkg.savings > 0 && <span className="block text-xs font-semibold text-emerald-700">{coupons[pkg.id] ? 'Además, el paquete ya te ahorra' : 'Ahorras'} {money(pkg.savings, pkg.currency)} ({pkg.savings_percent} %)</span>}
+                {pkg.savings > 0 && <span className="block text-xs font-semibold text-emerald-700">{coupons[pkg.id] || pointsOff > 0 ? 'Además, el paquete ya te ahorra' : 'Ahorras'} {money(pkg.savings, pkg.currency)} ({pkg.savings_percent} %)</span>}
               </div>
             </div>
             {pkg.description && <p className="text-xs text-slate-600">{pkg.description}</p>}
@@ -158,7 +167,8 @@ export default function PortalShop({ data, onPaid }: { data: ShopData; onPaid?: 
               </button>
             </div>
           </li>
-        ))}
+          );
+        })}
       </ul>
       <p className="px-5 py-3 text-[11px] text-slate-500 border-t border-slate-100">Al comprar aceptas las condiciones del paquete. Para devoluciones, comunícate con nosotros.</p>
     </section>

@@ -28,6 +28,7 @@ class PlatformLog
         'tenant.purge_warning'         => ['Avisó que se borrarán los datos de la empresa', 'companies'],
         'tenant.data_purged'           => ['Borró los datos personales de una empresa dada de baja', 'companies'],
         'tenant.deleted_after_term'    => ['Borró la empresa al cumplirse el plazo pedido desde la consola', 'companies'],
+        'platform.rls_bypass'         => ['Entró a los datos de todas las empresas, sin el filtro de una sola', 'platform'],
     ];
 
     public static function format(int $number): string

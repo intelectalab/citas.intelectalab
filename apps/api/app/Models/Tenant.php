@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\SubscriptionStatus;
+use App\Enums\AppointmentStatus;
 use App\Support\Inactive;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -44,6 +46,8 @@ class Tenant extends Model
         'modules_off',
         'business_profile',
         'business_profile_synced_at',
+        'subdomain',
+        'subdomain_changed_at',
     ];
 
     protected $casts = [
@@ -51,6 +55,7 @@ class Tenant extends Model
         'billing' => 'array',
         'business_profile' => 'array',
         'business_profile_synced_at' => 'datetime',
+        'subdomain_changed_at' => 'datetime',
     ];
 
     public const PROFILE_PARTS = ['vocabulary', 'default_rules', 'dependents'];
@@ -60,6 +65,10 @@ class Tenant extends Model
         static::creating(function (Tenant $tenant) {
             if (empty($tenant->code)) {
                 $tenant->code = static::generateCode();
+            }
+
+            if (empty($tenant->subdomain) && \App\Support\TenantSites::ready()) {
+                $tenant->subdomain = \App\Support\TenantSites::suggestFor((string) $tenant->name);
             }
 
             if ($tenant->business_type_id && is_null($tenant->business_profile)) {
@@ -247,7 +256,7 @@ class Tenant extends Model
                 ->tap(fn ($q) => Inactive::skip($q, 'status_id'))
                 ->count(),
             'appointments_month' => DB::table('appointments')->where('tenant_id', $this->id)->where('starts_at', '>=', $monthStart->toIso8601String())->where('starts_at', '<', $monthEnd->toIso8601String())
-                ->where('status', '!=', 'cancelled')
+                ->where('status', '!=', AppointmentStatus::Cancelled)
                 ->count(),
             'whatsapp_month'        => \App\Support\MessageQuota::used($this, 'whatsapp'),
             'campaign_emails_month' => \App\Support\MessageQuota::used($this, 'campaign_email'),
@@ -457,7 +466,7 @@ class Tenant extends Model
     public function activeSubscription(): HasOne
     {
         return $this->hasOne(Subscription::class)
-            ->whereIn('status', ['active', 'trialing'])
+            ->whereIn('status', [SubscriptionStatus::Active, SubscriptionStatus::Trialing])
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhereRaw(\App\Support\Subscriptions::graceSql()))
             ->latest('starts_at');
     }
@@ -475,5 +484,12 @@ class Tenant extends Model
     public function settings(): HasOne
     {
         return $this->hasOne(TenantSetting::class, 'tenant_id');
+    }
+
+    public function allowsCustomerSignup(): bool
+    {
+        $settings = $this->settings;
+
+        return !$settings instanceof TenantSetting || $settings->allow_customer_signup !== false;
     }
 }

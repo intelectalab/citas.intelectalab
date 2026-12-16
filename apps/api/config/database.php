@@ -96,6 +96,12 @@ return [
         'update_date_on_publish' => true,
     ],
 
+    'owner' => [
+        'username' => env('DB_MIGRATE_USERNAME'),
+        'password' => env('DB_MIGRATE_PASSWORD'),
+        'commands' => ['migrate', 'migrate:*', 'db:wipe', 'db:seed', 'db:demo', 'schema:dump'],
+    ],
+
     'redis' => [
 
         'client' => env('REDIS_CLIENT', 'phpredis'),

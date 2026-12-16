@@ -1052,7 +1052,6 @@ components:
             - {type: object, required: [maintenance], properties: {maintenance: {$ref: '#/components/schemas/LookMaintenance'}}}
         product: {type: object, required: [product_name, accent_color], properties: {product_name: {type: string}, accent_color: {type: string}}}
         defaults: {type: object, additionalProperties: {}}
-        cms_enabled: {type: boolean}
     PlatformSettingsValues:
       type: object
       required: [product_name, support_email, accent_color, usage_warning_percent, usage_danger_percent, allow_tenant_signup, impersonation_hours, mfa_tenant_admins, mfa_platform, legal_name, legal_tax_id, legal_address]

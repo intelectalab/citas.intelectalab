@@ -13,6 +13,8 @@ export type RangeProfessional = AgendaSchemas['AgendaRangeProfessional'];
 
 export type RangePayload = AgendaSchemas['AgendaRange'];
 
+export const branchOf = (appointment: object) => ('branch_name' in appointment && typeof appointment.branch_name === 'string' ? appointment.branch_name : '');
+
 export const WEEKDAY_NAMES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 export const weekdayOf = (date: string) => new Date(`${date}T12:00:00`).getDay();
@@ -271,7 +273,7 @@ export function AgendaWeek({ data, days, appointments, professionalId, colors, i
                       }}
                       onDragEnd={() => { dragging.current = null; setDropTarget(null); }}
                       onClick={(event) => { event.stopPropagation(); onOpen(appointment.id); }}
-                      title={`${timeOf(appointment.starts_at)} · ${appointment.customer?.name ?? ''} · ${appointment.service?.name ?? ''} · ${appointment.professional?.display_name ?? ''}${appointment.room ? ` · ${appointment.room.name}` : ''} · ${appointment.status_name}`}
+                      title={`${timeOf(appointment.starts_at)} · ${appointment.customer?.name ?? ''} · ${appointment.service?.name ?? ''} · ${appointment.professional?.display_name ?? ''}${appointment.room ? ` · ${appointment.room.name}` : ''}${branchOf(appointment) ? ` · ${branchOf(appointment)}` : ''} · ${appointment.status_name}`}
                       className={`absolute rounded-md border px-1.5 py-0.5 text-left overflow-hidden shadow-xs hover:shadow-md transition-shadow ${appointment.can_reschedule ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${style.block} ${RELEASED.includes(appointment.status) ? 'opacity-70' : ''}`}
                       style={{
                         top: from + 1,

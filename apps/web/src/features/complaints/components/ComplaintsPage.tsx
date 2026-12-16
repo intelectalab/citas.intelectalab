@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { BookOpenText, Check, Copy } from 'lucide-react';
 import { api } from '@/lib/axios';
 import Badge from '@/app/components/common/Badge';
@@ -42,7 +42,8 @@ export default function ComplaintsPage({ platform = false }: { platform?: boolea
 
   useEffect(() => { load(); }, [load]);
 
-  const publicUrl = typeof window === 'undefined' ? '' : `${window.location.origin}/reclamaciones${code ? `/${code}` : ''}`;
+  const origin = useSyncExternalStore(() => () => {}, () => window.location.origin, () => '');
+  const publicUrl = origin ? `${origin}/reclamaciones${code ? `/${code}` : ''}` : '';
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(publicUrl);

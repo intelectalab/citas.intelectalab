@@ -63,7 +63,7 @@ it('las atendidas sin cobrar siguen listadas al encender cobrar antes de atender
     $cita = ($this->cita)();
     $this->travelTo(\Illuminate\Support\Carbon::parse($this->at($this->co->tenant, '10:30'), 'America/Lima'));
     ($this->atender)($cita['id']);
-    expect(Appointment::find($cita['id'])->status)->toBe('completed');
+    expect(Appointment::find($cita['id'])->status)->toBe(\App\Enums\AppointmentStatus::Completed);
 
     $this->setRules($this->co->tenant, ['pos.pay_before_service' => true]);
 
@@ -193,7 +193,7 @@ describe('atender sin pago por excepción', function () {
     it('con motivo deja atender y lo registra', function () {
         ($this->pasar)($this->c['id'], 'in_progress', ['pay_later_reason' => 'Urgencia, paga al salir'])->assertOk();
 
-        expect(Appointment::find($this->c['id'])->status)->toBe('in_progress')
+        expect(Appointment::find($this->c['id'])->status)->toBe(\App\Enums\AppointmentStatus::InProgress)
             ->and(DB::table('audit_events')->where('action', 'appointment.pay_later')->exists())->toBeTrue();
     });
 

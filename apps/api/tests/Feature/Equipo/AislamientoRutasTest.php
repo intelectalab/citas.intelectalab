@@ -21,6 +21,8 @@ const NOT_A_RECORD = [
 ];
 
 const JUSTIFIED_ROUTES = [
+    'GET api/marketplace/photos/{photo}'    => 'La foto se busca dentro de la configuración de la propia empresa (tenant_settings.marketplace): no hay forma de nombrar la de otra.',
+    'DELETE api/marketplace/photos/{photo}' => 'La foto se busca dentro de la configuración de la propia empresa (tenant_settings.marketplace): no hay forma de nombrar la de otra.',
     'POST api/announcements/{announcement}/dismiss' => 'Los anuncios son de la plataforma y los ven todas las empresas; ocultarlo solo cambia la vista de quien lo cierra.',
 ];
 
@@ -266,7 +268,8 @@ it('ninguna ruta del portal deja ver, cambiar ni cancelar registros de otra empr
     $extras = otherTenantExtras($this, $other, $servicio, $pro, $clienta);
 
     \App\Models\CustomerDependent::create(['tenant_id' => $other->tenant->id, 'customer_id' => $clienta->id, 'name' => 'Mascota ajena', 'kind' => 'pet', 'status' => 'active']);
-    $tables = ['appointment' => 'appointments', 'class' => 'class_sessions', 'link' => 'payment_links', 'sale' => 'sales', 'quote' => 'quotes', 'plan' => 'package_plans', 'entry' => 'waitlist_entries', 'dependent' => 'customer_dependents', 'record' => 'care_records'];
+    DB::table('surveys')->insert(['id' => (string) \Illuminate\Support\Str::uuid(), 'tenant_id' => $other->tenant->id, 'appointment_id' => $cita, 'customer_id' => $clienta->id, 'token' => \Illuminate\Support\Str::random(40), 'status' => 'answered', 'score' => 9, 'comment' => 'Ajena', 'publish_consent' => true, 'answered_at' => now(), 'send_at' => now(), 'expires_at' => now()->addDays(7), 'created_at' => now(), 'updated_at' => now()]);
+    $tables = ['survey' => 'surveys', 'appointment' => 'appointments', 'class' => 'class_sessions', 'link' => 'payment_links', 'sale' => 'sales', 'quote' => 'quotes', 'plan' => 'package_plans', 'entry' => 'waitlist_entries', 'dependent' => 'customer_dependents', 'record' => 'care_records'];
     $foreign = [$cita, $venta['id'], $clienta->id, $servicio->id, $extras['quote'], $extras['class']];
     $leaks = [];
     $uncovered = [];

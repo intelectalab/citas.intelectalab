@@ -6,6 +6,7 @@ import { clip, jsonLd, money, siteUrl, type WebPlan } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
 import { MODULE_LABELS, OPTIONAL_MODULE_KEYS, ensureModuleCatalog, type ModuleRow } from '@/lib/modules';
 import { webGet } from '@/features/web/web';
+import { shareImages } from '@/lib/brand';
 
 export const revalidate = 60;
 
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = `Precios y planes${from ? ` desde ${from.currency_symbol ?? 'S/'} ${from.price_monthly} al mes` : ''}`;
   const description = clip(`${site.texts.pricing_text || 'Planes por mes o por año.'} Compara ${plans.map((plan) => plan.name).join(', ')} y empieza con la prueba gratis.`);
 
-  return { title, description, alternates: { canonical: '/precios' }, openGraph: { title, description, url: '/precios' } };
+  return { title, description, alternates: { canonical: '/precios' }, openGraph: { title, description, url: '/precios', images: shareImages(site.product_name) } };
 }
 
 const LIMITS: { key: string; label: string; unit?: string }[] = [

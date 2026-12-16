@@ -83,7 +83,7 @@ export function TenantSelectModal({
                     >
                       <span
                         className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0"
-                        style={{ backgroundColor: account.color ?? '#022340' }}
+                        style={{ backgroundColor: account.color ?? '#002D5A' }}
                       >
                         <Building2 className="w-5 h-5" />
                       </span>

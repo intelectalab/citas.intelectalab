@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 
 class AppointmentLinks
@@ -17,7 +18,7 @@ class AppointmentLinks
 
     public static function expiredReason(Appointment $appointment): ?string
     {
-        if ($appointment->status === 'cancelled') {
+        if ($appointment->status === AppointmentStatus::Cancelled) {
             return 'cancelled';
         }
 

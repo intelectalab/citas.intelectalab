@@ -7,6 +7,7 @@ import type { PortalAppointment, PortalPolicies } from '../portal';
 import { cancelTimeline, deadlineText } from '../cancelTimeline';
 import CancelTimelineBox from './CancelTimelineBox';
 import { money } from '@/features/sales/sales';
+import PortalReviewBox from '@/features/marketplace/panel/PortalReviewBox';
 
 interface PortalAppointmentCardProps {
   appointment: PortalAppointment;
@@ -24,6 +25,7 @@ interface PortalAppointmentCardProps {
 
 export default function PortalAppointmentCard({ appointment, featured = false, busy = false, onConfirm, onReschedule, onCancel, onMiss = 'notify', arriveMinutes = 0, windowHours, contactPhone, policies }: PortalAppointmentCardProps) {
   const date = dateOf(appointment.starts_at);
+  const review = appointment.review ?? null;
   const hasActions = appointment.can_confirm || appointment.can_reschedule || appointment.can_cancel;
   const hoursLeft = (new Date(appointment.starts_at).getTime() - Date.now()) / 3600000;
   const timeline = policies && appointment.is_upcoming && ['pending', 'confirmed'].includes(appointment.status) && !appointment.deposit?.outcome
@@ -183,6 +185,8 @@ export default function PortalAppointmentCard({ appointment, featured = false, b
           )}
         </div>
       )}
+
+      {review && <PortalReviewBox review={review} />}
     </article>
   );
 }

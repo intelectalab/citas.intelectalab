@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AppointmentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\AppointmentStatusHistory;
@@ -54,7 +55,7 @@ class DashboardController extends Controller
         $who = fn (?Appointment $a) => $a ? ($a->dependent?->name ?? ($a->customer ? \App\Support\Person::name($a->customer) : null)) : null;
 
         $today = $between($appointments(), $dayStart, $dayEnd)->with(['customer', 'dependent', 'service', 'professional', 'branch'])->orderBy('starts_at')->get();
-        $active = $today->whereNotIn('status', AppointmentFlow::RELEASED);
+        $active = $today->whereNotIn('status', AppointmentStatus::RELEASED);
         $completed = $today->where('status', AppointmentFlow::COMPLETED);
         $lastWeek = $between($appointments(), $dayStart->copy()->subWeek(), $dayEnd->copy()->subWeek())->whereNotIn('status', AppointmentFlow::RELEASED)->count();
 
@@ -79,7 +80,7 @@ class DashboardController extends Controller
             'occupancy' => ($work['by_pro'][$id] ?? 0) > 0 ? min(100, (int) round(($bookedByPro[$id] ?? 0) * 100 / $work['by_pro'][$id])) : null,
         ])->filter(fn ($row) => $row['name'] !== null)->sortByDesc(fn ($row) => $row['occupancy'] ?? -1)->values()->all();
 
-        $upcoming = $today->filter(fn (Appointment $a) => in_array($a->status, self::OPEN, true) && $a->ends_at->gte($now))->take(8)->values();
+        $upcoming = $today->filter(fn (Appointment $a) => $a->status->isOpen() && $a->ends_at->gte($now))->take(8)->values();
         $branches = $own ? collect() : $active->groupBy('branch_id')->map(fn ($group) => ['name' => $group->first()->branch?->name, 'count' => $group->count()])->sortByDesc('count')->values();
 
         $monthAgo = $dayStart->copy()->subDays($days - 1);
@@ -178,7 +179,7 @@ class DashboardController extends Controller
                 'waiting'      => $today->where('status', AppointmentFlow::CHECKED_IN)->count(),
                 'in_progress'  => $today->where('status', AppointmentFlow::IN_PROGRESS)->count(),
                 'to_confirm'   => $today->where('status', AppointmentFlow::PENDING)->filter(fn (Appointment $a) => $a->starts_at->gte($now))->count(),
-                'released'     => $today->whereIn('status', AppointmentFlow::RELEASED)->count(),
+                'released'     => $today->whereIn('status', AppointmentStatus::RELEASED)->count(),
                 'occupancy'    => $scheduled > 0 ? min(100, (int) round($booked * 100 / $scheduled)) : null,
                 'occupancy_by_professional' => $byProfessional,
                 'branches'     => $branches,
@@ -189,7 +190,7 @@ class DashboardController extends Controller
                     'service'      => $a->service?->name,
                     'professional' => $a->professional?->display_name,
                     'branch'       => $a->branch?->name,
-                    'status'       => $a->status,
+                    'status'       => $a->status->value,
                     'status_name'  => AppointmentFlow::name($tenant, $a->status),
                     'source'       => \App\Support\HomeBoard::source($a->source),
                     'customer_id'  => $a->customer_id,

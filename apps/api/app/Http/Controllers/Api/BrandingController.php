@@ -152,6 +152,18 @@ class BrandingController extends Controller
         ]);
     }
 
+    public function signupSite(string $slug)
+    {
+        $tenant = \App\Support\PublicBooking::tenant($slug);
+        abort_if(!$tenant || !$tenant->allowsCustomerSignup(), 404, \App\Http\Controllers\Auth\RegisterCustomerController::CLOSED);
+
+        return response()->json([
+            'name'    => $tenant->name,
+            'logo'    => Branding::present($tenant)['logo_url'],
+            'privacy' => PortalLook::privacyHtml($tenant),
+        ]);
+    }
+
     public function show(Request $request)
     {
         return response()->json($this->payload($request, $this->tenant($request)));
@@ -161,7 +173,7 @@ class BrandingController extends Controller
     {
         $tenant = $this->tenant($request, 'settings.edit');
         $hex = ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'];
-        $message = 'Escribe el color como # y seis letras o números, por ejemplo #3F768C.';
+        $message = 'Escribe el color como # y seis letras o números, por ejemplo #01C6BC.';
 
         $validated = $request->validate([
             'primary'    => $hex,

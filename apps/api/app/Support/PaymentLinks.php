@@ -1220,7 +1220,7 @@ class PaymentLinks
 
     public static function staffDeposit(Tenant $tenant, Appointment $appointment, ?object $sale): ?float
     {
-        if (!self::available($tenant) || !in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true) || !$appointment->starts_at->isFuture() || ($sale && (float) $sale->paid > 0)) {
+        if (!self::available($tenant) || !$appointment->status->isReschedulable() || !$appointment->starts_at->isFuture() || ($sale && (float) $sale->paid > 0)) {
             return null;
         }
 
@@ -1232,7 +1232,7 @@ class PaymentLinks
 
     public static function releaseNotice(Tenant $tenant, Appointment $appointment): ?array
     {
-        if (in_array($appointment->status, [...AppointmentFlow::RELEASED, AppointmentFlow::COMPLETED], true)) {
+        if ($appointment->status->isClosed()) {
             return null;
         }
 

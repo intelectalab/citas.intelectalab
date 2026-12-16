@@ -4,19 +4,19 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, CalendarClock, Clock } from 'lucide-react';
 import { CompanyBlogShell, CompanyPostCards, companyBlogPost } from '@/features/booking/components/CompanyBlog';
 import CountPostView from '@/features/booking/components/CountPostView';
-import { jsonLd, shortDate } from '@/features/web/web';
+import { jsonLd, shortDate, siteOfSlug } from '@/features/web/web';
 import { sanitizeHtml } from '@/lib/richText';
 
 export const revalidate = 60;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; post: string }> }): Promise<Metadata> {
   const { slug, post: postSlug } = await params;
-  const data = await companyBlogPost(slug, postSlug);
+  const [data, site] = await Promise.all([companyBlogPost(slug, postSlug), siteOfSlug(slug)]);
   if (!data) return { title: 'Artículo no encontrado', robots: { index: false } };
   const { post, company } = data;
   const title = post.seo_title || `${post.title} · ${company.name}`;
   const description = post.seo_description || post.excerpt || undefined;
-  const url = `/reservar/${company.slug}/blog/${post.slug}`;
+  const url = `${site?.canonical_url ?? `/reservar/${company.slug}`}/blog/${post.slug}`;
 
   return {
     title: { absolute: title },

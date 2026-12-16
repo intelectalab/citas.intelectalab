@@ -716,6 +716,33 @@ components:
             deposit_kept:
               type: boolean
           nullable: true
+        review:
+          type: object
+          nullable: true
+          required: [id, answered, stars, comment, reply, shown, url, photo, photo_hidden]
+          properties:
+            id:
+              type: string
+            answered:
+              type: boolean
+            stars:
+              type: integer
+              nullable: true
+            comment:
+              type: string
+              nullable: true
+            reply:
+              type: string
+              nullable: true
+            shown:
+              type: boolean
+            url:
+              type: string
+              nullable: true
+            photo:
+              type: boolean
+            photo_hidden:
+              type: boolean
     PortalPolicies:
       type: object
       required:
@@ -1338,6 +1365,7 @@ components:
             - free
             - full
             - closed
+            - 'off'
             - out
         holiday:
           type: string

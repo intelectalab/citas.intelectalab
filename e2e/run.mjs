@@ -154,7 +154,7 @@ function startServers() {
 
 async function remote() {
   if (!REMOTE) {
-    console.error('Para correr contra staging pon BASE_URL (por ejemplo https://staging.citas.intelectalab.com).');
+    console.error('Para correr contra staging pon BASE_URL (por ejemplo https://staging.citaspro360.com).');
     process.exit(1);
   }
 

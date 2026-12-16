@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 1x7ebsbPi2EGngnn7SDlBpxfc23M7NJXmzwKYKrda0JcJnyAnWOW8TxrXqypHnQ
+\restrict ikcep1hh6fJdNFKpz0Nc6aD67fNVdCDogHiTr6pWbetN7Q6JqSiyO36d9Z8Q31p
 
 -- Dumped from database version 17.11
 -- Dumped by pg_dump version 17.11
@@ -126,6 +126,64 @@ CREATE FUNCTION public.app_tenant_id() RETURNS uuid
 
 
 --
+-- Name: appointments_buffer_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.appointments_buffer_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    DECLARE
+        own_before integer;
+        own_after integer;
+        clash text;
+    BEGIN
+        IF NOT NEW.buffer_guard OR NEW.professional_id IS NULL OR NEW.status IN ('cancelled', 'no_show') THEN
+            RETURN NEW;
+        END IF;
+
+        IF TG_OP = 'UPDATE'
+            AND NEW.starts_at = OLD.starts_at
+            AND NEW.ends_at = OLD.ends_at
+            AND NEW.professional_id IS NOT DISTINCT FROM OLD.professional_id
+            AND NEW.service_id IS NOT DISTINCT FROM OLD.service_id
+            AND OLD.status NOT IN ('cancelled', 'no_show') THEN
+            RETURN NEW;
+        END IF;
+
+        PERFORM pg_advisory_xact_lock(hashtext('appointments:' || NEW.tenant_id::text));
+
+        SELECT coalesce(buffer_before_minutes, 0), coalesce(buffer_after_minutes, 0)
+            INTO own_before, own_after
+            FROM services WHERE id = NEW.service_id;
+
+        own_before := coalesce(own_before, 0);
+        own_after := coalesce(own_after, 0);
+
+        SELECT o.code INTO clash
+            FROM appointments o
+            LEFT JOIN services s ON s.id = o.service_id
+            WHERE o.tenant_id = NEW.tenant_id
+                AND o.professional_id = NEW.professional_id
+                AND o.id <> NEW.id
+                AND o.status NOT IN ('cancelled', 'no_show')
+                AND o.starts_at < NEW.ends_at + make_interval(mins => own_after + coalesce(s.buffer_before_minutes, 0))
+                AND (CASE
+                        WHEN o.status = 'completed' AND o.completed_at > o.starts_at AND o.completed_at < o.ends_at
+                            THEN least(date_trunc('minute', o.completed_at) + interval '1 minute', o.ends_at)
+                        ELSE o.ends_at
+                    END) + make_interval(mins => own_before + coalesce(s.buffer_after_minutes, 0)) > NEW.starts_at
+            LIMIT 1;
+
+        IF clash IS NOT NULL THEN
+            RAISE EXCEPTION 'appointments_buffer_overlap: %', clash USING ERRCODE = '23P01';
+        END IF;
+
+        RETURN NEW;
+    END
+    $$;
+
+
+--
 -- Name: audit_events_inalterable(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -195,8 +253,8 @@ CREATE TABLE public.account_tokens (
     ip character varying(45),
     user_agent character varying(255),
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT account_tokens_account_type_check CHECK (((account_type)::text = ANY ((ARRAY['user'::character varying, 'customer'::character varying])::text[]))),
-    CONSTRAINT account_tokens_kind_check CHECK (((kind)::text = ANY ((ARRAY['reset'::character varying, 'invite'::character varying, 'login_code'::character varying, 'trusted_device'::character varying])::text[])))
+    CONSTRAINT account_tokens_account_type_check CHECK (((account_type)::text = ANY (ARRAY[('user'::character varying)::text, ('customer'::character varying)::text]))),
+    CONSTRAINT account_tokens_kind_check CHECK (((kind)::text = ANY ((ARRAY['reset'::character varying, 'invite'::character varying, 'login_code'::character varying, 'trusted_device'::character varying, 'email_change'::character varying, 'login_lock'::character varying])::text[])))
 );
 
 
@@ -247,7 +305,7 @@ CREATE TABLE public.appointment_series (
     updated_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT appointment_series_end_check CHECK (((until_date IS NOT NULL) OR (occurrences IS NOT NULL))),
     CONSTRAINT appointment_series_every_check CHECK (((every >= 1) AND (every <= 90))),
-    CONSTRAINT appointment_series_frequency_check CHECK (((frequency)::text = ANY ((ARRAY['weekly'::character varying, 'days'::character varying, 'monthly'::character varying])::text[])))
+    CONSTRAINT appointment_series_frequency_check CHECK (((frequency)::text = ANY (ARRAY[('weekly'::character varying)::text, ('days'::character varying)::text, ('monthly'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.appointment_series FORCE ROW LEVEL SECURITY;
@@ -310,6 +368,8 @@ CREATE TABLE public.appointments (
     series_id uuid,
     series_number integer,
     channel character varying(30),
+    buffer_guard boolean DEFAULT false NOT NULL,
+    new_customer boolean,
     CONSTRAINT appointments_check CHECK ((ends_at > starts_at)),
     CONSTRAINT appointments_price_check CHECK ((price >= (0)::numeric)),
     CONSTRAINT appointments_status_check CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('confirmed'::character varying)::text, ('checked_in'::character varying)::text, ('in_progress'::character varying)::text, ('completed'::character varying)::text, ('cancelled'::character varying)::text, ('no_show'::character varying)::text])))
@@ -334,7 +394,7 @@ CREATE TABLE public.assistant_logs (
     reply text,
     reason character varying(255),
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT assistant_logs_action_check CHECK (((action)::text = ANY ((ARRAY['reply'::character varying, 'handoff'::character varying, 'blocked'::character varying, 'booking'::character varying, 'acted'::character varying, 'none'::character varying, 'error'::character varying])::text[])))
+    CONSTRAINT assistant_logs_action_check CHECK (((action)::text = ANY (ARRAY[('reply'::character varying)::text, ('handoff'::character varying)::text, ('blocked'::character varying)::text, ('booking'::character varying)::text, ('acted'::character varying)::text, ('none'::character varying)::text, ('error'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.assistant_logs FORCE ROW LEVEL SECURITY;
@@ -410,7 +470,7 @@ CREATE TABLE public.automation_rules (
     repeat_days integer DEFAULT 0 NOT NULL,
     enabled_at timestamp with time zone,
     updated_by uuid,
-    CONSTRAINT automation_rules_channel_check CHECK (((channel)::text = ANY ((ARRAY['whatsapp'::character varying, 'email'::character varying, 'sms'::character varying, 'both'::character varying])::text[]))),
+    CONSTRAINT automation_rules_channel_check CHECK (((channel)::text = ANY (ARRAY[('whatsapp'::character varying)::text, ('email'::character varying)::text, ('sms'::character varying)::text, ('both'::character varying)::text]))),
     CONSTRAINT automation_rules_delay_minutes_check CHECK ((delay_minutes >= 0))
 );
 
@@ -432,6 +492,8 @@ CREATE TABLE public.availability_blocks (
     kind character varying(20) DEFAULT 'other'::character varying NOT NULL,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    series_id uuid,
+    repeat_label character varying(120),
     CONSTRAINT availability_blocks_check CHECK ((ends_at > starts_at)),
     CONSTRAINT availability_blocks_kind_check CHECK (((kind)::text = ANY (ARRAY[('vacation'::character varying)::text, ('leave'::character varying)::text, ('closure'::character varying)::text, ('other'::character varying)::text])))
 );
@@ -474,6 +536,33 @@ ALTER TABLE ONLY public.backups FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: blog_posts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.blog_posts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    slug character varying(80) NOT NULL,
+    title character varying(160) NOT NULL,
+    excerpt character varying(300),
+    body text NOT NULL,
+    cover_path character varying(255),
+    seo_title character varying(120),
+    seo_description character varying(300),
+    author character varying(150),
+    keyword character varying(80),
+    status character varying(20) DEFAULT 'draft'::character varying NOT NULL,
+    published_at timestamp(0) with time zone,
+    views integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone
+);
+
+ALTER TABLE ONLY public.blog_posts FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: branch_hours; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -508,7 +597,10 @@ CREATE TABLE public.branches (
     status character varying(30) DEFAULT 'active'::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    invoice_series jsonb DEFAULT '{}'::jsonb NOT NULL
+    invoice_series jsonb DEFAULT '{}'::jsonb NOT NULL,
+    is_main boolean DEFAULT false NOT NULL,
+    latitude numeric(9,6),
+    longitude numeric(9,6)
 );
 
 ALTER TABLE ONLY public.branches FORCE ROW LEVEL SECURITY;
@@ -552,7 +644,8 @@ CREATE TABLE public.business_types (
     status character varying(30) DEFAULT 'active'::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    factory jsonb
+    factory jsonb,
+    "group" character varying(60)
 );
 
 
@@ -593,7 +686,7 @@ CREATE TABLE public.calendar_feeds (
     created_by uuid,
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
-    CONSTRAINT calendar_feeds_detail_check CHECK (((detail)::text = ANY ((ARRAY['service'::character varying, 'first_name'::character varying, 'full'::character varying])::text[]))),
+    CONSTRAINT calendar_feeds_detail_check CHECK (((detail)::text = ANY (ARRAY[('service'::character varying)::text, ('first_name'::character varying)::text, ('full'::character varying)::text]))),
     CONSTRAINT calendar_feeds_owner_check CHECK (((professional_id IS NULL) <> (branch_id IS NULL)))
 );
 
@@ -683,6 +776,11 @@ CREATE TABLE public.care_records (
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    template_version integer,
+    shared_with_customer boolean DEFAULT false NOT NULL,
+    shared_at timestamp with time zone,
+    customer_signature_path character varying(255),
+    customer_signed_at timestamp(0) with time zone,
     CONSTRAINT care_records_status_check CHECK (((status)::text = ANY (ARRAY[('draft'::character varying)::text, ('signed'::character varying)::text, ('locked'::character varying)::text])))
 );
 
@@ -755,7 +853,7 @@ CREATE TABLE public.cash_sessions (
     closing_count jsonb,
     CONSTRAINT cash_sessions_closing_amount_check CHECK ((closing_amount >= (0)::numeric)),
     CONSTRAINT cash_sessions_opening_amount_check CHECK ((opening_amount >= (0)::numeric)),
-    CONSTRAINT cash_sessions_review_status_check CHECK (((review_status IS NULL) OR ((review_status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'observed'::character varying])::text[])))),
+    CONSTRAINT cash_sessions_review_status_check CHECK (((review_status IS NULL) OR ((review_status)::text = ANY (ARRAY[('pending'::character varying)::text, ('approved'::character varying)::text, ('observed'::character varying)::text])))),
     CONSTRAINT cash_sessions_status_check CHECK (((status)::text = ANY (ARRAY[('open'::character varying)::text, ('closed'::character varying)::text])))
 );
 
@@ -784,9 +882,9 @@ CREATE TABLE public.class_enrollments (
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT class_enrollments_paid_check CHECK (((paid_with IS NULL) OR ((paid_with)::text = ANY ((ARRAY['sale'::character varying, 'package'::character varying, 'membership'::character varying])::text[])))),
-    CONSTRAINT class_enrollments_source_check CHECK (((source)::text = ANY ((ARRAY['staff'::character varying, 'portal'::character varying, 'online'::character varying])::text[]))),
-    CONSTRAINT class_enrollments_status_check CHECK (((status)::text = ANY ((ARRAY['enrolled'::character varying, 'waitlist'::character varying, 'attended'::character varying, 'no_show'::character varying, 'cancelled'::character varying])::text[])))
+    CONSTRAINT class_enrollments_paid_check CHECK (((paid_with IS NULL) OR ((paid_with)::text = ANY (ARRAY[('sale'::character varying)::text, ('package'::character varying)::text, ('membership'::character varying)::text])))),
+    CONSTRAINT class_enrollments_source_check CHECK (((source)::text = ANY (ARRAY[('staff'::character varying)::text, ('portal'::character varying)::text, ('online'::character varying)::text]))),
+    CONSTRAINT class_enrollments_status_check CHECK (((status)::text = ANY (ARRAY[('enrolled'::character varying)::text, ('waitlist'::character varying)::text, ('attended'::character varying)::text, ('no_show'::character varying)::text, ('cancelled'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.class_enrollments FORCE ROW LEVEL SECURITY;
@@ -818,7 +916,7 @@ CREATE TABLE public.class_sessions (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT class_sessions_capacity_check CHECK ((capacity >= 1)),
-    CONSTRAINT class_sessions_status_check CHECK (((status)::text = ANY ((ARRAY['scheduled'::character varying, 'cancelled'::character varying])::text[]))),
+    CONSTRAINT class_sessions_status_check CHECK (((status)::text = ANY (ARRAY[('scheduled'::character varying)::text, ('cancelled'::character varying)::text]))),
     CONSTRAINT class_sessions_time_check CHECK ((ends_at > starts_at))
 );
 
@@ -859,8 +957,8 @@ CREATE TABLE public.commission_entries (
     paid_by uuid,
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT commission_entries_source_check CHECK (((source)::text = ANY ((ARRAY['sale'::character varying, 'package_use'::character varying, 'refund'::character varying])::text[]))),
-    CONSTRAINT commission_entries_status_check CHECK (((status)::text = ANY ((ARRAY['calculated'::character varying, 'approved'::character varying, 'paid'::character varying])::text[])))
+    CONSTRAINT commission_entries_source_check CHECK (((source)::text = ANY ((ARRAY['sale'::character varying, 'package_use'::character varying, 'refund'::character varying, 'tip'::character varying])::text[]))),
+    CONSTRAINT commission_entries_status_check CHECK (((status)::text = ANY (ARRAY[('calculated'::character varying)::text, ('approved'::character varying)::text, ('paid'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.commission_entries FORCE ROW LEVEL SECURITY;
@@ -886,7 +984,7 @@ CREATE TABLE public.commission_rules (
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT commission_rules_amount_check CHECK (((percent >= (0)::numeric) AND (percent <= (100)::numeric) AND (fixed >= (0)::numeric))),
-    CONSTRAINT commission_rules_kind_check CHECK (((kind)::text = ANY ((ARRAY['service'::character varying, 'product'::character varying])::text[]))),
+    CONSTRAINT commission_rules_kind_check CHECK (((kind)::text = ANY (ARRAY[('service'::character varying)::text, ('product'::character varying)::text]))),
     CONSTRAINT commission_rules_shape_check CHECK (((((kind)::text = 'service'::text) AND (service_id IS NOT NULL) AND (product_id IS NULL) AND (category_id IS NULL)) OR (((kind)::text = 'service'::text) AND (category_id IS NOT NULL) AND (service_id IS NULL) AND (professional_id IS NULL) AND (product_id IS NULL)) OR (((kind)::text = 'product'::text) AND (professional_id IS NULL) AND (service_id IS NULL) AND (category_id IS NULL))))
 );
 
@@ -941,9 +1039,9 @@ CREATE TABLE public.complaints (
     responded_at timestamp(0) with time zone,
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
-    CONSTRAINT complaints_good_check CHECK (((good_type)::text = ANY ((ARRAY['producto'::character varying, 'servicio'::character varying])::text[]))),
-    CONSTRAINT complaints_kind_check CHECK (((kind)::text = ANY ((ARRAY['reclamo'::character varying, 'queja'::character varying])::text[]))),
-    CONSTRAINT complaints_status_check CHECK (((status)::text = ANY ((ARRAY['open'::character varying, 'answered'::character varying])::text[])))
+    CONSTRAINT complaints_good_check CHECK (((good_type)::text = ANY (ARRAY[('producto'::character varying)::text, ('servicio'::character varying)::text]))),
+    CONSTRAINT complaints_kind_check CHECK (((kind)::text = ANY (ARRAY[('reclamo'::character varying)::text, ('queja'::character varying)::text]))),
+    CONSTRAINT complaints_status_check CHECK (((status)::text = ANY (ARRAY[('open'::character varying)::text, ('answered'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.complaints FORCE ROW LEVEL SECURITY;
@@ -986,10 +1084,15 @@ CREATE TABLE public.coupons (
     status character varying(30) DEFAULT 'active'::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    per_customer_limit integer,
+    new_customers_only boolean DEFAULT false NOT NULL,
+    service_ids jsonb,
+    branch_ids jsonb,
     CONSTRAINT coupons_discount_type_check CHECK (((discount_type)::text = ANY (ARRAY[('percent'::character varying)::text, ('amount'::character varying)::text]))),
     CONSTRAINT coupons_discount_value_check CHECK ((discount_value > (0)::numeric)),
     CONSTRAINT coupons_max_uses_check CHECK ((max_uses > 0)),
     CONSTRAINT coupons_min_purchase_check CHECK ((min_purchase >= (0)::numeric)),
+    CONSTRAINT coupons_per_customer_limit_check CHECK (((per_customer_limit IS NULL) OR (per_customer_limit > 0))),
     CONSTRAINT coupons_used_count_check CHECK ((used_count >= 0))
 );
 
@@ -1014,6 +1117,23 @@ CREATE TABLE public.currencies (
 
 
 --
+-- Name: currency_change_rows; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.currency_change_rows (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    currency_change_id uuid NOT NULL,
+    table_name character varying(60) NOT NULL,
+    row_id uuid NOT NULL,
+    before jsonb NOT NULL,
+    after jsonb
+);
+
+ALTER TABLE ONLY public.currency_change_rows FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: currency_changes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1030,7 +1150,9 @@ CREATE TABLE public.currency_changes (
     excluded integer DEFAULT 0 NOT NULL,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT currency_changes_kind_check CHECK (((kind)::text = ANY (ARRAY[('setting'::character varying)::text, ('relabel'::character varying)::text, ('convert'::character varying)::text])))
+    reverted_at timestamp(0) with time zone,
+    reverted_by uuid,
+    CONSTRAINT currency_changes_kind_check CHECK (((kind)::text = ANY ((ARRAY['setting'::character varying, 'relabel'::character varying, 'convert'::character varying, 'catalog'::character varying])::text[])))
 );
 
 ALTER TABLE ONLY public.currency_changes FORCE ROW LEVEL SECURITY;
@@ -1250,7 +1372,7 @@ CREATE TABLE public.customer_referrals (
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT customer_referrals_distinct_check CHECK ((referrer_customer_id <> referred_customer_id)),
-    CONSTRAINT customer_referrals_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'rewarded'::character varying, 'void'::character varying])::text[])))
+    CONSTRAINT customer_referrals_status_check CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('rewarded'::character varying)::text, ('void'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.customer_referrals FORCE ROW LEVEL SECURITY;
@@ -1350,7 +1472,12 @@ CREATE TABLE public.customers (
     home_branch_id uuid,
     preferred_professional_id uuid,
     alert character varying(160),
-    heard_from character varying(60)
+    heard_from character varying(60),
+    email_verified_at timestamp(0) with time zone,
+    verify_email_on_login boolean DEFAULT false NOT NULL,
+    pending_email character varying(190),
+    portal_invited_at timestamp(0) with time zone,
+    theme character varying(10)
 );
 
 ALTER TABLE ONLY public.customers FORCE ROW LEVEL SECURITY;
@@ -1393,7 +1520,7 @@ CREATE TABLE public.data_exports (
     kind character varying(20) DEFAULT 'all'::character varying NOT NULL,
     title character varying(150),
     params jsonb,
-    CONSTRAINT data_exports_status_check CHECK (((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'ready'::character varying, 'failed'::character varying])::text[])))
+    CONSTRAINT data_exports_status_check CHECK (((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text, ('ready'::character varying)::text, ('failed'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.data_exports FORCE ROW LEVEL SECURITY;
@@ -1450,7 +1577,7 @@ CREATE TABLE public.email_suppressions (
     hits integer DEFAULT 1 NOT NULL,
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT email_suppressions_reason_check CHECK (((reason)::text = ANY ((ARRAY['bounce'::character varying, 'complaint'::character varying])::text[])))
+    CONSTRAINT email_suppressions_reason_check CHECK (((reason)::text = ANY (ARRAY[('bounce'::character varying)::text, ('complaint'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.email_suppressions FORCE ROW LEVEL SECURITY;
@@ -1480,10 +1607,31 @@ CREATE TABLE public.error_logs (
     notified_at timestamp(0) with time zone,
     resolved_at timestamp(0) with time zone,
     resolved_by uuid,
-    CONSTRAINT error_logs_source_check CHECK (((source)::text = ANY ((ARRAY['server'::character varying, 'web'::character varying])::text[])))
+    CONSTRAINT error_logs_source_check CHECK (((source)::text = ANY (ARRAY[('server'::character varying)::text, ('web'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.error_logs FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: exchange_rates; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.exchange_rates (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    base_currency character varying(3) NOT NULL,
+    currency character varying(3) NOT NULL,
+    rate numeric(16,6) NOT NULL,
+    rate_date date NOT NULL,
+    source character varying(30) DEFAULT 'manual'::character varying NOT NULL,
+    created_by uuid,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT exchange_rates_rate_check CHECK ((rate > (0)::numeric))
+);
+
+ALTER TABLE ONLY public.exchange_rates FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -1602,7 +1750,9 @@ CREATE TABLE public.holidays (
     closed boolean DEFAULT true NOT NULL,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    open_from time(0) without time zone,
+    open_until time(0) without time zone
 );
 
 ALTER TABLE ONLY public.holidays FORCE ROW LEVEL SECURITY;
@@ -1741,7 +1891,7 @@ CREATE TABLE public.invoices (
     note_type character varying(20),
     CONSTRAINT invoices_doc_type_check CHECK (((doc_type)::text = ANY (ARRAY[('ticket'::character varying)::text, ('boleta'::character varying)::text, ('factura'::character varying)::text, ('nota_credito'::character varying)::text]))),
     CONSTRAINT invoices_status_check CHECK (((status)::text = ANY (ARRAY[('issued'::character varying)::text, ('voided'::character varying)::text]))),
-    CONSTRAINT invoices_sunat_status_check CHECK (((sunat_status)::text = ANY ((ARRAY['pending'::character varying, 'accepted'::character varying, 'observed'::character varying, 'rejected'::character varying, 'not_applicable'::character varying])::text[])))
+    CONSTRAINT invoices_sunat_status_check CHECK (((sunat_status)::text = ANY (ARRAY[('pending'::character varying)::text, ('accepted'::character varying)::text, ('observed'::character varying)::text, ('rejected'::character varying)::text, ('not_applicable'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.invoices FORCE ROW LEVEL SECURITY;
@@ -1882,8 +2032,8 @@ CREATE TABLE public.marketing_campaigns (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     audience_label character varying(200),
     whatsapp jsonb,
-    CONSTRAINT marketing_campaigns_channel_check CHECK (((channel)::text = ANY ((ARRAY['whatsapp'::character varying, 'email'::character varying, 'sms'::character varying, 'both'::character varying])::text[]))),
-    CONSTRAINT marketing_campaigns_status_check CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'scheduled'::character varying, 'sending'::character varying, 'sent'::character varying, 'cancelled'::character varying, 'blocked'::character varying])::text[])))
+    CONSTRAINT marketing_campaigns_channel_check CHECK (((channel)::text = ANY (ARRAY[('whatsapp'::character varying)::text, ('email'::character varying)::text, ('sms'::character varying)::text, ('both'::character varying)::text]))),
+    CONSTRAINT marketing_campaigns_status_check CHECK (((status)::text = ANY (ARRAY[('draft'::character varying)::text, ('scheduled'::character varying)::text, ('sending'::character varying)::text, ('sent'::character varying)::text, ('cancelled'::character varying)::text, ('blocked'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.marketing_campaigns FORCE ROW LEVEL SECURITY;
@@ -1911,24 +2061,149 @@ ALTER TABLE ONLY public.marketing_templates FORCE ROW LEVEL SECURITY;
 
 
 --
--- Name: medical_records; Type: TABLE; Schema: public; Owner: -
+-- Name: marketplace_listings; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.medical_records (
+CREATE TABLE public.marketplace_listings (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    tenant_id uuid NOT NULL,
-    customer_id uuid NOT NULL,
-    appointment_id uuid,
-    professional_id uuid NOT NULL,
-    subjective text,
-    objective text,
-    assessment text,
-    plan text,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    tenant_ref uuid NOT NULL,
+    slug character varying(100) NOT NULL,
+    name character varying(160) NOT NULL,
+    business_type character varying(150),
+    business_type_slug character varying(50),
+    business_group character varying(120),
+    business_group_slug character varying(50),
+    description character varying(600),
+    phone character varying(30),
+    socials jsonb DEFAULT '{}'::jsonb NOT NULL,
+    professionals jsonb DEFAULT '[]'::jsonb NOT NULL,
+    price_from numeric(14,2),
+    currency character varying(3) DEFAULT 'PEN'::character varying NOT NULL,
+    rating_avg numeric(3,2),
+    rating_count integer DEFAULT 0 NOT NULL,
+    featured boolean DEFAULT false NOT NULL,
+    photos_limit smallint DEFAULT '3'::smallint NOT NULL,
+    search_text text DEFAULT ''::text NOT NULL,
+    status character varying(20) DEFAULT 'published'::character varying NOT NULL,
+    suspended_reason character varying(500),
+    suspended_at timestamp(0) with time zone,
+    published_at timestamp(0) with time zone,
+    refreshed_at timestamp(0) with time zone,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT marketplace_listings_status_check CHECK (((status)::text = ANY ((ARRAY['published'::character varying, 'suspended'::character varying])::text[])))
 );
 
-ALTER TABLE ONLY public.medical_records FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: marketplace_locations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.marketplace_locations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    listing_id uuid NOT NULL,
+    branch_ref uuid NOT NULL,
+    name character varying(150) NOT NULL,
+    address character varying(255),
+    district character varying(100),
+    district_slug character varying(100),
+    department character varying(100),
+    phone character varying(30),
+    latitude numeric(9,6),
+    longitude numeric(9,6),
+    hours jsonb DEFAULT '{}'::jsonb NOT NULL,
+    sort smallint DEFAULT '0'::smallint NOT NULL
+);
+
+
+--
+-- Name: marketplace_photos; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.marketplace_photos (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    listing_id uuid NOT NULL,
+    kind character varying(20) NOT NULL,
+    ref character varying(100),
+    path character varying(255) NOT NULL,
+    sort smallint DEFAULT '0'::smallint NOT NULL,
+    CONSTRAINT marketplace_photos_kind_check CHECK (((kind)::text = ANY ((ARRAY['cover'::character varying, 'logo'::character varying, 'gallery'::character varying, 'professional'::character varying, 'review'::character varying])::text[])))
+);
+
+
+--
+-- Name: marketplace_redirects; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.marketplace_redirects (
+    old_slug character varying(100) NOT NULL,
+    tenant_ref uuid NOT NULL,
+    created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: marketplace_reports; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.marketplace_reports (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    listing_ref uuid NOT NULL,
+    listing_name character varying(160) NOT NULL,
+    review_ref uuid,
+    origin character varying(20) NOT NULL,
+    reason character varying(40) NOT NULL,
+    detail character varying(1000),
+    fingerprint character varying(64),
+    status character varying(20) DEFAULT 'open'::character varying NOT NULL,
+    resolution character varying(300),
+    resolved_at timestamp(0) with time zone,
+    resolved_by uuid,
+    created_at timestamp(0) with time zone,
+    updated_at timestamp(0) with time zone,
+    CONSTRAINT marketplace_reports_status_check CHECK (((status)::text = ANY ((ARRAY['open'::character varying, 'resolved'::character varying, 'dismissed'::character varying])::text[])))
+);
+
+
+--
+-- Name: marketplace_reviews; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.marketplace_reviews (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    listing_id uuid NOT NULL,
+    survey_ref uuid NOT NULL,
+    author character varying(60) NOT NULL,
+    stars smallint NOT NULL,
+    comment character varying(1000),
+    service character varying(200),
+    reviewed_at timestamp(0) with time zone NOT NULL,
+    reply character varying(600),
+    replied_at timestamp(0) with time zone,
+    hidden_at timestamp(0) with time zone,
+    hidden_reason character varying(300),
+    photo_hidden_at timestamp(0) with time zone,
+    photo_hidden_reason character varying(300),
+    CONSTRAINT marketplace_reviews_stars_check CHECK (((stars >= 1) AND (stars <= 5)))
+);
+
+
+--
+-- Name: marketplace_services; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.marketplace_services (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    listing_id uuid NOT NULL,
+    service_ref uuid NOT NULL,
+    name character varying(200) NOT NULL,
+    category character varying(150),
+    description character varying(300),
+    price_from numeric(14,2),
+    duration_minutes integer NOT NULL,
+    search_text text DEFAULT ''::text NOT NULL,
+    sort smallint DEFAULT '0'::smallint NOT NULL
+);
 
 
 --
@@ -1990,10 +2265,10 @@ CREATE TABLE public.membership_plans (
     tax_rate numeric(5,2),
     CONSTRAINT membership_plans_billing_period_check CHECK (((billing_period)::text = ANY (ARRAY[('monthly'::character varying)::text, ('quarterly'::character varying)::text, ('semiannual'::character varying)::text, ('yearly'::character varying)::text]))),
     CONSTRAINT membership_plans_discount_percent_check CHECK (((discount_percent >= (0)::numeric) AND (discount_percent <= (100)::numeric))),
-    CONSTRAINT membership_plans_discount_scope_check CHECK (((discount_scope)::text = ANY ((ARRAY['services'::character varying, 'all'::character varying])::text[]))),
+    CONSTRAINT membership_plans_discount_scope_check CHECK (((discount_scope)::text = ANY (ARRAY[('services'::character varying)::text, ('all'::character varying)::text]))),
     CONSTRAINT membership_plans_price_check CHECK ((price >= (0)::numeric)),
     CONSTRAINT membership_plans_sessions_included_check CHECK ((sessions_included >= 0)),
-    CONSTRAINT membership_plans_tax_mode_check CHECK (((tax_mode IS NULL) OR ((tax_mode)::text = ANY ((ARRAY['exonerated'::character varying, 'unaffected'::character varying, 'custom'::character varying])::text[])))),
+    CONSTRAINT membership_plans_tax_mode_check CHECK (((tax_mode IS NULL) OR ((tax_mode)::text = ANY (ARRAY[('exonerated'::character varying)::text, ('unaffected'::character varying)::text, ('custom'::character varying)::text])))),
     CONSTRAINT membership_plans_tax_rate_check CHECK (((tax_rate IS NULL) OR ((tax_rate >= (0)::numeric) AND (tax_rate <= (100)::numeric))))
 );
 
@@ -2046,6 +2321,7 @@ CREATE TABLE public.memberships (
     benefits jsonb,
     created_by uuid,
     cancel_reason text,
+    resume_on date,
     CONSTRAINT memberships_check CHECK ((ends_at >= starts_at)),
     CONSTRAINT memberships_paused_days_check CHECK ((paused_days >= 0)),
     CONSTRAINT memberships_status_check CHECK (((status)::text = ANY (ARRAY[('active'::character varying)::text, ('paused'::character varying)::text, ('grace'::character varying)::text, ('expired'::character varying)::text, ('cancelled'::character varying)::text])))
@@ -2105,8 +2381,8 @@ CREATE TABLE public.messages (
     delivered_at timestamp(0) with time zone,
     read_at timestamp(0) with time zone,
     meta jsonb,
-    CONSTRAINT messages_channel_check CHECK (((channel)::text = ANY ((ARRAY['email'::character varying, 'whatsapp'::character varying, 'call'::character varying, 'sms'::character varying])::text[]))),
-    CONSTRAINT messages_status_check CHECK (((status)::text = ANY ((ARRAY['scheduled'::character varying, 'queued'::character varying, 'sent'::character varying, 'simulated'::character varying, 'delivered'::character varying, 'read'::character varying, 'failed'::character varying, 'not_sent'::character varying, 'cancelled'::character varying])::text[])))
+    CONSTRAINT messages_channel_check CHECK (((channel)::text = ANY (ARRAY[('email'::character varying)::text, ('whatsapp'::character varying)::text, ('call'::character varying)::text, ('sms'::character varying)::text]))),
+    CONSTRAINT messages_status_check CHECK (((status)::text = ANY (ARRAY[('scheduled'::character varying)::text, ('queued'::character varying)::text, ('sent'::character varying)::text, ('simulated'::character varying)::text, ('delivered'::character varying)::text, ('read'::character varying)::text, ('failed'::character varying)::text, ('not_sent'::character varying)::text, ('cancelled'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.messages FORCE ROW LEVEL SECURITY;
@@ -2195,7 +2471,7 @@ CREATE TABLE public.package_plans (
     CONSTRAINT package_plans_refund_policy_check CHECK (((refund_policy)::text = ANY (ARRAY[('none'::character varying)::text, ('unused_normal'::character varying)::text, ('unused_package'::character varying)::text]))),
     CONSTRAINT package_plans_repeat_weeks_check CHECK ((repeat_weeks = ANY (ARRAY[1, 2]))),
     CONSTRAINT package_plans_status_check CHECK (((status)::text = ANY (ARRAY[('active'::character varying)::text, ('inactive'::character varying)::text]))),
-    CONSTRAINT package_plans_tax_mode_check CHECK (((tax_mode IS NULL) OR ((tax_mode)::text = ANY ((ARRAY['exonerated'::character varying, 'unaffected'::character varying, 'custom'::character varying])::text[])))),
+    CONSTRAINT package_plans_tax_mode_check CHECK (((tax_mode IS NULL) OR ((tax_mode)::text = ANY (ARRAY[('exonerated'::character varying)::text, ('unaffected'::character varying)::text, ('custom'::character varying)::text])))),
     CONSTRAINT package_plans_tax_rate_check CHECK (((tax_rate IS NULL) OR ((tax_rate >= (0)::numeric) AND (tax_rate <= (100)::numeric)))),
     CONSTRAINT package_plans_validity_days_check CHECK (((validity_days >= 1) AND (validity_days <= 3650)))
 );
@@ -2288,7 +2564,7 @@ CREATE TABLE public.payment_links (
     gateway_reference character varying(120),
     CONSTRAINT payment_links_amount_check CHECK ((amount > (0)::numeric)),
     CONSTRAINT payment_links_purpose_check CHECK (((purpose)::text = ANY (ARRAY[('sale'::character varying)::text, ('deposit'::character varying)::text]))),
-    CONSTRAINT payment_links_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'confirming'::character varying, 'review'::character varying, 'paid'::character varying, 'expired'::character varying, 'cancelled'::character varying, 'failed'::character varying])::text[])))
+    CONSTRAINT payment_links_status_check CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('confirming'::character varying)::text, ('review'::character varying)::text, ('paid'::character varying)::text, ('expired'::character varying)::text, ('cancelled'::character varying)::text, ('failed'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.payment_links FORCE ROW LEVEL SECURITY;
@@ -2307,6 +2583,7 @@ CREATE TABLE public.payment_qr_codes (
     updated_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    branch_id uuid,
     CONSTRAINT payment_qr_codes_method_check CHECK (((method)::text = ANY (ARRAY[('yape'::character varying)::text, ('plin'::character varying)::text])))
 );
 
@@ -2336,8 +2613,8 @@ CREATE TABLE public.payment_vouchers (
     reviewed_at timestamp(0) with time zone,
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
-    CONSTRAINT payment_vouchers_method_check CHECK (((method)::text = ANY ((ARRAY['transfer'::character varying, 'yape'::character varying, 'plin'::character varying])::text[]))),
-    CONSTRAINT payment_vouchers_status_check CHECK (((status)::text = ANY ((ARRAY['review'::character varying, 'approved'::character varying, 'rejected'::character varying])::text[])))
+    CONSTRAINT payment_vouchers_method_check CHECK (((method)::text = ANY (ARRAY[('transfer'::character varying)::text, ('yape'::character varying)::text, ('plin'::character varying)::text]))),
+    CONSTRAINT payment_vouchers_status_check CHECK (((status)::text = ANY (ARRAY[('review'::character varying)::text, ('approved'::character varying)::text, ('rejected'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.payment_vouchers FORCE ROW LEVEL SECURITY;
@@ -2396,8 +2673,15 @@ CREATE TABLE public.payments (
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     currency character(3) DEFAULT 'PEN'::bpchar NOT NULL,
+    fee_amount numeric(14,2),
+    reconciled_at timestamp(0) with time zone,
+    reconciled_by uuid,
+    reconciled_amount numeric(14,2),
+    reconcile_note character varying(300),
     CONSTRAINT payments_amount_check CHECK ((amount <> (0)::numeric)),
     CONSTRAINT payments_change_amount_check CHECK ((change_amount >= (0)::numeric)),
+    CONSTRAINT payments_fee_amount_check CHECK (((fee_amount IS NULL) OR (fee_amount >= (0)::numeric))),
+    CONSTRAINT payments_reconciled_amount_check CHECK (((reconciled_amount IS NULL) OR (reconciled_amount >= (0)::numeric))),
     CONSTRAINT payments_status_check CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('confirmed'::character varying)::text, ('failed'::character varying)::text, ('expired'::character varying)::text, ('refunded'::character varying)::text])))
 );
 
@@ -2519,8 +2803,8 @@ CREATE TABLE public.plan_payments (
     reviewed_at timestamp(0) with time zone,
     intent character varying(20),
     meta jsonb,
-    CONSTRAINT plan_payments_kind_check CHECK (((kind)::text = ANY ((ARRAY['link'::character varying, 'card'::character varying, 'charge'::character varying, 'transfer'::character varying])::text[]))),
-    CONSTRAINT plan_payments_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'review'::character varying, 'paid'::character varying, 'failed'::character varying, 'rejected'::character varying, 'cancelled'::character varying, 'expired'::character varying])::text[])))
+    CONSTRAINT plan_payments_kind_check CHECK (((kind)::text = ANY (ARRAY[('link'::character varying)::text, ('card'::character varying)::text, ('charge'::character varying)::text, ('transfer'::character varying)::text]))),
+    CONSTRAINT plan_payments_status_check CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('review'::character varying)::text, ('paid'::character varying)::text, ('failed'::character varying)::text, ('rejected'::character varying)::text, ('cancelled'::character varying)::text, ('expired'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.plan_payments FORCE ROW LEVEL SECURITY;
@@ -2579,7 +2863,7 @@ CREATE TABLE public.platform_email_suppressions (
     hits integer DEFAULT 1 NOT NULL,
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT platform_email_suppressions_reason_check CHECK (((reason)::text = ANY ((ARRAY['bounce'::character varying, 'complaint'::character varying])::text[])))
+    CONSTRAINT platform_email_suppressions_reason_check CHECK (((reason)::text = ANY (ARRAY[('bounce'::character varying)::text, ('complaint'::character varying)::text])))
 );
 
 
@@ -2686,7 +2970,7 @@ CREATE TABLE public.products (
     CONSTRAINT products_kind_check CHECK (((kind)::text = ANY (ARRAY[('retail'::character varying)::text, ('supply'::character varying)::text, ('both'::character varying)::text]))),
     CONSTRAINT products_min_stock_check CHECK ((min_stock >= (0)::numeric)),
     CONSTRAINT products_price_check CHECK ((price >= (0)::numeric)),
-    CONSTRAINT products_tax_mode_check CHECK (((tax_mode IS NULL) OR ((tax_mode)::text = ANY ((ARRAY['exonerated'::character varying, 'unaffected'::character varying, 'custom'::character varying])::text[])))),
+    CONSTRAINT products_tax_mode_check CHECK (((tax_mode IS NULL) OR ((tax_mode)::text = ANY (ARRAY[('exonerated'::character varying)::text, ('unaffected'::character varying)::text, ('custom'::character varying)::text])))),
     CONSTRAINT products_tax_rate_check CHECK (((tax_rate IS NULL) OR ((tax_rate >= (0)::numeric) AND (tax_rate <= (100)::numeric))))
 );
 
@@ -2749,7 +3033,8 @@ CREATE TABLE public.professionals (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     commission_percent numeric(5,2),
     goal_month numeric(12,2),
-    online_booking boolean DEFAULT true NOT NULL
+    online_booking boolean DEFAULT true NOT NULL,
+    photo_url character varying(255)
 );
 
 ALTER TABLE ONLY public.professionals FORCE ROW LEVEL SECURITY;
@@ -2797,7 +3082,7 @@ CREATE TABLE public.purchase_orders (
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT purchase_orders_status_check CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'sent'::character varying, 'partial'::character varying, 'received'::character varying, 'cancelled'::character varying])::text[]))),
+    CONSTRAINT purchase_orders_status_check CHECK (((status)::text = ANY (ARRAY[('draft'::character varying)::text, ('sent'::character varying)::text, ('partial'::character varying)::text, ('received'::character varying)::text, ('cancelled'::character varying)::text]))),
     CONSTRAINT purchase_orders_subtotal_check CHECK ((subtotal >= (0)::numeric)),
     CONSTRAINT purchase_orders_tax_check CHECK ((tax >= (0)::numeric)),
     CONSTRAINT purchase_orders_total_check CHECK ((total >= (0)::numeric))
@@ -2937,6 +3222,7 @@ CREATE TABLE public.recalls (
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    closed_at timestamp(0) with time zone,
     CONSTRAINT recalls_status_check CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('notified'::character varying)::text, ('booked'::character varying)::text, ('done'::character varying)::text, ('cancelled'::character varying)::text])))
 );
 
@@ -3003,7 +3289,7 @@ CREATE TABLE public.refund_requests (
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
     restock jsonb,
-    CONSTRAINT refund_requests_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying])::text[])))
+    CONSTRAINT refund_requests_status_check CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('approved'::character varying)::text, ('rejected'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.refund_requests FORCE ROW LEVEL SECURITY;
@@ -3034,6 +3320,7 @@ CREATE TABLE public.roles (
     scope character varying(20) DEFAULT 'tenant'::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    catalog_known jsonb,
     CONSTRAINT roles_scope_check CHECK (((scope)::text = ANY (ARRAY[('tenant'::character varying)::text, ('branch'::character varying)::text, ('own'::character varying)::text])))
 );
 
@@ -3076,6 +3363,7 @@ CREATE TABLE public.rooms (
     capacity integer DEFAULT 1 NOT NULL,
     maintenance_reason character varying(255),
     maintenance_since timestamp(0) with time zone,
+    space_type character varying(30),
     CONSTRAINT rooms_capacity_check CHECK (((capacity >= 1) AND (capacity <= 500))),
     CONSTRAINT rooms_kind_check CHECK (((kind)::text = ANY (ARRAY[('room'::character varying)::text, ('equipment'::character varying)::text])))
 );
@@ -3102,7 +3390,7 @@ CREATE TABLE public.saas_addons (
     presentation_order smallint DEFAULT '0'::smallint NOT NULL,
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT saas_addons_status_check CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying])::text[])))
+    CONSTRAINT saas_addons_status_check CHECK (((status)::text = ANY (ARRAY[('active'::character varying)::text, ('inactive'::character varying)::text])))
 );
 
 
@@ -3137,8 +3425,8 @@ CREATE TABLE public.saas_announcements (
     link_url character varying(500),
     link_label character varying(60),
     published boolean DEFAULT true NOT NULL,
-    CONSTRAINT saas_announcements_audience_check CHECK (((audience)::text = ANY ((ARRAY['all'::character varying, 'plans'::character varying, 'business_types'::character varying])::text[]))),
-    CONSTRAINT saas_announcements_kind_check CHECK (((kind)::text = ANY ((ARRAY['news'::character varying, 'maintenance'::character varying, 'important'::character varying])::text[])))
+    CONSTRAINT saas_announcements_audience_check CHECK (((audience)::text = ANY (ARRAY[('all'::character varying)::text, ('plans'::character varying)::text, ('business_types'::character varying)::text]))),
+    CONSTRAINT saas_announcements_kind_check CHECK (((kind)::text = ANY (ARRAY[('news'::character varying)::text, ('maintenance'::character varying)::text, ('important'::character varying)::text])))
 );
 
 
@@ -3160,7 +3448,7 @@ CREATE TABLE public.saas_cancellations (
     resumed_at timestamp(0) with time zone,
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT saas_cancellations_status_check CHECK (((status)::text = ANY ((ARRAY['scheduled'::character varying, 'done'::character varying, 'resumed'::character varying, 'kept'::character varying])::text[])))
+    CONSTRAINT saas_cancellations_status_check CHECK (((status)::text = ANY (ARRAY[('scheduled'::character varying)::text, ('done'::character varying)::text, ('resumed'::character varying)::text, ('kept'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.saas_cancellations FORCE ROW LEVEL SECURITY;
@@ -3230,7 +3518,7 @@ CREATE TABLE public.saas_dunning_attempts (
     plan_payment_id uuid,
     actor_id uuid,
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT saas_dunning_attempts_kind_check CHECK (((kind)::text = ANY ((ARRAY['retry'::character varying, 'remind'::character varying, 'readonly'::character varying, 'cancel'::character varying, 'extend'::character varying])::text[])))
+    CONSTRAINT saas_dunning_attempts_kind_check CHECK (((kind)::text = ANY (ARRAY[('retry'::character varying)::text, ('remind'::character varying)::text, ('readonly'::character varying)::text, ('cancel'::character varying)::text, ('extend'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.saas_dunning_attempts FORCE ROW LEVEL SECURITY;
@@ -3256,7 +3544,7 @@ CREATE TABLE public.saas_events (
     occurred_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     seq bigint NOT NULL,
-    CONSTRAINT saas_events_type_check CHECK (((type)::text = ANY ((ARRAY['trial'::character varying, 'new'::character varying, 'expansion'::character varying, 'contraction'::character varying, 'churn'::character varying, 'reactivation'::character varying, 'payment'::character varying, 'cancel_scheduled'::character varying, 'cancel_resumed'::character varying])::text[])))
+    CONSTRAINT saas_events_type_check CHECK (((type)::text = ANY (ARRAY[('trial'::character varying)::text, ('new'::character varying)::text, ('expansion'::character varying)::text, ('contraction'::character varying)::text, ('churn'::character varying)::text, ('reactivation'::character varying)::text, ('payment'::character varying)::text, ('cancel_scheduled'::character varying)::text, ('cancel_resumed'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.saas_events FORCE ROW LEVEL SECURITY;
@@ -3303,7 +3591,12 @@ CREATE TABLE public.saas_modules (
     is_core boolean DEFAULT false NOT NULL,
     sort_order integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    group_key character varying(50),
+    group_title character varying(80),
+    group_sort integer DEFAULT 0 NOT NULL,
+    hint text,
+    off_effect text
 );
 
 
@@ -3377,7 +3670,7 @@ CREATE TABLE public.saas_referrals (
     rewarded_at timestamp(0) with time zone,
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT saas_referrals_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'rewarded'::character varying, 'void'::character varying])::text[])))
+    CONSTRAINT saas_referrals_status_check CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('rewarded'::character varying)::text, ('void'::character varying)::text])))
 );
 
 
@@ -3395,7 +3688,7 @@ CREATE TABLE public.saas_support_messages (
     attachment_path character varying(255),
     attachment_name character varying(150),
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT saas_support_messages_side_check CHECK (((side)::text = ANY ((ARRAY['tenant'::character varying, 'platform'::character varying])::text[])))
+    CONSTRAINT saas_support_messages_side_check CHECK (((side)::text = ANY (ARRAY[('tenant'::character varying)::text, ('platform'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.saas_support_messages FORCE ROW LEVEL SECURITY;
@@ -3442,8 +3735,8 @@ CREATE TABLE public.saas_support_tickets (
     last_message_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT saas_support_tickets_priority_check CHECK (((priority)::text = ANY ((ARRAY['low'::character varying, 'normal'::character varying, 'high'::character varying, 'urgent'::character varying])::text[]))),
-    CONSTRAINT saas_support_tickets_status_check CHECK (((status)::text = ANY ((ARRAY['open'::character varying, 'in_progress'::character varying, 'waiting'::character varying, 'resolved'::character varying])::text[])))
+    CONSTRAINT saas_support_tickets_priority_check CHECK (((priority)::text = ANY (ARRAY[('low'::character varying)::text, ('normal'::character varying)::text, ('high'::character varying)::text, ('urgent'::character varying)::text]))),
+    CONSTRAINT saas_support_tickets_status_check CHECK (((status)::text = ANY (ARRAY[('open'::character varying)::text, ('in_progress'::character varying)::text, ('waiting'::character varying)::text, ('resolved'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.saas_support_tickets FORCE ROW LEVEL SECURITY;
@@ -3472,7 +3765,7 @@ CREATE TABLE public.sale_items (
     tax_rate numeric(5,2),
     CONSTRAINT sale_items_discount_check CHECK ((discount >= (0)::numeric)),
     CONSTRAINT sale_items_quantity_check CHECK ((quantity > (0)::numeric)),
-    CONSTRAINT sale_items_tax_kind_check CHECK (((tax_kind IS NULL) OR ((tax_kind)::text = ANY ((ARRAY['taxed'::character varying, 'exonerated'::character varying, 'unaffected'::character varying])::text[])))),
+    CONSTRAINT sale_items_tax_kind_check CHECK (((tax_kind IS NULL) OR ((tax_kind)::text = ANY (ARRAY[('taxed'::character varying)::text, ('exonerated'::character varying)::text, ('unaffected'::character varying)::text])))),
     CONSTRAINT sale_items_total_check CHECK ((total >= (0)::numeric)),
     CONSTRAINT sale_items_unit_price_check CHECK ((unit_price >= (0)::numeric))
 );
@@ -3536,7 +3829,8 @@ CREATE TABLE public.sales (
     discount_reason character varying(255),
     discount_by uuid,
     tax_detail jsonb,
-    CONSTRAINT sales_deposit_outcome_check CHECK (((deposit_outcome)::text = ANY ((ARRAY['refund_due'::character varying, 'retained'::character varying, 'refunded'::character varying, 'credited'::character varying])::text[]))),
+    tip_professional_id uuid,
+    CONSTRAINT sales_deposit_outcome_check CHECK (((deposit_outcome)::text = ANY (ARRAY[('refund_due'::character varying)::text, ('retained'::character varying)::text, ('refunded'::character varying)::text, ('credited'::character varying)::text]))),
     CONSTRAINT sales_discount_check CHECK ((discount >= (0)::numeric)),
     CONSTRAINT sales_manual_discount_check CHECK ((manual_discount >= (0)::numeric)),
     CONSTRAINT sales_status_check CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('partial'::character varying)::text, ('paid'::character varying)::text, ('void'::character varying)::text, ('partially_refunded'::character varying)::text, ('refunded'::character varying)::text]))),
@@ -3697,7 +3991,7 @@ CREATE TABLE public.services (
     CONSTRAINT services_kind_check CHECK (((kind)::text = ANY (ARRAY[('individual'::character varying)::text, ('group'::character varying)::text]))),
     CONSTRAINT services_price_check CHECK ((price >= (0)::numeric)),
     CONSTRAINT services_recall_days_check CHECK ((recall_days > 0)),
-    CONSTRAINT services_tax_mode_check CHECK (((tax_mode IS NULL) OR ((tax_mode)::text = ANY ((ARRAY['exonerated'::character varying, 'unaffected'::character varying, 'custom'::character varying])::text[])))),
+    CONSTRAINT services_tax_mode_check CHECK (((tax_mode IS NULL) OR ((tax_mode)::text = ANY (ARRAY[('exonerated'::character varying)::text, ('unaffected'::character varying)::text, ('custom'::character varying)::text])))),
     CONSTRAINT services_tax_rate_check CHECK (((tax_rate IS NULL) OR ((tax_rate >= (0)::numeric) AND (tax_rate <= (100)::numeric))))
 );
 
@@ -3716,6 +4010,27 @@ CREATE TABLE public.sessions (
     payload text NOT NULL,
     last_activity integer NOT NULL
 );
+
+
+--
+-- Name: slot_holds; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.slot_holds (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    service_id uuid NOT NULL,
+    professional_id uuid NOT NULL,
+    customer_id uuid,
+    token character varying(64) NOT NULL,
+    starts_at timestamp(0) with time zone NOT NULL,
+    ends_at timestamp(0) with time zone NOT NULL,
+    held_until timestamp(0) with time zone NOT NULL,
+    created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+ALTER TABLE ONLY public.slot_holds FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -3972,10 +4287,11 @@ CREATE TABLE public.surveys (
     follow_up_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT surveys_follow_up_check CHECK (((follow_up IS NULL) OR ((follow_up)::text = ANY ((ARRAY['pending'::character varying, 'contacted'::character varying, 'resolved'::character varying])::text[])))),
+    photo_path character varying(255),
+    CONSTRAINT surveys_follow_up_check CHECK (((follow_up IS NULL) OR ((follow_up)::text = ANY (ARRAY[('pending'::character varying)::text, ('contacted'::character varying)::text, ('resolved'::character varying)::text])))),
     CONSTRAINT surveys_publish_check CHECK (((NOT published) OR publish_consent)),
     CONSTRAINT surveys_score_check CHECK (((score IS NULL) OR ((score >= 0) AND (score <= 10)))),
-    CONSTRAINT surveys_status_check CHECK (((status)::text = ANY ((ARRAY['scheduled'::character varying, 'sent'::character varying, 'answered'::character varying, 'skipped'::character varying, 'expired'::character varying])::text[])))
+    CONSTRAINT surveys_status_check CHECK (((status)::text = ANY (ARRAY[('scheduled'::character varying)::text, ('sent'::character varying)::text, ('answered'::character varying)::text, ('skipped'::character varying)::text, ('expired'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.surveys FORCE ROW LEVEL SECURITY;
@@ -4000,7 +4316,7 @@ CREATE TABLE public.tenant_addons (
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     removed_reason character varying(20),
-    CONSTRAINT tenant_addons_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'active'::character varying, 'removed'::character varying])::text[])))
+    CONSTRAINT tenant_addons_status_check CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('active'::character varying)::text, ('removed'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.tenant_addons FORCE ROW LEVEL SECURITY;
@@ -4041,7 +4357,7 @@ CREATE TABLE public.tenant_integrations (
     status character varying(20) DEFAULT 'active'::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT tenant_integrations_kind_check CHECK (((kind)::text = ANY ((ARRAY['payments'::character varying, 'invoicing'::character varying, 'messaging'::character varying, 'email'::character varying, 'whatsapp'::character varying, 'transfer'::character varying, 'ai'::character varying, 'sms'::character varying])::text[]))),
+    CONSTRAINT tenant_integrations_kind_check CHECK (((kind)::text = ANY (ARRAY[('payments'::character varying)::text, ('invoicing'::character varying)::text, ('messaging'::character varying)::text, ('email'::character varying)::text, ('whatsapp'::character varying)::text, ('transfer'::character varying)::text, ('ai'::character varying)::text, ('sms'::character varying)::text]))),
     CONSTRAINT tenant_integrations_mode_check CHECK (((mode)::text = ANY (ARRAY[('simulated'::character varying)::text, ('sandbox'::character varying)::text, ('production'::character varying)::text])))
 );
 
@@ -4078,7 +4394,8 @@ CREATE TABLE public.tenant_settings (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     branding jsonb DEFAULT '{}'::jsonb NOT NULL,
     booking_page jsonb,
-    onboarding_hidden_at timestamp(0) with time zone
+    onboarding_hidden_at timestamp(0) with time zone,
+    marketplace jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 
 ALTER TABLE ONLY public.tenant_settings FORCE ROW LEVEL SECURITY;
@@ -4221,7 +4538,10 @@ CREATE TABLE public.users (
     mfa_mode character varying(10),
     failed_logins smallint DEFAULT '0'::smallint NOT NULL,
     locked_until timestamp(0) with time zone,
-    must_change_password boolean DEFAULT false NOT NULL
+    must_change_password boolean DEFAULT false NOT NULL,
+    notice_settings jsonb,
+    extra_branch_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
+    theme character varying(10)
 );
 
 ALTER TABLE ONLY public.users FORCE ROW LEVEL SECURITY;
@@ -4252,6 +4572,7 @@ CREATE TABLE public.waitlist_entries (
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    windows jsonb,
     CONSTRAINT waitlist_entries_check CHECK (((date_to IS NULL) OR (date_to >= date_from))),
     CONSTRAINT waitlist_entries_check1 CHECK (((time_to IS NULL) OR (time_from IS NULL) OR (time_to > time_from))),
     CONSTRAINT waitlist_entries_status_check CHECK (((status)::text = ANY (ARRAY[('waiting'::character varying)::text, ('notified'::character varying)::text, ('booked'::character varying)::text, ('expired'::character varying)::text, ('cancelled'::character varying)::text])))
@@ -4274,7 +4595,7 @@ CREATE TABLE public.waitlist_offers (
     expires_at timestamp with time zone NOT NULL,
     closed_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT waitlist_offers_status_check CHECK (((status)::text = ANY ((ARRAY['open'::character varying, 'expired'::character varying, 'booked'::character varying, 'void'::character varying])::text[])))
+    CONSTRAINT waitlist_offers_status_check CHECK (((status)::text = ANY (ARRAY[('open'::character varying)::text, ('expired'::character varying)::text, ('booked'::character varying)::text, ('void'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.waitlist_offers FORCE ROW LEVEL SECURITY;
@@ -4305,8 +4626,8 @@ CREATE TABLE public.walkin_entries (
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT walkin_entries_source_check CHECK (((source)::text = ANY ((ARRAY['staff'::character varying, 'kiosk'::character varying])::text[]))),
-    CONSTRAINT walkin_entries_status_check CHECK (((status)::text = ANY ((ARRAY['waiting'::character varying, 'serving'::character varying, 'done'::character varying, 'left'::character varying])::text[])))
+    CONSTRAINT walkin_entries_source_check CHECK (((source)::text = ANY (ARRAY[('staff'::character varying)::text, ('kiosk'::character varying)::text]))),
+    CONSTRAINT walkin_entries_status_check CHECK (((status)::text = ANY (ARRAY[('waiting'::character varying)::text, ('serving'::character varying)::text, ('done'::character varying)::text, ('left'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.walkin_entries FORCE ROW LEVEL SECURITY;
@@ -4370,7 +4691,7 @@ CREATE TABLE public.web_leads (
     created_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     heard_from character varying(40),
-    CONSTRAINT web_leads_stage_check CHECK (((stage)::text = ANY ((ARRAY['new'::character varying, 'contacted'::character varying, 'trial'::character varying, 'paid'::character varying, 'lost'::character varying])::text[])))
+    CONSTRAINT web_leads_stage_check CHECK (((stage)::text = ANY (ARRAY[('new'::character varying)::text, ('contacted'::character varying)::text, ('trial'::character varying)::text, ('paid'::character varying)::text, ('lost'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.web_leads FORCE ROW LEVEL SECURITY;
@@ -4398,7 +4719,7 @@ CREATE TABLE public.web_posts (
     updated_at timestamp(0) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     keyword character varying(80),
     views integer DEFAULT 0 NOT NULL,
-    CONSTRAINT web_posts_status_check CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'published'::character varying])::text[])))
+    CONSTRAINT web_posts_status_check CHECK (((status)::text = ANY (ARRAY[('draft'::character varying)::text, ('published'::character varying)::text])))
 );
 
 
@@ -4436,7 +4757,7 @@ CREATE TABLE public.webhook_deliveries (
     delivered_at timestamp(0) with time zone,
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
-    CONSTRAINT webhook_deliveries_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'retrying'::character varying, 'sent'::character varying, 'failed'::character varying])::text[])))
+    CONSTRAINT webhook_deliveries_status_check CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('retrying'::character varying)::text, ('sent'::character varying)::text, ('failed'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.webhook_deliveries FORCE ROW LEVEL SECURITY;
@@ -4470,7 +4791,7 @@ CREATE TABLE public.whatsapp_conversations (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     tenant_id uuid NOT NULL,
     customer_id uuid,
-    phone character varying(30) NOT NULL,
+    phone character varying(30),
     contact_name character varying(190),
     status character varying(20) DEFAULT 'open'::character varying NOT NULL,
     handoff_reason character varying(255),
@@ -4482,7 +4803,11 @@ CREATE TABLE public.whatsapp_conversations (
     updated_at timestamp(0) with time zone,
     assistant_started_at timestamp(0) with time zone,
     handoff_summary text,
-    CONSTRAINT whatsapp_conversations_status_check CHECK (((status)::text = ANY ((ARRAY['open'::character varying, 'needs_human'::character varying, 'closed'::character varying])::text[])))
+    channel character varying(10) DEFAULT 'whatsapp'::character varying NOT NULL,
+    email character varying(190),
+    subject character varying(255),
+    CONSTRAINT whatsapp_conversations_channel_check CHECK (((channel)::text = ANY ((ARRAY['whatsapp'::character varying, 'email'::character varying])::text[]))),
+    CONSTRAINT whatsapp_conversations_status_check CHECK (((status)::text = ANY (ARRAY[('open'::character varying)::text, ('needs_human'::character varying)::text, ('closed'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.whatsapp_conversations FORCE ROW LEVEL SECURITY;
@@ -4514,8 +4839,9 @@ CREATE TABLE public.whatsapp_messages (
     media_path character varying(500),
     media_mime character varying(120),
     media_name character varying(190),
-    CONSTRAINT whatsapp_messages_direction_check CHECK (((direction)::text = ANY ((ARRAY['in'::character varying, 'out'::character varying])::text[]))),
-    CONSTRAINT whatsapp_messages_status_check CHECK (((status)::text = ANY ((ARRAY['received'::character varying, 'queued'::character varying, 'sent'::character varying, 'simulated'::character varying, 'delivered'::character varying, 'read'::character varying, 'failed'::character varying])::text[])))
+    subject character varying(255),
+    CONSTRAINT whatsapp_messages_direction_check CHECK (((direction)::text = ANY (ARRAY[('in'::character varying)::text, ('out'::character varying)::text]))),
+    CONSTRAINT whatsapp_messages_status_check CHECK (((status)::text = ANY (ARRAY[('received'::character varying)::text, ('queued'::character varying)::text, ('sent'::character varying)::text, ('simulated'::character varying)::text, ('delivered'::character varying)::text, ('read'::character varying)::text, ('failed'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.whatsapp_messages FORCE ROW LEVEL SECURITY;
@@ -4627,7 +4953,7 @@ ALTER TABLE ONLY public.appointment_status_history
 --
 
 ALTER TABLE ONLY public.appointments
-    ADD CONSTRAINT appointments_no_overlap EXCLUDE USING gist (professional_id WITH =, tstzrange(starts_at, ends_at, '[)'::text) WITH &&) WHERE (((status)::text <> ALL ((ARRAY['cancelled'::character varying, 'no_show'::character varying])::text[])));
+    ADD CONSTRAINT appointments_no_overlap EXCLUDE USING gist (professional_id WITH =, tstzrange(starts_at, ends_at, '[)'::text) WITH &&) WHERE (((status)::text <> ALL (ARRAY[('cancelled'::character varying)::text, ('no_show'::character varying)::text])));
 
 
 --
@@ -4692,6 +5018,22 @@ ALTER TABLE ONLY public.availability_blocks
 
 ALTER TABLE ONLY public.backups
     ADD CONSTRAINT backups_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: blog_posts blog_posts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.blog_posts
+    ADD CONSTRAINT blog_posts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: blog_posts blog_posts_tenant_id_slug_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.blog_posts
+    ADD CONSTRAINT blog_posts_tenant_id_slug_unique UNIQUE (tenant_id, slug);
 
 
 --
@@ -4951,6 +5293,14 @@ ALTER TABLE ONLY public.currencies
 
 
 --
+-- Name: currency_change_rows currency_change_rows_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.currency_change_rows
+    ADD CONSTRAINT currency_change_rows_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: currency_changes currency_changes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5103,6 +5453,14 @@ ALTER TABLE ONLY public.customers
 
 
 --
+-- Name: customers customers_tenant_id_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customers
+    ADD CONSTRAINT customers_tenant_id_code_key UNIQUE (tenant_id, code);
+
+
+--
 -- Name: data_erasures data_erasures_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5172,6 +5530,22 @@ ALTER TABLE ONLY public.error_logs
 
 ALTER TABLE ONLY public.error_logs
     ADD CONSTRAINT error_logs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: exchange_rates exchange_rates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exchange_rates
+    ADD CONSTRAINT exchange_rates_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: exchange_rates exchange_rates_tenant_id_base_currency_currency_rate_date_sourc; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exchange_rates
+    ADD CONSTRAINT exchange_rates_tenant_id_base_currency_currency_rate_date_sourc UNIQUE (tenant_id, base_currency, currency, rate_date, source);
 
 
 --
@@ -5375,11 +5749,83 @@ ALTER TABLE ONLY public.marketing_templates
 
 
 --
--- Name: medical_records medical_records_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: marketplace_listings marketplace_listings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.medical_records
-    ADD CONSTRAINT medical_records_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.marketplace_listings
+    ADD CONSTRAINT marketplace_listings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: marketplace_listings marketplace_listings_slug_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.marketplace_listings
+    ADD CONSTRAINT marketplace_listings_slug_unique UNIQUE (slug);
+
+
+--
+-- Name: marketplace_listings marketplace_listings_tenant_ref_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.marketplace_listings
+    ADD CONSTRAINT marketplace_listings_tenant_ref_unique UNIQUE (tenant_ref);
+
+
+--
+-- Name: marketplace_locations marketplace_locations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.marketplace_locations
+    ADD CONSTRAINT marketplace_locations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: marketplace_photos marketplace_photos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.marketplace_photos
+    ADD CONSTRAINT marketplace_photos_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: marketplace_redirects marketplace_redirects_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.marketplace_redirects
+    ADD CONSTRAINT marketplace_redirects_pkey PRIMARY KEY (old_slug);
+
+
+--
+-- Name: marketplace_reports marketplace_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.marketplace_reports
+    ADD CONSTRAINT marketplace_reports_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: marketplace_reviews marketplace_reviews_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.marketplace_reviews
+    ADD CONSTRAINT marketplace_reviews_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: marketplace_reviews marketplace_reviews_survey_ref_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.marketplace_reviews
+    ADD CONSTRAINT marketplace_reviews_survey_ref_unique UNIQUE (survey_ref);
+
+
+--
+-- Name: marketplace_services marketplace_services_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.marketplace_services
+    ADD CONSTRAINT marketplace_services_pkey PRIMARY KEY (id);
 
 
 --
@@ -5540,14 +5986,6 @@ ALTER TABLE ONLY public.payment_links
 
 ALTER TABLE ONLY public.payment_qr_codes
     ADD CONSTRAINT payment_qr_codes_pkey PRIMARY KEY (id);
-
-
---
--- Name: payment_qr_codes payment_qr_codes_tenant_id_method_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.payment_qr_codes
-    ADD CONSTRAINT payment_qr_codes_tenant_id_method_key UNIQUE (tenant_id, method);
 
 
 --
@@ -5764,14 +6202,6 @@ ALTER TABLE ONLY public.product_categories
 
 ALTER TABLE ONLY public.products
     ADD CONSTRAINT products_pkey PRIMARY KEY (id);
-
-
---
--- Name: products products_tenant_id_sku_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.products
-    ADD CONSTRAINT products_tenant_id_sku_key UNIQUE (tenant_id, sku);
 
 
 --
@@ -6263,6 +6693,22 @@ ALTER TABLE ONLY public.sessions
 
 
 --
+-- Name: slot_holds slot_holds_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.slot_holds
+    ADD CONSTRAINT slot_holds_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: slot_holds slot_holds_token_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.slot_holds
+    ADD CONSTRAINT slot_holds_token_unique UNIQUE (token);
+
+
+--
 -- Name: specialties specialties_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6748,6 +7194,13 @@ CREATE UNIQUE INDEX automation_rules_tenant_trigger_unique ON public.automation_
 
 
 --
+-- Name: availability_blocks_tenant_id_series_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX availability_blocks_tenant_id_series_id_index ON public.availability_blocks USING btree (tenant_id, series_id);
+
+
+--
 -- Name: backups_scope_kind_status_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6759,6 +7212,13 @@ CREATE INDEX backups_scope_kind_status_index ON public.backups USING btree (scop
 --
 
 CREATE INDEX backups_tenant_id_created_at_index ON public.backups USING btree (tenant_id, created_at);
+
+
+--
+-- Name: blog_posts_tenant_id_status_published_at_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX blog_posts_tenant_id_status_published_at_index ON public.blog_posts USING btree (tenant_id, status, published_at);
 
 
 --
@@ -6874,6 +7334,13 @@ CREATE INDEX commission_entries_tenant_id_professional_id_period_index ON public
 
 
 --
+-- Name: commission_entries_tip_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX commission_entries_tip_unique ON public.commission_entries USING btree (sale_id) WHERE ((source)::text = 'tip'::text);
+
+
+--
 -- Name: commission_entries_usage_unique; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6906,6 +7373,20 @@ CREATE UNIQUE INDEX complaints_number_unique ON public.complaints USING btree (C
 --
 
 CREATE INDEX complaints_tenant_id_status_due_on_index ON public.complaints USING btree (tenant_id, status, due_on);
+
+
+--
+-- Name: coupon_redemptions_coupon_customer_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX coupon_redemptions_coupon_customer_index ON public.coupon_redemptions USING btree (coupon_id, customer_id);
+
+
+--
+-- Name: currency_change_rows_currency_change_id_table_name_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX currency_change_rows_currency_change_id_table_name_index ON public.currency_change_rows USING btree (currency_change_id, table_name);
 
 
 --
@@ -6983,6 +7464,13 @@ CREATE INDEX data_imports_tenant_id_created_at_index ON public.data_imports USIN
 --
 
 CREATE INDEX error_logs_resolved_at_last_seen_at_index ON public.error_logs USING btree (resolved_at, last_seen_at);
+
+
+--
+-- Name: exchange_rates_tenant_id_currency_rate_date_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX exchange_rates_tenant_id_currency_rate_date_index ON public.exchange_rates USING btree (tenant_id, currency, rate_date);
 
 
 --
@@ -7336,13 +7824,6 @@ CREATE INDEX idx_marketing_campaigns_tenant_status ON public.marketing_campaigns
 
 
 --
--- Name: idx_medical_records_customer; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_medical_records_customer ON public.medical_records USING btree (tenant_id, customer_id);
-
-
---
 -- Name: idx_memberships_customer; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7374,7 +7855,7 @@ CREATE INDEX idx_messages_due ON public.messages USING btree (status, scheduled_
 -- Name: idx_messages_month_usage; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_messages_month_usage ON public.messages USING btree (tenant_id, channel, sent_at) WHERE ((status)::text = ANY ((ARRAY['sent'::character varying, 'simulated'::character varying, 'delivered'::character varying, 'read'::character varying])::text[]));
+CREATE INDEX idx_messages_month_usage ON public.messages USING btree (tenant_id, channel, sent_at) WHERE ((status)::text = ANY (ARRAY[('sent'::character varying)::text, ('simulated'::character varying)::text, ('delivered'::character varying)::text, ('read'::character varying)::text]));
 
 
 --
@@ -7763,6 +8244,69 @@ CREATE INDEX jobs_queue_index ON public.jobs USING btree (queue);
 
 
 --
+-- Name: marketplace_listings_status_business_group_slug_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX marketplace_listings_status_business_group_slug_index ON public.marketplace_listings USING btree (status, business_group_slug);
+
+
+--
+-- Name: marketplace_listings_status_business_type_slug_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX marketplace_listings_status_business_type_slug_index ON public.marketplace_listings USING btree (status, business_type_slug);
+
+
+--
+-- Name: marketplace_locations_district_slug_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX marketplace_locations_district_slug_index ON public.marketplace_locations USING btree (district_slug);
+
+
+--
+-- Name: marketplace_locations_listing_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX marketplace_locations_listing_id_index ON public.marketplace_locations USING btree (listing_id);
+
+
+--
+-- Name: marketplace_photos_listing_id_kind_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX marketplace_photos_listing_id_kind_index ON public.marketplace_photos USING btree (listing_id, kind);
+
+
+--
+-- Name: marketplace_redirects_tenant_ref_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX marketplace_redirects_tenant_ref_index ON public.marketplace_redirects USING btree (tenant_ref);
+
+
+--
+-- Name: marketplace_reports_status_created_at_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX marketplace_reports_status_created_at_index ON public.marketplace_reports USING btree (status, created_at);
+
+
+--
+-- Name: marketplace_reviews_listing_id_reviewed_at_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX marketplace_reviews_listing_id_reviewed_at_index ON public.marketplace_reviews USING btree (listing_id, reviewed_at);
+
+
+--
+-- Name: marketplace_services_listing_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX marketplace_services_listing_id_index ON public.marketplace_services USING btree (listing_id);
+
+
+--
 -- Name: membership_events_membership_id_created_at_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7784,6 +8328,20 @@ CREATE INDEX membership_usages_membership_id_period_start_index ON public.member
 
 
 --
+-- Name: payment_qr_codes_branch_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX payment_qr_codes_branch_unique ON public.payment_qr_codes USING btree (tenant_id, branch_id, method) WHERE (branch_id IS NOT NULL);
+
+
+--
+-- Name: payment_qr_codes_company_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX payment_qr_codes_company_unique ON public.payment_qr_codes USING btree (tenant_id, method) WHERE (branch_id IS NULL);
+
+
+--
 -- Name: payment_vouchers_tenant_id_status_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7802,6 +8360,13 @@ CREATE INDEX payment_webhooks_owner_key_created_at_index ON public.payment_webho
 --
 
 CREATE INDEX payment_webhooks_status_next_retry_at_index ON public.payment_webhooks USING btree (status, next_retry_at);
+
+
+--
+-- Name: payments_tenant_id_reconciled_at_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX payments_tenant_id_reconciled_at_index ON public.payments USING btree (tenant_id, reconciled_at);
 
 
 --
@@ -7858,6 +8423,20 @@ CREATE INDEX platform_integration_logs_kind_created_at_index ON public.platform_
 --
 
 CREATE UNIQUE INDEX platform_integrations_kind_provider_unique ON public.platform_integrations USING btree (kind, provider);
+
+
+--
+-- Name: products_tenant_id_sku_active_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX products_tenant_id_sku_active_key ON public.products USING btree (tenant_id, sku) WHERE (deleted_at IS NULL);
+
+
+--
+-- Name: recalls_tenant_id_closed_at_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX recalls_tenant_id_closed_at_index ON public.recalls USING btree (tenant_id, closed_at);
 
 
 --
@@ -7998,6 +8577,13 @@ CREATE INDEX service_rooms_tenant_id_room_id_index ON public.service_rooms USING
 --
 
 CREATE UNIQUE INDEX services_tenant_code_unique ON public.services USING btree (tenant_id, lower(TRIM(BOTH FROM code))) WHERE ((code IS NOT NULL) AND (TRIM(BOTH FROM code) <> ''::text));
+
+
+--
+-- Name: slot_holds_tenant_id_professional_id_held_until_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX slot_holds_tenant_id_professional_id_held_until_index ON public.slot_holds USING btree (tenant_id, professional_id, held_until);
 
 
 --
@@ -8183,6 +8769,13 @@ CREATE INDEX webhook_endpoints_tenant_id_active_index ON public.webhook_endpoint
 
 
 --
+-- Name: whatsapp_conversations_tenant_email_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX whatsapp_conversations_tenant_email_unique ON public.whatsapp_conversations USING btree (tenant_id, lower((email)::text)) WHERE ((channel)::text = 'email'::text);
+
+
+--
 -- Name: whatsapp_conversations_tenant_id_last_message_at_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8201,6 +8794,13 @@ CREATE INDEX whatsapp_messages_conversation_id_created_at_index ON public.whatsa
 --
 
 CREATE INDEX whatsapp_messages_tenant_id_provider_message_id_index ON public.whatsapp_messages USING btree (tenant_id, provider_message_id);
+
+
+--
+-- Name: appointments appointments_buffer_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER appointments_buffer_guard BEFORE INSERT OR UPDATE ON public.appointments FOR EACH ROW EXECUTE FUNCTION public.appointments_buffer_guard();
 
 
 --
@@ -8540,6 +9140,14 @@ ALTER TABLE ONLY public.backups
 
 ALTER TABLE ONLY public.backups
     ADD CONSTRAINT backups_tenant_id_foreign FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: blog_posts blog_posts_tenant_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.blog_posts
+    ADD CONSTRAINT blog_posts_tenant_id_foreign FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 
 --
@@ -9063,6 +9671,22 @@ ALTER TABLE ONLY public.coupons
 
 
 --
+-- Name: currency_change_rows currency_change_rows_currency_change_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.currency_change_rows
+    ADD CONSTRAINT currency_change_rows_currency_change_id_foreign FOREIGN KEY (currency_change_id) REFERENCES public.currency_changes(id) ON DELETE CASCADE;
+
+
+--
+-- Name: currency_change_rows currency_change_rows_tenant_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.currency_change_rows
+    ADD CONSTRAINT currency_change_rows_tenant_id_foreign FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
 -- Name: currency_changes currency_changes_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9076,6 +9700,14 @@ ALTER TABLE ONLY public.currency_changes
 
 ALTER TABLE ONLY public.currency_changes
     ADD CONSTRAINT currency_changes_from_currency_fkey FOREIGN KEY (from_currency) REFERENCES public.currencies(code);
+
+
+--
+-- Name: currency_changes currency_changes_reverted_by_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.currency_changes
+    ADD CONSTRAINT currency_changes_reverted_by_foreign FOREIGN KEY (reverted_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -9527,6 +10159,22 @@ ALTER TABLE ONLY public.email_suppressions
 
 
 --
+-- Name: exchange_rates exchange_rates_created_by_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exchange_rates
+    ADD CONSTRAINT exchange_rates_created_by_foreign FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: exchange_rates exchange_rates_tenant_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exchange_rates
+    ADD CONSTRAINT exchange_rates_tenant_id_foreign FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
 -- Name: appointments fk_appointments_customer_dependent; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9847,35 +10495,35 @@ ALTER TABLE ONLY public.marketing_templates
 
 
 --
--- Name: medical_records medical_records_appointment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: marketplace_locations marketplace_locations_listing_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.medical_records
-    ADD CONSTRAINT medical_records_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES public.appointments(id) ON DELETE SET NULL;
-
-
---
--- Name: medical_records medical_records_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.medical_records
-    ADD CONSTRAINT medical_records_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.marketplace_locations
+    ADD CONSTRAINT marketplace_locations_listing_id_foreign FOREIGN KEY (listing_id) REFERENCES public.marketplace_listings(id) ON DELETE CASCADE;
 
 
 --
--- Name: medical_records medical_records_professional_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: marketplace_photos marketplace_photos_listing_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.medical_records
-    ADD CONSTRAINT medical_records_professional_id_fkey FOREIGN KEY (professional_id) REFERENCES public.professionals(id) ON DELETE RESTRICT;
+ALTER TABLE ONLY public.marketplace_photos
+    ADD CONSTRAINT marketplace_photos_listing_id_foreign FOREIGN KEY (listing_id) REFERENCES public.marketplace_listings(id) ON DELETE CASCADE;
 
 
 --
--- Name: medical_records medical_records_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: marketplace_reviews marketplace_reviews_listing_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.medical_records
-    ADD CONSTRAINT medical_records_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.marketplace_reviews
+    ADD CONSTRAINT marketplace_reviews_listing_id_foreign FOREIGN KEY (listing_id) REFERENCES public.marketplace_listings(id) ON DELETE CASCADE;
+
+
+--
+-- Name: marketplace_services marketplace_services_listing_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.marketplace_services
+    ADD CONSTRAINT marketplace_services_listing_id_foreign FOREIGN KEY (listing_id) REFERENCES public.marketplace_listings(id) ON DELETE CASCADE;
 
 
 --
@@ -10207,6 +10855,14 @@ ALTER TABLE ONLY public.payment_links
 
 
 --
+-- Name: payment_qr_codes payment_qr_codes_branch_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payment_qr_codes
+    ADD CONSTRAINT payment_qr_codes_branch_id_foreign FOREIGN KEY (branch_id) REFERENCES public.branches(id) ON DELETE CASCADE;
+
+
+--
 -- Name: payment_qr_codes payment_qr_codes_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10292,6 +10948,14 @@ ALTER TABLE ONLY public.payments
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(id) ON DELETE SET NULL;
+
+
+--
+-- Name: payments payments_reconciled_by_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_reconciled_by_foreign FOREIGN KEY (reconciled_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -11103,6 +11767,14 @@ ALTER TABLE ONLY public.sales
 
 
 --
+-- Name: sales sales_tip_professional_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sales
+    ADD CONSTRAINT sales_tip_professional_id_foreign FOREIGN KEY (tip_professional_id) REFERENCES public.professionals(id) ON DELETE SET NULL;
+
+
+--
 -- Name: sample_records sample_records_tenant_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11260,6 +11932,14 @@ ALTER TABLE ONLY public.services
 
 ALTER TABLE ONLY public.services
     ADD CONSTRAINT services_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
+-- Name: slot_holds slot_holds_tenant_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.slot_holds
+    ADD CONSTRAINT slot_holds_tenant_id_foreign FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 
 --
@@ -11987,6 +12667,12 @@ ALTER TABLE public.availability_blocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.backups ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: blog_posts; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.blog_posts ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: branch_hours; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -12093,6 +12779,12 @@ ALTER TABLE public.coupon_redemptions ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.coupons ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: currency_change_rows; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.currency_change_rows ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: currency_changes; Type: ROW SECURITY; Schema: public; Owner: -
@@ -12215,6 +12907,12 @@ ALTER TABLE public.email_suppressions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.error_logs ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: exchange_rates; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.exchange_rates ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: gift_card_transactions; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -12291,12 +12989,6 @@ ALTER TABLE public.marketing_campaigns ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.marketing_templates ENABLE ROW LEVEL SECURITY;
-
---
--- Name: medical_records; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.medical_records ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: membership_events; Type: ROW SECURITY; Schema: public; Owner: -
@@ -12641,6 +13333,12 @@ ALTER TABLE public.service_supplies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.services ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: slot_holds; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.slot_holds ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: specialties; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -12783,6 +13481,13 @@ CREATE POLICY tenant_isolation ON public.backups USING ((public.app_rls_bypass()
 
 
 --
+-- Name: blog_posts tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.blog_posts USING ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id()))) WITH CHECK ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id())));
+
+
+--
 -- Name: branch_hours tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -12906,6 +13611,13 @@ CREATE POLICY tenant_isolation ON public.coupon_redemptions USING ((public.app_r
 --
 
 CREATE POLICY tenant_isolation ON public.coupons USING ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id()))) WITH CHECK ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id())));
+
+
+--
+-- Name: currency_change_rows tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.currency_change_rows USING ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id()))) WITH CHECK ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id())));
 
 
 --
@@ -13049,6 +13761,13 @@ CREATE POLICY tenant_isolation ON public.error_logs USING ((public.app_rls_bypas
 
 
 --
+-- Name: exchange_rates tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.exchange_rates USING ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id()))) WITH CHECK ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id())));
+
+
+--
 -- Name: gift_card_transactions tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -13137,13 +13856,6 @@ CREATE POLICY tenant_isolation ON public.marketing_campaigns USING ((public.app_
 --
 
 CREATE POLICY tenant_isolation ON public.marketing_templates USING ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id()))) WITH CHECK ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id())));
-
-
---
--- Name: medical_records tenant_isolation; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY tenant_isolation ON public.medical_records USING ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id()))) WITH CHECK ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id())));
 
 
 --
@@ -13546,6 +14258,13 @@ CREATE POLICY tenant_isolation ON public.services USING ((public.app_rls_bypass(
 
 
 --
+-- Name: slot_holds tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.slot_holds USING ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id()))) WITH CHECK ((public.app_rls_bypass() OR (tenant_id = public.app_tenant_id())));
+
+
+--
 -- Name: specialties tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -13854,13 +14573,13 @@ ALTER TABLE public.whatsapp_templates ENABLE ROW LEVEL SECURITY;
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 1x7ebsbPi2EGngnn7SDlBpxfc23M7NJXmzwKYKrda0JcJnyAnWOW8TxrXqypHnQ
+\unrestrict ikcep1hh6fJdNFKpz0Nc6aD67fNVdCDogHiTr6pWbetN7Q6JqSiyO36d9Z8Q31p
 
 --
 -- PostgreSQL database dump
 --
 
-\restrict t4AaS2zY8BOaT7TntdurvItISVuWsuOi7hfdGSRlsnaX4M1Ds87HSEHAxBpaO39
+\restrict L0kU60LfWh5HqVcwPTQcw1GSgZj3HZ3J1JqL0IyTltWwkN1055vjiGDbd5133ht
 
 -- Dumped from database version 17.11
 -- Dumped by pg_dump version 17.11
@@ -13991,6 +14710,41 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 108	2026_12_02_002201_complemento_quitado_por_venir_en_el_plan	2
 109	2026_12_02_002301_aperturas_en_campanas	2
 110	2026_12_08_000100_respaldos	2
+111	2026_12_11_000601_horarios_apartados	3
+112	2026_12_11_000701_anular_y_devolver_por_separado	3
+113	2026_12_11_000702_membresia_pausa_con_regreso	3
+114	2026_12_11_000801_soporte_entra_con_permiso	3
+115	2026_12_11_000802_tope_de_sms_por_plan	3
+116	2026_12_11_000901_sede_principal	3
+117	2026_12_11_0011_01_version_de_plantilla_en_la_ficha	3
+118	2026_12_11_0011_02_tipo_de_sala_o_equipo	3
+119	2026_12_11_0013_01_codigo_de_producto_eliminado_libre	3
+120	2026_12_11_0014_01_codigo_de_cliente_unico	3
+121	2026_12_11_0014_02_permisos_conocidos_por_rol	3
+122	2026_12_11_001601_quitar_tabla_medical_records	3
+123	2026_12_11_002001_blog_de_las_empresas	3
+124	2026_12_11_0031_01_bloqueos_que_se_repiten	3
+125	2026_12_11_0031_02_feriado_de_medio_dia	3
+126	2026_12_11_0031_03_candado_con_tiempos_de_preparacion	3
+127	2026_12_11_0033_01_correo_confirmado_y_bloqueo_por_equipo	3
+128	2026_12_11_0034_01_fichas_compartidas_en_el_portal	3
+129	2026_12_11_0034_02_lista_de_espera_por_dias	3
+130	2026_12_11_0035_01_deshacer_cambios_de_moneda	3
+131	2026_12_11_0035_02_qr_de_pago_por_sede	3
+132	2026_12_11_0035_03_conciliar_pagos_y_comision	3
+133	2026_12_11_0036_01_cupones_por_cliente_y_propina_del_profesional	3
+134	2026_12_11_0037_01_avisos_por_persona_y_varias_sedes	3
+135	2026_12_11_0037_02_correo_en_la_bandeja	3
+136	2026_12_11_0038_01_foto_del_profesional	3
+137	2026_12_11_0038_02_catalogo_de_modulos_completo	3
+138	2026_12_11_0041_01_tema_por_cuenta	3
+139	2026_12_11_0041_02_tipo_de_cambio_del_dia	3
+140	2026_12_11_0042_01_firma_del_cliente_en_la_ficha	3
+141	2026_12_11_0042_02_fecha_de_cierre_del_control	3
+142	2026_12_15_0050_01_nombre_citaspro360	3
+143	2026_12_15_0051_01_grupos_de_rubros_y_adiestramiento	3
+144	2026_12_15_0060_01_marketplace	3
+145	2026_12_15_0061_01_foto_en_la_resena	3
 \.
 
 
@@ -13998,12 +14752,12 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 110, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 145, true);
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict t4AaS2zY8BOaT7TntdurvItISVuWsuOi7hfdGSRlsnaX4M1Ds87HSEHAxBpaO39
+\unrestrict L0kU60LfWh5HqVcwPTQcw1GSgZj3HZ3J1JqL0IyTltWwkN1055vjiGDbd5133ht
 

@@ -73,6 +73,7 @@ export default function DateField({
 
   const toggle = (event: MouseEvent) => {
     if (disabled) return;
+    if (document.activeElement !== triggerRef.current) triggerRef.current?.focus({ preventScroll: true });
     if (open) setOpen(false);
     else show(event.detail === 0);
   };

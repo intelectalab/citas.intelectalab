@@ -539,8 +539,8 @@ class TenantSettingController extends Controller
             'Módulos' => SaasModule::orderBy('sort_order')->get(['key', 'name'])
                 ->mapWithKeys(fn (SaasModule $module) => [$module->name => in_array($module->key, $active, true)])
                 ->all(),
-            'Fases de la cita' => collect(AppointmentFlow::STATUSES)
-                ->mapWithKeys(fn (array $status, string $key) => [$status['name'] => AppointmentFlow::name($tenant, $key)])
+            'Fases de la cita' => collect(\App\Enums\AppointmentStatus::cases())
+                ->mapWithKeys(fn (\App\Enums\AppointmentStatus $status) => [$status->label() => AppointmentFlow::name($tenant, $status)])
                 ->all(),
             'Reglas de reserva' => [
                 'confirm_deadline_hours' => (int) AppointmentFlow::rule($tenant, 'confirm.deadline_hours'),

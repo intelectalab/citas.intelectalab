@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BadgeCheck, BellRing, Boxes, Building2, ClipboardList, CalendarDays, CalendarPlus, CalendarX2, CreditCard, FileText, Gift, Home, KeyRound, Loader2, LogOut, Mail, Moon, PawPrint, Phone, Sun, UserRound, Users } from 'lucide-react';
+import { BadgeCheck, BellRing, Boxes, Building2, ClipboardList, CalendarDays, CalendarPlus, CalendarX2, CreditCard, FileText, Gift, Home, KeyRound, Loader2, LogOut, Mail, Moon, MoreHorizontal, PawPrint, Phone, Sun, UserRound, Users, X } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
@@ -30,10 +30,13 @@ import PortalPrivacy, { PortalContact } from './PortalPrivacy';
 import PortalEmail from './PortalEmail';
 import { portalError, type PortalAppointment, type PortalCatalog, type PortalOverview, type PortalWaitlistEntry } from '../portal';
 import { money, momentOf, type PaymentLink } from '@/features/sales/sales';
-import { inkOn } from '@/lib/brand';
+import { PRODUCT_LOGO, PRODUCT_NAME, inkOn } from '@/lib/brand';
+import { usePlatform } from '@/hooks/usePlatform';
 import type { PortalSchemas } from '@/types/panel';
 
 type Tab = 'home' | 'book' | 'appointments' | 'classes' | 'packages' | 'memberships' | 'benefits' | 'quotes' | 'records' | 'profile' | 'privacy';
+
+const MAIN_TABS: Tab[] = ['home', 'book', 'appointments', 'profile'];
 
 const usesModule = (overview: PortalOverview, m: string) => !overview.modules || overview.modules.includes(m);
 
@@ -44,6 +47,7 @@ export default function Portal() {
   const { user, loading: authLoading, logout } = useAuth();
   const vocab = useVocabulary();
   const { theme, toggleTheme } = useTheme();
+  const { platform } = usePlatform();
   const isStaff = !!user && user.account_type !== 'customer';
 
   const [overview, setOverview] = useState<PortalOverview | null>(null);
@@ -51,6 +55,7 @@ export default function Portal() {
   const [waiting, setWaiting] = useState<PortalWaitlistEntry[]>([]);
   const [payLinks, setPayLinks] = useState<PaymentLink[]>([]);
   const [tab, setTab] = useState<Tab>('home');
+  const [moreOpen, setMoreOpen] = useState(false);
   const [rescheduling, setRescheduling] = useState<PortalAppointment | null>(null);
   const [cancelling, setCancelling] = useState<PortalAppointment | null>(null);
   const [busy, setBusy] = useState(false);
@@ -319,16 +324,24 @@ export default function Portal() {
     ...(records && records.records.length > 0 ? [{ id: 'records' as Tab, label: 'Indicaciones', icon: <ClipboardList size={16} /> }] : []),
     { id: 'profile', label: 'Mis datos', icon: <UserRound size={16} /> },
   ];
+  const crowded = tabs.length > 5;
+  const isMain = (id: Tab) => !crowded || MAIN_TABS.includes(id);
+  const moreTabs = tabs.filter((item) => !isMain(item.id));
+  const moreActive = moreTabs.some((item) => item.id === tab);
+  const chooseTab = (id: Tab) => {
+    setMoreOpen(false);
+    openTab(id);
+  };
 
   return (
     <div className="theme-scope min-h-screen bg-slate-100/70 font-sans text-[#1F2937]">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div className="px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4" data-portal-bar>
+        <div className="px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4 lg:max-w-6xl lg:mx-auto" data-portal-bar>
           <div className="flex items-center gap-3 min-w-0">
             {tenant?.branding?.logo_url ? (
               <img src={tenant.branding.logo_url} alt={tenant.name} className="h-10 max-w-36 object-contain shrink-0" data-portal-logo />
             ) : (
-              <span className="min-w-10 h-10 px-1.5 rounded-2xl flex items-center justify-center text-white text-xs font-black shrink-0" style={{ backgroundColor: tenant?.color ?? '#022340', color: inkOn(tenant?.color ?? '#022340') }}>
+              <span className="min-w-10 h-10 px-1.5 rounded-2xl flex items-center justify-center text-white text-xs font-black shrink-0" style={{ backgroundColor: tenant?.color ?? '#002D5A', color: inkOn(tenant?.color ?? '#002D5A') }}>
                 {tenant?.branding?.short_name ?? <Building2 className="w-5 h-5" />}
               </span>
             )}
@@ -348,31 +361,83 @@ export default function Portal() {
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
-            <button type="button" onClick={logout} className="inline-flex items-center gap-2 text-xs font-bold text-brand-accent hover:text-brand-ink transition-colors cursor-pointer">
-              <LogOut className="w-4 h-4" /> Cerrar sesión
+            <button type="button" onClick={logout} aria-label="Cerrar sesión" title="Cerrar sesión" className="inline-flex items-center gap-2 p-2 sm:p-0 text-xs font-bold text-brand-accent hover:text-brand-ink transition-colors cursor-pointer">
+              <LogOut className="w-4 h-4" /> <span className="hidden sm:inline">Cerrar sesión</span>
             </button>
           </div>
         </div>
 
-        <nav className="max-w-3xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto select-scroll md:flex-wrap md:overflow-visible" aria-label="Secciones del portal">
-          {!locked && tabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              data-tab={item.id}
-              aria-current={tab === item.id ? 'page' : undefined}
-              onClick={() => openTab(item.id)}
-              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 ${tabs.length > 5 ? 'sm:px-3.5' : 'sm:px-4'} py-2.5 text-sm font-bold border-b-2 whitespace-nowrap transition-colors ${
-                tab === item.id ? 'border-brand text-brand-ink' : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              {item.icon} {item.label}
-            </button>
-          ))}
-        </nav>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <div className="lg:flex lg:items-start lg:gap-8 lg:max-w-6xl lg:mx-auto lg:px-8">
+      {!locked && (
+        <nav
+          aria-label="Secciones del portal"
+          data-portal-nav
+          className="fixed bottom-0 inset-x-0 z-30 flex bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] pb-[env(safe-area-inset-bottom)] lg:sticky lg:top-24 lg:inset-x-auto lg:bottom-auto lg:z-auto lg:mt-6 lg:w-56 lg:shrink-0 lg:flex-col lg:gap-1 lg:p-2 lg:pb-2 lg:rounded-3xl lg:border lg:border-slate-200/80 lg:shadow-xs"
+        >
+          {tabs.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-tab={item.id}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => chooseTab(item.id)}
+                className={`${isMain(item.id) ? 'flex' : 'hidden lg:flex'} relative flex-1 min-w-0 flex-col items-center justify-center gap-0.5 px-1 pt-2 pb-1.5 text-[11px] font-bold leading-tight transition-colors lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:py-2.5 lg:text-sm lg:rounded-2xl ${
+                  active ? 'text-brand-ink lg:bg-brand-soft/25' : 'text-slate-500 hover:text-slate-800 lg:hover:bg-slate-50'
+                }`}
+              >
+                {active && <span aria-hidden className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-brand lg:hidden" />}
+                <span className="shrink-0 [&>svg]:w-5 [&>svg]:h-5 lg:[&>svg]:w-4 lg:[&>svg]:h-4">{item.icon}</span>
+                <span className="max-w-full truncate">{item.label}</span>
+              </button>
+            );
+          })}
+          {moreTabs.length > 0 && (
+            <button
+              type="button"
+              data-portal-more
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((open) => !open)}
+              className={`relative flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 pt-2 pb-1.5 text-[11px] font-bold leading-tight transition-colors lg:hidden ${moreActive || moreOpen ? 'text-brand-ink' : 'text-slate-500 hover:text-slate-800'}`}
+            >
+              {moreActive && <span aria-hidden className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-brand" />}
+              <MoreHorizontal className="w-5 h-5" />
+              <span>Más</span>
+            </button>
+          )}
+        </nav>
+      )}
+
+      {moreOpen && moreTabs.length > 0 && (
+        <div className="fixed inset-0 z-20 lg:hidden" data-portal-more-panel>
+          <button type="button" aria-label="Cerrar" onClick={() => setMoreOpen(false)} className="absolute inset-0 bg-slate-900/30" />
+          <div className="absolute inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-xl px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))]">
+            <div className="flex items-center justify-between pb-2">
+              <p className="text-sm font-extrabold text-brand-ink">Más secciones</p>
+              <button type="button" aria-label="Cerrar" onClick={() => setMoreOpen(false)} className="p-1.5 rounded-xl text-slate-500 hover:bg-slate-100"><X size={18} /></button>
+            </div>
+            <ul className="space-y-1">
+              {moreTabs.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    data-tab-more={item.id}
+                    onClick={() => chooseTab(item.id)}
+                    className={`w-full flex items-center gap-3 px-3.5 py-3 text-sm font-bold rounded-2xl transition-colors ${tab === item.id ? 'bg-brand-soft/25 text-brand-ink' : 'text-slate-700 hover:bg-slate-50'}`}
+                  >
+                    {item.icon} {item.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      <main className={`max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5 lg:flex-1 lg:min-w-0 lg:px-0 ${locked ? '' : 'pb-28 lg:pb-6'}`}>
         {error && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">{error}</p>}
         {notice && <p data-notice className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3">{notice}</p>}
 
@@ -385,7 +450,7 @@ export default function Portal() {
               {link.purpose === 'deposit' && <span className="block text-xs text-slate-500">Tu cita se reserva al pagar. Si otra persona toma el horario antes, este pago se anula.</span>}
             </span>
             <span className="flex gap-2">
-              <Link href={`/pay/${link.token}`} data-portal-pay className="px-4 py-2 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover transition-colors">Pagar</Link>
+              <Link href={`/pay/${link.token}?desde=portal`} data-portal-pay className="px-4 py-2 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover transition-colors">Pagar</Link>
               {(link.can_drop ?? link.purpose === 'deposit') && (
                 <button type="button" data-portal-pay-drop onClick={() => dropPayLink(link)} className="px-3 py-2 text-sm font-semibold text-slate-600 hover:text-red-600 transition-colors">Ya no quiero</button>
               )}
@@ -725,9 +790,17 @@ export default function Portal() {
                 <a href={`/reclamaciones/${(tenant as any).complaints_code}`} target="_blank" rel="noreferrer" data-portal-complaints className="underline hover:text-brand-ink">Libro de Reclamaciones</a>
               </>
             )}
+            <a href="/" target="_blank" rel="noreferrer" data-portal-made-with className="mt-3 flex w-fit mx-auto items-center gap-1.5 text-[11px] text-slate-600 hover:text-brand-ink transition-colors">
+              Hecho con
+              {platform.product_name === PRODUCT_NAME && (
+                <img src={theme === 'dark' ? PRODUCT_LOGO.iconDark : PRODUCT_LOGO.icon} alt="" className="h-4 w-4 object-contain" />
+              )}
+              <span className="font-bold">{platform.product_name}</span>
+            </a>
           </footer>
         )}
       </main>
+      </div>
 
       <AppModal
         isOpen={cancelling !== null}

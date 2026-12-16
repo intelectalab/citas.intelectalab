@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Branch;
 use App\Models\Tenant;
@@ -75,9 +76,9 @@ class AppointmentDelayController extends AppointmentController
                 }
 
                 $item['notified'] = false;
-                $arrived += $next->status === AppointmentFlow::CHECKED_IN ? 1 : 0;
+                $arrived += $next->status === AppointmentStatus::CheckedIn ? 1 : 0;
 
-                if ($next->status !== AppointmentFlow::CHECKED_IN && $next->customer) {
+                if ($next->status !== AppointmentStatus::CheckedIn && $next->customer) {
                     $detail = ($move ? "a las {$at}" : "cerca de las {$at}") . ', unos ' . $item['delay'] . ' minutos después de lo previsto';
                     $message = Messaging::queue($tenant, 'appointment_delayed', $next->customer, ['Detalle' => $detail] + Messaging::appointmentVars($tenant, $next), [
                         'force'       => true,
@@ -119,7 +120,7 @@ class AppointmentDelayController extends AppointmentController
 
     private function notRunning(Tenant $tenant, Appointment $current)
     {
-        if ($current->status === AppointmentFlow::IN_PROGRESS) {
+        if ($current->status === AppointmentStatus::InProgress) {
             return null;
         }
 
@@ -195,7 +196,7 @@ class AppointmentDelayController extends AppointmentController
                 'code'          => $item['appointment']->code,
                 'customer'      => Person::name($item['appointment']->customer),
                 'status'        => $item['appointment']->status,
-                'here'          => $item['appointment']->status === AppointmentFlow::CHECKED_IN,
+                'here'          => $item['appointment']->status === AppointmentStatus::CheckedIn,
                 'starts_at'     => $local($item['old_start']),
                 'new_starts_at' => $local($item['new_start']),
                 'delay_minutes' => $item['delay'],

@@ -68,10 +68,6 @@ return [
         'per_hour_email' => (int) env('SIGNUP_PER_HOUR_EMAIL', 5),
     ],
 
-    'cms' => [
-        'secret' => env('CMS_SSO_SECRET'),
-    ],
-
     'inbound_mail' => [
         'domain' => env('INBOUND_MAIL_DOMAIN'),
         'local'  => env('INBOUND_MAIL_LOCAL', 'respuestas'),

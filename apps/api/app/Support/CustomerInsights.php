@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Customer;
 use App\Models\Tenant;
 use App\Models\User;
@@ -79,7 +80,7 @@ class CustomerInsights
         DB::table('appointments')
             ->where('tenant_id', $tenant->id)
             ->whereIn('customer_id', $ids)
-            ->where('status', 'completed')
+            ->where('status', AppointmentStatus::Completed)
             ->groupBy('customer_id')
             ->selectRaw('customer_id, count(*) AS visits')
             ->get()
@@ -173,7 +174,7 @@ class CustomerInsights
             ->join("{$table} as t", 't.id', '=', "a.{$column}")
             ->where('a.tenant_id', $tenant->id)
             ->where('a.customer_id', $customer->id)
-            ->where('a.status', 'completed')
+            ->where('a.status', AppointmentStatus::Completed)
             ->groupBy("a.{$column}", "t.{$label}")
             ->orderByRaw('count(*) desc')
             ->selectRaw("t.{$label} AS name, count(*) AS total")

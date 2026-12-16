@@ -16,6 +16,7 @@ import { formatMoney } from '@/lib/currency';
 import { useAppointmentPanels } from '@/features/appointments/components/useAppointmentPanels';
 import RevenueCard, { type RevenueDay } from '@/features/dashboard/RevenueCard';
 import { AssistantCard, LowStockCard, MarketingCard, type AssistantData, type LowStockItem, type MarketingData } from '@/features/dashboard/SideCards';
+import MarketplaceHomeCard from '@/features/marketplace/panel/MarketplaceHomeCard';
 import MyDay, { BlockMyTimeButton, type MyDayData } from '@/features/dashboard/MyDay';
 import {
   ShoppingCart,
@@ -132,8 +133,8 @@ export default function HomePage() {
   const seesAgenda = can('agenda.view');
   const quickActions = hasTenant
     ? [
-        { label: 'Nueva cita', icon: CalendarDays, href: '/agenda', need: 'agenda.create' },
-        { label: `${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client}`, icon: UserPlus, href: '/customers', need: 'customers.create' },
+        { label: 'Nueva cita', icon: CalendarDays, href: '/agenda?nueva=1', need: 'agenda.create' },
+        { label: `${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client}`, icon: UserPlus, href: '/customers?nuevo=1', need: 'customers.create' },
         hasModule('walkin') ? { label: 'Cola sin cita', icon: ListOrdered, href: '/walkin', need: 'walkin.view' }
           : hasModule('classes') ? { label: 'Clases', icon: CalendarClock, href: '/classes', need: 'classes.view' }
           : hasModule('records') ? { label: 'Fichas de atención', icon: ClipboardList, href: '/records', need: 'records.view' }
@@ -675,11 +676,12 @@ export default function HomePage() {
         </div>
       )}
 
-      {data && ((data.low_stock?.length ?? 0) > 0 || data.marketing || data.assistant) && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {data && ((data.low_stock?.length ?? 0) > 0 || data.marketing || data.assistant || can('marketplace.view')) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 empty:hidden">
           {data.marketing && <MarketingCard data={data.marketing} />}
           {data.assistant && <AssistantCard data={data.assistant} />}
           {(data.low_stock?.length ?? 0) > 0 && <LowStockCard items={data.low_stock!} />}
+          {can('marketplace.view') && <MarketplaceHomeCard />}
         </div>
       )}
 

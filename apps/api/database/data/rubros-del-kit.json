@@ -1281,5 +1281,257 @@
                 ]
             }
         }
+    },
+    {
+        "slug": "dog_training",
+        "name": "Adiestramiento canino",
+        "short_name": "Adiestramiento",
+        "description": "El tutor reserva para su perro; evaluación inicial, sesiones de obediencia y conducta, educación de cachorros, clases grupales y paquetes de varias sesiones, con la ficha de avances de cada perro.",
+        "icon": "paw",
+        "color": "#8A5A2B",
+        "vocabulary": {
+            "client": "Tutor",
+            "clients": "Tutores",
+            "pro": "Adiestrador",
+            "pros": "Adiestradores",
+            "dependent": "Perro",
+            "dependents": "Perros"
+        },
+        "modules_off": [
+            "walkin",
+            "quotes"
+        ],
+        "default_rules": {
+            "dependents.enabled": true,
+            "dependents.required": true,
+            "pos.tips_enabled": false,
+            "cancel.window_hours": 24,
+            "noshow.fee_percent": 50,
+            "customers.clinical_fields": false,
+            "records.require_on_complete": false,
+            "recalls.notify_days": 1,
+            "loyalty.enabled": true
+        },
+        "dependents": {
+            "enabled": true,
+            "kind": "pet",
+            "required": true
+        },
+        "sort_order": 17,
+        "template": {
+            "categories": [
+                {
+                    "name": "Evaluación",
+                    "services": [
+                        {
+                            "code": "EVA-01",
+                            "name": "Evaluación inicial del perro",
+                            "duration_minutes": 60,
+                            "price": 80,
+                            "buffer_after_minutes": 0,
+                            "uses_record": true,
+                            "requires_deposit": false,
+                            "online_booking": true,
+                            "is_virtual": false,
+                            "kind": "individual",
+                            "capacity": 1
+                        }
+                    ]
+                },
+                {
+                    "name": "Obediencia y conducta",
+                    "services": [
+                        {
+                            "code": "OBE-01",
+                            "name": "Sesión de obediencia básica",
+                            "duration_minutes": 60,
+                            "price": 90,
+                            "buffer_after_minutes": 0,
+                            "uses_record": true,
+                            "requires_deposit": false,
+                            "online_booking": true,
+                            "is_virtual": false,
+                            "kind": "individual",
+                            "capacity": 1,
+                            "recall": {
+                                "label": "Próxima sesión",
+                                "days": 7
+                            }
+                        },
+                        {
+                            "code": "OBE-02",
+                            "name": "Sesión de obediencia avanzada",
+                            "duration_minutes": 60,
+                            "price": 110,
+                            "buffer_after_minutes": 0,
+                            "uses_record": true,
+                            "requires_deposit": false,
+                            "online_booking": true,
+                            "is_virtual": false,
+                            "kind": "individual",
+                            "capacity": 1,
+                            "recall": {
+                                "label": "Próxima sesión",
+                                "days": 7
+                            }
+                        },
+                        {
+                            "code": "OBE-03",
+                            "name": "Corrección de conducta (jala la correa, ladra, muerde)",
+                            "duration_minutes": 90,
+                            "price": 150,
+                            "buffer_after_minutes": 0,
+                            "uses_record": true,
+                            "requires_deposit": false,
+                            "online_booking": true,
+                            "is_virtual": false,
+                            "kind": "individual",
+                            "capacity": 1,
+                            "recall": {
+                                "label": "Próxima sesión",
+                                "days": 7
+                            }
+                        },
+                        {
+                            "code": "OBE-04",
+                            "name": "Sesión a domicilio",
+                            "duration_minutes": 75,
+                            "price": 130,
+                            "buffer_after_minutes": 30,
+                            "uses_record": true,
+                            "requires_deposit": false,
+                            "online_booking": true,
+                            "is_virtual": false,
+                            "kind": "individual",
+                            "capacity": 1,
+                            "recall": {
+                                "label": "Próxima sesión",
+                                "days": 7
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Cachorros y grupos",
+                    "services": [
+                        {
+                            "code": "CAC-01",
+                            "name": "Educación de cachorros (2 a 6 meses)",
+                            "duration_minutes": 45,
+                            "price": 70,
+                            "buffer_after_minutes": 0,
+                            "uses_record": true,
+                            "requires_deposit": false,
+                            "online_booking": true,
+                            "is_virtual": false,
+                            "kind": "individual",
+                            "capacity": 1,
+                            "recall": {
+                                "label": "Próxima sesión",
+                                "days": 7
+                            }
+                        },
+                        {
+                            "code": "GRU-01",
+                            "name": "Clase grupal de socialización",
+                            "duration_minutes": 60,
+                            "price": 40,
+                            "buffer_after_minutes": 0,
+                            "uses_record": false,
+                            "requires_deposit": false,
+                            "online_booking": true,
+                            "is_virtual": false,
+                            "kind": "group",
+                            "capacity": 6
+                        }
+                    ]
+                },
+                {
+                    "name": "Asesoría",
+                    "services": [
+                        {
+                            "code": "ASE-01",
+                            "name": "Asesoría en línea para tutores",
+                            "duration_minutes": 45,
+                            "price": 60,
+                            "buffer_after_minutes": 0,
+                            "uses_record": false,
+                            "requires_deposit": false,
+                            "online_booking": true,
+                            "is_virtual": true,
+                            "kind": "individual",
+                            "capacity": 1
+                        }
+                    ]
+                }
+            ],
+            "record_template": {
+                "name": "Ficha de adiestramiento",
+                "consent_text": null,
+                "require_consent": false,
+                "fields": [
+                    {
+                        "key": "goal",
+                        "label": "Objetivo del tutor",
+                        "type": "text",
+                        "required": false,
+                        "placeholder": "Ej.: que no jale la correa en el paseo"
+                    },
+                    {
+                        "key": "temper",
+                        "label": "Comportamiento en la sesión",
+                        "type": "select",
+                        "required": false,
+                        "options": [
+                            "Tranquilo",
+                            "Nervioso",
+                            "Reactivo con otros perros",
+                            "Miedoso",
+                            "Muerde"
+                        ]
+                    },
+                    {
+                        "key": "commands",
+                        "label": "Órdenes trabajadas",
+                        "type": "multiselect",
+                        "required": false,
+                        "options": [
+                            "Sentado",
+                            "Echado",
+                            "Quieto",
+                            "Ven",
+                            "Junto",
+                            "Suelta",
+                            "Paseo con correa"
+                        ]
+                    },
+                    {
+                        "key": "progress",
+                        "label": "Avance",
+                        "type": "select",
+                        "required": false,
+                        "options": [
+                            "Empezando",
+                            "Mejorando",
+                            "Lo hace con ayuda",
+                            "Lo hace solo"
+                        ]
+                    },
+                    {
+                        "key": "homework",
+                        "label": "Tarea para la casa",
+                        "type": "textarea",
+                        "required": false
+                    },
+                    {
+                        "key": "next",
+                        "label": "Próxima sesión",
+                        "type": "next_control",
+                        "required": false,
+                        "days": 7
+                    }
+                ]
+            }
+        }
     }
 ]

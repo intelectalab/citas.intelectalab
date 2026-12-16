@@ -386,4 +386,132 @@ class BusinessTemplates
 
         return $installed;
     }
+
+    public const GROUP_OF = [
+        'salon'        => 'Belleza y cuidado personal',
+        'barber'       => 'Belleza y cuidado personal',
+        'nails'        => 'Belleza y cuidado personal',
+        'aesthetics'   => 'Belleza y cuidado personal',
+        'tattoo'       => 'Belleza y cuidado personal',
+        'dental'       => 'Salud y bienestar',
+        'medical'      => 'Salud y bienestar',
+        'physio'       => 'Salud y bienestar',
+        'podiatry'     => 'Salud y bienestar',
+        'psychology'   => 'Salud y bienestar',
+        'kids_therapy' => 'Salud y bienestar',
+        'nutrition'    => 'Salud y bienestar',
+        'fitness'      => 'Salud y bienestar',
+        'vet'          => 'Mascotas',
+        'grooming'     => 'Mascotas',
+        'dog_training' => 'Mascotas',
+    ];
+
+    public const COVERED_RULES = ['pos.tips_enabled', 'cancel.window_hours', 'noshow.fee_percent', 'customers.clinical_fields', 'records.require_on_complete', 'dependents.enabled', 'loyalty.enabled'];
+
+    public const RUBRO_RULES = [
+        'salon'        => ['cancel.window_hours' => 12, 'customers.clinical_fields' => false, 'dependents.enabled' => false, 'loyalty.enabled' => true],
+        'barber'       => ['cancel.window_hours' => 2, 'noshow.fee_percent' => 0, 'customers.clinical_fields' => false, 'records.require_on_complete' => false, 'dependents.enabled' => false, 'loyalty.enabled' => true],
+        'aesthetics'   => ['pos.tips_enabled' => false, 'dependents.enabled' => false, 'loyalty.enabled' => true],
+        'dental'       => ['noshow.fee_percent' => 0, 'dependents.enabled' => false],
+        'medical'      => ['noshow.fee_percent' => 0, 'dependents.enabled' => false],
+        'physio'       => ['dependents.enabled' => false, 'loyalty.enabled' => true],
+        'psychology'   => ['dependents.enabled' => false],
+        'fitness'      => ['customers.clinical_fields' => false, 'records.require_on_complete' => false, 'dependents.enabled' => false, 'loyalty.enabled' => true],
+        'vet'          => ['cancel.window_hours' => 12, 'noshow.fee_percent' => 0, 'loyalty.enabled' => true],
+        'nails'        => ['customers.clinical_fields' => false, 'records.require_on_complete' => false, 'dependents.enabled' => false, 'loyalty.enabled' => true],
+        'tattoo'       => ['customers.clinical_fields' => false, 'dependents.enabled' => false, 'loyalty.enabled' => true],
+        'podiatry'     => ['noshow.fee_percent' => 30, 'customers.clinical_fields' => true, 'dependents.enabled' => false],
+        'kids_therapy' => ['customers.clinical_fields' => true],
+        'nutrition'    => ['customers.clinical_fields' => true, 'dependents.enabled' => false],
+        'grooming'     => ['cancel.window_hours' => 12, 'noshow.fee_percent' => 0, 'customers.clinical_fields' => false, 'records.require_on_complete' => false, 'loyalty.enabled' => true],
+    ];
+
+    public static function kitRubros(): array
+    {
+        $path = database_path('data/rubros-del-kit.json');
+
+        return is_file($path) ? (json_decode((string) file_get_contents($path), true) ?: []) : [];
+    }
+
+    public static function addMissingKitRubros(?array $only = null): int
+    {
+        $extras = self::extras();
+        $added = 0;
+
+        foreach (self::kitRubros() as $rubro) {
+            if (($only !== null && !in_array($rubro['slug'], $only, true)) || DB::table('business_types')->where('slug', $rubro['slug'])->exists()) {
+                continue;
+            }
+
+            $template = self::merge($rubro['template'] ?? [], $extras[$rubro['slug']] ?? []);
+            $row = [
+                'id'            => (string) Str::uuid(),
+                'slug'          => $rubro['slug'],
+                'name'          => $rubro['name'],
+                'short_name'    => $rubro['short_name'],
+                'description'   => $rubro['description'] ?? null,
+                'icon'          => $rubro['icon'] ?? null,
+                'color'         => $rubro['color'] ?? '#3C7DC4',
+                'vocabulary'    => json_encode($rubro['vocabulary'] ?? [], JSON_UNESCAPED_UNICODE),
+                'modules_off'   => json_encode($rubro['modules_off'] ?? []),
+                'default_rules' => json_encode((object) ($rubro['default_rules'] ?? [])),
+                'dependents'    => json_encode((object) ($rubro['dependents'] ?? [])),
+                'template'      => json_encode($template, JSON_UNESCAPED_UNICODE),
+                'sort_order'    => (int) ($rubro['sort_order'] ?? 0),
+                'status'        => 'active',
+                'group'         => self::GROUP_OF[$rubro['slug']] ?? null,
+            ];
+            $row['factory'] = json_encode(self::snapshot((object) $row), JSON_UNESCAPED_UNICODE);
+            DB::table('business_types')->insert($row);
+            $added++;
+        }
+
+        return $added;
+    }
+
+    public static function assignGroups(): void
+    {
+        foreach (self::GROUP_OF as $slug => $group) {
+            DB::table('business_types')->where('slug', $slug)->whereNull('group')->update(['group' => $group]);
+        }
+    }
+
+    public static function hasRule(array $rules, string $key): bool
+    {
+        return array_key_exists($key, $rules) || array_key_exists(RuleCatalog::storedKey($key), $rules);
+    }
+
+    public static function fillRubroRules(): int
+    {
+        $changed = 0;
+
+        foreach (DB::table('business_types')->whereIn('slug', array_keys(self::RUBRO_RULES))->get() as $row) {
+            $update = [];
+            $rules = self::decode($row->default_rules);
+            $missing = array_filter(self::RUBRO_RULES[$row->slug], fn ($key) => !self::hasRule($rules, $key), ARRAY_FILTER_USE_KEY);
+
+            if ($missing) {
+                $update['default_rules'] = json_encode((object) ($rules + $missing));
+            }
+
+            $factory = self::decode($row->factory);
+
+            if ($factory) {
+                $factoryRules = (array) ($factory['default_rules'] ?? []);
+                $factoryMissing = array_filter(self::RUBRO_RULES[$row->slug], fn ($key) => !self::hasRule($factoryRules, $key), ARRAY_FILTER_USE_KEY);
+
+                if ($factoryMissing) {
+                    $factory['default_rules'] = $factoryRules + $factoryMissing;
+                    $update['factory'] = json_encode($factory, JSON_UNESCAPED_UNICODE);
+                }
+            }
+
+            if ($update) {
+                DB::table('business_types')->where('id', $row->id)->update($update);
+                $changed++;
+            }
+        }
+
+        return $changed;
+    }
 }

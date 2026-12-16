@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\AppointmentStatus;
 use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Controller;
@@ -205,7 +206,7 @@ class PublicApiController extends Controller
             'by_customer' => 'nullable|boolean',
         ]);
 
-        if ($found->status === AppointmentFlow::CANCELLED) {
+        if ($found->status === AppointmentStatus::Cancelled) {
             return response()->json(['data' => $this->appointment($request, $found->load(self::RELATIONS))]);
         }
 

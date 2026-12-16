@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { siteUrl, webGet } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
+import { marketSitemap } from '@/features/marketplace/public/load';
 
 import type { SitioSchemas } from '@/types/panel';
 export const revalidate = 300;
@@ -8,7 +9,7 @@ export const revalidate = 300;
 type Payload = SitioSchemas['SitemapData'];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [{ site }, data] = await Promise.all([getSite(), webGet<Payload>('/web/sitemap')]);
+  const [{ site }, data, market] = await Promise.all([getSite(), webGet<Payload>('/web/sitemap'), marketSitemap()]);
   const posts = data?.posts ?? [];
   const url = await siteUrl(site);
   const date = (value: string | null | undefined) => (value ? new Date(value) : undefined);
@@ -23,5 +24,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...['terminos', 'privacidad', 'cookies'].map((page) => ({ url: `${url}/legal/${page}`, lastModified: date(data?.legal_updated_at), changeFrequency: 'yearly' as const, priority: 0.2 })),
     { url: `${url}/reclamaciones`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${url}/register`, changeFrequency: 'monthly', priority: 0.7 },
+    ...(market?.listings ?? []).map((listing) => ({ url: `${url}/negocio/${listing.slug}`, lastModified: date(listing.updated_at), changeFrequency: 'weekly' as const, priority: 0.7 })),
+    ...(market?.search_open ? [
+      { url: `${url}/buscar`, changeFrequency: 'daily' as const, priority: 0.8 },
+      ...market.pages.map((page) => ({ url: `${url}/buscar/${page.type}/${page.district}`, changeFrequency: 'weekly' as const, priority: 0.6 })),
+    ] : []),
   ];
 }

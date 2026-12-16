@@ -17,7 +17,7 @@ export function recommendPlan(plans: WebPlan[], professionals: number): WebPlan 
   return sorted.find((p) => typeof p.limits?.professionals === 'number' && p.limits.professionals >= professionals) ?? sorted[sorted.length - 1] ?? null;
 }
 
-export default function SiteChat({ site, plans, businessTypes }: { site: SitePayload; plans: WebPlan[]; businessTypes: WebBusinessType[] }) {
+export default function SiteChat({ site, plans, businessTypes }: { site: SitePayload; plans: WebPlan[]; businessTypes: Pick<WebBusinessType, 'slug' | 'name' | 'short_name'>[] }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState('');

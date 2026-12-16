@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Check } from 'lucide-react';
 import type { WebBusinessType } from '../web';
 
-export default function RubroTabs({ types, groups }: { types: WebBusinessType[]; groups: { name: string; benefits: string[] }[] }) {
+export default function RubroTabs({ types, groups }: { types: Pick<WebBusinessType, 'slug' | 'name' | 'short_name' | 'color' | 'group'>[]; groups: { name: string; benefits: string[] }[] }) {
   const usable = groups.filter((g) => types.some((t) => t.group === g.name));
   const [active, setActive] = useState(usable[0]?.name ?? '');
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AppointmentStatus;
 use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
@@ -381,7 +382,7 @@ class AppointmentController extends Controller
     {
         $minutes = fn (string $time) => ((int) substr($time, 0, 2)) * 60 + (int) substr($time, 3, 2);
         $scheduled = (int) $schedules->sum(fn (ProfessionalSchedule $s) => max(0, $minutes(substr($s->ends_local, 0, 5)) - $minutes(substr($s->starts_local, 0, 5))));
-        $booked = (int) $appointments->whereNotIn('status', AppointmentFlow::RELEASED)->sum(fn (Appointment $a) => $a->starts_at->diffInMinutes($a->ends_at));
+        $booked = (int) $appointments->whereNotIn('status', AppointmentStatus::RELEASED)->sum(fn (Appointment $a) => $a->starts_at->diffInMinutes($a->ends_at));
 
         return [
             'scheduled_minutes' => $scheduled,
@@ -612,7 +613,7 @@ class AppointmentController extends Controller
             return ['status' => 'paid', 'amount' => round((float) $link->amount, 2), 'currency' => $link->currency];
         }
 
-        if (!$service->requires_deposit || !AppointmentFlow::rule($tenant, 'booking.require_deposit') || in_array($appointment->status, [AppointmentFlow::COMPLETED, ...AppointmentFlow::RELEASED], true)) {
+        if (!$service->requires_deposit || !AppointmentFlow::rule($tenant, 'booking.require_deposit') || $appointment->status->isClosed()) {
             return null;
         }
 
@@ -1233,7 +1234,7 @@ class AppointmentController extends Controller
         $appointment = $this->find($request, $appointment);
         Access::assertBranch($request->user(), $appointment->branch_id, true);
 
-        if ($appointment->status !== AppointmentFlow::COMPLETED) {
+        if ($appointment->status !== AppointmentStatus::Completed) {
             return response()->json(['message' => 'Solo se corrigen los tiempos de una cita ya atendida.', 'code' => 'INVALID_TRANSITION'], 422);
         }
 
@@ -1275,7 +1276,7 @@ class AppointmentController extends Controller
             $appointment = $this->find($request, $appointment);
             Access::assertBranch($request->user(), $appointment->branch_id, true);
 
-            if (!in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true)) {
+            if (!$appointment->status->isReschedulable()) {
                 return response()->json([
                     'message' => 'Una cita «' . AppointmentFlow::name($tenant, $appointment->status) . '» ya no cambia de sala.',
                     'code'    => 'INVALID_TRANSITION',
@@ -1407,7 +1408,7 @@ class AppointmentController extends Controller
         return DB::transaction(function () use ($request, $appointment, $tenant, $user, $to, $reason, $byCustomer, $cancelledBy) {
             $appointment = $this->find($request, $appointment);
             $appointment = Appointment::whereKey($appointment->id)->lockForUpdate()->first()->load(self::RELATIONS);
-            $from = $appointment->status;
+            $from = $appointment->status->value;
             $needed = AppointmentFlow::permission($from, $to);
 
             if ($user instanceof User && !$user->allows($needed)) {
@@ -1677,7 +1678,7 @@ class AppointmentController extends Controller
 
             $appointment = $this->find($request, $appointment);
 
-            if (!in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true)) {
+            if (!$appointment->status->isReschedulable()) {
                 return response()->json([
                     'message' => 'Una cita «' . AppointmentFlow::name($tenant, $appointment->status) . '» no se puede reprogramar.',
                     'code'    => 'INVALID_TRANSITION',
@@ -1793,7 +1794,7 @@ class AppointmentController extends Controller
     {
         $freed = $appointment->replicate();
         $freed->id = $appointment->id;
-        $freed->status = AppointmentFlow::CANCELLED;
+        $freed->status = AppointmentStatus::Cancelled;
 
         return $freed;
     }
@@ -1815,7 +1816,7 @@ class AppointmentController extends Controller
             $appointment = Appointment::whereKey($appointment->id)->lockForUpdate()->first()->load(self::RELATIONS);
             Access::assertBranch($user, $appointment->branch_id, true);
 
-            if ($appointment->status !== AppointmentFlow::NO_SHOW) {
+            if ($appointment->status !== AppointmentStatus::NoShow) {
                 return response()->json(['message' => 'Esta cita no está marcada como «' . AppointmentFlow::name($tenant, AppointmentFlow::NO_SHOW) . '».', 'code' => 'INVALID_TRANSITION'], 422);
             }
 
@@ -1999,7 +2000,7 @@ class AppointmentController extends Controller
         $tenant = $this->tenant($request);
         $appointment = $this->find($request, $appointment);
 
-        if (!in_array($appointment->status, [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED], true) || !$appointment->starts_at->isFuture()) {
+        if (!$appointment->status->isReschedulable() || !$appointment->starts_at->isFuture()) {
             return response()->json(['message' => 'Solo se envía recordatorio a citas pendientes o confirmadas que aún no empiezan.', 'code' => 'INVALID_STATE'], 422);
         }
 
@@ -2261,7 +2262,7 @@ class AppointmentController extends Controller
         ], fn ($value) => $value !== null));
     }
 
-    protected function log(Appointment $appointment, ?string $from, string $to, User|Customer $actor, ?string $reason): void
+    protected function log(Appointment $appointment, AppointmentStatus|string|null $from, AppointmentStatus|string $to, User|Customer $actor, ?string $reason): void
     {
         \App\Support\AppointmentEvents::record($appointment, $from, $to, $actor, $reason);
     }
@@ -2281,9 +2282,9 @@ class AppointmentController extends Controller
             'status'           => $appointment->status,
             'status_name'      => AppointmentFlow::name($tenant, $appointment->status),
             'next_statuses'    => AppointmentFlow::allowedNext($tenant, $appointment->status, $viewer),
-            'can_remind'       => $viewer instanceof User && $viewer->allows('agenda.confirm') && in_array($appointment->status, [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED], true) && $appointment->starts_at->isFuture(),
-            'can_reschedule'   => $canEdit && in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true),
-            'can_undo_no_show' => $appointment->status === AppointmentFlow::NO_SHOW && $viewer instanceof User && $viewer->allows('agenda.noshow') && $this->noShowUndoExpired($tenant, $appointment, $viewer) === null,
+            'can_remind'       => $viewer instanceof User && $viewer->allows('agenda.confirm') && $appointment->status->isReschedulable() && $appointment->starts_at->isFuture(),
+            'can_reschedule'   => $canEdit && $appointment->status->isReschedulable(),
+            'can_undo_no_show' => $appointment->status === AppointmentStatus::NoShow && $viewer instanceof User && $viewer->allows('agenda.noshow') && $this->noShowUndoExpired($tenant, $appointment, $viewer) === null,
             'starts_at'        => $local($appointment->starts_at),
             'ends_at'          => $local($appointment->ends_at),
             'duration_minutes' => (int) $appointment->starts_at->diffInMinutes($appointment->ends_at),
@@ -2353,7 +2354,7 @@ class AppointmentController extends Controller
 
         if ($withHistory) {
             $data['release_notice'] = \App\Support\PaymentLinks::releaseNotice($tenant, $appointment);
-            $data['room_options'] = \App\Support\RoomBooking::enabled($tenant) && $canEdit && in_array($appointment->status, AppointmentFlow::RESCHEDULABLE, true)
+            $data['room_options'] = \App\Support\RoomBooking::enabled($tenant) && $canEdit && $appointment->status->isReschedulable()
                 ? \App\Support\RoomBooking::options($tenant, $appointment)
                 : null;
 

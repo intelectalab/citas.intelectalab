@@ -12,6 +12,7 @@ use App\Support\AppointmentFlow;
 use App\Support\Audit;
 use App\Support\Cart;
 use App\Support\Cash;
+use App\Support\Coupons;
 use App\Support\Currency;
 use App\Support\Inactive;
 use App\Support\Packages;
@@ -635,7 +636,7 @@ class QuoteController extends Controller
                 'from_status'   => null,
                 'to_status'     => $initialStatus,
                 'actor_user_id' => $user->id,
-                'note'          => $initialStatus === 'sent' ? 'Presupuesto creado y enviado al cliente.' : 'Presupuesto creado como borrador.',
+                'note'          => $initialStatus === 'sent' ? 'Presupuesto creado y enviado ' . Coupons::who($tenant->id)['to_the'] . '.' : 'Presupuesto creado como borrador.',
                 'created_at'    => now(),
             ]);
 
@@ -812,8 +813,8 @@ class QuoteController extends Controller
             }
 
             $defaultNote = match ($to) {
-                'sent'      => 'Presupuesto enviado al cliente.',
-                'accepted'  => 'Presupuesto aprobado por el cliente.',
+                'sent'      => 'Presupuesto enviado ' . Coupons::who($tenant->id)['to_the'] . '.',
+                'accepted'  => 'Presupuesto aprobado por ' . Coupons::who($tenant->id)['the'] . '.',
                 'rejected'  => 'Presupuesto rechazado.',
                 'cancelled' => 'Presupuesto anulado.',
                 'draft'     => 'Reabierto como borrador.',
@@ -878,7 +879,7 @@ class QuoteController extends Controller
                 'from_status'   => 'sent',
                 'to_status'     => 'sent',
                 'actor_user_id' => $user->id,
-                'note'          => 'Presupuesto reenviado al cliente.',
+                'note'          => 'Presupuesto reenviado ' . Coupons::who($tenant->id)['to_the'] . '.',
                 'created_at'    => now(),
             ]);
 

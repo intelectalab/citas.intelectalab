@@ -11,6 +11,7 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { cleanAmount } from '@/features/sales/sales';
 import type { LoyaltyBoardData, LoyaltyCustomerRow, LoyaltyRules } from '../loyalty';
+import { useVocabulary } from '@/hooks/useVocabulary';
 
 interface Props {
   isOpen: boolean;
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export default function GiftCardDrawer({ isOpen, onClose, customers, rules, onSaved }: Props) {
+  const vocab = useVocabulary();
   const [code, setCode] = useState('');
   const [initialAmount, setInitialAmount] = useState('100');
   const [purchaserId, setPurchaserId] = useState('');
@@ -76,7 +78,7 @@ export default function GiftCardDrawer({ isOpen, onClose, customers, rules, onSa
   };
 
   const customerOptions = [
-    { value: '', label: 'Sin vincular a un cliente registrado' },
+    { value: '', label: `Sin vincular a ${vocab.pick('client', 'un', 'una')} ${vocab.client.toLowerCase()} ${vocab.pick('client', 'registrado', 'registrada')}` },
     ...customers.map((c) => ({
       value: c.id,
       label: `${c.name}${c.document_number ? ` · ${c.document_number}` : ''}`,

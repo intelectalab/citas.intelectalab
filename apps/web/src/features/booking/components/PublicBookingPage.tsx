@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { AtSign, CalendarClock, Globe, Loader2, MapPin, MessageCircle, Music2, Newspaper, Phone, ShieldCheck } from 'lucide-react';
+import { AtSign, CalendarClock, Globe, Loader2, MapPin, MessageCircle, Music2, Newspaper, Phone, ShieldCheck, UserPlus } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { previewStyle, resolveColors } from '@/lib/brand';
 import { setCurrencies } from '@/lib/currency';
@@ -16,6 +16,8 @@ import type { ReservaSchemas } from '@/types/panel';
 type PublicInfo = ReservaSchemas['PublicBookingInfo'];
 
 export type PublicBranch = ReservaSchemas['PublicBranch'];
+
+const urlParam = (key: string) => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get(key));
 
 const telOf = (value: string) => `tel:${value.replace(/[^\d+]/g, '')}`;
 
@@ -217,6 +219,8 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
                 if (channel === 'link') api.post(`/public/link/${slug}/visit`, { kind: 'booking' }).catch(() => undefined);
               },
               branches: info.branches ?? [],
+              serviceId: round === 0 ? urlParam('servicio') : null,
+              date: round === 0 ? urlParam('fecha') : null,
             }}
             onDone={() => { setRound((value) => value + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
             onExit={() => setRound((value) => value + 1)}
@@ -246,6 +250,18 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
         )}
 
         <ReviewsSection reviews={info.reviews} company={info.name} />
+
+        {info.portal_signup && (
+          <section className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" data-portal-signup>
+            <div className="space-y-1">
+              <h2 className="text-sm font-black text-brand-ink">¿Primera vez aquí?</h2>
+              <p className="text-xs text-slate-600">Crea tu cuenta para ver tus citas, cambiarlas y reservar más rápido. No necesitas ningún código.</p>
+            </div>
+            <a href={`/login?registro=${encodeURIComponent(slug)}`} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-brand-ink hover:bg-slate-50" data-action="signup">
+              <UserPlus size={15} className="text-brand-accent" /> Crear mi cuenta
+            </a>
+          </section>
+        )}
 
         {info.contact && (
           <section className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 space-y-3" data-contact>

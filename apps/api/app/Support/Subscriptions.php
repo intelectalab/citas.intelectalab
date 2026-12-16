@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\SubscriptionStatus;
 use App\Models\PlatformSetting;
 use App\Models\SaaSPlan;
 use App\Models\Status;
@@ -50,7 +51,7 @@ class Subscriptions
     {
         $paidAt ??= now();
         $base = self::endOf($subscription);
-        $current = in_array($subscription->status, ['active', 'trialing'], true) && $base && $base->gt($paidAt->copy()->subDays(self::graceFor($subscription)));
+        $current = in_array($subscription->status, [SubscriptionStatus::Active, SubscriptionStatus::Trialing], true) && $base && $base->gt($paidAt->copy()->subDays(self::graceFor($subscription)));
         $start = $current ? $base->copy() : $paidAt->copy();
 
         return [$start, $cycle === 'yearly' ? $start->copy()->addYear() : $start->copy()->addMonth()];
@@ -75,7 +76,7 @@ class Subscriptions
 
     public static function mrr(?Subscription $subscription, ?array $state = null): float
     {
-        if (!$subscription || !$subscription->plan || $subscription->status === 'canceled') {
+        if (!$subscription || !$subscription->plan || $subscription->status === SubscriptionStatus::Canceled) {
             return 0.0;
         }
 
@@ -92,7 +93,7 @@ class Subscriptions
 
     public static function endOf(Subscription $subscription): ?Carbon
     {
-        $end = $subscription->status === 'trialing' ? ($subscription->trial_ends_at ?? $subscription->ends_at) : $subscription->ends_at;
+        $end = $subscription->status === SubscriptionStatus::Trialing ? ($subscription->trial_ends_at ?? $subscription->ends_at) : $subscription->ends_at;
 
         return $end ? Carbon::parse($end) : null;
     }
@@ -121,16 +122,16 @@ class Subscriptions
         $graceEnd = $end?->copy()->addDays(self::graceFor($subscription));
         $base = ['ends_at' => $end, 'grace_ends_at' => $graceEnd];
 
-        if ($subscription->status === 'canceled') {
+        if ($subscription->status === SubscriptionStatus::Canceled) {
             return ['state' => 'locked', 'reason' => 'canceled'] + $base;
         }
 
-        if (self::price($subscription->plan, $subscription->billing_cycle) <= 0 && $subscription->status === 'active') {
+        if (self::price($subscription->plan, $subscription->billing_cycle) <= 0 && $subscription->status === SubscriptionStatus::Active) {
             return ['state' => 'active', 'free' => true] + $base;
         }
 
         if (!$end || $end->isFuture()) {
-            return ['state' => $subscription->status === 'trialing' ? 'trial' : 'active'] + $base;
+            return ['state' => $subscription->status === SubscriptionStatus::Trialing ? 'trial' : 'active'] + $base;
         }
 
         return ['state' => $graceEnd->isFuture() ? 'grace' : 'locked'] + $base;
@@ -151,7 +152,7 @@ class Subscriptions
         $plan = SaaSPlan::findOrFail($values['plan_id'] ?? $subscription->plan_id);
         $cycle = $values['billing_cycle'] ?? $subscription->billing_cycle;
         $paidAt = $values['paid_at'] ?? now();
-        $wasTrial = $subscription->status === 'trialing';
+        $wasTrial = $subscription->status === SubscriptionStatus::Trialing;
         [$periodStart, $periodEnd] = self::periodFor($subscription, $cycle, Carbon::parse($paidAt));
 
         $paidStatusId = Status::whereHas('module', fn ($q) => $q->where('name', 'payments'))
@@ -179,9 +180,9 @@ class Subscriptions
 
             $update = [
                 'plan_id'       => $plan->id,
-                'status'        => 'active',
+                'status'        => SubscriptionStatus::Active,
                 'billing_cycle' => $cycle,
-                'starts_at'     => $subscription->status === 'active' ? $subscription->starts_at : $periodStart,
+                'starts_at'     => $subscription->status === SubscriptionStatus::Active ? $subscription->starts_at : $periodStart,
                 'ends_at'       => $periodEnd,
                 'trial_ends_at' => null,
                 'canceled_at'   => null,
@@ -250,7 +251,7 @@ class Subscriptions
             ] + self::listAmount($subscription, $plan, 'yearly'));
 
             PlanCoupons::consume($subscription, $plan, 'yearly');
-            $subscription->update(['plan_id' => $plan->id, 'billing_cycle' => 'yearly', 'status' => 'active', 'ends_at' => now()->addYear(), 'pending_plan_id' => null, 'pending_billing_cycle' => null, 'last_charge_failed_at' => null]);
+            $subscription->update(['plan_id' => $plan->id, 'billing_cycle' => 'yearly', 'status' => SubscriptionStatus::Active, 'ends_at' => now()->addYear(), 'pending_plan_id' => null, 'pending_billing_cycle' => null, 'last_charge_failed_at' => null]);
 
             return $invoice;
         });

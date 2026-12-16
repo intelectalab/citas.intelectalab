@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\SaaSPlan;
 use Illuminate\Http\Request;
@@ -13,7 +14,7 @@ class SaaSPlanController extends Controller
     public function index(Request $request)
 {
     $query = SaaSPlan::withCount(['subscriptions as active_subscriptions_count' => function ($q) {
-        $q->whereIn('status', ['active', 'trialing']);
+        $q->whereIn('status', [SubscriptionStatus::Active, SubscriptionStatus::Trialing]);
     }]);
 
     if ($request->filled('search')) {
@@ -39,7 +40,7 @@ class SaaSPlanController extends Controller
     $stats = [
         'total_active_plans' => SaaSPlan::where('status', 'active')->count(),
         'total_tenants' => \App\Models\Tenant::where('status', 'active')->count(),
-        'total_trials' => \DB::table('subscriptions')->where('status', 'trialing')->count(),
+        'total_trials' => \DB::table('subscriptions')->where('status', SubscriptionStatus::Trialing)->count(),
     ];
 
     return response()->json([
@@ -99,7 +100,7 @@ class SaaSPlanController extends Controller
         $tenants = \Illuminate\Support\Facades\DB::table('subscriptions as s')
             ->join('tenants as t', 't.id', '=', 's.tenant_id')
             ->where('s.plan_id', $plan->id)
-            ->whereIn('s.status', ['active', 'trialing'])
+            ->whereIn('s.status', [SubscriptionStatus::Active, SubscriptionStatus::Trialing])
             ->whereNull('t.deleted_at')
             ->orderBy('t.name')
             ->get(['t.id', 't.name', 't.status', 's.status as subscription_status', 's.billing_cycle'])

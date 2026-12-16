@@ -89,7 +89,7 @@ class HolidayController extends Controller
                 return [
                     'id'           => $a->id,
                     'code'         => $a->code,
-                    'status'       => $a->status,
+                    'status'       => $a->status->value,
                     'status_name'  => AppointmentFlow::name($tenant, $a->status),
                     'starts_at'    => $a->starts_at->copy()->setTimezone($timezone)->format('Y-m-d\TH:i'),
                     'ends_at'      => $a->ends_at->copy()->setTimezone($timezone)->format('Y-m-d\TH:i'),

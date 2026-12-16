@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Enums\SubscriptionStatus;
+use App\Enums\AppointmentStatus;
 use App\Models\Professional;
 use App\Models\Tenant;
 use App\Models\User;
@@ -141,7 +143,7 @@ class DueNotices
 
         foreach ($open as $appointment) {
             $who = $appointment->customer ? Person::name($appointment->customer) : 'un cliente';
-            $step = $appointment->status === AppointmentFlow::IN_PROGRESS ? 'sigue «En atención»' : 'sigue como «Llegó»';
+            $step = $appointment->status === AppointmentStatus::InProgress ? 'sigue «En atención»' : 'sigue como «Llegó»';
             $title = "La cita {$appointment->code} {$step}";
             $body = "La cita de {$who}" . ($appointment->service instanceof \App\Models\Service ? " ({$appointment->service->name})" : '') . ' debía terminar hace más de una hora. Si ya terminó, márcala como atendida para que su tiempo quede bien medido; si la hora real fue otra, corrígela en la cita.';
             $users = collect([self::userOf($appointment->professional_id)])->merge(Notifier::staffWith($tenant->id, 'agenda.complete', $appointment->branch_id))->filter()->unique();
@@ -196,7 +198,7 @@ class DueNotices
 
         $zone = $tenant->zone();
         $today = Carbon::now($zone)->startOfDay();
-        $trial = $subscription->status === 'trialing';
+        $trial = $subscription->status === SubscriptionStatus::Trialing;
         $end = $trial ? $subscription->trial_ends_at : $subscription->ends_at;
 
         if (!$end) {

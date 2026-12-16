@@ -9,26 +9,14 @@ import { Testimonials } from '@/features/web/components/HomeExtras';
 import { clip, jsonLd, money, offers, siteUrl, webGet, type SiteTestimonial, type WebBusinessType, type WebPost } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
 import { MODULE_LABELS, ensureModuleCatalog, type ModuleRow } from '@/lib/modules';
-import { cmsRubro, cmsTestimonials } from '@/cms/read';
 
 import type { SitioSchemas } from '@/types/panel';
 export const revalidate = 60;
 
 type Payload = SitioSchemas['BusinessTypePage'];
 
-async function load(slug: string): Promise<(Payload & { meta?: { title: string | null; description: string | null; image: string | null } }) | null> {
-  const data = await webGet<Payload>(`/web/rubros/${encodeURIComponent(slug)}`);
-  if (!data) return null;
-  const [rubro, testimonials] = await Promise.all([cmsRubro(slug), cmsTestimonials(slug)]);
-  if (rubro === null) return data;
-
-  return {
-    ...data,
-    business_type: { ...data.business_type, content: rubro === 'missing' ? null : rubro.content },
-    testimonials: testimonials ?? data.testimonials,
-    posts: data.posts,
-    meta: rubro === 'missing' ? undefined : rubro.meta,
-  };
+async function load(slug: string): Promise<Payload | null> {
+  return webGet<Payload>(`/web/rubros/${encodeURIComponent(slug)}`);
 }
 
 const lower = (text: string | undefined, fallback: string) => (text || fallback).toLowerCase();
@@ -39,11 +27,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!data) return { title: 'Rubro no encontrado', robots: { index: false } };
   const type = data.business_type;
   const clients = lower(type.vocabulary.clients, 'clientes');
-  const title = data.meta?.title || `Software para ${type.short_name.toLowerCase()}: agenda y ${clients}`;
-  const description = data.meta?.description || clip(`${type.description ?? ''} Agenda en línea, recordatorios, fichas y caja para tu ${type.short_name.toLowerCase()} con ${site.product_name}. Prueba gratis.`);
-  const images = data.meta?.image ? [{ url: data.meta.image, width: 1200, height: 630 }] : undefined;
+  const title = `Software para ${type.short_name.toLowerCase()}: agenda y ${clients}`;
+  const description = clip(`${type.description ?? ''} Agenda en línea, recordatorios, fichas y caja para tu ${type.short_name.toLowerCase()} con ${site.product_name}. Prueba gratis.`);
 
-  return { title: data.meta?.title ? { absolute: title } : title, description, alternates: { canonical: `/rubros/${type.slug}` }, openGraph: { title, description, url: `/rubros/${type.slug}`, images } };
+  return { title, description, alternates: { canonical: `/rubros/${type.slug}` }, openGraph: { title, description, url: `/rubros/${type.slug}` } };
 }
 
 export default async function BusinessTypePage({ params }: { params: Promise<{ slug: string }> }) {

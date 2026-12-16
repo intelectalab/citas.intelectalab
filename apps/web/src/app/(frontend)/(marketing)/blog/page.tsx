@@ -6,6 +6,7 @@ import { clip, webGet, type WebBusinessType, type WebPost } from '@/features/web
 import { getSite } from '@/features/web/site';
 
 import type { SitioSchemas } from '@/types/panel';
+import { shareImages } from '@/lib/brand';
 export const revalidate = 60;
 
 type Payload = SitioSchemas['BlogPostsPage'];
@@ -16,7 +17,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const title = 'Blog: ideas para hacer crecer tu negocio';
   const description = clip(`Consejos prácticos de agenda, clientes, ventas y marketing para negocios de servicios, del equipo de ${site.product_name}.`);
 
-  return { title, description, alternates: { canonical: '/blog' }, robots: rubro ? { index: false, follow: true } : undefined, openGraph: { title, description, url: '/blog' } };
+  return { title, description, alternates: { canonical: '/blog' }, robots: rubro ? { index: false, follow: true } : undefined, openGraph: { title, description, url: '/blog', images: shareImages(site.product_name) } };
 }
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<{ rubro?: string }> }) {

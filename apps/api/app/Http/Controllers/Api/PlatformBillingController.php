@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\SubscriptionStatus;
+use App\Enums\DunningStep;
 use App\Http\Controllers\Controller;
 use App\Models\AuditEvent;
 use App\Models\PlatformSetting;
@@ -159,7 +161,7 @@ class PlatformBillingController extends Controller
             'mode'        => $mode,
             'credentials' => Crypt::encryptString(json_encode($keys)),
             'settings'    => json_encode($settings),
-            'status'      => 'active',
+            'status'      => SubscriptionStatus::Active,
             'updated_at'  => now(),
         ];
 
@@ -259,14 +261,16 @@ class PlatformBillingController extends Controller
         $subscription = Subscription::with('plan')->findOrFail($subscription);
         abort_unless(Subscriptions::latest($subscription->tenant_id)?->id === $subscription->id, 422, 'Esta no es la suscripción vigente de la empresa.');
 
-        $result = match ($action) {
-            'retry'  => Dunning::retryNow($subscription, $request->user()),
-            'remind' => Dunning::remindNow($subscription, $request->user()),
-            'extend' => Dunning::extend($subscription, $request->user()),
+        $step = DunningStep::from($action);
+        $result = match ($step) {
+            DunningStep::Retry  => Dunning::retryNow($subscription, $request->user()),
+            DunningStep::Remind => Dunning::remindNow($subscription, $request->user()),
+            DunningStep::Extend => Dunning::extend($subscription, $request->user()),
+            default             => abort(404),
         };
 
-        $labels = ['retry' => 'Reintentar cobro', 'remind' => 'Recordar pago', 'extend' => 'Prórroga de ' . Dunning::EXTEND_DAYS . ' días'];
-        AuditEvent::record($request, 'subscription.dunning_action', \App\Models\Tenant::find($subscription->tenant_id), [], ['accion' => $labels[$action], 'resultado' => $result['message']]);
+        $labels = [DunningStep::Retry->value => 'Reintentar cobro', DunningStep::Remind->value => 'Recordar pago', DunningStep::Extend->value => 'Prórroga de ' . Dunning::EXTEND_DAYS . ' días'];
+        AuditEvent::record($request, 'subscription.dunning_action', \App\Models\Tenant::find($subscription->tenant_id), [], ['accion' => $labels[$step->value], 'resultado' => $result['message']]);
 
         $list = Dunning::overdueList();
 

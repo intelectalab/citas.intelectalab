@@ -121,7 +121,7 @@ export default function CustomerPicker({ value, onChange, active = true, require
                     key={option.id}
                     type="button"
                     data-customer={option.id}
-                    onClick={() => onChange(option)}
+                    onClick={() => { onChange(option); setQuery(''); }}
                     className="w-full text-left px-3.5 py-2 hover:bg-slate-50 transition-colors"
                   >
                     <span className="block text-sm font-semibold text-slate-800">{option.first_name} {option.last_name}</span>

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Customer;
 use App\Models\Tenant;
@@ -397,7 +398,7 @@ class Packages
             self::fail('customer_package_id', 'Ese paquete es de otra persona.');
         }
 
-        if (in_array($appointment->status, AppointmentFlow::RELEASED, true)) {
+        if ($appointment->status->isReleased()) {
             self::fail('customer_package_id', "La cita {$code} está " . mb_strtolower(AppointmentFlow::name($tenant, $appointment->status)) . ': no usa sesiones.');
         }
 
@@ -437,7 +438,7 @@ class Packages
 
         $appointment->update(['customer_package_id' => $package->id]);
 
-        if ($appointment->status === AppointmentFlow::COMPLETED) {
+        if ($appointment->status === AppointmentStatus::Completed) {
             self::consume($tenant, $package, $appointment->service_id, $appointment, 'attended', null, $user);
         }
 

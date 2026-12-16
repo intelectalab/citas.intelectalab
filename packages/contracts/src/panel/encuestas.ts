@@ -290,6 +290,8 @@ export interface components {
             google: boolean;
             detractor: boolean;
             can_publish: boolean;
+            marketplace: boolean;
+            photo: boolean;
         };
         PortalPendingSurvey: {
             url: string;

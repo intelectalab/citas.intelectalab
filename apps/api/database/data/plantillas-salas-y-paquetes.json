@@ -781,5 +781,81 @@
                 ]
             }
         ]
+    },
+    "dog_training": {
+        "rooms": [
+            {
+                "name": "Patio de entrenamiento 1",
+                "type": "patio_entrenamiento",
+                "kind": "room"
+            },
+            {
+                "name": "Patio de entrenamiento 2",
+                "type": "patio_entrenamiento",
+                "kind": "room"
+            },
+            {
+                "name": "Zona de clases grupales",
+                "type": "zona_grupal",
+                "kind": "room"
+            }
+        ],
+        "service_rooms": {
+            "EVA-01": [
+                "patio_entrenamiento"
+            ],
+            "OBE-01": [
+                "patio_entrenamiento"
+            ],
+            "OBE-02": [
+                "patio_entrenamiento"
+            ],
+            "OBE-03": [
+                "patio_entrenamiento"
+            ],
+            "CAC-01": [
+                "patio_entrenamiento"
+            ],
+            "GRU-01": [
+                "zona_grupal"
+            ]
+        },
+        "packages": [
+            {
+                "name": "8 sesiones de obediencia básica",
+                "price": 640,
+                "validity_days": 90,
+                "items": [
+                    {
+                        "code": "OBE-01",
+                        "sessions": 8
+                    }
+                ]
+            },
+            {
+                "name": "4 sesiones de cachorro",
+                "price": 250,
+                "validity_days": 60,
+                "items": [
+                    {
+                        "code": "CAC-01",
+                        "sessions": 4
+                    }
+                ]
+            }
+        ],
+        "memberships": [
+            {
+                "name": "Clases grupales del mes",
+                "price": 140,
+                "discount_percent": 10,
+                "items": [
+                    {
+                        "code": "GRU-01",
+                        "sessions": 4
+                    }
+                ]
+            }
+        ]
     }
 }

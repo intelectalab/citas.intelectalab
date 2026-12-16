@@ -19,7 +19,6 @@ class PlatformLookController extends Controller
             'product'  => ['product_name' => $values['product_name'], 'accent_color' => $values['accent_color']],
             'defaults' => PlatformLook::DEFAULTS + ['product' => array_intersect_key(PlatformSetting::DEFAULTS, array_flip(['product_name', 'accent_color']))],
             'icons'    => PlatformLook::ICONS,
-            'cms_enabled' => \App\Support\Cms::enabled(),
         ];
     }
 

@@ -13,6 +13,8 @@ class PlatformMail
 {
     public static ?array $outbox = null;
 
+    public const LOGO_PLACEHOLDER = '__logo_de_la_plataforma__';
+
     private static ?array $loaded = null;
 
     public static function row(): ?object
@@ -66,7 +68,7 @@ class PlatformMail
         return $shown . str_repeat('•', max(3, mb_strlen($name) - mb_strlen($shown))) . '@' . $domain;
     }
 
-    public static function render(string $body, ?Tenant $tenant = null): string
+    public static function render(string $body, ?Tenant $tenant = null, ?string $logoSrc = null): string
     {
         if ($tenant) {
             $tenant->loadMissing(['settings', 'businessType']);
@@ -76,12 +78,14 @@ class PlatformMail
 
         $color = (string) (PlatformSetting::value('accent_color') ?: '#10B981');
         $name = e(self::productName());
+        $logo = $logoSrc ?? PlatformLook::productLogoData(true);
+        $head = $logo ? '<img src="' . e($logo) . '" alt="' . $name . '" style="display:block;height:32px;width:auto;border:0">' : $name;
 
         return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>'
             . '<body style="margin:0;padding:24px 12px;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#1f2937">'
             . '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0">'
             . '<div style="height:6px;background:' . e($color) . ';font-size:0;line-height:0">&nbsp;</div>'
-            . '<div style="padding:24px 28px 0;font-size:17px;font-weight:bold;color:#0f172a">' . $name . '</div>'
+            . '<div style="padding:24px 28px 0;font-size:17px;font-weight:bold;color:#002D5A">' . $head . '</div>'
             . '<div style="padding:20px 28px 10px;font-size:15px;line-height:1.6">' . RichText::email($body, Contrast::readable($color)) . '</div>'
             . '</div></body></html>';
     }
@@ -95,20 +99,25 @@ class PlatformMail
         }
 
         $config ??= self::config();
-        $html = self::render($body, $tenant);
 
         if (self::$outbox !== null) {
-            self::$outbox[] = ['to' => $to, 'subject' => $subject, 'body' => $body, 'html' => $html];
+            self::$outbox[] = ['to' => $to, 'subject' => $subject, 'body' => $body, 'html' => self::render($body, $tenant)];
 
             return;
         }
+
+        $logo = $tenant ? null : PlatformLook::productLogo(true);
+        $html = self::render($body, $tenant, $logo ? self::LOGO_PLACEHOLDER : '');
 
         abort_unless(\App\Support\Mail\ApiTransport::ready($config), 503, 'El correo de la plataforma no está configurado.');
 
         $mailer = Mail::build(\App\Support\Mail\ApiTransport::mailer($config, 'ssl'));
 
-        $mailer->html($html, function ($mail) use ($config, $to, $subject, $body) {
+        $mailer->html($html, function ($mail) use ($config, $to, $subject, $body, $logo, $html) {
             $mail->to($to)->from($config['from_address'], $config['from_name'] ?: self::productName())->subject($subject);
+            if ($logo) {
+                $mail->html(str_replace(self::LOGO_PLACEHOLDER, $mail->embed($logo), $html));
+            }
             $mail->text(RichText::toText($body));
         });
     }

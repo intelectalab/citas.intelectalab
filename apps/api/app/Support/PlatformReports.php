@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Enums\AppointmentStatus;
+use App\Enums\SubscriptionStatus;
 use App\Models\Status;
 use App\Models\Tenant;
 use Illuminate\Support\Carbon;
@@ -67,7 +69,7 @@ class PlatformReports
 
             $status = match (true) {
                 $tenant->status !== 'active'                         => 'suspended',
-                $subscription?->status === 'canceled'                => 'canceled',
+                $subscription?->status === SubscriptionStatus::Canceled                => 'canceled',
                 $state['state'] === 'trial'                          => 'trial',
                 default                                              => $state['state'],
             };
@@ -352,7 +354,7 @@ class PlatformReports
     {
         $converted = $this->invoices($from, $to)->where('i.billing_reason', 'subscription_create')->distinct()->count('i.tenant_id');
         $ended = DB::table('subscriptions as s')->join('tenants as t', 't.id', '=', 's.tenant_id')->whereNull('t.deleted_at')
-            ->whereIn('s.status', ['trialing', 'expired'])
+            ->whereIn('s.status', [SubscriptionStatus::Trialing, SubscriptionStatus::Expired])
             ->whereNotNull('s.trial_ends_at')
             ->where('s.trial_ends_at', '>=', $this->iso($from))
             ->where('s.trial_ends_at', '<', $this->iso($to->copy()->min(now())))
@@ -427,7 +429,7 @@ class PlatformReports
     {
         return DB::table('appointments')
             ->where('starts_at', '>=', $this->iso($from))->where('starts_at', '<', $this->iso($to))
-            ->where('status', '!=', 'cancelled')
+            ->where('status', '!=', AppointmentStatus::Cancelled)
             ->groupBy('tenant_id')->selectRaw('tenant_id, count(*) as total')->pluck('total', 'tenant_id');
     }
 

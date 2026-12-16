@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\AuditEvent;
 use App\Models\Status;
@@ -42,7 +43,7 @@ class TenantSubscriptionController extends Controller
             'billing_cycle' => $validated['billing_cycle'],
             'amount'        => $validated['amount'] ?? null,
             'paid_at'       => isset($validated['paid_at']) ? Carbon::parse($validated['paid_at']) : now(),
-            'reason'        => $subscription->status === 'trialing' ? 'subscription_create' : 'manual',
+            'reason'        => $subscription->status === SubscriptionStatus::Trialing ? 'subscription_create' : 'manual',
             'reference'     => $validated['reference'] ?? null,
             'notes'         => $validated['notes'] ?? null,
         ]);
@@ -67,7 +68,7 @@ class TenantSubscriptionController extends Controller
 
         $before = $subscription->only(['status', 'ends_at', 'trial_ends_at']);
         $endsAt = Carbon::parse($validated['ends_at'])->endOfDay();
-        $isTrial = $subscription->status === 'trialing';
+        $isTrial = $subscription->status === SubscriptionStatus::Trialing;
 
         $subscription->update([
             'status'        => $isTrial ? 'trialing' : 'active',
@@ -89,7 +90,7 @@ class TenantSubscriptionController extends Controller
         $reason = trim((string) $request->validate(['reason' => 'required|string|min:10|max:500'], ['reason.required' => 'Escribe por qué marcas el pago como vencido.', 'reason.min' => 'Cuenta el motivo con un poco más de detalle (al menos 10 letras).'])['reason']);
         $state = \App\Support\Subscriptions::state($tenant)['state'];
 
-        abort_unless($subscription->status === 'active' && $state === 'active', 422, 'Solo se marca como vencido un plan pagado y vigente. Si está en prueba, en gracia o en solo lectura, ya se maneja solo.');
+        abort_unless($subscription->status === SubscriptionStatus::Active && $state === 'active', 422, 'Solo se marca como vencido un plan pagado y vigente. Si está en prueba, en gracia o en solo lectura, ya se maneja solo.');
 
         $before = $subscription->only(['status', 'ends_at']);
         $subscription->update(['ends_at' => now()->subMinute()]);
@@ -144,7 +145,7 @@ class TenantSubscriptionController extends Controller
 
         $before = $subscription->only(['status', 'ends_at']);
         \App\Support\PlanBilling::cancelCard($subscription);
-        $subscription->update(['status' => 'canceled', 'canceled_at' => now()]);
+        $subscription->update(['status' => SubscriptionStatus::Canceled, 'canceled_at' => now()]);
 
         AuditEvent::record($request, 'subscription.canceled', $tenant, $before, ['status' => 'canceled', 'reason' => $reason]);
         \App\Support\Subscriptions::forget($tenant->id);

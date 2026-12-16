@@ -141,7 +141,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
   const summary = data?.summary;
   const vipMultiplier = rules.vip_multiplier;
   const rulesText = rules.points_enabled
-    ? `1 punto por cada ${money(rules.amount_per_point, currency)} pagado${vipMultiplier > 1 ? ` (x${vipMultiplier} para clientes VIP)` : ''}. 1 punto = ${money(rules.point_value, currency)} · canje desde ${rules.min_redeem_points} ${rules.min_redeem_points === 1 ? 'punto' : 'puntos'} · ${rules.points_validity_days > 0 ? `vencen a los ${rules.points_validity_days} ${rules.points_validity_days === 1 ? 'día' : 'días'}` : 'no vencen'}. La propina no da puntos y las devoluciones los descuentan.`
+    ? `1 punto por cada ${money(rules.amount_per_point, currency)} pagado${vipMultiplier > 1 ? ` (x${vipMultiplier} para ${vocab.clients.toLowerCase()} VIP)` : ''}. 1 punto = ${money(rules.point_value, currency)} · canje desde ${rules.min_redeem_points} ${rules.min_redeem_points === 1 ? 'punto' : 'puntos'} · ${rules.points_validity_days > 0 ? `vencen a los ${rules.points_validity_days} ${rules.points_validity_days === 1 ? 'día' : 'días'}` : 'no vencen'}. La propina no da puntos y las devoluciones los descuentan.`
     : 'Los puntos están apagados en las reglas: las compras no suman puntos.';
 
   const filteredReferrals = useMemo(() => {
@@ -587,7 +587,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
       iconColorClass: 'text-sky-600',
     },
     {
-      title: 'Clientes con puntos',
+      title: `${vocab.clients} con puntos`,
       value: pointsStats.withPointsCount,
       icon: <Users size={18} />,
       iconColorClass: 'text-brand-accent',
@@ -689,7 +689,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
             onClick={() => setCustomerHistoryFilter(null)}
             className="mr-auto px-3 py-1.5 text-xs font-semibold rounded-lg bg-brand-soft/20 text-brand-ink hover:bg-brand-soft/35 transition-colors"
           >
-            Viendo 1 cliente · Ver todos
+            Viendo {vocab.pick('client', 'un', 'una')} {vocab.client.toLowerCase()} · Ver {vocab.pick('client', 'todos', 'todas')}
           </button>
         )}
 
@@ -862,7 +862,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
               { header: 'Nivel', value: (c) => c.tier?.label ?? '' },
             ]}
             getItemKey={(c) => c.id}
-            entityLabel={filteredCustomers.length === 1 ? 'cliente' : 'clientes'}
+            entityLabel={filteredCustomers.length === 1 ? vocab.client.toLowerCase() : vocab.clients.toLowerCase()}
             metricCards={pointsMetricCards}
           />
         )

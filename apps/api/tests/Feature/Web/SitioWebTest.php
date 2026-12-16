@@ -128,7 +128,7 @@ describe('Cupones de planes', function () {
 
         $redemption = DB::table('saas_coupon_redemptions')->where('coupon_id', $coupon->id)->first();
         $sub = Subscription::with('plan')->find($redemption->subscription_id);
-        expect($sub->status)->toBe('trialing')
+        expect($sub->status)->toBe(\App\Enums\SubscriptionStatus::Trialing)
             ->and(Cancellations::chargeFor($sub, $sub->plan, 'monthly'))->toEqual(239.2);
 
         $invoice = Subscriptions::recordPayment($sub, []);

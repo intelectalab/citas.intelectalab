@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\SubscriptionStatus;
 use App\Models\SaaSPlan;
 use App\Models\Subscription;
 use App\Models\Tenant;
@@ -91,12 +92,12 @@ class PlanChanges
         $exceeded = $tenant ? self::exceeded($tenant, $plan) : [];
         $monthly = $tenant && !$same ? self::monthlyExceeded($tenant, $plan) : [];
         $modulesOff = self::modulesOff($current, $plan, $subscription->tenant_id);
-        $paidPeriod = $state === 'active' && $subscription->status === 'active' && $end && $end->isFuture() && $curMonthly > 0;
+        $paidPeriod = $state === 'active' && $subscription->status === SubscriptionStatus::Active && $end && $end->isFuture() && $curMonthly > 0;
 
         $kind = match (true) {
             $same                               => 'same',
             $state === 'trial'                  => 'trial',
-            in_array($state, ['grace', 'locked', 'none'], true) || $subscription->status === 'canceled' => 'pay',
+            in_array($state, ['grace', 'locked', 'none'], true) || $subscription->status === SubscriptionStatus::Canceled => 'pay',
             $price <= 0                         => 'free',
             $paidPeriod && $cycle === $subscription->billing_cycle && $newMonthly > $curMonthly => 'upgrade',
             $paidPeriod && $subscription->billing_cycle === 'monthly' && $cycle === 'yearly' && $newMonthly >= $curMonthly * 10 / 12 - 0.01 => 'yearly_now',

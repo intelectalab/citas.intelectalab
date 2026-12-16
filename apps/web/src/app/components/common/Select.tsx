@@ -7,6 +7,7 @@ import Floating from './Floating';
 export interface Option {
   label: string;
   value: string | number;
+  group?: string;
 }
 
 interface SelectProps {
@@ -191,9 +192,15 @@ export default function Select({
       {visible.map((opt, index) => {
         const isSelected = opt.value === value;
         const position = index + (showEmpty ? 1 : 0);
+        const heading = opt.group && opt.group !== visible[index - 1]?.group ? opt.group : null;
         return (
+          <React.Fragment key={opt.value}>
+          {heading && (
+            <div role="presentation" data-option-group className="px-3.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 select-none">
+              {heading}
+            </div>
+          )}
           <div
-            key={opt.value}
             role="option"
             id={optionId(position)}
             aria-selected={isSelected}
@@ -207,6 +214,7 @@ export default function Select({
           >
             {opt.label}
           </div>
+          </React.Fragment>
         );
       })}
       </div>

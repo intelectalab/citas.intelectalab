@@ -83,7 +83,7 @@ class PackageCancellation
             ->get();
 
         foreach ($appointments as $appointment) {
-            $from = $appointment->status;
+            $from = $appointment->status->value;
             $appointment->update([
                 'customer_package_id' => null,
                 'status'              => AppointmentFlow::CANCELLED,

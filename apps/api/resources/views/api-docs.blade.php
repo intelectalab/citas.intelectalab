@@ -6,15 +6,15 @@
 <title>{{ $spec['info']['title'] ?? 'API' }} · Desarrolladores</title>
 <style>
 :root {
-    --brand-ink: #022340;
-    --brand-link: #3f768c;
-    --brand-soft: #84d0d9;
+    --brand-ink: #002D5A;
+    --brand-link: #016F6A;
+    --brand-soft: #E0F7F5;
     --bg: #f5f7fa;
     --card: #ffffff;
     --line: #e2e8f0;
     --text: #1f2937;
     --muted: #64748b;
-    --code-bg: #0b192c;
+    --code-bg: #001F3E;
     --code-text: #dbe3ec;
     --get: #1c9bb0;
     --post: #10b981;
@@ -23,10 +23,10 @@
 @media (prefers-color-scheme: dark) {
     :root {
         --brand-ink: #dbe3ec;
-        --brand-link: #84d0d9;
-        --bg: #0a1626;
-        --card: #101f33;
-        --line: #263f5d;
+        --brand-link: #3FD9CF;
+        --bg: #061A31;
+        --card: #0B2440;
+        --line: #1D4470;
         --text: #dbe3ec;
         --muted: #98abc1;
         --code-bg: #06101d;

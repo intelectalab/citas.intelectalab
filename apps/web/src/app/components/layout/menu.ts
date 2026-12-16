@@ -112,6 +112,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
       { name: 'Empresas', href: '/admin/tenants', icon: Building2 },
       { name: 'Soporte', href: '/admin/support', icon: LifeBuoy },
       { name: 'Salud de las empresas', href: '/admin/health', icon: HeartPulse },
+      { name: 'Marketplace', href: '/admin/marketplace', icon: Store },
       { name: 'Cobros', href: '/admin/cobros', icon: Wallet, saasAdminOnly: true, badge: 'platform_transfers' },
       { name: 'Respaldos', href: '/admin/respaldos', icon: DatabaseBackup, saasAdminOnly: true },
       { name: 'Reportes', href: '/admin/reports', icon: ChartColumn, saasAdminOnly: true },
@@ -213,6 +214,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
       { name: 'Campañas', href: '/campaigns', icon: Megaphone, module: 'marketing', perm: 'campaigns.view' },
       { name: 'Automatizaciones', href: '/automations', icon: Workflow, module: 'automations', perm: 'automations.view' },
       { name: 'Encuestas y reseñas', href: '/surveys', icon: MessageSquareHeart, module: 'surveys', perm: 'surveys.view', gateModule: true },
+      { name: 'Marketplace', href: '/marketplace', icon: Store, perm: 'marketplace.view', tenantOnly: true },
       { name: 'Blog', href: '/posts', icon: Newspaper, module: 'blog', perm: 'blog.view', tenantOnly: true, gateModule: true },
       { name: 'Mensajes', href: '/messages', icon: Mail, perm: 'messages.view' },
       { name: 'Cupones', href: '/coupons', icon: TicketPercent, module: 'pos', perm: 'coupons.view' },
@@ -251,8 +253,8 @@ export interface ScreenRule {
 const SCREENS_OUTSIDE_MENU: ScreenRule[] = [
   { path: '/messages/assistant', perm: 'messages.view', module: 'ai_assistant' },
   { path: '/settings/webhooks', perm: 'integrations.view' },
-  { path: '/inventory', perm: 'inventory.view' },
-  { path: '/loyalty', perm: 'loyalty.view' },
+  { path: '/inventory', perm: 'inventory.view', module: 'inventory' },
+  { path: '/loyalty', perm: 'loyalty.view', module: 'loyalty' },
 ];
 
 export const SCREENS: ScreenRule[] = [
@@ -266,7 +268,7 @@ export const SCREENS: ScreenRule[] = [
     path: item.href,
     perm: item.perm!,
     ...(item.exact ? { exact: true } : {}),
-    ...(item.gateModule && item.module ? { module: item.module } : {}),
+    ...(item.module ? { module: item.module } : {}),
   }))
   .concat(SCREENS_OUTSIDE_MENU)
   .sort((a, b) => b.path.length - a.path.length);

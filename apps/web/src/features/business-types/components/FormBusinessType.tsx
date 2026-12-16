@@ -15,6 +15,7 @@ import RubroRolesEditor from './RubroRolesEditor';
 import type { RuleValue } from '../ruleCatalog';
 import TemplateEditor, { cleanTemplate, parseTemplate, templateProblems, type BusinessTemplate } from './TemplateEditor';
 import type { RubrosSchemas } from '@/types/panel';
+import { OTHER_GROUP, RUBRO_GROUPS } from '../groups';
 
 export type BusinessType = RubrosSchemas['BusinessType'];
 
@@ -42,6 +43,7 @@ const EMPTY_FORM = {
   color: '#3C7DC4',
   sort_order: 0,
   status: 'active',
+  group: '',
   vocabulary: {} as Record<string, string>,
   modules_off: [] as string[],
   dependents_enabled: false,
@@ -84,6 +86,7 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
         color: initialData.color || '#3C7DC4',
         sort_order: initialData.sort_order ?? 0,
         status: initialData.status || 'active',
+        group: initialData.group || '',
         vocabulary: { ...(initialData.vocabulary ?? {}) },
         modules_off: [...(initialData.modules_off ?? [])],
         dependents_enabled: Boolean(initialData.dependents?.enabled),
@@ -123,6 +126,7 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
       color: form.color || null,
       sort_order: Number(form.sort_order),
       status: form.status,
+      group: form.group || null,
       vocabulary: form.vocabulary,
       modules_off: form.modules_off,
       dependents: {
@@ -213,6 +217,17 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
                         <div>
                           <label className={labelClass}>Descripción</label>
                           <textarea rows={2} maxLength={500} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={inputClass} placeholder="Se muestra al elegir el rubro en el registro." />
+                        </div>
+                        <div>
+                          <label className={labelClass}>Grupo</label>
+                          <Select
+                            ariaLabel="Grupo"
+                            placeholder={`Sin grupo (va en «${OTHER_GROUP}»)`}
+                            value={form.group}
+                            onChange={(e) => setForm({ ...form, group: String(e.target.value) })}
+                            options={RUBRO_GROUPS.map((group) => ({ value: group, label: group }))}
+                          />
+                          <p className="mt-1 text-[11px] text-slate-500">En el registro y en el sitio los rubros se muestran juntos por grupo.</p>
                         </div>
                         <div className="grid grid-cols-3 gap-3">
                           <div>

@@ -2,11 +2,10 @@ import type { Metadata } from 'next';
 import SiteHeader from './SiteHeader';
 import SiteFooter from './SiteFooter';
 import SiteExtras from './SiteExtras';
-import SiteChat from './SiteChat';
 import SiteMotion from './SiteMotion';
 import SitePromoBar from './SitePromoBar';
 import SiteMobileBar from './SiteMobileBar';
-import SitePopup from './SitePopup';
+import SiteLater from './SiteLater';
 import { siteUrl } from '../web';
 import { getSite } from '@/features/web/site';
 
@@ -26,6 +25,8 @@ export async function baseMetadata(): Promise<Metadata> {
 export default async function SiteShell({ children }: { children: React.ReactNode }) {
   const { site, business_types, plans, rubro_groups } = await getSite();
   const content = site.content;
+  const chat = Boolean(site.chat?.enabled);
+  const popup = content?.popup && site.contact_form ? content.popup : null;
 
   return (
     <div className="min-h-screen bg-slate-100/70 text-slate-800 font-sans flex flex-col overflow-x-hidden" data-site>
@@ -36,8 +37,7 @@ export default async function SiteShell({ children }: { children: React.ReactNod
       <SiteMobileBar allowSignup={site.allow_signup} whatsapp={site.whatsapp} whatsappMessage={site.whatsapp_message} />
       <SiteExtras site={site} />
       <SiteMotion />
-      {site.chat?.enabled && <SiteChat site={site} plans={plans} businessTypes={business_types} />}
-      {content?.popup && site.contact_form && <SitePopup popup={content.popup} />}
+      {(chat || popup) && <SiteLater site={site} plans={chat ? plans : []} businessTypes={chat ? business_types.map(({ slug, name, short_name }) => ({ slug, name, short_name })) : []} popup={popup} />}
     </div>
   );
 }

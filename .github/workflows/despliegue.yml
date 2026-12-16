@@ -186,6 +186,55 @@ jobs:
           path: carga/resultado.json
           retention-days: 30
 
+  lighthouse-staging:
+    name: Velocidad de la web en staging (Lighthouse)
+    needs: [revisar, staging]
+    if: needs.staging.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Revisar la dirección de staging
+        id: url
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+        run: |
+          if [ -z "$STAGING_URL" ]; then
+            echo "::warning title=Lighthouse sin correr::Falta la variable STAGING_URL (Settings → Secrets and variables → Actions → Variables). Ver deploy/staging.md."
+            echo "Lighthouse no corrió: falta la variable \`STAGING_URL\`. Ver deploy/staging.md." >> "$GITHUB_STEP_SUMMARY"
+            echo "listo=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "base=${STAGING_URL%/}" >> "$GITHUB_OUTPUT"
+            echo "listo=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.url.outputs.listo == 'si'
+        with:
+          node-version: '22'
+
+      - name: Medir con Lighthouse
+        if: steps.url.outputs.listo == 'si'
+        env:
+          BASE: ${{ steps.url.outputs.base }}
+          ACCESO: ${{ secrets.STAGING_BASIC_AUTH }}
+        run: |
+          extra=()
+          if [ -n "$ACCESO" ]; then
+            extra+=("--collect.settings.extraHeaders={\"Authorization\":\"Basic $(printf '%s' "$ACCESO" | base64 -w0)\"}")
+          fi
+          npx --yes @lhci/cli@0.17 autorun --config=.lighthouserc.yml \
+            --collect.url="$BASE/" --collect.url="$BASE/precios" --collect.url="$BASE/rubros" \
+            "${extra[@]}"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.url.outputs.listo == 'si'
+        with:
+          name: lighthouse-staging
+          path: .lighthouseci
+          retention-days: 30
+
   produccion:
     name: Desplegar a producción
     needs: revisar

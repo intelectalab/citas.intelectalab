@@ -241,6 +241,8 @@ export interface components {
             sort_order: number;
             /** @enum {string} */
             status: "active" | "inactive";
+            /** @enum {string|null} */
+            group: "Belleza y cuidado personal" | "Salud y bienestar" | "Mascotas" | null;
             created_at: string;
             updated_at: string;
         };
@@ -269,6 +271,8 @@ export interface components {
             sort_order?: number;
             /** @enum {string} */
             status?: "active" | "inactive";
+            /** @enum {string|null} */
+            group?: "Belleza y cuidado personal" | "Salud y bienestar" | "Mascotas" | null;
             vocabulary?: {
                 [key: string]: string | null;
             };

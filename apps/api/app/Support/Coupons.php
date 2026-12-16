@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -11,6 +12,22 @@ class Coupons
 {
     public const PERCENT = 'percent';
     public const AMOUNT = 'amount';
+
+    public static function who(string $tenantId): array
+    {
+        $words = Tenant::find($tenantId)?->vocabulary() ?? ['client' => 'Cliente', 'clients' => 'Clientes', 'client_gender' => 'm'];
+        $one = mb_strtolower($words['client'] ?? 'cliente');
+        $many = mb_strtolower($words['clients'] ?? 'clientes');
+        $female = ($words['client_gender'] ?? 'm') === 'f';
+
+        return [
+            'one'    => $one,
+            'the'    => ($female ? 'la ' : 'el ') . $one,
+            'to_the' => ($female ? 'a la ' : 'al ') . $one,
+            'this'   => ($female ? 'esta ' : 'este ') . $one,
+            'new'    => $many . ($female ? ' nuevas' : ' nuevos'),
+        ];
+    }
 
     public static function state(object $coupon): string
     {
@@ -62,7 +79,8 @@ class Coupons
         $self = (bool) ($context['self'] ?? false);
 
         if (($limit > 0 || $newOnly) && !$customerId) {
-            $fail('Ese cupón es por cliente: elige primero al cliente.');
+            $who = self::who($tenantId);
+            $fail("Ese cupón es por {$who['one']}: elige primero {$who['to_the']}.");
         }
 
         if ($limit > 0) {
@@ -75,14 +93,16 @@ class Coupons
                 ->count();
 
             if ($used >= $limit) {
+                $who = self::who($tenantId);
                 $fail($self
                     ? ($limit === 1 ? 'Ya usaste ese cupón.' : "Ya usaste ese cupón {$limit} veces, que es el máximo por persona.")
-                    : ($limit === 1 ? 'Este cliente ya usó ese cupón.' : "Este cliente ya usó ese cupón {$limit} veces, que es el máximo por cliente."));
+                    : ($limit === 1 ? ucfirst($who['this']) . ' ya usó ese cupón.' : ucfirst($who['this']) . " ya usó ese cupón {$limit} veces, que es el máximo por {$who['one']}."));
             }
         }
 
         if ($newOnly && self::boughtBefore($tenantId, $customerId, $saleId)) {
-            $fail($self ? 'Ese cupón es solo para tu primera compra, y ya compraste antes.' : 'Ese cupón es solo para clientes nuevos, y este cliente ya compró antes.');
+            $who = self::who($tenantId);
+            $fail($self ? 'Ese cupón es solo para tu primera compra, y ya compraste antes.' : "Ese cupón es solo para {$who['new']}, y {$who['this']} ya compró antes.");
         }
 
         $base = $gross;

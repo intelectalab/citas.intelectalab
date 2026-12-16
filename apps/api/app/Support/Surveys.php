@@ -33,7 +33,17 @@ class Surveys
 
     public static function enabled(Tenant $tenant): bool
     {
-        return $tenant->hasModule('surveys') && (bool) AppointmentFlow::rule($tenant, 'surveys.enabled');
+        return ($tenant->hasModule('surveys') && (bool) AppointmentFlow::rule($tenant, 'surveys.enabled')) || Marketplace::settings($tenant)['published'];
+    }
+
+    public static function available(Tenant $tenant): bool
+    {
+        return $tenant->hasModule('surveys') || Marketplace::settings($tenant)['published'];
+    }
+
+    public static function canPublish(Tenant $tenant): bool
+    {
+        return (bool) AppointmentFlow::rule($tenant, 'surveys.publish_reviews') || Marketplace::settings($tenant)['published'];
     }
 
     public static function config(Tenant $tenant): array
@@ -239,6 +249,7 @@ class Surveys
         }
 
         $fresh = DB::table('surveys')->where('id', $survey->id)->first();
+        Marketplace::touch($tenant->id);
 
         if ($detractor) {
             $customer = Customer::find($survey->customer_id);

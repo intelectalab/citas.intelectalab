@@ -111,7 +111,7 @@ class ProfessionalController extends Controller
         $fields = [];
 
         if (array_key_exists('color_code', $validated)) {
-            $fields['color_code'] = $validated['color_code'] ? strtoupper($validated['color_code']) : '#022340';
+            $fields['color_code'] = $validated['color_code'] ? strtoupper($validated['color_code']) : '#002D5A';
         }
 
         if (array_key_exists('bio', $validated)) {
