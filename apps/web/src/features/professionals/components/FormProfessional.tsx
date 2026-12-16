@@ -11,6 +11,7 @@ import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
 import SignatureField, { saveSignature, type SignatureChange } from './SignatureField';
+import TransferPreviewNote, { type FutureAppointment, type TransferPreview } from './TransferPreviewNote';
 import Link from 'next/link';
 import { ColorPicker } from '@/features/customers/components/TagChip';
 import { CATEGORY_COLORS } from '@/features/services/services';
@@ -18,24 +19,7 @@ import { CATEGORY_COLORS } from '@/features/services/services';
 import type { ProfesionalesSchemas, ServiciosSchemas, ConfiguracionSchemas } from '@/types/panel';
 const AGENDA_COLORS = ['#002D5A', ...CATEGORY_COLORS];
 
-interface FutureAppointment {
-  id: string;
-  code: string;
-  starts_at: string;
-  customer: string | null;
-  service: string | null;
-  branch: string | null;
-}
-
 type Professional = ProfesionalesSchemas['Professional'];
-
-interface TransferPreview {
-  to: { id: string; display_name: string };
-  moved: FutureAppointment[];
-  blocked: (FutureAppointment & { reason: string })[];
-}
-
-const shortDate = (local: string) => `${local.slice(0, 10).split('-').reverse().join('/')} ${local.slice(11, 16)}`;
 
 interface FormProfessionalProps {
   isOpen: boolean;
@@ -550,24 +534,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
                   />
                   {previewing && <p className="text-xs text-slate-600">Revisando su agenda...</p>}
                   {transferPreview && (
-                    <div data-transfer-preview className="text-xs space-y-1.5">
-                      <p className="font-semibold text-emerald-700">
-                        {transferPreview.moved.length === 0
-                          ? `Ninguna cita se puede pasar a ${transferPreview.to.display_name}.`
-                          : `Se ${transferPreview.moved.length === 1 ? 'pasa 1 cita' : `pasan ${transferPreview.moved.length} citas`} a ${transferPreview.to.display_name}.`}
-                      </p>
-                      {transferPreview.blocked.length > 0 && (
-                        <>
-                          <p className="font-semibold">No se {transferPreview.blocked.length === 1 ? 'puede pasar 1 cita' : `pueden pasar ${transferPreview.blocked.length} citas`}; seguirán a su nombre:</p>
-                          <ul className="space-y-0.5" data-transfer-blocked>
-                            {transferPreview.blocked.map((a) => (
-                              <li key={a.id}><span className="font-semibold">{a.code}</span> · {shortDate(a.starts_at)}{a.customer ? ` · ${a.customer}` : ''}: {a.reason}</li>
-                            ))}
-                          </ul>
-                        </>
-                      )}
-                      <p>Al guardar, se pasan las citas y queda inactivo.</p>
-                    </div>
+                    <TransferPreviewNote preview={transferPreview} />
                   )}
                 </div>
               )}

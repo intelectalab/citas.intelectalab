@@ -418,7 +418,7 @@ class ProfessionalController extends Controller
         $professional->load(['status', 'specialties', 'user', 'typeDocument']);
         [$from, $to] = Audit::changed($auditBefore, $this->auditProfessional($professional));
         if ($to) {
-            $this->audit($request, 'professional.updated', $professional, $from, $to + ($future > 0 ? ['future_kept' => $future] : []));
+            $this->audit($request, 'professional.updated', $professional, $from, $to + ($transfer && $transfer['moved'] ? ['future_moved' => count($transfer['moved']) . ' a ' . $transfer['to']['display_name']] : []) + ($future > 0 ? ['future_kept' => $future] : []));
         }
 
         if ($transfer) {

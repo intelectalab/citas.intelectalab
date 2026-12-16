@@ -201,6 +201,11 @@ describe('desactivar a un profesional pasando sus citas a otro', function () {
             ->and($respuesta['notice'])->toContain('Se pasó 1 cita a Beto Ríos')
             ->and($respuesta['notice'])->toContain(DB::table('appointments')->where('id', $this->c2)->value('code'))
             ->and(DB::table('appointment_status_history')->where('appointment_id', $this->c1)->where('reason', 'like', 'Se pasó de Ana Torres a Beto Ríos%')->exists())->toBeTrue();
+
+        $bitacora = json_decode((string) DB::table('audit_events')->where('action', 'professional.updated')->where('entity_id', $this->ana->id)->latest('created_at')->value('after_data'), true);
+
+        expect($bitacora['future_moved'] ?? null)->toBe('1 a Beto Ríos')
+            ->and($bitacora['future_kept'] ?? null)->toBe(1);
     });
 });
 

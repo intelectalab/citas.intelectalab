@@ -636,7 +636,7 @@ class Memberships
                     'branch_id'          => $sale->branch_id,
                     'sale_id'            => $sale->id,
                     'name'               => $kept['name'] ?? $plan->name,
-                    'price'              => round((float) $line->total, 2),
+                    'price'              => round((float) $line->total + (float) ($details['plan_credit'] ?? 0), 2),
                     'currency'           => $sale->currency ?? Currency::of($tenant),
                     'benefits'           => json_encode($benefits),
                     'status'             => 'active',

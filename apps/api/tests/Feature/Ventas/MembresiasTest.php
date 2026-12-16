@@ -299,6 +299,7 @@ it('vender otro plan cambia de plan y la devolución lo deshace', function () {
     $nueva = DB::table('memberships')->where('sale_id', $venta['id'])->first();
     expect(DB::table('memberships')->where('id', $vieja->id)->value('status'))->toBe('cancelled')
         ->and($nueva->status)->toBe('active')
+        ->and(money($nueva->price))->toBe(200.0)
         ->and(money(($this->vistaPrevia)([['type' => 'service', 'id' => $this->otro->id]])['lines'][0]['total']))->toBe(64.0);
 
     $this->as($this->co->owner)

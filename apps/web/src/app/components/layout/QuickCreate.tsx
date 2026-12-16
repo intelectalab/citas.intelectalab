@@ -58,7 +58,7 @@ export default function QuickCreate() {
         <span className="hidden sm:inline">Crear</span>
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-1.5rem)] bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-30 py-1.5">
+        <div role="menu" className="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-1.5rem)] max-sm:fixed max-sm:top-auto max-sm:left-3 max-sm:right-3 max-sm:w-auto max-sm:max-w-none bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-30 py-1.5">
           {actions.map((action) => (
             <button
               key={action.key}

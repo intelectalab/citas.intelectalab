@@ -11,6 +11,7 @@ import TimeField from '@/app/components/common/TimeField';
 import { addDays, dateOf, formatDate, timeOf, todayISO } from '@/features/appointments/appointments';
 import { portalError, type PortalAppointment, type PortalAvailability, type PortalCatalog, type PortalDay, type PortalDependent, type PortalOverview, type PortalService } from '../portal';
 import { money } from '@/features/sales/sales';
+import { clockTime } from '@/lib/dates';
 import GuestFields, { emptyGuest, guestAsk, guestReady, type GuestData } from './GuestFields';
 import CancelTimelineBox from './CancelTimelineBox';
 import { cancelTimeline } from '../cancelTimeline';
@@ -735,7 +736,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
               >
                 <ChevronLeft size={16} />
               </button>
-              <div className="flex-1 grid grid-cols-7 gap-1.5" data-days>
+              <div className="flex-1 grid grid-cols-7 gap-1.5 max-sm:flex max-sm:overflow-x-auto max-sm:min-w-0" data-days>
                 {days.map((day) => {
                   const info = dayCounts[day];
                   const empty = info ? info.free === 0 : false;
@@ -750,7 +751,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
                       aria-label={`${formatDate(day)}: ${label}`}
                       disabled={empty && date !== day}
                       onClick={() => pickDate(day)}
-                      className={`flex flex-col items-center py-2 rounded-xl border transition-colors disabled:cursor-not-allowed ${
+                      className={`flex flex-col items-center py-2 rounded-xl border transition-colors disabled:cursor-not-allowed max-sm:shrink-0 max-sm:min-w-[3rem] max-sm:px-1 ${
                         date === day ? 'bg-brand border-brand text-white' : empty ? 'bg-slate-50 border-slate-200 text-slate-500' : 'bg-white border-slate-200 text-slate-700 hover:border-brand-accent'
                       }`}
                     >
@@ -946,7 +947,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
             {hold && (
               <p data-slot-held className="flex items-start gap-2 text-xs font-medium text-brand-ink bg-brand-soft/20 rounded-xl px-3 py-2">
                 <Clock size={14} className="shrink-0 mt-0.5" />
-                Te guardamos este horario hasta las {new Date(hold.held_until).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }).replace(/\.$/, '')}. Termina tu reserva antes de esa hora para no perderlo.
+                Te guardamos este horario hasta las {clockTime(hold.held_until)}. Termina tu reserva antes de esa hora para no perderlo.
               </p>
             )}
             <dl className="rounded-2xl border border-slate-200 divide-y divide-slate-100" data-summary>
@@ -1041,6 +1042,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
                   deposit: !isReschedule && service?.needs_deposit ? { amount: depositHere, on_cancel: policies.deposit_on_cancel, refund_hours: policies.deposit_refund_hours ?? 24 } : isReschedule ? reschedule?.deposit ?? null : null,
                   contactPhone: overview.look?.contact?.phone ?? overview.look?.contact?.branches?.[0]?.phone ?? null,
                 })}
+                upcoming
               />
             )}
 

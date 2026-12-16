@@ -68,6 +68,29 @@ describe('importar clientes con etiquetas, sede y profesional', function () {
             ->and(DB::table('customer_tags')->where('tenant_id', $this->co->tenant->id)->where('name', 'VIP')->count())->toBe(1);
     });
 
+    it('reconoce al profesional sin su título y el documento como se escribe en un Excel', function () {
+        $pro = $this->professional($this->co, 'Dra. Patricia Núñez');
+        DB::table('type_documents')->updateOrInsert(['name' => 'L.E / DNI'], ['id' => DB::table('type_documents')->where('name', 'L.E / DNI')->value('id') ?? (string) Str::uuid()]);
+        DB::table('type_documents')->updateOrInsert(['name' => 'CARNET DE EXTRANJERIA'], ['id' => DB::table('type_documents')->where('name', 'CARNET DE EXTRANJERIA')->value('id') ?? (string) Str::uuid()]);
+
+        $csv = "Nombres,Apellidos,Tipo de documento,Número de documento,Profesional preferido\n"
+            . "Mario,Quispe,DNI,41236587,Patricia Nunez\n"
+            . "Ana,Lima,Carné de extranjería,001234567,dra. patricia núñez\n"
+            . "Luis,Paz,Licencia,99887766,\n";
+
+        $vista = $this->as($this->co->owner)->post('/api/customers/import/preview', ['file' => pcCsv($csv), 'mode' => 'skip'], ['Accept' => 'application/json'])->assertOk()->json();
+
+        expect($vista['rows'][0]['action'])->toBe('create')
+            ->and($vista['rows'][1]['action'])->toBe('create')
+            ->and($vista['rows'][2]['action'])->toBe('error');
+
+        $this->as($this->co->owner)->post('/api/customers/import', ['file' => pcCsv($csv), 'mode' => 'skip'], ['Accept' => 'application/json'])->assertOk();
+
+        $mario = DB::table('customers')->where('tenant_id', $this->co->tenant->id)->where('first_name', 'Mario')->first();
+        expect($mario->preferred_professional_id)->toBe($pro->id)
+            ->and(DB::table('type_documents')->where('id', $mario->type_document_id)->value('name'))->toBe('L.E / DNI');
+    });
+
     it('la plantilla trae las columnas nuevas y explica cómo llenarlas', function () {
         $plantilla = $this->as($this->co->owner)->getJson('/api/customers/import/template')->assertOk()->json();
 

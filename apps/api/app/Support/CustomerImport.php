@@ -80,6 +80,13 @@ class CustomerImport
         ];
     }
 
+    private const DOCUMENT_ALIASES = ['ce' => 'carnet de extranjeria', 'carne de extranjeria' => 'carnet de extranjeria', 'carne' => 'carnet de extranjeria', 'pas' => 'pasaporte'];
+
+    private static function untitled(string $value): string
+    {
+        return (string) preg_replace('/^(dr|dra|lic|licda|mg|mag|psic|ps|obst|tec|tecn|od|cd|enf)\s+/u', '', self::plain($value));
+    }
+
     private static function plain(string $value): string
     {
         $value = mb_strtolower(trim(str_replace('*', '', $value)));
@@ -337,7 +344,8 @@ class CustomerImport
             }
 
             if ($proText = $get('preferred_professional')) {
-                $pro = $professionals->first(fn ($p) => self::plain((string) $p->display_name) === self::plain($proText));
+                $pro = $professionals->first(fn ($p) => self::plain((string) $p->display_name) === self::plain($proText))
+                    ?? $professionals->first(fn ($p) => self::untitled((string) $p->display_name) === self::untitled($proText));
                 if ($pro) {
                     $data['preferred_professional_id'] = $pro->id;
                 } else {
@@ -365,7 +373,10 @@ class CustomerImport
 
             if ($typeText = $get('document_type')) {
                 $plainType = self::plain($typeText);
-                $type = $types->first(fn ($t) => self::plain((string) $t->name) === $plainType || self::plain((string) $t->value) === $plainType || str_starts_with(self::plain((string) $t->name), $plainType));
+                $wanted = self::DOCUMENT_ALIASES[$plainType] ?? $plainType;
+                $names = fn ($t) => array_map('trim', explode('/', self::plain((string) $t->name)));
+                $type = $types->first(fn ($t) => self::plain((string) $t->name) === $plainType || self::plain((string) $t->value) === $plainType || str_starts_with(self::plain((string) $t->name), $plainType))
+                    ?? $types->first(fn ($t) => collect($names($t))->contains(fn ($name) => $name === $wanted || str_starts_with($name, $wanted)));
                 if ($type) {
                     $data['type_document_id'] = $type->id;
                 } else {

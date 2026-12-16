@@ -174,6 +174,7 @@ class AdminActions
         'phone'                       => 'Teléfono',
         'commission'                  => 'Comisión por defecto',
         'goal_month'                  => 'Meta del mes',
+        'future_moved'                => 'Citas por venir que se pasaron',
         'future_kept'                 => 'Citas por venir que se mantuvieron',
         'role'                        => 'Rol',
         'account_active'              => 'Cuenta activa',

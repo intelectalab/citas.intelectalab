@@ -777,6 +777,15 @@
     margin-left: auto;
   }
 
+  .blockedReason {
+    position: fixed;
+    top: auto;
+    left: 1rem;
+    right: 1rem;
+    width: auto;
+    margin-top: 0.5rem;
+  }
+
   .tabsContainer {
     max-width: 100%;
     overflow-x: auto;
