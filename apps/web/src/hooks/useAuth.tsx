@@ -140,8 +140,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       localStorage.removeItem(PLATFORM_TOKEN_KEY);
       localStorage.removeItem('user');
       localStorage.removeItem('last_activity');
-      setUser(null);
-      setLoading(false);
       window.location.href = '/login';
     }
   };
