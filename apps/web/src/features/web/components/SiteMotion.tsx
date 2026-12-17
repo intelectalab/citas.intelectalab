@@ -46,9 +46,25 @@ export default function SiteMotion() {
       root.classList.add('motion-ready');
     }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
 
-    items.forEach((el) => observer.observe(el));
+    const watched = new WeakSet<HTMLElement>();
+    const watch = (el: HTMLElement) => {
+      if (watched.has(el) || el.hasAttribute('data-shown')) return;
+      watched.add(el);
+      observer.observe(el);
+    };
+    items.forEach(watch);
+
+    const late = new MutationObserver((changes) => {
+      changes.forEach((change) => change.addedNodes.forEach((node) => {
+        if (!(node instanceof HTMLElement)) return;
+        if (node.hasAttribute('data-reveal')) watch(node);
+        node.querySelectorAll<HTMLElement>('[data-reveal]').forEach(watch);
+      }));
+    });
+    late.observe(document.body, { childList: true, subtree: true });
 
     return () => {
+      late.disconnect();
       observer.disconnect();
       root.classList.remove('motion-ready');
     };

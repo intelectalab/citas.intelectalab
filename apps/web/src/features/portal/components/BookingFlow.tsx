@@ -1,7 +1,7 @@
 'use client';
 
 import TurnstileBox from '@/app/components/common/TurnstileBox';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, CalendarCheck, Check, ChevronLeft, ChevronRight, Clock, Hourglass, Loader2, PawPrint, Plus, Search, UserRound, Video } from 'lucide-react';
 import { api } from '@/lib/axios';
@@ -192,7 +192,14 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
     return list;
   }, [isReschedule, guest, overview.dependents.enabled, catalog.branches.length, policies.choose_professional, professionals.length]);
 
-  const [stepIndex, setStepIndex] = useState(0);
+  const [presetService] = useState(() => Boolean(guest && !reschedule && serviceId && serviceId === guest.serviceId));
+  const [stepIndex, setStepIndex] = useState(() => (presetService ? steps.indexOf('service') + 1 : 0));
+  const startSent = useRef(false);
+  useEffect(() => {
+    if (!presetService || startSent.current) return;
+    startSent.current = true;
+    guest?.onStart?.();
+  }, [presetService, guest]);
   const step = steps[Math.min(stepIndex, steps.length - 1)];
   const lastDay = addDays(todayISO(), Math.max(1, policies.max_days_ahead));
 
