@@ -94,7 +94,7 @@ export type PlatformProgress = {
   reached: boolean;
 };
 
-export type PlatformMarketplaceData = { search_open: boolean; progress: PlatformProgress; listings: PlatformListing[]; reports: PlatformReport[] };
+export type PlatformMarketplaceData = { search_open: boolean; search_closed: boolean; progress: PlatformProgress; listings: PlatformListing[]; reports: PlatformReport[] };
 
 export type PortalReview = { id: string; answered: boolean; stars: number | null; comment: string | null; reply: string | null; shown: boolean; url: string | null; photo: boolean; photo_hidden: boolean };
 

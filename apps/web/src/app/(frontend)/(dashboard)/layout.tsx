@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import Sidebar from '@/app/components/layout/Sidebar';
 import Navbar from '@/app/components/layout/Navbar';
 import ScreenGate from '@/app/components/layout/ScreenGate';
@@ -14,8 +15,9 @@ import { useTheme } from '@/hooks/useTheme';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 function StaffOnly({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const isCustomer = user?.account_type === 'customer';
+  const signedOut = !loading && !user;
 
   useEffect(() => {
     if (isCustomer) {
@@ -23,7 +25,24 @@ function StaffOnly({ children }: { children: React.ReactNode }) {
     }
   }, [isCustomer]);
 
+  useEffect(() => {
+    if (!signedOut) return;
+    const timer = setTimeout(() => window.location.replace('/login'), 1500);
+    return () => clearTimeout(timer);
+  }, [signedOut]);
+
   if (isCustomer) return null;
+  if (signedOut) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F2F2F2] px-4" data-signed-out>
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs px-6 py-5 text-center space-y-2 max-w-sm">
+          <p className="text-base font-bold text-brand-ink">Inicia sesión para continuar</p>
+          <p className="text-sm text-slate-500">Te llevamos a la página de ingreso...</p>
+          <Link href="/login" className="inline-block text-sm font-bold text-brand-accent hover:text-brand-ink">Ir ahora</Link>
+        </div>
+      </div>
+    );
+  }
   return <>{children}</>;
 }
 

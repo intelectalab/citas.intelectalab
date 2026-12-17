@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Flag, Loader2, RefreshCw, Store, TriangleAlert } from 'lucide-react';
+import { Flag, Loader2, RefreshCw, Store } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import Badge from '@/app/components/common/Badge';
@@ -62,7 +62,6 @@ export default function PlatformMarketplace() {
   const [action, setAction] = useState<Action | null>(null);
   const [text, setText] = useState('');
   const [actionError, setActionError] = useState('');
-  const [opening, setOpening] = useState(false);
   const listings = usePaged(data?.listings ?? []);
   const reports = usePaged(data?.reports ?? []);
 
@@ -83,7 +82,6 @@ export default function PlatformMarketplace() {
       const res = await call();
       setNotice(res.data.message ?? 'Listo.');
       setAction(null);
-      setOpening(false);
       load();
     } catch (err) {
       if (inDrawer) setActionError(apiError(err, fallback));
@@ -93,7 +91,7 @@ export default function PlatformMarketplace() {
     }
   };
 
-  const setSearch = (open: boolean) => run('search', () => api.put('/admin/marketplace/search', { open }), 'No se pudo cambiar el buscador.', open);
+  const setSearch = (open: boolean) => run('search', () => api.put('/admin/marketplace/search', { open }), 'No se pudo cambiar el buscador.');
 
   const openAction = (next: Action) => {
     setAction(next);
@@ -144,19 +142,21 @@ export default function PlatformMarketplace() {
           <div>
             <p className="text-sm font-bold text-brand-ink">Buscador abierto al público</p>
             <p className="text-xs text-slate-500">
-              {data.search_open
-                ? 'Abierto: cualquiera puede buscar negocios por rubro, distrito y día en /buscar.'
-                : 'Cerrado: las fichas se ven en Google y por su enlace, pero /buscar todavía no existe para el público.'}
+              {data.search_closed
+                ? 'Cerrado por la plataforma: las fichas se ven en Google y por su enlace, pero /buscar no se muestra al público.'
+                : data.search_open
+                  ? 'Abierto: cualquiera puede buscar negocios por rubro, distrito y día en /buscar, y el botón «Buscar negocios» aparece en toda la web.'
+                  : 'Se abre solo cuando el primer negocio publique su ficha.'}
             </p>
           </div>
           <span data-marketplace-search-switch>
-            <Switch label="Buscador abierto al público" checked={data.search_open} disabled={!isAdmin || busy !== ''} onChange={(on) => { if (on && !progress.reached) setOpening(true); else setSearch(on); }} />
+            <Switch label="Buscador abierto al público" checked={!data.search_closed} disabled={!isAdmin || busy !== ''} onChange={setSearch} />
           </span>
         </div>
 
         <div className="space-y-3 pt-3 border-t border-slate-100">
           <p className="text-xs text-slate-600">
-            Meta para abrirlo: {progress.needed} negocios publicados en {progress.zone} ({progress.districts.length} distritos) y al menos {progress.groups_needed} rubros con {progress.per_group} o más. Así quien busca encuentra opciones de verdad.
+            Meta de crecimiento: {progress.needed} negocios publicados en {progress.zone} ({progress.districts.length} distritos) y al menos {progress.groups_needed} rubros con {progress.per_group} o más. Mientras no se llegue, quien busca ve un aviso de que pronto habrá más negocios en su zona.
           </p>
           <Bar label={`Negocios en ${progress.zone}`} value={progress.listings} total={progress.needed} data="listings" />
           <Bar label={`Rubros con ${progress.per_group} o más`} value={progress.groups_ready} total={progress.groups_needed} data="groups" />
@@ -167,9 +167,7 @@ export default function PlatformMarketplace() {
               ))}
             </ul>
           )}
-          {progress.reached
-            ? <p className="text-xs font-semibold text-emerald-700" data-progress-reached>Meta alcanzada: ya se puede abrir el buscador.</p>
-            : data.search_open && <p className="text-xs font-semibold text-amber-800" data-progress-early>El buscador está abierto antes de llegar a la meta.</p>}
+          {progress.reached && <p className="text-xs font-semibold text-emerald-700" data-progress-reached>Meta alcanzada.</p>}
         </div>
       </section>
 
@@ -312,15 +310,6 @@ export default function PlatformMarketplace() {
         )}
       </FormDrawer>
 
-      <FormDrawer isOpen={opening} onClose={() => setOpening(false)} title="Abrir el buscador antes de la meta" icon={<TriangleAlert size={18} />}>
-        <div className="space-y-4" data-marketplace-open-early>
-          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
-            Todavía hay {progress.listings} de {progress.needed} negocios y {progress.groups_ready} de {progress.groups_needed} rubros con suficientes fichas. Si abres ahora, quien busque puede encontrar pocas opciones o ninguna en su distrito y no volver.
-          </p>
-          <ErrorAlert message={actionError} />
-          <DrawerFooter look="modern" onCancel={() => setOpening(false)} onSubmit={() => setSearch(true)} saving={busy === 'search'} savingLabel="Abriendo..." submitLabel="Abrir de todas formas" submitData={{ 'data-marketplace-open-confirm': true }} />
-        </div>
-      </FormDrawer>
     </div>
   );
 }

@@ -266,6 +266,7 @@ export interface components {
             };
             classes: boolean;
             blog: boolean;
+            marketplace_url?: string | null;
             reviews: components["schemas"]["PublicReviews"] | null;
             tracking: components["schemas"]["Tracking"];
             business_type: string | null;

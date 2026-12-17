@@ -26,7 +26,17 @@ class MarketplaceCatalog
 
     public static function searchOpen(): bool
     {
-        return (bool) (PlatformSetting::value('marketplace')['search_open'] ?? false);
+        return !self::searchClosed() && self::hasListings();
+    }
+
+    public static function searchClosed(): bool
+    {
+        return (PlatformSetting::value('marketplace')['search_open'] ?? true) === false;
+    }
+
+    public static function hasListings(): bool
+    {
+        return MarketplaceReader::run(fn () => DB::table('marketplace_listings')->where('status', 'published')->exists());
     }
 
     public static function image(string $id): ?string

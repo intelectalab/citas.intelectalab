@@ -4,7 +4,7 @@ R=/var/www/citas
 AS="sudo -u citas -H"
 FECHA=$(date +%F_%H%M)
 
-if [ "$(grep -E '^DB_PORT=' $R/apps/api/.env | cut -d= -f2)" = "5433" ]; then
+if docker inspect citas-postgres-1 >/dev/null 2>&1; then
   PG_DUMP="docker exec -u postgres citas-postgres-1 pg_dump"
   PSQL="docker exec -u postgres citas-postgres-1 psql"
 else

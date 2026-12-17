@@ -58,6 +58,7 @@ class PublicBookingController extends PortalController
             'classes'    => $open && \App\Support\ClassSessions::enabled($tenant),
             'reviews'    => \App\Support\Surveys::publicReviews($tenant),
             'blog'       => \App\Support\BlogPosts::hasPublished($tenant),
+            'marketplace_url' => \App\Support\Marketplace::publicUrl($tenant),
             'tracking'   => \App\Support\LinkPage::tracking($tenant),
             'business_type' => $tenant->businessType?->name,
             'initials'   => \App\Support\PublicHours::initials($tenant->name),

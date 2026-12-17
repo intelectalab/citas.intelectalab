@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import MarketShowcase from '@/features/marketplace/public/MarketShowcase';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { ArrowRight, BellRing, Check, Globe, HeartHandshake, Receipt, Sparkles, Stethoscope } from 'lucide-react';
@@ -159,6 +160,8 @@ export default async function HomePage() {
           ))}
         </ol>
       </section>
+
+      <MarketShowcase className="max-w-6xl mx-auto px-4 sm:px-6 pb-14 sm:pb-20" searchBox title={`Negocios en ${site.product_name}`} intro="¿Buscas dónde atenderte? Encuentra salones, barberías, consultorios y más, mira sus reseñas y reserva en línea." />
 
       <section className={`bg-white border-y border-slate-200/80 py-14 sm:py-20 ${LATER}`} id="rubros">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">

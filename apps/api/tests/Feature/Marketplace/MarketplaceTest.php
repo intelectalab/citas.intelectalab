@@ -455,10 +455,18 @@ describe('reservas que llegan del marketplace', function () {
 });
 
 describe('el buscador', function () {
-    it('queda cerrado hasta que la plataforma lo abre', function () {
-        ($this->publicar)()->assertOk();
-        $this->getJson('/api/public/marketplace/search?q=corte')->assertNotFound();
+    it('se abre solo con la primera ficha publicada y la plataforma puede cerrarlo', function () {
         $this->getJson('/api/public/marketplace/status')->assertOk()->assertJsonPath('search_open', false);
+        $this->getJson('/api/public/marketplace/search?q=corte')->assertNotFound();
+
+        ($this->publicar)()->assertOk();
+        $this->forgetCaches();
+        $this->getJson('/api/public/marketplace/status')->assertOk()->assertJsonPath('search_open', true);
+
+        ($this->abrirBuscador)(false);
+        $this->forgetCaches();
+        $this->getJson('/api/public/marketplace/search?q=corte')->assertNotFound();
+        $this->getJson("/api/public/booking/{$this->slug}")->assertOk()->assertJsonPath('marketplace_url', rtrim((string) config('app.frontend_url'), '/') . "/negocio/{$this->slug}");
 
         ($this->abrirBuscador)();
         $this->forgetCaches();

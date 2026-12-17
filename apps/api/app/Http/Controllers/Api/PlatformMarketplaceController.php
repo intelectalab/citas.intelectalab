@@ -34,6 +34,7 @@ class PlatformMarketplaceController extends Controller
 
         return response()->json([
             'search_open' => MarketplaceCatalog::searchOpen(),
+            'search_closed' => MarketplaceCatalog::searchClosed(),
             'progress'    => MarketplaceCatalog::progress(),
             'listings'    => DB::table('marketplace_listings as l')
                 ->leftJoin('marketplace_locations as m', fn ($j) => $j->on('m.listing_id', '=', 'l.id')->where('m.sort', 0))
@@ -65,7 +66,11 @@ class PlatformMarketplaceController extends Controller
         PlatformSetting::put(['marketplace' => array_merge($current, ['search_open' => (bool) $validated['open'], 'search_changed_at' => now()->toIso8601String()])]);
         $this->log($request, $validated['open'] ? 'marketplace.search_opened' : 'marketplace.search_closed', null, 'Buscador del marketplace', ['abierto' => (bool) $validated['open']]);
 
-        return response()->json(['search_open' => MarketplaceCatalog::searchOpen(), 'message' => $validated['open'] ? 'El buscador quedó abierto al público.' : 'El buscador quedó cerrado. Las fichas siguen publicadas.']);
+        $open = MarketplaceCatalog::searchOpen();
+        $message = !$validated['open'] ? 'El buscador quedó cerrado. Las fichas siguen publicadas.'
+            : ($open ? 'El buscador quedó abierto al público.' : 'El buscador se abrirá solo con la primera ficha publicada.');
+
+        return response()->json(['search_open' => $open, 'search_closed' => MarketplaceCatalog::searchClosed(), 'message' => $message]);
     }
 
     public function suspend(Request $request, string $tenant)

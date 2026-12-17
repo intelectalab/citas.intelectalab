@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Building2 } from 'lucide-react';
+import { Building2, Search } from 'lucide-react';
 import type { SitePayload } from '../web';
 import SiteMenu from './SiteMenu';
 import { PRODUCT_LOGO, PRODUCT_NAME } from '@/lib/brand';
@@ -11,10 +11,11 @@ export const NAV = [
   { href: '/blog', label: 'Blog' },
 ];
 
-export default function SiteHeader({ site }: { site: SitePayload }) {
+export default function SiteHeader({ site, market = false }: { site: SitePayload; market?: boolean }) {
   const brand = site.brand;
   const logo = brand?.logo_url ?? (site.product_name === PRODUCT_NAME ? PRODUCT_LOGO.light : null);
   const demo = site.contact_form && site.content?.demo !== false;
+  const menu = [...(market ? [{ href: '/buscar', label: 'Buscar negocios' }] : []), ...NAV, ...(demo ? [{ href: '/#demo', label: 'Agendar demo' }] : [])];
 
   return (
     <header className="w-full bg-white border-b border-slate-200/80 sticky top-0 z-40" data-site-header>
@@ -33,6 +34,11 @@ export default function SiteHeader({ site }: { site: SitePayload }) {
         </Link>
 
         <nav className="hidden md:flex items-center gap-6" aria-label="Principal">
+          {market && (
+            <Link href="/buscar" data-cta="buscar" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-accent hover:text-brand-ink whitespace-nowrap">
+              <Search className="w-4 h-4" /> Buscar negocios
+            </Link>
+          )}
           {NAV.map((item) => (
             <Link key={item.href} href={item.href} className="text-sm font-bold text-slate-600 hover:text-brand-ink">{item.label}</Link>
           ))}
@@ -44,7 +50,7 @@ export default function SiteHeader({ site }: { site: SitePayload }) {
           {site.allow_signup && (
             <Link href="/register" data-cta="header" className="bg-brand hover:bg-brand-hover text-white font-bold text-xs sm:text-sm px-3.5 sm:px-4 py-2 rounded-xl shadow-sm whitespace-nowrap">Prueba gratis</Link>
           )}
-          <SiteMenu items={demo ? [...NAV, { href: '/#demo', label: 'Agendar demo' }] : NAV} />
+          <SiteMenu items={menu} />
         </div>
       </div>
     </header>

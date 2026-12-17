@@ -1,0 +1,59 @@
+name: citas-app
+
+x-php: &php
+  image: citas-php:8.4
+  restart: unless-stopped
+  network_mode: host
+  user: "${CITAS_UID:?falta CITAS_UID}:${CITAS_GID:?falta CITAS_GID}"
+  working_dir: /var/www/citas/apps/api
+  volumes:
+    - ${APP_DIR:-/var/www/citas}:/var/www/citas
+  environment:
+    FPM_PUERTO: ${FPM_PUERTO:-9084}
+    HOME: /tmp
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  php:
+    <<: *php
+    build: .
+    mem_limit: 640m
+    cpus: 2
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@fsockopen(\"127.0.0.1\", getenv(\"FPM_PUERTO\")) ? 0 : 1);'"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+
+  cola-alta:
+    <<: *php
+    command: ["php", "artisan", "queue:work", "redis", "--queue=high", "--tries=5", "--sleep=1", "--timeout=120", "--max-time=3600"]
+    stop_grace_period: 150s
+    mem_limit: 256m
+    cpus: 0.5
+
+  cola-mensajes:
+    <<: *php
+    command: ["php", "artisan", "queue:work", "redis", "--queue=messages,high", "--tries=5", "--sleep=3", "--timeout=120", "--max-time=3600"]
+    stop_grace_period: 150s
+    deploy:
+      replicas: 2
+    mem_limit: 256m
+    cpus: 0.5
+
+  cola-general:
+    <<: *php
+    command: ["php", "artisan", "queue:work", "redis", "--queue=high,default,webhooks,reports", "--tries=5", "--sleep=3", "--timeout=120", "--max-time=3600"]
+    stop_grace_period: 1850s
+    mem_limit: 512m
+    cpus: 1
+
+  horario:
+    <<: *php
+    command: ["php", "artisan", "schedule:work"]
+    mem_limit: 256m
+    cpus: 0.5

@@ -87,6 +87,13 @@ class Marketplace
         return rtrim((string) config('app.frontend_url'), '/') . '/negocio/' . $tenant->slug;
     }
 
+    public static function publicUrl(Tenant $tenant): ?string
+    {
+        $slug = MarketplaceReader::run(fn () => DB::table('marketplace_listings')->where('tenant_ref', $tenant->id)->where('status', 'published')->value('slug'));
+
+        return $slug ? rtrim((string) config('app.frontend_url'), '/') . '/negocio/' . $slug : null;
+    }
+
     public static function save(Tenant $tenant, array $values): void
     {
         self::store($tenant, [

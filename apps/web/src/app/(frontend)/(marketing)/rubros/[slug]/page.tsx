@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import MarketShowcase from '@/features/marketplace/public/MarketShowcase';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowRight, BellRing, CalendarCheck, Check, ClipboardList, Clock, FileText, Sparkles, Video, X } from 'lucide-react';
@@ -192,6 +193,8 @@ export default async function BusinessTypePage({ params }: { params: Promise<{ s
           </ul>
         </section>
       )}
+
+      <MarketShowcase className="max-w-6xl mx-auto px-4 sm:px-6 pb-12" type={type.slug} title={`${type.short_name}: negocios que ya reciben reservas en línea`} intro="Mira sus servicios, sus precios y sus reseñas, y reserva la hora que te acomoda." />
 
       <section className="bg-white border-y border-slate-200/80 py-12 sm:py-16">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">

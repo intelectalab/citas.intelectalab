@@ -1,0 +1,6 @@
+#!/bin/bash
+D=/var/www/citas/apps/api
+case "$PWD" in /var/www/citas*) D="$PWD" ;; esac
+T=""
+[ -t 0 ] && [ -t 1 ] && T="-t"
+exec docker exec -i $T -w "$D" citas-app-php-1 "$@"

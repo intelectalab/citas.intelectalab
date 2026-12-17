@@ -404,6 +404,9 @@ components:
           type: boolean
         blog:
           type: boolean
+        marketplace_url:
+          type: string
+          nullable: true
         reviews:
           allOf:
             - $ref: '#/components/schemas/PublicReviews'

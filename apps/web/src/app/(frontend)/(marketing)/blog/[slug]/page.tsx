@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import MarketShowcase from '@/features/marketplace/public/MarketShowcase';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Clock } from 'lucide-react';
@@ -85,6 +86,10 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
           <Link href={signup} data-cta="post" className="shrink-0 inline-flex justify-center bg-brand hover:bg-brand-hover text-white font-bold text-sm px-5 py-2.5 rounded-xl">Crear mi cuenta gratis</Link>
         </aside>
       </article>
+
+      {post.business_type && (
+        <MarketShowcase className="max-w-6xl mx-auto px-4 sm:px-6 pb-12" type={post.business_type} title={post.business_type_name ? `Reserva en ${post.business_type_name.toLowerCase()} cerca de ti` : 'Reserva cerca de ti'} />
+      )}
 
       {related.length > 0 && (
         <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-12 space-y-5">

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, Check, CircleAlert, ExternalLink, ListChecks, Loader2, NotebookPen, Store } from 'lucide-react';
+import { BarChart3, Check, CircleAlert, ListChecks, Loader2, NotebookPen, Store } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import Button from '@/app/components/common/Button';
@@ -13,6 +13,7 @@ import DrawerFooter from '@/app/components/common/DrawerFooter';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
+import ListingShare from './ListingShare';
 import MarketplacePhotos from './MarketplacePhotos';
 import MarketplaceLocations from './MarketplaceLocations';
 import MarketplaceReviewsCard from './MarketplaceReviewsCard';
@@ -162,13 +163,9 @@ export default function MarketplaceSettings() {
                     : 'Apagado. Tu negocio no aparece en el marketplace.'}
             </p>
             {data.published && !data.search_open && (
-              <p className="text-xs text-slate-500 mt-1" data-marketplace-search-closed>El buscador todavía no está abierto al público: por ahora tu ficha se encuentra en Google y por su enlace.</p>
+              <p className="text-xs text-slate-500 mt-1" data-marketplace-search-closed>El buscador de negocios está cerrado por ahora: tu ficha se encuentra en Google y por su enlace.</p>
             )}
-            {data.visible && (
-              <a href={data.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-accent hover:text-brand-ink" data-marketplace-view>
-                <ExternalLink size={14} /> Ver mi ficha
-              </a>
-            )}
+            {data.visible && <ListingShare url={data.url} slug={data.slug} />}
           </div>
           <span data-marketplace-switch>
             <Switch

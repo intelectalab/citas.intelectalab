@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { AtSign, CalendarClock, Globe, Loader2, MapPin, MessageCircle, Music2, Newspaper, Phone, ShieldCheck, UserPlus } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AtSign, CalendarClock, Globe, Loader2, MapPin, MessageCircle, Music2, Newspaper, Phone, ShieldCheck, Star, UserPlus } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { previewStyle, resolveColors } from '@/lib/brand';
 import { setCurrencies } from '@/lib/currency';
@@ -18,6 +18,15 @@ type PublicInfo = ReservaSchemas['PublicBookingInfo'];
 export type PublicBranch = ReservaSchemas['PublicBranch'];
 
 const urlParam = (key: string) => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get(key));
+
+const ENTRY_PARAMS = ['origen', 'servicio', 'fecha'];
+
+function cleanEntryParams() {
+  const url = new URL(window.location.href);
+  if (!ENTRY_PARAMS.some((key) => url.searchParams.has(key))) return;
+  ENTRY_PARAMS.forEach((key) => url.searchParams.delete(key));
+  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+}
 
 const telOf = (value: string) => `tel:${value.replace(/[^\d+]/g, '')}`;
 
@@ -41,8 +50,16 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
   const [error, setError] = useState('');
   const [round, setRound] = useState(0);
   const [channel, setChannel] = useState<string | null>(null);
+  const [entry, setEntry] = useState<{ service: string | null; date: string | null } | null>(null);
+  const entryRead = useRef(false);
 
-  useEffect(() => { setChannel(channelFromUrl()); }, []);
+  useEffect(() => {
+    if (entryRead.current) return;
+    entryRead.current = true;
+    setChannel(channelFromUrl());
+    setEntry({ service: urlParam('servicio'), date: urlParam('fecha') });
+    cleanEntryParams();
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -171,6 +188,9 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
               {firstBranch?.map_url && (
                 <a href={firstBranch.map_url} target="_blank" rel="noopener noreferrer" className={actionClass} data-action="directions"><MapPin size={15} className="text-brand-accent" /> Cómo llegar</a>
               )}
+              {info.marketplace_url && (
+                <a href={info.marketplace_url} className={actionClass} data-action="listing"><Star size={15} className="text-brand-accent" /> Ver ficha y reseñas</a>
+              )}
             </div>
             <ul className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1 text-xs text-slate-500" data-booking-trust>
               {trust.map((item) => (
@@ -198,7 +218,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
           <section className="bg-white rounded-3xl border border-slate-200/80 p-6 text-center text-sm text-slate-600" data-booking-closed>
             {info.message}
           </section>
-        ) : !catalog ? (
+        ) : !catalog || !entry ? (
           <p className="flex items-center justify-center gap-2 text-sm text-slate-600 py-8"><Loader2 size={16} className="animate-spin" /> Cargando servicios...</p>
         ) : (
           <BookingFlow
@@ -219,8 +239,8 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
                 if (channel === 'link') api.post(`/public/link/${slug}/visit`, { kind: 'booking' }).catch(() => undefined);
               },
               branches: info.branches ?? [],
-              serviceId: round === 0 ? urlParam('servicio') : null,
-              date: round === 0 ? urlParam('fecha') : null,
+              serviceId: round === 0 ? entry.service : null,
+              date: round === 0 ? entry.date : null,
             }}
             onDone={() => { setRound((value) => value + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
             onExit={() => setRound((value) => value + 1)}
