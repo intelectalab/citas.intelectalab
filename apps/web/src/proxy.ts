@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { buildCsp, newNonce } from '@/lib/csp';
 import { MAIN_SITE_PATHS, hostOf, isPlatformHost, isRootSubdomain, rootDomain, tenantPath, type SiteHost } from '@/features/web/tenantHost';
 
 const API = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
@@ -28,10 +29,10 @@ function mainSite(request: NextRequest, root: string): URL {
   return url;
 }
 
-export async function proxy(request: NextRequest) {
+async function route(request: NextRequest, init: { request: { headers: Headers } }) {
   const root = rootDomain();
   const host = hostOf(request.headers.get('x-forwarded-host') ?? request.headers.get('host'));
-  if (isPlatformHost(host, root)) return NextResponse.next();
+  if (isPlatformHost(host, root)) return NextResponse.next(init);
 
   const path = request.nextUrl.pathname;
   const target = tenantPath(path);
@@ -39,14 +40,14 @@ export async function proxy(request: NextRequest) {
   const subdomain = isRootSubdomain(host, root);
 
   if (target === null && !own) {
-    return subdomain && MAIN_SITE_PATHS.test(path) ? NextResponse.redirect(mainSite(request, root), 308) : NextResponse.next();
+    return subdomain && MAIN_SITE_PATHS.test(path) ? NextResponse.redirect(mainSite(request, root), 308) : NextResponse.next(init);
   }
 
   const site = await siteFor(host);
 
   if (!site) {
-    if (!subdomain) return NextResponse.next();
-    return target === null ? NextResponse.redirect(mainSite(request, root), 308) : NextResponse.rewrite(new URL('/empresa-no-encontrada', request.url));
+    if (!subdomain) return NextResponse.next(init);
+    return target === null ? NextResponse.redirect(mainSite(request, root), 308) : NextResponse.rewrite(new URL('/empresa-no-encontrada', request.url), init);
   }
 
   if (own) {
@@ -58,7 +59,18 @@ export async function proxy(request: NextRequest) {
 
   const url = request.nextUrl.clone();
   url.pathname = `/reservar/${site.slug}${target}`;
-  return NextResponse.rewrite(url);
+  return NextResponse.rewrite(url, init);
+}
+
+export async function proxy(request: NextRequest) {
+  const nonce = newNonce();
+  const csp = buildCsp(nonce);
+  const headers = new Headers(request.headers);
+  headers.set('x-nonce', nonce);
+  headers.set('Content-Security-Policy', csp);
+  const response = await route(request, { request: { headers } });
+  response.headers.set('Content-Security-Policy', csp);
+  return response;
 }
 
 export const config = {

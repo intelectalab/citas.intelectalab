@@ -116,16 +116,16 @@ it('el portal del cliente no se cierra por inactividad salvo que la empresa lo p
     segCon($token, 'GET', '/api/user')->assertUnauthorized()->assertJsonPath('minutes', 15);
 });
 
-it('la sesión del portal vence a los 30 días', function () {
+it('la sesión del portal vence a los 7 días', function () {
     $clienta = $this->customer($this->co->tenant);
     $token = $clienta->createToken('auth_token')->plainTextToken;
 
-    foreach (range(1, 4) as $semana) {
-        $this->travel(7)->days();
+    foreach (range(1, 6) as $dia) {
+        $this->travel(1)->days();
         segCon($token, 'GET', '/api/user')->assertOk();
     }
 
-    $this->travel(3)->days();
+    $this->travel(1)->days();
     segCon($token, 'GET', '/api/user')->assertUnauthorized()->assertJsonPath('reason', 'expired');
 });
 

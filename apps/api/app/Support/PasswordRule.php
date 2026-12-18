@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Illuminate\Validation\Rules\Password;
+
 class PasswordRule
 {
     public const MIN = 8;
@@ -9,6 +11,8 @@ class PasswordRule
     public const HINT = 'Al menos 8 caracteres, con una mayúscula, una minúscula y un número.';
 
     public const MISSING = 'La contraseña debe tener al menos una mayúscula, una minúscula y un número.';
+
+    public const LEAKED = 'Esta contraseña aparece en listas de contraseñas robadas de otros sitios. Elige otra que no uses en ningún otro lugar.';
 
     public static function rules(int $max = 100, bool $confirmed = false): array
     {
@@ -21,6 +25,7 @@ class PasswordRule
             'regex:/[a-z]/',
             'regex:/[A-Z]/',
             'regex:/[0-9]/',
+            config('security.passwords.breach_check', true) ? Password::min(1)->uncompromised() : null,
         ]));
     }
 
@@ -32,6 +37,7 @@ class PasswordRule
             "{$field}.max"       => 'La contraseña es demasiado larga.',
             "{$field}.confirmed" => 'Las dos contraseñas no coinciden.',
             "{$field}.regex"     => self::MISSING,
+            "{$field}.password.uncompromised" => self::LEAKED,
         ];
     }
 

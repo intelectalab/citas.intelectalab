@@ -10,6 +10,7 @@ import { usePlatform } from '@/hooks/usePlatform';
 import { LookIcon } from '@/features/platform/lookIcons';
 import { LOGIN_PATTERNS } from '@/features/platform/loginPatterns';
 import Switch from '@/app/components/common/Switch';
+import TurnstileBox from '@/app/components/common/TurnstileBox';
 import RichTextView from '@/app/components/common/RichTextView';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TenantSelectModal, LoginAccount } from '@/features/auth/components/TenantSelectModal';
@@ -67,6 +68,9 @@ export default function AuthPage() {
     }
   }, []);
   const [loginPassword, setLoginPassword] = useState('');
+  const [captchaKey, setCaptchaKey] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const [regFirstName, setRegFirstName] = useState('');
   const [regLastName, setRegLastName] = useState('');
@@ -230,7 +234,11 @@ export default function AuthPage() {
         password: loginPassword,
         device_token: readDevice(loginEmail),
         device_id: deviceId(),
+        ...(captchaKey ? { turnstile_token: captchaToken } : {}),
       });
+
+      setCaptchaKey(null);
+      setCaptchaToken('');
 
       if (response.data.requires_tenant_selection) {
         setSelectError(null);
@@ -240,6 +248,12 @@ export default function AuthPage() {
 
       await afterLogin(response.data);
     } catch (err: any) {
+      const nextCaptcha = err.response?.data?.captcha_site_key;
+      if (nextCaptcha) {
+        setCaptchaKey(nextCaptcha);
+        setCaptchaToken('');
+        setCaptchaReset((value) => value + 1);
+      }
       setErrorMessage(
         err.response?.data?.message || err.message || 'Credenciales incorrectas o error al conectar con el servidor'
       );
@@ -545,6 +559,8 @@ export default function AuthPage() {
                       </button>
                     </div>
                   </div>
+
+                  <TurnstileBox siteKey={captchaKey} onToken={setCaptchaToken} resetKey={captchaReset} />
 
                   <button
                     type="submit"

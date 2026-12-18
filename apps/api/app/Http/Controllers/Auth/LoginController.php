@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\User;
 use App\Support\AccountSecurity;
 use App\Support\Audit;
+use App\Support\Captcha;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -21,6 +22,10 @@ class LoginController extends Controller
             'device_token' => ['nullable', 'string', 'max:100'],
             'device_id'    => ['nullable', 'string', 'max:64'],
         ]);
+
+        if ($blocked = Captcha::gate($request, 'login')) {
+            return $blocked;
+        }
 
         $email = trim($credentials['email']);
 
@@ -40,6 +45,8 @@ class LoginController extends Controller
         }
 
         if ($matches->isEmpty()) {
+            Captcha::strike($request, 'login');
+            $captcha = ['captcha_site_key' => Captcha::siteKeyIfNeeded($request, 'login')];
             $attempts = $staff->concat($customers);
 
             foreach ($attempts as $attempted) {
@@ -56,13 +63,15 @@ class LoginController extends Controller
             $locked = $attempts->map(fn (User|Customer $attempted) => AccountSecurity::lockedFor($request, $attempted))->filter();
 
             if ($attempts->isNotEmpty() && $locked->count() === $attempts->count()) {
-                return response()->json(['message' => self::lockedMessage($locked->min()), 'code' => 'ACCOUNT_LOCKED'], 423);
+                return response()->json(['message' => self::lockedMessage($locked->min()), 'code' => 'ACCOUNT_LOCKED'] + $captcha, 423);
             }
 
             return response()->json([
                 'message' => 'Credenciales incorrectas'
-            ], 401);
+            ] + $captcha, 401);
         }
+
+        Captcha::clearStrikes($request, 'login');
 
         $enabled = fn (User|Customer $account) => $account instanceof Customer
             ? $account->portal_enabled !== false

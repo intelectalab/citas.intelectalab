@@ -348,6 +348,7 @@ components:
                 properties:
                   key: {type: string}
                   label: {type: string}
+                  default: {type: boolean}
         backup_storage:
           type: object
           required: [on, bucket, region, endpoint, path_style, key_saved, secret_saved, key_notice, key_warning]

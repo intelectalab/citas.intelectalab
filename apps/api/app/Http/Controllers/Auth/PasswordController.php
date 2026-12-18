@@ -16,6 +16,12 @@ class PasswordController extends Controller
     {
         $email = $request->validate(['email' => 'required|email|max:190'], ['email.required' => 'Escribe tu correo.', 'email.email' => 'Ese correo no es válido.'])['email'];
 
+        if ($blocked = \App\Support\Captcha::gate($request, 'forgot')) {
+            return $blocked;
+        }
+
+        \App\Support\Captcha::strike($request, 'forgot');
+
         if (!PlatformMail::ready()) {
             return response()->json(['message' => 'La recuperación por correo todavía no está disponible. Pídele al administrador de tu empresa (o a la sede donde te atiendes) que te asigne una contraseña nueva.', 'code' => 'MAIL_NOT_READY'], 503);
         }
@@ -24,7 +30,7 @@ class PasswordController extends Controller
             return response()->json(['message' => 'No pudimos enviar el correo en este momento. Inténtalo más tarde o pídele al administrador de tu empresa una contraseña nueva.', 'code' => 'MAIL_FAILED'], 503);
         }
 
-        return response()->json(['message' => self::SENT]);
+        return response()->json(['message' => self::SENT, 'captcha_site_key' => \App\Support\Captcha::siteKeyIfNeeded($request, 'forgot')]);
     }
 
     public function show(string $token)

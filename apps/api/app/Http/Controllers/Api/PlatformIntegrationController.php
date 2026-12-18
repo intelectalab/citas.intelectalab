@@ -68,7 +68,7 @@ class PlatformIntegrationController extends Controller
                 'site_key'   => $captcha['site_key'],
                 'secret_saved' => self::mask($captcha['secret_key']),
                 'places'     => $captcha['places'],
-                'all_places' => collect(Captcha::PLACES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
+                'all_places' => collect(Captcha::PLACES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'default' => !in_array($key, Captcha::OFF_BY_DEFAULT, true)])->values(),
             ],
             'backup_storage' => [
                 'on'           => (bool) $offsite,

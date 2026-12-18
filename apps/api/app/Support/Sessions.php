@@ -25,6 +25,11 @@ class Sessions
         return (int) config('sanctum.staff_expiration');
     }
 
+    public static function portalMinutes(): int
+    {
+        return (int) config('sanctum.portal_expiration');
+    }
+
     public static function idleMinutes(User|Customer $account): int
     {
         $tenant = $account->tenant_id ? $account->tenant : null;
@@ -50,6 +55,14 @@ class Sessions
         $staff = self::staffMinutes();
 
         if ($account instanceof User && $staff > 0 && $token->created_at->lte(now()->subMinutes($staff))) {
+            self::mark('expired');
+
+            return false;
+        }
+
+        $portal = self::portalMinutes();
+
+        if ($account instanceof Customer && $portal > 0 && $token->created_at->lte(now()->subMinutes($portal))) {
             self::mark('expired');
 
             return false;
@@ -115,6 +128,10 @@ class Sessions
 
         if (self::staffMinutes() > 0) {
             $deleted += PersonalAccessToken::where('tokenable_type', User::class)->where('created_at', '<', now()->subMinutes(self::staffMinutes()))->delete();
+        }
+
+        if (self::portalMinutes() > 0) {
+            $deleted += PersonalAccessToken::where('tokenable_type', Customer::class)->where('created_at', '<', now()->subMinutes(self::portalMinutes()))->delete();
         }
 
         return $deleted;

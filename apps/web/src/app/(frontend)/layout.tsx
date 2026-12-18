@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import '../globals.css';
 import { PlatformProvider } from '@/hooks/usePlatform';
@@ -19,7 +20,8 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  await connection();
   return (
     <html lang="es" className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}>
       <body className="font-sans bg-[#F2F2F2] text-slate-900 antialiased" suppressHydrationWarning>

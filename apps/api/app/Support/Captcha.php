@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -12,7 +14,13 @@ class Captcha
 {
     public const FIELD = 'turnstile_token';
 
-    public const PLACES = ['signup' => 'Registro de empresas', 'booking' => 'Página pública de reservas', 'complaints' => 'Libro de Reclamaciones'];
+    public const PLACES = ['signup' => 'Registro de empresas', 'booking' => 'Página pública de reservas', 'complaints' => 'Libro de Reclamaciones', 'login' => 'Inicio de sesión (desde el 3.er intento fallido)', 'forgot' => 'Recuperar contraseña (desde el 3.er pedido)'];
+
+    public const OFF_BY_DEFAULT = ['login', 'forgot'];
+
+    public const STRIKES = 2;
+
+    public const STRIKE_MINUTES = 30;
 
     public static function config(): array
     {
@@ -28,7 +36,7 @@ class Captcha
         return [
             'site_key'   => $row ? ($settings['site_key'] ?? null) : config('services.turnstile.site_key'),
             'secret_key' => $row ? ($secret['secret_key'] ?? null) : config('services.turnstile.secret_key'),
-            'places'     => $row ? (array) ($settings['places'] ?? array_keys(self::PLACES)) : ['signup'],
+            'places'     => $row ? (array) ($settings['places'] ?? array_values(array_diff(array_keys(self::PLACES), self::OFF_BY_DEFAULT))) : ['signup'],
             'source'     => $row ? 'platform' : 'env',
             'row'        => $row,
         ];
@@ -89,5 +97,52 @@ class Captcha
         }
 
         throw ValidationException::withMessages([self::FIELD => 'Confirma que no eres un robot antes de continuar.']);
+    }
+
+    private static function strikeKey(Request $request, string $place): string
+    {
+        return 'captcha-strikes|' . $place . '|' . $request->ip();
+    }
+
+    public static function strike(Request $request, string $place): void
+    {
+        $key = self::strikeKey($request, $place);
+        Cache::put($key, (int) Cache::get($key, 0) + 1, now()->addMinutes(self::STRIKE_MINUTES));
+    }
+
+    public static function clearStrikes(Request $request, string $place): void
+    {
+        Cache::forget(self::strikeKey($request, $place));
+    }
+
+    public static function needed(Request $request, string $place): bool
+    {
+        return self::on($place) && (int) Cache::get(self::strikeKey($request, $place), 0) >= self::STRIKES;
+    }
+
+    public static function siteKeyIfNeeded(Request $request, string $place): ?string
+    {
+        return self::needed($request, $place) ? self::config()['site_key'] : null;
+    }
+
+    public static function gate(Request $request, string $place): ?JsonResponse
+    {
+        if (!self::needed($request, $place)) {
+            return null;
+        }
+
+        try {
+            self::assert($request, $place);
+        } catch (ValidationException $e) {
+            $message = 'Confirma que no eres un robot antes de continuar.';
+
+            return response()->json([
+                'message'          => $message,
+                'errors'           => [self::FIELD => [$message]],
+                'captcha_site_key' => self::config()['site_key'],
+            ], 422);
+        }
+
+        return null;
     }
 }

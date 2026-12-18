@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import type { Metadata } from 'next';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
@@ -9,7 +10,8 @@ const plusJakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-sa
 
 export const metadata: Metadata = { title: 'Página no encontrada', robots: { index: false } };
 
-export default function GlobalNotFound() {
+export default async function GlobalNotFound() {
+  await connection();
   return (
     <html lang="es" className={plusJakarta.variable}>
       <body className="font-sans bg-[#F2F2F2] text-slate-900 antialiased">

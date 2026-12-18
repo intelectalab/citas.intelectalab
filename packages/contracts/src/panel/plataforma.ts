@@ -638,6 +638,7 @@ export interface components {
                 all_places: {
                     key: string;
                     label: string;
+                    default?: boolean;
                 }[];
             };
             backup_storage: {

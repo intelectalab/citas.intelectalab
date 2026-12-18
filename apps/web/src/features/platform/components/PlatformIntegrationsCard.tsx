@@ -32,7 +32,7 @@ export default function PlatformIntegrationsCard() {
   const apply = (payload: Payload) => {
     setData(payload);
     setAi({ provider: payload.ai.own?.provider ?? 'openai', api_key: '', model: payload.ai.own?.model ?? '' });
-    setCaptcha({ site_key: payload.captcha.source === 'platform' ? payload.captcha.site_key ?? '' : '', secret_key: '', places: payload.captcha.source === 'platform' ? payload.captcha.places : payload.captcha.all_places.map((p) => p.key) });
+    setCaptcha({ site_key: payload.captcha.source === 'platform' ? payload.captcha.site_key ?? '' : '', secret_key: '', places: payload.captcha.source === 'platform' ? payload.captcha.places : payload.captcha.all_places.filter((p) => p.default !== false).map((p) => p.key) });
     setOffsite({ bucket: payload.backup_storage.bucket ?? '', region: payload.backup_storage.region ?? '', endpoint: payload.backup_storage.endpoint ?? '', key: '', secret: '', path_style: payload.backup_storage.path_style });
   };
 

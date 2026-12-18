@@ -19,6 +19,8 @@ return [
 
     'staff_expiration' => (int) env('SANCTUM_STAFF_EXPIRATION', 60 * 12),
 
+    'portal_expiration' => (int) env('SANCTUM_PORTAL_EXPIRATION', 60 * 24 * 7),
+
     'token_prefix' => env('SANCTUM_TOKEN_PREFIX', ''),
 
     'middleware' => [

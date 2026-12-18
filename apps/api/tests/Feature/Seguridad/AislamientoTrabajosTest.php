@@ -116,6 +116,7 @@ it('las claves de caché y de bloqueo de una empresa llevan su prefijo', functio
         'Support/Payments/NiubizClient.php'             => 'Token de la pasarela, cuya clave ya es la huella de las credenciales de cada comercio.',
         'Providers/AppServiceProvider.php'              => 'Límites por conexión o por cuenta; la reserva pública usa la dirección de la empresa.',
         'Support/TenantSites.php'                       => 'Guarda qué empresa vive en cada dirección (subdominio o dominio propio): es la guía pública de la plataforma, la clave ya es la dirección.',
+        'Support/Captcha.php'                          => 'Cuenta intentos fallidos por conexión en el ingreso y al recuperar la contraseña, antes de saber la empresa.',
         'Support/RlsAudit.php'                         => 'Evita repetir en la bitácora de la plataforma el mismo uso del acceso a todas las empresas; la clave ya lleva la persona y la ruta.',
     ];
     $missing = [];

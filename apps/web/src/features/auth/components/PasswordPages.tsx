@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
 import { api } from '@/lib/axios';
+import TurnstileBox from '@/app/components/common/TurnstileBox';
 import type { AccesosSchemas } from '@/types/panel';
 import { usePlatform } from '@/hooks/usePlatform';
 import { useAuth } from '@/hooks/useAuth';
@@ -43,15 +44,24 @@ export function ForgotPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState('');
   const [error, setError] = useState('');
+  const [captchaKey, setCaptchaKey] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       setBusy(true);
       setError('');
-      const res = await api.post<AccesosSchemas['Message']>('/password/forgot', { email });
+      const res = await api.post<AccesosSchemas['Message']>('/password/forgot', { email, ...(captchaKey ? { turnstile_token: captchaToken } : {}) });
       setSent(res.data.message);
     } catch (err) {
+      const nextCaptcha = (err as { response?: { data?: { captcha_site_key?: string } } }).response?.data?.captcha_site_key;
+      if (nextCaptcha) {
+        setCaptchaKey(nextCaptcha);
+        setCaptchaToken('');
+        setCaptchaReset((value) => value + 1);
+      }
       setError(errorOf(err, 'No se pudo enviar el enlace. Inténtalo de nuevo.'));
     } finally {
       setBusy(false);
@@ -72,6 +82,7 @@ export function ForgotPasswordPage() {
               <input id="forgot-email" type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder="usuario@empresa.com" className={inputClass} />
             </div>
           </div>
+          <TurnstileBox siteKey={captchaKey} onToken={setCaptchaToken} resetKey={captchaReset} />
           <button type="submit" disabled={busy} className={buttonClass}>
             {busy ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <><KeyRound className="w-4 h-4 text-brand-soft" /> Enviarme el enlace</>}
           </button>

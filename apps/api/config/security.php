@@ -24,6 +24,10 @@ return [
         'block_when_unavailable' => env('ANTIVIRUS_BLOCK_WHEN_UNAVAILABLE', false),
     ],
 
+    'passwords' => [
+        'breach_check' => env('PASSWORD_BREACH_CHECK', true),
+    ],
+
     'platform_password' => env('PLATFORM_ADMIN_PASSWORD'),
 
 ];
