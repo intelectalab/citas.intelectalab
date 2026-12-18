@@ -48,6 +48,14 @@ const STEPS: Record<string, { title: string; steps: string[] }> = {
       'El correo que envía debe estar verificado en Brevo, en "Remitentes".',
     ],
   },
+  elasticemail: {
+    title: 'Dónde están tus datos en Elastic Email',
+    steps: [
+      'En Elastic Email entra a Comenzar → "Conéctese vía SMTP API" y crea una credencial.',
+      'Copia el usuario y la contraseña que muestra: la contraseña solo se ve una vez.',
+      'El correo que envía debe ser de un dominio verificado en Comenzar → "Verificar un dominio".',
+    ],
+  },
 };
 
 function NoticePanel({ notice, canSave, onClose, onSaved }: { notice: NoticeSetting | null; canSave: boolean; onClose: () => void; onSaved: (n: NoticeSetting) => void }) {
@@ -186,7 +194,7 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
   const apply = (payload: MessagingSettingsData) => {
     setData(payload);
     const config = payload.email.config;
-    setMode(payload.email.state === 'none' ? 'none' : config?.provider === 'simulated' ? 'simulated' : payload.own_email === false ? 'none' : 'smtp');
+    setMode(payload.email.state === 'none' || payload.email.state === 'platform' ? 'none' : config?.provider === 'simulated' ? 'simulated' : payload.own_email === false ? 'none' : 'smtp');
     if (config?.provider !== 'smtp') {
       const gmail = payload.presets.find((p) => p.key === 'gmail');
       if (gmail) setForm((current) => (current.host ? current : { ...current, preset: 'gmail', host: gmail.host, port: String(gmail.port), security: gmail.security }));
@@ -254,16 +262,16 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <SectionTitle><Mail className="w-4 h-4 text-brand-accent" /> Correo de tu empresa</SectionTitle>
-            <p className="text-xs text-slate-500 mt-1">Los avisos y mensajes a tus clientes salen desde el correo que configures aquí. Mientras no lo configures, no sale ningún correo.</p>
+            <p className="text-xs text-slate-500 mt-1">{status.backup ? <>Mientras no configures tu correo, los avisos salen por el correo de la plataforma ({status.backup.address}) con el nombre de tu empresa. Si configuras el tuyo y alguna vez falla, el mensaje sale igual por el de la plataforma.</> : 'Los avisos y mensajes a tus clientes salen desde el correo que configures aquí. Mientras no lo configures, no sale ningún correo.'}</p>
           </div>
           <span className={`px-3 py-1.5 text-xs font-semibold rounded-full border ${EMAIL_BADGES[status.state]}`} data-email-state={status.state}>{status.label}</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2" role="radiogroup" aria-label="Cómo se envían los correos">
           {([
-            ['none', 'Sin configurar', 'No sale ningún correo. Los mensajes quedan como "No enviado".'],
+            status.backup ? ['none', 'Correo de la plataforma', 'Salen desde ' + status.backup.address + ' con el nombre de tu empresa. Las respuestas te llegan a ti.'] : ['none', 'Sin configurar', 'No sale ningún correo. Los mensajes quedan como "No enviado".'],
             ['simulated', 'Probar sin enviar', 'Para probar: los mensajes se arman y se ven en la bandeja, pero no salen.'],
-            ['smtp', 'Con mi correo', 'Gmail, Outlook, Brevo o el correo de tu dominio. Salen de verdad.'],
+            ['smtp', 'Con mi correo', 'Gmail, Outlook, Brevo, Elastic Email o el correo de tu dominio. Salen de verdad.'],
           ] as [Mode, string, string][]).map(([value, title, hint]) => {
             const building = value === 'smtp' && data.own_email === false;
             return (
@@ -329,14 +337,14 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
               </div>
             )}
 
-            {form.preset === 'brevo' && (
+            {(form.preset === 'brevo' || form.preset === 'elasticemail') && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3" data-brevo-fields>
                 <div>
-                  <label className={labelClass} htmlFor="smtp-user">Usuario SMTP de Brevo *</label>
-                  <input id="smtp-user" className={inputClass} placeholder="9a1b2c001@smtp-brevo.com" value={form.username} onChange={(e) => set({ username: e.target.value.trim() })} disabled={!canSave} autoComplete="off" />
+                  <label className={labelClass} htmlFor="smtp-user">{form.preset === 'brevo' ? 'Usuario SMTP de Brevo *' : 'Usuario SMTP de Elastic Email *'}</label>
+                  <input id="smtp-user" className={inputClass} placeholder={form.preset === 'brevo' ? '9a1b2c001@smtp-brevo.com' : 'citas@tuempresa.com'} value={form.username} onChange={(e) => set({ username: e.target.value.trim() })} disabled={!canSave} autoComplete="off" />
                 </div>
                 <div>
-                  <label className={labelClass} htmlFor="smtp-pass">Clave SMTP *</label>
+                  <label className={labelClass} htmlFor="smtp-pass">{form.preset === 'brevo' ? 'Clave SMTP *' : 'Contraseña SMTP *'}</label>
                   <input id="smtp-pass" type="password" className={inputClass} placeholder={status.config?.password_saved ?? ''} value={form.password} onChange={(e) => set({ password: e.target.value })} disabled={!canSave} autoComplete="new-password" />
                 </div>
                 <div>
@@ -424,8 +432,8 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
                 {busy ? 'Guardando...' : 'Guardar'}
               </button>
             )}
-            {mode === 'none' && status.state !== 'none' && (
-              <button type="button" data-remove-email disabled={busy} onClick={() => run(() => api.delete('/messaging/email'), () => setNotice('Listo: ya no sale ningún correo.'))} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold border border-rose-200 text-rose-700 rounded-xl hover:bg-rose-50 disabled:opacity-50">
+            {mode === 'none' && status.config && (
+              <button type="button" data-remove-email disabled={busy} onClick={() => run(() => api.delete('/messaging/email'), () => setNotice(status.backup ? 'Listo: los correos vuelven a salir por el correo de la plataforma.' : 'Listo: ya no sale ningún correo.'))} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold border border-rose-200 text-rose-700 rounded-xl hover:bg-rose-50 disabled:opacity-50">
                 <Trash2 size={14} /> Quitar el correo configurado
               </button>
             )}
@@ -446,7 +454,7 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
           </div>
         )}
 
-        {status.state !== 'none' && status.config?.provider !== 'simulated' && <EmailBouncesPanel canSave={canSave} noNotices={status.config?.preset === 'gmail' || status.config?.preset === 'outlook'} />}
+        {status.config && status.config.provider !== 'simulated' && <EmailBouncesPanel canSave={canSave} noNotices={status.config?.preset === 'gmail' || status.config?.preset === 'outlook'} />}
 
         <div className="flex items-start gap-3 rounded-xl border border-slate-200 px-4 py-3">
           <span className="p-2 rounded-lg bg-brand-soft/20 text-brand-ink shrink-0"><MessageCircle size={16} /></span>
@@ -501,6 +509,7 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
           <p className="flex items-center gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><FlaskConical size={14} /> Mientras tu empresa no configure su correo, estos avisos quedan como &quot;No enviado&quot; en Mensajes.</p>
         )}
         {status.state === 'ok' && <p className="flex items-center gap-2 text-xs text-emerald-700"><CheckCircle2 size={14} /> Los avisos encendidos ya salen desde tu correo.</p>}
+        {status.state === 'platform' && <p className="flex items-center gap-2 text-xs text-emerald-700" data-email-platform><CheckCircle2 size={14} /> Los avisos encendidos ya salen por el correo de la plataforma con el nombre de tu empresa.</p>}
         <ErrorAlert message={error} />
       </section>
       )}

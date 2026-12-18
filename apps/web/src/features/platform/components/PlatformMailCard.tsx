@@ -14,6 +14,7 @@ import Switch from '@/app/components/common/Switch';
 import EmailBouncesPanel from '@/features/settings/components/EmailBouncesPanel';
 
 type PlatformMailData = PlataformaSchemas['PlatformMail'];
+type ProfileKey = PlataformaSchemas['PlatformMailProfileKey'];
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 space-y-4';
 const labelClass = 'block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5';
@@ -28,26 +29,33 @@ export default function PlatformMailCard() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [codes, setCodes] = useState<{ mfa_tenant_admins: boolean; mfa_platform: boolean } | null>(null);
+  const [tab, setTab] = useState<ProfileKey>('elasticemail');
 
-  const apply = (payload: PlatformMailData) => {
-    setData(payload);
+  const fill = (payload: PlatformMailData, key: ProfileKey) => {
+    const one = payload.profiles.find((p) => p.key === key);
+    setTab(key);
     setForm({
-      transport: payload.transport ?? 'smtp',
-      service: payload.service ?? '',
-      region: payload.region ?? '',
-      host: payload.host ?? '',
-      port: payload.port ?? 465,
-      security: payload.security ?? 'ssl',
-      username: payload.username ?? '',
+      transport: one?.transport ?? 'smtp',
+      service: one?.service ?? '',
+      region: one?.region ?? '',
+      host: one?.host ?? '',
+      port: one?.port ?? 465,
+      security: one?.security ?? 'ssl',
+      username: one?.username ?? '',
       password: '',
-      from_address: payload.from_address ?? '',
-      from_name: payload.from_name ?? '',
+      from_address: one?.from_address ?? '',
+      from_name: one?.from_name ?? '',
     });
+  };
+
+  const apply = (payload: PlatformMailData, key?: ProfileKey) => {
+    setData(payload);
+    fill(payload, key ?? payload.profile);
   };
 
   useEffect(() => {
     api.get<PlatformMailData>('/admin/platform-mail')
-      .then((res) => apply(res.data))
+      .then((res) => apply(res.data, res.data.profile === 'elasticemail' || !res.data.profiles.find((p) => p.key === 'elasticemail')?.saved ? 'elasticemail' : res.data.profile))
       .catch((err) => setError(apiError(err, 'No se pudo cargar el correo de la plataforma.')));
     api.get<PlataformaSchemas['PlatformSettingsData']>('/admin/platform-settings')
       .then((res) => setCodes({ mfa_tenant_admins: Boolean(res.data.values.mfa_tenant_admins), mfa_platform: Boolean(res.data.values.mfa_platform) }))
@@ -105,10 +113,10 @@ export default function PlatformMailCard() {
   };
 
   const save = async () => {
-    const payload = await run('save', () => api.put<PlatformMailData>('/admin/platform-mail', { ...form, service: form.transport === 'api' ? form.service : null, region: form.service === 'ses' ? (form.region || 'us-east-1') : null, username: form.username || null, password: form.password || null, from_name: form.from_name || null }));
+    const payload = await run('save', () => api.put<PlatformMailData>('/admin/platform-mail', { ...form, profile: tab, service: form.transport === 'api' ? form.service : null, region: form.service === 'ses' ? (form.region || 'us-east-1') : null, username: form.username || null, password: form.password || null, from_name: form.from_name || null }));
     if (payload) {
       apply(payload);
-      setNotice(payload.ready ? 'Cambios guardados.' : 'Guardado. Ahora envía un correo de prueba: hasta que llegue, no se piden códigos al entrar.');
+      setNotice(payload.ready ? `Cambios guardados: el correo sale por ${tabLabel}.` : `Guardado: el correo sale por ${tabLabel}. Ahora envía un correo de prueba: hasta que llegue, no se piden códigos al entrar.`);
     }
   };
 
@@ -122,13 +130,17 @@ export default function PlatformMailCard() {
   };
 
   const remove = async () => {
-    const payload = await run('remove', () => api.delete<PlatformMailData>('/admin/platform-mail'));
+    const payload = await run('remove', () => api.delete<PlatformMailData>('/admin/platform-mail', { params: { profile: tab } }));
     if (payload) {
       apply(payload);
-      setNotice('Se quitó el correo de la plataforma. Ya no se envían enlaces ni códigos.');
+      setNotice(payload.configured ? `Se quitaron los datos de ${tabLabel}. El correo sale por ${payload.profiles.find((p) => p.key === payload.profile)?.label}.` : 'Se quitó el correo de la plataforma. Ya no se envían enlaces ni códigos.');
     }
   };
 
+  const tabLabel = data.profiles.find((p) => p.key === tab)?.label ?? '';
+  const tabSaved = Boolean(data.profiles.find((p) => p.key === tab)?.saved);
+  const inUse = data.configured && tab === data.profile;
+  const elastic = tab === 'elasticemail';
   const state = data.ready ? ['Funcionando', 'bg-emerald-50 text-emerald-700'] : data.configured && data.failed_at ? ['Dejó de funcionar', 'bg-rose-50 text-rose-700'] : data.configured ? ['Falta la prueba', 'bg-amber-50 text-amber-800'] : ['Sin configurar', 'bg-slate-100 text-slate-600'];
 
   return (
@@ -137,7 +149,7 @@ export default function PlatformMailCard() {
         <div>
           <SectionTitle><span className="text-brand-accent"><Mail size={16} /></span> Correo de la plataforma</SectionTitle>
           <p className="text-xs text-slate-500 font-medium mt-1">
-            Desde este correo salen los enlaces para recuperar la contraseña, los códigos para entrar y los avisos de bloqueo. Los datos están en el panel de tu hosting (en cPanel: Cuentas de correo → Conectar dispositivos).
+            Desde este correo salen los enlaces para recuperar la contraseña, los códigos para entrar y los avisos de bloqueo.{!elastic && ' Los datos están en el panel de tu hosting (en cPanel: Cuentas de correo → Conectar dispositivos).'}
           </p>
         </div>
         <span className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold ${state[1]}`} data-mail-state>{state[0]}</span>
@@ -149,6 +161,32 @@ export default function PlatformMailCard() {
         </p>
       )}
 
+      <div className="space-y-2">
+        <span className={labelClass}>¿Con qué servicio sale el correo?</span>
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100" role="radiogroup" aria-label="Servicio del correo" data-mail-profiles>
+          {data.profiles.map((p) => (
+            <button key={p.key} type="button" role="radio" aria-checked={tab === p.key} data-mail-profile={p.key} disabled={busy !== ''} onClick={() => { setNotice(''); setError(''); fill(data, p.key); }}
+              className={`flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-bold rounded-xl transition-colors ${tab === p.key ? 'bg-brand text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'}`}>
+              {p.label}
+              {data.configured && data.profile === p.key && <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-md ${tab === p.key ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'}`} data-mail-in-use>En uso</span>}
+            </button>
+          ))}
+        </div>
+        {data.configured && !inUse && (
+          <p className="text-xs text-slate-500" data-mail-not-in-use>Ahora el correo sale por {data.profiles.find((p) => p.key === data.profile)?.label}. {tabSaved ? `Los datos de ${tabLabel} están guardados: pulsa «Guardar y usar» para cambiar.` : `Escribe los datos de ${tabLabel} y pulsa «Guardar y usar» para cambiar.`} Los datos del otro servicio no se borran.</p>
+        )}
+      </div>
+
+      {elastic && (
+        <div className="space-y-2" data-mail-elastic>
+          <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
+            <strong className="text-slate-800">Elastic Email.</strong> En Elastic Email entra a Comenzar › Conéctese vía SMTP API y crea una credencial: copia el usuario y la contraseña que muestra, porque la contraseña solo se ve una vez. El remitente debe ser de un dominio verificado en Comenzar › Verificar un dominio.
+          </p>
+          <p className="flex items-center justify-between gap-2 text-xs text-slate-500"><span className="font-mono">smtp.elasticemail.com:2525 · STARTTLS</span><span>ya configurado</span></p>
+        </div>
+      )}
+
+      {!elastic && (
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Cómo se envía">
         {([['smtp', 'Servidor de correo (SMTP)', 'El buzón de tu hosting, Gmail u otro.'], ['api', 'Servicio de envíos por API', 'Resend, Brevo o Amazon SES: más rápido y con mejor entrega.']] as const).map(([key, label, hint]) => (
           <OptionCard key={key} type="button" role="radio" aria-checked={form.transport === key} data-mail-transport={key} selected={form.transport === key} onClick={() => set('transport', key)} className="text-left rounded-xl border px-3.5 py-2.5">
@@ -157,8 +195,9 @@ export default function PlatformMailCard() {
           </OptionCard>
         ))}
       </div>
+      )}
 
-      {form.transport === 'api' && (
+      {!elastic && form.transport === 'api' && (
         <div className="space-y-3" data-mail-api>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Servicio de envíos">
             {(data.services ?? []).map((svc) => (
@@ -191,7 +230,7 @@ export default function PlatformMailCard() {
         </div>
       )}
 
-      {form.transport === 'smtp' && (
+      {!elastic && form.transport === 'smtp' && (
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="md:col-span-2">
           <label className={labelClass} htmlFor="pm-host">Servidor de salida (SMTP)</label>
@@ -204,7 +243,7 @@ export default function PlatformMailCard() {
       </div>
       )}
 
-      {form.transport === 'smtp' && (
+      {!elastic && form.transport === 'smtp' && (
       <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Seguridad">
         {([['ssl', 'SSL', 'Normalmente con el puerto 465'], ['tls', 'TLS', 'Normalmente con el puerto 587']] as const).map(([key, label, hint]) => (
           <OptionCard key={key} type="button" role="radio" aria-checked={form.security === key} data-security={key} selected={form.security === key} onClick={() => setForm((prev) => ({ ...prev, security: key, port: key === 'ssl' ? 465 : 587 }))} className="text-left rounded-xl border px-3.5 py-2.5">
@@ -220,11 +259,11 @@ export default function PlatformMailCard() {
         <>
         <div>
           <label className={labelClass} htmlFor="pm-user">Usuario</label>
-          <input id="pm-user" autoComplete="off" maxLength={190} value={form.username} onChange={(e) => set('username', e.target.value)} placeholder="Casi siempre, el mismo correo" className={inputClass} />
+          <input id="pm-user" autoComplete="off" maxLength={190} value={form.username} onChange={(e) => set('username', e.target.value)} placeholder={elastic ? 'El que muestra Elastic Email al crear la credencial' : 'Casi siempre, el mismo correo'} className={inputClass} />
         </div>
         <div>
           <label className={labelClass} htmlFor="pm-pass">Contraseña</label>
-          <input id="pm-pass" type="password" autoComplete="new-password" maxLength={255} value={form.password} onChange={(e) => set('password', e.target.value)} placeholder={data.has_password ? '•••••••• (guardada)' : 'La del buzón'} className={inputClass} />
+          <input id="pm-pass" type="password" autoComplete="new-password" maxLength={255} value={form.password} onChange={(e) => set('password', e.target.value)} placeholder={data.profiles.find((p) => p.key === tab)?.has_password ? '•••••••• (guardada)' : elastic ? 'La que muestra al crear la credencial' : 'La del buzón'} className={inputClass} />
         </div>
         </>
         )}
@@ -242,12 +281,12 @@ export default function PlatformMailCard() {
         <label className={labelClass} htmlFor="pm-test">Enviar un correo de prueba a</label>
         <div className="flex flex-col sm:flex-row gap-2">
           <input id="pm-test" type="email" autoComplete="off" value={testTo} onChange={(e) => setTestTo(e.target.value)} className={`${inputClass} flex-1`} />
-          <button type="button" data-mail-test disabled={busy !== '' || !data.configured || !testTo} onClick={test} className="flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold border border-slate-200 bg-white rounded-xl text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50">
+          <button type="button" data-mail-test disabled={busy !== '' || !inUse || !testTo} onClick={test} className="flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold border border-slate-200 bg-white rounded-xl text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50">
             <Send size={14} /> {busy === 'test' ? 'Enviando...' : 'Enviar prueba'}
           </button>
         </div>
         <p className="text-xs text-slate-500">
-          {data.tested_at ? `Última prueba ${momentOf(data.tested_at)}: ${data.test_ok ? 'llegó bien.' : 'falló.'}` : 'El correo empieza a usarse cuando una prueba sale bien.'}
+          {!inUse ? `La prueba sale por el servicio en uso: guarda ${tabLabel} para probarlo.` : data.tested_at ? `Última prueba ${momentOf(data.tested_at)}: ${data.test_ok ? 'llegó bien.' : 'falló.'}` : 'El correo empieza a usarse cuando una prueba sale bien.'}
         </p>
       </div>
 
@@ -276,11 +315,11 @@ export default function PlatformMailCard() {
 
       <div className="flex flex-wrap gap-2">
         <button type="button" data-mail-save disabled={busy !== '' || !form.from_address || (form.transport === 'smtp' ? !form.host : !form.service)} onClick={save} className="px-5 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50">
-          {busy === 'save' ? 'Guardando...' : 'Guardar correo'}
+          {busy === 'save' ? 'Guardando...' : inUse || !data.configured ? 'Guardar correo' : `Guardar y usar ${tabLabel}`}
         </button>
-        {data.configured && (
+        {tabSaved && (
           <button type="button" data-mail-remove disabled={busy !== ''} onClick={remove} className="ml-auto px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 rounded-xl transition-colors">
-            Quitar correo
+            {data.profiles.filter((p) => p.saved).length > 1 ? `Quitar los datos de ${tabLabel}` : 'Quitar correo'}
           </button>
         )}
       </div>

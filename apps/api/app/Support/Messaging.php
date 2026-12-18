@@ -260,6 +260,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
     public const PRESETS = [
         'gmail'   => ['label' => 'Gmail', 'host' => 'smtp.gmail.com', 'port' => 587, 'security' => 'tls', 'hint' => 'Usa una "contraseña de aplicación" de tu cuenta de Google (Cuenta de Google → Seguridad → Contraseñas de aplicaciones), no tu contraseña normal.'],
         'outlook' => ['label' => 'Outlook / Microsoft 365', 'host' => 'smtp.office365.com', 'port' => 587, 'security' => 'tls', 'hint' => 'Tu cuenta debe tener activado el envío por SMTP. Si tiene verificación en dos pasos, usa una contraseña de aplicación.'],
+        'elasticemail' => ['label' => 'Elastic Email', 'host' => 'smtp.elasticemail.com', 'port' => 2525, 'security' => 'tls', 'hint' => 'En Elastic Email: Settings → SMTP → crea una credencial. El usuario es el correo de la cuenta y la contraseña es la que muestra al crearla.'],
         'brevo'   => ['label' => 'Brevo', 'host' => 'smtp-relay.brevo.com', 'port' => 587, 'security' => 'tls', 'hint' => 'En Brevo: SMTP y API → SMTP. El usuario es el que muestra ahí y la contraseña es la "clave SMTP".'],
     ];
 
@@ -279,6 +280,30 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
     }
 
     public static function emailConfig(string $tenantId): ?array
+    {
+        $own = self::ownEmailConfig($tenantId);
+
+        if ($own && ($own['provider'] === 'simulated' || \App\Support\Mail\ApiTransport::ready($own))) {
+            return $own;
+        }
+
+        return self::platformEmailConfig($tenantId, $own);
+    }
+
+    public static function platformEmailConfig(string $tenantId, ?array $own = null): ?array
+    {
+        if (!PlatformMail::ready()) {
+            return null;
+        }
+
+        $tenant = Tenant::find($tenantId);
+        $own ??= self::ownEmailConfig($tenantId);
+        $ownerEmail = DB::table('users')->where('tenant_id', $tenantId)->where('is_owner', true)->orderBy('created_at')->value('email');
+
+        return ['provider' => 'platform', 'from_name' => $tenant ? self::companyName($tenant) : PlatformMail::productName(), 'reply_to' => ($own['reply_to'] ?? null) ?: ($own['from_address'] ?? null) ?: $ownerEmail] + PlatformMail::config();
+    }
+
+    public static function ownEmailConfig(string $tenantId): ?array
     {
         $row = self::integration($tenantId);
 
@@ -577,9 +602,15 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             return 'sent';
         }
 
+        if ($config['provider'] === 'platform' && EmailBounces::suppressed(null, (string) $message->to_address)) {
+            DB::table('messages')->where('id', $message->id)->update(['status' => 'not_sent', 'error' => EmailBounces::NOT_SENT, 'updated_at' => now()]);
+
+            return 'not_sent';
+        }
+
         try {
-            self::send($config, $message->to_address, $message->to_name, (string) $message->subject, $message->body, $message->tenant_id, array_filter([SaleReceipts::attachment($message)]));
-            DB::table('messages')->where('id', $message->id)->update(['status' => 'sent', 'provider' => 'smtp', 'sent_at' => now(), 'error' => null, 'updated_at' => now()]);
+            $provider = self::sendWithBackup($config, $message->to_address, $message->to_name, (string) $message->subject, $message->body, $message->tenant_id, array_filter([SaleReceipts::attachment($message)]));
+            DB::table('messages')->where('id', $message->id)->update(['status' => 'sent', 'provider' => $provider, 'sent_at' => now(), 'error' => null, 'updated_at' => now()]);
             $capTenant && MessageQuota::warn($capTenant, 'campaign_email');
 
             return 'sent';
@@ -617,6 +648,26 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
                 => 'El servidor de correo no acepta ese correo remitente. Usa el mismo correo de la cuenta.',
             default => 'El servidor de correo respondió con un error: ' . mb_substr($raw, 0, 300),
         };
+    }
+
+    public static function sendWithBackup(array $config, string $to, ?string $toName, string $subject, string $body, string $tenantId, array $attachments = []): string
+    {
+        try {
+            self::send($config, $to, $toName, $subject, $body, $tenantId, $attachments);
+
+            return $config['provider'] === 'platform' ? 'platform' : 'smtp';
+        } catch (\Throwable $e) {
+            $backup = $config['provider'] === 'platform' ? null : self::platformEmailConfig($tenantId);
+
+            if (!$backup || EmailBounces::suppressed(null, $to)) {
+                throw $e;
+            }
+
+            self::send($backup, $to, $toName, $subject, $body, $tenantId, $attachments);
+            IntegrationLog::write($tenantId, 'email', 'smtp', 'send', false, 'Tu correo falló (' . mb_substr(self::explain($e), 0, 200) . '): el mensaje salió por el correo de la plataforma.');
+
+            return 'platform';
+        }
     }
 
     public static function send(array $config, string $to, ?string $toName, string $subject, string $body, string $tenantId, array $attachments = []): void

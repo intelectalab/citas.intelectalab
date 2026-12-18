@@ -40,6 +40,7 @@ class CampaignController extends Controller
         return match (true) {
             !$config || !Messaging::emailReady($tenant->id) => ['state' => 'none', 'label' => 'Tu empresa aún no configura su correo: las campañas no se pueden enviar.'],
             $config['provider'] === 'simulated' => ['state' => 'simulated', 'label' => 'Tu correo está en "Probar sin enviar": las campañas se arman pero no salen.'],
+            $config['provider'] === 'platform' => ['state' => 'ok', 'label' => 'Las campañas salen por el correo de la plataforma (' . $config['from_address'] . ') a nombre de tu empresa.'],
             default => ['state' => 'ok', 'label' => 'Las campañas salen desde ' . ($config['from_address'] ?? 'el correo de tu empresa') . '.'],
         };
     }

@@ -201,6 +201,7 @@ class SmsSettingsController extends Controller
         }
 
         $payload = json_decode((string) $request->getContent(), true);
+        $payload = is_array($payload) ? $payload : ($request->except('token') ?: null);
 
         if (!is_array($payload)) {
             return response()->json(['ok' => false], 400);

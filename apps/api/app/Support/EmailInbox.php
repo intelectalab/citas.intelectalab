@@ -126,7 +126,7 @@ class EmailInbox
 
         try {
             if (($config['provider'] ?? null) !== 'simulated') {
-                Messaging::send($config, $conversation->email, $conversation->contact_name, $topic, RichText::fromText($text), $tenant->id);
+                Messaging::sendWithBackup($config, $conversation->email, $conversation->contact_name, $topic, RichText::fromText($text), $tenant->id);
             }
             $status = ($config['provider'] ?? null) === 'simulated' ? 'simulated' : 'sent';
             $error = null;

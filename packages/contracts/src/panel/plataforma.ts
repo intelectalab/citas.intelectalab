@@ -1194,8 +1194,32 @@ export interface components {
                 ready: boolean;
                 url: string | null;
             };
+            profile: components["schemas"]["PlatformMailProfileKey"];
+            profiles: components["schemas"]["PlatformMailProfile"][];
+        };
+        /** @enum {string} */
+        PlatformMailProfileKey: "own" | "elasticemail";
+        PlatformMailProfile: {
+            key: components["schemas"]["PlatformMailProfileKey"];
+            label: string;
+            saved: boolean;
+            /** @enum {string} */
+            transport: "smtp" | "api";
+            service: string | null;
+            region: string | null;
+            host: string | null;
+            port: number;
+            /** @enum {string} */
+            security: "ssl" | "tls";
+            username: string | null;
+            from_address: string | null;
+            from_name: string | null;
+            has_password: boolean;
+            tested_at: string | null;
+            test_ok: boolean;
         };
         PlatformMailInput: {
+            profile?: components["schemas"]["PlatformMailProfileKey"];
             /** @enum {string} */
             transport?: "smtp" | "api";
             service?: string | null;

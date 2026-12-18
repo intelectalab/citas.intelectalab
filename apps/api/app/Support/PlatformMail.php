@@ -29,7 +29,72 @@ class PlatformMail
         self::$loaded = null;
     }
 
-    public static function config(): ?array
+    public const PROFILES = ['own' => 'Servidor propio', 'elasticemail' => 'Elastic Email'];
+
+    public const ELASTIC = ['transport' => 'smtp', 'service' => null, 'region' => null, 'host' => 'smtp.elasticemail.com', 'port' => 2525, 'security' => 'tls'];
+
+    private static function stored(): array
+    {
+        $row = self::row();
+
+        if (!$row) {
+            return ['own', [], []];
+        }
+
+        $settings = json_decode($row->settings ?? '{}', true) ?: [];
+        $secret = $row->credentials ? (json_decode(Crypt::decryptString($row->credentials), true) ?: []) : [];
+
+        if (isset($settings['profiles'])) {
+            return [(string) ($settings['active'] ?? 'own'), (array) $settings['profiles'], (array) ($secret['passwords'] ?? [])];
+        }
+
+        $key = ($settings['host'] ?? null) === self::ELASTIC['host'] ? 'elasticemail' : 'own';
+
+        return [$key, [$key => $settings], [$key => $secret['password'] ?? null]];
+    }
+
+    private static function write(string $active, array $profiles, array $passwords): void
+    {
+        $row = self::row();
+        $passwords = array_filter(array_intersect_key($passwords, $profiles));
+        $data = [
+            'provider'    => 'smtp',
+            'mode'        => 'production',
+            'credentials' => $passwords ? Crypt::encryptString(json_encode(['passwords' => $passwords])) : null,
+            'settings'    => json_encode(['active' => $active, 'profiles' => $profiles]),
+            'status'      => 'active',
+            'updated_at'  => now(),
+        ];
+
+        $row
+            ? DB::table('platform_integrations')->where('id', $row->id)->update($data)
+            : DB::table('platform_integrations')->insert($data + ['id' => (string) Str::uuid(), 'kind' => 'email', 'created_at' => now()]);
+
+        self::forget();
+    }
+
+    private static function touchActive(array $changes): void
+    {
+        if (!self::row()) {
+            return;
+        }
+
+        [$active, $profiles, $passwords] = self::stored();
+
+        if (!isset($profiles[$active])) {
+            return;
+        }
+
+        $profiles[$active] = $changes + $profiles[$active];
+        self::write($active, $profiles, $passwords);
+    }
+
+    public static function active(): string
+    {
+        return self::stored()[0];
+    }
+
+    public static function config(?string $profile = null): ?array
     {
         $row = self::row();
 
@@ -37,10 +102,14 @@ class PlatformMail
             return null;
         }
 
-        $settings = json_decode($row->settings ?? '{}', true) ?: [];
-        $secret = $row->credentials ? (json_decode(Crypt::decryptString($row->credentials), true) ?: []) : [];
+        [$active, $profiles, $passwords] = self::stored();
+        $key = $profile ?? $active;
 
-        return $settings + ['password' => $secret['password'] ?? null, 'updated_at' => $row->updated_at];
+        if (!isset($profiles[$key])) {
+            return null;
+        }
+
+        return $profiles[$key] + ['password' => $passwords[$key] ?? null, 'updated_at' => $row->updated_at, 'profile' => $key];
     }
 
     public static function configured(): bool
@@ -148,8 +217,9 @@ class PlatformMail
 
     public static function save(array $values): void
     {
-        $row = self::row();
-        $old = self::config() ?? [];
+        $key = isset(self::PROFILES[$values['profile'] ?? '']) ? $values['profile'] : self::active();
+        $values = $key === 'elasticemail' ? self::ELASTIC + $values : $values;
+        $old = self::config($key) ?? [];
         $password = trim((string) ($values['password'] ?? '')) ?: ($old['password'] ?? null);
         $api = ($values['transport'] ?? 'smtp') === 'api';
         $settings = [
@@ -168,28 +238,28 @@ class PlatformMail
 
         $settings += $changed
             ? ['test_ok' => false, 'tested_at' => null, 'test_message' => null]
-            : array_intersect_key($old, array_flip(['test_ok', 'tested_at', 'test_message']));
+            : array_intersect_key($old, array_flip(['test_ok', 'tested_at', 'test_message', 'failed_at']));
 
-        $data = [
-            'provider'    => 'smtp',
-            'mode'        => 'production',
-            'credentials' => $password ? Crypt::encryptString(json_encode(['password' => $password])) : null,
-            'settings'    => json_encode($settings),
-            'status'      => 'active',
-            'updated_at'  => now(),
-        ];
-
-        $row
-            ? DB::table('platform_integrations')->where('id', $row->id)->update($data)
-            : DB::table('platform_integrations')->insert($data + ['id' => (string) Str::uuid(), 'kind' => 'email', 'created_at' => now()]);
-
-        self::forget();
+        [, $profiles, $passwords] = self::stored();
+        $profiles[$key] = $settings;
+        $passwords[$key] = $password;
+        self::write($key, $profiles, $passwords);
     }
 
-    public static function remove(): void
+    public static function remove(?string $profile = null): void
     {
-        DB::table('platform_integrations')->where('kind', 'email')->delete();
-        self::forget();
+        [$active, $profiles, $passwords] = self::stored();
+        $key = $profile ?? $active;
+        unset($profiles[$key], $passwords[$key]);
+
+        if (!$profiles) {
+            DB::table('platform_integrations')->where('kind', 'email')->delete();
+            self::forget();
+
+            return;
+        }
+
+        self::write(isset($profiles[$active]) ? $active : (string) array_key_first($profiles), $profiles, $passwords);
     }
 
     public static function test(string $to): array
@@ -208,36 +278,15 @@ class PlatformMail
             $message = Messaging::explain($e);
         }
 
-        IntegrationLog::write(null, 'email', (string) (self::config()['service'] ?? 'smtp'), 'test', $ok, $message);
-        $row = self::row();
-
-        if ($row) {
-            $settings = json_decode($row->settings ?? '{}', true) ?: [];
-            $settings['test_ok'] = $ok;
-            $settings['tested_at'] = now()->toIso8601String();
-            $settings['test_message'] = $message;
-            $settings['failed_at'] = $ok ? null : now()->toIso8601String();
-            DB::table('platform_integrations')->where('id', $row->id)->update(['settings' => json_encode($settings), 'updated_at' => now()]);
-            self::forget();
-        }
+        IntegrationLog::write(null, 'email', (string) (self::config()['service'] ?? (self::active() === 'elasticemail' ? 'elasticemail' : 'smtp')), 'test', $ok, $message);
+        self::touchActive(['test_ok' => $ok, 'tested_at' => now()->toIso8601String(), 'test_message' => $message, 'failed_at' => $ok ? null : now()->toIso8601String()]);
 
         return ['ok' => $ok, 'message' => $message];
     }
 
     public static function markFailed(\Throwable $e, string $what): void
     {
-        $row = self::row();
-
-        if (!$row) {
-            return;
-        }
-
-        $settings = json_decode($row->settings ?? '{}', true) ?: [];
-        $settings['test_ok'] = false;
-        $settings['failed_at'] = now()->toIso8601String();
-        $settings['test_message'] = "Falló al enviar {$what}: " . Messaging::explain($e);
-        DB::table('platform_integrations')->where('id', $row->id)->update(['settings' => json_encode($settings), 'updated_at' => now()]);
-        self::forget();
+        self::touchActive(['test_ok' => false, 'failed_at' => now()->toIso8601String(), 'test_message' => "Falló al enviar {$what}: " . Messaging::explain($e)]);
     }
 
     public static function present(): array
@@ -263,6 +312,28 @@ class PlatformMail
             'test_message' => $config['test_message'] ?? null,
             'failed_at'    => !($config['test_ok'] ?? false) ? ($config['failed_at'] ?? null) : null,
             'bounces'      => ['ready' => true, 'url' => EmailBounces::url(null)],
+            'profile'      => self::active(),
+            'profiles'     => collect(self::PROFILES)->map(function ($label, $key) {
+                $one = self::config($key);
+
+                return [
+                    'key'          => $key,
+                    'label'        => $label,
+                    'saved'        => (bool) $one,
+                    'transport'    => $one['transport'] ?? 'smtp',
+                    'service'      => $one['service'] ?? null,
+                    'region'       => $one['region'] ?? null,
+                    'host'         => $key === 'elasticemail' ? self::ELASTIC['host'] : ($one['host'] ?? null),
+                    'port'         => $key === 'elasticemail' ? self::ELASTIC['port'] : ($one['port'] ?? 465),
+                    'security'     => $key === 'elasticemail' ? self::ELASTIC['security'] : ($one['security'] ?? 'ssl'),
+                    'username'     => $one['username'] ?? null,
+                    'from_address' => $one['from_address'] ?? null,
+                    'from_name'    => $one['from_name'] ?? null,
+                    'has_password' => !empty($one['password']),
+                    'tested_at'    => $one['tested_at'] ?? null,
+                    'test_ok'      => (bool) ($one['test_ok'] ?? false),
+                ];
+            })->values()->all(),
         ];
     }
 }

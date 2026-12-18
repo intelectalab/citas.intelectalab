@@ -375,7 +375,7 @@ export interface components {
             retryable: boolean;
         };
         /** @enum {string} */
-        EmailState: "none" | "simulated" | "untested" | "ok" | "error";
+        EmailState: "none" | "platform" | "simulated" | "untested" | "ok" | "error";
         EmailConfig: {
             /** @enum {string} */
             provider: "smtp" | "simulated";
@@ -397,6 +397,11 @@ export interface components {
             state: components["schemas"]["EmailState"];
             label: string;
             config: components["schemas"]["EmailConfig"] | null;
+            /** @description Correo de la plataforma que se usa cuando la empresa no tiene el suyo o el suyo falla. */
+            backup?: {
+                address: string;
+                name: string;
+            } | null;
         };
         MessagesBoard: {
             messages: components["schemas"]["Message"][];

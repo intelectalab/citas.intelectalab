@@ -85,7 +85,7 @@ export default function ComplaintsPage({ platform = false }: { platform?: boolea
         {incomplete && (
           <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3" data-complaints-incomplete>
             Faltan la razón social, el RUC o la dirección. Complétalos en{' '}
-            <Link href={platform ? '/admin/configuration' : '/companies'} className="font-semibold text-brand-accent hover:underline">{platform ? 'Configuración' : 'Empresa'}</Link>: la norma pide que salgan en el libro.
+            <Link href={platform ? '/admin/configuration#general' : '/companies'} className="font-semibold text-brand-accent hover:underline">{platform ? 'Configuración' : 'Empresa'}</Link>: la norma pide que salgan en el libro.
           </p>
         )}
       </section>

@@ -41,11 +41,15 @@ class MessageController extends Controller
 
     private function emailStatus(Tenant $tenant): array
     {
-        $config = Messaging::emailConfig($tenant->id);
+        $config = Messaging::ownEmailConfig($tenant->id);
         $iso = fn ($value) => $value ? Carbon::parse($value)->toIso8601String() : null;
+        $platform = Messaging::platformEmailConfig($tenant->id);
+        $backup = $platform ? ['address' => $platform['from_address'], 'name' => $platform['from_name']] : null;
 
         if (!$config) {
-            return ['state' => 'none', 'label' => 'Sin configurar: no se envían correos', 'config' => null];
+            return $platform
+                ? ['state' => 'platform', 'label' => 'Salen por el correo de la plataforma (' . $platform['from_address'] . ') a nombre de tu empresa', 'config' => null, 'backup' => $backup]
+                : ['state' => 'none', 'label' => 'Sin configurar: no se envían correos', 'config' => null, 'backup' => null];
         }
 
         if ($config['provider'] === 'simulated') {
@@ -80,6 +84,7 @@ class MessageController extends Controller
                 'test_message'  => $config['test_message'] ?? null,
                 'saved_at'      => $iso($config['updated_at']),
             ],
+            'backup' => $backup,
         ];
     }
 
@@ -405,7 +410,7 @@ class MessageController extends Controller
         abort_if($validated['provider'] !== 'simulated' && !config('app.own_email_enabled'), 422, 'Enviar desde el correo de tu empresa está en construcción. Por ahora puedes usar "Probar sin enviar".');
 
         $current = Messaging::integration($tenant->id);
-        $old = Messaging::emailConfig($tenant->id) ?? [];
+        $old = Messaging::ownEmailConfig($tenant->id) ?? [];
 
         if ($validated['provider'] === 'simulated') {
             $values = ['provider' => 'simulated', 'mode' => 'simulated', 'status' => 'active', 'settings' => json_encode(['provider' => 'simulated']), 'credentials' => null];
@@ -494,7 +499,7 @@ class MessageController extends Controller
     {
         abort_unless($request->user()->allows('settings.edit'), 403, 'Tu cuenta no tiene permiso para cambiar la configuración de la empresa.');
         $tenant = $this->tenant($request);
-        $old = Messaging::emailConfig($tenant->id);
+        $old = Messaging::ownEmailConfig($tenant->id);
         DB::table('tenant_integrations')->where('tenant_id', $tenant->id)->where('kind', 'email')->delete();
 
         if ($old) {
@@ -515,7 +520,7 @@ class MessageController extends Controller
         abort_unless($request->user()->allows('settings.edit'), 403, 'Tu cuenta no tiene permiso para cambiar la configuración de la empresa.');
         $tenant = $this->tenant($request);
         $to = $request->validate(['to' => 'required|email|max:190'], ['to.required' => 'Escribe a qué correo enviar la prueba.', 'to.email' => 'Ese correo no es válido.'])['to'];
-        $config = Messaging::emailConfig($tenant->id);
+        $config = Messaging::ownEmailConfig($tenant->id);
 
         if (!$config) {
             throw ValidationException::withMessages(['to' => 'Primero guarda los datos del correo.']);

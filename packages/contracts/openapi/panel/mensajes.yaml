@@ -440,7 +440,7 @@ components:
           type: boolean
     EmailState:
       type: string
-      enum: [none, simulated, untested, ok, error]
+      enum: [none, platform, simulated, untested, ok, error]
     EmailConfig:
       type: object
       required: [provider]
@@ -491,6 +491,16 @@ components:
             -
               $ref: '#/components/schemas/EmailConfig'
           nullable: true
+        backup:
+          type: object
+          nullable: true
+          description: Correo de la plataforma que se usa cuando la empresa no tiene el suyo o el suyo falla.
+          required: [address, name]
+          properties:
+            address:
+              type: string
+            name:
+              type: string
     MessagesBoard:
       type: object
       required: [messages, email, whatsapp, kinds, statuses, due, can]

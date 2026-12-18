@@ -43,6 +43,8 @@ class EmailBounces
         return self::table($tenantId)->where('email', mb_strtolower(trim($email)))->exists();
     }
 
+    public const ELASTIC_HARD = ['nomailbox', 'accountproblem', 'dnsproblem', 'notdelivered'];
+
     public static function parse(array $payload, ?string $snsType = null): array
     {
         if ($snsType || isset($payload['Type'], $payload['TopicArn'])) {
@@ -82,6 +84,20 @@ class EmailBounces
             $reason = match ((string) $payload['event']) { 'hard_bounce', 'invalid_email' => 'bounce', 'spam', 'complaint' => 'complaint', default => null };
 
             return ['provider' => 'brevo', 'confirm' => null, 'events' => $reason ? [['email' => (string) $payload['email'], 'reason' => $reason, 'detail' => (string) ($payload['reason'] ?? '')]] : []];
+        }
+
+        $lower = array_change_key_case($payload, CASE_LOWER);
+
+        if (isset($lower['status'], $lower['to']) && (isset($lower['transaction']) || isset($lower['category']) || isset($lower['messageid']))) {
+            $status = mb_strtolower((string) $lower['status']);
+            $category = (string) ($lower['category'] ?? '');
+            $reason = match (true) {
+                in_array($status, ['abusereport', 'complaint'], true) => 'complaint',
+                in_array($status, ['error', 'bounce', 'bounced'], true) && in_array(mb_strtolower($category), self::ELASTIC_HARD, true) => 'bounce',
+                default => null,
+            };
+
+            return ['provider' => 'elasticemail', 'confirm' => null, 'events' => $reason ? [['email' => (string) $lower['to'], 'reason' => $reason, 'detail' => $category]] : []];
         }
 
         return ['provider' => 'unknown', 'confirm' => null, 'events' => []];

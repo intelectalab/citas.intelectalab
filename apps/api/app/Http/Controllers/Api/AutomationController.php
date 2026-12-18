@@ -33,6 +33,7 @@ class AutomationController extends Controller
         return match (true) {
             !$config || !Messaging::emailReady($tenant->id) => ['state' => 'none', 'label' => 'Tu empresa aún no configura su correo: las automatizaciones no salen hasta que lo hagas en Configuración → Correo de tu empresa.'],
             $config['provider'] === 'simulated' => ['state' => 'simulated', 'label' => 'Tu correo está en "Probar sin enviar": las automatizaciones se arman pero no salen.'],
+            $config['provider'] === 'platform' => ['state' => 'ok', 'label' => 'Las automatizaciones salen por el correo de la plataforma (' . $config['from_address'] . ') a nombre de tu empresa.'],
             default => ['state' => 'ok', 'label' => 'Las automatizaciones salen desde ' . ($config['from_address'] ?? 'el correo de tu empresa') . '.'],
         };
     }

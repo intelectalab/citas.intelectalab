@@ -8,6 +8,7 @@ import type { PlataformaSchemas } from '@/types/panel';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlatform } from '@/hooks/usePlatform';
 import Switch from '@/app/components/common/Switch';
+import Select from '@/app/components/common/Select';
 import PlatformCurrencies from './PlatformCurrencies';
 import PlatformBilling from './PlatformBilling';
 import PlatformMailCard from './PlatformMailCard';
@@ -34,6 +35,16 @@ const labelClass = 'block text-[11px] font-bold text-slate-600 uppercase trackin
 const inputClass =
   'w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none';
 
+type SectionId = 'general' | 'estado' | 'correo' | 'integraciones' | 'medios' | 'cobro' | 'monedas';
+
+const SECTION_GROUPS: { title: string; sections: { id: SectionId; label: string }[] }[] = [
+  { title: 'General', sections: [{ id: 'general', label: 'Ajustes generales' }] },
+  { title: 'Integraciones', sections: [{ id: 'estado', label: 'Estado de integraciones' }, { id: 'correo', label: 'Correo de la plataforma' }, { id: 'integraciones', label: 'Integraciones de la plataforma' }] },
+  { title: 'Cobros', sections: [{ id: 'medios', label: 'Medios para pagar el plan' }, { id: 'cobro', label: 'Cobro de los planes' }, { id: 'monedas', label: 'Monedas' }] },
+];
+
+const SECTION_IDS = SECTION_GROUPS.flatMap((g) => g.sections.map((s) => s.id));
+
 function Title({ icon, title, hint }: { icon: React.ReactNode; title: string; hint: string }) {
   return (
     <div>
@@ -56,6 +67,23 @@ export default function PlatformSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
+  const [active, setActive] = useState<SectionId>('general');
+
+  useEffect(() => {
+    const fromHash = () => {
+      const hash = window.location.hash.replace('#', '') as SectionId;
+      if (SECTION_IDS.includes(hash)) setActive(hash);
+    };
+    fromHash();
+    window.addEventListener('hashchange', fromHash);
+    return () => window.removeEventListener('hashchange', fromHash);
+  }, []);
+
+  const openSection = (id: SectionId) => {
+    setActive(id);
+    window.history.replaceState(null, '', `#${id}`);
+    window.scrollTo({ top: 0 });
+  };
 
   useEffect(() => {
     if (authLoading) return;
@@ -136,9 +164,45 @@ export default function PlatformSettings() {
     <div className="space-y-5 pb-10 font-sans text-[#1F2937]">
       <div>
         <h1 className="text-2xl font-black text-brand-ink tracking-tight">Configuración de la plataforma</h1>
-        <p className="text-sm text-slate-500 font-medium">Lo que aplica a todo el SaaS, no a una empresa en particular.</p>
+        <p className="text-sm text-slate-500 font-medium">Lo que aplica a todo el SaaS, no a una empresa en particular. Elige una sección a la izquierda.</p>
       </div>
 
+      <div className="lg:hidden" data-platform-settings-select>
+        <Select
+          ariaLabel="Sección"
+          clearable={false}
+          value={active}
+          onChange={(e) => { if (e.target.value) openSection(e.target.value as SectionId); }}
+          options={SECTION_GROUPS.flatMap((group) => group.sections.map((s) => ({ value: s.id, label: `${group.title} · ${s.label}` })))}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[17rem_minmax(0,1fr)] gap-6 items-start">
+        <nav className="hidden lg:block sticky top-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 space-y-3" aria-label="Secciones de la configuración" data-platform-settings-index>
+          {SECTION_GROUPS.map((group) => (
+            <div key={group.title}>
+              <span className="block px-3 pb-1 text-xs font-bold text-brand-ink">{group.title}</span>
+              {group.sections.map((s) => {
+                const selected = active === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    data-section-link={s.id}
+                    aria-current={selected ? 'page' : undefined}
+                    onClick={() => openSection(s.id)}
+                    className={`w-full flex items-center gap-2 text-left px-3 py-1.5 rounded-lg text-sm transition-colors ${selected ? 'bg-brand-soft/20 text-brand-ink font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-brand-ink'}`}
+                  >
+                    <span className="truncate">{s.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="min-w-0 space-y-5">
+      <div hidden={active !== 'general'} data-platform-section="general" className="space-y-5">
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         <section className={`xl:col-span-5 ${card}`}>
           <Title
@@ -232,17 +296,16 @@ export default function PlatformSettings() {
           {saving ? 'Guardando...' : 'Guardar cambios'}
         </button>
       </div>
+      </div>
 
-      <PlatformIntegrationStatus />
-
-      <PlatformMailCard />
-      <PlatformIntegrationsCard />
-
-      <PlatformPayMethods />
-
-      <PlatformBilling />
-
-      <PlatformCurrencies />
+      <div hidden={active !== 'estado'} data-platform-section="estado"><PlatformIntegrationStatus /></div>
+      <div hidden={active !== 'correo'} data-platform-section="correo"><PlatformMailCard /></div>
+      <div hidden={active !== 'integraciones'} data-platform-section="integraciones"><PlatformIntegrationsCard /></div>
+      <div hidden={active !== 'medios'} data-platform-section="medios"><PlatformPayMethods /></div>
+      <div hidden={active !== 'cobro'} data-platform-section="cobro"><PlatformBilling /></div>
+      <div hidden={active !== 'monedas'} data-platform-section="monedas"><PlatformCurrencies /></div>
+        </div>
+      </div>
     </div>
   );
 }

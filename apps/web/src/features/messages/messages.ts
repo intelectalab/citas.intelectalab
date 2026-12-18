@@ -36,6 +36,7 @@ export const MESSAGE_BADGES: Record<MessageStatus, string> = {
 
 export const EMAIL_BADGES: Record<EmailState, string> = {
   none: 'bg-amber-50 text-amber-800 border-amber-200',
+  platform: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   simulated: 'bg-brand-soft/15 text-brand-ink border-brand-soft/50',
   untested: 'bg-sky-50 text-sky-800 border-sky-200',
   ok: 'bg-emerald-50 text-emerald-800 border-emerald-200',

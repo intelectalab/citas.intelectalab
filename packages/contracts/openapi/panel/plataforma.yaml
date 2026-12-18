@@ -895,7 +895,7 @@ components:
             - $ref: '#/components/schemas/ReportMetrics'
     PlatformMail:
       type: object
-      required: [configured, ready, transport, service, region, services, host, port, security, username, from_address, from_name, has_password, tested_at, test_ok, test_message, failed_at, bounces]
+      required: [configured, ready, transport, service, region, services, host, port, security, username, from_address, from_name, has_password, tested_at, test_ok, test_message, failed_at, bounces, profile, profiles]
       properties:
         configured: {type: boolean}
         ready: {type: boolean}
@@ -915,10 +915,35 @@ components:
         test_message: {type: string, nullable: true}
         failed_at: {type: string, nullable: true}
         bounces: {type: object, required: [ready, url], properties: {ready: {type: boolean}, url: {type: string, nullable: true}}}
+        profile: {$ref: '#/components/schemas/PlatformMailProfileKey'}
+        profiles: {type: array, items: {$ref: '#/components/schemas/PlatformMailProfile'}}
+    PlatformMailProfileKey:
+      type: string
+      enum: [own, elasticemail]
+    PlatformMailProfile:
+      type: object
+      required: [key, label, saved, transport, service, region, host, port, security, username, from_address, from_name, has_password, tested_at, test_ok]
+      properties:
+        key: {$ref: '#/components/schemas/PlatformMailProfileKey'}
+        label: {type: string}
+        saved: {type: boolean}
+        transport: {type: string, enum: [smtp, api]}
+        service: {type: string, nullable: true}
+        region: {type: string, nullable: true}
+        host: {type: string, nullable: true}
+        port: {type: integer}
+        security: {type: string, enum: [ssl, tls]}
+        username: {type: string, nullable: true}
+        from_address: {type: string, nullable: true}
+        from_name: {type: string, nullable: true}
+        has_password: {type: boolean}
+        tested_at: {type: string, nullable: true}
+        test_ok: {type: boolean}
     PlatformMailInput:
       type: object
       required: [from_address]
       properties:
+        profile: {$ref: '#/components/schemas/PlatformMailProfileKey'}
         transport: {type: string, enum: [smtp, api]}
         service: {type: string, nullable: true}
         region: {type: string, nullable: true}
