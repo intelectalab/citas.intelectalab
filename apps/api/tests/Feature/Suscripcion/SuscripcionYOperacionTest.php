@@ -188,7 +188,7 @@ describe('boleta o factura del plan', function () {
         $co = $this->company(['plan' => self::PLAN_ESENCIAL]);
 
         $this->as($co->owner)->putJson('/api/billing/details', ['doc_type' => 'factura', 'ruc' => '123', 'business_name' => 'Mi Spa SAC'])->assertStatus(422)->assertJsonValidationErrors('ruc');
-        $this->as($co->owner)->putJson('/api/billing/details', ['doc_type' => 'factura', 'ruc' => '20601234567', 'business_name' => 'Mi Spa SAC', 'address' => 'Av. Larco 100'])->assertOk()
+        $this->as($co->owner)->putJson('/api/billing/details', ['doc_type' => 'factura', 'ruc' => '20601234565', 'business_name' => 'Mi Spa SAC', 'address' => 'Av. Larco 100'])->assertOk()
             ->assertJsonPath('billing_details.doc_type', 'factura');
 
         $invoice = Subscriptions::recordPayment(susSubscription($co->tenant->id), ['reason' => 'manual', 'amount' => 149]);
@@ -197,7 +197,7 @@ describe('boleta o factura del plan', function () {
         expect($invoice->doc_type)->toBe('factura')
             ->and($invoice->serie)->toBe('F001')
             ->and($invoice->number)->toBe(1)
-            ->and($invoice->customer_doc_number)->toBe('20601234567')
+            ->and($invoice->customer_doc_number)->toBe('20601234565')
             ->and((float) $invoice->tax)->toBe(22.73);
 
         $bill = $this->as($co->owner)->getJson('/api/billing')->assertOk()->json('invoices.0.document');
@@ -214,7 +214,7 @@ describe('boleta o factura del plan', function () {
 
         $admin = susPlatform();
         $this->as($admin)->putJson('/api/admin/billing/invoicing', [
-            'mode' => 'live', 'ruc' => '20555555551', 'legal_name' => 'Plataforma SAC', 'route' => 'https://api.nubefact.com/api/v1/abc', 'token' => 'tok_123',
+            'mode' => 'live', 'ruc' => '20555555556', 'legal_name' => 'Plataforma SAC', 'route' => 'https://api.nubefact.com/api/v1/abc', 'token' => 'tok_123',
         ])->assertOk()->assertJsonPath('provider', 'nubefact');
 
         $co = $this->company(['plan' => self::PLAN_ESENCIAL]);
@@ -225,6 +225,39 @@ describe('boleta o factura del plan', function () {
             ->and($invoice->doc_pdf_url)->toBe('https://www.nubefact.com/pdf/abc')
             ->and($sent[0]['tipo_de_comprobante'])->toBe(2)
             ->and((float) $sent[0]['total'])->toBe(149.0);
+    });
+
+    it('un comprobante del plan aceptado con observaciones no se reintenta y guarda su propia copia', function () {
+        Storage::fake('local');
+        $caido = false;
+        Http::fake(function (HttpRequest $request) use (&$caido) {
+            if ($request->method() === 'GET') {
+                return $caido ? Http::response('', 500) : Http::response(match (pathinfo($request->url(), PATHINFO_EXTENSION)) {
+                    'pdf' => '%PDF-1.4 plan', 'xml' => '<?xml version="1.0"?><Invoice/>', default => "PK\x03\x04cdr",
+                });
+            }
+
+            return Http::response(['aceptada_por_sunat' => true, 'sunat_responsecode' => '4000', 'sunat_note' => 'Observado', 'enlace_del_pdf' => 'https://www.nubefact.com/cpe/p.pdf', 'enlace_del_xml' => 'https://www.nubefact.com/cpe/p.xml', 'enlace_del_cdr' => 'https://www.nubefact.com/cpe/p.cdr', 'serie' => 'B001', 'numero' => 1]);
+        });
+        $this->as(susPlatform())->putJson('/api/admin/billing/invoicing', ['mode' => 'live', 'ruc' => '20555555556', 'legal_name' => 'Plataforma SAC', 'route' => 'https://api.nubefact.com/api/v1/abc', 'token' => 'tok_123'])->assertOk();
+        $co = $this->company(['plan' => self::PLAN_ESENCIAL]);
+        $invoice = Subscriptions::recordPayment(susSubscription($co->tenant->id), ['reason' => 'manual', 'amount' => 149])->refresh();
+
+        expect($invoice->sunat_status)->toBe('observed')->and($invoice->next_attempt_at)->toBeNull();
+        $this->artisan('invoices:retry')->assertSuccessful();
+        expect($invoice->refresh()->doc_pdf_path)->toStartWith("care-records/{$co->tenant->id}/comprobantes-del-plan/")
+            ->and($invoice->doc_xml_path)->not->toBeNull()->and($invoice->doc_cdr_path)->toEndWith('-constancia.zip');
+
+        $caido = true;
+        $document = collect($this->as($co->owner)->getJson('/api/billing')->assertOk()->json('invoices'))->firstWhere('id', $invoice->id)['document'];
+        expect($document['state'])->toBe('Aceptado por SUNAT con observaciones');
+        $this->app['auth']->forgetGuards();
+
+        foreach (['pdf_url', 'xml_url', 'cdr_url'] as $key) {
+            $path = parse_url($document[$key], PHP_URL_PATH) . '?' . parse_url($document[$key], PHP_URL_QUERY);
+            $this->get($path)->assertOk();
+            $this->get(str_replace('signature=', 'signature=x', $path))->assertForbidden();
+        }
     });
 });
 

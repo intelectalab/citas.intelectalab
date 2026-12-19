@@ -426,7 +426,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Auditoría de la plataforma */
+        /** Auditoría de la plataforma (los accesos a todas las empresas salen juntos por día, persona y empresa) */
         get: operations["getAdminAudit"];
         put?: never;
         post?: never;
@@ -882,6 +882,11 @@ export interface components {
             from: string | null;
             to: string | null;
         };
+        AuditRepeated: {
+            count: number;
+            first_at: string;
+            numbers: number[];
+        };
         AuditRow: {
             id: string;
             code?: string | null;
@@ -908,6 +913,7 @@ export interface components {
             ip: string | null;
             device: string | null;
             changes: components["schemas"]["AuditChange"][];
+            repeated?: components["schemas"]["AuditRepeated"];
             branch?: {
                 id: string;
                 name: string;
@@ -1901,7 +1907,10 @@ export interface operations {
     };
     getAdminAudit: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Trae uno por uno los accesos que se juntaron en esta fila */
+                group?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

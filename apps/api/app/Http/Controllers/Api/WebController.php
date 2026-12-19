@@ -9,6 +9,7 @@ use App\Support\PlanCoupons;
 use App\Support\RichText;
 use App\Support\WebLeads;
 use App\Support\WebPosts;
+use App\Support\WebRubros;
 use App\Support\WebSite;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +42,14 @@ class WebController extends Controller
             'others'        => collect(WebSite::businessTypes())->where('slug', '!=', $slug)->values(),
             'posts'         => WebPosts::published(3, $slug),
         ]);
+    }
+
+    public function businessTypeImage(string $slug)
+    {
+        $path = WebRubros::stored($slug)['image_path'] ?? null;
+        abort_unless($path && \App\Support\Files::disk()->exists($path), 404);
+
+        return \App\Support\Files::serve($path, ['Cache-Control' => 'public, max-age=86400']);
     }
 
     public function posts(Request $request)
@@ -77,7 +86,11 @@ class WebController extends Controller
     {
         return response()->json([
             'plans_updated_at' => DB::table('saas_plans')->where('status', 'active')->where('is_public_catalog', true)->max('updated_at'),
-            'business_types'   => collect(WebSite::businessTypes())->map(fn ($type) => ['slug' => $type['slug'], 'updated_at' => $type['updated_at']])->values(),
+            'business_types'   => collect(WebSite::businessTypes())
+                ->map(fn ($type) => $type + ['page' => WebRubros::stored($type['slug'])])
+                ->reject(fn ($type) => !empty($type['page']['noindex']) || !empty($type['page']['canonical']))
+                ->map(fn ($type) => ['slug' => $type['slug'], 'updated_at' => collect([$type['updated_at'], $type['page']['updated_at'] ?? null])->filter()->sortBy(fn ($date) => strtotime((string) $date))->last()])
+                ->values(),
             'posts'            => DB::table('web_posts')->where('status', 'published')->where('published_at', '<=', now())->orderByDesc('published_at')->get(['slug', 'title', 'excerpt', 'seo_description', 'published_at', 'updated_at']),
             'legal_updated_at' => WebSite::settings()['legal_updated_at'],
         ]);

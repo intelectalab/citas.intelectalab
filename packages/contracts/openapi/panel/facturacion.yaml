@@ -1074,7 +1074,7 @@ components:
           nullable: true
     PlanDocument:
       type: object
-      required: [label, doc_type, status, state, message, simulated, pdf_url]
+      required: [label, doc_type, status, state, message, simulated, pdf_url, xml_url, cdr_url]
       properties:
         label:
           type: string
@@ -1093,6 +1093,12 @@ components:
         simulated:
           type: boolean
         pdf_url:
+          type: string
+          nullable: true
+        xml_url:
+          type: string
+          nullable: true
+        cdr_url:
           type: string
           nullable: true
     BillingDetails:

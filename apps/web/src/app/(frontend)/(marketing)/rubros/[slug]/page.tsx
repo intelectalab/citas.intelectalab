@@ -7,7 +7,8 @@ import PricingPlans from '@/features/web/components/PricingPlans';
 import ContactForm from '@/features/web/components/ContactForm';
 import { Faq, PostCards, SignupBand } from '@/features/web/components/Sections';
 import { Testimonials } from '@/features/web/components/HomeExtras';
-import { clip, jsonLd, money, offers, siteUrl, webGet, type SiteTestimonial, type WebBusinessType, type WebPost } from '@/features/web/web';
+import { jsonLd, money, offers, siteUrl, webGet, type SiteTestimonial, type WebBusinessType, type WebPost } from '@/features/web/web';
+import { shareImages } from '@/lib/brand';
 import { getSite } from '@/features/web/site';
 import { MODULE_LABELS, ensureModuleCatalog, type ModuleRow } from '@/lib/modules';
 
@@ -27,11 +28,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const [data, { site }] = await Promise.all([load(slug), getSite()]);
   if (!data) return { title: 'Rubro no encontrado', robots: { index: false } };
   const type = data.business_type;
-  const clients = lower(type.vocabulary.clients, 'clientes');
-  const title = `Software para ${type.short_name.toLowerCase()}: agenda y ${clients}`;
-  const description = clip(`${type.description ?? ''} Agenda en línea, recordatorios, fichas y caja para tu ${type.short_name.toLowerCase()} con ${site.product_name}. Prueba gratis.`);
+  const seo = type.seo;
+  const title = seo?.title ?? type.name;
+  const description = seo?.description ?? undefined;
+  const images = seo?.image_url ? [{ url: seo.image_url, alt: type.name }] : shareImages(site.product_name);
 
-  return { title, description, alternates: { canonical: `/rubros/${type.slug}` }, openGraph: { title, description, url: `/rubros/${type.slug}` } };
+  return {
+    title,
+    description,
+    alternates: { canonical: seo?.canonical ?? `/rubros/${type.slug}` },
+    robots: seo?.noindex ? { index: false, follow: true } : undefined,
+    openGraph: { title, description, url: `/rubros/${type.slug}`, images },
+  };
 }
 
 export default async function BusinessTypePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -87,7 +95,8 @@ export default async function BusinessTypePage({ params }: { params: Promise<{ s
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(schema)} />
 
       <section className="border-b border-slate-200/80" style={{ background: accent ? `color-mix(in srgb, ${accent} 8%, white)` : undefined }} data-business-hero={type.slug}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-5">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 grid grid-cols-1 gap-8 items-center lg:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="space-y-5 min-w-0">
           <nav aria-label="Ruta" className="text-xs text-slate-500"><Link href="/" className="hover:text-brand-ink">Inicio</Link> / <Link href="/rubros" className="hover:text-brand-ink">Rubros</Link> / <span aria-current="page">{type.short_name}</span></nav>
           <h1 className="text-3xl sm:text-5xl font-black text-brand-ink tracking-tight leading-tight max-w-3xl">
             {content?.h1 ?? <>El sistema para tu {type.short_name.toLowerCase()} que tus {clients} <span style={{ color: accent }}>van a notar</span></>}
@@ -106,6 +115,8 @@ export default async function BusinessTypePage({ params }: { params: Promise<{ s
             )}
             <Link href="/precios" className="bg-white hover:bg-slate-50 text-brand-ink border border-slate-200 font-bold text-sm px-5 py-3 rounded-xl">Ver precios</Link>
           </div>
+          </div>
+          {type.seo?.image_url && <img src={type.seo.image_url} alt="" className="w-full lg:w-[26rem] aspect-[1200/630] object-cover rounded-2xl border border-slate-200 shadow-md" data-business-image />}
         </div>
       </section>
 

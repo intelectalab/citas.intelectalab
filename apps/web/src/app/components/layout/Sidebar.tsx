@@ -42,17 +42,10 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, loading, userId]);
 
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
-    'saas-admin': true,
-    agenda: true,
-    clinical: true,
-    crm: true,
-    loyalty: true,
-    'clinic-admin': true,
-  });
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
   const toggleGroup = (groupId: string) => {
-    setOpenGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+    setOpenGroups((prev) => ({ ...prev, [groupId]: !(prev[groupId] ?? true) }));
   };
 
   if (loading) return <div className="hidden lg:block w-60 bg-brand-menu h-screen" />;

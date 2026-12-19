@@ -78,8 +78,9 @@ Schedule::command('billing:sync')->everyFifteenMinutes()->withoutOverlapping();
 
 Artisan::command('invoices:retry', function () {
     $done = \App\Support\Invoicing::retryPending(200);
-    $this->info("Comprobantes reenviados o consultados: {$done['sent']}. Bajas consultadas: {$done['voids']}.");
-})->purpose('Vuelve a enviar al proveedor de facturación los comprobantes pendientes y consulta las bajas en proceso');
+    $copies = \App\Support\InvoiceFiles::sweep();
+    $this->info("Comprobantes reenviados o consultados: {$done['sent']}. Bajas consultadas: {$done['voids']}. Archivos guardados: {$copies}.");
+})->purpose('Vuelve a enviar al proveedor de facturación los comprobantes pendientes, consulta las bajas en proceso y guarda la copia de sus archivos');
 
 Schedule::command('invoices:retry')->everyTenMinutes()->withoutOverlapping();
 

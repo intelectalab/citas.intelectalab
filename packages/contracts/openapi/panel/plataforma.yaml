@@ -306,7 +306,7 @@ components:
   schemas:
     PlatformIntegrations:
       type: object
-      required: [ai, captcha, backup_storage, log]
+      required: [ai, captcha, backup_storage, ruc, log]
       properties:
         ai:
           type: object
@@ -363,6 +363,21 @@ components:
             secret_saved: {type: string, nullable: true}
             key_notice: {type: string, nullable: true}
             key_warning: {type: string, nullable: true}
+        ruc:
+          type: object
+          required: [on, provider, token_saved, providers]
+          properties:
+            on: {type: boolean}
+            provider: {type: string, nullable: true}
+            token_saved: {type: string, nullable: true}
+            providers:
+              type: array
+              items:
+                type: object
+                required: [key, label]
+                properties:
+                  key: {type: string}
+                  label: {type: string}
         log:
           type: array
           items:

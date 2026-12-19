@@ -10,6 +10,7 @@ use App\Support\Billing\NubefactInvoiceProvider;
 use App\Support\Billing\SimulatedInvoiceProvider;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 
 class PlanInvoices
@@ -108,6 +109,8 @@ class PlanInvoices
             if ($name === '') {
                 throw ValidationException::withMessages(['business_name' => 'Escribe la razón social para la factura.']);
             }
+
+            RucLookup::assertUsable($ruc);
         }
 
         $dni = preg_replace('/\D/', '', (string) ($input['dni'] ?? ''));
@@ -237,7 +240,7 @@ class PlanInvoices
 
     public static function deliver(SubscriptionInvoice $invoice): SubscriptionInvoice
     {
-        if (!$invoice->doc_type || $invoice->sunat_status === 'accepted') {
+        if (!$invoice->doc_type || in_array($invoice->sunat_status, ['accepted', 'observed'], true)) {
             return $invoice;
         }
 
@@ -260,7 +263,7 @@ class PlanInvoices
             $answer = ['status' => 'pending', 'message' => 'No se pudo conectar con el proveedor de facturación. Se volverá a intentar solo.'];
         }
 
-        $status = in_array($answer['status'] ?? '', ['accepted', 'rejected', 'pending'], true) ? $answer['status'] : 'pending';
+        $status = in_array($answer['status'] ?? '', ['accepted', 'observed', 'rejected', 'pending'], true) ? $answer['status'] : 'pending';
 
         Rls::bypass(fn () => $invoice->forceFill([
             'provider'        => $provider->key(),
@@ -269,11 +272,16 @@ class PlanInvoices
             'sunat_message'   => isset($answer['message']) ? mb_substr((string) $answer['message'], 0, 255) : null,
             'external_doc_id' => $answer['external_id'] ?? $invoice->external_doc_id,
             'doc_pdf_url'     => isset($answer['pdf_url']) ? mb_substr((string) $answer['pdf_url'], 0, 500) : $invoice->doc_pdf_url,
+            'doc_xml_url'     => isset($answer['xml_url']) ? mb_substr((string) $answer['xml_url'], 0, 500) : $invoice->doc_xml_url,
+            'doc_cdr_url'     => isset($answer['cdr_url']) ? mb_substr((string) $answer['cdr_url'], 0, 500) : $invoice->doc_cdr_url,
             'send_attempts'   => $status === 'pending' ? $attempts : 0,
             'next_attempt_at' => $status === 'pending' && !$stop && $attempts < self::MAX_ATTEMPTS ? now()->addMinutes(min(5 * (2 ** max(0, $attempts - 1)), 360)) : null,
         ])->save());
 
-        return $invoice->fresh();
+        $fresh = $invoice->fresh();
+        InvoiceFiles::queue($fresh, InvoiceFiles::PLANS);
+
+        return $fresh;
     }
 
     public static function retryPending(int $limit = 100): int
@@ -309,6 +317,7 @@ class PlanInvoices
 
         return match ($invoice->sunat_status) {
             'accepted' => 'Aceptado por SUNAT',
+            'observed' => 'Aceptado por SUNAT con observaciones',
             'rejected' => 'Rechazado por SUNAT',
             default    => 'En envío a SUNAT',
         };
@@ -327,7 +336,18 @@ class PlanInvoices
             'state'     => self::stateLabel($invoice),
             'message'   => $invoice->sunat_message,
             'simulated' => (bool) $invoice->simulated,
-            'pdf_url'   => $invoice->doc_pdf_url,
+            'pdf_url'   => self::fileLink($invoice, 'pdf'),
+            'xml_url'   => self::fileLink($invoice, 'xml'),
+            'cdr_url'   => self::fileLink($invoice, 'cdr'),
         ];
+    }
+
+    private static function fileLink(SubscriptionInvoice $invoice, string $kind): ?string
+    {
+        if (empty($invoice->{"doc_{$kind}_url"}) && empty($invoice->{"doc_{$kind}_path"})) {
+            return null;
+        }
+
+        return url(URL::temporarySignedRoute('plan-invoices.file', now()->addMinutes(Invoicing::LINK_MINUTES), ['planInvoice' => $invoice->id, 'kind' => $kind], false));
     }
 }

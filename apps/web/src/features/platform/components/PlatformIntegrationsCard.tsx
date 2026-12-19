@@ -5,7 +5,7 @@ import OptionCard from '@/app/components/common/OptionCard';
 import Switch from '@/app/components/common/Switch';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { useEffect, useState } from 'react';
-import { Bot, CheckCircle2, DatabaseBackup, Plug, ShieldCheck } from 'lucide-react';
+import { Bot, CheckCircle2, DatabaseBackup, Plug, ReceiptText, ShieldCheck } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
@@ -24,6 +24,7 @@ export default function PlatformIntegrationsCard() {
   const [ai, setAi] = useState({ provider: 'openai', api_key: '', model: '' });
   const [captcha, setCaptcha] = useState({ site_key: '', secret_key: '', places: [] as string[] });
   const [offsite, setOffsite] = useState({ bucket: '', region: '', endpoint: '', key: '', secret: '', path_style: false });
+  const [ruc, setRuc] = useState({ provider: 'apiperu', token: '' });
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -33,6 +34,7 @@ export default function PlatformIntegrationsCard() {
     setData(payload);
     setAi({ provider: payload.ai.own?.provider ?? 'openai', api_key: '', model: payload.ai.own?.model ?? '' });
     setCaptcha({ site_key: payload.captcha.source === 'platform' ? payload.captcha.site_key ?? '' : '', secret_key: '', places: payload.captcha.source === 'platform' ? payload.captcha.places : payload.captcha.all_places.filter((p) => p.default !== false).map((p) => p.key) });
+    setRuc({ provider: payload.ruc.provider ?? 'apiperu', token: '' });
     setOffsite({ bucket: payload.backup_storage.bucket ?? '', region: payload.backup_storage.region ?? '', endpoint: payload.backup_storage.endpoint ?? '', key: '', secret: '', path_style: payload.backup_storage.path_style });
   };
 
@@ -53,7 +55,7 @@ export default function PlatformIntegrationsCard() {
       setBusy(key);
       setError('');
       setNotice('');
-      setWhere(key.startsWith('ai') ? 'ai' : key.startsWith('backup') ? 'backup' : 'captcha');
+      setWhere(key.startsWith('ai') ? 'ai' : key.startsWith('backup') ? 'backup' : key.startsWith('ruc') ? 'ruc' : 'captcha');
       const res = await call();
       if (res.data.ai) apply(res.data);
       else api.get<Payload>('/admin/integrations').then((fresh) => apply(fresh.data)).catch(() => undefined);
@@ -144,6 +146,37 @@ export default function PlatformIntegrationsCard() {
             </button>
           )}
         </div>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 p-4 space-y-3" data-platform-ruc>
+        <span className="flex items-center gap-2 text-sm font-bold text-brand-ink"><ReceiptText size={15} /> Consulta de RUC (SUNAT)</span>
+        <p className="text-xs text-slate-500">Antes de emitir una factura revisa que el RUC exista, y al cobrar completa la razón social y la dirección. Sirve para todas las empresas. Crea una cuenta en uno de estos servicios y pega su token. {data.ruc.on ? 'Hoy está encendida.' : 'Hoy está apagada: solo se revisa que el número esté bien escrito.'}</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Servicio de consulta de RUC">
+          {data.ruc.providers.map((p) => (
+            <OptionCard key={p.key} type="button" role="radio" aria-checked={ruc.provider === p.key} data-platform-ruc-provider={p.key} selected={ruc.provider === p.key} onClick={() => setRuc({ ...ruc, provider: p.key })} className="text-left rounded-xl border px-3.5 py-2.5">
+              <span className="block text-sm font-bold text-brand-ink">{p.label}</span>
+            </OptionCard>
+          ))}
+        </div>
+        <div>
+          <label className={labelClass} htmlFor="pi-ruc-token">Token</label>
+          <input id="pi-ruc-token" type="password" autoComplete="new-password" maxLength={400} value={ruc.token} onChange={(e) => setRuc({ ...ruc, token: e.target.value.trim() })} placeholder={data.ruc.provider === ruc.provider ? data.ruc.token_saved ?? '' : ''} className={inputClass} />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" data-platform-ruc-save disabled={busy !== '' || (!ruc.token && data.ruc.provider !== ruc.provider)} onClick={() => run('ruc', () => api.put('/admin/integrations/ruc', { provider: ruc.provider, token: ruc.token || null }), (res) => setNotice(res.message ?? 'Token guardado.'))} className="px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover disabled:opacity-50">
+            {busy === 'ruc' ? 'Probando...' : 'Probar y guardar'}
+          </button>
+          <button type="button" data-platform-ruc-test disabled={busy !== '' || !data.ruc.on} onClick={() => run('ruc-test', () => api.post('/admin/integrations/ruc/test'), (res) => (res.ok ? setNotice(res.message ?? 'Conexión correcta.') : setError(res.message ?? 'Falló la prueba.')))} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            <CheckCircle2 size={14} /> Probar conexión
+          </button>
+          {data.ruc.on && (
+            <button type="button" data-platform-ruc-remove disabled={busy !== ''} onClick={() => run('ruc-remove', () => api.delete('/admin/integrations/ruc'), () => setNotice('Se quitó la consulta de RUC.'))} className="ml-auto px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 rounded-xl">
+              Quitar el token
+            </button>
+          )}
+        </div>
+        {where === 'ruc' && <SuccessAlert message={notice} />}
+        {where === 'ruc' && <ErrorAlert message={error} />}
       </div>
 
       <div className="rounded-2xl border border-slate-200 p-4 space-y-3" data-platform-backup-storage>

@@ -78,6 +78,7 @@ class IntegrationStatus
         $storage = self::storage();
         $antivirus = (string) config('security.antivirus.driver', 'off');
         $offsite = Backups\OffsiteCopy::config();
+        $ruc = RucLookup::config();
         $partner = GoogleReserve::partner();
         $site = WebSite::settings();
         $payments = collect(PlanBilling::PROVIDERS)->map(fn ($label, $key) => PlanBilling::connected($key) ? $label : null)->filter()->values();
@@ -91,6 +92,8 @@ class IntegrationStatus
                 $payments->isNotEmpty() ? 'Principal: ' . PlanBilling::PROVIDERS[PlanBilling::primary()] . '.' : null),
             self::item('invoicing', 'Comprobantes del plan (SUNAT)', 'Boleta o factura de ' . PlatformMail::productName() . ' por cada pago de plan.', 'Consola → Cobros → Boletas y facturas de los planes',
                 $invoicing ? ($invoicing->provider === 'nubefact' ? 'on' : 'simulated') : 'off', $invoicing ? self::label($invoicing->provider) : null),
+            self::item('ruc', 'Consulta de RUC (SUNAT)', 'Revisa que el RUC exista antes de emitir una factura y trae la razón social y la dirección.', 'Consola → Configuración → Integraciones de la plataforma',
+                $ruc ? 'on' : 'off', $ruc ? RucLookup::PROVIDERS[$ruc['provider']] : null, $ruc ? null : 'Mientras tanto solo se revisa que el número esté bien escrito.'),
             self::item('whatsapp', 'WhatsApp de la plataforma', 'Avisos de cobro y mora a los administradores de cada empresa.', 'Consola → Cobros → Avisos del plan por WhatsApp',
                 PlatformWhatsApp::enabled() ? (($wa['provider'] ?? null) === 'simulated' ? 'simulated' : 'on') : 'off', $wa ? self::label($wa['provider']) : null),
             self::item('ai', 'Inteligencia artificial', 'Recepcionista con IA de las empresas que no ponen clave propia y chat de ventas del sitio.', 'Consola → Configuración → Integraciones de la plataforma',

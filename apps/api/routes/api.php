@@ -93,6 +93,7 @@ Route::get('/plan-payments/{id}', [\App\Http\Controllers\Api\BillingController::
 Route::post('/plan-payments/{id}/simulate', [\App\Http\Controllers\Api\BillingController::class, 'simulate'])->whereUuid('id')->middleware('throttle:20,1');
 Route::get('/data-exports/{export}/download', [\App\Http\Controllers\Api\PlanOperationsController::class, 'download'])->whereUuid('export')->name('data-exports.download')->middleware(['signed:relative', 'throttle:20,1']);
 Route::get('/invoice-files/{invoice}/{kind}', [\App\Http\Controllers\Api\InvoiceController::class, 'file'])->whereUuid('invoice')->whereIn('kind', ['pdf', 'xml', 'cdr'])->name('invoices.file')->middleware(['signed:relative', 'throttle:30,1']);
+Route::get('/plan-invoice-files/{planInvoice}/{kind}', [\App\Http\Controllers\Api\InvoiceController::class, 'planFile'])->whereUuid('planInvoice')->whereIn('kind', ['pdf', 'xml', 'cdr'])->name('plan-invoices.file')->middleware(['signed:relative', 'throttle:30,1']);
 Route::get('/backups/{backup}/download', [BackupController::class, 'download'])->whereUuid('backup')->name('backups.download')->middleware(['signed:relative', 'throttle:20,1']);
 Route::get('/admin/backups/{backup}/download', [\App\Http\Controllers\Api\AdminBackupController::class, 'download'])->whereUuid('backup')->name('admin.backups.download')->middleware(['signed:relative', 'throttle:20,1']);
 Route::get('/care-record-files/{recordFile}/download', [CareRecordController::class, 'downloadFile'])->whereUuid('recordFile')->name('care-record-files.download')->middleware(['signed:relative', 'throttle:30,1']);
@@ -197,6 +198,7 @@ Route::get('/plans', function () {
 Route::prefix('web')->group(function () {
     Route::get('/site', [\App\Http\Controllers\Api\WebController::class, 'site'])->middleware('throttle:240,1,web-site');
     Route::get('/rubros/{slug}', [\App\Http\Controllers\Api\WebController::class, 'businessType'])->where('slug', '[a-z0-9_-]+')->middleware('throttle:240,1,web-businessType');
+    Route::get('/rubros/{slug}/image', [\App\Http\Controllers\Api\WebController::class, 'businessTypeImage'])->where('slug', '[a-z0-9_-]+')->middleware('throttle:240,1,web-businessTypeImage');
     Route::get('/posts', [\App\Http\Controllers\Api\WebController::class, 'posts'])->middleware('throttle:240,1,web-posts');
     Route::get('/posts/{post}/cover', [\App\Http\Controllers\Api\WebController::class, 'cover'])->middleware('throttle:240,1,web-cover');
     Route::get('/blog/{slug}', [\App\Http\Controllers\Api\WebController::class, 'post'])->where('slug', '[a-z0-9-]+')->middleware('throttle:240,1,web-post');
@@ -242,6 +244,7 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::put('/admin/platform-users/{user}', [\App\Http\Controllers\Api\PlatformUserController::class, 'update'])->whereUuid('user');
         Route::post('/admin/platform-users/{user}/password', [\App\Http\Controllers\Api\PlatformUserController::class, 'password'])->whereUuid('user')->middleware('throttle:20,1');
         Route::post('/admin/platform-users/{user}/invite', [\App\Http\Controllers\Api\PlatformUserController::class, 'invite'])->whereUuid('user')->middleware('throttle:10,1');
+        Route::delete('/admin/platform-users/{user}/invite', [\App\Http\Controllers\Api\PlatformUserController::class, 'cancelInvite'])->whereUuid('user')->middleware('throttle:20,1');
         Route::get('/admin/backups', [\App\Http\Controllers\Api\AdminBackupController::class, 'index']);
         Route::post('/admin/backups', [\App\Http\Controllers\Api\AdminBackupController::class, 'store'])->middleware('throttle:5,1');
         Route::post('/admin/backups/{backup}/restore', [\App\Http\Controllers\Api\AdminBackupController::class, 'restore'])->middleware('throttle:5,1')->whereUuid('backup');
@@ -287,6 +290,9 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::post('/admin/integrations/backup-storage/test', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'testBackupStorage'])->middleware('throttle:10,1,backup-storage-test');
         Route::delete('/admin/integrations/backup-storage', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'destroyBackupStorage']);
         Route::delete('/admin/integrations/ai', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'destroyAi']);
+        Route::put('/admin/integrations/ruc', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'saveRuc'])->middleware('throttle:10,1,ruc-save');
+        Route::post('/admin/integrations/ruc/test', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'testRuc'])->middleware('throttle:10,1,ruc-test');
+        Route::delete('/admin/integrations/ruc', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'destroyRuc']);
         Route::delete('/admin/integrations/captcha', [\App\Http\Controllers\Api\PlatformIntegrationController::class, 'destroyCaptcha']);
 
         Route::get('/admin/payment-webhooks', [\App\Http\Controllers\Api\GatewayWebhookController::class, 'platformIndex']);
@@ -316,6 +322,12 @@ Route::middleware(['auth:sanctum', 'saas', 'idempotent'])->group(function () {
         Route::post('/admin/web/leads/{lead}/notes', [\App\Http\Controllers\Api\PlatformWebController::class, 'note'])->whereUuid('lead');
         Route::get('/admin/web/settings', [\App\Http\Controllers\Api\PlatformWebController::class, 'settings']);
         Route::put('/admin/web/settings', [\App\Http\Controllers\Api\PlatformWebController::class, 'updateSettings']);
+        Route::get('/admin/web/rubros', [\App\Http\Controllers\Api\PlatformRubroPageController::class, 'index']);
+        Route::get('/admin/web/rubros/{slug}', [\App\Http\Controllers\Api\PlatformRubroPageController::class, 'show'])->where('slug', '[a-z0-9_-]+');
+        Route::put('/admin/web/rubros/{slug}', [\App\Http\Controllers\Api\PlatformRubroPageController::class, 'update'])->where('slug', '[a-z0-9_-]+');
+        Route::delete('/admin/web/rubros/{slug}/texts', [\App\Http\Controllers\Api\PlatformRubroPageController::class, 'restore'])->where('slug', '[a-z0-9_-]+');
+        Route::post('/admin/web/rubros/{slug}/image', [\App\Http\Controllers\Api\PlatformRubroPageController::class, 'uploadImage'])->where('slug', '[a-z0-9_-]+');
+        Route::delete('/admin/web/rubros/{slug}/image', [\App\Http\Controllers\Api\PlatformRubroPageController::class, 'removeImage'])->where('slug', '[a-z0-9_-]+');
         Route::get('/admin/web/posts', [\App\Http\Controllers\Api\PlatformWebController::class, 'posts']);
         Route::post('/admin/web/posts', [\App\Http\Controllers\Api\PlatformWebController::class, 'storePost']);
         Route::put('/admin/web/posts/{post}', [\App\Http\Controllers\Api\PlatformWebController::class, 'updatePost'])->whereUuid('post');
@@ -737,6 +749,7 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
         Route::post('/appointments/{appointment}/charge', [AppointmentSaleController::class, 'charge'])->middleware('perm:sales.create');
         Route::post('/appointments/{appointment}/invoice', [AppointmentSaleController::class, 'issueInvoice'])->middleware('perm:sales.create');
 
+        Route::get('/ruc/{ruc}', [\App\Http\Controllers\Api\RucController::class, 'show'])->where('ruc', '\d{11}')->middleware(['perm:sales.create', 'throttle:30,1,ruc']);
         Route::get('/sales', [SalesController::class, 'index'])->middleware('perm:sales.view');
         Route::get('/sales/{sale}', [SalesController::class, 'show'])->middleware('perm:sales.view');
         Route::get('/sales/{sale}/receipt-pdf', [SalesController::class, 'receiptPdf'])->middleware('perm:sales.view')->whereUuid('sale');

@@ -5,18 +5,20 @@ import { ArrowRight, History, LifeBuoy } from 'lucide-react';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { momentOf } from '@/features/sales/sales';
 import { ACTOR_TYPES, type AuditRow } from '../audit';
+import AuditRepeatedList from './AuditRepeatedList';
 
 export default function AuditDetailPanel({ row, onClose, tenantHref }: { row: AuditRow | null; onClose: () => void; tenantHref?: (id: string) => string }) {
   if (!row) return null;
 
   const facts: [string, React.ReactNode][] = [
-    ['Cuándo', momentOf(row.at)],
+    [row.repeated ? 'El último' : 'Cuándo', momentOf(row.at)],
+    ...(row.repeated ? [['El primero', momentOf(row.repeated.first_at)] as [string, React.ReactNode]] : []),
     ['Quién', <span key="who"><span className="font-semibold text-slate-800">{row.impersonator?.name ?? row.actor.name}</span><span className="block text-xs text-slate-500">{row.impersonator ? `Soporte de la plataforma, en la cuenta de ${row.actor.name}` : ACTOR_TYPES[row.actor.type]}</span></span>],
     ...(row.tenant && tenantHref ? [['Empresa', <Link key="tenant" href={tenantHref(row.tenant.id)} className="font-semibold text-brand-accent hover:underline">{row.tenant.name}</Link>] as [string, React.ReactNode]] : []),
     ...(row.branch ? [['Sede', row.branch.name] as [string, React.ReactNode]] : []),
     ...(row.entity_label && row.entity_label !== row.tenant?.name ? [['Sobre qué', row.entity_label] as [string, React.ReactNode]] : []),
     ['Área', row.area_label],
-    ['Desde', [row.device, row.ip].filter(Boolean).join(' · ') || '—'],
+    ...(row.repeated ? [] : [['Desde', [row.device, row.ip].filter(Boolean).join(' · ') || '—'] as [string, React.ReactNode]]),
   ];
 
   return (
@@ -38,7 +40,7 @@ export default function AuditDetailPanel({ row, onClose, tenantHref }: { row: Au
           ))}
         </dl>
 
-        <section className="space-y-2" data-audit-changes>
+        {row.repeated ? <AuditRepeatedList key={row.id} id={row.id} count={row.repeated.count} /> : <section className="space-y-2" data-audit-changes>
           <h3 className="text-sm font-bold text-brand-ink">Qué cambió</h3>
           {row.changes.length === 0 ? (
             <p className="text-sm text-slate-500">Esta acción no cambia datos que se puedan comparar.</p>
@@ -56,7 +58,7 @@ export default function AuditDetailPanel({ row, onClose, tenantHref }: { row: Au
               ))}
             </ul>
           )}
-        </section>
+        </section>}
       </div>
     </FormDrawer>
   );

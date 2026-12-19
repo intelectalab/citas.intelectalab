@@ -42,6 +42,7 @@ class PlatformSetting extends Model
         'legal_address'         => null,
         'site'                  => null,
         'marketplace'           => null,
+        'site_rubros'           => null,
     ];
 
     public const PUBLIC_KEYS = [

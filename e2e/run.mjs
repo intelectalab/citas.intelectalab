@@ -18,8 +18,10 @@ const PHP = process.env.E2E_PHP || 'php';
 const args = process.argv.slice(2);
 const REMOTE = process.env.BASE_URL ? process.env.BASE_URL.replace(/\/+$/, '') : '';
 const mode = args.includes('--remote') || REMOTE ? 'remote' : args.includes('--up') ? 'up' : args.includes('--down') ? 'down' : args.includes('--reset') ? 'reset' : 'all';
-const playwrightArgs = args.filter((a) => !a.startsWith('--up') && !a.startsWith('--down') && !a.startsWith('--reset') && a !== '--remote' && a !== '--keep');
+const playwrightArgs = args.filter((a) => !a.startsWith('--up') && !a.startsWith('--down') && !a.startsWith('--reset') && a !== '--remote' && a !== '--keep' && !a.endsWith('velocidad'));
 const keep = args.includes('--keep');
+const onlySpeed = args.includes('--solo-velocidad');
+const speed = onlySpeed || args.includes('--velocidad');
 
 if ((!DB.endsWith('_test') && !DB.endsWith('_demo')) || DB === 'erp_saas') {
   console.error(`La base ${DB} no termina en _test ni en _demo: no se toca.`);
@@ -175,6 +177,20 @@ async function remote() {
   process.exit(result.status ?? 1);
 }
 
+async function measureSpeed() {
+  const site = `http://localhost:${WEB_PORT}`;
+  const pages = ['/', '/precios', '/rubros', '/rubros/salon'].map((path) => `${site}${path}`);
+  for (const url of pages) await fetch(url).then((res) => res.text());
+
+  const lhci = [
+    '--yes', '@lhci/cli@0.17', 'autorun', '--config=.lighthouserc.yml',
+    ...pages.map((url) => `--collect.url=${url}`),
+    ...(process.env.GITHUB_ACTIONS ? ['--collect.settings.throttling.cpuSlowdownMultiplier=2'] : []),
+  ];
+
+  return spawnSync('npx', lhci, { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' }).status ?? 1;
+}
+
 async function main() {
   if (mode === 'remote') {
     await remote();
@@ -204,12 +220,19 @@ async function main() {
     return;
   }
 
-  console.log('\n3/4 Recorridos con Playwright (escritorio y celular)');
-  const result = spawnSync(process.execPath, [join(here, 'node_modules', '@playwright', 'test', 'cli.js'), 'test', ...playwrightArgs], {
+  console.log(onlySpeed ? '\n3/4 Sin recorridos: solo se mide la velocidad' : '\n3/4 Recorridos con Playwright (escritorio y celular)');
+  const result = onlySpeed ? { status: 0 } : spawnSync(process.execPath, [join(here, 'node_modules', '@playwright', 'test', 'cli.js'), 'test', ...playwrightArgs], {
     cwd: here,
     stdio: 'inherit',
     env: { ...apiEnv, E2E_API: `http://localhost:${API_PORT}/api`, E2E_WEB: `http://localhost:${WEB_PORT}`, E2E_API_DIR: api, E2E_PHP: PHP },
   });
+
+  let status = result.status ?? 1;
+
+  if (speed && status === 0) {
+    console.log('\n    Velocidad de la web en celular (Lighthouse)');
+    status = await measureSpeed();
+  }
 
   console.log('\n4/4 Limpieza');
   if (!keep) {
@@ -220,7 +243,7 @@ async function main() {
     console.log('   --keep: servidores y base quedan para revisar.');
   }
 
-  process.exit(result.status ?? 1);
+  process.exit(status);
 }
 
 main().catch((error) => {

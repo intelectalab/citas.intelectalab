@@ -97,6 +97,18 @@ export function jsonLd(data: unknown): { __html: string } {
   return { __html: JSON.stringify(data).replace(/</g, '\\u003c') };
 }
 
+export function yearlyFreeMonths(plans: WebPlan[]): number {
+  const months = plans
+    .filter((plan) => plan.price_monthly > 0 && plan.price_yearly > 0)
+    .map((plan) => 12 - plan.price_yearly / plan.price_monthly);
+  const first = Math.round(months[0] ?? 0);
+  return first > 0 && months.every((value) => Math.abs(value - first) < 0.02) ? first : 0;
+}
+
+export function freeMonthsLabel(months: number): string {
+  return months === 1 ? '1 mes gratis' : `${months} meses gratis`;
+}
+
 export function yearlySaving(plan: WebPlan): number {
   return Math.max(0, Math.round(plan.price_monthly * 12 - plan.price_yearly));
 }

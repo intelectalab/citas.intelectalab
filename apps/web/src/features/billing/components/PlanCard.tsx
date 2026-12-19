@@ -455,6 +455,8 @@ export default function PlanCard({ onChanged }: { onChanged?: () => void } = {})
                       {invoice.document && (
                         <span className="block text-xs text-slate-600" data-plan-document>
                           {invoice.document.pdf_url ? <a href={invoice.document.pdf_url} target="_blank" rel="noopener" className="font-semibold text-brand-ink underline">{invoice.document.label}</a> : <span className="font-semibold">{invoice.document.label}</span>} · {invoice.document.state}
+                          {invoice.document.xml_url && <> · <a href={invoice.document.xml_url} className="text-brand-ink underline">XML</a></>}
+                          {invoice.document.cdr_url && <> · <a href={invoice.document.cdr_url} className="text-brand-ink underline">Constancia de SUNAT</a></>}
                         </span>
                       )}
                     </span>

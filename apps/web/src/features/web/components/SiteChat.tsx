@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Bot, Loader2, MessagesSquare, Send, UserRound, X } from 'lucide-react';
 import { api } from '@/lib/axios';
 import type { SitePayload, WebBusinessType, WebMessage, WebPlan } from '../web';
+import { freeMonthsLabel, yearlyFreeMonths } from '../web';
 
 type Message = { from: 'bot' | 'me'; text: string; link?: { href: string; label: string } };
 
@@ -42,7 +43,8 @@ export default function SiteChat({ site, plans, businessTypes }: { site: SitePay
   const prices = () => {
     const list = [...plans].sort((a, b) => a.price_monthly - b.price_monthly)
       .map((p) => `${p.name}: ${p.price_monthly > 0 ? `${money(p.price_monthly, p.currency)} al mes` : 'sin costo'}${typeof p.limits?.professionals === 'number' ? ` (hasta ${p.limits.professionals} ${p.limits.professionals === 1 ? 'profesional' : 'profesionales'})` : ''}`);
-    return `${list.join('. ')}. Pagando el año ahorras dos meses.`;
+    const freeMonths = yearlyFreeMonths(plans);
+    return `${list.join('. ')}.${freeMonths > 0 ? ` Pagando el año tienes ${freeMonthsLabel(freeMonths)}.` : ''}`;
   };
 
   const recommend = (count: number) => {

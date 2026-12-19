@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Check, Minus } from 'lucide-react';
 import PricingPlans from '@/features/web/components/PricingPlans';
 import { Faq, SignupBand } from '@/features/web/components/Sections';
-import { clip, jsonLd, money, siteUrl, type WebPlan } from '@/features/web/web';
+import { clip, freeMonthsLabel, jsonLd, money, siteUrl, yearlyFreeMonths, type WebPlan } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
 import { MODULE_LABELS, OPTIONAL_MODULE_KEYS, ensureModuleCatalog, type ModuleRow } from '@/lib/modules';
 import { webGet } from '@/features/web/web';
@@ -27,9 +27,9 @@ const LIMITS: { key: string; label: string; unit?: string }[] = [
   { key: 'whatsapp_month', label: 'Mensajes de WhatsApp al mes' },
 ];
 
-const BILLING_FAQ = [
+const billingFaq = (freeMonths: number) => [
   { q: '¿Cuándo se me cobra?', a: 'Durante la prueba gratis no se cobra nada. Al activar tu plan se cobra el primer periodo, por mes o por año, y luego se renueva solo.' },
-  { q: '¿Cuánto ahorro pagando el año?', a: 'El precio anual sale más barato que pagar doce meses: la diferencia se muestra en cada plan al elegir «Anual».' },
+  { q: '¿Cuánto ahorro pagando el año?', a: freeMonths > 0 ? `Tienes ${freeMonthsLabel(freeMonths)}: pagas ${12 - freeMonths} meses y usas 12. El monto de cada plan se muestra al elegir «Anual».` : 'El precio anual sale más barato que pagar doce meses: la diferencia se muestra en cada plan al elegir «Anual».' },
   { q: '¿Puedo pagar por transferencia, Yape o Plin?', a: 'Sí, en el pago anual. El pago mensual se hace con tarjeta y cobro automático.' },
   { q: '¿Tengo un cupón, dónde lo uso?', a: 'Al crear tu cuenta, en el campo «Cupón», o después en Mi empresa → Tu plan. El descuento se aplica en tus primeros cobros.' },
   { q: '¿Emiten comprobante?', a: 'Sí, cada pago tiene su constancia y puedes descargarla desde Mi empresa.' },
@@ -45,6 +45,7 @@ function cell(plan: WebPlan, key: string) {
 export default async function PricingPage() {
   await ensureModuleCatalog(() => webGet<ModuleRow[]>('/modules'));
   const { site, plans, addons = [] } = await getSite();
+  const faq = billingFaq(yearlyFreeMonths(plans));
   const url = await siteUrl(site);
   const included = (plan: WebPlan) => new Set(Object.values(plan.modules ?? {}).flat());
   const modules = OPTIONAL_MODULE_KEYS.filter((key) => plans.some((plan) => included(plan).has(key)));
@@ -59,7 +60,7 @@ export default async function PricingPage() {
       ...(plan.price_yearly > 0 ? [{ '@type': 'Offer', price: plan.price_yearly, priceCurrency: plan.currency, url: `${url}/precios`, availability: 'https://schema.org/InStock', priceSpecification: { '@type': 'UnitPriceSpecification', price: plan.price_yearly, priceCurrency: plan.currency, unitText: 'ANN' } }] : []),
     ],
   }));
-  const faqSchema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: BILLING_FAQ.map((item) => ({ '@type': 'Question', name: item.q, acceptedAnswer: { '@type': 'Answer', text: item.a } })) };
+  const faqSchema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((item) => ({ '@type': 'Question', name: item.q, acceptedAnswer: { '@type': 'Answer', text: item.a } })) };
 
   return (
     <>
@@ -128,7 +129,7 @@ export default async function PricingPage() {
 
       <section className="max-w-3xl mx-auto px-4 sm:px-6 pb-14 space-y-5">
         <h2 className="text-2xl font-black text-brand-ink tracking-tight text-center">Preguntas sobre pagos</h2>
-        <Faq items={BILLING_FAQ} />
+        <Faq items={faq} />
       </section>
 
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-16">

@@ -129,6 +129,7 @@ class Queues
             \App\Jobs\ProcessWebhooksJob::class => 'Enviar avisos a otros sistemas',
             \App\Jobs\RunDataExportJob::class   => 'Preparar una exportación',
             \App\Jobs\DeliverInvoiceJob::class  => 'Enviar un comprobante al proveedor de facturación',
+            \App\Jobs\StoreInvoiceFilesJob::class => 'Guardar la copia de un comprobante',
             \App\Jobs\DeliverPlanInvoiceJob::class => 'Enviar a SUNAT el comprobante de un plan',
             \App\Jobs\RetryPaymentWebhookJob::class => 'Reintentar un aviso de pago de la pasarela',
         ][$class] ?? class_basename($class);

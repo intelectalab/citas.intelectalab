@@ -112,6 +112,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoadedCart'
+  /ruc/{ruc}:
+    get:
+      operationId: rucLookup
+      summary: Datos de un RUC en SUNAT para la factura
+      parameters:
+        - in: path
+          name: ruc
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RucLookup'
   /pos/preview:
     post:
       operationId: posPreview
@@ -210,6 +227,16 @@ components:
       schema:
         type: string
   schemas:
+    RucLookup:
+      type: object
+      required: [state, name, address, status, condition, message]
+      properties:
+        state: {type: string, enum: ['off', invalid, found, not_found, unavailable]}
+        name: {type: string, nullable: true}
+        address: {type: string, nullable: true}
+        status: {type: string, nullable: true}
+        condition: {type: string, nullable: true}
+        message: {type: string, nullable: true}
     ReconciliationSaved:
       type: object
       required: [ok, count]

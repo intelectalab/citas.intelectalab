@@ -18,6 +18,7 @@ export async function baseMetadata(): Promise<Metadata> {
     metadataBase: new URL(url),
     title: { default: site.seo_title || site.product_name, template: `%s | ${site.product_name}` },
     description: site.seo_description || site.landing?.description || undefined,
+    verification: site.google_verification ? { google: site.google_verification } : undefined,
     openGraph: { siteName: site.product_name, locale: 'es_PE', type: 'website' },
     alternates: { types: { 'application/rss+xml': '/blog/rss.xml' } },
   };

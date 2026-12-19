@@ -711,6 +711,8 @@ export interface components {
             message: string | null;
             simulated: boolean;
             pdf_url: string | null;
+            xml_url: string | null;
+            cdr_url: string | null;
         };
         BillingDetails: {
             /** @enum {string} */

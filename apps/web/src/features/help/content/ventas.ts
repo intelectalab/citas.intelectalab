@@ -33,7 +33,7 @@ export const ventasTopics: HelpTopics = (vocab) => {
             'En "Por cobrar", pulsa "Agregar" en la cita.',
             'Pulsa "Cobrar".',
             'Elige el medio de pago. En efectivo escribe cuánto te dio y el sistema calcula el vuelto; con tarjeta, transferencia, Yape o Plin, escribe el número de operación.',
-            { text: 'Elige boleta o factura. Para factura hacen falta el RUC y la razón social.', module: 'invoicing' },
+            { text: 'Elige boleta o factura. Para factura escribe el RUC: si está mal escrito lo avisa, y si la consulta a SUNAT está encendida se llenan solas la razón social y la dirección.', module: 'invoicing' },
             'Pulsa "Cobrar". La cita queda pagada.',
           ],
         },

@@ -8,6 +8,7 @@ use App\Support\Assistant;
 use App\Support\Backups\OffsiteCopy;
 use App\Support\Captcha;
 use App\Support\IntegrationLog;
+use App\Support\RucLookup;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -50,6 +51,7 @@ class PlatformIntegrationController extends Controller
         $ai = Assistant::platformConfig();
         $captcha = Captcha::config();
         $offsite = OffsiteCopy::config();
+        $ruc = RucLookup::config();
 
         return response()->json([
             'ai' => [
@@ -81,6 +83,12 @@ class PlatformIntegrationController extends Controller
                 'secret_saved' => self::mask($offsite['secret'] ?? null),
                 'key_notice'   => $offsite ? OffsiteCopy::KEY_NOTICE : null,
                 'key_warning'  => OffsiteCopy::keyWarning(),
+            ],
+            'ruc' => [
+                'on'          => (bool) $ruc,
+                'provider'    => $ruc['provider'] ?? null,
+                'token_saved' => self::mask($ruc['token'] ?? null),
+                'providers'   => collect(RucLookup::PROVIDERS)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
             ],
             'log' => IntegrationLog::recent(null, null, 40),
         ]);
@@ -149,6 +157,57 @@ class PlatformIntegrationController extends Controller
         AuditEvent::record($request, 'platform.integration_changed', null, ['captcha' => $old['source'] === 'platform' ? 'Configurado' : 'Sin configurar'], ['captcha' => 'Turnstile en: ' . (collect($validated['places'])->map(fn ($p) => Captcha::PLACES[$p])->implode(', ') ?: 'ningún lugar')]);
 
         return response()->json($this->show()->getData(true));
+    }
+
+    private static function checkRuc(array $config): array
+    {
+        $result = RucLookup::ask($config, RucLookup::TEST_RUC);
+        $check = $result['state'] === 'found'
+            ? ['ok' => true, 'message' => 'Conexión correcta: la consulta de prueba respondió «' . $result['name'] . '».']
+            : ['ok' => false, 'message' => $result['message'] ?? 'El servicio no encontró el RUC de prueba (el de SUNAT).'];
+
+        IntegrationLog::write(null, RucLookup::KIND, $config['provider'], 'test', $check['ok'], $check['message']);
+
+        return $check;
+    }
+
+    public function saveRuc(Request $request)
+    {
+        $validated = $request->validate([
+            'provider' => ['required', Rule::in(array_keys(RucLookup::PROVIDERS))],
+            'token'    => 'nullable|string|max:400',
+        ]);
+
+        $old = RucLookup::config();
+        $token = trim((string) ($validated['token'] ?? '')) ?: (($old['provider'] ?? null) === $validated['provider'] ? $old['token'] : null);
+
+        if (!$token) {
+            throw ValidationException::withMessages(['token' => 'Pega el token que te da el servicio.']);
+        }
+
+        $check = self::checkRuc(['provider' => $validated['provider'], 'token' => $token]);
+
+        if (!$check['ok']) {
+            throw ValidationException::withMessages(['token' => $check['message']]);
+        }
+
+        DB::table('platform_integrations')->where('kind', RucLookup::KIND)->where('provider', '!=', $validated['provider'])->delete();
+        self::store(RucLookup::KIND, $validated['provider'], [], ['token' => $token]);
+        AuditEvent::record($request, 'platform.integration_changed', null, [RucLookup::KIND => $old ? RucLookup::PROVIDERS[$old['provider']] : 'Sin configurar'], [RucLookup::KIND => RucLookup::PROVIDERS[$validated['provider']]]);
+
+        return response()->json(['message' => $check['message']] + $this->show()->getData(true));
+    }
+
+    public function testRuc()
+    {
+        $config = RucLookup::config();
+
+        return response()->json($config ? self::checkRuc($config) : ['ok' => false, 'message' => 'Todavía no hay un token guardado.']);
+    }
+
+    public function destroyRuc(Request $request)
+    {
+        return $this->destroy($request, RucLookup::KIND);
     }
 
     public function saveBackupStorage(Request $request)

@@ -81,7 +81,7 @@ it('transferencias, datos de comprobante, baja y exportar siguen el contrato', f
     $this->assertContrato($enviado, 'facturacion', 'BillingWithMessage');
     $this->assertContrato($this->getJson('/api/billing/transfer')->assertOk()->json(), 'facturacion', 'TransferOptions');
 
-    $this->assertContrato($this->putJson('/api/billing/details', ['doc_type' => 'factura', 'ruc' => '20601234567', 'business_name' => 'Mi Spa SAC', 'address' => 'Av. Larco 100'])->assertOk()->json(), 'facturacion', 'BillingDetailsSaved');
+    $this->assertContrato($this->putJson('/api/billing/details', ['doc_type' => 'factura', 'ruc' => '20601234565', 'business_name' => 'Mi Spa SAC', 'address' => 'Av. Larco 100'])->assertOk()->json(), 'facturacion', 'BillingDetailsSaved');
 
     $this->assertContrato($this->getJson('/api/billing/exports')->assertOk()->json(), 'facturacion', 'DataExportList');
     $this->assertContrato($this->postJson('/api/billing/exports')->assertStatus(202)->json(), 'facturacion', 'DataExportRequested');

@@ -10,6 +10,10 @@ import RichTextEditor from '@/app/components/common/RichTextEditor';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
+import RubroPagesCard from './RubroPagesCard';
+import SeoPreview from './SeoPreview';
+import { usePlatform } from '@/hooks/usePlatform';
+import { PRODUCT_LOGO } from '@/lib/brand';
 import SiteContentEditor, { type ContentValues } from './SiteContentEditor';
 
 import type { SitioSchemas } from '@/types/panel';
@@ -39,6 +43,7 @@ function Area({ id, label, value, onChange, max }: { id: string; label: string; 
 }
 
 export default function SiteSettingsPage() {
+  const { platform: { product_name } } = usePlatform();
   const [values, setValues] = useState<Settings | null>(null);
   const [pages, setPages] = useState<Record<string, string>>({});
   const [legalTab, setLegalTab] = useState('terminos');
@@ -137,6 +142,8 @@ export default function SiteSettingsPage() {
           <Field id="site-seo-title" label="Título de la portada en Google" value={values.seo_title} onChange={(v) => set('seo_title', v)} max={70} hint="Entre 30 y 65 caracteres se ve completo." />
         </div>
         <Area id="site-seo-description" label="Descripción de la portada en Google" value={values.seo_description} onChange={(v) => set('seo_description', v)} max={160} />
+        <SeoPreview title={values.seo_title || `${product_name}: agenda, clientes y caja para tu negocio`} description={values.seo_description || 'Agenda en línea, recordatorios, fichas, caja y reportes para negocios de servicios. Prueba gratis sin tarjeta.'} url={values.url || window.location.origin} image={PRODUCT_LOGO.share} />
+        <Field id="site-google-verification" label="Código de Google Search Console" value={values.google_verification ?? null} onChange={(v) => set('google_verification', v || null)} max={300} placeholder='<meta name="google-site-verification" content="..." />' hint="En Search Console elige «Etiqueta HTML», cópiala y pégala aquí. Guarda y luego pulsa «Verificar» allá." mono />
         <p className="text-xs text-slate-500">El mapa del sitio está en <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-accent">/sitemap.xml</a> y el blog tiene <a href="/blog/rss.xml" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-accent">RSS</a>.</p>
       </section>
 
@@ -154,6 +161,8 @@ export default function SiteSettingsPage() {
         {!values.cookie_banner && (values.ga4_id || values.meta_pixel_id) && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">Sin el aviso nadie puede aceptar, así que Google Analytics y el píxel no se cargarán.</p>}
         <Area id="site-cookie-text" label="Texto del aviso" value={values.cookie_text} onChange={(v) => set('cookie_text', v)} max={400} />
       </section>
+
+      <RubroPagesCard />
 
       <SiteContentEditor values={values} set={(key, value) => set(key, value as Settings[typeof key])} />
 

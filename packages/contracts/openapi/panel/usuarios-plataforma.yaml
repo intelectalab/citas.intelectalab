@@ -43,6 +43,11 @@ paths:
       summary: Enviarle por correo un enlace para crear su contraseña
       responses:
         '200': {description: Invitación enviada, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformUserMessage'}}}}
+    delete:
+      operationId: platformUserCancelInvite
+      summary: Anular la invitación pendiente (el enlace deja de servir)
+      responses:
+        '200': {description: Invitación anulada, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformUserMessage'}}}}
 components:
   schemas:
     PlatformRole:
@@ -56,7 +61,7 @@ components:
         label: {type: string}
     PlatformUser:
       type: object
-      required: [id, first_name, last_name, name, email, role, role_label, status, last_login_at, must_change_password, locked, is_me]
+      required: [id, first_name, last_name, name, email, role, role_label, status, last_login_at, must_change_password, locked, is_me, invite_state, invite_expires_at]
       properties:
         id: {type: string}
         first_name: {type: string}
@@ -70,11 +75,29 @@ components:
         must_change_password: {type: boolean}
         locked: {type: boolean}
         is_me: {type: boolean}
+        invite_state: {type: string, nullable: true, enum: [pending, expired, null]}
+        invite_expires_at: {type: string, nullable: true}
+    PlatformInvitation:
+      type: object
+      required: [user_id, name, email, role, role_label, account_active, state, sent_at, expires_at, closed_at, sent_by]
+      properties:
+        user_id: {type: string}
+        name: {type: string}
+        email: {type: string}
+        role: {$ref: '#/components/schemas/PlatformRole'}
+        role_label: {type: string}
+        account_active: {type: boolean}
+        state: {type: string, enum: [pending, expired, cancelled, accepted]}
+        sent_at: {type: string}
+        expires_at: {type: string}
+        closed_at: {type: string, nullable: true}
+        sent_by: {type: string, nullable: true}
     PlatformUserList:
       type: object
-      required: [users, roles, mail_ready]
+      required: [users, invitations, roles, mail_ready]
       properties:
         users: {type: array, items: {$ref: '#/components/schemas/PlatformUser'}}
+        invitations: {type: array, items: {$ref: '#/components/schemas/PlatformInvitation'}}
         roles: {type: array, items: {$ref: '#/components/schemas/Option'}}
         mail_ready: {type: boolean}
     PlatformUserCreateInput:

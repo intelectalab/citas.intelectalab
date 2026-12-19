@@ -9,7 +9,7 @@ PHP="${PHP_BIN:-php8.4}"
 COPIAS="${BACKUP_DIR:-/var/backups/$DB}"
 AS="sudo -u $U -H"
 
-if [ "$(grep -E '^DB_PORT=' "$R/apps/api/.env" | cut -d= -f2)" = "5433" ]; then
+if docker inspect citas-postgres-1 >/dev/null 2>&1; then
   PG_DUMP="docker exec -u postgres citas-postgres-1 pg_dump"
   PG_RESTORE="docker exec -i -u postgres citas-postgres-1 pg_restore"
 else

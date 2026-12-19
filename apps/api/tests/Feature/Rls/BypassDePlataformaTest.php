@@ -138,4 +138,64 @@ describe('cada uso del acceso a todas las empresas queda en la bitácora', funct
         expect($event)->not->toBeNull()
             ->and(json_encode($event, JSON_UNESCAPED_UNICODE))->toContain('todas las empresas');
     });
+
+    it('junta en una fila los accesos de la misma persona, día y empresa, sin perder ninguno', function () {
+        $admin = bypassAdmin();
+        $other = bypassAdmin();
+        $co = $this->company();
+        $put = function (string $at, ?User $actor, ?string $tenant, string $place) {
+            $this->travelTo(\Illuminate\Support\Carbon::parse($at, 'America/Lima'));
+
+            return \App\Support\PlatformLog::record([
+                'actor_user_id' => $actor?->id, 'actor_type' => $actor ? 'platform' : 'system', 'tenant_id' => $tenant,
+                'action' => RlsAudit::ACTION, 'entity_label' => $place, 'after_data' => ['lugar' => $place],
+            ]);
+        };
+
+        $late = $put('2031-03-10 23:50', $admin, null, 'GET uno');
+        $first = $put('2031-03-11 00:10', $admin, null, 'GET uno');
+        \App\Support\PlatformLog::record(['actor_user_id' => $admin->id, 'actor_type' => 'platform', 'tenant_id' => $co->tenant->id, 'action' => 'tenant.suspended']);
+        $put('2031-03-11 09:00', $admin, null, 'GET dos');
+        $last = $put('2031-03-11 23:30', $admin, null, 'GET tres');
+        $put('2031-03-11 10:00', $other, null, 'GET uno');
+        $put('2031-03-11 10:00', null, $co->tenant->id, 'GET uno');
+        $put('2031-03-11 11:00', null, $co->tenant->id, 'GET dos');
+
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2031-03-12 08:00', 'America/Lima'));
+        $url = '/api/admin/audit?from=2031-03-10&to=2031-03-11';
+        $list = $this->as($admin)->getJson($url)->assertOk()->json();
+        $this->assertContrato($list, 'accesos', 'PlatformAudit');
+        $events = collect($list['events']);
+        $mine = $events->where('action', RlsAudit::ACTION)->where('actor.id', $admin->id)->keyBy('code');
+
+        expect($events->where('action', 'tenant.suspended'))->toHaveCount(1)
+            ->and($mine->keys()->all())->toEqualCanonicalizing([$last, $late])
+            ->and($mine[$last]['repeated']['count'])->toBe(3)
+            ->and($mine[$last]['repeated']['numbers'])->toContain((int) substr($first, 4))
+            ->and($mine[$last]['area_label'])->toBe('Accesos a los datos')
+            ->and($mine[$late])->not->toHaveKey('repeated')
+            ->and($mine[$late]['entity_label'])->toBe('GET uno')
+            ->and($events->where('actor.id', $other->id))->toHaveCount(1)
+            ->and($events->where('action', RlsAudit::ACTION)->where('tenant.id', $co->tenant->id)->first()['repeated']['count'])->toBe(2);
+
+        $detail = collect($this->getJson('/api/admin/audit?group=' . $mine[$last]['id'])->assertOk()->json('events'));
+        expect($detail->pluck('entity_label')->all())->toBe(['GET tres', 'GET dos', 'GET uno'])
+            ->and($this->getJson('/api/admin/audit?code=' . $first)->json('events.0.entity_label'))->toBe('GET uno')
+            ->and(bypassRows()->whereIn('actor_user_id', [$admin->id, $other->id])->where('created_at', '>', '2031-01-01')->count())->toBeGreaterThanOrEqual(5);
+
+        $this->as($co->owner)->getJson('/api/admin/audit?group=' . $mine[$last]['id'])->assertForbidden();
+    });
+
+    it('los accesos repetidos no le quitan lugar a las demás acciones', function () {
+        $admin = bypassAdmin();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2031-04-11 09:00', 'America/Lima'));
+        \App\Support\PlatformLog::record(['actor_user_id' => $admin->id, 'actor_type' => 'platform', 'action' => 'tenant.suspended']);
+
+        foreach (range(1, 8) as $n) {
+            \App\Support\PlatformLog::record(['actor_user_id' => $admin->id, 'actor_type' => 'platform', 'action' => RlsAudit::ACTION, 'entity_label' => "GET {$n}"]);
+        }
+
+        $list = $this->as($admin)->getJson('/api/admin/audit?from=2031-04-11&to=2031-04-11&limit=3')->assertOk()->json();
+        expect(collect($list['events'])->pluck('action')->all())->toContain('tenant.suspended')->and($list['truncated'])->toBeFalse();
+    });
 });

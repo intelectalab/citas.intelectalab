@@ -87,6 +87,11 @@ class InvoiceController extends Controller
         return Invoicing::serveFile($invoice, $kind);
     }
 
+    public function planFile(string $planInvoice, string $kind)
+    {
+        return Invoicing::serveFile($planInvoice, $kind, \App\Support\InvoiceFiles::PLANS);
+    }
+
     public function resend(Request $request, string $invoice)
     {
         $tenant = $this->tenant($request);

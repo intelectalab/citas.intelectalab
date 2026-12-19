@@ -486,7 +486,9 @@ paths:
   /admin/audit:
     get:
       operationId: getAdminAudit
-      summary: Auditoría de la plataforma
+      summary: Auditoría de la plataforma (los accesos a todas las empresas salen juntos por día, persona y empresa)
+      parameters:
+        - {in: query, name: group, description: Trae uno por uno los accesos que se juntaron en esta fila, schema: {type: string}}
       responses:
         '200':
           description: Auditoría de la plataforma
@@ -1093,6 +1095,18 @@ components:
         to:
           type: string
           nullable: true
+    AuditRepeated:
+      type: object
+      required: [count, first_at, numbers]
+      properties:
+        count:
+          type: integer
+        first_at:
+          type: string
+        numbers:
+          type: array
+          items:
+            type: integer
     AuditRow:
       type: object
       required: [id, at, action, label, area, area_label, actor, impersonator, tenant, entity_label, ip, device, changes]
@@ -1155,6 +1169,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuditChange'
+        repeated:
+          $ref: '#/components/schemas/AuditRepeated'
         branch:
           type: object
           required: [id, name]

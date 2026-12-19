@@ -19,6 +19,7 @@ class IntegrationLog
         'captcha'   => 'Verificación anti-robots',
         'sms'       => 'SMS',
         'storage'   => 'Archivos en la nube',
+        'ruc'       => 'Consulta de RUC',
         'backup_storage' => 'Copia de los respaldos',
     ];
 
@@ -34,6 +35,7 @@ class IntegrationLog
         'verify'    => 'Verificación',
         'bounce'    => 'Rebote de correo',
         'recurring' => 'Cobro automático',
+        'lookup'    => 'Consulta',
     ];
 
     public static function write(?string $tenantId, string $kind, string $provider, string $action, bool $ok, ?string $message = null): void

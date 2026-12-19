@@ -45,6 +45,7 @@ class SetTenantContext
         'api/data-exports/{export}',
         'api/backups/{backup}/download',
         'api/invoice-files/{invoice}',
+        'api/plan-invoice-files/{planInvoice}',
         'api/care-record-files/{recordFile}',
     ];
 
@@ -175,6 +176,7 @@ class SetTenantContext
             str_starts_with($uri, 'api/data-exports/{export}') => Str::isUuid($param('export')) ? $tenantOf('data_exports', 'id', $param('export')) : null,
             str_starts_with($uri, 'api/backups/{backup}/download') => Str::isUuid($param('backup')) ? $tenantOf('backups', 'id', $param('backup')) : null,
             str_starts_with($uri, 'api/invoice-files/{invoice}') => Str::isUuid($param('invoice')) ? $tenantOf('invoices', 'id', $param('invoice')) : null,
+            str_starts_with($uri, 'api/plan-invoice-files/{planInvoice}') => Str::isUuid($param('planInvoice')) ? $tenantOf('subscription_invoices', 'id', $param('planInvoice')) : null,
             str_starts_with($uri, 'api/care-record-files/{recordFile}') => Str::isUuid($param('recordFile')) ? $tenantOf('care_record_files', 'id', $param('recordFile')) : null,
             str_starts_with($uri, 'api/calendar/{token}') => $tenantOf('calendar_feeds', 'token', $param('token')),
             str_starts_with($uri, 'api/promotions/unsubscribe/{recipient}') => Str::isUuid($param('recipient')) ? $tenantOf('marketing_campaign_recipients', 'id', $param('recipient')) : null,

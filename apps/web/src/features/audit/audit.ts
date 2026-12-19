@@ -19,4 +19,9 @@ export const changeSummary = (row: AuditRow): string => {
   return row.changes.length > 1 ? `${text} y ${row.changes.length - 1} más` : text;
 };
 
+export const hasCode = (row: AuditRow, term: string): boolean => {
+  const match = term.trim().match(/^plt-?(\d+)$/i);
+  return Boolean(match && row.repeated?.numbers.includes(Number(match[1])));
+};
+
 export const isDeletion = (row: AuditRow) => /\.(deleted|voided)$/.test(row.action);

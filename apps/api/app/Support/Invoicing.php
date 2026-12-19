@@ -130,6 +130,8 @@ class Invoicing
             if ($name === '') {
                 throw ValidationException::withMessages(['business_name' => 'Escribe la razón social para la factura.']);
             }
+
+            RucLookup::assertUsable($ruc);
         }
 
         return [
@@ -518,7 +520,10 @@ class Invoicing
 
         DB::table('invoices')->where('id', $invoice->id)->update($values);
 
-        return DB::table('invoices')->where('id', $invoice->id)->first();
+        $fresh = DB::table('invoices')->where('id', $invoice->id)->first();
+        InvoiceFiles::queue($fresh);
+
+        return $fresh;
     }
 
     public static function voidWindowOpen(object $invoice): bool
@@ -659,17 +664,29 @@ class Invoicing
 
     public static function fileLink(object $invoice, string $kind): ?string
     {
-        if (empty($invoice->{$kind . '_url'} ?? null) || !isset(self::FILE_KINDS[$kind])) {
+        if (!isset(self::FILE_KINDS[$kind]) || (empty($invoice->{$kind . '_url'}) && empty($invoice->{$kind . '_path'}))) {
             return null;
         }
 
         return url(URL::temporarySignedRoute('invoices.file', now()->addMinutes(self::LINK_MINUTES), ['invoice' => $invoice->id, 'kind' => $kind], false));
     }
 
-    public static function serveFile(string $id, string $kind)
+    public static function serveFile(string $id, string $kind, string $table = InvoiceFiles::SALES)
     {
-        $invoice = DB::table('invoices')->where('id', $id)->first();
-        $source = $invoice && isset(self::FILE_KINDS[$kind]) ? ($invoice->{$kind . '_url'} ?? null) : null;
+        $invoice = DB::table($table)->where('id', $id)->first();
+        $stored = $invoice && isset(self::FILE_KINDS[$kind]) ? InvoiceFiles::stored($invoice, $kind, $table) : null;
+
+        if ($stored) {
+            $extension = pathinfo($stored, PATHINFO_EXTENSION);
+
+            return Files::serve($stored, [
+                'Content-Type'        => $extension === 'xml' ? 'application/xml' : self::FILE_KINDS[$kind],
+                'Content-Disposition' => ($kind === 'pdf' ? 'inline' : 'attachment') . '; filename="' . sprintf('%s-%08d.%s', $invoice->serie, $invoice->number, $extension) . '"',
+                'Cache-Control'       => 'private, no-store',
+            ]);
+        }
+
+        $source = $invoice && isset(self::FILE_KINDS[$kind]) ? ($invoice->{($table === InvoiceFiles::PLANS ? 'doc_' : '') . $kind . '_url'} ?? null) : null;
         abort_unless($source, 404, 'Este archivo ya no está disponible.');
 
         try {

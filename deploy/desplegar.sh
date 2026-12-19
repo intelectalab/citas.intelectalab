@@ -18,7 +18,7 @@ if [ ! -d "$R/.git" ]; then
   exit 1
 fi
 
-if [ "$(grep -E '^DB_PORT=' "$R/apps/api/.env" | cut -d= -f2 | tr -d "'\"")" = "5433" ]; then
+if docker inspect citas-postgres-1 >/dev/null 2>&1; then
   PG_DUMP="docker exec -u postgres citas-postgres-1 pg_dump"
 else
   PG_DUMP="sudo -u postgres pg_dump"

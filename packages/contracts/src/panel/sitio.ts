@@ -175,6 +175,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/web/rubros": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Páginas de rubro del sitio */
+        get: operations["adminWebRubros"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/rubros/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Textos y buscadores de la página de un rubro */
+        get: operations["adminWebRubro"];
+        /** Guarda la página de un rubro */
+        put: operations["adminWebRubroUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/rubros/{slug}/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Vuelve a los textos originales */
+        delete: operations["adminWebRubroRestore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/rubros/{slug}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sube la imagen de la página */
+        post: operations["adminWebRubroImage"];
+        /** Quita la imagen de la página */
+        delete: operations["adminWebRubroImageRemove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/web/posts": {
         parameters: {
             query?: never;
@@ -463,6 +533,7 @@ export interface components {
             whatsapp: string | null;
             whatsapp_message: string;
             email: string | null;
+            google_verification?: string | null;
             seo_title: string | null;
             seo_description: string | null;
             texts: {
@@ -598,20 +669,58 @@ export interface components {
                 name: string;
                 fields: string[];
             } | null;
-            content?: {
-                h1: string;
-                sub: string;
-                pains: {
-                    before: string;
-                    after: string;
-                }[];
-                feats: {
-                    title: string;
-                    text: string;
-                }[];
-                plan: string | null;
-                faq: components["schemas"]["SiteFaq"][];
-            } | null;
+            content?: components["schemas"]["RubroContent"] | null;
+            seo?: components["schemas"]["RubroSeo"];
+        };
+        RubroPageRow: {
+            slug: string;
+            name: string;
+            group: string | null;
+            edited: boolean;
+            has_seo: boolean;
+            noindex: boolean;
+            has_image: boolean;
+            updated_at: string | null;
+        };
+        RubroPagesList: {
+            items: components["schemas"]["RubroPageRow"][];
+        };
+        RubroPageValues: components["schemas"]["RubroContent"] & {
+            seo_title: string | null;
+            seo_description: string | null;
+            canonical: string | null;
+            noindex: boolean;
+        };
+        RubroPageData: {
+            rubro: components["schemas"]["RubroPageRow"];
+            values: components["schemas"]["RubroPageValues"];
+            seo_defaults: {
+                title: string;
+                description: string;
+            };
+            image_url: string | null;
+            plans: components["schemas"]["Option"][];
+        };
+        RubroSeo: {
+            title: string;
+            description: string;
+            canonical: string | null;
+            noindex: boolean;
+            image_url: string | null;
+        };
+        RubroContent: {
+            h1: string;
+            sub: string;
+            pains: {
+                before: string;
+                after: string;
+            }[];
+            feats: {
+                title: string;
+                text: string;
+            }[];
+            plan: string | null;
+            faq: components["schemas"]["SiteFaq"][];
         };
         WebPost: {
             id: string;
@@ -803,6 +912,7 @@ export interface components {
             whatsapp: string | null;
             whatsapp_message: string;
             email: string | null;
+            google_verification?: string | null;
             seo_title: string | null;
             seo_description: string | null;
             rubros_title: string;
@@ -1090,6 +1200,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteSettingsData"];
+                };
+            };
+        };
+    };
+    adminWebRubros: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Páginas de rubro del sitio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubroPagesList"];
+                };
+            };
+        };
+    };
+    adminWebRubro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Textos y buscadores de la página de un rubro */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubroPageData"];
+                };
+            };
+        };
+    };
+    adminWebRubroUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Guarda la página de un rubro */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubroPageData"];
+                };
+            };
+        };
+    };
+    adminWebRubroRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vuelve a los textos originales */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubroPageData"];
+                };
+            };
+        };
+    };
+    adminWebRubroImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sube la imagen de la página */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubroPageData"];
+                };
+            };
+        };
+    };
+    adminWebRubroImageRemove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quita la imagen de la página */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubroPageData"];
                 };
             };
         };

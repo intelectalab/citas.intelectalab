@@ -1,11 +1,14 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, Boxes, FileText, Receipt, Sparkles, TicketPercent, Wallet } from 'lucide-react';
 import Badge from '@/app/components/common/Badge';
 import { PagedList } from '@/app/components/common/Pager';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useVocabulary } from '@/hooks/useVocabulary';
+import { api } from '@/lib/axios';
+import type { VentasSchemas } from '@/types/panel';
 import TaxRows from './TaxRows';
 import { money, momentOf, SALE_BADGES, SUNAT_LABELS, type ChargeContext, type SalePayment } from '../sales';
 import { chip, METHOD_ICONS, sectionTitle } from './chargeParts';
@@ -13,6 +16,32 @@ import { chip, METHOD_ICONS, sectionTitle } from './chargeParts';
 type Sale = NonNullable<ChargeContext['sale']>;
 
 export function DocFields({ context, docType, setDocType, ruc, setRuc, businessName, setBusinessName, address, setAddress }: { context: ChargeContext; docType: string; setDocType: (value: string) => void; ruc: string; setRuc: (value: string) => void; businessName: string; setBusinessName: (value: string) => void; address: string; setAddress: (value: string) => void }) {
+  const [found, setFound] = useState<VentasSchemas['RucLookup'] | null>(null);
+  const asked = useRef('');
+  const filled = useRef({ name: '', address: '' });
+
+  const changeRuc = async (value: string) => {
+    setRuc(value);
+    setFound(null);
+    asked.current = value;
+    if (filled.current.name && businessName === filled.current.name) setBusinessName('');
+    if (filled.current.address && address === filled.current.address) setAddress('');
+    filled.current = { name: '', address: '' };
+    if (value.length !== 11) return;
+
+    try {
+      const { data } = await api.get<VentasSchemas['RucLookup']>(`/ruc/${value}`);
+      if (asked.current !== value) return;
+      setFound(data);
+      if (data.state !== 'found') return;
+      if (data.name) setBusinessName(data.name);
+      if (data.address) setAddress(data.address);
+      filled.current = { name: data.name ?? '', address: data.address ?? '' };
+    } catch {}
+  };
+
+  const blocked = found?.state === 'invalid' || found?.state === 'not_found';
+
   return (
   <div className="space-y-3" data-doc>
     <span className={labelClass}>Comprobante</span>
@@ -28,12 +57,17 @@ export function DocFields({ context, docType, setDocType, ruc, setRuc, businessN
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className={labelClass} htmlFor="charge-ruc">RUC *</label>
-          <input id="charge-ruc" inputMode="numeric" maxLength={11} placeholder="20123456786" className={inputClass} value={ruc} onChange={(e) => setRuc(e.target.value.replace(/\D/g, ''))} />
+          <input id="charge-ruc" inputMode="numeric" maxLength={11} placeholder="20123456786" className={inputClass} value={ruc} aria-invalid={blocked} aria-describedby={found ? 'charge-ruc-note' : undefined} onChange={(e) => changeRuc(e.target.value.replace(/\D/g, ''))} />
         </div>
         <div>
           <label className={labelClass} htmlFor="charge-business">Razón social *</label>
           <input id="charge-business" maxLength={255} placeholder="Ej. Inversiones Lima SAC" className={inputClass} value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
         </div>
+        {found && (found.message || found.state === 'found') && (
+          <p id="charge-ruc-note" role="status" data-ruc-state={found.state} className={`col-span-2 text-xs font-semibold ${blocked ? 'text-rose-700' : found.message ? 'text-amber-700' : 'text-emerald-700'}`}>
+            {found.message ?? 'RUC activo en SUNAT.'}
+          </p>
+        )}
         <div className="col-span-2">
           <label className={labelClass} htmlFor="charge-address">Dirección fiscal</label>
           <input id="charge-address" maxLength={255} placeholder="Opcional" className={inputClass} value={address} onChange={(e) => setAddress(e.target.value)} />

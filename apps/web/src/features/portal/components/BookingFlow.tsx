@@ -99,6 +99,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
   const [pageStart, setPageStart] = useState(startDay);
   const [dayCounts, setDayCounts] = useState<Record<string, PortalDay>>({});
   const [jumped, setJumped] = useState(false);
+  const dayPicked = useRef(false);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
 
@@ -260,6 +261,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
   useEffect(() => {
     setDayCounts({});
     setJumped(false);
+    dayPicked.current = false;
   }, [serviceId, branchId, professionalId]);
 
   useEffect(() => {
@@ -273,7 +275,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
         setDayCounts((prev) => ({ ...prev, ...Object.fromEntries(list.map((d) => [d.date, d])) }));
         const current = list.find((d) => d.date === date);
         const first = list.find((d) => d.free > 0);
-        if (first && (!current || current.free === 0)) {
+        if (first && !dayPicked.current && (!current || current.free === 0)) {
           setPageStart(first.date > addDays(todayISO(), DAYS_PER_PAGE - 1) ? first.date : todayISO());
           setDate(first.date);
         }
@@ -285,6 +287,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
   }, [step, serviceId, branchId, professionalId, jumped]);
 
   const pickDate = (day: string) => {
+    dayPicked.current = true;
     setDate(day);
     setTime('');
     setError('');

@@ -86,6 +86,7 @@ export interface MenuGroup {
   groupName?: string;
   groupIcon?: LucideIcon;
   requireAdmin?: boolean;
+  platform?: boolean;
   feature?: string;
   items: MenuItem[];
 }
@@ -104,33 +105,65 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
     ]
   },
   {
-    id: 'saas-admin',
-    groupName: 'Plataforma',
-    groupIcon: ShieldCheck,
-    requireAdmin: true,
+    id: 'saas-tenants',
+    groupName: 'Empresas',
+    groupIcon: Building2,
+    platform: true,
     items: [
       { name: 'Empresas', href: '/admin/tenants', icon: Building2 },
-      { name: 'Soporte', href: '/admin/support', icon: LifeBuoy },
       { name: 'Salud de las empresas', href: '/admin/health', icon: HeartPulse },
+      { name: 'Soporte', href: '/admin/support', icon: LifeBuoy },
+      { name: 'Libro de Reclamaciones', href: '/admin/complaints', icon: BookOpenText, saasAdminOnly: true },
       { name: 'Marketplace', href: '/admin/marketplace', icon: Store },
+    ]
+  },
+  {
+    id: 'saas-billing',
+    groupName: 'Planes y cobros',
+    groupIcon: Wallet,
+    platform: true,
+    items: [
       { name: 'Cobros', href: '/admin/cobros', icon: Wallet, saasAdminOnly: true, badge: 'platform_transfers' },
-      { name: 'Respaldos', href: '/admin/respaldos', icon: DatabaseBackup, saasAdminOnly: true },
-      { name: 'Reportes', href: '/admin/reports', icon: ChartColumn, saasAdminOnly: true },
       { name: 'Planes SaaS', href: '/admin/plans', icon: Ticket, saasAdminOnly: true },
-      { name: 'Plantillas de rubros', href: '/admin/business-types', icon: Layers, saasAdminOnly: true },
-      { name: 'Anuncios', href: '/admin/announcements', icon: Megaphone, saasAdminOnly: true },
-      { name: 'Recomienda y gana', href: '/admin/referrals', icon: Gift, saasAdminOnly: true },
-      { name: 'Embudo e interesados', href: '/admin/funnel', icon: Filter, saasAdminOnly: true },
       { name: 'Cupones de planes', href: '/admin/plan-coupons', icon: TicketPercent, saasAdminOnly: true },
+      { name: 'Plantillas de rubros', href: '/admin/business-types', icon: Layers, saasAdminOnly: true },
+      { name: 'Reportes', href: '/admin/reports', icon: ChartColumn, saasAdminOnly: true },
+    ]
+  },
+  {
+    id: 'saas-growth',
+    groupName: 'Captación',
+    groupIcon: Filter,
+    platform: true,
+    items: [
+      { name: 'Embudo e interesados', href: '/admin/funnel', icon: Filter, saasAdminOnly: true },
+      { name: 'Contactos', href: '/admin/contacts', icon: Users, saasAdminOnly: true },
+      { name: 'Recomienda y gana', href: '/admin/referrals', icon: Gift, saasAdminOnly: true },
+    ]
+  },
+  {
+    id: 'saas-content',
+    groupName: 'Web y contenido',
+    groupIcon: Globe,
+    platform: true,
+    items: [
       { name: 'Sitio web', href: '/admin/site', icon: Globe, saasAdminOnly: true },
       { name: 'Blog', href: '/admin/blog', icon: Newspaper, saasAdminOnly: true },
-      { name: 'Contactos', href: '/admin/contacts', icon: Users, saasAdminOnly: true },
-      { name: 'Libro de Reclamaciones', href: '/admin/complaints', icon: BookOpenText, saasAdminOnly: true },
-      { name: 'Usuarios de la plataforma', href: '/admin/platform-users', icon: UserCog, saasAdminOnly: true },
-      { name: 'Bitácora de la plataforma', href: '/admin/audit', icon: History, saasAdminOnly: true },
+      { name: 'Anuncios', href: '/admin/announcements', icon: Megaphone, saasAdminOnly: true },
+      { name: 'Artículos de ayuda', href: '/admin/help', icon: LibraryBig, saasAdminOnly: true },
+    ]
+  },
+  {
+    id: 'saas-system',
+    groupName: 'Sistema',
+    groupIcon: ShieldCheck,
+    platform: true,
+    items: [
+      { name: 'Usuarios', href: '/admin/platform-users', icon: UserCog, saasAdminOnly: true },
+      { name: 'Bitácora', href: '/admin/audit', icon: History, saasAdminOnly: true },
+      { name: 'Respaldos', href: '/admin/respaldos', icon: DatabaseBackup, saasAdminOnly: true },
       { name: 'Errores del sistema', href: '/admin/errors', icon: Bug, saasAdminOnly: true },
       { name: 'Trabajos en segundo plano', href: '/admin/queues', icon: Layers3, saasAdminOnly: true },
-      { name: 'Artículos de ayuda', href: '/admin/help', icon: LibraryBig, saasAdminOnly: true },
     ]
   },
   {
@@ -259,7 +292,7 @@ const SCREENS_OUTSIDE_MENU: ScreenRule[] = [
 
 export const SCREENS: ScreenRule[] = [
   ...buildMenuGroups(makeVocabulary({}), () => true)
-    .filter((group) => group.id !== 'saas-admin')
+    .filter((group) => !group.platform)
     .flatMap((group) => group.items),
   ...TENANT_FOOTER,
 ]
@@ -323,7 +356,7 @@ export function useMenu() {
   const hasNoPlan = !isSuperAdmin && !user?.plan_slug;
 
   const groups: VisibleGroup[] = loading || hasNoPlan ? [] : buildMenuGroups(vocab, hasModule).flatMap((group) => {
-    if (isSuperAdmin ? group.id !== 'saas-admin' && group.id !== 'home' : group.id === 'saas-admin') return [];
+    if (isSuperAdmin ? !group.platform && group.id !== 'home' : group.platform) return [];
     if (group.feature && !hasFeature(group.feature)) return [];
 
     const items = group.items.filter((item) => {

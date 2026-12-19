@@ -144,3 +144,40 @@ it('no toca cuentas de empresas y soporte o el personal de una empresa no entran
     $this->as($co->owner);
     $this->getJson('/api/admin/platform-users')->assertForbidden();
 });
+
+it('lista las invitaciones con su estado, quién la envió y deja anularlas', function () {
+    updCorreoListo();
+    $this->postJson('/api/admin/platform-users', ['first_name' => 'Rosa', 'last_name' => 'Soporte', 'email' => 'rosa@plataforma.test', 'role' => 'saas_support', 'send_invite' => true])->assertCreated()
+        ->assertJsonPath('user.invite_state', 'pending');
+    $rosa = User::whereNull('tenant_id')->where('email', 'rosa@plataforma.test')->firstOrFail();
+
+    $lista = $this->getJson('/api/admin/platform-users')->assertOk()->json();
+    $this->assertContrato($lista, 'usuarios-plataforma', 'PlatformUserList');
+    $inv = collect($lista['invitations'])->firstWhere('email', 'rosa@plataforma.test');
+    expect($inv['state'])->toBe('pending')
+        ->and($inv['sent_by'])->toBe('Ana Consola')
+        ->and(collect($lista['users'])->firstWhere('email', 'rosa@plataforma.test')['invite_state'])->toBe('pending');
+
+    $this->deleteJson("/api/admin/platform-users/{$rosa->id}/invite")->assertOk();
+    $this->deleteJson("/api/admin/platform-users/{$rosa->id}/invite")->assertStatus(422);
+    $lista = $this->getJson('/api/admin/platform-users')->json();
+    expect(collect($lista['invitations'])->firstWhere('email', 'rosa@plataforma.test')['state'])->toBe('cancelled')
+        ->and(collect($lista['users'])->firstWhere('email', 'rosa@plataforma.test')['invite_state'])->toBeNull()
+        ->and(DB::table('audit_events')->where('action', 'platform.invite_cancelled')->exists())->toBeTrue();
+
+    $this->postJson("/api/admin/platform-users/{$rosa->id}/invite")->assertOk();
+    DB::table('account_tokens')->where('kind', 'invite')->where('account_id', $rosa->id)->whereNull('used_at')->update(['expires_at' => now()->subHour()]);
+    expect(collect($this->getJson('/api/admin/platform-users')->json('invitations'))->firstWhere('email', 'rosa@plataforma.test')['state'])->toBe('expired');
+
+    $this->postJson("/api/admin/platform-users/{$rosa->id}/invite")->assertOk();
+    preg_match('#/restablecer/([A-Za-z0-9]+)#', collect(PlatformMail::$outbox)->last()['body'], $m);
+    $this->postJson('/api/password/reset', ['token' => $m[1], 'password' => 'Clave-nueva-789', 'password_confirmation' => 'Clave-nueva-789'])->assertOk();
+    $this->as($this->admin);
+    expect(collect($this->getJson('/api/admin/platform-users')->json('invitations'))->firstWhere('email', 'rosa@plataforma.test')['state'])->toBe('accepted');
+});
+
+it('soporte no ve ni anula invitaciones', function () {
+    $soporte = updAdmin('saas_support');
+    $this->as($soporte);
+    $this->deleteJson("/api/admin/platform-users/{$this->admin->id}/invite")->assertForbidden();
+});

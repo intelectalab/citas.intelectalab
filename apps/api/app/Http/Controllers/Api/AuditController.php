@@ -95,13 +95,14 @@ class AuditController extends Controller
             'tenant_id' => 'nullable|uuid',
             'limit'     => 'nullable|integer|min:1|max:' . self::MAX_ROWS,
             'code'      => 'nullable|string|max:20',
+            'group'     => 'nullable|uuid',
         ]);
 
         $from = isset($validated['from']) ? Carbon::parse($validated['from'], 'America/Lima')->startOfDay() : now('America/Lima')->subDays(29)->startOfDay();
         $to = isset($validated['to']) ? Carbon::parse($validated['to'], 'America/Lima')->endOfDay() : now('America/Lima')->endOfDay();
         $limit = (int) ($validated['limit'] ?? self::MAX_ROWS);
 
-        $log = \App\Support\PlatformLog::list(['from' => $from, 'to' => $to, 'tenant_id' => $validated['tenant_id'] ?? null, 'code' => $request->input('code')], $limit);
+        $log = \App\Support\PlatformLog::list(['from' => $from, 'to' => $to, 'tenant_id' => $validated['tenant_id'] ?? null, 'code' => $request->input('code'), 'group' => $validated['group'] ?? null], $limit);
 
         return response()->json($log + [
             'ready'    => true,

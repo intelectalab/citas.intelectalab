@@ -7,9 +7,10 @@ import { ErrorAlert } from '@/app/components/common/Alert';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import { dayOf, toISO, type DateRange } from '@/app/components/ui/table/dateFilters';
 import { api } from '@/lib/axios';
+import { clockTime } from '@/lib/dates';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
-import { ALERT_ACTIONS, changeSummary, type AuditRow } from '../audit';
+import { ALERT_ACTIONS, changeSummary, hasCode, type AuditRow } from '../audit';
 import AuditDetailPanel from './AuditDetailPanel';
 import type { AccesosSchemas } from '@/types/panel';
 
@@ -83,7 +84,7 @@ export default function PlatformAuditTable() {
     (area === 'all' || row.area === area)
     && (!card || cards[card](row))
     && (!filters.actor || row.actor.name === filters.actor)
-    && (!term || normalize(`${row.code ?? ''} ${row.label} ${row.actor.name} ${row.tenant?.name ?? ''} ${row.entity_label ?? ''} ${row.impersonator?.name ?? ''} ${changeSummary(row)}`).includes(term)),
+    && (!term || hasCode(row, term) || normalize(`${row.code ?? ''} ${row.label} ${row.actor.name} ${row.tenant?.name ?? ''} ${row.entity_label ?? ''} ${row.impersonator?.name ?? ''} ${changeSummary(row)}`).includes(term)),
   );
 
   const usedAreas = [...new Set(all.map((row) => row.area))];
@@ -120,7 +121,7 @@ export default function PlatformAuditTable() {
       cell: (row) => (
         <div key={`at-${row.id}`}>
           <span className="block text-sm text-slate-700 whitespace-nowrap">{momentOf(row.at)}</span>
-          <span className="block text-xs text-slate-500">{row.device ?? '—'}</span>
+          <span className="block text-xs text-slate-500">{row.repeated ? `Desde las ${clockTime(row.repeated.first_at)}` : row.device ?? '—'}</span>
         </div>
       ),
     },

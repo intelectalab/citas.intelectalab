@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { KeyRound, Loader2, Mail, Pencil, UserCog } from 'lucide-react';
+import { Ban, KeyRound, Loader2, Mail, Pencil, Send, UserCog } from 'lucide-react';
 import { api } from '@/lib/axios';
 import Badge from '@/app/components/common/Badge';
 import Select from '@/app/components/common/Select';
@@ -18,11 +18,20 @@ import type { UsuariosPlataformaSchemas } from '@/types/panel';
 type PlatformUser = UsuariosPlataformaSchemas['PlatformUser'];
 type Payload = UsuariosPlataformaSchemas['PlatformUserList'];
 type Role = UsuariosPlataformaSchemas['PlatformRole'];
+type Invitation = UsuariosPlataformaSchemas['PlatformInvitation'];
 
 const TABS = [
   { id: 'active', label: 'Activas' },
   { id: 'inactive', label: 'Desactivadas' },
+  { id: 'invitations', label: 'Invitaciones' },
 ];
+
+const INVITE_STATE: Record<Invitation['state'], { label: string; tone: string }> = {
+  pending: { label: 'Pendiente', tone: 'bg-amber-50 text-amber-700' },
+  expired: { label: 'Vencida', tone: 'bg-rose-50 text-rose-700' },
+  cancelled: { label: 'Anulada', tone: 'bg-slate-100 text-slate-600' },
+  accepted: { label: 'Aceptada', tone: 'bg-emerald-50 text-emerald-700' },
+};
 
 const ROLE_TONE: Record<Role, string> = {
   saas_admin: 'bg-brand-accent/15 text-brand-ink',
@@ -31,9 +40,9 @@ const ROLE_TONE: Record<Role, string> = {
 
 const EMPTY = { first_name: '', last_name: '', email: '', role: 'saas_support' as Role, active: true, send_invite: true };
 
-const lastLogin = (iso: string | null) => (iso
-  ? new Date(iso).toLocaleString('es-PE', { timeZone: 'America/Lima', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-  : 'Nunca');
+const when = (iso: string) => new Date(iso).toLocaleString('es-PE', { timeZone: 'America/Lima', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const lastLogin = (iso: string | null) => (iso ? when(iso) : 'Nunca');
+const day = (iso: string) => new Date(iso).toLocaleDateString('es-PE', { timeZone: 'America/Lima', day: 'numeric', month: 'short' });
 
 export default function PlatformUsers() {
   const [data, setData] = useState<Payload | null>(null);
@@ -47,6 +56,7 @@ export default function PlatformUsers() {
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
   const [resetting, setResetting] = useState<PlatformUser | null>(null);
+  const [cancelling, setCancelling] = useState<Invitation | null>(null);
   const [credentials, setCredentials] = useState<{ email: string; password: string; title: string } | null>(null);
 
   const load = useCallback(() => {
@@ -107,18 +117,37 @@ export default function PlatformUsers() {
     }
   };
 
-  const invite = async (u: PlatformUser) => {
+  const invite = async (id: string) => {
     try {
-      const res = await api.post<UsuariosPlataformaSchemas['PlatformUserMessage']>(`/admin/platform-users/${u.id}/invite`);
+      const res = await api.post<UsuariosPlataformaSchemas['PlatformUserMessage']>(`/admin/platform-users/${id}/invite`);
       setNotice(res.data.message);
       setError('');
+      load();
     } catch (err) {
       setError(apiError(err, 'No se pudo enviar la invitación.'));
     }
   };
 
+  const cancelInvite = async () => {
+    if (!cancelling) return;
+    try {
+      setBusy(true);
+      const res = await api.delete<UsuariosPlataformaSchemas['PlatformUserMessage']>(`/admin/platform-users/${cancelling.user_id}/invite`);
+      setNotice(res.data.message);
+      setError('');
+      load();
+    } catch (err) {
+      setError(apiError(err, 'No se pudo anular la invitación.'));
+    } finally {
+      setCancelling(null);
+      setBusy(false);
+    }
+  };
+
   const users = data?.users ?? [];
   const term = search.trim().toLowerCase();
+  const invitations = data?.invitations ?? [];
+  const shownInvites = invitations.filter((i) => !term || `${i.name} ${i.email}`.toLowerCase().includes(term));
   const shown = users.filter((u) => u.status === tab).filter((u) => !term || `${u.name} ${u.email}`.toLowerCase().includes(term));
 
   const columns: Column<PlatformUser>[] = [
@@ -133,7 +162,7 @@ export default function PlatformUsers() {
     },
     { header: 'Rol', cell: (u) => <Badge tone={ROLE_TONE[u.role]} bold>{u.role_label}</Badge> },
     { header: 'Último ingreso', cell: (u) => <span className="text-sm">{lastLogin(u.last_login_at)}{u.must_change_password && <span className="block text-xs text-amber-700">Debe crear su contraseña</span>}</span> },
-    { header: 'Estado', cell: (u) => u.locked ? <Badge tone="bg-rose-50 text-rose-700" bold>Bloqueada</Badge> : u.status === 'active' ? <Badge tone="bg-emerald-50 text-emerald-700" bold>Activa</Badge> : <Badge tone="bg-slate-100 text-slate-600" bold>Desactivada</Badge> },
+    { header: 'Estado', cell: (u) => u.locked ? <Badge tone="bg-rose-50 text-rose-700" bold>Bloqueada</Badge> : u.status === 'active' && u.invite_state === 'pending' ? <span title={u.invite_expires_at ? `El enlace vence el ${day(u.invite_expires_at)}` : undefined}><Badge tone="bg-amber-50 text-amber-700" bold>Invitada</Badge></span> : u.status === 'active' && u.invite_state === 'expired' ? <Badge tone="bg-rose-50 text-rose-700" bold>Invitación vencida</Badge> : u.status === 'active' ? <Badge tone="bg-emerald-50 text-emerald-700" bold>Activa</Badge> : <Badge tone="bg-slate-100 text-slate-600" bold>Desactivada</Badge> },
     {
       header: 'Acciones',
       cell: (u) => (
@@ -143,12 +172,52 @@ export default function PlatformUsers() {
             <button type="button" aria-label="Contraseña temporal" title="Darle una contraseña temporal" onClick={() => setResetting(u)} className="p-2 rounded-lg text-slate-500 hover:text-brand-ink hover:bg-slate-100 cursor-pointer"><KeyRound size={15} /></button>
           )}
           {!u.is_me && u.status === 'active' && data?.mail_ready && (
-            <button type="button" aria-label="Enviar invitación" title="Enviarle un enlace para crear su contraseña" onClick={() => invite(u)} className="p-2 rounded-lg text-slate-500 hover:text-brand-ink hover:bg-slate-100 cursor-pointer"><Mail size={15} /></button>
+            <button type="button" aria-label="Enviar invitación" title="Enviarle un enlace para crear su contraseña" onClick={() => invite(u.id)} className="p-2 rounded-lg text-slate-500 hover:text-brand-ink hover:bg-slate-100 cursor-pointer"><Mail size={15} /></button>
           )}
         </span>
       ),
     },
   ];
+
+  const inviteColumns: Column<Invitation>[] = [
+    {
+      header: 'Persona',
+      cell: (i) => (
+        <span className="block">
+          <span className="block font-semibold text-slate-800">{i.name}</span>
+          <span className="block text-xs text-slate-500">{i.email}</span>
+        </span>
+      ),
+    },
+    { header: 'Rol', cell: (i) => <Badge tone={ROLE_TONE[i.role]} bold>{i.role_label}</Badge> },
+    { header: 'Enviada', cell: (i) => <span className="text-sm">{when(i.sent_at)}{i.sent_by && <span className="block text-xs text-slate-500">por {i.sent_by}</span>}</span> },
+    {
+      header: 'Estado',
+      cell: (i) => (
+        <span className="block">
+          <Badge tone={INVITE_STATE[i.state].tone} bold>{INVITE_STATE[i.state].label}</Badge>
+          <span className="block mt-1 text-xs text-slate-500">
+            {i.state === 'pending' ? `Vence el ${day(i.expires_at)}` : i.state === 'expired' ? `Venció el ${day(i.expires_at)}` : i.closed_at ? `${i.state === 'accepted' ? 'Creó su contraseña' : 'Anulada'} el ${day(i.closed_at)}` : ''}
+          </span>
+        </span>
+      ),
+    },
+    {
+      header: 'Acciones',
+      cell: (i) => (
+        <span className="flex items-center gap-1">
+          {i.state !== 'accepted' && i.account_active && data?.mail_ready && (
+            <button type="button" aria-label="Reenviar invitación" title="Mandarle un enlace nuevo; el anterior deja de servir" onClick={() => invite(i.user_id)} className="p-2 rounded-lg text-slate-500 hover:text-brand-ink hover:bg-slate-100 cursor-pointer"><Send size={15} /></button>
+          )}
+          {i.state === 'pending' && (
+            <button type="button" aria-label="Anular invitación" title="Anular: el enlace que recibió deja de servir" onClick={() => setCancelling(i)} className="p-2 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"><Ban size={15} /></button>
+          )}
+        </span>
+      ),
+    },
+  ];
+
+  const tabs = TABS.map((t) => ({ ...t, count: t.id === 'invitations' ? invitations.length : users.filter((u) => u.status === t.id).length }));
 
   const valid = form.first_name.trim() && form.last_name.trim() && form.email.trim();
 
@@ -162,20 +231,37 @@ export default function PlatformUsers() {
       <SuccessAlert message={notice} />
       <ErrorAlert message={error} />
 
-      <DataTable<PlatformUser>
-        title="Cuentas"
-        primaryActionLabel={data ? 'Nueva cuenta' : undefined}
-        onPrimaryAction={data ? startNew : undefined}
-        tabs={TABS.map((t) => ({ ...t, count: users.filter((u) => u.status === t.id).length }))}
-        activeTab={tab}
-        onTabChange={setTab}
-        searchTerm={search}
-        onSearchChange={setSearch}
-        columns={columns}
-        data={shown}
-        getItemKey={(u) => u.id}
-        entityLabel={shown.length === 1 ? 'cuenta' : 'cuentas'}
-      />
+      {tab === 'invitations' ? (
+        <DataTable<Invitation>
+          title="Cuentas"
+          primaryActionLabel={data ? 'Nueva cuenta' : undefined}
+          onPrimaryAction={data ? startNew : undefined}
+          tabs={tabs}
+          activeTab={tab}
+          onTabChange={setTab}
+          searchTerm={search}
+          onSearchChange={setSearch}
+          columns={inviteColumns}
+          data={shownInvites}
+          getItemKey={(i) => i.user_id}
+          entityLabel={shownInvites.length === 1 ? 'invitación' : 'invitaciones'}
+        />
+      ) : (
+        <DataTable<PlatformUser>
+          title="Cuentas"
+          primaryActionLabel={data ? 'Nueva cuenta' : undefined}
+          onPrimaryAction={data ? startNew : undefined}
+          tabs={tabs}
+          activeTab={tab}
+          onTabChange={setTab}
+          searchTerm={search}
+          onSearchChange={setSearch}
+          columns={columns}
+          data={shown}
+          getItemKey={(u) => u.id}
+          entityLabel={shown.length === 1 ? 'cuenta' : 'cuentas'}
+        />
+      )}
 
       <FormDrawer isOpen={open} onClose={() => setOpen(false)} title={editing ? `Editar a ${editing.name}` : 'Nueva cuenta de la plataforma'} subtitle={editing ? editing.email : 'Para alguien de tu equipo, no de una empresa'} icon={<UserCog size={18} />}>
         <div className="space-y-4" data-platform-user-form>
@@ -235,6 +321,18 @@ export default function PlatformUsers() {
         cancelText="Cancelar"
         onConfirm={resetPassword}
         onClose={() => setResetting(null)}
+        isLoading={busy}
+      />
+
+      <AppModal
+        isOpen={cancelling !== null}
+        type="confirm"
+        title="¿Anular la invitación?"
+        message={`El enlace que recibió ${cancelling?.name ?? ''} ya no servirá. La cuenta sigue creada: puedes reenviarle otra invitación o darle una contraseña temporal.`}
+        confirmText="Anular invitación"
+        cancelText="Cancelar"
+        onConfirm={cancelInvite}
+        onClose={() => setCancelling(null)}
         isLoading={busy}
       />
 

@@ -148,15 +148,15 @@ test('4. Reserva pública desde la página de la empresa', async ({ page }) => {
   await page.getByRole('button', { name: 'Continuar' }).click();
 
   await expect(page.getByRole('heading', { name: '¿Cuándo?' })).toBeVisible();
-  const days = page.locator('[data-days] button[data-day]:enabled');
+  await expect(page.locator('[data-days] button[data-day]:not([data-day-state])')).toHaveCount(0);
   const slot = page.locator('main').getByRole('button', { name: /^\d{2}:\d{2}$/ }).first();
+  const open = await page.locator('[data-days] button[data-day]:enabled:not([aria-pressed="true"])').evaluateAll((list) => list.map((day) => day.getAttribute('data-day')));
 
-  for (let i = 1; i < 7; i++) {
-    const dd = ((await days.nth(i).getAttribute('data-day')) ?? '').slice(8, 10);
-    const loaded = page.waitForResponse((r) => r.url().includes(`/public/booking/${data.tenant.slug}/availability`) && new RegExp(`date=\\d{4}-\\d{2}-${dd}`).test(r.url()));
-    await days.nth(i).click();
-    await loaded;
-    await expect(page.getByText('Buscando horarios...')).toHaveCount(0);
+  for (const date of open) {
+    const day = page.locator(`[data-days] button[data-day="${date}"]`);
+    await day.click();
+    await expect(day).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-times], [data-no-times]')).toBeVisible();
     if (await slot.isVisible()) break;
   }
 

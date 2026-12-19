@@ -118,18 +118,18 @@ describe('comprobantes', function () {
             ->assertStatus(422)
             ->assertJsonValidationErrors('ruc');
 
-        $this->pay($this->co, $venta['id'], ['method' => 'card', 'amount' => 118, 'doc_type' => 'factura', 'ruc' => '20123456789'])
+        $this->pay($this->co, $venta['id'], ['method' => 'card', 'amount' => 118, 'doc_type' => 'factura', 'ruc' => '20123456786'])
             ->assertStatus(422)
             ->assertJsonValidationErrors('business_name');
 
-        $this->pay($this->co, $venta['id'], ['method' => 'card', 'amount' => 118, 'doc_type' => 'factura', 'ruc' => '20123456789', 'business_name' => 'Cliente SAC'])
+        $this->pay($this->co, $venta['id'], ['method' => 'card', 'amount' => 118, 'doc_type' => 'factura', 'ruc' => '20123456786', 'business_name' => 'Cliente SAC'])
             ->assertOk();
 
         $factura = DB::table('invoices')->where('sale_id', $venta['id'])->first();
 
         expect($factura->doc_type)->toBe('factura')
             ->and($factura->serie)->toBe('F001')
-            ->and($factura->customer_doc_number)->toBe('20123456789');
+            ->and($factura->customer_doc_number)->toBe('20123456786');
     });
 
     it('sin el módulo de facturación emite un ticket interno', function () {

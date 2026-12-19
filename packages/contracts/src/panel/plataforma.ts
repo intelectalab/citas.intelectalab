@@ -653,6 +653,15 @@ export interface components {
                 key_notice: string | null;
                 key_warning: string | null;
             };
+            ruc: {
+                on: boolean;
+                provider: string | null;
+                token_saved: string | null;
+                providers: {
+                    key: string;
+                    label: string;
+                }[];
+            };
             log: components["schemas"]["IntegrationLogEntry"][];
         };
         /** @enum {string} */

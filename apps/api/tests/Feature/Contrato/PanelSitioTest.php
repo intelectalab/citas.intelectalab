@@ -55,6 +55,17 @@ it('los ajustes y el blog de la consola siguen el contrato', function () {
     $this->assertContrato($lista, 'sitio', 'AdminPostsList');
 });
 
+it('las páginas de rubro de la consola siguen el contrato', function () {
+    Storage::fake(config('filesystems.default'));
+    $this->as($this->admin);
+    $this->assertContrato($this->getJson('/api/admin/web/rubros')->assertOk()->json(), 'sitio', 'RubroPagesList');
+    $pagina = $this->getJson('/api/admin/web/rubros/salon')->assertOk()->json();
+    $this->assertContrato($pagina, 'sitio', 'RubroPageData');
+    $this->assertContrato($this->putJson('/api/admin/web/rubros/salon', ['h1' => 'Otro título'] + $pagina['values'])->assertOk()->json(), 'sitio', 'RubroPageData');
+    $this->assertContrato($this->post('/api/admin/web/rubros/salon/image', ['file' => UploadedFile::fake()->image('salon.png', 1200, 630)], ['Accept' => 'application/json'])->assertOk()->json(), 'sitio', 'RubroPageData');
+    $this->assertContrato($this->getJson('/api/web/rubros/salon')->assertOk()->json(), 'sitio', 'BusinessTypePage');
+});
+
 it('los cupones de planes, el embudo y los interesados de la consola siguen el contrato', function () {
     $this->as($this->admin);
 

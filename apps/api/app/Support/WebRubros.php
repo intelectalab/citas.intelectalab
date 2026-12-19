@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\PlatformSetting;
+
 class WebRubros
 {
     public const GROUP_BENEFITS = [
@@ -127,7 +129,11 @@ class WebRubros
         ],
     ];
 
-    public static function content(string $slug): ?array
+    public const TEXT_KEYS = ['h1', 'sub', 'pains', 'feats', 'plan', 'faq'];
+
+    public const SEO_KEYS = ['seo_title', 'seo_description', 'canonical', 'noindex'];
+
+    public static function original(string $slug): ?array
     {
         $row = self::CONTENT[$slug] ?? null;
 
@@ -142,6 +148,91 @@ class WebRubros
             'feats' => array_map(fn ($f) => ['title' => $f[0], 'text' => $f[1]], $row['feats']),
             'plan'  => self::PLAN[$row['plan']] ?? null,
             'faq'   => array_map(fn ($q) => ['q' => $q[0], 'a' => $q[1]], $row['faq']),
+        ];
+    }
+
+    public static function stored(string $slug): array
+    {
+        $all = PlatformSetting::value('site_rubros');
+        $row = is_array($all) ? ($all[$slug] ?? null) : null;
+
+        return is_array($row) ? $row : [];
+    }
+
+    public static function store(string $slug, array $row): void
+    {
+        $all = PlatformSetting::value('site_rubros');
+        $all = is_array($all) ? $all : [];
+        $row = array_filter($row, fn ($value) => $value !== null && $value !== false);
+
+        if ($row) {
+            $all[$slug] = $row + ['updated_at' => now()->toIso8601String()];
+        } else {
+            unset($all[$slug]);
+        }
+
+        PlatformSetting::put(['site_rubros' => $all]);
+    }
+
+    public static function edited(string $slug): bool
+    {
+        return (bool) array_intersect_key(self::stored($slug), array_flip(self::TEXT_KEYS));
+    }
+
+    public static function content(string $slug): ?array
+    {
+        return self::edited($slug)
+            ? array_merge(
+                ['h1' => '', 'sub' => '', 'pains' => [], 'feats' => [], 'plan' => null, 'faq' => []],
+                array_intersect_key(self::stored($slug), array_flip(self::TEXT_KEYS)),
+            )
+            : self::original($slug);
+    }
+
+    private static function clip(string $text, int $max = 160): string
+    {
+        $clean = trim((string) preg_replace('/\s+/u', ' ', $text));
+
+        if (mb_strlen($clean) <= $max) {
+            return $clean;
+        }
+
+        $cut = mb_substr($clean, 0, $max - 1);
+        $space = mb_strrpos($cut, ' ');
+
+        return rtrim($space !== false && $space > 80 ? mb_substr($cut, 0, $space) : $cut, ' ,.;:') . '…';
+    }
+
+    public static function seoDefaults(string $shortName, ?string $description, array $vocabulary): array
+    {
+        $short = mb_strtolower($shortName);
+        $clients = mb_strtolower((string) ($vocabulary['clients'] ?? '') ?: 'clientes');
+        $product = (string) PlatformSetting::value('product_name');
+
+        return [
+            'title'       => "Software para {$short}: agenda y {$clients}",
+            'description' => self::clip(trim((string) $description) . " Agenda en línea, recordatorios, fichas y caja para tu {$short} con {$product}. Prueba gratis."),
+        ];
+    }
+
+    public static function imageUrl(string $slug): ?string
+    {
+        $path = self::stored($slug)['image_path'] ?? null;
+
+        return $path ? rtrim((string) config('app.url'), '/') . "/api/web/rubros/{$slug}/image?v=" . substr(md5($path), 0, 8) : null;
+    }
+
+    public static function seo(string $slug, string $shortName, ?string $description, array $vocabulary): array
+    {
+        $stored = self::stored($slug);
+        $defaults = self::seoDefaults($shortName, $description, $vocabulary);
+
+        return [
+            'title'       => $stored['seo_title'] ?? $defaults['title'],
+            'description' => $stored['seo_description'] ?? $defaults['description'],
+            'canonical'   => $stored['canonical'] ?? null,
+            'noindex'     => (bool) ($stored['noindex'] ?? false),
+            'image_url'   => self::imageUrl($slug),
         ];
     }
 }

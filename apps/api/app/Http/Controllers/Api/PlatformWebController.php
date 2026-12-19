@@ -254,6 +254,10 @@ class PlatformWebController extends Controller
 
     public function updateSettings(Request $request)
     {
+        if (is_string($request->input('google_verification')) && preg_match('/content=["\']([^"\']+)["\']/i', $request->input('google_verification'), $found)) {
+            $request->merge(['google_verification' => $found[1]]);
+        }
+
         $values = $request->validate([
             'url'              => 'nullable|url|max:190',
             'phone'            => 'nullable|string|max:30',
@@ -262,6 +266,7 @@ class PlatformWebController extends Controller
             'email'            => 'nullable|email|max:190',
             'seo_title'        => 'nullable|string|max:70',
             'seo_description'  => 'nullable|string|max:' . WebPosts::SEO_DESCRIPTION_MAX,
+            'google_verification' => ['nullable', 'string', 'regex:/^[A-Za-z0-9_-]{20,100}$/'],
             'rubros_title'     => 'required|string|max:120',
             'rubros_text'      => 'nullable|string|max:300',
             'pricing_title'    => 'required|string|max:120',
@@ -326,6 +331,7 @@ class PlatformWebController extends Controller
             'url.url'            => 'Escribe la dirección completa, por ejemplo https://www.tusitio.com.',
             'whatsapp.regex'     => 'Escribe el WhatsApp solo con números, con el código del país (ej. +51 999 888 777).',
             'ga4_id.regex'       => 'El código de Google Analytics empieza con G- (ej. G-AB12CD34EF).',
+            'google_verification.regex' => 'Pega el código que te da Google Search Console en «Etiqueta HTML», tal como lo copias.',
             'meta_pixel_id.regex' => 'El número del píxel de Meta lleva solo números.',
             'seo_description.max' => 'La descripción para buscadores no debe pasar de ' . WebPosts::SEO_DESCRIPTION_MAX . ' caracteres.',
             'faq.*.q.required'   => 'Cada pregunta frecuente necesita su pregunta.',

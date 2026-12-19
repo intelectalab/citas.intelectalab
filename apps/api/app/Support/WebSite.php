@@ -30,6 +30,7 @@ class WebSite
             'whatsapp_message' => 'Hola, quiero saber más de {producto}.',
             'email'            => null,
             'seo_title'        => null,
+            'google_verification' => null,
             'seo_description'  => null,
             'rubros_title'     => 'Hecho para tu rubro',
             'rubros_text'      => 'Cada tipo de negocio empieza con sus servicios, sus palabras y sus reglas listas.',
@@ -152,6 +153,7 @@ class WebSite
             'whatsapp_message' => self::fill((string) $site['whatsapp_message']),
             'email'            => $site['email'] ?: $values['support_email'],
             'seo_title'        => $site['seo_title'],
+            'google_verification' => $site['google_verification'],
             'seo_description'  => $site['seo_description'],
             'texts'            => array_intersect_key($site, array_flip(['rubros_title', 'rubros_text', 'pricing_title', 'pricing_text', 'cta_title', 'cta_text'])),
             'contact_form'     => (bool) $site['contact_form'],
@@ -271,6 +273,7 @@ class WebSite
                         ? ['name' => $record['name'] ?? 'Ficha de atención', 'fields' => collect($record['fields'])->pluck('label')->filter()->take(10)->values()->all()]
                         : null;
                     $row['content'] = WebRubros::content($type->slug);
+                    $row['seo'] = WebRubros::seo($type->slug, $type->short_name ?: $type->name, $type->description, $vocabulary);
                 }
 
                 return $row;

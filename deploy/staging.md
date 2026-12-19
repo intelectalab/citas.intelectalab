@@ -106,7 +106,9 @@ INP solo se mide con personas reales tocando la página; en una prueba automáti
 
 Si falta la variable `STAGING_URL`, el trabajo no mide nada y deja un aviso amarillo; no pone el flujo en rojo. Los informes completos quedan como artefacto `lighthouse-staging` (30 días).
 
-Para medir desde una computadora (carpeta del repositorio):
+La velocidad también se mide sin staging: el flujo `recorridos.yml` la revisa en una copia temporal después de los recorridos (informe `informe-velocidad`). En una computadora, desde la carpeta `e2e`: `node run.mjs --solo-velocidad`.
+
+Para medir staging desde una computadora (carpeta del repositorio):
 
 ```powershell
 npx --yes @lhci/cli@0.17 autorun --config=.lighthouserc.yml --collect.url=https://staging.citaspro360.com/ --collect.url=https://staging.citaspro360.com/precios

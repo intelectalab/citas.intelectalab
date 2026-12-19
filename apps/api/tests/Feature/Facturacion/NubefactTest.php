@@ -41,7 +41,7 @@ beforeEach(function () {
         return [$venta['id'], DB::table('invoices')->where('sale_id', $venta['id'])->where('doc_type', $tipo)->first()];
     };
 
-    $this->operaciones = fn () => collect(Http::recorded())->map(fn ($pair) => $pair[0]->data()['operacion'] ?? null)->values()->all();
+    $this->operaciones = fn () => collect(Http::recorded())->map(fn ($pair) => $pair[0]->data()['operacion'] ?? null)->filter()->values()->all();
 });
 
 it('sin proveedor conectado sigue simulando y no llama a nadie', function () {
@@ -111,13 +111,13 @@ it('una boleta pagada se envía a Nubefact con IGV y totales cuadrados y guarda 
 
 it('una factura va con tipo 1 y el RUC del cliente', function () {
     ($this->conectar)()->assertOk();
-    [, $factura] = ($this->ventaPagada)('factura', ['ruc' => '20123456789', 'business_name' => 'Empresa Cliente SAC']);
+    [, $factura] = ($this->ventaPagada)('factura', ['ruc' => '20123456786', 'business_name' => 'Empresa Cliente SAC']);
 
     $envio = collect(Http::recorded())->first(fn ($pair) => ($pair[0]->data()['operacion'] ?? '') === 'generar_comprobante')[0]->data();
     expect($factura->serie)->toBe('F001')
         ->and($envio['tipo_de_comprobante'])->toBe(1)
         ->and($envio['cliente_tipo_de_documento'])->toBe('6')
-        ->and($envio['cliente_numero_de_documento'])->toBe('20123456789')
+        ->and($envio['cliente_numero_de_documento'])->toBe('20123456786')
         ->and($envio['cliente_denominacion'])->toBe('Empresa Cliente SAC');
 });
 

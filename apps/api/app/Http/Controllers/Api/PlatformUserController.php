@@ -35,13 +35,15 @@ class PlatformUserController extends Controller
 
     public function index(Request $request)
     {
-        $users = User::whereNull('tenant_id')->with('roles')->orderBy('first_name')->orderBy('last_name')->get()
+        $accounts = User::whereNull('tenant_id')->with('roles')->orderBy('first_name')->orderBy('last_name')->get()
             ->filter(fn (User $user) => $user->isPlatformUser())
-            ->map(fn (User $user) => $this->present($user, $request->user()))
             ->values();
+        $invites = $this->latestInvites($accounts->pluck('id')->all());
+        $users = $accounts->map(fn (User $user) => $this->present($user, $request->user(), $invites[$user->id] ?? null))->values();
 
         return response()->json([
-            'users'      => $users,
+            'users'       => $users,
+            'invitations' => $this->invitations($accounts, $invites),
             'roles'      => collect(self::ROLES)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
             'mail_ready' => PlatformMail::ready() && AccountSecurity::ready(),
         ]);
@@ -73,7 +75,7 @@ class PlatformUserController extends Controller
         $this->audit($request, 'platform.user_created', $user, null, ['email' => $user->email, 'role' => $data['role']]);
 
         return response()->json([
-            'user'               => $this->present($user->fresh('roles'), $request->user()),
+            'user'               => $this->presentFresh($user, $request->user()),
             'temporary_password' => $sent ? null : $password,
             'message'            => $sent
                 ? "Le enviamos a {$user->email} un enlace para crear su contraseña. Vale " . AccountSecurity::INVITE_DAYS . ' días.'
@@ -114,7 +116,7 @@ class PlatformUserController extends Controller
 
         $this->audit($request, 'platform.user_updated', $target, $before, ['email' => $target->email, 'role' => $data['role'], 'status' => $status]);
 
-        return response()->json(['user' => $this->present($target->fresh('roles'), $me)]);
+        return response()->json(['user' => $this->presentFresh($target, $me)]);
     }
 
     public function password(Request $request, string $user)
@@ -145,6 +147,75 @@ class PlatformUserController extends Controller
         $this->audit($request, 'platform.user_invited', $target, null, ['email' => $target->email]);
 
         return response()->json(['message' => "Le enviamos la invitación a {$target->email}. El enlace vale " . AccountSecurity::INVITE_DAYS . ' días.']);
+    }
+
+    public function cancelInvite(Request $request, string $user)
+    {
+        $target = $this->find($user);
+        $cancelled = DB::table('account_tokens')->where('kind', 'invite')->where('account_type', 'user')->where('account_id', $target->id)
+            ->whereNull('used_at')->where('expires_at', '>', now())->update(['used_at' => now()]);
+        abort_unless($cancelled > 0, 422, 'Esa invitación ya no está pendiente: venció, la aceptó o ya la anularon.');
+        $this->audit($request, 'platform.invite_cancelled', $target, null, ['email' => $target->email]);
+
+        return response()->json(['message' => "Anulamos la invitación de {$target->email}. El enlace que recibió ya no sirve."]);
+    }
+
+    private function latestInvites(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = DB::table('account_tokens')->where('kind', 'invite')->where('account_type', 'user')->whereIn('account_id', $ids)
+            ->orderByRaw('used_at IS NULL DESC')->orderByDesc('created_at')->orderByDesc('used_at')->get(['account_id', 'expires_at', 'used_at', 'sent_at', 'created_at'])
+            ->unique('account_id');
+
+        $events = DB::table('audit_events')->whereNull('tenant_id')->where('entity_type', 'user')->whereIn('entity_id', $ids)
+            ->whereIn('action', ['platform.user_created', 'platform.user_invited', 'platform.invite_cancelled', 'auth.invite_accepted', 'auth.password_reset'])
+            ->orderByDesc('created_at')->get(['entity_id', 'action', 'actor_user_id', 'actor_name', 'created_at'])
+            ->groupBy('entity_id');
+
+        $names = User::whereIn('id', $events->flatten(1)->pluck('actor_user_id')->filter()->unique()->all())->get(['id', 'first_name', 'last_name'])
+            ->mapWithKeys(fn (User $u) => [$u->id => trim($u->first_name . ' ' . $u->last_name)]);
+
+        $result = [];
+
+        foreach ($rows as $row) {
+            $sent = \Illuminate\Support\Carbon::parse($row->sent_at ?? $row->created_at);
+            $log = collect($events[$row->account_id] ?? []);
+            $after = fn (array $actions) => $log->first(fn ($e) => in_array($e->action, $actions, true) && \Illuminate\Support\Carbon::parse($e->created_at)->gte($sent->copy()->subMinute()));
+            $sender = $log->first(fn ($e) => in_array($e->action, ['platform.user_invited', 'platform.user_created'], true) && \Illuminate\Support\Carbon::parse($e->created_at)->lte($sent->copy()->addMinute()));
+
+            if ($row->used_at === null) {
+                $state = \Illuminate\Support\Carbon::parse($row->expires_at)->isFuture() ? 'pending' : 'expired';
+            } else {
+                $state = $after(['auth.invite_accepted', 'auth.password_reset']) ? 'accepted' : 'cancelled';
+            }
+
+            $result[$row->account_id] = [
+                'state'      => $state,
+                'sent_at'    => $sent->toIso8601String(),
+                'expires_at' => \Illuminate\Support\Carbon::parse($row->expires_at)->toIso8601String(),
+                'closed_at'  => $row->used_at ? \Illuminate\Support\Carbon::parse($row->used_at)->toIso8601String() : null,
+                'sent_by'    => $sender ? ($names[$sender->actor_user_id] ?? $sender->actor_name) : null,
+            ];
+        }
+
+        return $result;
+    }
+
+    private function invitations($accounts, array $invites): array
+    {
+        $order = ['pending' => 0, 'expired' => 1, 'cancelled' => 2, 'accepted' => 3];
+
+        return $accounts->filter(fn (User $u) => isset($invites[$u->id]))
+            ->map(function (User $u) use ($invites) {
+                $role = $this->roleOf($u);
+
+                return ['user_id' => $u->id, 'name' => trim($u->first_name . ' ' . $u->last_name), 'email' => $u->email, 'role' => $role, 'role_label' => self::ROLES[$role], 'account_active' => $u->status === 'active'] + $invites[$u->id];
+            })
+            ->sortBy([fn ($a, $b) => $order[$a['state']] <=> $order[$b['state']], fn ($a, $b) => strcmp($b['sent_at'], $a['sent_at'])])
+            ->values()->all();
     }
 
     private function validated(Request $request, ?User $target = null): array
@@ -194,9 +265,15 @@ class PlatformUserController extends Controller
         }
     }
 
-    private function present(User $user, ?User $me): array
+    private function presentFresh(User $user, ?User $me): array
+    {
+        return $this->present($user->fresh('roles'), $me, $this->latestInvites([$user->id])[$user->id] ?? null);
+    }
+
+    private function present(User $user, ?User $me, ?array $invite = null): array
     {
         $role = $this->roleOf($user);
+        $waiting = $invite && in_array($invite['state'], ['pending', 'expired'], true) && $user->last_login_at === null;
 
         return [
             'id'                   => $user->id,
@@ -211,6 +288,8 @@ class PlatformUserController extends Controller
             'must_change_password' => (bool) ($user->must_change_password ?? false),
             'locked'               => AccountSecurity::ready() && (bool) AccountSecurity::lockedMinutes($user),
             'is_me'                => $me !== null && $me->id === $user->id,
+            'invite_state'         => $waiting ? $invite['state'] : null,
+            'invite_expires_at'    => $waiting ? $invite['expires_at'] : null,
         ];
     }
 

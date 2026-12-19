@@ -141,6 +141,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ruc/{ruc}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Datos de un RUC en SUNAT para la factura */
+        get: operations["rucLookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/preview": {
         parameters: {
             query?: never;
@@ -264,6 +281,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        RucLookup: {
+            /** @enum {string} */
+            state: "off" | "invalid" | "found" | "not_found" | "unavailable";
+            name: string | null;
+            address: string | null;
+            status: string | null;
+            condition: string | null;
+            message: string | null;
+        };
         ReconciliationSaved: {
             ok: boolean;
             count: number;
@@ -1596,6 +1622,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoadedCart"];
+                };
+            };
+        };
+    };
+    rucLookup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruc: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RucLookup"];
                 };
             };
         };

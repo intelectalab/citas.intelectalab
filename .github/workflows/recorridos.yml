@@ -78,11 +78,11 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
-      - name: Correr los recorridos
+      - name: Correr los recorridos y medir la velocidad
         working-directory: e2e
         env:
           E2E_PG_CONTAINER: ${{ job.services.postgres.id }}
-        run: node run.mjs
+        run: node run.mjs --velocidad
 
       - name: Informe de Playwright
         if: failure()
@@ -93,3 +93,13 @@ jobs:
             e2e/playwright-report
             e2e/test-results
           retention-days: 7
+
+      - name: Informe de velocidad
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe-velocidad
+          path: .lighthouseci
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14

@@ -73,7 +73,8 @@ export interface paths {
         put?: never;
         /** Enviarle por correo un enlace para crear su contraseña */
         post: operations["platformUserInvite"];
-        delete?: never;
+        /** Anular la invitación pendiente (el enlace deja de servir) */
+        delete: operations["platformUserCancelInvite"];
         options?: never;
         head?: never;
         patch?: never;
@@ -103,9 +104,27 @@ export interface components {
             must_change_password: boolean;
             locked: boolean;
             is_me: boolean;
+            /** @enum {string|null} */
+            invite_state: "pending" | "expired" | null;
+            invite_expires_at: string | null;
+        };
+        PlatformInvitation: {
+            user_id: string;
+            name: string;
+            email: string;
+            role: components["schemas"]["PlatformRole"];
+            role_label: string;
+            account_active: boolean;
+            /** @enum {string} */
+            state: "pending" | "expired" | "cancelled" | "accepted";
+            sent_at: string;
+            expires_at: string;
+            closed_at: string | null;
+            sent_by: string | null;
         };
         PlatformUserList: {
             users: components["schemas"]["PlatformUser"][];
+            invitations: components["schemas"]["PlatformInvitation"][];
             roles: components["schemas"]["Option"][];
             mail_ready: boolean;
         };
@@ -252,6 +271,28 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Invitación enviada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformUserMessage"];
+                };
+            };
+        };
+    };
+    platformUserCancelInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitación anulada */
             200: {
                 headers: {
                     [name: string]: unknown;

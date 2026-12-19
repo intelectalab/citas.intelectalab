@@ -144,6 +144,100 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SiteSettingsData'
+  /admin/web/rubros:
+    get:
+      operationId: adminWebRubros
+      summary: Páginas de rubro del sitio
+      responses:
+        '200':
+          description: Páginas de rubro del sitio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RubroPagesList'
+  /admin/web/rubros/{slug}:
+    get:
+      operationId: adminWebRubro
+      summary: Textos y buscadores de la página de un rubro
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Textos y buscadores de la página de un rubro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RubroPageData'
+    put:
+      operationId: adminWebRubroUpdate
+      summary: Guarda la página de un rubro
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Guarda la página de un rubro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RubroPageData'
+  /admin/web/rubros/{slug}/texts:
+    delete:
+      operationId: adminWebRubroRestore
+      summary: Vuelve a los textos originales
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Vuelve a los textos originales
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RubroPageData'
+  /admin/web/rubros/{slug}/image:
+    post:
+      operationId: adminWebRubroImage
+      summary: Sube la imagen de la página
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Sube la imagen de la página
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RubroPageData'
+    delete:
+      operationId: adminWebRubroImageRemove
+      summary: Quita la imagen de la página
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quita la imagen de la página
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RubroPageData'
   /admin/web/posts:
     get:
       operationId: adminWebPosts
@@ -566,6 +660,9 @@ components:
         email:
           type: string
           nullable: true
+        google_verification:
+          type: string
+          nullable: true
         seo_title:
           type: string
           nullable: true
@@ -893,41 +990,132 @@ components:
                 type: string
           nullable: true
         content:
-          type: object
-          required: [h1, sub, pains, feats, plan, faq]
+          allOf:
+            - $ref: '#/components/schemas/RubroContent'
+          nullable: true
+        seo:
+          $ref: '#/components/schemas/RubroSeo'
+    RubroPageRow:
+      type: object
+      required: [slug, name, group, edited, has_seo, noindex, has_image, updated_at]
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        group:
+          type: string
+          nullable: true
+        edited:
+          type: boolean
+        has_seo:
+          type: boolean
+        noindex:
+          type: boolean
+        has_image:
+          type: boolean
+        updated_at:
+          type: string
+          nullable: true
+    RubroPagesList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RubroPageRow'
+    RubroPageValues:
+      allOf:
+        - $ref: '#/components/schemas/RubroContent'
+        - type: object
+          required: [seo_title, seo_description, canonical, noindex]
           properties:
-            h1:
-              type: string
-            sub:
-              type: string
-            pains:
-              type: array
-              items:
-                type: object
-                required: [before, after]
-                properties:
-                  before:
-                    type: string
-                  after:
-                    type: string
-            feats:
-              type: array
-              items:
-                type: object
-                required: [title, text]
-                properties:
-                  title:
-                    type: string
-                  text:
-                    type: string
-            plan:
+            seo_title:
               type: string
               nullable: true
-            faq:
-              type: array
-              items:
-                $ref: '#/components/schemas/SiteFaq'
+            seo_description:
+              type: string
+              nullable: true
+            canonical:
+              type: string
+              nullable: true
+            noindex:
+              type: boolean
+    RubroPageData:
+      type: object
+      required: [rubro, values, seo_defaults, image_url, plans]
+      properties:
+        rubro:
+          $ref: '#/components/schemas/RubroPageRow'
+        values:
+          $ref: '#/components/schemas/RubroPageValues'
+        seo_defaults:
+          type: object
+          required: [title, description]
+          properties:
+            title:
+              type: string
+            description:
+              type: string
+        image_url:
+          type: string
           nullable: true
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+    RubroSeo:
+      type: object
+      required: [title, description, canonical, noindex, image_url]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        canonical:
+          type: string
+          nullable: true
+        noindex:
+          type: boolean
+        image_url:
+          type: string
+          nullable: true
+    RubroContent:
+      type: object
+      required: [h1, sub, pains, feats, plan, faq]
+      properties:
+        h1:
+          type: string
+        sub:
+          type: string
+        pains:
+          type: array
+          items:
+            type: object
+            required: [before, after]
+            properties:
+              before:
+                type: string
+              after:
+                type: string
+        feats:
+          type: array
+          items:
+            type: object
+            required: [title, text]
+            properties:
+              title:
+                type: string
+              text:
+                type: string
+        plan:
+          type: string
+          nullable: true
+        faq:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteFaq'
     WebPost:
       type: object
       required: [id, slug, title, excerpt, business_type, business_type_name, seo_title, seo_description, cover_url, status, published_at, updated_at, author, reading_minutes, body, keyword, views]
@@ -1404,6 +1592,9 @@ components:
             whatsapp_message:
               type: string
             email:
+              type: string
+              nullable: true
+            google_verification:
               type: string
               nullable: true
             seo_title:

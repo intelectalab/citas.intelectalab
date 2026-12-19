@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import type { PublicPlan } from '@/features/subscriptions/components/PlanCard';
 import SitePlanCard from './SitePlanCard';
-import type { WebPlan } from '../web';
+import { freeMonthsLabel, yearlyFreeMonths, type WebPlan } from '../web';
 
 const RegisterModal = dynamic(() => import('@/features/subscriptions/components/RegisterModal').then((mod) => mod.RegisterModal), { ssr: false });
 
@@ -19,6 +19,8 @@ export default function PricingPlans({ plans: list, allowSignup, showToggle = tr
     const full = plan.price_monthly * 12;
     return full > 0 && plan.price_yearly > 0 ? Math.max(best, Math.round(((full - plan.price_yearly) / full) * 100)) : best;
   }, 0);
+  const freeMonths = yearlyFreeMonths(plans);
+  const yearlyOffer = freeMonths > 0 ? freeMonthsLabel(freeMonths) : bestSaving > 0 ? `ahorra hasta ${bestSaving} %` : '';
   const anyYearly = plans.some((plan) => plan.price_yearly > 0);
   const ordered = [...plans].sort((a, b) => a.price_monthly - b.price_monthly);
 
@@ -46,7 +48,7 @@ export default function PricingPlans({ plans: list, allowSignup, showToggle = tr
                 className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors cursor-pointer ${cycle === value ? 'bg-white text-brand-ink shadow-sm' : 'text-slate-500 hover:text-brand-ink'}`}
               >
                 {value === 'monthly' ? 'Mensual' : 'Anual'}
-                {value === 'yearly' && bestSaving > 0 && <span className="ml-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 rounded-full px-1.5 py-0.5">ahorra {bestSaving} %</span>}
+                {value === 'yearly' && yearlyOffer && <span className="ml-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 rounded-full px-1.5 py-0.5">{yearlyOffer}</span>}
               </button>
             ))}
           </div>
@@ -60,7 +62,7 @@ export default function PricingPlans({ plans: list, allowSignup, showToggle = tr
       </div>
 
       {cycle === 'yearly' && (
-        <p className="text-center text-xs text-slate-500" data-yearly-note>El pago anual se hace por adelantado y también puede ser por transferencia, Yape o Plin. Durante la prueba gratis no se cobra nada.</p>
+        <p className="text-center text-xs text-slate-500" data-yearly-note>{freeMonths > 0 && <strong className="font-bold text-brand-ink">Paga {12 - freeMonths} meses y usa 12. </strong>}El pago anual se hace por adelantado y también puede ser por transferencia, Yape o Plin. Durante la prueba gratis no se cobra nada.</p>
       )}
 
       {opened && createPortal(<RegisterModal isOpen={Boolean(selected)} onClose={() => setSelected(null)} selectedPlan={selected as never} />, document.body)}
