@@ -118,6 +118,7 @@ it('las claves de caché y de bloqueo de una empresa llevan su prefijo', functio
         'Support/TenantSites.php'                       => 'Guarda qué empresa vive en cada dirección (subdominio o dominio propio): es la guía pública de la plataforma, la clave ya es la dirección.',
         'Support/Captcha.php'                          => 'Cuenta intentos fallidos por conexión en el ingreso y al recuperar la contraseña, antes de saber la empresa.',
         'Support/RlsAudit.php'                         => 'Evita repetir en la bitácora de la plataforma el mismo uso del acceso a todas las empresas; la clave ya lleva la persona y la ruta.',
+        'Support/RucLookup.php'                        => 'Guarda los datos públicos de un RUC consultado en SUNAT y frena los avisos repetidos de falla de la integración de la plataforma; es igual para todas las empresas.',
     ];
     $missing = [];
 
