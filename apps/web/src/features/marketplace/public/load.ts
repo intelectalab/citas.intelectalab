@@ -12,6 +12,12 @@ export async function marketListing(slug: string): Promise<MarketListing | { red
   return webGet<MarketListing | { redirect: string }>(`/public/marketplace/listings/${slug}`);
 }
 
+export type ListingIdentity = { code: string | null; initials: string | null; brand: { logo: string | null } | null };
+
+export async function listingIdentity(slug: string): Promise<ListingIdentity | null> {
+  return webGet<ListingIdentity>(`/public/booking/${slug}`);
+}
+
 export async function marketFilters(): Promise<MarketFilters | null> {
   return webGet<MarketFilters>('/public/marketplace/filters');
 }

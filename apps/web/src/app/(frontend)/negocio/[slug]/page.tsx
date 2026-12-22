@@ -6,7 +6,8 @@ import { AtSign, CalendarCheck, Clock, Globe, MapPin, MessageCircle, Music2, Nav
 import TileMap from '@/features/marketplace/TileMap';
 import { clip, jsonLd, siteUrl } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
-import { marketListing, marketStatus } from '@/features/marketplace/public/load';
+import ListingShell from '@/features/marketplace/public/ListingShell';
+import { listingIdentity, marketListing, marketStatus } from '@/features/marketplace/public/load';
 import { RatingBadge, StarRow } from '@/features/marketplace/public/Stars';
 import OpenNow from '@/features/marketplace/public/OpenNow';
 import LiveSlots from '@/features/marketplace/public/LiveSlots';
@@ -55,7 +56,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const url = `/negocio/${data.listing.slug}`;
   const images = data.listing.cover ? [{ url: data.listing.cover }] : undefined;
 
-  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, type: 'website', images } };
+  return { title: { absolute: title }, description, alternates: { canonical: url }, openGraph: { title, description, url, type: 'website', images } };
 }
 
 function tileClass(index: number, count: number): string {
@@ -78,6 +79,7 @@ export default async function ListingPage({ params }: Params) {
   const { slug } = await params;
   const [data, status, { site }] = await Promise.all([load(slug), marketStatus(), getSite()]);
   const card = data.listing;
+  const identity = await listingIdentity(bookingSlug(card.booking_path));
   const url = await siteUrl(site);
   const pageUrl = `${url}/negocio/${card.slug}`;
   const main = card.locations[0] ?? null;
@@ -86,7 +88,6 @@ export default async function ListingPage({ params }: Params) {
   const groups = groupServices(data.services);
   const points = card.locations.flatMap((place, index) => (place.latitude !== null && place.longitude !== null ? [{ latitude: place.latitude, longitude: place.longitude, label: place.name, id: String(index) }] : []));
   const today = limaNow().day;
-  const searchOpen = data.search_open ?? status.search_open;
   const totalStars = Object.values(data.stars).reduce((sum, value) => sum + value, 0);
   const socials = (Object.keys(SOCIAL_NAMES) as (keyof typeof SOCIAL_NAMES)[]).filter((key) => data.socials[key]);
   const from = price(card.price_from, card.currency);
@@ -121,28 +122,13 @@ export default async function ListingPage({ params }: Params) {
       potentialAction: { '@type': 'ReserveAction', target: `${url}${card.booking_path}` },
       sameAs: socials.filter((key) => key !== 'whatsapp').map((key) => socialUrl(key, data.socials[key] as string)),
     },
-    {
-      '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Inicio', item: url },
-        ...(searchOpen ? [{ '@type': 'ListItem', position: 2, name: 'Buscar', item: `${url}/buscar` }] : []),
-        { '@type': 'ListItem', position: searchOpen ? 3 : 2, name: card.name, item: pageUrl },
-      ],
-    },
   ];
 
   return (
-    <>
+    <ListingShell site={site} name={card.name} logo={identity?.brand?.logo ?? null} initials={identity?.initials || card.name.slice(0, 1).toUpperCase()} bookingPath={card.booking_path} complaintsCode={identity?.code ?? null}>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(schema)} />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-28 md:pb-16 space-y-5" data-market-listing={card.slug}>
-        <nav aria-label="Ruta" className="text-xs text-slate-500">
-          <Link href="/" className="hover:text-brand-ink">Inicio</Link>
-          {searchOpen && <> / <Link href="/buscar" className="hover:text-brand-ink">Buscar</Link></>}
-          {' / '}<span aria-current="page">{card.name}</span>
-        </nav>
-
         {photos.length > 0 ? (
           <div className="-mx-4 sm:mx-0" data-market-gallery>
             <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory px-4 sm:px-0 md:grid md:grid-cols-4 md:grid-rows-2 md:overflow-visible md:h-[26rem]">
@@ -348,8 +334,7 @@ export default async function ListingPage({ params }: Params) {
               </section>
             )}
 
-            <div className="flex items-center justify-between gap-3 px-1 text-xs text-slate-500">
-              <span>Ficha publicada en {site.product_name}</span>
+            <div className="flex justify-end px-1 text-xs text-slate-500">
               <ReportButton slug={card.slug} reasons={status.reasons} />
             </div>
           </aside>
@@ -361,6 +346,6 @@ export default async function ListingPage({ params }: Params) {
           <CalendarCheck size={17} /> Reservar{from ? ` · desde ${from}` : ''}
         </Link>
       </div>
-    </>
+    </ListingShell>
   );
 }
