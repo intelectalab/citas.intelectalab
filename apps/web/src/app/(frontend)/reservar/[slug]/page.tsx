@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import PublicBookingPage from '@/features/booking/components/PublicBookingPage';
-import { siteOfSlug } from '@/features/web/web';
+import { siteOfSlug } from '@/features/web/api';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;

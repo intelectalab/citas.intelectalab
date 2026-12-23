@@ -429,6 +429,28 @@ export interface components {
             branches: components["schemas"]["ListOption"][];
             methods: components["schemas"]["ListOption"][];
         };
+        InvoicesPage: {
+            data: components["schemas"]["Invoice"][];
+            total: number;
+            current_page: number;
+            per_page: number;
+            last_page: number;
+            counts: {
+                all: number;
+                attention: number;
+                credit: number;
+                voided: number;
+                today: number;
+                accepted: number;
+                simulated: number;
+                rejected: number;
+                pending: number;
+            };
+            can_manage: boolean;
+            can_issue: boolean;
+            provider: string;
+            not_ready: string | null;
+        };
         InvoicesList: {
             invoices: components["schemas"]["Invoice"][];
             can_manage?: boolean;
@@ -615,6 +637,7 @@ export interface components {
                 sessions: {
                     id: string;
                     register_name: string;
+                    opened_by_name: string | null;
                 }[];
             };
             doc_types: {
@@ -811,6 +834,20 @@ export interface components {
             branch_name: string | null;
             session: components["schemas"]["CashSession"] | null;
         };
+        CashSessionsPage: {
+            data: components["schemas"]["CashSession"][];
+            total: number;
+            current_page: number;
+            per_page: number;
+            last_page: number;
+            counts: {
+                all: number;
+                squared: number;
+                difference: number;
+                review: number;
+                reviewed: number;
+            };
+        };
         CashBoardData: {
             can_manage: boolean;
             tolerance: number;
@@ -961,9 +998,21 @@ export interface components {
             cash_sessions: {
                 id: string;
                 register_name: string;
+                opened_by_name: string | null;
             }[];
             can_approve?: boolean;
             refund_approval_over?: number;
+            refund_open?: {
+                /** @enum {string} */
+                state: "processing" | "uncertain" | "to_register" | "waiting";
+                amount: number;
+                done: number;
+                gateways: string[];
+                can_finish: boolean;
+                can_confirm: boolean;
+                message: string;
+            } | null;
+            refund_notice?: string | null;
             refund_requests?: components["schemas"]["RefundRequest"][];
             penalty_notice?: string | null;
             commissions?: components["schemas"]["SaleCommission"][] | null;
@@ -1457,7 +1506,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CashBoardData"];
+                    "application/json": components["schemas"]["CashBoardData"] | components["schemas"]["CashSessionsPage"];
                 };
             };
         };
@@ -1787,7 +1836,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InvoicesList"];
+                    "application/json": components["schemas"]["InvoicesList"] | components["schemas"]["InvoicesPage"];
                 };
             };
         };

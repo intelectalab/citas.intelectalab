@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import LinkPageView, { type LinkData } from '@/features/booking/components/LinkPageView';
-import { jsonLd, siteUrl, webGet } from '@/features/web/web';
+import { webGet } from '@/features/web/api';
+import { jsonLd, siteUrl } from '@/features/web/web';
 
 interface LinkSeo {
   name: string;

@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Clock } from 'lucide-react';
 import { PostCards, SignupBand } from '@/features/web/components/Sections';
-import { jsonLd, shortDate, siteUrl, webGet, type WebPost } from '@/features/web/web';
+import { webFind } from '@/features/web/api';
+import { jsonLd, shortDate, siteUrl, type WebPost } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
 import { sanitizeHtml } from '@/lib/richText';
 
@@ -13,7 +14,7 @@ export const revalidate = 60;
 type Payload = SitioSchemas['BlogPostPage'];
 
 async function load(slug: string): Promise<Payload | null> {
-  return webGet<Payload>(`/web/blog/${encodeURIComponent(slug)}`);
+  return webFind<Payload>(`/web/blog/${encodeURIComponent(slug)}`);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

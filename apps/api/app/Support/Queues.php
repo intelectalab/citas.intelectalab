@@ -35,6 +35,10 @@ class Queues
 
     public static function run(object $job, callable $fallback, ?string $tenantId = null): void
     {
+        if (GatewayRefunds::rehearsing()) {
+            return;
+        }
+
         if (self::supervised()) {
             dispatch($job);
 

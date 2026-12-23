@@ -21,6 +21,9 @@ export interface ServerPaging<T> {
   fetchAll: (limit: number, onProgress?: (done: number) => void) => Promise<T[]>;
   fresh?: number;
   onShowFresh?: () => void;
+  failed?: boolean;
+  error?: string;
+  retry?: () => void;
 }
 
 export interface ServerPage<R> {
@@ -51,6 +54,7 @@ export function useServerList<T, P extends ServerPage<unknown> = ServerPage<T>>(
   params,
   map,
   enabled = true,
+  errorMessage,
   onError,
   onSuccess,
   rowKey,
@@ -59,6 +63,7 @@ export function useServerList<T, P extends ServerPage<unknown> = ServerPage<T>>(
   params: Record<string, unknown>;
   map?: (row: P['data'][number]) => T;
   enabled?: boolean;
+  errorMessage?: (error: unknown) => string;
   onError?: (error: unknown) => void;
   onSuccess?: (response: P) => void;
   rowKey?: (row: T) => string | number;
@@ -68,16 +73,20 @@ export function useServerList<T, P extends ServerPage<unknown> = ServerPage<T>>(
   const [rows, setRows] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [fresh, setFresh] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState('');
   const pending = useRef<T[] | null>(null);
   const rowsRef = useRef<T[]>([]);
   const seq = useRef(0);
   const mapRef = useRef(map);
   const errorRef = useRef(onError);
+  const messageRef = useRef(errorMessage);
   const successRef = useRef(onSuccess);
 
   useEffect(() => {
     mapRef.current = map;
     errorRef.current = onError;
+    messageRef.current = errorMessage;
     successRef.current = onSuccess;
     rowsRef.current = rows;
   });
@@ -97,6 +106,8 @@ export function useServerList<T, P extends ServerPage<unknown> = ServerPage<T>>(
     fetchPage(query)
       .then(({ data, list }) => {
         if (id !== seq.current) return;
+        setFailed(false);
+        setError('');
         setResponse(data);
         successRef.current?.(data);
         const current = rowsRef.current;
@@ -115,6 +126,10 @@ export function useServerList<T, P extends ServerPage<unknown> = ServerPage<T>>(
       })
       .catch((error) => {
         if (id !== seq.current) return;
+        if (mode === 'replace' || !rowsRef.current.length) {
+          setFailed(true);
+          setError(messageRef.current?.(error) ?? '');
+        }
         errorRef.current?.(error);
       })
       .finally(() => {
@@ -159,6 +174,9 @@ export function useServerList<T, P extends ServerPage<unknown> = ServerPage<T>>(
     fetchAll,
     fresh,
     onShowFresh: showFresh,
+    failed,
+    error,
+    retry: () => load('replace'),
   };
 
   return {

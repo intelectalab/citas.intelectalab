@@ -131,6 +131,22 @@ export interface components {
         DeletedPlan: {
             kept: boolean;
         };
+        MembershipsPage: {
+            data: components["schemas"]["CustomerMembership"][];
+            total: number;
+            current_page: number;
+            per_page: number;
+            last_page: number;
+            counts: {
+                all: number;
+                active: number;
+                expiring: number;
+                grace: number;
+                expired: number;
+            };
+            monthly: number;
+            plan_names: string[];
+        };
         MembershipsBoardData: {
             currency: string;
             memberships: components["schemas"]["CustomerMembership"][];
@@ -310,7 +326,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MembershipsBoardData"];
+                    "application/json": components["schemas"]["MembershipsBoardData"] | components["schemas"]["MembershipsPage"];
                 };
             };
         };

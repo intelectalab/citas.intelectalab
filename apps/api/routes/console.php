@@ -404,11 +404,12 @@ Artisan::command('backups:restore-from-copy {--list : Muestra las copias que hay
                 return 0;
             }
 
-            $this->table(['Fecha', 'De', 'Número', 'Tamaño', 'Se abre con'], array_map(fn ($c) => [
+            $this->table(['Fecha', 'De', 'Número', 'Tamaño', 'Archivos', 'Se abre con'], array_map(fn ($c) => [
                 \Illuminate\Support\Carbon::parse($c['created_at'])->timezone('America/Lima')->format('d/m/Y H:i'),
                 $c['scope'] === 'platform' ? 'Plataforma' : ($c['tenant_name'] ?? $c['tenant_id']),
                 $c['id'],
                 \App\Support\Backups\TenantBackups::size((int) ($c['size_bytes'] ?? 0)),
+                empty($c['encrypted']) ? 'sin cifrar (copia antigua)' : 'cifrados',
                 match (true) {
                     empty($c['key_id'])                                          => 'sin dato',
                     $c['key_id'] === \App\Support\Backups\Vault::keyId()          => 'la clave de hoy',

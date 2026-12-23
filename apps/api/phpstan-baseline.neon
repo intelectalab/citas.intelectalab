@@ -757,12 +757,6 @@ parameters:
 			path: app/Http/Controllers/Api/CustomerBoardController.php
 
 		-
-			message: '#^Parameter \#1 \$tenant of static method App\\Support\\CustomerStages\:\:refreshStale\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/CustomerBoardController.php
-
-		-
 			message: '#^Parameter \#1 \$tenant of static method App\\Support\\CustomerStages\:\:release\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -777,7 +771,7 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$tenant of static method App\\Support\\CustomerStages\:\:stages\(\) expects App\\Models\\Tenant, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
 			identifier: argument.type
-			count: 4
+			count: 3
 			path: app/Http/Controllers/Api/CustomerBoardController.php
 
 		-
@@ -1041,7 +1035,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
 			identifier: property.notFound
-			count: 5
+			count: 4
 			path: app/Http/Controllers/Api/GlobalSearchController.php
 
 		-

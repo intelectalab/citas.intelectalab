@@ -23,15 +23,18 @@ export default function ContactsTable() {
     const [saveError, setSaveError] = useState('');
     const [deleteError, setDeleteError] = useState('');
 
+    const [loadError, setLoadError] = useState('');
+
     const fetchContacts = async (search = '') => {
         try {
             setLoading(true);
             const res = await api.get<ConfiguracionSchemas['TenantContact'][]>('/tenant-contacts', {
                 params: { search }
             });
+            setLoadError('');
             setContacts(res.data);
         } catch (error) {
-            console.error('Error al cargar contactos:', error);
+            setLoadError(apiError(error, 'No se pudieron cargar los contactos.'));
         } finally {
             setLoading(false);
         }
@@ -170,8 +173,10 @@ export default function ContactsTable() {
         <div>
             {deleteError && <div className="mb-4"><ErrorAlert message={deleteError} /></div>}
             <DataTable<TenantContact>
+                loadError={loadError}
+                onRetry={() => fetchContacts(searchTerm)}
                 title="Contactos de la empresa"
-                primaryActionLabel="Nuevo Contacto"
+                primaryActionLabel="Nuevo contacto"
                 onPrimaryAction={openCreateModal}
                 tabs={[
                     { id: 'all', label: 'Todos los contactos', count: contacts.length },

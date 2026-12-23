@@ -60,6 +60,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClassDetailData'
+        '409':
+          description: Hay un choque de horario u otra persona cambió la clase (código CLASS_CHANGED)
   /classes/{class}/cancel:
     post:
       operationId: classesCancel
@@ -510,8 +512,10 @@ components:
           $ref: '#/components/schemas/ClassSession'
         -
           type: object
-          required: [enrollments, series, options, can, rules]
+          required: [version, enrollments, series, options, can, rules]
           properties:
+            version:
+              type: string
             enrollments:
               type: array
               items:
@@ -541,6 +545,8 @@ components:
                       type: string
                   nullable: true
                 notified:
+                  type: number
+                not_notified:
                   type: number
                 paid_sales:
                   type: array

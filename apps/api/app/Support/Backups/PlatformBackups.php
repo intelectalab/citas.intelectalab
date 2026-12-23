@@ -143,7 +143,20 @@ class PlatformBackups
 
     public static function prune(): int
     {
-        return Rls::within(null, true, fn () => TenantBackups::pruneScope(Backup::PLATFORM));
+        return Rls::within(null, true, fn () => self::pruneRows());
+    }
+
+    private static function pruneRows(): int
+    {
+        $count = TenantBackups::pruneScope(Backup::PLATFORM);
+
+        try {
+            Attachments::sweep(null);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return $count;
     }
 
     public static function execute(string $backupId): void
@@ -159,7 +172,7 @@ class PlatformBackups
             LongRun::backup($backupId, fn () => self::capture($backup));
 
             try {
-                TenantBackups::pruneScope(Backup::PLATFORM);
+                self::pruneRows();
             } catch (\Throwable $e) {
                 report($e);
             }
@@ -212,11 +225,14 @@ class PlatformBackups
             $disk->put($excelPath, $excel);
             $size += strlen($excel);
 
+            $files = Attachments::capture($backup, $directory);
+            $size += $files['written'];
+
             $backup->forceFill([
                 'status'            => Backup::READY,
                 'path'              => $path,
                 'excel_path'        => $excelPath,
-                'files_path'        => null,
+                'files_path'        => $files['path'],
                 'size_bytes'        => $size,
                 'schema_migrations' => $migrations,
                 'finished_at'       => now(),
@@ -475,6 +491,7 @@ class PlatformBackups
                 Subscriptions::forget();
                 PlatformSetting::put([]);
             },
+            'Reponer los archivos' => fn () => Attachments::restore($backup),
             'Volver a traer los pagos de la pasarela' => function () use (&$outcome) {
                 $outcome['synced'] = PlanBilling::syncAll();
             },

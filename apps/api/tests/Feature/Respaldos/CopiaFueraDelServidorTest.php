@@ -116,7 +116,7 @@ it('con claves, el nocturno sube los archivos de cada empresa y de la plataforma
 
     expect($empresa->status)->toBe('ready')->and($empresa->offsite_at)->not->toBeNull()
         ->and($disco->exists("tenant/{$this->co->tenant->id}/{$empresa->id}/data.json.gz.enc"))->toBeTrue()
-        ->and($disco->exists("tenant/{$this->co->tenant->id}/{$empresa->id}/datos.xlsx"))->toBeTrue()
+        ->and($disco->exists("tenant/{$this->co->tenant->id}/{$empresa->id}/datos.xlsx.enc"))->toBeTrue()
         ->and($disco->exists("tenant/{$this->co->tenant->id}/{$empresa->id}/manifest.json"))->toBeTrue()
         ->and($plataforma->offsite_at)->not->toBeNull()
         ->and($disco->exists("platform/platform/{$plataforma->id}/data.json.gz.enc"))->toBeTrue()
@@ -135,12 +135,12 @@ it('no vuelve a subir lo que ya subió ni sube los manuales', function () {
     superRole();
 
     $primera = OffsiteCopy::pushPending();
-    Storage::disk('s3')->delete("tenant/{$this->co->tenant->id}/{$auto->id}/datos.xlsx");
+    Storage::disk('s3')->delete("tenant/{$this->co->tenant->id}/{$auto->id}/datos.xlsx.enc");
     $segunda = OffsiteCopy::pushPending();
 
     expect($primera['uploaded'])->toBe(1)->and($segunda['uploaded'])->toBe(0)
         ->and(Storage::disk('s3')->exists("tenant/{$this->co->tenant->id}/{$manual->id}/manifest.json"))->toBeFalse()
-        ->and(Storage::disk('s3')->exists("tenant/{$this->co->tenant->id}/{$auto->id}/datos.xlsx"))->toBeFalse();
+        ->and(Storage::disk('s3')->exists("tenant/{$this->co->tenant->id}/{$auto->id}/datos.xlsx.enc"))->toBeFalse();
 });
 
 it('si la subida falla queda en los errores del sistema y el respaldo sigue listo', function () {
@@ -201,9 +201,11 @@ it('con --id restaura la empresa desde la copia usando una clave distinta a la d
 
     $otra = 'base64:' . base64_encode(random_bytes(32));
     $encrypter = new Encrypter(base64_decode(substr($otra, 7)), config('app.cipher'));
-    $ruta = "tenant/{$tenantId}/{$respaldo->id}/data.json.gz.enc";
-    $lineas = explode("\n", rtrim(substr((string) Storage::disk('s3')->get($ruta), strlen(App\Support\Backups\Vault::MAGIC)), "\n"));
-    Storage::disk('s3')->put($ruta, App\Support\Backups\Vault::MAGIC . implode('', array_map(fn ($l) => $encrypter->encryptString(Crypt::decryptString($l)) . "\n", $lineas)));
+    foreach (['data.json.gz.enc', 'datos.xlsx.enc', 'files.json.enc'] as $archivo) {
+        $ruta = "tenant/{$tenantId}/{$respaldo->id}/{$archivo}";
+        $lineas = explode("\n", rtrim(substr((string) Storage::disk('s3')->get($ruta), strlen(App\Support\Backups\Vault::MAGIC)), "\n"));
+        Storage::disk('s3')->put($ruta, App\Support\Backups\Vault::MAGIC . implode('', array_map(fn ($l) => $encrypter->encryptString(Crypt::decryptString($l)) . "\n", $lineas)));
+    }
     $manifiesto = "tenant/{$tenantId}/{$respaldo->id}/manifest.json";
     Storage::disk('s3')->put($manifiesto, json_encode(['key_id' => App\Support\Backups\Vault::keyId($encrypter->getKey())] + json_decode(Storage::disk('s3')->get($manifiesto), true)));
 

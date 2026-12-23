@@ -178,6 +178,69 @@ class ClassSessions
         return $row;
     }
 
+    public static function lockSchedule(string $tenantId): void
+    {
+        DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['appointments:' . $tenantId]);
+        DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['classes:' . $tenantId]);
+    }
+
+    public static function version(object $session): string
+    {
+        return md5(json_encode([
+            $session->status, $session->branch_id, $session->professional_id, $session->room_id,
+            Carbon::parse($session->starts_at)->getTimestamp(), (int) $session->capacity, (bool) $session->online_booking, $session->notes,
+        ]));
+    }
+
+    public static function needsNotice(object $before, object $after): bool
+    {
+        return Carbon::parse($after->starts_at)->isFuture()
+            && (!Carbon::parse($before->starts_at)->equalTo(Carbon::parse($after->starts_at))
+                || $before->branch_id !== $after->branch_id
+                || $before->professional_id !== $after->professional_id);
+    }
+
+    public static function waitingOrEnrolled(string $sessionId): array
+    {
+        return DB::table('class_enrollments')->where('class_session_id', $sessionId)->whereIn('status', ['enrolled', 'waitlist'])->pluck('customer_id')->all();
+    }
+
+    public static function notifyMoved(Tenant $tenant, object $before, object $after, array $customerIds, ?User $user): array
+    {
+        if ($customerIds === []) {
+            return ['notified' => 0, 'not_notified' => 0];
+        }
+
+        $old = self::vars($tenant, $before);
+        $new = self::vars($tenant, $after);
+        $names = DB::table('professionals')->whereIn('id', [$before->professional_id, $after->professional_id])->pluck('display_name', 'id');
+        $was = array_filter([
+            $old['Fecha'] !== $new['Fecha'] || $old['Hora'] !== $new['Hora'] ? "el {$old['Fecha']} a las {$old['Hora']}" : null,
+            $before->branch_id !== $after->branch_id ? "en {$old['Sede']}" : null,
+            $before->professional_id !== $after->professional_id ? 'con ' . ($names[$before->professional_id] ?? '') : null,
+        ]);
+        $vars = $new + [
+            'Profesional' => (string) ($names[$after->professional_id] ?? ''),
+            'Detalle'     => $was ? 'Antes era ' . rtrim(implode(', ', $was), '.') . '.' : '',
+            'Portal'      => Messaging::portalUrl(),
+        ];
+        $change = Str::random(10);
+        $notified = 0;
+
+        foreach (Customer::where('tenant_id', $tenant->id)->whereIn('id', $customerIds)->get() as $customer) {
+            $message = Messaging::queue($tenant, 'class_moved', $customer, $vars, [
+                'branch_id' => $after->branch_id, 'entity_type' => 'class_session', 'entity_id' => $after->id,
+                'dedupe_key' => "class-move:{$after->id}:{$customer->id}:{$change}", 'user' => $user,
+            ]);
+
+            if ($message && $message->status !== 'not_sent') {
+                $notified++;
+            }
+        }
+
+        return ['notified' => $notified, 'not_notified' => count($customerIds) - $notified];
+    }
+
     public static function enroll(Tenant $tenant, string $sessionId, Customer $customer, string $source, ?User $user): array
     {
         return DB::transaction(function () use ($tenant, $sessionId, $customer, $source, $user) {
@@ -199,6 +262,10 @@ class ClassSessions
                 ->where('customer_id', $customer->id)
                 ->where('status', '!=', 'cancelled')
                 ->first();
+
+            if ($existing && $source === 'online') {
+                return ['session' => $session, 'enrollment' => $existing, 'repeated' => true];
+            }
 
             if ($existing) {
                 self::fail('customer_id', $existing->status === 'waitlist'
@@ -234,7 +301,7 @@ class ClassSessions
                 self::notifyProfessional($tenant, $session, $customer, $status);
             }
 
-            return ['session' => $session, 'enrollment' => DB::table('class_enrollments')->where('id', $id)->first()];
+            return ['session' => $session, 'enrollment' => DB::table('class_enrollments')->where('id', $id)->first(), 'repeated' => false];
         });
     }
 

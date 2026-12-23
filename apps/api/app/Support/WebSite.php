@@ -14,6 +14,15 @@ class WebSite
         'cookies'    => 'Política de cookies',
     ];
 
+    public const SOCIALS = [
+        'facebook'  => ['Facebook', ['facebook.com', 'fb.com']],
+        'instagram' => ['Instagram', ['instagram.com']],
+        'tiktok'    => ['TikTok', ['tiktok.com']],
+        'youtube'   => ['YouTube', ['youtube.com']],
+        'linkedin'  => ['LinkedIn', ['linkedin.com']],
+        'x'         => ['X (Twitter)', ['x.com', 'twitter.com']],
+    ];
+
     public const FAQ = [
         ['q' => '¿Necesito tarjeta para la prueba gratis?', 'a' => 'No. Creas tu cuenta, usas todo el plan durante la prueba y recién al final decides si te quedas.'],
         ['q' => '¿Puedo cambiar de plan después?', 'a' => 'Sí, desde Mi empresa. Si subes de plan empieza al momento y pagas solo la diferencia por los días que faltan; si bajas, el cambio se aplica en tu siguiente periodo.'],
@@ -33,6 +42,9 @@ class WebSite
             'seo_title'        => null,
             'google_verification' => null,
             'seo_description'  => null,
+            'canonical'        => null,
+            'noindex'          => false,
+            'socials'          => array_fill_keys(array_keys(self::SOCIALS), null),
             'rubros_title'     => 'Hecho para tu rubro',
             'rubros_text'      => 'Cada tipo de negocio empieza con sus servicios, sus palabras y sus reglas listas.',
             'pricing_title'    => 'Precios claros, sin sorpresas',
@@ -114,6 +126,14 @@ class WebSite
         return $out;
     }
 
+    public static function isSocialUrl(string $network, ?string $url): bool
+    {
+        $host = mb_strtolower((string) parse_url((string) $url, PHP_URL_HOST));
+
+        return str_starts_with(mb_strtolower((string) $url), 'https://')
+            && collect(self::SOCIALS[$network][1])->contains(fn ($domain) => $host === $domain || str_ends_with($host, '.' . $domain));
+    }
+
     public static function settings(): array
     {
         $stored = PlatformSetting::value('site');
@@ -121,6 +141,7 @@ class WebSite
         $defaults = self::defaults();
         $merged = array_merge($defaults, array_intersect_key($stored, $defaults));
         $merged['legal'] = array_merge($defaults['legal'], array_intersect_key((array) ($stored['legal'] ?? []), $defaults['legal']));
+        $merged['socials'] = array_merge($defaults['socials'], array_intersect_key((array) ($stored['socials'] ?? []), $defaults['socials']));
         $merged['faq'] = array_values(array_filter((array) $merged['faq'], fn ($item) => is_array($item) && trim((string) ($item['q'] ?? '')) !== '' && trim((string) ($item['a'] ?? '')) !== ''));
 
         return $merged;
@@ -157,6 +178,9 @@ class WebSite
             'seo_title'        => $site['seo_title'],
             'google_verification' => $site['google_verification'],
             'seo_description'  => $site['seo_description'],
+            'canonical'        => $site['canonical'],
+            'noindex'          => (bool) $site['noindex'],
+            'socials'          => array_values(array_filter($site['socials'])),
             'texts'            => array_intersect_key($site, array_flip(['rubros_title', 'rubros_text', 'pricing_title', 'pricing_text', 'cta_title', 'cta_text'])),
             'contact_form'     => (bool) $site['contact_form'],
             'chat'             => ['enabled' => (bool) $site['chat_enabled'], 'greeting' => self::fill((string) $site['chat_greeting'])],
@@ -168,6 +192,7 @@ class WebSite
                 : $site['cookie_text'],
             'legal_name'       => $values['legal_name'],
             'legal_tax_id'     => $values['legal_tax_id'],
+            'legal_address'    => $values['legal_address'],
             'landing'          => $look['landing'] ?? null,
             'brand'            => $look['brand'] ?? null,
             'content'          => self::publicContent($site),

@@ -1,7 +1,6 @@
 'use client';
 
 import Badge from '@/app/components/common/Badge';
-import { ErrorAlert } from '@/app/components/common/Alert';
 import { useEffect, useState } from 'react';
 import { useServerList } from '@/app/components/ui/table/useServerList';
 import { useRouter } from 'next/navigation';
@@ -51,15 +50,13 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
   const initialRange = initial?.from && initial?.to ? { created_at: { kind: 'range' as const, from: initial.from, to: initial.to } } : undefined;
   const [viewing, setViewing] = useState<string | null>(null);
   const [charging, setCharging] = useState<SaleRow | null>(null);
-  const [error, setError] = useState('');
 
   const showUnbilled = view === 'unbilled';
   const list = useServerList<SaleRow, VentasSchemas['SalesPage']>({
     url: '/sales',
     params: { view, search: searchTerm.trim(), ...filters },
     map: (row) => ('appointment_id' in row && !('code' in row) ? unbilledRow(row as UnbilledAppointment) : row as SaleRow),
-    onError: (err) => setError(apiError(err, 'No se pudieron cargar las ventas.')),
-    onSuccess: () => setError(''),
+    errorMessage: (err) => apiError(err, 'No se pudieron cargar las ventas.'),
   });
   const page = list.response;
   const load = list.reload;
@@ -208,7 +205,6 @@ export default function SalesTable({ initial }: { initial?: SalesFilter } = {}) 
 
   return (
     <div className="space-y-6 mb-8">
-      <ErrorAlert message={error} />
 
       <DataTable<SaleRow>
         title="Ventas"

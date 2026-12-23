@@ -270,7 +270,8 @@ export default function ClassDetail() {
         onClose={() => setEditing(false)}
         initialData={data}
         options={data.options}
-        onSaved={(message) => { setNotice(message); load(); }}
+        onSaved={(message, _, fresh) => { setNotice(message); if (fresh) setData(fresh); else load(); }}
+        onReload={() => api.get<ClassDetailData>(`/classes/${id}`).then((res) => setData(res.data))}
       />
 
       <FormDrawer isOpen={cancelling} onClose={() => setCancelling(false)} title={`Cancelar ${data.title}`} subtitle={`${shortClassDate(data.date)} · ${data.time}`} icon={<Ban size={20} />}>

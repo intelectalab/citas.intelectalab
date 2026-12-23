@@ -18,6 +18,7 @@ use App\Support\ClassSessions;
 use App\Support\Inactive;
 use App\Support\Packages;
 use App\Support\Person;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -178,6 +179,7 @@ class ClassSessionController extends Controller
             : collect();
 
         return ClassSessions::presentMany($tenant, collect([$row]))[0] + [
+            'version'     => ClassSessions::version($row),
             'enrollments' => ClassSessions::presentEnrollments($tenant, $enrollments, $row),
             'series'      => ClassSessions::presentMany($tenant, $series),
             'options'     => $this->options($request, $tenant),
@@ -250,7 +252,7 @@ class ClassSessionController extends Controller
         $first = Carbon::createFromFormat('Y-m-d H:i', "{$data['date']} {$data['time']}", $zone);
 
         $result = DB::transaction(function () use ($tenant, $branch, $service, $professional, $data, $weeks, $capacity, $force, $first, $request) {
-            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['classes:' . $tenant->id]);
+            ClassSessions::lockSchedule($tenant->id);
             $series = $weeks > 1 ? (string) Str::uuid() : null;
             $created = [];
             $skipped = [];
@@ -309,71 +311,86 @@ class ClassSessionController extends Controller
     public function update(Request $request, string $class)
     {
         $tenant = $this->currentTenant($request);
-        $row = $this->session($request, $tenant, $class);
-        abort_if($row->status === 'cancelled', 422, 'Esta clase está cancelada: ya no se cambia.');
-        abort_if(Carbon::parse($row->ends_at)->isPast(), 422, 'La clase ya terminó: ya no se cambia.');
-
+        $this->session($request, $tenant, $class);
         $input = $this->validated($request, false);
-        $zone = ClassSessions::local($tenant, $row, 'starts_at')->getTimezone();
-        $current = Carbon::parse($row->starts_at)->setTimezone($zone);
-        $data = $input + [
-            'service_id'      => $row->service_id,
-            'professional_id' => $row->professional_id,
-            'branch_id'       => $row->branch_id,
-            'date'            => $current->toDateString(),
-            'time'            => $current->format('H:i'),
-        ];
-        if (!array_key_exists('room_id', $input)) {
-            $data['room_id'] = $row->room_id;
-        }
+        $version = $request->validate(['version' => 'nullable|string|max:64'])['version'] ?? null;
 
-        [$branch, $service, $professional] = $this->resolve($request, $tenant, $data);
-        $start = Carbon::createFromFormat('Y-m-d H:i', "{$data['date']} {$data['time']}", AppointmentScheduler::timezone($branch, $tenant));
-        $capacity = (int) ($data['capacity'] ?? $row->capacity);
-        $taken = ClassSessions::counts([$row->id])[$row->id]['taken'];
+        [$row, $fresh, $moved, $people, $promoted] = DB::transaction(function () use ($request, $tenant, $class, $input, $version) {
+            ClassSessions::lockSchedule($tenant->id);
+            ClassSessions::lock($tenant->id, $class);
+            $row = $this->session($request, $tenant, $class);
+            abort_if($row->status === 'cancelled', 422, 'Esta clase está cancelada: ya no se cambia.');
+            abort_if(Carbon::parse($row->ends_at)->isPast(), 422, 'La clase ya terminó: ya no se cambia.');
 
-        if ($capacity < $taken) {
-            throw ValidationException::withMessages(['capacity' => "Ya hay {$taken} inscritos: el cupo no puede ser menor."]);
-        }
-
-        $moved = !$start->equalTo($current) || $professional->id !== $row->professional_id || ($data['room_id'] ?? null) !== $row->room_id || $branch->id !== $row->branch_id;
-
-        if ($moved) {
-            $check = ClassSessions::check($tenant, $service, $professional, $branch, $data['room_id'] ?? null, $start, $row->id);
-            $force = !empty($data['force']) && $this->can($request, $tenant)['override'];
-
-            if (!$check['ok'] && !($force && $check['overridable'])) {
-                throw ValidationException::withMessages(['time' => 'No se puede mover a esa hora: ' . $this->reasons($check) . '.'])->status(409);
+            if ($version !== null && $version !== ClassSessions::version($row)) {
+                throw new HttpResponseException(response()->json([
+                    'message' => 'Otra persona cambió esta clase mientras la editabas. No se guardó tu cambio: carga los datos actuales y vuelve a hacerlo.',
+                    'code'    => 'CLASS_CHANGED',
+                ], 409));
             }
-        }
 
-        DB::table('class_sessions')->where('id', $row->id)->update([
-            'branch_id'       => $branch->id,
-            'professional_id' => $professional->id,
-            'room_id'         => $data['room_id'] ?? null,
-            'starts_at'       => $start->copy()->utc(),
-            'ends_at'         => $start->copy()->addMinutes((int) $service->duration_minutes)->utc(),
-            'capacity'        => $capacity,
-            'online_booking'  => array_key_exists('online_booking', $input) ? (bool) $input['online_booking'] : (bool) $row->online_booking,
-            'notes'           => array_key_exists('notes', $input) ? $input['notes'] : $row->notes,
-            'updated_at'      => now(),
-        ]);
+            $zone = ClassSessions::local($tenant, $row, 'starts_at')->getTimezone();
+            $current = Carbon::parse($row->starts_at)->setTimezone($zone);
+            $data = $input + [
+                'service_id'      => $row->service_id,
+                'professional_id' => $row->professional_id,
+                'branch_id'       => $row->branch_id,
+                'date'            => $current->toDateString(),
+                'time'            => $current->format('H:i'),
+            ];
+            if (!array_key_exists('room_id', $input)) {
+                $data['room_id'] = $row->room_id;
+            }
 
-        $fresh = DB::table('class_sessions')->where('id', $row->id)->first();
-        $promoted = 0;
+            [$branch, $service, $professional] = $this->resolve($request, $tenant, $data);
+            $start = Carbon::createFromFormat('Y-m-d H:i', "{$data['date']} {$data['time']}", AppointmentScheduler::timezone($branch, $tenant));
+            $capacity = (int) ($data['capacity'] ?? $row->capacity);
+            $taken = ClassSessions::counts([$row->id])[$row->id]['taken'];
 
-        if ($capacity > (int) $row->capacity && AppointmentFlow::rule($tenant, 'classes.auto_promote') && Carbon::parse($fresh->starts_at)->isFuture()) {
-            DB::transaction(function () use ($tenant, $fresh, &$promoted) {
-                ClassSessions::lock($tenant->id, $fresh->id);
+            if ($capacity < $taken) {
+                throw ValidationException::withMessages(['capacity' => "Ya hay {$taken} inscritos: el cupo no puede ser menor."]);
+            }
+
+            $moved = !$start->equalTo($current) || $professional->id !== $row->professional_id || ($data['room_id'] ?? null) !== $row->room_id || $branch->id !== $row->branch_id;
+
+            if ($moved) {
+                $check = ClassSessions::check($tenant, $service, $professional, $branch, $data['room_id'] ?? null, $start, $row->id);
+                $force = !empty($data['force']) && $this->can($request, $tenant)['override'];
+
+                if (!$check['ok'] && !($force && $check['overridable'])) {
+                    throw ValidationException::withMessages(['time' => 'No se puede mover a esa hora: ' . $this->reasons($check) . '.'])->status(409);
+                }
+            }
+
+            DB::table('class_sessions')->where('id', $row->id)->update([
+                'branch_id'       => $branch->id,
+                'professional_id' => $professional->id,
+                'room_id'         => $data['room_id'] ?? null,
+                'starts_at'       => $start->copy()->utc(),
+                'ends_at'         => $start->copy()->addMinutes((int) $service->duration_minutes)->utc(),
+                'capacity'        => $capacity,
+                'online_booking'  => array_key_exists('online_booking', $input) ? (bool) $input['online_booking'] : (bool) $row->online_booking,
+                'notes'           => array_key_exists('notes', $input) ? $input['notes'] : $row->notes,
+                'updated_at'      => now(),
+            ]);
+
+            $fresh = DB::table('class_sessions')->where('id', $row->id)->first();
+            $people = ClassSessions::needsNotice($row, $fresh) ? ClassSessions::waitingOrEnrolled($row->id) : [];
+            $promoted = 0;
+
+            if ($capacity > (int) $row->capacity && AppointmentFlow::rule($tenant, 'classes.auto_promote') && Carbon::parse($fresh->starts_at)->isFuture()) {
                 while (ClassSessions::promoteNext($tenant, $fresh)) {
                     $promoted++;
                 }
-            });
-        }
+            }
 
-        $this->audit($request, $tenant, 'class.updated', $fresh, Audit::changed((array) $row, (array) $fresh) ? ['moved' => $moved ? 'sí' : null, 'capacity' => $capacity] : []);
+            return [$row, $fresh, $moved, $people, $promoted];
+        });
 
-        return response()->json($this->detail($request, $tenant, $fresh, ['result' => ['promoted' => $promoted]]));
+        $notice = ClassSessions::notifyMoved($tenant, $row, $fresh, $people, $request->user());
+        $this->audit($request, $tenant, 'class.updated', $fresh, Audit::changed((array) $row, (array) $fresh) ? ['moved' => $moved ? 'sí' : null, 'capacity' => (int) $fresh->capacity, 'notified' => $people ? $notice['notified'] : null] : []);
+
+        return response()->json($this->detail($request, $tenant, $fresh, ['result' => ['promoted' => $promoted] + $notice]));
     }
 
     public function cancel(Request $request, string $class)

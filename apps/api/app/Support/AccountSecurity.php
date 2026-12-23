@@ -532,6 +532,7 @@ class AccountSecurity
     {
         $email = mb_strtolower(trim($email));
         $accounts = User::with('tenant')->whereRaw('lower(email) = ?', [$email])->where('status', 'active')->get()
+            ->filter(fn (User $user) => $user->canEnter())
             ->concat(Customer::with('tenant')->whereRaw('lower(email) = ?', [$email])->where(fn ($q) => $q->whereNull('portal_enabled')->orWhere('portal_enabled', true))->get()->filter(fn (Customer $c) => $c->password_hash || ($c->tenant instanceof Tenant && self::portalLink($c->tenant))))
             ->filter(fn ($account) => !$account->tenant_id || $account->tenant?->isActive())
             ->values();

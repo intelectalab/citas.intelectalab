@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, BellRing, Boxes, Building2, ClipboardList, CalendarDays, CalendarPlus, CalendarX2, CreditCard, FileText, Gift, Home, KeyRound, Loader2, LogOut, Mail, Moon, MoreHorizontal, PawPrint, Phone, Sun, UserRound, Users, X } from 'lucide-react';
 import { api } from '@/lib/axios';
@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { useTheme } from '@/hooks/useTheme';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
-import BookingFlow from './BookingFlow';
+import BookingFlow, { type BookingPreset } from './BookingFlow';
 import Switch from '@/app/components/common/Switch';
 import PortalAppointmentCard from './PortalAppointmentCard';
 import PortalAppointments from './PortalAppointments';
@@ -28,6 +28,7 @@ import PortalShop, { type ShopData } from './PortalShop';
 import PortalRecords, { type PortalRecordsData } from './PortalRecords';
 import PortalPrivacy, { PortalContact } from './PortalPrivacy';
 import PortalEmail from './PortalEmail';
+import LoadFailed from '@/app/components/common/LoadFailed';
 import { portalError, type PortalAppointment, type PortalCatalog, type PortalOverview, type PortalWaitlistEntry } from '../portal';
 import { money, momentOf, type PaymentLink } from '@/features/sales/sales';
 import { PRODUCT_LOGO, PRODUCT_NAME, inkOn } from '@/lib/brand';
@@ -35,6 +36,23 @@ import { usePlatform } from '@/hooks/usePlatform';
 import type { PortalSchemas } from '@/types/panel';
 
 type Tab = 'home' | 'book' | 'appointments' | 'classes' | 'packages' | 'memberships' | 'benefits' | 'quotes' | 'records' | 'profile' | 'privacy';
+
+type Section = 'catalog' | 'waiting' | 'payLinks' | 'classes' | 'packages' | 'shop' | 'quotes' | 'memberships' | 'benefits' | 'records';
+
+const SECTION_NAMES: Record<Section, string> = {
+  catalog: 'los servicios para reservar',
+  waiting: 'tu lista de espera',
+  payLinks: 'tus pagos pendientes',
+  classes: 'las clases',
+  packages: 'tus paquetes',
+  shop: 'los paquetes a la venta',
+  quotes: 'tus presupuestos',
+  memberships: 'tus membresías',
+  benefits: 'tus beneficios',
+  records: 'tus indicaciones',
+};
+
+const joinNames = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : names[0] ?? '');
 
 const MAIN_TABS: Tab[] = ['home', 'book', 'appointments', 'profile'];
 
@@ -69,6 +87,9 @@ export default function Portal() {
   const [older, setOlder] = useState<PortalAppointment[]>([]);
   const [hasOlder, setHasOlder] = useState<boolean | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [failed, setFailed] = useState<Section[]>([]);
+  const [retrying, setRetrying] = useState(false);
+  const [bookPreset, setBookPreset] = useState<BookingPreset | null>(null);
 
   useEffect(() => {
     if (isStaff) window.location.replace('/home');
@@ -91,11 +112,18 @@ export default function Portal() {
     load();
   }, [user, isStaff, load]);
 
-  const loadWaiting = useCallback(() => {
-    api.get<PortalWaitlistEntry[]>('/portal/waitlist')
-      .then((res) => setWaiting(Array.isArray(res.data) ? res.data : []))
-      .catch(() => setWaiting([]));
-  }, []);
+  const loadSection = useCallback(<T,>(section: Section, path: string, show: (data: T) => void, hide: () => void) =>
+    api.get<T>(path)
+      .then((res) => { show(res.data); return true; })
+      .catch((err) => {
+        const unavailable = [403, 404].includes(err?.response?.status);
+        if (unavailable) hide();
+        return unavailable;
+      })
+      .then((ok) => setFailed((current) => (ok ? (current.includes(section) ? current.filter((s) => s !== section) : current) : current.includes(section) ? current : [...current, section]))), []);
+
+  const loadWaiting = useCallback(() =>
+    loadSection<PortalWaitlistEntry[]>('waiting', '/portal/waitlist', (data) => setWaiting(Array.isArray(data) ? data : []), () => setWaiting([])), [loadSection]);
 
   useEffect(() => {
     if (!overview || tab === 'book' || cancelling) return;
@@ -130,11 +158,8 @@ export default function Portal() {
   const privacyPending = Boolean(overview?.privacy_pending);
   const locked = mustChangePassword || privacyPending;
 
-  const loadPayLinks = useCallback(() => {
-    api.get<PortalSchemas['PortalPaymentLinksData']>('/portal/payment-links')
-      .then((res) => setPayLinks(res.data.links ?? []))
-      .catch(() => setPayLinks([]));
-  }, []);
+  const loadPayLinks = useCallback(() =>
+    loadSection<PortalSchemas['PortalPaymentLinksData']>('payLinks', '/portal/payment-links', (data) => setPayLinks(data.links ?? []), () => setPayLinks([])), [loadSection]);
 
   useEffect(() => {
     if (!overview?.policies.booking_enabled || mustChangePassword) return;
@@ -149,23 +174,32 @@ export default function Portal() {
   const [classes, setClasses] = useState<PortalClassesData | null>(null);
   const [records, setRecords] = useState<PortalRecordsData | null>(null);
 
-
-  const loadClasses = useCallback(() => {
-    api.get<PortalClassesData>('/portal/classes')
-      .then((res) => setClasses(res.data))
-      .catch(() => setClasses(null));
-  }, []);
+  const loadClasses = useCallback(() => loadSection<PortalClassesData>('classes', '/portal/classes', setClasses, () => setClasses(null)), [loadSection]);
 
   useEffect(() => {
     if (!overview || mustChangePassword || !usesModule(overview, 'classes')) return;
     loadClasses();
   }, [overview, mustChangePassword, loadClasses]);
 
-  const loadPackages = useCallback(() => {
-    api.get<PortalSchemas['PortalPackagesData']>('/portal/packages')
-      .then((res) => setPackages(res.data.packages ?? []))
-      .catch(() => setPackages(null));
-  }, []);
+  const loadPackages = useCallback(() =>
+    loadSection<PortalSchemas['PortalPackagesData']>('packages', '/portal/packages', (data) => setPackages(data.packages ?? []), () => setPackages(null)), [loadSection]);
+  const loadQuotes = useCallback(() => loadSection<PortalQuotesData>('quotes', '/portal/quotes', setQuotes, () => setQuotes(null)), [loadSection]);
+  const loadMemberships = useCallback(() =>
+    loadSection<PortalSchemas['PortalMembershipsData']>('memberships', '/portal/memberships', (data) => setMemberships(data.memberships ?? []), () => setMemberships(null)), [loadSection]);
+  const loadBenefits = useCallback(() => loadSection<PortalBenefitsData>('benefits', '/portal/benefits', setBenefits, () => setBenefits(null)), [loadSection]);
+  const loadShop = useCallback(() => loadSection<ShopData>('shop', '/portal/shop', setShop, () => setShop(null)), [loadSection]);
+  const loadRecords = useCallback(() => loadSection<PortalRecordsData>('records', '/portal/records', setRecords, () => setRecords(null)), [loadSection]);
+  const loadCatalog = useCallback(() => loadSection<PortalCatalog>('catalog', '/portal/catalog', setCatalog, () => setCatalog(null)), [loadSection]);
+
+  const loaders = useMemo<Record<Section, () => Promise<unknown>>>(() => ({
+    catalog: loadCatalog, waiting: loadWaiting, payLinks: loadPayLinks, classes: loadClasses, packages: loadPackages,
+    shop: loadShop, quotes: loadQuotes, memberships: loadMemberships, benefits: loadBenefits, records: loadRecords,
+  }), [loadCatalog, loadWaiting, loadPayLinks, loadClasses, loadPackages, loadShop, loadQuotes, loadMemberships, loadBenefits, loadRecords]);
+
+  const retry = (sections: Section[]) => {
+    setRetrying(true);
+    Promise.all(sections.map((section) => loaders[section]())).finally(() => setRetrying(false));
+  };
 
   useEffect(() => {
     if (!overview || mustChangePassword || !(usesModule(overview, 'packages') || usesModule(overview, 'quotes'))) return;
@@ -174,28 +208,12 @@ export default function Portal() {
 
   useEffect(() => {
     if (!overview || mustChangePassword) return;
-    if (usesModule(overview, 'quotes')) {
-      api.get<PortalQuotesData>('/portal/quotes')
-        .then((res) => setQuotes(res.data))
-        .catch(() => setQuotes(null));
-    }
-    if (usesModule(overview, 'memberships')) {
-      api.get<PortalSchemas['PortalMembershipsData']>('/portal/memberships')
-        .then((res) => setMemberships(res.data.memberships ?? []))
-        .catch(() => setMemberships(null));
-    }
-    api.get<PortalBenefitsData>('/portal/benefits')
-      .then((res) => setBenefits(res.data))
-      .catch(() => setBenefits(null));
-    api.get<ShopData>('/portal/shop')
-      .then((res) => setShop(res.data))
-      .catch(() => setShop(null));
-    if (usesModule(overview, 'records')) {
-      api.get<PortalRecordsData>('/portal/records')
-        .then((res) => setRecords(res.data))
-        .catch(() => setRecords(null));
-    }
-  }, [overview, mustChangePassword]);
+    if (usesModule(overview, 'quotes')) loadQuotes();
+    if (usesModule(overview, 'memberships')) loadMemberships();
+    loadBenefits();
+    loadShop();
+    if (usesModule(overview, 'records')) loadRecords();
+  }, [overview, mustChangePassword, loadQuotes, loadMemberships, loadBenefits, loadShop, loadRecords]);
 
   const lateWarning = (appointment: PortalAppointment) => {
     const lateCancel = appointment.late_cancel;
@@ -238,11 +256,9 @@ export default function Portal() {
   useEffect(() => {
     if (!overview?.policies.booking_enabled || catalog || mustChangePassword) return;
 
-    api.get<PortalCatalog>('/portal/catalog')
-      .then((res) => setCatalog(res.data))
-      .catch(() => setCatalog(null));
+    loadCatalog();
     loadWaiting();
-  }, [overview?.policies.booking_enabled, catalog, mustChangePassword, loadWaiting]);
+  }, [overview?.policies.booking_enabled, catalog, mustChangePassword, loadCatalog, loadWaiting]);
 
   if (authLoading || !user || isStaff || (!overview && !error)) {
     return (
@@ -296,6 +312,7 @@ export default function Portal() {
 
   const startReschedule = (appointment: PortalAppointment) => {
     setRescheduling(appointment);
+    setBookPreset(null);
     setNotice('');
     setError('');
     setTab('book');
@@ -303,10 +320,19 @@ export default function Portal() {
 
   const openTab = (target: Tab) => {
     setRescheduling(null);
+    setBookPreset(null);
     setNotice('');
     setError('');
     setTab(target);
   };
+
+  const bookControl = (preset: BookingPreset) => {
+    openTab('book');
+    setBookPreset(preset);
+  };
+
+  const nextControl = ownControls.find((c) => c.status !== 'booked');
+  const missing = failed.filter((section) => section !== 'catalog');
 
   const savePhone = () => act(() => api.put('/portal/profile', { phone }), 'Actualizamos tu celular.').then(() => setEditingPhone(false));
 
@@ -441,6 +467,10 @@ export default function Portal() {
         {error && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">{error}</p>}
         {notice && <p data-notice className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3">{notice}</p>}
 
+        {overview && !locked && tab !== 'book' && missing.length > 0 && (
+          <LoadFailed what={joinNames(missing.map((section) => SECTION_NAMES[section]))} retrying={retrying} onRetry={() => retry(missing)} />
+        )}
+
         {overview && !locked && tab !== 'book' && payLinks.map((link) => (
           <section key={link.id} data-portal-pay-link className="bg-white rounded-2xl border border-brand-soft shadow-xs p-4 flex flex-wrap items-center gap-3">
             <span className="p-2.5 rounded-xl bg-brand-soft/20 text-brand-ink shrink-0"><CreditCard size={18} /></span>
@@ -522,8 +552,8 @@ export default function Portal() {
                     </li>
                   ))}
                 </ul>
-                {canBook && ownControls.some((c) => c.status !== 'booked') && (
-                  <button type="button" data-action="book-own-control" onClick={() => openTab('book')} className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-accent hover:text-brand-ink">
+                {canBook && nextControl && (
+                  <button type="button" data-action="book-own-control" onClick={() => bookControl({ serviceId: nextControl.service_id })} className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-accent hover:text-brand-ink">
                     <CalendarPlus size={15} /> Reservar mi control
                   </button>
                 )}
@@ -586,14 +616,17 @@ export default function Portal() {
         )}
 
         {overview && !locked && tab === 'book' && (
-          !catalog ? (
+          !catalog && failed.includes('catalog') ? (
+            <LoadFailed what={SECTION_NAMES.catalog} retrying={retrying} onRetry={() => retry(['catalog'])} />
+          ) : !catalog ? (
             <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={15} className="animate-spin" /> Cargando servicios...</p>
           ) : (
             <BookingFlow
-              key={rescheduling?.id ?? 'new'}
+              key={rescheduling?.id ?? `new-${bookPreset?.serviceId ?? ''}`}
               overview={overview}
               catalog={catalog}
               reschedule={rescheduling}
+              preset={bookPreset}
               onDone={() => { load(); openTab('appointments'); }}
               onSaved={refresh}
               onExit={() => openTab(rescheduling ? 'appointments' : 'home')}
@@ -626,7 +659,7 @@ export default function Portal() {
         {overview && !locked && tab === 'packages' && (
           <>
             {packages && packages.length > 0 && <PortalPackages packages={packages} onBook={canBook ? () => setTab('book') : undefined} />}
-            {shop && shop.packages.length > 0 && <PortalShop data={shop} onPaid={(name) => { setError(''); setNotice(`Listo: pagaste ${name} con tus puntos y ya está a tu nombre.`); loadPackages(); api.get<ShopData>('/portal/shop').then((res) => setShop(res.data)).catch(() => undefined); }} />}
+            {shop && shop.packages.length > 0 && <PortalShop data={shop} onPaid={(name) => { setError(''); setNotice(`Listo: pagaste ${name} con tus puntos y ya está a tu nombre.`); loadPackages(); loadShop(); }} />}
           </>
         )}
 
@@ -754,7 +787,7 @@ export default function Portal() {
                   <PortalDependents
                     key={overview.dependents.items.length}
                     canBook={canBook}
-                    onBook={() => openTab('book')}
+                    onBook={bookControl}
                   />
                 </div>
               )}

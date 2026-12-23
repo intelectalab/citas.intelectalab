@@ -23,7 +23,7 @@ class HelpGuidesSeeder extends Seeder
                 'body'    => '<p>Como administrador puedes ver y cambiar todo. Te recomendamos seguir este orden la primera vez:</p>'
                     . '<ol>'
                     . '<li><strong>Datos de la empresa</strong> (menú <strong>Empresa</strong>): nombre comercial, RUC, logo, colores y el texto de la política de privacidad que verán tus clientes.</li>'
-                    . '<li><strong>Sedes</strong> (menú <strong>Sucursales</strong>): dirección, teléfono y horario de atención de cada local.</li>'
+                    . '<li><strong>Sedes</strong> (menú <strong>Sedes</strong>): dirección, teléfono y horario de atención de cada local.</li>'
                     . '<li><strong>Servicios</strong>: nombre, duración, precio y si se pueden reservar en línea.</li>'
                     . '<li><strong>Equipo</strong>: registra a cada profesional, sus servicios y su horario en <strong>Horarios del equipo</strong>.</li>'
                     . '<li><strong>Usuarios y roles</strong>: invita a recepción, caja y profesionales. Cada rol ve solo lo que necesita.</li>'

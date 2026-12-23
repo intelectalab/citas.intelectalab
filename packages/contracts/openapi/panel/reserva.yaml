@@ -773,6 +773,9 @@ components:
           type: boolean
         appointment:
           $ref: '#/components/schemas/PortalAppointment'
+        branch_address:
+          type: string
+          nullable: true
         link_expires_at:
           type: string
           nullable: true
@@ -1474,18 +1477,15 @@ components:
               type: object
               required:
                 - email
-                - first_use
-                - known
+                - first_access
               properties:
                 email:
                   type: string
                   nullable: true
-                first_use:
-                  type: boolean
-                known:
-                  type: boolean
-                invite_sent:
-                  type: boolean
+                first_access:
+                  type: string
+                  nullable: true
+                  enum: [link, document, null]
     PublicDepositHold:
       type: object
       required:
@@ -1508,18 +1508,15 @@ components:
           type: object
           required:
             - email
-            - first_use
-            - known
+            - first_access
           properties:
             email:
               type: string
               nullable: true
-            first_use:
-              type: boolean
-            known:
-              type: boolean
-            invite_sent:
-              type: boolean
+            first_access:
+              type: string
+              nullable: true
+              enum: [link, document, null]
     PublicClassesData:
       type: object
       required:

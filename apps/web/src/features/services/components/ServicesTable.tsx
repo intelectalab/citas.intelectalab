@@ -97,12 +97,15 @@ export default function ServicesTable() {
     { id: 'channel', label: 'Online', type: 'select', options: [{ label: 'Se reserva en línea', value: 'online' }, { label: 'Solo interno', value: 'internal' }] },
   ];
 
+  const [loadError, setLoadError] = useState('');
+
   const fetchServices = async (search = searchTerm, currentFilters = filters) => {
     try {
       const res = await api.get<Service[]>('/services', { params: { search, status_id: currentFilters.status_id } });
+      setLoadError('');
       setServices(res.data);
     } catch (error) {
-      console.error('SERVICES_TABLE: Error loading services:', error);
+      setLoadError(apiError(error, 'No se pudieron cargar los servicios.'));
     }
   };
 
@@ -350,6 +353,7 @@ export default function ServicesTable() {
     && (!filters.channel || (filters.channel === 'online') === (s.online_booking !== false)),
   );
   const countIn = (categoryId: string) => byTab.filter((s) => s.category_id === categoryId).length;
+  const countsKnown = !loadError || services.length > 0;
   const chip = (active: boolean) => `inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border transition-colors whitespace-nowrap ${active ? 'border-brand bg-brand-soft/20 text-brand-ink' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`;
 
   return (
@@ -357,20 +361,22 @@ export default function ServicesTable() {
       {categories.length > 0 && (
         <div className="flex gap-2 overflow-x-auto pb-3 -mx-1 px-1" role="group" aria-label="Categorías" data-category-chips>
           <button type="button" className={chip(!filters.category_id)} aria-pressed={!filters.category_id} onClick={() => handleFilterChange('category_id', '')}>
-            Todas <span className="text-slate-500">{byTab.length}</span>
+            Todas {countsKnown && <span className="text-slate-500">{byTab.length}</span>}
           </button>
           {categories.map((cat) => (
             <button key={cat.id} type="button" data-category-chip={cat.id} className={chip(filters.category_id === cat.id)} aria-pressed={filters.category_id === cat.id} onClick={() => handleFilterChange('category_id', filters.category_id === cat.id ? '' : cat.id)}>
               <span className="w-2 h-2 rounded-full" style={{ backgroundColor: categoryColor(cat.color) }} />
-              {cat.name} <span className="text-slate-500">{countIn(cat.id)}</span>
+              {cat.name} {countsKnown && <span className="text-slate-500">{countIn(cat.id)}</span>}
             </button>
           ))}
         </div>
       )}
 
       <DataTable<Service>
-        title="Catálogo de Servicios"
-        primaryActionLabel="Nuevo Servicio"
+        loadError={loadError}
+        onRetry={() => fetchServices()}
+        title="Servicios"
+        primaryActionLabel="Nuevo servicio"
         onPrimaryAction={openCreateModal} primaryPermission="services.create"
         headerActions={(can('services.create') || canEdit) ? (
           <button type="button" data-open-categories onClick={() => setCategoriesOpen(true)} className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50">

@@ -43,6 +43,7 @@ export function useAppointmentPanels(onScreenChange: () => void) {
   };
 
   const openDetail = (id: string) => setDetailId(id);
+  const openRecord = (id: string) => setRecordFor(id);
 
   const panels = (
     <>
@@ -86,5 +87,5 @@ export function useAppointmentPanels(onScreenChange: () => void) {
 
   const isOpen = formOpen || detailId !== null || recordFor !== null;
 
-  return { openNew, openDetail, panels, isOpen };
+  return { openNew, openDetail, openRecord, panels, isOpen };
 }

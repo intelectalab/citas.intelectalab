@@ -187,7 +187,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
     <FormDrawer
       isOpen={isOpen}
       onClose={onClose}
-      title={isEditing ? `Editar ${vocab.client}` : `${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client}`}
+      title={isEditing ? `Editar ${vocab.client.toLowerCase()}` : `${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client.toLowerCase()}`}
       subtitle={`Complete la información personal y de contacto del ${clientLower}.`}
       icon={<User size={20} />}
     >
@@ -230,7 +230,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                             value={form.code}
                             onChange={(e) => setForm({ ...form, code: e.target.value })}
                             className="w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2.5 text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none"
-                            placeholder="Ej. PAT-001"
+                            placeholder="Ej. CLI-0001"
                           />
                         </div>
                         <div>

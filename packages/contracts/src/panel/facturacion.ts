@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/conversion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Primer pago del plan para la medición (se entrega una vez; se repite solo durante 10 minutos) */
+        post: operations["claimBillingConversion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/card": {
         parameters: {
             query?: never;
@@ -799,6 +816,20 @@ export interface components {
             }[];
             modules?: string[];
         };
+        PlanConversion: {
+            analytics: {
+                ga4_id: string | null;
+                meta_pixel_id: string | null;
+            };
+            transaction_id: string;
+            value: number;
+            currency: string;
+            plan: string;
+            billing_cycle: string;
+        };
+        PlanConversionPayload: {
+            conversion: components["schemas"]["PlanConversion"] | null;
+        };
         BillingPayload: {
             billing: components["schemas"]["Billing"];
             history: components["schemas"]["PlanPayment"][];
@@ -908,6 +939,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingPayload"];
+                };
+            };
+        };
+    };
+    claimBillingConversion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pago por medir, o nada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanConversionPayload"];
                 };
             };
         };

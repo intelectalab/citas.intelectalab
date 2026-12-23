@@ -7,6 +7,7 @@ import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useState } from 'react';
 import { BellRing, CheckCircle2, ChevronDown, Construction, FlaskConical, Mail, MessageCircle, Pencil, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { api } from '@/lib/axios';
+import { useVocabulary } from '@/hooks/useVocabulary';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
@@ -143,7 +144,7 @@ function NoticePanel({ notice, canSave, onClose, onSaved }: { notice: NoticeSett
             )}
 
             <MessageFields idPrefix="notice" subject={subject} onSubject={setSubject} body={body} onBody={setBody} variables={notice.variables} required={false} disabled={!canSave} previewOpen
-              hint={canSave ? 'Cada dato aparece entre corchetes, por ejemplo [Nombre], y al enviarse se cambia por el dato real de cada cliente.' : undefined} />
+              hint={canSave ? 'Cada dato aparece entre corchetes, por ejemplo [Nombre], y al enviarse se cambia por el dato real de cada persona.' : undefined} />
 
             <ErrorAlert message={error} />
           </div>
@@ -180,6 +181,8 @@ interface MessagingSettingsProps {
 const emailState = (mode: Mode, form: Record<string, string>) => JSON.stringify({ mode, ...form, password: '' });
 
 export default function MessagingSettings({ canSave, company, part, onDirtyChange, onOpenBrand }: MessagingSettingsProps) {
+  const vocab = useVocabulary();
+  const theClient = `${vocab.pick('client', 'el', 'la')} ${vocab.client.toLowerCase()}`;
   const [data, setData] = useState<MessagingSettingsData | null>(null);
   const [mode, setMode] = useState<Mode>('none');
   const [form, setForm] = useState({ preset: '', host: '', port: '587', security: 'tls', username: '', password: '', from_address: '', from_name: '', reply_to: '' });
@@ -262,7 +265,7 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <SectionTitle><Mail className="w-4 h-4 text-brand-accent" /> Correo de tu empresa</SectionTitle>
-            <p className="text-xs text-slate-500 mt-1">{status.backup ? <>Mientras no configures tu correo, los avisos salen por el correo de la plataforma ({status.backup.address}) con el nombre de tu empresa. Si configuras el tuyo y alguna vez falla, el mensaje sale igual por el de la plataforma.</> : 'Los avisos y mensajes a tus clientes salen desde el correo que configures aquí. Mientras no lo configures, no sale ningún correo.'}</p>
+            <p className="text-xs text-slate-500 mt-1">{status.backup ? <>Mientras no configures tu correo, los avisos salen por el correo de la plataforma ({status.backup.address}) con el nombre de tu empresa. Si configuras el tuyo y alguna vez falla, el mensaje sale igual por el de la plataforma.</> : `Los avisos y mensajes a tus ${vocab.clients.toLowerCase()} salen desde el correo que configures aquí. Mientras no lo configures, no sale ningún correo.`}</p>
           </div>
           <span className={`px-3 py-1.5 text-xs font-semibold rounded-full border ${EMAIL_BADGES[status.state]}`} data-email-state={status.state}>{status.label}</span>
         </div>
@@ -304,7 +307,7 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
                     {p.label}
                   </button>
                 ))}
-                <button type="button" data-preset="other" disabled={!canSave} onClick={() => { set({ preset: '' }); setAdvanced(true); }}
+                <button type="button" data-preset="other" disabled={!canSave} onClick={() => { if (form.preset) set({ preset: '', host: '', port: '587', security: 'tls' }); setAdvanced(true); }}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-lg border ${!form.preset ? 'bg-brand text-white border-brand' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
                   Otro (correo de mi dominio)
                 </button>
@@ -331,7 +334,7 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
                   <input id="smtp-pass" type="password" className={inputClass} placeholder={status.config?.password_saved ?? 'abcd efgh ijkl mnop'} value={form.password} onChange={(e) => set({ password: e.target.value })} disabled={!canSave} autoComplete="new-password" />
                 </div>
                 <div>
-                  <label className={labelClass} htmlFor="smtp-name">Nombre que ve el cliente</label>
+                  <label className={labelClass} htmlFor="smtp-name">Nombre que ve {theClient}</label>
                   <input id="smtp-name" className={inputClass} placeholder={company} value={form.from_name} onChange={(e) => set({ from_name: e.target.value })} disabled={!canSave} />
                 </div>
               </div>
@@ -352,7 +355,7 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
                   <input id="smtp-from" className={inputClass} placeholder="citas@tuempresa.com" value={form.from_address} onChange={(e) => set({ from_address: e.target.value.trim() })} disabled={!canSave} />
                 </div>
                 <div>
-                  <label className={labelClass} htmlFor="smtp-name">Nombre que ve el cliente</label>
+                  <label className={labelClass} htmlFor="smtp-name">Nombre que ve {theClient}</label>
                   <input id="smtp-name" className={inputClass} placeholder={company} value={form.from_name} onChange={(e) => set({ from_name: e.target.value })} disabled={!canSave} />
                 </div>
               </div>
@@ -401,7 +404,7 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
                           <input id="smtp-from" className={inputClass} placeholder="citas@tuempresa.com" value={form.from_address} onChange={(e) => set({ from_address: e.target.value.trim() })} disabled={!canSave} />
                         </div>
                         <div>
-                          <label className={labelClass} htmlFor="smtp-name">Nombre que ve el cliente</label>
+                          <label className={labelClass} htmlFor="smtp-name">Nombre que ve {theClient}</label>
                           <input id="smtp-name" className={inputClass} placeholder={company} value={form.from_name} onChange={(e) => set({ from_name: e.target.value })} disabled={!canSave} />
                         </div>
                       </>
@@ -474,8 +477,8 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
       {part === 'notices' && (
       <section className={cardClass} data-card="notices">
         <div>
-          <SectionTitle><BellRing className="w-4 h-4 text-brand-accent" /> Mensajes al cliente</SectionTitle>
-          <p className="text-xs text-slate-500 mt-1">Los avisos que salen solos. Cada uno ya viene escrito: revísalo y cámbialo si quieres. Los avisos de su cita no necesitan que el cliente acepte promociones.</p>
+          <SectionTitle><BellRing className="w-4 h-4 text-brand-accent" /> {vocab.pick('client', 'Mensajes al', 'Mensajes a la')} {vocab.client.toLowerCase()}</SectionTitle>
+          <p className="text-xs text-slate-500 mt-1">Los avisos que salen solos. Cada uno ya viene escrito: revísalo y cámbialo si quieres. Los avisos de su cita no necesitan que {theClient} acepte promociones.</p>
         </div>
         <div className="rounded-2xl border border-slate-200 overflow-hidden">
           <PagedList

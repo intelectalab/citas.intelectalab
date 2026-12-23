@@ -92,7 +92,7 @@ export function TenantSelectModal({
                           {account.tenant_name}
                         </span>
                         <span className="block text-[11px] text-slate-500 font-medium truncate">
-                          {[account.person_name, account.business_type, account.account_type === 'customer' ? 'Portal de cliente' : 'Panel de la empresa']
+                          {[account.person_name, account.business_type, account.account_type === 'customer' ? 'Portal personal' : 'Panel de la empresa']
                             .filter(Boolean)
                             .join(' · ')}
                         </span>

@@ -114,7 +114,12 @@ export default function AppointmentLinkPage({ token }: { token: string }) {
             <p className="text-lg font-black text-slate-800">{a.service?.name}</p>
             <p className="flex items-center gap-2 text-sm text-slate-600 first-letter:uppercase"><Clock size={15} className="text-brand-accent" /> {formatDate(dateOf(a.starts_at))}, a las {timeOf(a.starts_at)}</p>
             {a.professional && <p className="flex items-center gap-2 text-sm text-slate-600"><UserRound size={15} className="text-brand-accent" /> {a.professional.display_name}</p>}
-            {a.branch && <p className="flex items-center gap-2 text-sm text-slate-600"><MapPin size={15} className="text-brand-accent" /> {a.branch.name}</p>}
+            {a.branch && (
+              <p className="flex items-start gap-2 text-sm text-slate-600">
+                <MapPin size={15} className="text-brand-accent shrink-0 mt-0.5" />
+                <span>{a.branch.name}{data.branch_address && <span className="block text-xs text-slate-500" data-branch-address>{data.branch_address}</span>}</span>
+              </p>
+            )}
             {a.video_url && <a data-video-link href={a.video_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm font-bold text-brand-accent hover:text-brand-ink"><Video size={15} /> Entrar a la videollamada</a>}
           </div>
 

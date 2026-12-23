@@ -1,12 +1,13 @@
 'use client';
 
 import Badge from '@/app/components/common/Badge';
-import { ErrorAlert } from '@/app/components/common/Alert';
+import { LoadError } from '@/app/components/common/Alert';
 import { useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowLeftRight, CheckCircle2, ClipboardCheck, Edit2, Eye, Globe, Lock, Plus, Scale, Unlock, Wallet } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
+import { useServerList } from '@/app/components/ui/table/useServerList';
 import { api } from '@/lib/axios';
 import { useLoad } from '@/hooks/useLoad';
 import type { VentasSchemas } from '@/types/panel';
@@ -40,24 +41,19 @@ export default function CashBoard() {
   const [editing, setEditing] = useState<CashRegister | null>(null);
   const [onlineBranch, setOnlineBranch] = useState<{ id: string; name: string } | null>(null);
 
-  const { data, error, reload: load } = useLoad<CashBoardData>(() => api.get<VentasSchemas['CashBoardData']>('/cash').then((res) => res.data), [], (err) => apiError(err, 'No se pudo cargar la caja.'));
+  const { data, error, reload } = useLoad<CashBoardData>(() => api.get<VentasSchemas['CashBoardData']>('/cash', { params: { only: 'board' } }).then((res) => res.data), [], (err) => apiError(err, 'No se pudo cargar la caja.'));
 
   const registers = data?.registers ?? [];
-  const sessions = data?.sessions ?? [];
+  const list = useServerList<CashSession, VentasSchemas['CashSessionsPage']>({
+    url: '/cash',
+    params: { card: activeCard, search: searchTerm.trim(), ...filters },
+    errorMessage: (err) => apiError(err, 'No se pudieron cargar los turnos cerrados.'),
+  });
+  const counts = list.response?.counts;
+  const load = () => { reload(); list.reload(); };
   const canManage = Boolean(data?.can_manage);
   const canOperate = Boolean((data as { can_operate?: boolean } | null)?.can_operate);
   const seesOthers = (data as { sees_others?: boolean } | null)?.sees_others !== false;
-  const term = searchTerm.trim().toLowerCase();
-
-  const rows = sessions.filter((session) =>
-    (!filters.branch_id || session.branch_id === filters.branch_id) &&
-    (!filters.register_id || session.register_id === filters.register_id) &&
-    (activeCard !== 'difference' || !squared(session)) &&
-    (activeCard !== 'squared' || squared(session)) &&
-    (activeCard !== 'review' || session.review_status === 'pending') &&
-    (!term || `${session.register_name ?? ''} ${session.branch_name ?? ''} ${session.opened_by ?? ''} ${session.closed_by ?? ''}`.toLowerCase().includes(term)),
-  );
-
   const branchOptions = [...new Map(registers.map((r) => [r.branch_id, r.branch_name ?? 'Sede'])).entries()].map(([value, label]) => ({ value, label }));
 
   const filterConfigs: FilterConfig[] = [
@@ -70,7 +66,7 @@ export default function CashBoard() {
   const metricCards: MetricCardItem[] = [
     {
       title: 'Turnos cerrados',
-      value: sessions.length,
+      value: counts?.all ?? 0,
       icon: <Lock size={18} />,
       iconColorClass: 'text-brand-accent',
       borderColorClass: !activeCard ? 'border-brand-accent ring-2 ring-brand-accent/20' : 'hover:border-slate-300',
@@ -78,7 +74,7 @@ export default function CashBoard() {
     },
     {
       title: 'Cuadraron',
-      value: sessions.filter(squared).length,
+      value: counts?.squared ?? 0,
       icon: <CheckCircle2 size={18} />,
       iconColorClass: 'text-emerald-600',
       borderColorClass: activeCard === 'squared' ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'hover:border-slate-300',
@@ -86,15 +82,15 @@ export default function CashBoard() {
     },
     {
       title: 'Con diferencia',
-      value: sessions.filter((s) => !squared(s)).length,
+      value: counts?.difference ?? 0,
       icon: <AlertTriangle size={18} />,
       iconColorClass: 'text-rose-600',
       borderColorClass: activeCard === 'difference' ? 'border-rose-500 ring-2 ring-rose-500/20' : 'hover:border-slate-300',
       onClick: () => toggleCard('difference'),
     },
-    ...((data?.review_over ?? 0) > 0 || sessions.some((s) => s.review_status) ? [{
+    ...((data?.review_over ?? 0) > 0 || (counts?.reviewed ?? 0) > 0 ? [{
       title: 'En revisión',
-      value: sessions.filter((s) => s.review_status === 'pending').length,
+      value: counts?.review ?? 0,
       icon: <ClipboardCheck size={18} />,
       iconColorClass: 'text-amber-600',
       borderColorClass: activeCard === 'review' ? 'border-amber-500 ring-2 ring-amber-500/20' : 'hover:border-slate-300',
@@ -220,7 +216,7 @@ export default function CashBoard() {
         </div>
       </div>
 
-      <ErrorAlert message={error} />
+      <LoadError message={error} onRetry={reload} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" data-registers>
         {registers.map((register) => {
@@ -343,7 +339,7 @@ export default function CashBoard() {
       </div>
 
       {data && registers.length === 0 && (
-        <p className="text-sm text-slate-500 px-1">Tu empresa aún no tiene una sucursal activa donde abrir una caja.</p>
+        <p className="text-sm text-slate-500 px-1">Tu empresa aún no tiene una sede activa donde abrir una caja.</p>
       )}
 
       {(data?.review_over ?? 0) > 0 && data?.review_ready === false && (
@@ -368,13 +364,14 @@ export default function CashBoard() {
           { id: 'difference', label: 'Diferencia', type: 'number', value: (s) => Math.abs(s.difference ?? 0) },
         ]}
         columns={columns}
-        data={rows}
+        data={list.rows}
+        server={list.server}
         exportTitle="Turnos de caja"
         exportScreen="cash"
         exportFilters={activeCard ? [activeCard === 'squared' ? 'Tarjeta: Cuadraron' : activeCard === 'review' ? 'Tarjeta: En revisión' : 'Tarjeta: Con diferencia'] : []}
         exportColumns={exportColumns}
         getItemKey={(s) => s.id}
-        entityLabel={rows.length === 1 ? 'turno' : 'turnos'}
+        entityLabel="turnos"
         metricCards={metricCards}
       />
 

@@ -74,6 +74,14 @@ class ListPage
         }
     }
 
+    public static function days($query, Request $request, string $param, string $column): void
+    {
+        $from = self::day($request->input("{$param}_from"));
+        $to = self::day($request->input("{$param}_to"));
+
+        $query->when($from, fn ($q) => $q->where($column, '>=', $from))->when($to, fn ($q) => $q->where($column, '<=', $to));
+    }
+
     private static function day($value): ?string
     {
         return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? $value : null;

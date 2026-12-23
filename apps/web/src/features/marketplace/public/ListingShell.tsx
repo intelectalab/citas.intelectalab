@@ -51,7 +51,7 @@ export default function ListingShell({ site, slug, name, identity, bookingPath, 
         </div>
       </footer>
 
-      <SiteExtras site={{ ...site, whatsapp: null }} cookiesHref={`${legal}/cookies`} />
+      <SiteExtras site={{ analytics: site.analytics, cookie_banner: site.cookie_banner, cookie_text: site.cookie_text, whatsapp: null, whatsapp_message: '' }} cookiesHref={`${legal}/cookies`} />
     </div>
   );
 }

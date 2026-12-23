@@ -1133,6 +1133,7 @@ export interface components {
         DependentControl: {
             id: string;
             label: string;
+            service_id?: string | null;
             due_date: string;
             status: string;
             status_label: string;

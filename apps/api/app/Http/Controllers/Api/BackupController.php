@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\Audit;
 use App\Support\Backups\Attachments;
 use App\Support\Backups\Restorer;
+use App\Support\Backups\StoredFolders;
 use App\Support\Backups\TenantBackups;
 use App\Support\Files;
 use App\Support\Queues;
@@ -92,8 +93,8 @@ class BackupController extends Controller
             $zip->open($file, \ZipArchive::OVERWRITE);
             $zip->addFile(self::localCopy($record->excel_path, $copies), 'datos.xlsx');
 
-            foreach ($attachments as $relative => $path) {
-                $zip->addFile(self::localCopy($path, $copies), 'adjuntos/' . $relative);
+            foreach ($attachments as $key => $path) {
+                $zip->addFile(self::localCopy($path, $copies), 'adjuntos/' . StoredFolders::inZip($key));
             }
 
             $zip->close();

@@ -166,7 +166,7 @@ export default function PortalAppointments({ upcoming, past, policies, proWord, 
       )}
 
       <section className="space-y-3 pt-2" data-list="past">
-        <h2 className={sectionTitle}>Anteriores ({shownPast.length})</h2>
+        <h2 className={sectionTitle}>Anteriores y canceladas ({shownPast.length})</h2>
         <CardList
           key={filterKey}
           items={shownPast}

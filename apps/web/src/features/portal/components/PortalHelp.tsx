@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, LifeBuoy } from 'lucide-react';
 import { api } from '@/lib/axios';
+import LoadFailed from '@/app/components/common/LoadFailed';
 import RichTextView from '@/app/components/common/RichTextView';
 
 import type { PortalSchemas } from '@/types/panel';
@@ -12,11 +13,16 @@ export default function PortalHelp() {
   const [items, setItems] = useState<PortalArticle[]>([]);
   const [open, setOpen] = useState<string | null>(null);
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     api.get<{ items: PortalArticle[] }>('/portal/help')
-      .then((res) => setItems(res.data.items ?? []))
-      .catch(() => setItems([]));
-  }, []);
+      .then((res) => { setItems(res.data.items ?? []); setFailed(false); })
+      .catch((err) => setFailed(![403, 404].includes(err?.response?.status)));
+  }, [attempt]);
+
+  if (failed) return <LoadFailed what="la ayuda" onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} />;
 
   if (items.length === 0) return null;
 

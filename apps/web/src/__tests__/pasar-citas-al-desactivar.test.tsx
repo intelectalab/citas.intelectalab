@@ -14,7 +14,7 @@ describe('Pasar las citas al desactivar a alguien', () => {
     const titulo = container.querySelector('[data-transfer-headline]')!;
     expect(titulo.textContent).toBe('Ninguna cita se puede pasar a Dr. Carlos Pérez.');
     expect(titulo.className).not.toContain('emerald');
-    expect(container.textContent).toContain('Al guardar, queda inactivo y sus citas siguen a su nombre.');
+    expect(container.textContent).toContain('Al guardar, su registro se desactiva y sus citas siguen a su nombre.');
     expect(container.textContent).not.toContain('se pasan las citas');
   });
 
@@ -29,6 +29,6 @@ describe('Pasar las citas al desactivar a alguien', () => {
     expect(container.querySelector('[data-transfer-headline]')!.className).toContain('emerald');
     expect(container.textContent).toContain('Se pasan 2 citas a Dr. Carlos Pérez.');
     expect(container.querySelector('[data-transfer-blocked]')!.textContent).toContain('C-0418 · 18/12/2026 08:00 · Adriana Reyes: ese día no atiende en esta sede');
-    expect(container.textContent).toContain('Al guardar, se pasan las citas y queda inactivo.');
+    expect(container.textContent).toContain('Al guardar, se pasan las citas y su registro se desactiva.');
   });
 });

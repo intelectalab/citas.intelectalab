@@ -318,6 +318,7 @@ export interface components {
             max_weeks: number;
         };
         ClassDetailData: components["schemas"]["ClassSession"] & {
+            version: string;
             enrollments: components["schemas"]["ClassEnrollment"][];
             series: components["schemas"]["ClassSession"][];
             options: components["schemas"]["ClassOptions"];
@@ -328,6 +329,7 @@ export interface components {
             result?: {
                 promoted?: (number | string) | null;
                 notified?: number;
+                not_notified?: number;
                 paid_sales?: string[];
                 status?: string;
                 marked?: number;
@@ -429,6 +431,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClassDetailData"];
                 };
+            };
+            /** @description Hay un choque de horario u otra persona cambió la clase (código CLASS_CHANGED) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

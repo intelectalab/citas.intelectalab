@@ -44,8 +44,8 @@ function ProfileCard() {
     ['Celular', profile.phone],
     ['Empresa', profile.company],
     ['Rol', profile.role],
-    ['Qué ve', profile.scope],
-    ['Sede', profile.branch ?? (profile.scope === 'Solo su sede' ? 'Sin sede asignada' : 'Todas')],
+    ['Qué ve', profile.company ? profile.scope : null],
+    ['Sede', !profile.company ? null : profile.branch ?? (profile.scope === 'Solo su sede' ? 'Sin sede asignada' : 'Todas')],
     ['Código al entrar', profile.code_required ? 'Sí: te pedimos un código por correo' : 'No'],
     ['Último acceso', profile.last_login_at ? new Date(profile.last_login_at).toLocaleString('es-PE', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : null],
   ];
@@ -61,7 +61,7 @@ function ProfileCard() {
           </div>
         ))}
       </dl>
-      <p className="text-xs text-slate-500">Tu nombre, rol y sede los cambia quien administra Usuarios y roles en tu empresa.</p>
+      <p className="text-xs text-slate-500">{profile.company ? 'Tu nombre, rol y sede los cambia quien administra Usuarios y roles en tu empresa.' : 'Tu nombre y tu rol los cambia un administrador de la plataforma, en Usuarios.'}</p>
     </section>
   );
 }

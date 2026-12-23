@@ -401,8 +401,9 @@ class Loyalty
 
         self::recordPoints(tenant: $tenant, customerId: $sale->customer_id, type: 'redeem', points: -$pointsNeeded, reason: "Canje en la compra en línea {$sale->code}", saleId: $sale->id, errorField: 'use_points');
 
+        $paymentId = (string) Str::uuid();
         DB::table('payments')->insert([
-            'id'                 => (string) Str::uuid(),
+            'id'                 => $paymentId,
             'tenant_id'          => $tenant->id,
             'branch_id'          => $sale->branch_id,
             'sale_id'            => $sale->id,
@@ -418,6 +419,7 @@ class Loyalty
             'created_at'         => now(),
         ] + Currency::column($sale->currency ?? Currency::of($tenant)));
 
+        Webhooks::paymentSucceeded($tenant->id, $sale, $paymentId);
         $sale = PaymentLinks::applyPayment($tenant, $sale, $amount);
         Sales::auditPayment($tenant->id, $sale, 'points', $amount, "{$pointsNeeded} pts", ['actor' => null]);
 

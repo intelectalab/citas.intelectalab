@@ -33,7 +33,7 @@ class CulqiClient
         } catch (ConnectionException $e) {
             $certificate = str_contains($e->getMessage(), 'cURL error 60') || str_contains($e->getMessage(), 'cURL error 77');
 
-            return ['ok' => false, 'status' => 0, 'data' => null, 'message' => $certificate
+            return ['ok' => false, 'status' => 0, 'sent' => RefundOutcome::sent($e), 'data' => null, 'message' => $certificate
                 ? 'Este equipo no pudo verificar el certificado de seguridad de Culqi (a PHP le falta la lista de certificados). En el servidor publicado esto no pasa.'
                 : 'No se pudo conectar con Culqi. Revisa tu conexión e inténtalo de nuevo.'];
         }

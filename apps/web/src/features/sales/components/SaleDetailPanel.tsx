@@ -20,6 +20,7 @@ import { cleanAmount, money, momentOf, SALE_BADGES, SALE_STAGES, SUNAT_LABELS, t
 import { useAuth } from '@/hooks/useAuth';
 import { outcomeOf } from '@/features/messages/messages';
 import { useVocabulary } from '@/hooks/useVocabulary';
+import { cashLabel } from '@/features/sales/cashLabel';
 
 interface SaleDetailPanelProps {
   saleId: string | null;
@@ -50,6 +51,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
   const [sale, setSale] = useState<SaleDetail | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [goneAnswer, setGoneAnswer] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [action, setAction] = useState<'' | 'void' | 'refund'>('');
   const [reason, setReason] = useState('');
@@ -73,6 +75,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
     setError('');
     setNotice('');
     setAction('');
+    setGoneAnswer(null);
     load(saleId);
   }, [saleId]);
 
@@ -118,11 +121,15 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
         ? 'La venta quedó anulada.'
         : res.status === 202
           ? `La devolución de ${money(Number(amount || 0), sale?.currency)} pasa de ${money(sale.refund_approval_over ?? 0, sale?.currency)}: quedó pedida y otra persona con permiso debe aprobarla.`
-          : `Devolución de ${money(Number(amount || 0), sale?.currency)} registrada.`);
+          : res.data.refund_notice ?? `Devolución de ${money(Number(amount || 0), sale?.currency)} registrada.`);
       setAction('');
       onChanged?.();
     } catch (err) {
       setError(apiError(err, action === 'void' ? 'No se pudo anular la venta.' : 'No se pudo registrar la devolución.'));
+      if ((err as { response?: { status?: number } }).response?.status === 409) {
+        setAction('');
+        load(sale.id);
+      }
     } finally {
       setBusy(false);
     }
@@ -142,12 +149,32 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
       setSale(res.data);
       setRejecting(null);
       setRejectNotes('');
-      setNotice(approve ? `Devolución de ${money(request.amount, request.currency)} aprobada y registrada.` : 'La devolución quedó rechazada. Le avisamos a quien la pidió.');
+      setNotice(approve ? res.data.refund_notice ?? `Devolución de ${money(request.amount, request.currency)} aprobada y registrada.` : 'La devolución quedó rechazada. Le avisamos a quien la pidió.');
       onChanged?.();
     } catch (err) {
       setError(apiError(err, 'No se pudo revisar la devolución.'));
+      load(sale.id);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const finishRefund = async (gone?: boolean) => {
+    if (!sale) return;
+    try {
+      setBusy(true);
+      setError('');
+      setNotice('');
+      const res = await api.post<VentasSchemas['SaleDetail']>(`/sales/${sale.id}/refunds/finish`, gone === undefined ? {} : { gone });
+      setSale(res.data);
+      setNotice(res.data.refund_notice ?? 'La devolución quedó anotada en la venta.');
+      onChanged?.();
+    } catch (err) {
+      setError(apiError(err, 'No se pudo terminar la devolución.'));
+      load(sale.id);
+    } finally {
+      setBusy(false);
+      setGoneAnswer(null);
     }
   };
 
@@ -238,6 +265,43 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
           <ErrorAlert message={error} />
           <SuccessAlert message={notice} />
 
+          {sale.refund_open && (
+            <section data-refund-open={sale.refund_open.state} className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-3">
+              <p className="text-sm text-amber-900"><span className="font-bold">Devolución por terminar.</span> {sale.refund_open.message}</p>
+              {sale.refund_open.state === 'uncertain' && sale.refund_open.can_finish && (
+                <p className="text-sm text-amber-900">Primero pulsa «Consultar a la pasarela». Si sigue sin saberse, míralo en tu cuenta de {sale.refund_open.gateways.join(' y ')} {sale.refund_open.can_confirm ? 'y dinos si el dinero salió.' : 'o pide a la administración que lo revise: solo ella puede decir si el dinero salió.'}</p>
+              )}
+              {sale.refund_open.can_finish && sale.refund_open.state !== 'processing' && goneAnswer === null && (
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" data-refund-finish disabled={busy} onClick={() => finishRefund()} className="px-4 py-2 text-sm font-bold bg-brand text-white rounded-lg hover:bg-brand-hover transition-colors disabled:opacity-50">
+                    {busy ? 'Un momento...' : sale.refund_open.state === 'uncertain' ? 'Consultar a la pasarela' : 'Terminar devolución'}
+                  </button>
+                  {sale.refund_open.state === 'uncertain' && sale.refund_open.can_confirm && (
+                    <>
+                      <button type="button" data-refund-gone="yes" disabled={busy} onClick={() => setGoneAnswer(true)} className={`${ghostButton} bg-white`}>Sí salió</button>
+                      <button type="button" data-refund-gone="no" disabled={busy} onClick={() => setGoneAnswer(false)} className={`${ghostButton} bg-white`}>No salió</button>
+                    </>
+                  )}
+                </div>
+              )}
+              {goneAnswer !== null && (
+                <div className="space-y-3 pt-3 border-t border-amber-200">
+                  <p className="text-sm font-semibold text-amber-900">
+                    {goneAnswer
+                      ? '¿Ya viste la devolución en tu cuenta de la pasarela? Se anotará en la venta y no se puede deshacer.'
+                      : '¿Revisaste que el dinero no salió? Quedará sin efecto y se podrá volver a devolver. Si en realidad salió, el cliente lo recibiría dos veces.'}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" data-refund-gone-confirm disabled={busy} onClick={() => finishRefund(goneAnswer)} className="px-4 py-2 text-sm font-bold bg-brand text-white rounded-lg hover:bg-brand-hover transition-colors disabled:opacity-50">
+                      {busy ? 'Un momento...' : goneAnswer ? 'Sí, ya salió' : 'Sí, no salió'}
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => setGoneAnswer(null)} className={`${ghostButton} bg-white`}>Volver</button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
           {(canCharge || canIssue || canEdit || sale.can_manage || sale.can_refund) && (
             <section className="flex flex-wrap gap-2" data-actions>
               {canCharge && (
@@ -270,7 +334,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
                   <Mail size={15} /> Enviar comprobante por correo
                 </button>
               )}
-              {sale.can_refund && !sale.refund_blocked && !pendingRequest && (
+              {sale.can_refund && !sale.refund_blocked && !pendingRequest && !sale.refund_open && (
                 <button type="button" data-action="refund" onClick={() => open('refund')} className={ghostButton}>
                   <RotateCcw size={15} /> Devolver
                 </button>
@@ -337,7 +401,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
                   <p className="text-xs text-amber-700 mt-1.5" data-refund-suggested>Se pagó con {sale.refund_methods.find((m) => m.value === sale.refund_suggested)?.label.toLowerCase() ?? 'otro medio'}: lo usual es devolver por el mismo medio.</p>
                 )}
                 <p className="text-xs text-slate-500 mt-1.5">
-                  {method === 'cash' ? 'El efectivo sale de la caja abierta de la sede y queda como movimiento del turno.' : 'Haz la devolución por ese medio fuera del sistema; aquí queda registrada.'}
+                  {method === 'cash' ? 'El efectivo sale de la caja abierta de la sede y queda como movimiento del turno.' : method === 'gateway' ? 'La pasarela devuelve el dinero al mismo medio con que pagó el cliente. Si pagó en varias partes, cada parte vuelve por donde entró.' : 'Haz la devolución por ese medio fuera del sistema; aquí queda registrada.'}
                 </p>
               </div>
 
@@ -369,8 +433,9 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
               )}
 
               {method === 'cash' && sale.cash_sessions.length > 1 && (
-                <Select label="Caja" placeholder="La caja que tienes abierta" value={sessionId} onChange={(e) => setSessionId(String(e.target.value))} options={sale.cash_sessions.map((s) => ({ value: s.id, label: s.register_name }))} />
+                <Select label="Caja" placeholder="La caja que tienes abierta" value={sessionId} onChange={(e) => setSessionId(String(e.target.value))} options={sale.cash_sessions.map((s) => ({ value: s.id, label: cashLabel(s) }))} />
               )}
+              {method === 'cash' && sale.cash_sessions.length === 1 && <p data-cash-target className="text-xs text-slate-500">Sale de {cashLabel(sale.cash_sessions[0])}.</p>}
 
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setAction('')} className="px-3 py-2 text-sm font-medium border border-slate-200 bg-white rounded-lg text-slate-600 hover:bg-slate-50 transition-colors">Cancelar</button>
@@ -402,7 +467,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
                     {request.status === 'pending' && !request.can_review && (
                       <span className="block text-xs text-slate-500">{request.mine ? 'La aprueba otra persona con el permiso "Aprobar devoluciones".' : 'Espera a que la apruebe alguien con permiso.'}</span>
                     )}
-                    {request.can_review && rejecting !== request.id && (
+                    {request.can_review && !sale.refund_open && rejecting !== request.id && (
                       <div className="flex flex-wrap justify-end gap-2 pt-1">
                         <button type="button" data-request-action="reject" disabled={busy} onClick={() => { setRejecting(request.id); setRejectNotes(''); setError(''); }} className="px-3 py-2 text-sm font-medium border border-slate-200 bg-white rounded-lg text-slate-600 hover:bg-slate-50 transition-colors">Rechazar</button>
                         <button type="button" data-request-action="approve" disabled={busy} onClick={() => reviewRequest(request, true)} className="px-4 py-2 text-sm font-bold bg-brand text-white rounded-lg hover:bg-brand-hover transition-colors disabled:opacity-50">Aprobar y devolver</button>

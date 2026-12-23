@@ -84,7 +84,7 @@ export default function MarketplaceLocations({ data, canEdit, onChange }: { data
         </p>
       </div>
       {data.branches.length === 0 ? (
-        <p className="text-sm text-slate-500">No tienes sedes activas. <Link href="/branches" className="font-semibold text-brand-accent hover:text-brand-ink">Ir a Sucursales</Link></p>
+        <p className="text-sm text-slate-500">No tienes sedes activas. <Link href="/branches" className="font-semibold text-brand-accent hover:text-brand-ink">Ir a Sedes</Link></p>
       ) : (
         <div className="space-y-4">
           {data.branches.map((branch) => <BranchMap key={branch.id} branch={branch} canEdit={canEdit} onChange={onChange} />)}

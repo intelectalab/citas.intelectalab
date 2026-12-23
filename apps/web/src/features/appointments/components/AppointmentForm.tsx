@@ -1,6 +1,7 @@
 'use client';
 
 import Button from '@/app/components/common/Button';
+import LoadFailed from '@/app/components/common/LoadFailed';
 import DrawerFooter from '@/app/components/common/DrawerFooter';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
@@ -87,7 +88,8 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
   const [overrideReason, setOverrideReason] = useState('');
 
   const [slotGroups, setSlotGroups] = useState<SlotGroup[]>([]);
-  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [slotsFor, setSlotsFor] = useState('');
+  const [slotsFailed, setSlotsFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [canForce, setCanForce] = useState(false);
@@ -186,13 +188,17 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
     );
   }, [context, branchId, service]);
 
+  const slotsKey = isOpen && serviceId && branchId && date ? [serviceId, branchId, date, professionalId, reschedule?.id ?? '', slotsVersion].join('|') : '';
+  const loadingSlots = slotsKey ? slotsFor !== slotsKey : Boolean(serviceId) && !context && !error;
+
   useEffect(() => {
     if (!isOpen || !serviceId || !branchId || !date) {
       setSlotGroups([]);
+      setSlotsFor('');
       return;
     }
 
-    setLoadingSlots(true);
+    let active = true;
     api.get<AgendaSchemas['Availability']>('/appointments/availability', {
       params: {
         service_id: serviceId,
@@ -203,10 +209,12 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
         with_busy: 1,
       },
     })
-      .then((res) => { setSlotGroups(res.data?.professionals ?? []); setNextDays(res.data?.next_days ?? []); setBusyNote({ id: '', text: '' }); })
-      .catch(() => { setSlotGroups([]); setNextDays([]); })
-      .finally(() => setLoadingSlots(false));
-  }, [isOpen, serviceId, branchId, date, professionalId, reschedule, slotsVersion]);
+      .then((res) => { if (!active) return; setSlotGroups(res.data?.professionals ?? []); setNextDays(res.data?.next_days ?? []); setSlotsFailed(false); setBusyNote({ id: '', text: '' }); })
+      .catch(() => { if (!active) return; setSlotGroups([]); setNextDays([]); setSlotsFailed(true); })
+      .finally(() => { if (active) setSlotsFor(slotsKey); });
+
+    return () => { active = false; };
+  }, [isOpen, serviceId, branchId, date, professionalId, reschedule, slotsVersion, slotsKey]);
 
   const pickSlot = (slotProfessionalId: string, slot: string) => {
     setProfessionalId(slotProfessionalId);
@@ -454,7 +462,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
             placeholder="Cualquiera disponible"
             value={professionalId}
             onChange={(e) => { setProfessionalId(String(e.target.value)); setCanForce(false); }}
-            options={[{ value: '', label: 'Cualquiera disponible' }, ...professionals.map((p) => ({ value: p.id, label: p.display_name }))]}
+            options={professionals.map((p) => ({ value: p.id, label: p.display_name }))}
           />
 
           <div className="grid grid-cols-2 gap-3">
@@ -499,6 +507,8 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
               <p className="text-sm text-slate-500">Elige un servicio para ver los horarios libres.</p>
             ) : loadingSlots ? (
               <p className="text-sm text-slate-500">Buscando horarios...</p>
+            ) : slotsFailed ? (
+              <LoadFailed what="los horarios libres" onRetry={() => setSlotsVersion((v) => v + 1)} />
             ) : !hasSlots ? (
               <div className="space-y-2" data-no-slots>
                 <p className="text-sm text-slate-500">No hay horarios libres ese día.{nextDays.length === 0 ? ' Prueba con otra fecha.' : ''}</p>

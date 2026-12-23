@@ -17,6 +17,7 @@ class MoneyActions
         'cash.movement'           => ['Registró un movimiento de caja', 'money'],
         'cash.reviewed'           => ['Revisó un cierre de caja', 'money'],
         'cash.reopened'           => ['Reabrió un turno de caja', 'money'],
+        'refund.checked'          => ['Confirmó si una devolución salió de la pasarela', 'money'],
         'refund.requested'        => ['Pidió aprobar una devolución', 'money'],
         'refund.rejected'         => ['Rechazó una devolución pedida', 'money'],
         'cash_register.created'   => ['Creó una caja', 'money'],
@@ -63,7 +64,7 @@ class MoneyActions
 
     public const FIELDS = [
         'reconciled_count' => 'Pagos', 'received_amount' => 'Monto que llegó', 'fee_amount' => 'Comisión',
-        'invoicing_provider' => 'Facturación electrónica', 'invoicing_route' => 'Ruta de Nubefact', 'invoicing_token' => 'Token de Nubefact', 'invoicing_mode' => 'Modo de facturación', 'invoice_series' => 'Series de comprobantes', 'void_method' => 'Cómo se anuló',
+        'invoicing_provider' => 'Facturación electrónica', 'invoicing_route' => 'Ruta de Nubefact', 'invoicing_token' => 'Token de Nubefact', 'invoicing_mode' => 'Modo de facturación', 'invoice_series' => 'Series de comprobantes', 'invoice_next_number' => 'Próximo número de la serie', 'refund_went_out' => '¿Salió el dinero?', 'void_method' => 'Cómo se anuló',
         'count' => 'Cantidad', 'period' => 'Mes', 'created' => 'Calculadas', 'removed' => 'Quitadas', 'percent' => 'Porcentaje', 'fixed' => 'Monto fijo', 'active' => 'Estado', 'name' => 'Nombre',
         'method' => 'Medio de pago', 'customer' => 'Cliente', 'reference' => 'Operación', 'balance' => 'Saldo', 'total' => 'Total',
         'counted' => 'Contado', 'expected' => 'Esperado', 'difference' => 'Diferencia', 'notes' => 'Notas', 'type' => 'Tipo',

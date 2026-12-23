@@ -62,7 +62,7 @@ export default function FormBranch({ isOpen, onClose, initialData, onSaved }: Fo
       onSaved(res.data);
       onClose();
     } catch (err) {
-      setError(apiError(err, 'No se pudo guardar la sucursal.'));
+      setError(apiError(err, 'No se pudo guardar la sede.'));
     } finally {
       setSaving(false);
     }
@@ -75,7 +75,7 @@ export default function FormBranch({ isOpen, onClose, initialData, onSaved }: Fo
     <FormDrawer
       isOpen={isOpen}
       onClose={onClose}
-      title={initialData ? `Editar sucursal: ${initialData.name}` : 'Nueva sucursal'}
+      title={initialData ? `Editar sede: ${initialData.name}` : 'Nueva sede'}
       subtitle={initialData ? 'Sus datos de contacto y ubicación' : 'Abre con el mismo horario que tu primera sede; luego lo ajustas'}
       icon={<Store size={20} />}
     >
@@ -120,7 +120,7 @@ export default function FormBranch({ isOpen, onClose, initialData, onSaved }: Fo
           <ErrorAlert message={error} />
         </form>
 
-        <DrawerFooter onCancel={onClose} form={formId} saving={saving} submitLabel={initialData ? 'Guardar cambios' : 'Crear sucursal'} />
+        <DrawerFooter onCancel={onClose} form={formId} saving={saving} submitLabel={initialData ? 'Guardar cambios' : 'Crear sede'} />
       </div>
     </FormDrawer>
   );

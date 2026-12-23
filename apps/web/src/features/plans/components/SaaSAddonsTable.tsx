@@ -135,7 +135,7 @@ export default function SaaSAddonsTable() {
         getItemKey={(row) => row.id}
         entityLabel={rows.length === 1 ? 'complemento' : 'complementos'}
       />
-      <p className="text-xs text-slate-500 px-1">Las empresas los suman desde Mi empresa → Plan. Se cobran junto con el plan (al año, 10 meses) y amplían lo que dice «Qué suma». Al contratar uno a mitad de periodo se cobran solo los días que faltan; al quitarlo, sigue hasta el fin del periodo.</p>
+      <p className="text-xs text-slate-500 px-1">Las empresas los suman desde Empresa → Tu plan. Se cobran junto con el plan (al año, 10 meses) y amplían lo que dice «Qué suma». Al contratar uno a mitad de periodo se cobran solo los días que faltan; al quitarlo, sigue hasta el fin del periodo.</p>
 
       <FormDrawer isOpen={open} onClose={() => setOpen(false)} title={editing ? `Editar ${editing.name}` : 'Nuevo complemento'} subtitle="Un extra que las empresas suman a su plan" icon={<PackagePlus size={18} />}>
         <div className="space-y-4" data-addon-form>

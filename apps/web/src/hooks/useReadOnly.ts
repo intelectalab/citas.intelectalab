@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 export const READ_ONLY_STATES = ['locked', 'none'];
 
 export const READ_ONLY_REASON =
-  'Tu empresa está en solo lectura porque el plan no está pagado: puedes ver y exportar tus datos, pero no agendar, vender ni cambiar nada. El administrador puede pagarlo en Mi empresa → Plan.';
+  'Tu empresa está en solo lectura porque el plan no está pagado: puedes ver y exportar tus datos, pero no agendar, vender ni cambiar nada. El administrador puede pagarlo en Empresa → Tu plan.';
 
 const WRITE_ACTIONS = new Set(['create', 'edit', 'delete', 'import', 'cancel', 'confirm', 'manage', 'rules']);
 const OPEN_MODULES = new Set(['billing', 'account', 'support', 'complaints', 'notifications']);

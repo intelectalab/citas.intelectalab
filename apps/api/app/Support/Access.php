@@ -223,10 +223,10 @@ class Access
             'edit'  => 'Publicar o quitar el negocio del marketplace y cambiar su ficha, fotos y ubicación',
             'reply' => 'Responder y reportar las reseñas del marketplace',
         ]],
-        'branches' => ['label' => 'Sucursales', 'module' => null, 'actions' => [
-            'view'   => 'Ver las sucursales',
-            'create' => 'Crear sucursales',
-            'edit'   => 'Cambiar una sucursal, su horario o desactivarla',
+        'branches' => ['label' => 'Sedes', 'module' => null, 'actions' => [
+            'view'   => 'Ver las sedes',
+            'create' => 'Crear sedes',
+            'edit'   => 'Cambiar una sede, su horario o desactivarla',
         ]],
         'company' => ['label' => 'Empresa', 'module' => null, 'actions' => [
             'view' => 'Ver los datos de la empresa',
@@ -291,7 +291,7 @@ class Access
         'rooms'            => ['section' => 'team', 'screens' => ['Salas y equipos'], 'short' => ['view' => 'Ver', 'create' => 'Registrar', 'edit' => 'Cambiar', 'delete' => 'Eliminar']],
         'pos'              => ['section' => 'sales', 'screens' => ['Punto de venta'], 'short' => ['view' => 'Abrir', 'create' => 'Armar ventas', 'edit' => 'Cambiar una venta por cobrar']],
         'sales'            => ['section' => 'sales', 'screens' => ['Ventas'], 'short' => ['view' => 'Ver', 'create' => 'Cobrar', 'delete' => 'Anular', 'refund' => 'Devolver dinero', 'approve' => 'Aprobar devoluciones']],
-        'payments'         => ['section' => 'sales', 'screens' => ['Pagos', 'Comprobantes'], 'short' => ['view' => 'Ver', 'review' => 'Revisar comprobantes']],
+        'payments'         => ['section' => 'sales', 'screens' => ['Pagos', 'Pagos por revisar'], 'short' => ['view' => 'Ver', 'review' => 'Revisar comprobantes']],
         'cash'             => ['section' => 'sales', 'screens' => ['Caja'], 'short' => ['view' => 'Ver', 'create' => 'Agregar cajas', 'edit' => 'Abrir, mover y cerrar', 'others' => 'Turnos de otros', 'approve' => 'Aprobar cierres']],
         'commissions'      => ['section' => 'sales', 'screens' => ['Comisiones'], 'short' => ['view' => 'Ver', 'rules' => 'Reglas', 'calculate' => 'Recalcular', 'approve' => 'Aprobar', 'pay' => 'Marcar pagadas']],
         'products'         => ['section' => 'inventory', 'screens' => ['Productos y stock'], 'short' => ['view' => 'Ver', 'create' => 'Registrar', 'edit' => 'Cambiar y poner precios', 'delete' => 'Eliminar']],
@@ -306,7 +306,7 @@ class Access
         'marketplace'      => ['section' => 'marketing', 'screens' => ['Configuración → Marketplace'], 'short' => ['view' => 'Ver', 'edit' => 'Publicar y cambiar la ficha', 'reply' => 'Responder reseñas']],
         'messages'         => ['section' => 'marketing', 'screens' => ['Mensajes'], 'short' => ['view' => 'Ver', 'create' => 'Escribir', 'edit' => 'Cambiar, cancelar y reintentar', 'reply' => 'Responder WhatsApp']],
         'coupons'          => ['section' => 'marketing', 'screens' => ['Cupones'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar', 'delete' => 'Eliminar']],
-        'branches'         => ['section' => 'company', 'screens' => ['Sucursales'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar']],
+        'branches'         => ['section' => 'company', 'screens' => ['Sedes'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar']],
         'company'          => ['section' => 'company', 'screens' => ['Empresa'], 'short' => ['view' => 'Ver', 'edit' => 'Cambiar']],
         'admin'            => ['section' => 'company', 'screens' => ['Mi empresa → Plan'], 'short' => ['plan' => 'Ver y pagar el plan']],
         'complaints'       => ['section' => 'company', 'screens' => ['Libro de Reclamaciones'], 'short' => ['view' => 'Ver', 'answer' => 'Responder']],

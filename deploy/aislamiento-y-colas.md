@@ -1,9 +1,9 @@
 # Aislamiento y colas (Actualización 2.0, correcciones 2 y 4)
 
-Pasos para el servidor, en orden. Cada script se puede correr más de una vez. Todos van en el servidor, como el usuario de siempre con `sudo`, desde la copia del código:
+Pasos para el servidor, en orden. Desde el 2026-12-18 el servidor es el nuevo (109.199.110.100); licoria solo redirige y ahí ya no se despliega. Cada script se puede correr más de una vez. Todos van en el servidor, como el usuario de siempre con `sudo`, desde la copia del código:
 
 ```bash
-ssh licoria
+ssh root@109.199.110.100
 cd /var/www/citas/deploy/base-docker
 ```
 
@@ -40,7 +40,7 @@ Qué hace:
 1. Anota `REDIS_PASSWORD` y `REDIS_PUERTO=6390` en `/var/www/citas-db/.env`.
 2. Enciende Redis en Docker (`docker compose --profile colas up -d redis`), solo en `127.0.0.1:6390`, con clave, guardado en disco (`appendonly`) y 256 MB como máximo.
 3. En `apps/api/.env`: `QUEUE_CONNECTION=redis`, `QUEUE_SUPERVISED=true`, `REDIS_CLIENT=predis` (no hace falta instalar nada en PHP), `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_PREFIX=citas_`. Guarda el anterior como `.env.antes-de-redis`.
-4. Instala `deploy/supervisor/citas-colas.conf` en `/etc/supervisor/conf.d/` y aparta (renombra con `.antes-de-redis`) cualquier archivo que ya tuviera programas `citas-cola-*`. Solo recarga esos programas; no reinicia los de otros sistemas.
+4. (Solo donde los trabajadores corren con Supervisor. En el servidor nuevo son los servicios `cola-alta`, `cola-mensajes` y `cola-general` de `/var/www/citas-app`, en Docker.) Instala `deploy/supervisor/citas-colas.conf` en `/etc/supervisor/conf.d/` y aparta (renombra con `.antes-de-redis`) cualquier archivo que ya tuviera programas `citas-cola-*`. Solo recarga esos programas; no reinicia los de otros sistemas.
 5. Termina los trabajos que quedaban en la cola vieja de la base de datos.
 
 Colas y trabajadores:
@@ -53,7 +53,7 @@ Colas y trabajadores:
 
 La consola de la plataforma (Trabajos en segundo plano) lee Redis. Para revisarlo: `cd /var/www/citas/apps/api && sudo -u citas php8.4 artisan colas:revisar`.
 
-Horizon no se instala (decisión pendiente).
+Horizon no se instala: se descartó el 2026-12-15. Las colas se ven, se reintentan y se borran en la consola de la plataforma (ver INF-01 en `docs/desviaciones-del-kit.md`).
 
 ## 3. Copia de la base fuera del servidor
 
@@ -63,6 +63,7 @@ Con las claves:
 
 - Cada noche (`copia.sh`, por cron) la copia completa o de diferencias de toda la base se guarda en este servidor **y en S3** (`--repo=2`, cifrada). Antes solo iba a este servidor; a S3 llegaban solo los cambios minuto a minuto, que sin una copia completa allá no alcanzan para restaurar.
 - La revisión de las 9 a. m. avisa por correo si la copia de S3 falló o tiene más de 48 horas.
-- Además, cada noche (`tenants:backup`) los respaldos de cada empresa y de la plataforma suben al mismo S3 (30 días).
+- Además, cada noche (`tenants:backup`) los respaldos de cada empresa y de la plataforma suben al mismo S3 (30 días), con sus archivos: fichas, logos, fotos, comprobantes de pago, WhatsApp, soporte e imágenes del blog y del sitio.
+- Antes de confiar en esas copias, guardar las claves fuera del servidor: «Guardar las claves fuera del servidor» en `deploy/salida-a-produccion.md`.
 
 `actualizar.sh` y `desplegar.sh` siguen guardando su copia de antes de actualizar solo en este servidor: es para volver atrás rápido, no la copia de seguridad diaria. `desplegar.sh` ahora copia la base del contenedor (antes copiaba la base vieja). Los dos reinician los trabajadores de la cola al final (`queue:restart`).

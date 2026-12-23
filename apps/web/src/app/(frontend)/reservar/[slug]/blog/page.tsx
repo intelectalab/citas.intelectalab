@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { CompanyBlogShell, CompanyPostCards, companyBlogList } from '@/features/booking/components/CompanyBlog';
-import { siteOfSlug } from '@/features/web/web';
+import { siteOfSlug } from '@/features/web/api';
 
 export const revalidate = 60;
 

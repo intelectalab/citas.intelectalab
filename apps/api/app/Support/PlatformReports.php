@@ -354,10 +354,13 @@ class PlatformReports
     {
         $converted = $this->invoices($from, $to)->where('i.billing_reason', 'subscription_create')->distinct()->count('i.tenant_id');
         $ended = DB::table('subscriptions as s')->join('tenants as t', 't.id', '=', 's.tenant_id')->whereNull('t.deleted_at')
-            ->whereIn('s.status', [SubscriptionStatus::Trialing, SubscriptionStatus::Expired])
             ->whereNotNull('s.trial_ends_at')
-            ->where('s.trial_ends_at', '>=', $this->iso($from))
-            ->where('s.trial_ends_at', '<', $this->iso($to->copy()->min(now())))
+            ->where(fn ($q) => $q
+                ->where(fn ($trial) => $trial->whereIn('s.status', [SubscriptionStatus::Trialing, SubscriptionStatus::Expired])
+                    ->where('s.trial_ends_at', '>=', $this->iso($from))->where('s.trial_ends_at', '<', $this->iso($to->copy()->min(now()))))
+                ->orWhere(fn ($left) => $left->where('s.status', SubscriptionStatus::Canceled)
+                    ->where('s.canceled_at', '>=', $this->iso($from))->where('s.canceled_at', '<', $this->iso($to->copy()->min(now())))
+                    ->whereNotExists(fn ($paid) => $paid->from('subscription_invoices as si')->whereColumn('si.tenant_id', 's.tenant_id')->where('si.status_id', $this->paidStatusId())->whereNotNull('si.paid_at'))))
             ->distinct()->count('s.tenant_id');
 
         return [

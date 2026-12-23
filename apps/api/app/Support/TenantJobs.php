@@ -24,6 +24,10 @@ final class TenantJobs
 
     public static function afterResponse(callable $callback, ?string $tenantId = null): void
     {
+        if (GatewayRefunds::rehearsing()) {
+            return;
+        }
+
         $tenantId ??= self::currentTenant();
         app()->terminating(fn () => Rls::asTenant($tenantId, $callback));
     }

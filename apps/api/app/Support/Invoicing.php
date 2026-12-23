@@ -154,6 +154,48 @@ class Invoicing
         )->number;
     }
 
+    public static function numberingType(string $key): string
+    {
+        return str_starts_with($key, 'nota_') ? self::CREDIT_NOTE : $key;
+    }
+
+    public static function lastNumber(string $tenantId, string $type, string $serie): int
+    {
+        return (int) DB::table('invoices')->where('tenant_id', $tenantId)->where('doc_type', $type)->where('serie', $serie)->max('number');
+    }
+
+    public static function numbering(string $tenantId, string $key, string $serie): array
+    {
+        $type = self::numberingType($key);
+        $next = (int) (DB::table('invoice_series')->where('tenant_id', $tenantId)->where('doc_type', $type)->where('serie', $serie)->value('next_number') ?? 1);
+        $last = self::lastNumber($tenantId, $type, $serie);
+
+        return ['key' => $key, 'serie' => $serie, 'next_number' => max($next, $last + 1), 'last_number' => $last ?: null];
+    }
+
+    public static function startNumber(string $tenantId, string $key, string $serie, int $next): ?array
+    {
+        $type = self::numberingType($key);
+        DB::table('invoice_series')->insertOrIgnore([
+            'id' => (string) Str::uuid(), 'tenant_id' => $tenantId, 'doc_type' => $type, 'serie' => $serie, 'next_number' => 1, 'created_at' => now(),
+        ]);
+        $row = DB::table('invoice_series')->where('tenant_id', $tenantId)->where('doc_type', $type)->where('serie', $serie)->lockForUpdate()->first();
+        $last = self::lastNumber($tenantId, $type, $serie);
+        $minimum = $last + 1;
+
+        if ($next < $minimum) {
+            throw ValidationException::withMessages(['next_number' => "La serie {$serie} ya emitió el número {$last}. El próximo tiene que ser {$minimum} o más."]);
+        }
+
+        if ($next === (int) $row->next_number) {
+            return null;
+        }
+
+        DB::table('invoice_series')->where('id', $row->id)->update(['next_number' => $next]);
+
+        return ['before' => (int) $row->next_number, 'after' => $next];
+    }
+
     private static function internal(): array
     {
         return ['provider' => 'internal', 'simulated' => false, 'sunat_status' => 'not_applicable', 'sunat_message' => null, 'external_id' => null];
@@ -522,6 +564,10 @@ class Invoicing
 
         $fresh = DB::table('invoices')->where('id', $invoice->id)->first();
         InvoiceFiles::queue($fresh);
+
+        if (in_array($status, ['accepted', 'observed'], true)) {
+            Webhooks::invoiceAccepted($fresh);
+        }
 
         return $fresh;
     }

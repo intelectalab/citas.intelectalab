@@ -8,6 +8,7 @@ use App\Support\Audit;
 use App\Support\Campaigns;
 use App\Support\Coupons;
 use App\Support\Currency;
+use App\Support\ListPage;
 use App\Support\Loyalty;
 use App\Support\Person;
 use Illuminate\Http\Request;
@@ -135,48 +136,7 @@ class LoyaltyController extends Controller
             ])
             ->values();
 
-        $giftCards = DB::table('gift_cards as gc')
-            ->leftJoin('customers as p', 'p.id', '=', 'gc.purchaser_customer_id')
-            ->leftJoin('customers as r', 'r.id', '=', 'gc.recipient_customer_id')
-            ->leftJoin('sales as s', 's.id', '=', 'gc.sale_id')
-            ->where('gc.tenant_id', $tenant->id)
-            ->where('gc.code', 'not like', \App\Support\CustomerCredit::PREFIX . '%')
-            ->orderByDesc('gc.created_at')
-            ->limit(300)
-            ->get([
-                'gc.*',
-                'p.first_name as purchaser_first_name',
-                'p.last_name as purchaser_last_name',
-                'r.first_name as recipient_first_name',
-                'r.last_name as recipient_last_name',
-                's.code as sale_code',
-            ])
-            ->map(function ($gc) use ($iso) {
-                $expires = $gc->expires_at ? Carbon::parse($gc->expires_at) : null;
-                $daysLeft = $expires ? (int) now()->startOfDay()->diffInDays($expires->copy()->startOfDay(), false) : null;
-                $recipientCustomer = trim(($gc->recipient_first_name ?? '') . ' ' . ($gc->recipient_last_name ?? '')) ?: null;
-                $purchaserCustomer = trim(($gc->purchaser_first_name ?? '') . ' ' . ($gc->purchaser_last_name ?? '')) ?: null;
-
-                return [
-                    'id'                    => $gc->id,
-                    'code'                  => $gc->code,
-                    'initial_amount'        => round((float) $gc->initial_amount, 2),
-                    'balance'               => round((float) $gc->balance, 2),
-                    'used_amount'           => max(0, round((float) $gc->initial_amount - (float) $gc->balance, 2)),
-                    'status'                => $gc->status,
-                    'status_label'          => Loyalty::GIFT_CARD_STATUSES[$gc->status] ?? $gc->status,
-                    'purchaser_customer_id' => $gc->purchaser_customer_id,
-                    'purchaser_name'        => $purchaserCustomer,
-                    'recipient_customer_id' => $gc->recipient_customer_id,
-                    'recipient_name'        => $gc->recipient_name ?: $recipientCustomer,
-                    'recipient_email'       => $gc->recipient_email,
-                    'sale_code'             => $gc->sale_code,
-                    'expires_at'            => $iso($gc->expires_at),
-                    'days_left'             => $daysLeft,
-                    'created_at'            => $iso($gc->created_at),
-                ];
-            })
-            ->values();
+        $giftCards = $this->giftCardQuery($tenant)->orderByDesc('gc.created_at')->limit(300)->get()->map(fn ($gc) => $this->giftCardRow($gc))->values();
 
         $giftCardMovements = DB::table('gift_card_transactions as gct')
             ->join('gift_cards as gc', 'gc.id', '=', 'gct.gift_card_id')
@@ -225,6 +185,96 @@ class LoyaltyController extends Controller
             'summary'             => $this->summary($tenant, $rules, $latestBalances),
             'referrals'           => $this->referrals($tenant),
             'tiers'               => collect(Loyalty::tiers($rules))->map(fn ($tier, $key) => ['key' => $key, 'label' => $tier['label'], 'from' => $tier['from']])->values(),
+        ]);
+    }
+
+    private function giftCardQuery(Tenant $tenant)
+    {
+        return DB::table('gift_cards as gc')
+            ->leftJoin('customers as p', 'p.id', '=', 'gc.purchaser_customer_id')
+            ->leftJoin('customers as r', 'r.id', '=', 'gc.recipient_customer_id')
+            ->leftJoin('sales as s', 's.id', '=', 'gc.sale_id')
+            ->where('gc.tenant_id', $tenant->id)
+            ->where('gc.code', 'not like', \App\Support\CustomerCredit::PREFIX . '%')
+            ->select([
+                'gc.*',
+                'p.first_name as purchaser_first_name',
+                'p.last_name as purchaser_last_name',
+                'r.first_name as recipient_first_name',
+                'r.last_name as recipient_last_name',
+                's.code as sale_code',
+            ]);
+    }
+
+    private function giftCardRow(object $gc): array
+    {
+        $iso = fn ($value) => $value ? Carbon::parse($value)->toIso8601String() : null;
+        $expires = $gc->expires_at ? Carbon::parse($gc->expires_at) : null;
+        $daysLeft = $expires ? (int) now()->startOfDay()->diffInDays($expires->copy()->startOfDay(), false) : null;
+        $recipientCustomer = trim(($gc->recipient_first_name ?? '') . ' ' . ($gc->recipient_last_name ?? '')) ?: null;
+        $purchaserCustomer = trim(($gc->purchaser_first_name ?? '') . ' ' . ($gc->purchaser_last_name ?? '')) ?: null;
+
+        return [
+            'id'                    => $gc->id,
+            'code'                  => $gc->code,
+            'initial_amount'        => round((float) $gc->initial_amount, 2),
+            'balance'               => round((float) $gc->balance, 2),
+            'used_amount'           => max(0, round((float) $gc->initial_amount - (float) $gc->balance, 2)),
+            'status'                => $gc->status,
+            'status_label'          => Loyalty::GIFT_CARD_STATUSES[$gc->status] ?? $gc->status,
+            'purchaser_customer_id' => $gc->purchaser_customer_id,
+            'purchaser_name'        => $purchaserCustomer,
+            'recipient_customer_id' => $gc->recipient_customer_id,
+            'recipient_name'        => $gc->recipient_name ?: $recipientCustomer,
+            'recipient_email'       => $gc->recipient_email,
+            'sale_code'             => $gc->sale_code,
+            'expires_at'            => $iso($gc->expires_at),
+            'days_left'             => $daysLeft,
+            'created_at'            => $iso($gc->created_at),
+        ];
+    }
+
+    public function giftCards(Request $request)
+    {
+        $tenant = $this->tenant($request);
+        Loyalty::expireDue($tenant->id);
+
+        $validated = $request->validate([
+            'view'   => 'nullable|in:all,active,expiring,closed',
+            'status' => ['nullable', Rule::in(array_keys(Loyalty::GIFT_CARD_STATUSES))],
+            'search' => 'nullable|string|max:100',
+        ]);
+
+        $today = now()->startOfDay();
+        $range = [$today->toIso8601String(), $today->copy()->addDays(31)->toIso8601String()];
+        $conditions = [
+            'active'   => ["gc.status = 'active' and gc.balance > 0", []],
+            'expiring' => ["gc.status = 'active' and gc.balance > 0 and gc.expires_at >= ? and gc.expires_at < ?", $range],
+            'closed'   => ["(gc.status <> 'active' or gc.balance <= 0)", []],
+        ];
+
+        $query = $this->giftCardQuery($tenant);
+        $counts = (clone $query)->select(DB::raw('count(*) as "all"'));
+        foreach ($conditions as $key => [$sql, $bindings]) {
+            $counts->selectRaw("count(*) filter (where {$sql}) as {$key}", $bindings);
+        }
+
+        if ($condition = $conditions[$validated['view'] ?? ''] ?? null) {
+            $query->whereRaw(...$condition);
+        }
+
+        $query->when($validated['status'] ?? null, fn ($q, $status) => $q->where('gc.status', $status));
+        ListPage::dates($query, $request, 'expires_at', 'gc.expires_at', $tenant->zone());
+        ListPage::search($query, $request, [
+            'gc.code', 'gc.recipient_name', 'gc.recipient_email',
+            "coalesce(r.first_name, '') || ' ' || coalesce(r.last_name, '')",
+            "coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')",
+        ]);
+        ListPage::sort($query, $request, ['created_at' => 'gc.created_at', 'balance' => 'gc.balance', 'initial_amount' => 'gc.initial_amount', 'code' => 'gc.code'], 'gc.created_at');
+        $query->orderBy('gc.id');
+
+        return response()->json(ListPage::run($query, $request, fn ($rows) => $rows->map(fn ($gc) => $this->giftCardRow($gc))->all()) + [
+            'counts' => array_map('intval', (array) $counts->first()),
         ]);
     }
 

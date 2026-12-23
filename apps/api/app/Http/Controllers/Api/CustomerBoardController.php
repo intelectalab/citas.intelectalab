@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Support\CustomerStages;
@@ -9,6 +10,8 @@ use Illuminate\Http\Request;
 
 class CustomerBoardController extends Controller
 {
+    use ResolvesTenant;
+
     private function payload(Request $request, array $stages): array
     {
         return [
@@ -24,9 +27,10 @@ class CustomerBoardController extends Controller
 
     public function show(Request $request)
     {
-        CustomerStages::refreshStale($request->user()->tenant);
+        $tenant = $this->currentTenant($request, [], 403, self::NO_COMPANY);
+        CustomerStages::refreshStale($tenant);
 
-        return response()->json($this->payload($request, CustomerStages::stages($request->user()->tenant, $request->user())));
+        return response()->json($this->payload($request, CustomerStages::stages($tenant, $request->user())));
     }
 
     public function saveColumns(Request $request)

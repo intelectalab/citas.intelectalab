@@ -199,7 +199,7 @@ export default function GlobalSearch() {
         type="text"
         data-global-search
         aria-label="Buscar en el sistema"
-        placeholder="Buscar clientes, citas, ventas..."
+        placeholder={`Buscar ${vocab.clients.toLowerCase()}, citas, ventas...`}
         value={query}
         onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}

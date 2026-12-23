@@ -75,7 +75,7 @@ export default function OnboardingCard() {
               <div className="min-w-0">
                 <h2 className="text-base font-bold text-brand-ink">Primeros pasos</h2>
                 <p className="text-xs text-slate-500">
-                  {data.done} de {data.total} listos. Cada paso se marca solo cuando lo haces.
+                  {data.done} de {data.total} listos. Se marcan solos; algunos ya vienen listos por lo que llenaste al registrarte.
                 </p>
               </div>
             </div>

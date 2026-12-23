@@ -78,6 +78,13 @@ class Messaging
             'subject' => 'Tu cita del [Fecha] está agendada',
             'body'  => "Hola [Nombre]:\n\nTu cita de [Servicio] quedó agendada para el [Fecha] a las [Hora] con [Profesional], en [Sede].\n\nCódigo de tu cita: [Código].\n\nPara confirmar o cancelar tu cita: [Enlace]\n\n[Empresa]",
         ],
+        'appointment_confirmed' => [
+            'label' => 'Cita confirmada por la sede',
+            'when'  => 'Cuando tu equipo confirma una cita que el cliente reservó en línea y estaba pendiente. No se envía si la confirma el propio cliente.',
+            'vars'  => ['Nombre', 'Paciente', 'Mascota', 'Servicio', 'Fecha', 'Hora', 'Profesional', 'Sede', 'Código', 'Enlace', 'Videollamada', 'Empresa'],
+            'subject' => 'Tu cita del [Fecha] está confirmada',
+            'body'  => "Hola [Nombre]:\n\nConfirmamos tu cita de [Servicio] el [Fecha] a las [Hora] con [Profesional], en [Sede].\n\nCódigo de tu cita: [Código].\n\nSi no puedes venir, cancélala aquí para darle el horario a otra persona: [Enlace]\n\n[Empresa]",
+        ],
         'reminder' => [
             'label' => 'Recordatorio de cita',
             'when'  => 'Antes de cada cita pendiente o confirmada.',
@@ -91,14 +98,16 @@ class Messaging
             'when'  => 'Al cancelar una cita, la cancele la sede o el cliente.',
             'vars'  => ['Nombre', 'Paciente', 'Mascota', 'Servicio', 'Fecha', 'Hora', 'Código', 'Empresa'],
             'subject' => 'Tu cita del [Fecha] se canceló',
-            'body'  => "Hola [Nombre]:\n\nTu cita de [Servicio] del [Fecha] a las [Hora] quedó cancelada.\n\nSi quieres una nueva cita, escríbenos o resérvala en nuestro portal.\n\n[Empresa]",
+            'body'  => "Hola [Nombre]:\n\nTu cita de [Servicio] del [Fecha] a las [Hora] quedó cancelada.\n\nSi quieres una nueva cita, escríbenos o resérvala en nuestro portal: [Portal]\n\n[Empresa]",
+            'text_vars' => ['Portal'],
         ],
         'appointment_released' => [
             'label' => 'Cita liberada por no confirmar',
             'when'  => 'Cuando la cita se libera sola porque el cliente no la confirmó a tiempo (Configuración → Confirmación de citas).',
             'vars'  => ['Nombre', 'Paciente', 'Mascota', 'Servicio', 'Fecha', 'Hora', 'Código', 'Empresa'],
             'subject' => 'Tu cita del [Fecha] se liberó',
-            'body'  => "Hola [Nombre]:\n\nComo no confirmamos tu asistencia a tiempo, tu cita de [Servicio] del [Fecha] a las [Hora] se liberó y el horario quedó para otra persona.\n\nSi aún quieres venir, reserva otra cita en nuestro portal o escríbenos.\n\n[Empresa]",
+            'body'  => "Hola [Nombre]:\n\nComo no confirmamos tu asistencia a tiempo, tu cita de [Servicio] del [Fecha] a las [Hora] se liberó y el horario quedó para otra persona.\n\nSi aún quieres venir, escríbenos o reserva otra cita en nuestro portal: [Portal]\n\n[Empresa]",
+            'text_vars' => ['Portal'],
         ],
         'booking_strike' => [
             'label' => 'Falta a una cita reservada en línea',
@@ -112,7 +121,15 @@ class Messaging
             'when'  => 'Al cancelar una clase grupal: le llega a cada inscrito y a quien estaba en espera.',
             'vars'  => ['Nombre', 'Servicio', 'Fecha', 'Hora', 'Sede', 'Detalle', 'Empresa'],
             'subject' => 'Se canceló tu clase del [Fecha]',
-            'body'  => "Hola [Nombre]:\n\nLa clase de [Servicio] del [Fecha] a las [Hora] en [Sede] se canceló. [Detalle]\n\nDisculpa las molestias. Puedes inscribirte en otra clase en nuestro portal o escribirnos.\n\n[Empresa]",
+            'body'  => "Hola [Nombre]:\n\nLa clase de [Servicio] del [Fecha] a las [Hora] en [Sede] se canceló. [Detalle]\n\nDisculpa las molestias. Puedes escribirnos o inscribirte en otra clase en nuestro portal: [Portal]\n\n[Empresa]",
+            'text_vars' => ['Portal'],
+        ],
+        'class_moved' => [
+            'label' => 'Clase que cambió',
+            'when'  => 'Al cambiar la fecha, la hora, la sede o quién da una clase grupal: le llega a cada inscrito y a quien está en espera. No se envía si solo cambian las notas, la sala o los cupos.',
+            'vars'  => ['Nombre', 'Servicio', 'Fecha', 'Hora', 'Sede', 'Profesional', 'Detalle', 'Portal', 'Empresa'],
+            'subject' => 'Cambió tu clase de [Servicio]',
+            'body'  => "Hola [Nombre]:\n\nCambió la clase de [Servicio] en la que te anotaste. Ahora es el [Fecha] a las [Hora] en [Sede], con [Profesional].\n\n[Detalle]\n\nSi ya no puedes ir, escríbenos o sal de la clase en nuestro portal: [Portal]\n\n[Empresa]",
         ],
         'class_spot' => [
             'label' => 'Entraste a la clase',
@@ -189,14 +206,16 @@ Tu membresía [Membresía] vence el [Vence]. Renuévala en tu próxima visita pa
             'when'  => 'Cuando se libera un horario que le sirve a alguien de la lista de espera.',
             'vars'  => ['Nombre', 'Servicio', 'Fecha', 'Hora', 'Sede', 'Empresa'],
             'subject' => 'Se liberó un horario el [Fecha]',
-            'body'  => "Hola [Nombre]:\n\nEstás en nuestra lista de espera para [Servicio]. Se liberó un horario el [Fecha] a las [Hora] en [Sede]. Si te interesa, resérvalo en nuestro portal o escríbenos: el primero que lo toma se lo queda.\n\n[Empresa]",
+            'body'  => "Hola [Nombre]:\n\nEstás en nuestra lista de espera para [Servicio]. Se liberó un horario el [Fecha] a las [Hora] en [Sede]. Si te interesa, escríbenos o resérvalo en nuestro portal: [Portal]\n\nEl primero que lo toma se lo queda.\n\n[Empresa]",
+            'text_vars' => ['Portal'],
         ],
         'recall_due' => [
             'label' => 'Control por vencer',
             'when'  => 'Unos días antes de la fecha de un control pendiente. No le llega a quien pidió no recibir correos.',
             'vars'  => ['Nombre', 'Control', 'Fecha', 'Empresa'],
             'subject' => 'Se acerca tu [Control]',
-            'body'  => "Hola [Nombre]:\n\nSe acerca la fecha de tu [Control] ([Fecha]). Reserva tu cita en nuestro portal o escríbenos.\n\n[Empresa]",
+            'body'  => "Hola [Nombre]:\n\nSe acerca la fecha de tu [Control] ([Fecha]). Escríbenos o reserva tu cita en nuestro portal: [Portal]\n\n[Empresa]",
+            'text_vars' => ['Portal'],
             'options' => ['days' => 3],
         ],
         'quote_sent' => [
@@ -349,7 +368,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
                 'body'     => $row?->body ?: $def['body'],
                 'custom'   => (bool) ($row?->subject || $row?->body),
                 'options'  => ($options ?: []) + ($def['options'] ?? []),
-                'variables' => collect($def['vars'])->map(fn ($v) => ['token' => "[{$v}]", 'label' => self::VARIABLES[$v]])->values()->all(),
+                'variables' => collect($def['vars'])->merge($def['text_vars'] ?? [])->map(fn ($v) => ['token' => "[{$v}]", 'label' => self::VARIABLES[$v]])->values()->all(),
             ];
         }
 
@@ -405,6 +424,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             'Empresa'     => self::companyName($tenant),
             'Paciente'    => $patient,
             'Mascota'     => $patient,
+            'Portal'      => self::portalUrl(),
         ];
     }
 
@@ -417,9 +437,9 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
                 return null;
             }
 
-            $vars += ['Empresa' => self::companyName($tenant), 'Nombre' => $customer?->first_name ?? '', 'Correo' => $customer?->email ?? ''];
+            $vars += ['Empresa' => self::companyName($tenant), 'Nombre' => $customer?->first_name ?? '', 'Correo' => $customer?->email ?? '', 'Portal' => self::portalUrl()];
 
-            if (!empty($vars['Videollamada']) && in_array($kind, ['booking_confirmation', 'reminder', 'appointment_rescheduled'], true) && !str_contains($settings['body'], '[Videollamada]')) {
+            if (!empty($vars['Videollamada']) && in_array($kind, ['booking_confirmation', 'appointment_confirmed', 'reminder', 'appointment_rescheduled'], true) && !str_contains($settings['body'], '[Videollamada]')) {
                 $settings['body'] = RichText::append($settings['body'], 'Enlace de la videollamada: [Videollamada]');
             }
 
@@ -536,13 +556,18 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
                 ->orWhere(fn ($q) => $q->where('status', 'scheduled')->where('scheduled_at', '<=', now()->toIso8601String())));
     }
 
+    public static function notTaken($query)
+    {
+        return $query->whereNot(fn ($q) => $q->where('attempts', '>', 0)->whereNull('error')->where('scheduled_at', '>', now()->toIso8601String()));
+    }
+
     public static function process(?string $tenantId = null, int $limit = 40): array
     {
         $done = ['sent' => 0, 'failed' => 0, 'not_sent' => 0];
 
         foreach (self::due($tenantId)->orderBy('created_at')->limit($limit)->get() as $message) {
             $claimed = DB::table('messages')->where('id', $message->id)->where('status', $message->status)->where('attempts', $message->attempts)
-                ->update(['attempts' => $message->attempts + 1, 'scheduled_at' => now()->addMinutes(self::CLAIM_MINUTES), 'updated_at' => now()]);
+                ->update(['attempts' => $message->attempts + 1, 'scheduled_at' => now()->addMinutes(self::CLAIM_MINUTES), 'error' => null, 'updated_at' => now()]);
 
             if (!$claimed) {
                 continue;
@@ -798,7 +823,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         }
     }
 
-    public static function appointmentChanged(Tenant $tenant, Appointment $appointment, ?string $from, string $to): void
+    public static function appointmentChanged(Tenant $tenant, Appointment $appointment, ?string $from, string $to, bool $byStaff = false): void
     {
         try {
             if (!$appointment->customer_id) {
@@ -825,6 +850,14 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
                 }
 
                 self::queue($tenant, 'booking_confirmation', $customer, self::appointmentVars($tenant, $appointment), $base + ['dedupe_key' => "booking:{$appointment->id}"]);
+
+                return;
+            }
+
+            if ($byStaff && $customer instanceof Customer && $from === AppointmentFlow::PENDING && $to === AppointmentFlow::CONFIRMED && $appointment->source === 'online') {
+                if ($appointment->starts_at->isFuture()) {
+                    self::queue($tenant, 'appointment_confirmed', $customer, self::appointmentVars($tenant, $appointment), $base + ['dedupe_key' => "confirmed:{$appointment->id}"]);
+                }
 
                 return;
             }

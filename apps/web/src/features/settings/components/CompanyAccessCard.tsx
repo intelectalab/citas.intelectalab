@@ -7,6 +7,7 @@ import Switch from '@/app/components/common/Switch';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { apiError } from '@/features/appointments/appointments';
+import { useVocabulary } from '@/hooks/useVocabulary';
 import type { ConfiguracionSchemas } from '@/types/panel';
 
 interface CompanyAccessCardProps {
@@ -16,6 +17,8 @@ interface CompanyAccessCardProps {
 }
 
 export default function CompanyAccessCard({ canSave, allowSignup, onChanged }: CompanyAccessCardProps) {
+  const vocab = useVocabulary();
+  const clients = `${vocab.pick('client', 'Los', 'Las')} ${vocab.clients.toLowerCase()}`;
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
   const [changing, setChanging] = useState(false);
@@ -59,14 +62,14 @@ export default function CompanyAccessCard({ canSave, allowSignup, onChanged }: C
 
       <div className="flex items-start justify-between gap-3 border border-slate-200 rounded-xl px-4 py-3" data-signup-toggle>
         <div className="min-w-0">
-          <span className="block text-sm font-semibold text-slate-800">Los clientes pueden crear su cuenta solos</span>
+          <span className="block text-sm font-semibold text-slate-800">{clients} pueden crear su cuenta sin tu ayuda</span>
           <span className="block text-xs text-slate-500">
             {allowSignup
-              ? 'Con el código de empresa cualquiera puede registrarse en tu portal y reservar.'
-              : 'Nadie puede registrarse solo: tu equipo registra a cada cliente y le da acceso al portal.'}
+              ? 'Cualquiera puede registrarse desde tu página de reservas, sin código, o desde la pantalla de ingreso con el código de empresa.'
+              : `Nadie puede registrarse por su cuenta: tu equipo registra a cada ${vocab.client.toLowerCase()} y le da acceso al portal.`}
           </span>
         </div>
-        <Switch checked={allowSignup} disabled={!canSave || saving} onChange={toggle} label="Los clientes pueden crear su cuenta solos" />
+        <Switch checked={allowSignup} disabled={!canSave || saving} onChange={toggle} label={`${clients} pueden crear su cuenta sin tu ayuda`} />
       </div>
 
       {canSave && (
@@ -90,7 +93,7 @@ export default function CompanyAccessCard({ canSave, allowSignup, onChanged }: C
           <span className="block space-y-2 text-sm text-slate-600">
             <span className="block">Se crea un código nuevo y el actual deja de servir de inmediato.</span>
             <span className="block text-xs text-slate-500">
-              Los clientes que ya tienen cuenta siguen entrando igual. Pero quien quiera registrarse, el kiosko de la cola y el enlace o QR del libro de reclamaciones usarán el código nuevo: vuelve a imprimir los QR y cambia el código donde lo hayas publicado.
+              {clients} que ya tienen cuenta siguen entrando igual. Pero quien quiera registrarse, el kiosko de la cola y el enlace o QR del libro de reclamaciones usarán el código nuevo: vuelve a imprimir los QR y cambia el código donde lo hayas publicado.
             </span>
           </span>
         }

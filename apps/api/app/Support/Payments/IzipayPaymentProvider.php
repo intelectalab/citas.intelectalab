@@ -80,12 +80,12 @@ class IzipayPaymentProvider implements PaymentProvider
         return self::event($result['data'], $externalId);
     }
 
-    public function refund(object $payment, float $amount): array
+    public function refund(object $payment, float $amount, ?string $key = null): array
     {
         $client = $this->client();
         $orderToken = basename((string) ($payment->payment_url ?? ''));
         $order = $orderToken !== '' ? $client->getOrder($orderToken) : ['ok' => false, 'message' => null];
-        $uuid = collect($order['data']['transactions'] ?? [])->first(fn ($t) => in_array($t['status'] ?? '', ['PAID', 'CAPTURED', 'AUTHORISED'], true))['uuid'] ?? null;
+        $uuid = collect($order['data']['transactions'] ?? [])->first(fn ($t) => ($t['operationType'] ?? 'DEBIT') !== 'CREDIT' && in_array($t['status'] ?? '', ['PAID', 'CAPTURED', 'AUTHORISED'], true))['uuid'] ?? null;
 
         if (!$uuid) {
             return ['ok' => false, 'message' => $order['message'] ?? 'No se encontró el cobro en Izipay.'];
@@ -96,9 +96,25 @@ class IzipayPaymentProvider implements PaymentProvider
 
         return [
             'ok'          => $result['ok'],
+            'uncertain'   => RefundOutcome::uncertain($result),
             'external_id' => $result['ok'] ? (string) ($result['data']['uuid'] ?? $uuid) : null,
             'message'     => $result['ok'] ? 'Izipay devolvió el dinero al cliente.' : $result['message'],
         ];
+    }
+
+    public function refunded(object $payment): ?float
+    {
+        $orderToken = basename((string) ($payment->payment_url ?? ''));
+        $order = $orderToken !== '' ? $this->client()->getOrder($orderToken) : ['ok' => false];
+        $credits = collect($order['ok'] ? ($order['data']['transactions'] ?? []) : [])
+            ->filter(fn ($t) => is_array($t) && ($t['operationType'] ?? null) === 'CREDIT' && in_array($t['status'] ?? '', ['PAID', 'RUNNING'], true));
+
+        return $credits->isEmpty() ? null : round($credits->sum(fn ($t) => (int) ($t['amount'] ?? 0)) / 100, 2);
+    }
+
+    public function repeatsRefundsSafely(): bool
+    {
+        return false;
     }
 
     public function parse(Request $request): ?array

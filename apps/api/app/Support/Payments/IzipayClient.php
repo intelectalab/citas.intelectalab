@@ -40,7 +40,7 @@ class IzipayClient
         try {
             $response = Http::withBasicAuth($this->shopId, $this->password)->acceptJson()->asJson()->timeout(25)->post($url, $body);
         } catch (ConnectionException $e) {
-            return ['ok' => false, 'status' => 0, 'data' => null, 'message' => 'No se pudo conectar con Izipay. Revisa tu conexión e inténtalo de nuevo.'];
+            return ['ok' => false, 'status' => 0, 'sent' => RefundOutcome::sent($e), 'data' => null, 'message' => 'No se pudo conectar con Izipay. Revisa tu conexión e inténtalo de nuevo.'];
         }
 
         $data = $response->json();

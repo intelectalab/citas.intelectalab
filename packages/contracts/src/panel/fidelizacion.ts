@@ -45,7 +45,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Gift cards por páginas, con búsqueda, filtros y conteos */
+        get: operations["listGiftCards"];
         put?: never;
         /** Emite una gift card y devuelve el tablero */
         post: operations["storeGiftCard"];
@@ -127,6 +128,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        GiftCardsPage: {
+            data: components["schemas"]["GiftCardRow"][];
+            total: number;
+            current_page: number;
+            per_page: number;
+            last_page: number;
+            counts: {
+                all: number;
+                active: number;
+                expiring: number;
+                closed: number;
+            };
+        };
         LoyaltyBoardData: {
             currency: string;
             rules: components["schemas"]["LoyaltyRules"];
@@ -297,6 +311,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoyaltyBoardData"];
+                };
+            };
+        };
+    };
+    listGiftCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gift cards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardsPage"];
                 };
             };
         };

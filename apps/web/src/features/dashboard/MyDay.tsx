@@ -51,7 +51,7 @@ export function BlockMyTimeButton({ onSaved }: { onSaved: () => void }) {
   );
 }
 
-export default function MyDay({ data, onOpen, onChanged }: { data: MyDayData; onOpen: (id: string) => void; onChanged: () => void }) {
+export default function MyDay({ data, onOpen, onOpenRecord, onChanged }: { data: MyDayData; onOpen: (id: string) => void; onOpenRecord: (id: string) => void; onChanged: () => void }) {
   const vocab = useVocabulary();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -152,7 +152,7 @@ export default function MyDay({ data, onOpen, onChanged }: { data: MyDayData; on
                   {a.record && (
                     <button
                       type="button"
-                      onClick={() => { setError(''); onOpen(a.id); }}
+                      onClick={() => { setError(''); onOpenRecord(a.id); }}
                       data-open-record={a.id}
                       className="px-3 py-1.5 bg-white hover:bg-slate-50 text-brand-ink text-[11px] font-bold rounded-lg border border-slate-200 transition-all cursor-pointer inline-flex items-center gap-1.5"
                     >

@@ -88,7 +88,7 @@ describe('campos de la reserva pública', function () {
             ->and($clienta->email)->toBeNull()
             ->and($clienta->document_number)->toBeNull()
             ->and($cita['portal']['email'])->toBeNull()
-            ->and($cita['portal']['first_use'])->toBeFalse();
+            ->and($cita['portal']['first_access'])->toBeNull();
     });
 
     it('sin nombre o sin celular no reserva', function () {
@@ -112,7 +112,7 @@ describe('campos de la reserva pública', function () {
         $ids = DB::table('appointments')->whereIn('id', [$primera['id'], $segunda['id']])->pluck('customer_id')->unique();
 
         expect($ids)->toHaveCount(1)
-            ->and($segunda['portal']['known'])->toBeTrue()
+            ->and($segunda['portal'])->toBe($primera['portal'])
             ->and(DB::table('appointments')->where('id', $segunda['id'])->value('notes'))->toBeNull();
     });
 

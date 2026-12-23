@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { CalendarPlus, Loader2, PawPrint, Pencil } from 'lucide-react';
 import { api } from '@/lib/axios';
+import LoadFailed from '@/app/components/common/LoadFailed';
+import type { BookingPreset } from './BookingFlow';
 import DateField from '@/app/components/common/DateField';
 import { formatDate, todayISO } from '@/features/appointments/appointments';
 import { portalError } from '../portal';
@@ -64,15 +66,19 @@ function EditDependent({ item, onSaved, onCancel }: { item: DependentRow; onSave
   );
 }
 
-export default function PortalDependents({ canBook, onBook }: { canBook: boolean; onBook: () => void }) {
+export default function PortalDependents({ canBook, onBook }: { canBook: boolean; onBook: (preset: BookingPreset) => void }) {
   const [items, setItems] = useState<DependentRow[] | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     api.get<PortalSchemas['PortalDependentsData']>('/portal/dependents')
-      .then((res) => setItems(res.data.items ?? []))
-      .catch(() => setItems([]));
-  }, []);
+      .then((res) => { setItems(res.data.items ?? []); setFailed(false); })
+      .catch(() => setFailed(true));
+  }, [attempt]);
+
+  if (failed) return <LoadFailed what="esta lista" onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} />;
 
   if (!items) return <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={14} className="animate-spin" /> Cargando...</p>;
   if (items.length === 0) return <p className="text-sm text-slate-500">Aún no registras ninguno. Podrás hacerlo al reservar.</p>;
@@ -113,7 +119,7 @@ export default function PortalDependents({ canBook, onBook }: { canBook: boolean
             </ul>
           )}
           {canBook && item.controls.some((c) => c.status !== 'booked') && (
-            <button type="button" data-action="book-control" onClick={onBook} className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-accent hover:text-brand-ink">
+            <button type="button" data-action="book-control" onClick={() => onBook({ serviceId: item.controls.find((c) => c.status !== 'booked')?.service_id, dependentId: item.id })} className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-accent hover:text-brand-ink">
               <CalendarPlus size={14} /> Reservar control
             </button>
           )}

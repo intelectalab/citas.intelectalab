@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { jsonLd, siteUrl } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
-import { marketFilters, marketStatus } from '@/features/marketplace/public/load';
+import { findStatus, marketFilters } from '@/features/marketplace/public/load';
 import SearchPage, { readSearch, runSearch } from '@/features/marketplace/public/SearchPage';
 import { typePlural, type MarketFilters } from '@/features/marketplace/public/market';
 
@@ -12,7 +12,7 @@ const SLUG = /^[a-z0-9-]{1,100}$/;
 
 async function resolve(type: string, district: string): Promise<{ filters: MarketFilters; typeName: string; districtName: string } | null> {
   if (!SLUG.test(type) || !SLUG.test(district)) return null;
-  const status = await marketStatus();
+  const status = await findStatus();
   if (!status.search_open) return null;
   const filters = await marketFilters();
   if (!filters) return null;

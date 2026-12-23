@@ -2,9 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { CalendarPlus, ListOrdered, Plus, ShoppingCart, UserPlus, Hourglass } from 'lucide-react';
+import { CalendarOff, CalendarPlus, FileText, ListOrdered, Plus, ShoppingCart, UserPlus, Hourglass } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
+import { api } from '@/lib/axios';
+import FormBlock from '@/features/blocks/components/FormBlock';
+import type { BlockOptions } from '@/features/blocks/blocks';
+import { apiError } from '@/features/appointments/appointments';
 import { openPath } from './GlobalSearch';
 
 export default function QuickCreate() {
@@ -14,6 +18,10 @@ export default function QuickCreate() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const [blockOptions, setBlockOptions] = useState<BlockOptions | null>(null);
+  const [blockOpen, setBlockOpen] = useState(false);
+  const [loadingBlock, setLoadingBlock] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -33,10 +41,21 @@ export default function QuickCreate() {
 
   if (!user?.tenant) return null;
 
+  const openBlock = () => {
+    setError('');
+    setLoadingBlock(true);
+    api.get<BlockOptions>('/availability-blocks/options')
+      .then((res) => { setBlockOptions(res.data); setBlockOpen(true); setOpen(false); })
+      .catch((err) => setError(apiError(err, 'No se pudo abrir el bloqueo. Inténtalo otra vez.')))
+      .finally(() => setLoadingBlock(false));
+  };
+
   const actions = [
     { key: 'appointment', label: 'Nueva cita', icon: CalendarPlus, url: '/agenda?nueva=1', allowed: hasModule('agenda') && can('agenda.create') },
     { key: 'customer', label: `${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client.toLowerCase()}`, icon: UserPlus, url: '/customers?nuevo=1', allowed: hasModule('crm') && can('customers.create') },
     { key: 'sale', label: 'Nueva venta', icon: ShoppingCart, url: '/pos', allowed: hasModule('pos') && can('pos.create') },
+    { key: 'quote', label: 'Nuevo presupuesto', icon: FileText, url: '/quotes?nuevo=1', allowed: hasModule('quotes') && can('quotes.create') },
+    { key: 'block', label: 'Bloquear horario', icon: CalendarOff, url: '', allowed: hasModule('agenda') && can('blocks.create') },
     { key: 'walkin', label: 'Anotar en la cola sin cita', icon: ListOrdered, url: '/walkin', allowed: hasModule('walkin') && can('walkin.create') },
     { key: 'waitlist', label: 'Anotar en lista de espera', icon: Hourglass, url: '/waitlist', allowed: hasModule('agenda') && can('waitlist.create') && user.tenant.rules?.['waitlist.enabled'] !== false },
   ].filter((action) => action.allowed);
@@ -51,7 +70,7 @@ export default function QuickCreate() {
         aria-label="Crear"
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => { setError(''); setOpen((value) => !value); }}
         className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover shadow-sm transition-colors"
       >
         <Plus size={16} className="stroke-[2.5]" />
@@ -65,14 +84,25 @@ export default function QuickCreate() {
               type="button"
               role="menuitem"
               data-create={action.key}
-              onClick={() => { setOpen(false); openPath(router, pathname, action.url); }}
+              disabled={action.key === 'block' && loadingBlock}
+              onClick={() => { if (action.key === 'block') { openBlock(); return; } setOpen(false); openPath(router, pathname, action.url); }}
               className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors text-left"
             >
               <action.icon size={16} className="text-slate-500" /> {action.label}
             </button>
           ))}
+          {error && <p role="alert" className="mx-3 my-1.5 text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{error}</p>}
         </div>
       )}
+      <div className="font-sans">
+        <FormBlock
+          isOpen={blockOpen}
+          onClose={() => setBlockOpen(false)}
+          initialData={null}
+          options={blockOptions}
+          onSaved={() => { if (['/blocks', '/agenda'].includes(pathname)) window.location.reload(); }}
+        />
+      </div>
     </div>
   );
 }

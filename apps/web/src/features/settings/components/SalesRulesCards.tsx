@@ -37,7 +37,7 @@ export function SalesRulesCard({ salesRules, setMessage, setSalesRules, saveBar,
           ['requireCash', 'Exigir caja abierta para cobrar en efectivo', 'Sin un turno de caja abierto en la sede no se puede cobrar en efectivo. Si lo apagas, el cobro se registra igual, sin caja.'],
           ['partial', 'Aceptar pagos por partes', 'Una cita se puede cobrar en varios pagos o con dos medios. Si lo apagas, se cobra el total de una vez.'],
           ['tips', 'Recibir propinas al cobrar', `En el punto de venta aparece la casilla Propina. Se suma a lo que paga ${theClient}, pero no lleva IGV ni va en la boleta. Si lo apagas, no se pide propina (así viene).`],
-          ['autoRegister', 'Crear una caja en cada sucursal nueva', 'Cada sucursal nace con su "Caja principal". Si lo apagas, las cajas de las sucursales nuevas las creas tú desde Caja; las que ya existen no se tocan.'],
+          ['autoRegister', 'Crear una caja en cada sede nueva', 'Cada sede nace con su "Caja principal". Si lo apagas, las cajas de las sedes nuevas las creas tú desde Caja; las que ya existen no se tocan.'],
         ] as const).map(([key, title, hint]) => (
           <div key={key} className="flex items-center justify-between gap-4 py-3 first:pt-0">
             <div>

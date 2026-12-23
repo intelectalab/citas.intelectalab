@@ -202,6 +202,20 @@ export interface components {
         DeletedPlan: {
             kept: boolean;
         };
+        PackagesPage: {
+            data: components["schemas"]["CustomerPackage"][];
+            total: number;
+            current_page: number;
+            per_page: number;
+            last_page: number;
+            counts: {
+                all: number;
+                active: number;
+                expiring: number;
+                sessions: number;
+            };
+            pending_value: number;
+        };
         PackagesBoardData: {
             currency: string;
             packages: components["schemas"]["CustomerPackage"][];
@@ -513,7 +527,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PackagesBoardData"];
+                    "application/json": components["schemas"]["PackagesBoardData"] | components["schemas"]["PackagesPage"];
                 };
             };
         };

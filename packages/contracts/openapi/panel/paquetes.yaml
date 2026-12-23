@@ -16,7 +16,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PackagesBoardData'
+                oneOf:
+                  - $ref: '#/components/schemas/PackagesBoardData'
+                  - $ref: '#/components/schemas/PackagesPage'
   /packages/rules:
     put:
       operationId: packagesOverdrawRule
@@ -193,6 +195,36 @@ components:
       properties:
         kept:
           type: boolean
+    PackagesPage:
+      type: object
+      required: [data, total, current_page, per_page, last_page, counts, pending_value]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerPackage'
+        total:
+          type: integer
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        last_page:
+          type: integer
+        counts:
+          type: object
+          required: [all, active, expiring, sessions]
+          properties:
+            all:
+              type: integer
+            active:
+              type: integer
+            expiring:
+              type: integer
+            sessions:
+              type: integer
+        pending_value:
+          type: number
     PackagesBoardData:
       type: object
       required: [currency, packages, plans, options, can, allow_overdraw]

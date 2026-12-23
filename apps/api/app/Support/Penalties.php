@@ -85,7 +85,7 @@ class Penalties
         return !self::keepsDeposit($tenant) ? 0.0 : self::retainedDeposit($tenant, $appointment);
     }
 
-    public static function amount(Tenant $tenant, Appointment $appointment, string $kind): float
+    public static function amount(Tenant $tenant, Appointment $appointment, string $kind, ?float $deposit = null): float
     {
         if (!self::enabled($tenant) || $appointment->customer_package_id || !$appointment->customer_id) {
             return 0.0;
@@ -98,7 +98,7 @@ class Penalties
             return 0.0;
         }
 
-        return max(0, round($price * $percent / 100 - self::retainedFor($tenant, $appointment, $kind), 2));
+        return max(0, round($price * $percent / 100 - ($deposit === null ? self::retainedFor($tenant, $appointment, $kind) : (self::keepsDeposit($tenant) ? $deposit : 0.0)), 2));
     }
 
     public static function insideWindow(Tenant $tenant, Appointment $appointment, ?Carbon $now = null): bool

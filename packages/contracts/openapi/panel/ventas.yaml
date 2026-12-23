@@ -16,7 +16,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CashBoardData'
+                oneOf:
+                  - $ref: '#/components/schemas/CashBoardData'
+                  - $ref: '#/components/schemas/CashSessionsPage'
   /cash/online:
     get:
       operationId: onlineCashDay
@@ -217,7 +219,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvoicesList'
+                oneOf:
+                  - $ref: '#/components/schemas/InvoicesList'
+                  - $ref: '#/components/schemas/InvoicesPage'
 components:
   parameters:
     SaleId:
@@ -506,6 +510,53 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ListOption'
+    InvoicesPage:
+      type: object
+      required: [data, total, current_page, per_page, last_page, counts, can_manage, can_issue, provider, not_ready]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invoice'
+        total:
+          type: integer
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        last_page:
+          type: integer
+        counts:
+          type: object
+          required: [all, attention, credit, voided, today, accepted, simulated, rejected, pending]
+          properties:
+            all:
+              type: integer
+            attention:
+              type: integer
+            credit:
+              type: integer
+            voided:
+              type: integer
+            today:
+              type: integer
+            accepted:
+              type: integer
+            simulated:
+              type: integer
+            rejected:
+              type: integer
+            pending:
+              type: integer
+        can_manage:
+          type: boolean
+        can_issue:
+          type: boolean
+        provider:
+          type: string
+        not_ready:
+          type: string
+          nullable: true
     InvoicesList:
       type: object
       required: [invoices]
@@ -941,12 +992,15 @@ components:
               type: array
               items:
                 type: object
-                required: [id, register_name]
+                required: [id, register_name, opened_by_name]
                 properties:
                   id:
                     type: string
                   register_name:
                     type: string
+                  opened_by_name:
+                    type: string
+                    nullable: true
         doc_types:
           type: array
           items:
@@ -1394,6 +1448,36 @@ components:
             -
               $ref: '#/components/schemas/CashSession'
           nullable: true
+    CashSessionsPage:
+      type: object
+      required: [data, total, current_page, per_page, last_page, counts]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CashSession'
+        total:
+          type: integer
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        last_page:
+          type: integer
+        counts:
+          type: object
+          required: [all, squared, difference, review, reviewed]
+          properties:
+            all:
+              type: integer
+            squared:
+              type: integer
+            difference:
+              type: integer
+            review:
+              type: integer
+            reviewed:
+              type: integer
     CashBoardData:
       type: object
       required: [can_manage, tolerance, branches, registers, sessions]
@@ -1747,16 +1831,44 @@ components:
               type: array
               items:
                 type: object
-                required: [id, register_name]
+                required: [id, register_name, opened_by_name]
                 properties:
                   id:
                     type: string
                   register_name:
                     type: string
+                  opened_by_name:
+                    type: string
+                    nullable: true
             can_approve:
               type: boolean
             refund_approval_over:
               type: number
+            refund_open:
+              type: object
+              nullable: true
+              required: [state, amount, done, gateways, can_finish, can_confirm, message]
+              properties:
+                state:
+                  type: string
+                  enum: [processing, uncertain, to_register, waiting]
+                amount:
+                  type: number
+                done:
+                  type: number
+                gateways:
+                  type: array
+                  items:
+                    type: string
+                can_finish:
+                  type: boolean
+                can_confirm:
+                  type: boolean
+                message:
+                  type: string
+            refund_notice:
+              type: string
+              nullable: true
             refund_requests:
               type: array
               items:

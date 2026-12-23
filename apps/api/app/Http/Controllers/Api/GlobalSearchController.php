@@ -33,7 +33,7 @@ class GlobalSearchController extends Controller
         $limit = Access::branchLimit($user);
 
         if ($user->allows('customers.view') && $tenant->hasModule('crm')) {
-            $rows = Customer::where('tenant_id', $tenant->id)
+            $rows = Customer::visibleTo($user)
                 ->where(function ($q) use ($term, $tenant) {
                     Search::contains($q, "coalesce(first_name, '') || ' ' || coalesce(last_name, '')", $term);
                     foreach (['document_number', 'phone', 'email', 'code'] as $column) {
@@ -43,7 +43,6 @@ class GlobalSearchController extends Controller
                         $q->orWhereRaw("regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') like ?", ['%' . $digits . '%']);
                     }
                 })
-                ->when($own, fn ($q, $id) => $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('appointments')->whereColumn('appointments.customer_id', 'customers.id')->where('appointments.professional_id', $id)))
                 ->orderBy('first_name')
                 ->limit(self::PER_GROUP)
                 ->get(['id', 'code', 'first_name', 'last_name', 'phone']);

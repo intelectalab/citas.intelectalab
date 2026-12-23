@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { BadgeCheck, BookOpenText, Mail, MessageCircle, Phone, ShieldCheck } from 'lucide-react';
-import type { SitePayload, WebBusinessType } from '../web';
+import { socialLinks, type SitePayload, type WebBusinessType } from '../web';
 import CookieSettingsLink from './CookieSettingsLink';
 import { PRODUCT_LOGO, PRODUCT_NAME } from '@/lib/brand';
 
@@ -10,6 +10,7 @@ export default function SiteFooter({ site, businessTypes, groups = [] }: { site:
     .map((g) => ({ name: g.name, types: businessTypes.filter((t) => t.group === g.name) }))
     .filter((g) => g.types.length > 0);
   const badges = site.content?.trust_badges ?? [];
+  const socials = socialLinks(site);
 
   return (
     <footer className="bg-white border-t border-slate-200/80" data-site-footer>
@@ -20,6 +21,16 @@ export default function SiteFooter({ site, businessTypes, groups = [] }: { site:
             : <span className="block text-base font-black text-brand-ink">{site.product_name}</span>}
           {site.landing?.description && <p className="text-slate-500 text-xs leading-relaxed">{site.landing.description}</p>}
           {site.legal_name && <p className="text-xs text-slate-500">{site.legal_name}{site.legal_tax_id ? ` · RUC ${site.legal_tax_id}` : ''}</p>}
+          {socials.length > 0 && (
+            <div className="pt-2" data-footer-socials>
+              <span className="block font-bold text-brand-ink">Síguenos</span>
+              <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5">
+                {socials.map(({ name, url }) => (
+                  <li key={url}><a href={url} target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-brand-ink">{name}</a></li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
         <div className="space-y-2">
           <span className="block font-bold text-brand-ink">Rubros</span>

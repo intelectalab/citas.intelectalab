@@ -13,6 +13,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import ImpersonateDrawer from '@/features/support/components/ImpersonateDrawer';
 import { api } from '@/lib/axios';
+import { apiError } from '@/features/appointments/appointments';
 import { BILLING_STATES } from '@/features/billing/billing';
 import type { EmpresasConsolaSchemas } from '@/types/panel';
 import { money } from '@/features/sales/sales';
@@ -67,6 +68,8 @@ export default function TenantsTable() {
     }
   ];
 
+  const [loadError, setLoadError] = useState('');
+
   const fetchTenants = async (search = '', currentFilters = filters) => {
     try {
       setLoading(true);
@@ -76,9 +79,10 @@ export default function TenantsTable() {
           ...currentFilters 
         }
       });
+      setLoadError('');
       setTenants(Array.isArray(res.data) ? res.data : []);
     } catch (error) {
-      console.error('Error al cargar tenants:', error);
+      setLoadError(apiError(error, 'No se pudieron cargar las empresas.'));
       setTenants([]);
     } finally {
       setLoading(false);
@@ -348,6 +352,8 @@ export default function TenantsTable() {
   return (
     <div className="space-y-6 mb-8">
       <DataTable<Tenant>
+        loadError={loadError}
+        onRetry={() => fetchTenants(searchTerm, filters)}
         title="Empresas"
         primaryActionLabel={canManage ? 'Nueva empresa' : undefined}
         onPrimaryAction={canManage ? openCreateModal : undefined}

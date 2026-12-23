@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Audit;
 use App\Support\Backups\Restorer;
+use App\Support\Captcha;
 use App\Support\ClassSessions;
 use App\Support\OnlineBooking;
 use App\Support\Person;
@@ -58,6 +59,7 @@ class PublicClassController extends Controller
     {
         $tenant = $this->tenant($request);
         Restorer::assertOpen($tenant->id);
+        Captcha::assert($request, 'booking');
         $row = $this->bookable($tenant)->where('c.id', $class)->first();
         abort_unless($row, 404, 'Esa clase ya no está disponible en línea.');
 
@@ -86,7 +88,7 @@ class PublicClassController extends Controller
             $strikes = OnlineBooking::state($tenant, $existing->id);
 
             if ($strikes && $strikes['blocked']) {
-                return response()->json(['message' => OnlineBooking::blockedMessage($tenant, $strikes), 'code' => 'BOOKING_BLOCKED'], 403);
+                return response()->json(['message' => PublicBooking::ASK_BRANCH, 'code' => 'ASK_BRANCH'], 403);
             }
         }
 
@@ -101,7 +103,7 @@ class PublicClassController extends Controller
             $result = ClassSessions::enroll($tenant, $row->id, $customer, 'online', null);
             $request->setUserResolver(fn () => $customer);
 
-            Audit::log($request, $result['enrollment']->status === 'waitlist' ? 'class.waitlisted' : 'class.enrolled', [
+            $result['repeated'] || Audit::log($request, $result['enrollment']->status === 'waitlist' ? 'class.waitlisted' : 'class.enrolled', [
                 'tenant'       => $tenant->id,
                 'entity_type'  => 'class_session',
                 'entity_id'    => $row->id,
@@ -119,8 +121,12 @@ class PublicClassController extends Controller
             ];
         });
 
-        if (!$existing && PublicBooking::invite($tenant, $customer)) {
-            $body['message'] .= ' Te enviamos a ' . \App\Support\PlatformMail::mask($customer->email) . ' un enlace para crear tu contraseña del portal.';
+        if (!$existing) {
+            PublicBooking::invite($tenant, $customer);
+        }
+
+        if (!empty($validated['email']) && \App\Support\AccountSecurity::portalLink($tenant)) {
+            $body['message'] .= ' Si es tu primera vez aquí, te llegará por correo un enlace para crear tu contraseña del portal.';
         }
 
         Cache::put($cacheKey, $body, now()->addMinutes(30));

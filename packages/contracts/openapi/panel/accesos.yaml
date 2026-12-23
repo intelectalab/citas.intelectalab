@@ -754,6 +754,8 @@ components:
         professional_id:
           type: string
           nullable: true
+        professional_inactive:
+          type: boolean
         granted:
           type: number
         revoked:

@@ -669,6 +669,15 @@ components:
         seo_description:
           type: string
           nullable: true
+        canonical:
+          type: string
+          nullable: true
+        noindex:
+          type: boolean
+        socials:
+          type: array
+          items:
+            type: string
         texts:
           type: object
           required: [rubros_title, rubros_text, pricing_title, pricing_text, cta_title, cta_text]
@@ -714,6 +723,9 @@ components:
         cookie_text:
           type: string
         legal_name:
+          type: string
+          nullable: true
+        legal_address:
           type: string
           nullable: true
         legal_tax_id:
@@ -1572,6 +1584,28 @@ components:
           type: number
         demo_enabled:
           type: boolean
+    SiteSocials:
+      type: object
+      required: [facebook, instagram, tiktok, youtube, linkedin, x]
+      properties:
+        facebook:
+          type: string
+          nullable: true
+        instagram:
+          type: string
+          nullable: true
+        tiktok:
+          type: string
+          nullable: true
+        youtube:
+          type: string
+          nullable: true
+        linkedin:
+          type: string
+          nullable: true
+        x:
+          type: string
+          nullable: true
     SiteSettings:
       allOf:
         -
@@ -1603,6 +1637,13 @@ components:
             seo_description:
               type: string
               nullable: true
+            canonical:
+              type: string
+              nullable: true
+            noindex:
+              type: boolean
+            socials:
+              $ref: '#/components/schemas/SiteSocials'
             rubros_title:
               type: string
             rubros_text:

@@ -153,7 +153,7 @@ export default function InventoryTransfers() {
 
       {board && !multiBranch && (
         <p className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-4 py-3">
-          Los traslados sirven para mover productos de una sede a otra. Tu empresa tiene una sola sede: cuando registres otra en Sucursales, podrás trasladar desde aquí.
+          Los traslados sirven para mover productos de una sede a otra. Tu empresa tiene una sola sede: cuando registres otra en Sedes, podrás trasladar desde aquí.
         </p>
       )}
 

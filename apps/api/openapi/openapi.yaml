@@ -497,6 +497,49 @@ webhooks:
       requestBody: { $ref: '#/components/requestBodies/AppointmentEvent' }
       responses:
         '200': { $ref: '#/components/responses/WebhookReceived' }
+  payment.succeeded:
+    post:
+      tags: [Citas]
+      operationId: webhookPaymentSucceeded
+      summary: Pago recibido
+      description: Se envía por cada pago recibido de una venta, también adelantos y pagos parciales.
+      parameters:
+        - $ref: '#/components/parameters/WebhookSignature'
+        - $ref: '#/components/parameters/WebhookEvent'
+        - $ref: '#/components/parameters/WebhookId'
+        - $ref: '#/components/parameters/WebhookDelivery'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookEnvelope'
+                - type: object
+                  required: [data]
+                  properties:
+                    event: { const: payment.succeeded }
+                    data: { $ref: '#/components/schemas/PaymentSucceeded' }
+            example:
+              id: 0f9e8d7c-6b5a-4938-8271-605f4e3d2c01
+              event: payment.succeeded
+              created_at: '2026-11-20T10:35:12-05:00'
+              data:
+                id: 7b6c5d4e-3f2a-4b1c-9d8e-7f6a5b4c3d01
+                sale_code: V-000123
+                amount: 20
+                currency: PEN
+                method: deposit
+                deposit: true
+                provider: culqi
+                reference: chr_live_123
+                sale_id: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01
+                customer_id: 5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c01
+                branch_id: 3c2a9d4e-8b1f-4e7a-9d3c-5f6a7b8c9d01
+                appointment_id: 2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f01
+                paid_at: '2026-11-20T10:35:10-05:00'
+      responses:
+        '200': { $ref: '#/components/responses/WebhookReceived' }
   sale.paid:
     post:
       tags: [Citas]
@@ -535,6 +578,49 @@ webhooks:
                 appointment_id: 2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f01
                 branch_id: 3c2a9d4e-8b1f-4e7a-9d3c-5f6a7b8c9d01
                 paid_at: '2026-11-20T10:35:10-05:00'
+      responses:
+        '200': { $ref: '#/components/responses/WebhookReceived' }
+  invoice.accepted:
+    post:
+      tags: [Citas]
+      operationId: webhookInvoiceAccepted
+      summary: Comprobante aceptado por SUNAT
+      description: Se envía cuando SUNAT acepta una boleta, factura o nota de crédito, con o sin observaciones. En simulación llega con simulated en true.
+      parameters:
+        - $ref: '#/components/parameters/WebhookSignature'
+        - $ref: '#/components/parameters/WebhookEvent'
+        - $ref: '#/components/parameters/WebhookId'
+        - $ref: '#/components/parameters/WebhookDelivery'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookEnvelope'
+                - type: object
+                  required: [data]
+                  properties:
+                    event: { const: invoice.accepted }
+                    data: { $ref: '#/components/schemas/InvoiceAccepted' }
+            example:
+              id: 0f9e8d7c-6b5a-4938-8271-605f4e3d2c02
+              event: invoice.accepted
+              created_at: '2026-11-20T10:35:12-05:00'
+              data:
+                id: 8c7d6e5f-4a3b-4c2d-8e9f-6a5b4c3d2e01
+                doc_type: boleta
+                number: B001-00000123
+                total: 35
+                tax: 5.34
+                currency: PEN
+                sunat_status: accepted
+                simulated: false
+                reference_invoice_id: null
+                sale_id: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01
+                customer_id: 5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c01
+                branch_id: 3c2a9d4e-8b1f-4e7a-9d3c-5f6a7b8c9d01
+                issued_at: '2026-11-20T10:35:10-05:00'
       responses:
         '200': { $ref: '#/components/responses/WebhookReceived' }
   customer.created:
@@ -825,6 +911,40 @@ components:
         birth_date: { type: string, format: date }
         address: { type: string, maxLength: 255 }
         heard_from: { type: string, maxLength: 60, description: 'Cómo nos conoció. Debe ser una de las opciones de la empresa (de fábrica: Instagram, Facebook, TikTok, Google, Referido, Pasaba por aquí, Otro).' }
+    PaymentSucceeded:
+      type: object
+      required: [id, sale_id, amount, method, deposit, paid_at]
+      properties:
+        id: { type: string, format: uuid }
+        sale_id: { type: string, format: uuid }
+        sale_code: { type: [string, 'null'] }
+        amount: { type: number }
+        currency: { type: [string, 'null'] }
+        method: { type: string, description: 'Medio de pago: cash, card, transfer, yape, plin, link, deposit, gift_card, points o credit.' }
+        deposit: { type: boolean, description: 'true si es un adelanto pagado en línea.' }
+        provider: { type: [string, 'null'], description: 'Pasarela, si se pagó en línea.' }
+        reference: { type: [string, 'null'] }
+        customer_id: { type: [string, 'null'], format: uuid }
+        appointment_id: { type: [string, 'null'], format: uuid }
+        branch_id: { type: [string, 'null'], format: uuid }
+        paid_at: { type: string, format: date-time }
+    InvoiceAccepted:
+      type: object
+      required: [id, doc_type, number, total, sunat_status, simulated, issued_at]
+      properties:
+        id: { type: string, format: uuid }
+        sale_id: { type: [string, 'null'], format: uuid }
+        doc_type: { type: string, enum: [boleta, factura, nota_credito] }
+        number: { type: string }
+        total: { type: number }
+        tax: { type: number }
+        currency: { type: [string, 'null'] }
+        sunat_status: { type: string, enum: [accepted, observed] }
+        simulated: { type: boolean, description: 'true si la empresa usa la simulación: no fue a SUNAT.' }
+        reference_invoice_id: { type: [string, 'null'], format: uuid }
+        customer_id: { type: [string, 'null'], format: uuid }
+        branch_id: { type: [string, 'null'], format: uuid }
+        issued_at: { type: string, format: date-time }
     SalePaid:
       type: object
       required: [id, status, total, paid, paid_at]
@@ -846,7 +966,7 @@ components:
         id: { type: string, format: uuid, description: 'Id del aviso. Úsalo para no procesarlo dos veces.' }
         event:
           type: string
-          enum: [appointment.created, appointment.confirmed, appointment.rescheduled, appointment.cancelled, appointment.completed, appointment.no_show, sale.paid, customer.created, webhook.test]
+          enum: [appointment.created, appointment.confirmed, appointment.rescheduled, appointment.cancelled, appointment.completed, appointment.no_show, payment.succeeded, sale.paid, invoice.accepted, customer.created, webhook.test]
         created_at: { type: string, format: date-time }
     AppointmentEventData:
       allOf:

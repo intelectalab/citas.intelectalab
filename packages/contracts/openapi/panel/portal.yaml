@@ -2059,6 +2059,9 @@ components:
           type: string
         label:
           type: string
+        service_id:
+          type: string
+          nullable: true
         due_date:
           type: string
         status:

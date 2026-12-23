@@ -20,7 +20,9 @@ class Webhooks
         'appointment.cancelled'   => 'Cita cancelada',
         'appointment.completed'   => 'Cita atendida',
         'appointment.no_show'     => 'No asistió a la cita',
+        'payment.succeeded'       => 'Pago recibido (también adelantos y pagos parciales)',
         'sale.paid'               => 'Venta pagada',
+        'invoice.accepted'        => 'Comprobante aceptado por SUNAT',
         'customer.created'        => 'Cliente nuevo',
     ];
 
@@ -86,6 +88,48 @@ class Webhooks
             'appointment_id' => $sale->appointment_id ?? null,
             'branch_id'      => $sale->branch_id ?? null,
             'paid_at'        => !empty($sale->paid_at) ? Carbon::parse($sale->paid_at)->toIso8601String() : now()->toIso8601String(),
+        ]);
+    }
+
+    public static function paymentSucceeded(string $tenantId, object $sale, string $paymentId): void
+    {
+        self::dispatch($tenantId, 'payment.succeeded', function () use ($sale, $paymentId) {
+            $payment = DB::table('payments')->where('id', $paymentId)->first();
+
+            return [
+                'id'             => $payment->id,
+                'sale_id'        => $sale->id,
+                'sale_code'      => $sale->code ?? null,
+                'amount'         => round((float) $payment->amount, 2),
+                'currency'       => $payment->currency,
+                'method'         => $payment->method,
+                'deposit'        => $payment->method === 'deposit',
+                'provider'       => $payment->provider,
+                'reference'      => $payment->external_reference,
+                'customer_id'    => $payment->customer_id,
+                'appointment_id' => $payment->appointment_id,
+                'branch_id'      => $payment->branch_id,
+                'paid_at'        => Carbon::parse($payment->confirmed_at)->toIso8601String(),
+            ];
+        });
+    }
+
+    public static function invoiceAccepted(object $invoice): void
+    {
+        self::dispatch($invoice->tenant_id, 'invoice.accepted', fn () => [
+            'id'                   => $invoice->id,
+            'sale_id'              => $invoice->sale_id,
+            'doc_type'             => $invoice->doc_type,
+            'number'               => sprintf('%s-%08d', $invoice->serie, $invoice->number),
+            'total'                => round((float) $invoice->total, 2),
+            'tax'                  => round((float) $invoice->tax, 2),
+            'currency'             => $invoice->currency,
+            'sunat_status'         => $invoice->sunat_status,
+            'simulated'            => (bool) $invoice->simulated,
+            'reference_invoice_id' => $invoice->reference_invoice_id,
+            'customer_id'          => $invoice->customer_id,
+            'branch_id'            => $invoice->branch_id,
+            'issued_at'            => Carbon::parse($invoice->issued_at)->toIso8601String(),
         ]);
     }
 

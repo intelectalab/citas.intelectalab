@@ -111,6 +111,8 @@ class OnboardingController extends Controller
         $active = fn (string $table) => DB::table($table)->where("{$table}.tenant_id", $tenant->id)
             ->tap(fn ($q) => Inactive::skip($q, "{$table}.status_id"));
 
+        $own = fn ($q, string $table) => $q->whereNotExists(fn ($s) => $s->select(DB::raw(1))->from('sample_records as sr')->where('sr.table_name', $table)->whereColumn('sr.record_id', "{$table}.id"));
+
         $company = DB::table('companies')->where('tenant_id', $tenant->id)->first();
         $branches = DB::table('branches')->where('tenant_id', $tenant->id)->where('status', 'active')->count();
         $settings = \App\Support\Messaging::settings($tenant->id);
@@ -140,7 +142,7 @@ class OnboardingController extends Controller
                 'hint'  => 'Quién atiende y en qué horario: de aquí salen los horarios libres.',
                 'url'   => '/schedules',
                 'perm'  => 'professionals.view',
-                'done'  => $active('professionals')->whereExists(fn ($q) => $q->select(DB::raw(1))->from('professional_schedules')->whereColumn('professional_schedules.professional_id', 'professionals.id'))->exists(),
+                'done'  => $own($active('professionals'), 'professionals')->whereExists(fn ($q) => $q->select(DB::raw(1))->from('professional_schedules')->whereColumn('professional_schedules.professional_id', 'professionals.id'))->exists(),
             ],
             [
                 'key'   => 'booking',
@@ -174,7 +176,7 @@ class OnboardingController extends Controller
                 'hint'  => 'Agenda una cita de prueba para ver el recorrido completo.',
                 'url'   => '/agenda?nueva=1',
                 'perm'  => 'agenda.view',
-                'done'  => DB::table('appointments')->where('tenant_id', $tenant->id)->exists(),
+                'done'  => $own(DB::table('appointments')->where('appointments.tenant_id', $tenant->id), 'appointments')->exists(),
             ],
         ];
 

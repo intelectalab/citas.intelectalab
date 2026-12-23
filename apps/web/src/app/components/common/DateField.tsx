@@ -82,9 +82,13 @@ export default function DateField({
 
   const pick = (iso: string) => {
     onChange(iso);
+    setTyped(null);
+    setProblem('');
     setOpen(false);
     triggerRef.current?.focus({ preventScroll: true });
   };
+
+  const outOfRange = (iso: string) => `El ${formatDay(iso)} no se puede elegir aquí: ${min && iso < min ? `la primera fecha es el ${formatDay(min)}` : `la última fecha es el ${formatDay(max ?? iso)}`}.`;
 
   const commitTyped = (text: string, quiet = false) => {
     const iso = parseTypedDate(text);
@@ -95,12 +99,9 @@ export default function DateField({
       setOpen(false);
       return true;
     }
-    if (quiet) {
-      setTyped(null);
-      setProblem('');
-    } else {
-      setProblem(iso ? 'Esa fecha no se puede elegir aquí.' : 'Fecha no válida. Escríbela como dd/mm/aaaa.');
-    }
+    if (quiet) setTyped(null);
+    if (iso) setProblem(outOfRange(iso));
+    else setProblem(quiet ? '' : 'Fecha no válida. Escríbela como dd/mm/aaaa.');
     return false;
   };
 
@@ -227,7 +228,7 @@ export default function DateField({
       <span id={hintId} className="sr-only">
         {value ? `Fecha elegida: ${longDay(value)}. ` : ''}Escribe la fecha como dd/mm/aaaa y pulsa Enter, o pulsa la flecha hacia abajo para abrir el calendario.
       </span>
-      <span role="status" aria-live="polite" className="sr-only" data-date-problem>{problem}</span>
+      <span role="status" aria-live="polite" className={problem ? 'block mt-1 text-xs text-red-600' : 'sr-only'} data-date-problem>{problem}</span>
 
       {required && (
         <input

@@ -36,7 +36,7 @@ class BranchController extends Controller
     private function assertCanManage(Request $request): void
     {
         $user = $request->user();
-        abort_unless($user->allows('branches.edit') || $user->allows('branches.create'), 403, 'Tu cuenta no tiene permiso para cambiar las sucursales.');
+        abort_unless($user->allows('branches.edit') || $user->allows('branches.create'), 403, 'Tu cuenta no tiene permiso para cambiar las sedes.');
     }
 
     private function limit(Tenant $tenant): ?int
@@ -117,8 +117,8 @@ class BranchController extends Controller
         if ($limit !== null && $active >= $limit) {
             return response()->json([
                 'message' => $tenant->hasModule('multi_branch')
-                    ? "Tu plan permite hasta {$limit} " . ($limit === 1 ? 'sucursal activa' : 'sucursales activas') . '. Para abrir otra, cambia de plan o desactiva una.'
-                    : 'Tu plan incluye una sola sucursal. Para abrir otra necesitas un plan con Multisede.',
+                    ? "Tu plan permite hasta {$limit} " . ($limit === 1 ? 'sede activa' : 'sedes activas') . '. Para abrir otra, cambia de plan o desactiva una.'
+                    : 'Tu plan incluye una sola sede. Para abrir otra necesitas un plan con Multisede.',
                 'code'    => 'PLAN_LIMIT',
             ], 422);
         }
@@ -182,7 +182,7 @@ class BranchController extends Controller
 
         if ($to === 'inactive') {
             if (Branch::where('tenant_id', $tenant->id)->where('status', 'active')->where('id', '!=', $branch->id)->doesntExist()) {
-                return response()->json(['message' => 'Es tu única sucursal activa: no se puede desactivar.', 'code' => 'LAST_BRANCH'], 422);
+                return response()->json(['message' => 'Es tu única sede activa: no se puede desactivar.', 'code' => 'LAST_BRANCH'], 422);
             }
 
             $staff = \App\Models\User::where('tenant_id', $tenant->id)->where('branch_id', $branch->id)->where('status', 'active')
@@ -192,7 +192,7 @@ class BranchController extends Controller
                 $names = $staff->take(3)->map(fn ($u) => \App\Support\Person::name($u))->implode(', ') . ($staff->count() > 3 ? ' y ' . ($staff->count() - 3) . ' más' : '');
 
                 return response()->json([
-                    'message' => ($staff->count() === 1 ? "En esta sucursal trabaja {$names}" : "En esta sucursal trabajan {$staff->count()} personas: {$names}")
+                    'message' => ($staff->count() === 1 ? "En esta sede trabaja {$names}" : "En esta sede trabajan {$staff->count()} personas: {$names}")
                         . ($staff->count() === 1 ? '. Pásala a otra sede (o desactiva su cuenta)' : '. Pásalas a otra sede (o desactiva sus cuentas)')
                         . ' en Usuarios y roles antes de desactivarla.',
                     'code'    => 'HAS_STAFF',
@@ -204,7 +204,7 @@ class BranchController extends Controller
 
             if ($pending > 0) {
                 return response()->json([
-                    'message' => "Esta sucursal tiene {$pending} " . ($pending === 1 ? 'cita próxima' : 'citas próximas') . '. Reprográmalas o cancélalas antes de desactivarla.',
+                    'message' => "Esta sede tiene {$pending} " . ($pending === 1 ? 'cita próxima' : 'citas próximas') . '. Reprográmalas o cancélalas antes de desactivarla.',
                     'code'    => 'HAS_APPOINTMENTS',
                     'pending' => $pending,
                 ], 422);
@@ -214,7 +214,7 @@ class BranchController extends Controller
 
             if ($openCash > 0) {
                 return response()->json([
-                    'message' => ($openCash === 1 ? 'Esta sucursal tiene una caja abierta' : "Esta sucursal tiene {$openCash} cajas abiertas") . '. Ciérrala en Caja, con su arqueo, antes de desactivarla.',
+                    'message' => ($openCash === 1 ? 'Esta sede tiene una caja abierta' : "Esta sede tiene {$openCash} cajas abiertas") . '. Ciérrala en Caja, con su arqueo, antes de desactivarla.',
                     'code'    => 'HAS_OPEN_CASH',
                     'open_cash' => $openCash,
                 ], 422);
@@ -225,7 +225,7 @@ class BranchController extends Controller
 
             if ($limit !== null && $active >= $limit) {
                 return response()->json([
-                    'message' => "Tu plan permite hasta {$limit} " . ($limit === 1 ? 'sucursal activa' : 'sucursales activas') . '. Desactiva otra o cambia de plan.',
+                    'message' => "Tu plan permite hasta {$limit} " . ($limit === 1 ? 'sede activa' : 'sedes activas') . '. Desactiva otra o cambia de plan.',
                     'code'    => 'PLAN_LIMIT',
                 ], 422);
             }
@@ -251,7 +251,7 @@ class BranchController extends Controller
         Access::assertBranch($request->user(), $branch->id);
 
         if ($branch->status !== 'active') {
-            return response()->json(['message' => 'Solo una sucursal activa puede ser la principal.', 'code' => 'INACTIVE'], 422);
+            return response()->json(['message' => 'Solo una sede activa puede ser la principal.', 'code' => 'INACTIVE'], 422);
         }
 
         DB::transaction(function () use ($tenant, $branch) {
@@ -284,7 +284,7 @@ class BranchController extends Controller
         Access::assertBranch($request->user(), $branch->id);
 
         if ($branch->status === 'active' && Branch::where('tenant_id', $tenant->id)->where('status', 'active')->where('id', '!=', $branch->id)->doesntExist()) {
-            return response()->json(['message' => 'Es tu única sucursal activa: no se puede eliminar.', 'code' => 'LAST_BRANCH'], 422);
+            return response()->json(['message' => 'Es tu única sede activa: no se puede eliminar.', 'code' => 'LAST_BRANCH'], 422);
         }
 
         $used = collect(self::HISTORY_TABLES)
@@ -297,7 +297,7 @@ class BranchController extends Controller
 
         if ($used->isNotEmpty()) {
             return response()->json([
-                'message' => 'Esta sucursal ya tiene ' . $used->join(', ', ' y ') . '. Para no perder esa historia, solo se puede desactivar.',
+                'message' => 'Esta sede ya tiene ' . $used->join(', ', ' y ') . '. Para no perder esa historia, solo se puede desactivar.',
                 'code'    => 'HAS_HISTORY',
             ], 422);
         }
@@ -309,7 +309,7 @@ class BranchController extends Controller
                 $branch->delete();
             });
         } catch (\Illuminate\Database\QueryException) {
-            return response()->json(['message' => 'Esta sucursal ya se usa en otros registros. Para no perder esa historia, solo se puede desactivar.', 'code' => 'HAS_HISTORY'], 422);
+            return response()->json(['message' => 'Esta sede ya se usa en otros registros. Para no perder esa historia, solo se puede desactivar.', 'code' => 'HAS_HISTORY'], 422);
         }
 
         Audit::log($request, 'branch.deleted', [
@@ -319,7 +319,7 @@ class BranchController extends Controller
             'entity_label' => $branch->name,
         ]);
 
-        return response()->json(['message' => 'Sucursal eliminada']);
+        return response()->json(['message' => 'Sede eliminada']);
     }
 
     public function updateHours(Request $request, string $branch)
@@ -376,8 +376,8 @@ class BranchController extends Controller
             'phone'      => 'nullable|string|max:30',
             'timezone'   => 'nullable|timezone',
         ], [
-            'name.required' => 'Escribe el nombre de la sucursal.',
-            'name.unique'   => 'Ya tienes una sucursal con ese nombre.',
+            'name.required' => 'Escribe el nombre de la sede.',
+            'name.unique'   => 'Ya tienes una sede con ese nombre.',
             'timezone.timezone' => 'La zona horaria no es válida.',
         ]);
 

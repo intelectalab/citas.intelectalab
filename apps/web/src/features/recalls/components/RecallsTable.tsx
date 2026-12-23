@@ -147,7 +147,7 @@ export default function RecallsTable() {
     ...(summary ? [{
       title: 'Terminaron en cita',
       value: summary.rate === null ? '—' : `${summary.booked} (${summary.rate} %)`,
-      hint: summary.total > 0 ? `De ${summary.total} controles de los últimos 12 meses que ya vencieron o se cerraron.` : 'Aún no hay controles vencidos o cerrados.',
+      hint: summary.total > 0 ? summary.total === 1 ? 'De 1 control de los últimos 12 meses que ya venció o se cerró.' : `De ${summary.total} controles de los últimos 12 meses que ya vencieron o se cerraron.` : 'Aún no hay controles vencidos o cerrados.',
       icon: <CalendarCheck2 size={18} />,
       iconColorClass: 'text-emerald-600',
       borderColorClass: 'hover:border-slate-300',

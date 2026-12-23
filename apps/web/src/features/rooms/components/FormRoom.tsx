@@ -182,10 +182,10 @@ export default function FormRoom({ isOpen, onClose, initialData, branches, rooms
 
           <div className="flex items-center justify-between gap-3 border border-slate-200 rounded-xl px-4 py-3">
             <div>
-              <span className="block text-sm font-semibold text-slate-800">En uso</span>
+              <span className="block text-sm font-semibold text-slate-800">Disponible</span>
               <span className="block text-xs text-slate-500">Apágalo si está en mantenimiento o ya no se usa.</span>
             </div>
-            <Switch checked={form.active} onChange={(active) => set({ active })} label="En uso" />
+            <Switch checked={form.active} onChange={(active) => set({ active })} label="Disponible" />
           </div>
 
           <ErrorAlert message={error} />

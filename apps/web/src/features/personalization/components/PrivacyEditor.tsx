@@ -101,7 +101,7 @@ export default function PrivacyEditor() {
 
       {missing.length > 0 && (
         <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3" data-privacy-missing>
-          Falta completar: {missing.map((t) => t.label.toLowerCase()).join(', ')}. Mientras tanto, tus clientes verán &quot;(dato por completar)&quot;.{' '}
+          Falta completar: {missing.map((t) => t.label.toLowerCase()).join(', ')}. Mientras tanto, donde falta un dato tus clientes verán &quot;(dato por completar)&quot;; si solo falta el correo, el modelo les pide que llamen.{' '}
           {missing.some((t) => t.token !== '[Correo de privacidad]') && <Link href="/companies" className="font-bold underline">Completar en Empresa</Link>}
         </p>
       )}

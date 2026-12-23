@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Cash;
+use App\Support\GatewayRefunds;
 use App\Support\Invoicing;
 use App\Support\Refunds;
 use App\Support\Sales;
@@ -381,6 +382,7 @@ class SalesController extends Controller
             'can_approve'      => $user->allows('sales.approve'),
             'refund_approval_over' => Sales::rules($tenant)['refund_approval_over'],
             'refund_requests'  => Refunds::requestsOf($sale->id, $user),
+            'refund_open'      => GatewayRefunds::present($sale, $user),
             'void_blocked'     => Refunds::voidBlocked($sale),
             'refund_available' => $refund['available'],
             'refund_blocked'   => $refund['blocked'],
@@ -388,7 +390,7 @@ class SalesController extends Controller
             'refund_to_loyalty' => min($refund['available'], \App\Support\Loyalty::paidWithLoyalty($tenant->id, $sale->id)['total']),
             'refund_methods'   => ($methods = Refunds::methodsFor($tenant, $sale))['options'],
             'refund_suggested' => $methods['suggested'],
-            'cash_sessions'    => Cash::openSessions($tenant->id, $sale->branch_id)->map(fn ($s) => ['id' => $s->id, 'register_name' => $s->register_name])->values(),
+            'cash_sessions'    => Cash::choices($tenant->id, $sale->branch_id),
             'penalty_notice'   => $this->penaltyNotice($tenant, $sale),
             'commissions'      => $this->saleCommissions($tenant, $sale, $user),
         ];
@@ -546,20 +548,58 @@ class SalesController extends Controller
             return response()->json($this->detail($tenant, $this->find($tenant, $sale), $request->user()) + ['requested' => true], 202);
         }
 
-        $fresh = DB::transaction(fn () => Refunds::refund($tenant, $sale, $validated, $request->user()));
+        return $this->finishSaleRefund($request, $tenant, $row, $validated);
+    }
+
+    private function finishSaleRefund(Request $request, Tenant $tenant, object $row, array $data, ?bool $gone = null)
+    {
+        $user = $request->user();
+        $result = GatewayRefunds::run($tenant, $row, $data, $user, fn (array $values) => Refunds::refund($tenant, $row->id, $values, $user), null, $gone);
+        $this->auditRefund($request, $tenant, $result['sale'], $data);
+
+        return response()->json($this->detail($tenant, $this->find($tenant, $row->id), $user) + ['refund_notice' => $result['notice']]);
+    }
+
+    private function auditRefund(Request $request, Tenant $tenant, ?object $sale, array $data, array $extra = []): void
+    {
+        if (!$sale) {
+            return;
+        }
 
         Audit::log($request, 'sale.refunded', [
-            'tenant' => $tenant->id, 'entity_type' => 'sale', 'entity_id' => $fresh->id, 'entity_label' => $fresh->code, 'branch_id' => $fresh->branch_id,
+            'tenant' => $tenant->id, 'entity_type' => 'sale', 'entity_id' => $sale->id, 'entity_label' => $sale->code, 'branch_id' => $sale->branch_id,
             'after'  => [
-                'amount'   => round((float) $validated['amount'], 2),
-                'method'   => (Sales::METHODS + Sales::OTHER_METHODS)[$validated['method']] ?? $validated['method'],
-                'reason'   => $validated['reason'],
-                'status'   => Sales::STATUS_LABELS[$fresh->status] ?? $fresh->status,
-                'customer' => $this->customerName($fresh),
-            ],
+                'amount'   => round((float) $sale->refund_amount, 2),
+                'method'   => (Sales::METHODS + Sales::OTHER_METHODS)[$data['method']] ?? $data['method'],
+                'reason'   => $data['reason'],
+                'status'   => Sales::STATUS_LABELS[$sale->status] ?? $sale->status,
+                'customer' => $this->customerName($sale),
+            ] + $extra,
         ]);
+    }
 
-        return response()->json($this->detail($tenant, $this->find($tenant, $sale), $request->user()));
+    public function finishRefund(Request $request, string $sale)
+    {
+        $tenant = $this->tenant($request);
+        $this->assertAdmin($request->user(), 'devolver dinero de una venta', 'sales.refund');
+        $gone = $request->validate(['gone' => 'nullable|boolean'])['gone'] ?? null;
+        $gone = $gone === null ? null : (bool) $gone;
+        $row = $this->find($tenant, $sale);
+        [$data, $requestId] = GatewayRefunds::pendingData($row->id);
+
+        if ($requestId) {
+            $this->assertAdmin($request->user(), 'aprobar devoluciones', 'sales.approve');
+        }
+
+        if ($gone !== null) {
+            abort_unless($request->user()->isTenantAdmin(), 403, 'Solo la administración puede decir si el dinero salió. Pídele que revise la cuenta de la pasarela.');
+            Audit::log($request, 'refund.checked', [
+                'tenant' => $tenant->id, 'entity_type' => 'sale', 'entity_id' => $row->id, 'entity_label' => $row->code, 'branch_id' => $row->branch_id,
+                'after'  => ['refund_went_out' => $gone ? 'Sí' : 'No', 'amount' => round((float) $data['amount'], 2), 'customer' => $this->customerName($row)],
+            ]);
+        }
+
+        return $requestId ? $this->finishRequestedRefund($request, $tenant, $requestId, $gone) : $this->finishSaleRefund($request, $tenant, $row, $data, $gone);
     }
 
     private function pendingRequest(Tenant $tenant, string $id): object
@@ -576,38 +616,40 @@ class SalesController extends Controller
     public function approveRefund(Request $request, string $refundRequest)
     {
         $tenant = $this->tenant($request);
-        $user = $request->user();
 
-        [$row, $fresh] = DB::transaction(function () use ($tenant, $refundRequest, $user) {
-            $row = $this->pendingRequest($tenant, $refundRequest);
-            $fresh = Refunds::refund($tenant, $row->sale_id, [
-                'amount' => (float) $row->amount, 'method' => $row->method, 'reason' => $row->reason, 'cash_session_id' => $row->cash_session_id,
-                'restock' => isset($row->restock) && $row->restock ? json_decode($row->restock, true) : null,
-            ], $user);
-            $refundId = DB::table('sale_refunds')->where('sale_id', $row->sale_id)->orderByDesc('created_at')->value('id');
+        return $this->finishRequestedRefund($request, $tenant, $refundRequest);
+    }
+
+    private function finishRequestedRefund(Request $request, Tenant $tenant, string $refundRequest, ?bool $gone = null)
+    {
+        $user = $request->user();
+        $row = $this->pendingRequest($tenant, $refundRequest);
+        $data = [
+            'amount' => (float) $row->amount, 'method' => $row->method, 'reason' => $row->reason, 'cash_session_id' => $row->cash_session_id,
+            'restock' => isset($row->restock) && $row->restock ? json_decode($row->restock, true) : null,
+        ];
+
+        $result = GatewayRefunds::run($tenant, $this->find($tenant, $row->sale_id), $data, $user, function (array $values) use ($tenant, $row, $user) {
+            $row = $this->pendingRequest($tenant, $row->id);
+            $fresh = Refunds::refund($tenant, $row->sale_id, $values, $user);
+            $partial = $fresh->refund_amount + 0.001 < (float) $row->amount;
 
             DB::table('refund_requests')->where('id', $row->id)->update([
-                'status' => 'approved', 'reviewed_by' => $user->id, 'reviewed_at' => now(), 'sale_refund_id' => $refundId, 'updated_at' => now(),
-            ]);
+                'status' => 'approved', 'reviewed_by' => $user->id, 'reviewed_at' => now(), 'sale_refund_id' => $fresh->refund_id, 'updated_at' => now(),
+            ] + ($partial ? ['review_notes' => 'La pasarela solo devolvió ' . Currency::format($fresh->refund_amount, $row->currency) . '.'] : []));
 
-            return [$row, $fresh];
-        });
+            return $fresh;
+        }, $row->id, $gone);
 
-        Audit::log($request, 'sale.refunded', [
-            'tenant' => $tenant->id, 'entity_type' => 'sale', 'entity_id' => $fresh->id, 'entity_label' => $fresh->code, 'branch_id' => $fresh->branch_id,
-            'after'  => [
-                'amount'       => round((float) $row->amount, 2),
-                'method'       => (Sales::METHODS + Sales::OTHER_METHODS)[$row->method] ?? $row->method,
-                'reason'       => $row->reason,
-                'status'       => Sales::STATUS_LABELS[$fresh->status] ?? $fresh->status,
-                'customer'     => $this->customerName($fresh),
+        if ($result['sale']) {
+            $this->auditRefund($request, $tenant, $result['sale'], $data, [
                 'requested_by' => \App\Support\Person::name(DB::table('users')->where('id', $row->requested_by)->first(['first_name', 'last_name'])) ?: null,
-            ],
-        ]);
+            ]);
+            $row->amount = $result['sale']->refund_amount;
+            Refunds::notifyReviewed($tenant, $row, true, $user, null);
+        }
 
-        Refunds::notifyReviewed($tenant, $row, true, $user, null);
-
-        return response()->json($this->detail($tenant, $this->find($tenant, $row->sale_id), $user));
+        return response()->json($this->detail($tenant, $this->find($tenant, $row->sale_id), $user) + ['refund_notice' => $result['notice']]);
     }
 
     public function rejectRefund(Request $request, string $refundRequest)
@@ -619,6 +661,7 @@ class SalesController extends Controller
 
         $row = DB::transaction(function () use ($tenant, $refundRequest, $user, $notes) {
             $row = $this->pendingRequest($tenant, $refundRequest);
+            abort_if(GatewayRefunds::open($row->sale_id)->isNotEmpty(), 409, 'Esta devolución ya se pidió a la pasarela: termínala o confirma que el dinero no salió antes de rechazarla.');
             DB::table('refund_requests')->where('id', $row->id)->update([
                 'status' => 'rejected', 'reviewed_by' => $user->id, 'reviewed_at' => now(), 'review_notes' => $notes, 'updated_at' => now(),
             ]);

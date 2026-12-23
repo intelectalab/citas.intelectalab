@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { CalendarClock, Clock } from 'lucide-react';
 import { previewStyle, resolveColors } from '@/lib/brand';
-import { shortDate, webGet } from '@/features/web/web';
+import { webFind } from '@/features/web/api';
+import { shortDate } from '@/features/web/web';
 
 export interface BlogCompany {
   name: string;
@@ -27,9 +28,9 @@ export interface CompanyPost {
   body: string | null;
 }
 
-export const companyBlogList = (slug: string) => webGet<{ company: BlogCompany; items: CompanyPost[] }>(`/public/booking/${encodeURIComponent(slug)}/blog`);
+export const companyBlogList = (slug: string) => webFind<{ company: BlogCompany; items: CompanyPost[] }>(`/public/booking/${encodeURIComponent(slug)}/blog`);
 
-export const companyBlogPost = (slug: string, post: string) => webGet<{ company: BlogCompany; post: CompanyPost; related: CompanyPost[] }>(`/public/booking/${encodeURIComponent(slug)}/blog/${encodeURIComponent(post)}`);
+export const companyBlogPost = (slug: string, post: string) => webFind<{ company: BlogCompany; post: CompanyPost; related: CompanyPost[] }>(`/public/booking/${encodeURIComponent(slug)}/blog/${encodeURIComponent(post)}`);
 
 export function CompanyBlogShell({ company, children }: { company: BlogCompany; children: React.ReactNode }) {
   const style = previewStyle(resolveColors({ primary: company.brand.primary, accent: company.brand.accent }), false);

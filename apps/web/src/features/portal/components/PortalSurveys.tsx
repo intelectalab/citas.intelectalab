@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { MessageSquareHeart } from 'lucide-react';
 import { api } from '@/lib/axios';
+import LoadFailed from '@/app/components/common/LoadFailed';
 
 import type { EncuestasSchemas } from '@/types/panel';
 type PendingSurvey = EncuestasSchemas['PortalPendingSurvey'];
@@ -10,11 +11,16 @@ type PendingSurvey = EncuestasSchemas['PortalPendingSurvey'];
 export default function PortalSurveys() {
   const [items, setItems] = useState<PendingSurvey[]>([]);
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     api.get<{ surveys: PendingSurvey[] }>('/portal/surveys')
-      .then((res) => setItems(res.data.surveys ?? []))
-      .catch(() => setItems([]));
-  }, []);
+      .then((res) => { setItems(res.data.surveys ?? []); setFailed(false); })
+      .catch((err) => setFailed(![403, 404].includes(err?.response?.status)));
+  }, [attempt]);
+
+  if (failed) return <LoadFailed what="tus encuestas por responder" onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} />;
 
   if (items.length === 0) return null;
 

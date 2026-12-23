@@ -479,6 +479,7 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
     Route::get('/account/profile', [\App\Http\Controllers\Api\AccountDeviceController::class, 'profile']);
     Route::delete('/account/devices/{device}', [\App\Http\Controllers\Api\AccountDeviceController::class, 'destroy'])->whereUuid('device');
     Route::get('/billing', [\App\Http\Controllers\Api\BillingController::class, 'show']);
+    Route::post('/billing/conversion', [\App\Http\Controllers\Api\BillingController::class, 'conversion'])->middleware('throttle:20,1');
     Route::post('/billing/card', [\App\Http\Controllers\Api\BillingController::class, 'card'])->middleware('throttle:20,1');
     Route::post('/billing/pay', [\App\Http\Controllers\Api\BillingController::class, 'pay'])->middleware('throttle:20,1');
     Route::post('/billing/activate', [\App\Http\Controllers\Api\BillingController::class, 'activate'])->middleware('throttle:20,1');
@@ -759,6 +760,7 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
         Route::post('/invoices/{invoice}/resend', [\App\Http\Controllers\Api\InvoiceController::class, 'resend'])->middleware('perm:sales.create');
         Route::post('/invoices/{invoice}/void', [\App\Http\Controllers\Api\InvoiceController::class, 'void'])->middleware('perm:sales.delete');
         Route::post('/sales/{sale}/refunds', [SalesController::class, 'refund'])->middleware('perm:sales.refund');
+        Route::post('/sales/{sale}/refunds/finish', [SalesController::class, 'finishRefund'])->middleware('perm:sales.refund');
         Route::post('/refund-requests/{refundRequest}/approve', [SalesController::class, 'approveRefund'])->middleware('perm:sales.approve');
         Route::post('/refund-requests/{refundRequest}/reject', [SalesController::class, 'rejectRefund'])->middleware('perm:sales.approve');
         Route::get('/payments', [SalesController::class, 'payments'])->middleware('perm:payments.view');
@@ -790,6 +792,7 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
         Route::put('/integrations/invoicing', [\App\Http\Controllers\Api\InvoicingSettingsController::class, 'save']);
         Route::post('/integrations/invoicing/test', [\App\Http\Controllers\Api\InvoicingSettingsController::class, 'test']);
         Route::put('/integrations/invoicing/series', [\App\Http\Controllers\Api\InvoicingSettingsController::class, 'saveSeries']);
+        Route::put('/integrations/invoicing/series/number', [\App\Http\Controllers\Api\InvoicingSettingsController::class, 'saveNumber']);
         Route::get('/integrations/transfer', [\App\Http\Controllers\Api\PaymentVoucherController::class, 'settings']);
         Route::put('/integrations/transfer', [\App\Http\Controllers\Api\PaymentVoucherController::class, 'saveSettings']);
         Route::get('/payment-vouchers', [\App\Http\Controllers\Api\PaymentVoucherController::class, 'index'])->middleware('perm:payments.review');
@@ -963,6 +966,7 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
     Route::middleware('module:loyalty')->group(function () {
         Route::get('/loyalty', [LoyaltyController::class, 'index'])->middleware('perm:loyalty.view');
         Route::post('/loyalty/points/adjust', [LoyaltyController::class, 'adjustPoints'])->middleware('perm:loyalty.edit');
+        Route::get('/loyalty/gift-cards', [LoyaltyController::class, 'giftCards'])->middleware('perm:loyalty.view');
         Route::post('/loyalty/gift-cards', [LoyaltyController::class, 'storeGiftCard'])->middleware('perm:loyalty.create');
         Route::post('/loyalty/gift-cards/{giftCard}/redeem', [LoyaltyController::class, 'redeemGiftCard'])->middleware('perm:loyalty.edit|loyalty.create');
         Route::post('/loyalty/gift-cards/{giftCard}/extend', [LoyaltyController::class, 'extendGiftCard'])->middleware('perm:loyalty.edit');

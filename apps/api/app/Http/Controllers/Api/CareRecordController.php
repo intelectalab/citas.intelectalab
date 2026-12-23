@@ -16,6 +16,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Support\AppointmentFlow;
 use App\Support\Audit;
+use App\Support\ListPage;
 use App\Support\RecordFields;
 use App\Support\Search;
 use Illuminate\Http\Request;
@@ -939,6 +940,7 @@ class CareRecordController extends Controller
 
         $own = $this->ownProfessionalId($user);
         $status = $validated['status'] ?? null;
+        $byStatus = fn ($q) => $q->when($status, fn ($q) => $q->where('status', $status === 'draft' ? '=' : '!=', CareRecord::DRAFT));
 
         $records = CareRecord::where('tenant_id', $tenant->id)
             ->with(self::RELATIONS)
@@ -948,8 +950,6 @@ class CareRecordController extends Controller
             ->when($validated['customer_dependent_id'] ?? null, fn ($q, $id) => $q->where('customer_dependent_id', $id))
             ->when($validated['from'] ?? null, fn ($q, $from) => $q->where('created_at', '>=', Carbon::parse($from, $timezone)->startOfDay()->toIso8601String()))
             ->when($validated['to'] ?? null, fn ($q, $to) => $q->where('created_at', '<', Carbon::parse($to, $timezone)->addDay()->startOfDay()->toIso8601String()))
-            ->when($status === 'draft', fn ($q) => $q->where('status', CareRecord::DRAFT))
-            ->when(in_array($status, ['signed', 'locked'], true), fn ($q) => $q->where('status', '!=', CareRecord::DRAFT))
             ->when($validated['search'] ?? null, function ($q, $search) {
                 $q->whereHas('customer', function ($q) use ($search) {
                     $q->where(function ($q) use ($search) {
@@ -958,12 +958,28 @@ class CareRecordController extends Controller
                         Search::orContains($q, 'code', $search);
                     });
                 });
-            })
-            ->orderByDesc('created_at')
-            ->limit(300)
-            ->get();
+            });
+        $present = fn ($rows) => $rows->map(fn (CareRecord $r) => array_diff_key($this->present($r, $tenant, $user), array_flip(['fields', 'data', 'addenda', 'consent_text'])))->values()->all();
 
-        return response()->json($records->map(fn (CareRecord $r) => array_diff_key($this->present($r, $tenant, $user), array_flip(['fields', 'data', 'addenda', 'consent_text']))));
+        if (ListPage::wanted($request)) {
+            ListPage::dates($records, $request, 'created_at', 'care_records.created_at', $timezone);
+            $counts = (clone $records)->toBase()->selectRaw('count(*) as "all", count(*) filter (where status = ?) as draft, count(*) filter (where status <> ?) as locked', [CareRecord::DRAFT, CareRecord::DRAFT])->first();
+            $byStatus($records);
+            ListPage::sort($records, $request, [
+                'created_at'   => 'care_records.created_at',
+                'customer'     => "(select coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '') from customers c where c.id = care_records.customer_id)",
+                'template'     => 'care_records.template_name',
+                'professional' => '(select p.display_name from professionals p where p.id = care_records.professional_id)',
+                'status'       => "(care_records.status <> 'draft')",
+            ], 'care_records.created_at');
+            $records->orderBy('care_records.id');
+
+            return response()->json(ListPage::run($records, $request, $present) + ['counts' => array_map('intval', (array) $counts)]);
+        }
+
+        $byStatus($records);
+
+        return response()->json($present($records->orderByDesc('created_at')->limit(300)->get()));
     }
 
     public function show(Request $request, string $careRecord)

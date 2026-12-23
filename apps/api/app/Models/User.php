@@ -82,6 +82,21 @@ class User extends Authenticatable
         return $this->is_owner || $this->roles()->whereIn('slug', ['owner', 'admin'])->exists();
     }
 
+    public function hasInactiveProfessional(): bool
+    {
+        return $this->tenant_id && \Illuminate\Support\Facades\DB::table('professionals as p')
+            ->join('statuses as s', 's.id', '=', 'p.status_id')
+            ->where('p.tenant_id', $this->tenant_id)
+            ->where('p.user_id', $this->id)
+            ->where('s.slug', \App\Support\Inactive::SLUG)
+            ->exists() && !$this->isTenantAdmin();
+    }
+
+    public function canEnter(): bool
+    {
+        return $this->status === 'active' && !$this->hasInactiveProfessional();
+    }
+
     public function isPlatformUser(): bool
     {
         return is_null($this->tenant_id) && !$this->isCustomer();

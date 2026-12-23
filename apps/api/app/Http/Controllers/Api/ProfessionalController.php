@@ -363,7 +363,7 @@ class ProfessionalController extends Controller
         if ($future > 0 && !in_array($validated['future_action'] ?? null, ['keep', 'transfer'], true)) {
             return response()->json([
                 'code'         => 'HAS_FUTURE',
-                'message'      => "{$professional->display_name} tiene {$future} " . ($future === 1 ? 'cita por venir' : 'citas por venir') . '. ' . ($future === 1 ? 'Pásala' : 'Pásalas') . ' a otra persona o confirma que quieres desactivarlo igual.',
+                'message'      => "{$professional->display_name} tiene {$future} " . ($future === 1 ? 'cita por venir' : 'citas por venir') . '. ' . ($future === 1 ? 'Pásala' : 'Pásalas') . ' a otra persona o confirma que quieres desactivar su registro igual.',
                 'future_count' => $future,
                 'appointments' => \App\Support\ProfessionalHistory::futureList($professional),
                 'transfer_options' => $currentUser->allows('agenda.edit') ? \App\Support\ProfessionalHistory::transferOptions($professional) : [],
@@ -424,6 +424,13 @@ class ProfessionalController extends Controller
         }
 
         $this->syncServices($request, $professional, $validated);
+        $locksOut = $deactivating && $professional->user instanceof \App\Models\User && !$professional->user->isTenantAdmin();
+
+        if ($locksOut) {
+            $professional->user->tokens()->delete();
+        }
+
+        $deactivated = $locksOut ? 'Se desactivó. Ya no puede entrar al sistema.' : 'Se desactivó.';
         $professional->load(['status', 'specialties', 'user', 'typeDocument']);
         [$from, $to] = Audit::changed($auditBefore, $this->auditProfessional($professional));
         if ($to) {
@@ -433,7 +440,7 @@ class ProfessionalController extends Controller
         if ($transfer) {
             $moved = count($transfer['moved']);
             $name = $transfer['to']['display_name'];
-            $notice = $moved > 0 ? "Quedó inactivo. Se " . ($moved === 1 ? 'pasó 1 cita' : "pasaron {$moved} citas") . " a {$name}." : 'Quedó inactivo.';
+            $notice = $moved > 0 ? $deactivated . ' Se ' . ($moved === 1 ? 'pasó 1 cita' : "pasaron {$moved} citas") . " a {$name}." : $deactivated;
 
             if ($transfer['blocked']) {
                 $left = count($transfer['blocked']);
@@ -445,8 +452,8 @@ class ProfessionalController extends Controller
 
         return response()->json($professional->toArray() + ($future > 0 ? [
             'future_appointments' => $future,
-            'notice'              => 'Quedó inactivo. ' . ($future === 1 ? 'Su cita por venir sigue agendada: pásala' : "Sus {$future} citas por venir siguen agendadas: pásalas") . ' a otra persona desde Citas.',
-        ] : []));
+            'notice'              => $deactivated . ' ' . ($future === 1 ? 'Su cita por venir sigue agendada: pásala' : "Sus {$future} citas por venir siguen agendadas: pásalas") . ' a otra persona desde Citas.',
+        ] : ($locksOut ? ['notice' => $deactivated] : [])));
     }
 
     public function transferPreview(Request $request, string $id)
@@ -475,17 +482,37 @@ class ProfessionalController extends Controller
 
             return response()->json([
                 'code'           => 'HAS_HISTORY',
-                'message'        => "No se puede eliminar a {$professional->display_name} porque ya tiene citas, ventas, fichas o comisiones. Desactívalo: ya no se podrá agendar y su historia y sus comisiones se guardan.",
+                'message'        => "No se puede eliminar a {$professional->display_name} porque ya tiene citas, ventas, fichas o comisiones. Puedes desactivar su registro: ya no se podrá agendar y su historia y sus comisiones se guardan.",
                 'can_deactivate' => true,
                 'future_count'   => $future,
             ], 409);
         }
 
         $auditBefore = array_filter($this->auditProfessional($professional), fn ($value) => $value !== null && $value !== '' && $value !== []);
-        \App\Support\ProfessionalHistory::forget($professional);
+        $account = $professional->user;
+        $locksOut = $account instanceof \App\Models\User && $account->status !== 'inactive' && !$account->isTenantAdmin();
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($professional, $account, $locksOut) {
+            \App\Support\ProfessionalHistory::forget($professional);
+
+            if ($locksOut) {
+                $account->update(['status' => 'inactive']);
+                $account->tokens()->delete();
+            }
+        });
+
         $this->audit($request, 'professional.deleted', $professional, $auditBefore);
 
-        return response()->json(['message' => 'Se eliminó correctamente.']);
+        if ($locksOut) {
+            Audit::log($request, 'user.deactivated', [
+                'tenant'       => $currentUser->tenant_id,
+                'entity_type'  => 'user',
+                'entity_id'    => $account->id,
+                'entity_label' => \App\Support\Person::name($account),
+            ]);
+        }
+
+        return response()->json(['message' => $locksOut ? 'Se eliminó correctamente. Su cuenta quedó desactivada: ya no puede entrar al sistema.' : 'Se eliminó correctamente.']);
     }
 
     private static function tenantOf(\App\Models\User $user): ?\App\Models\Tenant

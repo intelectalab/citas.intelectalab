@@ -147,6 +147,13 @@ export default function CustomersTable() {
   };
 
   const filterConfigs: FilterConfig[] = [
+    ...(segments?.segments.length ? [{
+      id: 'segment',
+      label: 'Grupo',
+      type: 'select' as const,
+      fromTab: true,
+      options: segments.segments.map((seg) => ({ label: segmentLabel(seg.key, vocab.pick), value: seg.key })),
+    }] : []),
     {
       id: 'biological_sex',
       label: 'Sexo Biológico',
@@ -181,7 +188,7 @@ export default function CustomersTable() {
   const list = useServerList<Customer, ClientesSchemas['CustomerPage']>({
     url: '/customers',
     params: listParams,
-    onError: (error) => console.error('Error al cargar clientes:', error),
+    errorMessage: (error) => apiError(error, 'No se pudo cargar la lista de clientes.'),
   });
   const customers = list.rows;
   const sexCounts = list.response?.sex_counts ?? null;
@@ -233,6 +240,7 @@ export default function CustomersTable() {
   };
 
   const handleFilterChange = (filterId: string, value: any) => {
+    if (filterId === 'segment') { setActiveTab(value ? String(value) : 'all'); return; }
     setFilters((current) => ({ ...current, [filterId]: value }));
   };
 
@@ -497,8 +505,8 @@ export default function CustomersTable() {
       <div className="mb-6">
 
         <DataTable<Customer>
-          title={`Gestión de ${vocab.clients}`}
-          primaryActionLabel={`${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client}`}
+          title={vocab.clients}
+          primaryActionLabel={`${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client.toLowerCase()}`}
           onPrimaryAction={() => { setEditingCustomer(null); setShowFormModal(true); }} primaryPermission="customers.create"
           tabs={[
             { id: 'all', label: `${vocab.pick('client', 'Todos los', 'Todas las')} ${vocab.clients.toLowerCase()}`, count: segments?.total ?? Number(list.response?.total ?? safeCustomers.length) },
@@ -509,7 +517,7 @@ export default function CustomersTable() {
           searchTerm={searchTerm}
           onSearchChange={handleSearchChange}
           filterConfigs={filterConfigs}
-          filterValues={filters}
+          filterValues={{ ...filters, segment: activeTab === 'all' ? '' : activeTab }}
           onFilterChange={handleFilterChange}
           columns={columns}
           dateFilters={[

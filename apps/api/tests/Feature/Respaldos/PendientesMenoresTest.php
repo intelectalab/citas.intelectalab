@@ -77,13 +77,13 @@ it('un adjunto que no cambió se guarda una sola vez aunque haya varios respaldo
     expect($primero->files_path)->toBe("backups/{$tenantId}/{$primero->id}/files.json")
         ->and(Files::disk()->allFiles(Attachments::blobs($tenantId)))->toHaveCount(1)
         ->and($segundo->size_bytes)->toBeLessThan($primero->size_bytes - 50000)
-        ->and(Attachments::files($segundo))->toBe(['ficha/foto.jpg' => Attachments::blob($tenantId, hash('sha256', str_repeat('foto pesada ', 5000)))]);
+        ->and(Attachments::files($segundo))->toBe(['care-records/ficha/foto.jpg' => Attachments::blob($tenantId, hash('sha256', str_repeat('foto pesada ', 5000)))]);
 
     Files::disk()->put("care-records/{$tenantId}/ficha/otra.jpg", 'otra foto');
     $tercero = pmRespaldo($tenantId);
 
     expect(Files::disk()->allFiles(Attachments::blobs($tenantId)))->toHaveCount(2)
-        ->and(array_keys(Attachments::files($tercero)))->toBe(['ficha/foto.jpg', 'ficha/otra.jpg']);
+        ->and(array_keys(Attachments::files($tercero)))->toBe(['care-records/ficha/foto.jpg', 'care-records/ficha/otra.jpg']);
 });
 
 it('al borrar el respaldo que guardó el adjunto, el siguiente se queda con él y con su peso; al borrar el último se borra', function () {
@@ -160,8 +160,8 @@ it('la copia fuera del servidor tampoco sube dos veces el mismo adjunto y se rec
     $dos = pmRespaldo($tenantId);
     OffsiteCopy::push($dos);
 
-    expect(Storage::disk('s3')->files("tenant/{$tenantId}/blobs"))->toHaveCount(1)
-        ->and(Storage::disk('s3')->exists("tenant/{$tenantId}/{$dos->id}/files.json"))->toBeTrue();
+    expect(Storage::disk('s3')->allFiles("tenant/{$tenantId}/blobs"))->toHaveCount(1)
+        ->and(Storage::disk('s3')->exists("tenant/{$tenantId}/{$dos->id}/files.json.enc"))->toBeTrue();
 
     DB::table('backups')->where('tenant_id', $tenantId)->delete();
     Files::disk()->deleteDirectory("backups/{$tenantId}");

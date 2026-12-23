@@ -49,6 +49,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
   const [catalog, setCatalog] = useState<PortalCatalog | null>(null);
   const [error, setError] = useState('');
   const [round, setRound] = useState(0);
+  const [booked, setBooked] = useState(false);
   const [channel, setChannel] = useState<string | null>(null);
   const [entry, setEntry] = useState<{ service: string | null; date: string | null } | null>(null);
   const entryRead = useRef(false);
@@ -235,6 +236,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
               captchaSiteKey: info.captcha_site_key ?? null,
               onStart: () => trackBooking('start', { currency: info.currency?.code ?? null }),
               onBooked: (detail) => {
+                setBooked(true);
                 trackBooking('complete', { ...detail, currency: info.currency?.code ?? null });
                 if (channel === 'link') api.post(`/public/link/${slug}/visit`, { kind: 'booking' }).catch(() => undefined);
               },
@@ -242,7 +244,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
               serviceId: round === 0 ? entry.service : null,
               date: round === 0 ? entry.date : null,
             }}
-            onDone={() => { setRound((value) => value + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onDone={() => { setBooked(false); setRound((value) => value + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
             onExit={() => setRound((value) => value + 1)}
             onDependentAdded={() => undefined}
             onWaitlisted={() => undefined}
@@ -250,7 +252,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
         )}
 
         {info.open && info.classes && (
-          <PublicClasses slug={slug} documentTypes={info.document_types} privacyHtml={info.privacy?.html ?? null} dependentLabel={info.vocabulary.dependent ?? 'Dependiente'} matchByPhone={info.policies.dedupe_clients !== false} ask={guestAsk(info.policies)} heardFromOptions={info.policies.heard_from_options ?? []} />
+          <PublicClasses slug={slug} captchaSiteKey={info.captcha_site_key ?? null} documentTypes={info.document_types} privacyHtml={info.privacy?.html ?? null} dependentLabel={info.vocabulary.dependent ?? 'Dependiente'} matchByPhone={info.policies.dedupe_clients !== false} ask={guestAsk(info.policies)} heardFromOptions={info.policies.heard_from_options ?? []} />
         )}
 
         {info.open && info.page.show_policies && (
@@ -271,7 +273,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
 
         <ReviewsSection reviews={info.reviews} company={info.name} />
 
-        {info.portal_signup && (
+        {info.portal_signup && !booked && (
           <section className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" data-portal-signup>
             <div className="space-y-1">
               <h2 className="text-sm font-black text-brand-ink">¿Primera vez aquí?</h2>

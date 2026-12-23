@@ -115,6 +115,14 @@ class BillingController extends Controller
         ]);
     }
 
+    public function conversion(Request $request)
+    {
+        $user = $request->user();
+        $support = \App\Support\Audit::impersonatorId($request) !== null;
+
+        return response()->json(['conversion' => $user->tenant_id && Subscriptions::manages($user) && !$support ? \App\Support\PlanConversion::claim($user->tenant_id) : null]);
+    }
+
     public function card(Request $request)
     {
         $subscription = $this->subscription($request);

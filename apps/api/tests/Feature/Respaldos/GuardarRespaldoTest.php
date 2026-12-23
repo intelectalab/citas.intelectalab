@@ -79,8 +79,8 @@ it('el respaldo trae las citas, los clientes y los adjuntos de la empresa, y nad
         ->and(Files::disk()->exists($backup->path))->toBeTrue()
         ->and(Files::disk()->exists($backup->excel_path))->toBeTrue()
         ->and($backup->files_path)->toBe("backups/{$a->tenant->id}/{$backup->id}/files.json")
-        ->and(array_keys(\App\Support\Backups\Attachments::files($backup)))->toBe(['ficha1/foto.txt'])
-        ->and(Files::disk()->get(\App\Support\Backups\Attachments::files($backup)['ficha1/foto.txt']))->toBe('adjunto de A');
+        ->and(array_keys(\App\Support\Backups\Attachments::files($backup)))->toBe(['care-records/ficha1/foto.txt'])
+        ->and(Files::disk()->get(\App\Support\Backups\Attachments::files($backup)['care-records/ficha1/foto.txt']))->toBe('adjunto de A');
 
     $leido = Snapshot::read($backup);
 
@@ -110,12 +110,13 @@ it('el respaldo trae las citas, los clientes y los adjuntos de la empresa, y nad
     expect($leido['tables']['appointments'])->toHaveCount($citasA);
 });
 
-it('sin adjuntos, la carpeta de archivos queda vacía en el registro', function () {
+it('sin archivos, el respaldo queda listo y anota qué carpetas revisó', function () {
     $a = $this->company();
     $backup = respaldoNuevo($a->tenant->id);
     Snapshot::capture($backup);
 
-    expect($backup->refresh()->status)->toBe(Backup::READY)->and($backup->files_path)->toBeNull();
+    expect($backup->refresh()->status)->toBe(Backup::READY)->and(\App\Support\Backups\Attachments::files($backup))->toBe([])
+        ->and(\App\Support\Backups\Attachments::folders($backup))->toBe(array_keys(\App\Support\Backups\StoredFolders::TENANT));
 });
 
 it('el archivo queda cifrado', function () {

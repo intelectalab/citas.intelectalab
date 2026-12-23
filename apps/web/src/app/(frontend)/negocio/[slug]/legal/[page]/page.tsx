@@ -3,11 +3,11 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import ListingShell from '@/features/marketplace/public/ListingShell';
-import { listingIdentity, marketListing } from '@/features/marketplace/public/load';
+import { findIdentity, marketListing } from '@/features/marketplace/public/load';
 import { bookingSlug } from '@/features/marketplace/public/market';
 import LegalArticle, { LISTING_LEGAL_PAGES, type LegalPayload } from '@/features/web/components/LegalArticle';
 import { getSite } from '@/features/web/site';
-import { webGet } from '@/features/web/web';
+import { webFind } from '@/features/web/api';
 
 export const revalidate = 60;
 
@@ -24,12 +24,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function ListingLegalPage({ params }: Params) {
   const { slug, page } = await params;
   if (!LISTING_LEGAL_PAGES[page]) notFound();
-  const [listing, legal, { site }] = await Promise.all([marketListing(slug), webGet<LegalPayload>(`/web/legal/${page}`), getSite()]);
+  const [listing, legal, { site }] = await Promise.all([marketListing(slug), webFind<LegalPayload>(`/web/legal/${page}`), getSite()]);
   if (!listing || !legal) notFound();
   if ('redirect' in listing) permanentRedirect(`/negocio/${listing.redirect}/legal/${page}`);
 
   const card = listing.listing;
-  const identity = await listingIdentity(bookingSlug(card.booking_path));
+  const identity = await findIdentity(bookingSlug(card.booking_path));
   const own = page === 'privacidad' && identity?.privacy?.html ? identity.privacy : null;
   const data = own ? { ...legal, html: (own.html ?? '').replace(/^\s*<h2>\s*Política de privacidad\s*<\/h2>/i, ''), updated_at: own.updated_at } : legal;
 

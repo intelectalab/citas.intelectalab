@@ -144,10 +144,16 @@ class PortalLook
     public static function privacyHtml(Tenant $tenant): array
     {
         $look = self::present($tenant);
+        $body = $look['privacy']['body'];
+
+        if ($look['privacy']['email'] === '') {
+            $body = str_replace('Escríbenos a [Correo de privacidad], llámanos al', 'Llámanos al', $body);
+        }
+
         $values = array_map(fn ($v) => trim((string) $v) === '' ? self::MISSING : $v, $look['privacy']['company']);
 
         return [
-            'html'       => RichText::fill(RichText::toHtml($look['privacy']['body']), $values),
+            'html'       => RichText::fill(RichText::toHtml($body), $values),
             'updated_at' => $look['privacy']['updated_at'],
         ];
     }

@@ -13,6 +13,8 @@ class PublicBooking
 {
     public const UNAVAILABLE = 'Esta página de reservas no está disponible por ahora. Comunícate con la empresa.';
 
+    public const ASK_BRANCH = 'No pudimos completar tu solicitud en línea. Comunícate con la sede y te ayudamos a agendar.';
+
     public const SOCIALS = ['instagram', 'facebook', 'tiktok', 'whatsapp'];
 
     public static function scheduledProfessionals(Tenant $tenant): \Illuminate\Support\Collection

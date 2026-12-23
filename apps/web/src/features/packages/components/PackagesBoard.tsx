@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { Boxes, CalendarClock, Edit2, Eye, Hourglass, Layers, Trash2, Wallet } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
+import { useServerList } from '@/app/components/ui/table/useServerList';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { CustomerLink } from '@/app/components/common/PersonLink';
 import { api } from '@/lib/axios';
@@ -71,21 +72,18 @@ export default function PackagesBoard() {
     }
   };
 
-  const { data, setData, error, setError, reload: load } = useLoad<PackagesBoardData>(() => api.get<PackagesBoardData>('/packages').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar los paquetes.'));
+  const { data, setData, error, setError, reload: load } = useLoad<PackagesBoardData>(() => api.get<PackagesBoardData>('/packages', { params: { only: 'board' } }).then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar los paquetes.'));
 
-  const packages = data?.packages ?? [];
+  const list = useServerList<CustomerPackage, PaquetesSchemas['PackagesPage']>({
+    url: '/packages',
+    params: { view, search: tab === 'sold' ? searchTerm.trim() : '', status: filters.status },
+    enabled: tab === 'sold',
+    errorMessage: (err) => apiError(err, 'No se pudo cargar la lista de paquetes vendidos.'),
+  });
+  const counts = list.response?.counts;
   const plans = data?.plans ?? [];
   const currency = data?.currency;
   const term = searchTerm.trim().toLowerCase();
-  const active = packages.filter((p) => p.status === 'active');
-  const expiring = active.filter((p) => p.days_left <= 30);
-
-  const soldRows = packages.filter((p) =>
-    (view === 'all' || (view === 'active' && p.status === 'active') || (view === 'pending' && p.status === 'active' && p.sessions_used < p.sessions_total) || (view === 'expiring' && p.status === 'active' && p.days_left <= 30)) &&
-    (!filters.status || p.status === filters.status) &&
-    (!term || `${p.code} ${p.name} ${p.customer?.name ?? ''}`.toLowerCase().includes(term)),
-  );
-
   const planRows = plans.filter((p) =>
     (!filters.mode || p.booking_mode === filters.mode) &&
     (!term || `${p.name} ${p.items.map((i) => i.name).join(' ')}`.toLowerCase().includes(term)),
@@ -93,7 +91,7 @@ export default function PackagesBoard() {
 
   const switchTab = (id: string) => { setTab(id as Tab); setSearchTerm(''); setView('all'); setError(''); setNotice(''); };
   const tabs = [
-    { id: 'sold', label: 'Paquetes de clientes', count: packages.length },
+    { id: 'sold', label: 'Paquetes de clientes', count: counts?.all },
     { id: 'plans', label: 'Catálogo', count: plans.length },
   ];
 
@@ -127,10 +125,10 @@ export default function PackagesBoard() {
   });
 
   const metricCards: MetricCardItem[] = tab === 'sold' ? [
-    card('Vigentes', active.length, <Boxes size={18} />, 'active', 'text-brand-accent', 'border-brand-accent ring-2 ring-brand-accent/20'),
-    card('Sesiones por usar', active.reduce((sum, p) => sum + p.sessions_total - p.sessions_used, 0), <Layers size={18} />, 'pending', 'text-emerald-600', 'border-emerald-500 ring-2 ring-emerald-500/20'),
-    card('Por atender (ya cobrado)', money(active.reduce((sum, p) => sum + p.pending_value, 0), currency), <Wallet size={18} />, null, 'text-violet-600', 'border-violet-500 ring-2 ring-violet-500/20'),
-    card('Vencen en 30 días', expiring.length, <Hourglass size={18} />, 'expiring', 'text-amber-600', 'border-amber-500 ring-2 ring-amber-500/20'),
+    card('Vigentes', counts?.active ?? 0, <Boxes size={18} />, 'active', 'text-brand-accent', 'border-brand-accent ring-2 ring-brand-accent/20'),
+    card('Sesiones por usar', counts?.sessions ?? 0, <Layers size={18} />, 'pending', 'text-emerald-600', 'border-emerald-500 ring-2 ring-emerald-500/20'),
+    card('Por atender (ya cobrado)', money(list.response?.pending_value ?? 0, currency), <Wallet size={18} />, null, 'text-violet-600', 'border-violet-500 ring-2 ring-violet-500/20'),
+    card('Vencen en 30 días', counts?.expiring ?? 0, <Hourglass size={18} />, 'expiring', 'text-amber-600', 'border-amber-500 ring-2 ring-amber-500/20'),
   ] : [];
 
   const soldExport: ExportColumn<CustomerPackage>[] = [
@@ -295,13 +293,14 @@ export default function PackagesBoard() {
             { id: 'customer', label: vocab.client, value: (p) => p.customer?.name ?? '' },
           ]}
           columns={soldColumns}
-          data={soldRows}
+          data={list.rows}
+          server={list.server}
           exportTitle="Paquetes vendidos"
           exportScreen="packages"
           exportFilters={view === 'all' ? [] : [`Tarjeta: ${{ active: 'Vigentes', pending: 'Sesiones por usar', expiring: 'Vencen en 30 días' }[view]}`]}
           exportColumns={soldExport}
           getItemKey={(p) => p.id}
-          entityLabel={soldRows.length === 1 ? 'paquete' : 'paquetes'}
+          entityLabel="paquetes"
           metricCards={metricCards}
         />
       ) : (
@@ -333,7 +332,7 @@ export default function PackagesBoard() {
         />
       )}
 
-      {data && tab === 'sold' && packages.length === 0 && (
+      {data && tab === 'sold' && counts?.all === 0 && (
         <p className="text-sm text-slate-500 px-1">Aún no hay paquetes vendidos. Crea uno en la pestaña Catálogo y véndelo desde el punto de venta.</p>
       )}
       {data && tab === 'plans' && plans.length === 0 && (

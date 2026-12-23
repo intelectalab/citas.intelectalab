@@ -85,18 +85,20 @@ class PortalController extends AppointmentController
         return (bool) \App\Support\RuleCatalog::value($tenant, 'cancel.late_online') && (bool) AppointmentFlow::rule($tenant, 'cancel.client_allowed');
     }
 
-    private function lateCancelOf(Tenant $tenant, Appointment $appointment): ?array
+    private function lateCancelOf(Tenant $tenant, Appointment $appointment, array $facts): ?array
     {
         if (!$this->lateOnline($tenant) || !$appointment->status->isReschedulable() || !$appointment->starts_at->isFuture() || !$this->insideWindow($tenant, $appointment)) {
             return null;
         }
 
-        $fee = \App\Support\Penalties::amount($tenant, $appointment, \App\Support\Penalties::LATE_CANCEL);
+        $sale = $facts['sales'][$appointment->id] ?? null;
+        $retained = $sale && !in_array($sale->deposit_outcome ?? null, ['refund_due', 'refunded', 'credited'], true) ? ($facts['deposits'][$sale->id] ?? 0.0) : 0.0;
+        $fee = \App\Support\Penalties::amount($tenant, $appointment, \App\Support\Penalties::LATE_CANCEL, $retained);
 
         return [
             'fee'          => $fee,
             'currency'     => $appointment->currency ?? Currency::of($tenant),
-            'deposit_kept' => \App\Support\Penalties::keepsDeposit($tenant) && \App\Support\Penalties::retainedDeposit($tenant, $appointment) > 0,
+            'deposit_kept' => \App\Support\Penalties::keepsDeposit($tenant) && $retained > 0,
         ];
     }
 
@@ -124,6 +126,7 @@ class PortalController extends AppointmentController
             ->get();
         $past = $this->pastPage($tenant, $customer, $now);
         $appointments = $upcoming->concat($past['rows']);
+        $facts = $this->customerFacts($tenant, $appointments);
 
         return response()->json([
             'customer' => [
@@ -141,7 +144,7 @@ class PortalController extends AppointmentController
                 'pending_email'        => $customer->pending_email,
                 'can_verify_email'     => self::emailCheckReady(),
             ],
-            'policies'     => $this->policies($tenant),
+            'policies'     => $facts['policies'],
             'modules'      => collect(['classes', 'memberships', 'quotes', 'packages', 'records'])->filter(fn (string $m) => $tenant->hasModule($m))->values(),
             'look'       => \App\Support\PortalLook::forPortal($tenant),
             'privacy_accepted_at' => self::privacyAccepted($customer->id),
@@ -157,7 +160,7 @@ class PortalController extends AppointmentController
                     ? $customer->dependents()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'species', 'breed'])
                     : [],
             ],
-            'appointments' => $appointments->map(fn (Appointment $a) => $this->presentForCustomer($a, $tenant))->values(),
+            'appointments' => $appointments->map(fn (Appointment $a) => $this->presentForCustomer($a, $tenant, $facts))->values(),
             'older'        => $past['older'],
             'controls'     => $this->ownControls($tenant, $customer),
         ]);
@@ -184,9 +187,10 @@ class PortalController extends AppointmentController
         $oldest = Appointment::where('tenant_id', $tenant->id)->where('customer_id', $customer->id)->findOrFail($before);
 
         $page = $this->pastPage($tenant, $customer, $oldest->starts_at->toIso8601String());
+        $facts = $this->customerFacts($tenant, $page['rows']);
 
         return response()->json([
-            'appointments' => $page['rows']->map(fn (Appointment $a) => $this->presentForCustomer($a, $tenant))->values(),
+            'appointments' => $page['rows']->map(fn (Appointment $a) => $this->presentForCustomer($a, $tenant, $facts))->values(),
             'older'        => $page['older'],
         ]);
     }
@@ -203,6 +207,7 @@ class PortalController extends AppointmentController
             ->map(fn (\App\Models\Recall $r) => [
                 'id'           => $r->id,
                 'label'        => $r->label,
+                'service_id'   => $r->service_id,
                 'due_date'     => $r->due_date->format('Y-m-d'),
                 'status'       => $r->status,
                 'status_label' => \App\Models\Recall::STATUSES[$r->status] ?? $r->status,
@@ -446,6 +451,11 @@ class PortalController extends AppointmentController
         });
     }
 
+    protected function strikeDepositUnavailable(): string
+    {
+        return 'Por inasistencias anteriores, tu próxima reserva en línea lleva un adelanto, y por ahora no se puede pagar en línea. Comunícate con la sede para agendar.';
+    }
+
     protected function placeBooking(Tenant $tenant, Customer $customer, array $validated, ?string $staffNote = null, ?array $newDependent = null)
     {
         $user = $customer;
@@ -462,7 +472,7 @@ class PortalController extends AppointmentController
         $needsDeposit = !$package && (($service->requires_deposit && AppointmentFlow::rule($tenant, 'booking.require_deposit') && \App\Support\PaymentLinks::depositAmount($service, $branch->id) > 0) || $strikeDeposit > 0);
 
         if ($strikeDeposit > 0 && !\App\Support\PaymentLinks::available($tenant)) {
-            throw ValidationException::withMessages(['service_id' => 'Por inasistencias anteriores, tu próxima reserva en línea lleva un adelanto, y por ahora no se puede pagar en línea. Comunícate con la sede para agendar.']);
+            throw ValidationException::withMessages(['service_id' => $this->strikeDepositUnavailable()]);
         }
 
         if ($needsDeposit && !\App\Support\PaymentLinks::available($tenant)) {
@@ -552,14 +562,14 @@ class PortalController extends AppointmentController
         });
     }
 
-    private function depositOf(Tenant $tenant, Appointment $appointment): ?array
+    private function depositOf(Tenant $tenant, Appointment $appointment, array $facts): ?array
     {
         if ($appointment->source !== 'online') {
             return null;
         }
 
-        $sale = \App\Support\Sales::ofAppointment($tenant->id, $appointment->id);
-        $paid = $sale ? \App\Support\PaymentLinks::depositPaid($sale->id) : 0.0;
+        $sale = $facts['sales'][$appointment->id] ?? null;
+        $paid = $sale ? ($facts['deposits'][$sale->id] ?? 0.0) : 0.0;
 
         if ($paid <= 0) {
             return null;
@@ -622,7 +632,7 @@ class PortalController extends AppointmentController
 
         $validated = $request->validate(['reason' => 'nullable|string|max:255']);
 
-        if (!$this->lateCancelOf($tenant, $appointment) && ($response = $this->cannotChange($tenant, $appointment, 'cancelar'))) {
+        if (!$this->lateCancelOf($tenant, $appointment, $this->customerFacts($tenant, collect([$appointment]))) && ($response = $this->cannotChange($tenant, $appointment, 'cancelar'))) {
             return $response;
         }
 
@@ -1019,6 +1029,7 @@ class PortalController extends AppointmentController
             'controls'   => ($recalls[$d->id] ?? collect())->map(fn (\App\Models\Recall $r) => [
                 'id'           => $r->id,
                 'label'        => $r->label,
+                'service_id'   => $r->service_id,
                 'due_date'     => $r->due_date instanceof \DateTimeInterface ? $r->due_date->format('Y-m-d') : substr((string) $r->due_date, 0, 10),
                 'status'       => $r->status,
                 'status_label' => \App\Models\Recall::STATUSES[$r->status] ?? $r->status,
@@ -1454,18 +1465,50 @@ class PortalController extends AppointmentController
         ]);
     }
 
-    protected function presentForCustomer(Appointment $appointment, Tenant $tenant): array
+    private function customerFacts(Tenant $tenant, \Illuminate\Support\Collection $appointments): array
     {
-        $full = $this->present($appointment, $tenant);
+        $ids = $appointments->pluck('id')->all();
+        $payable = $appointments->filter(fn (Appointment $a) => $a->starts_at->isFuture() && $a->status->isReschedulable())->pluck('id')->all();
+        $completed = $appointments->filter(fn (Appointment $a) => $a->status === AppointmentStatus::Completed)->pluck('id')->all();
+        $packageIds = $appointments->pluck('customer_package_id')->filter()->unique()->values()->all();
         $policies = $this->policies($tenant);
+
+        $sales = $ids === [] ? collect() : DB::table('sale_items as i')->join('sales as s', 's.id', '=', 'i.sale_id')
+            ->where('s.tenant_id', $tenant->id)
+            ->whereIn('i.appointment_id', $ids)
+            ->where('s.status', '!=', 'void')
+            ->orderBy('s.created_at')
+            ->get(['i.appointment_id as held_appointment_id', 's.id', 's.currency', 's.balance', 's.deposit_outcome'])
+            ->keyBy('held_appointment_id');
+        $surveys = $completed === [] ? collect() : DB::table('surveys')->where('tenant_id', $tenant->id)
+            ->whereIn('appointment_id', $completed)->whereIn('customer_id', $appointments->pluck('customer_id')->unique()->all())
+            ->get()->keyBy('appointment_id');
+        $photos = $surveys->filter(fn ($s) => (bool) $s->photo_path)->pluck('id')->all();
+
+        return [
+            'policies' => $policies,
+            'paid'     => $policies['pay_before_service'] ? array_flip(\App\Support\Sales::paidAppointments($tenant->id, $payable)) : [],
+            'sales'    => $sales,
+            'deposits' => $sales->isEmpty() ? collect() : DB::table('payments')->whereIn('sale_id', $sales->pluck('id')->unique()->all())
+                ->where('method', 'deposit')->where('status', 'confirmed')
+                ->groupBy('sale_id')->selectRaw('sale_id, sum(amount) as total')->pluck('total', 'sale_id')->map(fn ($total) => round((float) $total, 2)),
+            'packages' => $packageIds === [] ? collect() : DB::table('customer_packages')->whereIn('id', $packageIds)->get()->keyBy('id'),
+            'surveys'  => $surveys,
+            'hidden_photos' => $photos === [] ? [] : array_flip(DB::table('marketplace_reviews')->whereIn('survey_ref', $photos)->whereNotNull('photo_hidden_at')->pluck('survey_ref')->all()),
+        ];
+    }
+
+    protected function presentForCustomer(Appointment $appointment, Tenant $tenant, ?array $facts = null): array
+    {
+        $facts ??= $this->customerFacts($tenant, collect([$appointment]));
+        $full = $this->present($appointment, $tenant);
+        $policies = $facts['policies'];
         $upcoming = $appointment->starts_at->isFuture() && $appointment->status->isReschedulable();
         $open = $appointment->status->isReschedulable()
             && $appointment->starts_at->isFuture()
             && !$this->insideWindow($tenant, $appointment);
-        $late = $this->lateCancelOf($tenant, $appointment);
-        $package = $appointment->customer_package_id
-            ? DB::table('customer_packages')->where('id', $appointment->customer_package_id)->first()
-            : null;
+        $late = $this->lateCancelOf($tenant, $appointment, $facts);
+        $package = $appointment->customer_package_id ? ($facts['packages'][$appointment->customer_package_id] ?? null) : null;
 
         return [
             'id'               => $full['id'],
@@ -1488,24 +1531,24 @@ class PortalController extends AppointmentController
             'is_virtual'       => (bool) $appointment->service?->is_virtual,
             'video_url'        => $appointment->status->isOpen() ? \App\Support\VideoLinks::for($appointment) : null,
             'pay_on_arrival'   => $upcoming && (float) $appointment->price > 0 && $policies['pay_before_service']
-                && !\App\Support\Sales::appointmentPaid($tenant->id, $appointment->id),
-            'deposit'          => $this->depositOf($tenant, $appointment),
+                && !isset($facts['paid'][$appointment->id]),
+            'deposit'          => $this->depositOf($tenant, $appointment, $facts),
             'package'          => $package ? \App\Support\Packages::summary($package) + ['late_policy' => \App\Support\Packages::conditions($package)['late_policy']] : null,
             'can_confirm'      => $policies['booking_enabled'] && $appointment->status === AppointmentStatus::Pending && $appointment->starts_at->isFuture(),
             'can_cancel'       => $policies['booking_enabled'] && $policies['cancel_allowed'] && ($open || $late !== null),
             'late_cancel'      => $policies['booking_enabled'] ? $late : null,
             'can_reschedule'   => $policies['booking_enabled'] && $open && $appointment->reschedule_count < $policies['reschedule_max'],
-            'review'           => $this->reviewOf($appointment),
+            'review'           => $this->reviewOf($appointment, $facts),
         ];
     }
 
-    private function reviewOf(Appointment $appointment): ?array
+    private function reviewOf(Appointment $appointment, array $facts): ?array
     {
         if ($appointment->status->value !== AppointmentFlow::COMPLETED) {
             return null;
         }
 
-        $survey = DB::table('surveys')->where('tenant_id', $appointment->tenant_id)->where('appointment_id', $appointment->id)->where('customer_id', $appointment->customer_id)->first();
+        $survey = $facts['surveys'][$appointment->id] ?? null;
 
         if (!$survey) {
             return null;
@@ -1513,7 +1556,7 @@ class PortalController extends AppointmentController
 
         if ($survey->status === 'answered') {
             return ['id' => $survey->id, 'answered' => true, 'stars' => max(1, min(5, (int) round((int) $survey->score / 2))), 'comment' => $survey->comment, 'reply' => $survey->reply, 'shown' => (bool) $survey->publish_consent, 'url' => null,
-                'photo' => (bool) $survey->photo_path, 'photo_hidden' => $survey->photo_path ? DB::table('marketplace_reviews')->where('survey_ref', $survey->id)->whereNotNull('photo_hidden_at')->exists() : false];
+                'photo' => (bool) $survey->photo_path, 'photo_hidden' => $survey->photo_path && isset($facts['hidden_photos'][$survey->id])];
         }
 
         return \App\Support\Surveys::answerable($survey)

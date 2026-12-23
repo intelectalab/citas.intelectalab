@@ -5,19 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Cookie, MessageCircle } from 'lucide-react';
 import { API_URL, type SitePayload } from '../web';
-
-const CONSENT_KEY = 'cookie_consent';
-
-type Consent = 'all' | 'necessary' | null;
-
-function readConsent(): Consent {
-  try {
-    const value = localStorage.getItem(CONSENT_KEY);
-    return value === 'all' || value === 'necessary' ? value : null;
-  } catch {
-    return null;
-  }
-}
+import { CONSENT_KEY, loadAnalytics, measure, readConsent, type Consent } from '../measure';
 
 function pageOf(path: string): { page: string; business_type?: string; post?: string } {
   if (path === '/') return { page: 'home' };
@@ -32,39 +20,9 @@ function pageOf(path: string): { page: string; business_type?: string; post?: st
   return { page: 'legal' };
 }
 
-function loadAnalytics(ga4: string | null, pixel: string | null) {
-  const w = window as unknown as Record<string, any>;
-  if (ga4 && !w.__ga4Loaded) {
-    w.__ga4Loaded = true;
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga4)}`;
-    script.dataset.analytics = 'ga4';
-    document.head.appendChild(script);
-    w.dataLayer = w.dataLayer || [];
-    w.gtag = function gtag() { w.dataLayer.push(arguments); };
-    w.gtag('js', new Date());
-    w.gtag('config', ga4);
-  }
-  if (pixel && !w.__pixelLoaded) {
-    w.__pixelLoaded = true;
-    const fbq: any = function (...args: unknown[]) { fbq.callMethod ? fbq.callMethod(...args) : fbq.queue.push(args); };
-    fbq.queue = [];
-    fbq.loaded = true;
-    fbq.version = '2.0';
-    w.fbq = w.fbq || fbq;
-    w._fbq = w._fbq || fbq;
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://connect.facebook.net/en_US/fbevents.js';
-    script.dataset.analytics = 'meta';
-    document.head.appendChild(script);
-    w.fbq('init', pixel);
-    w.fbq('track', 'PageView');
-  }
-}
+export type SiteExtrasData = Pick<SitePayload, 'analytics' | 'cookie_banner' | 'cookie_text' | 'whatsapp' | 'whatsapp_message'>;
 
-export default function SiteExtras({ site, cookiesHref = '/legal/cookies' }: { site: SitePayload; cookiesHref?: string }) {
+export default function SiteExtras({ site, cookiesHref = '/legal/cookies' }: { site: SiteExtrasData; cookiesHref?: string }) {
   const pathname = usePathname();
   const [consent, setConsent] = useState<Consent>(null);
   const [ready, setReady] = useState(false);
@@ -83,8 +41,12 @@ export default function SiteExtras({ site, cookiesHref = '/legal/cookies' }: { s
   }, [site.cookie_banner]);
 
   useEffect(() => {
-    if (ready && consent === 'all') loadAnalytics(site.analytics.ga4_id, site.analytics.meta_pixel_id);
+    if (ready && consent === 'all') loadAnalytics({ ga4_id: site.analytics.ga4_id, meta_pixel_id: site.analytics.meta_pixel_id });
   }, [ready, consent, site.analytics.ga4_id, site.analytics.meta_pixel_id]);
+
+  useEffect(() => {
+    if (ready && consent === 'all' && pathname.startsWith('/precios')) measure('view_pricing');
+  }, [ready, consent, pathname]);
 
   useEffect(() => {
     if (lastPath.current === pathname) return;
@@ -110,8 +72,6 @@ export default function SiteExtras({ site, cookiesHref = '/legal/cookies' }: { s
       body: JSON.stringify({ ...pageOf(pathname), utm_source: utm.source ?? null, referrer: referrer || null }),
       keepalive: true,
     }).catch(() => {});
-    const w = window as unknown as Record<string, any>;
-    if (pathname.startsWith('/precios') && typeof w.gtag === 'function') w.gtag('event', 'view_pricing');
   }, [pathname]);
 
   const choose = (value: 'all' | 'necessary') => {

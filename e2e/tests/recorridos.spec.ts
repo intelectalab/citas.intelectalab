@@ -205,7 +205,7 @@ test('5. Portal del cliente: ver y confirmar su próxima cita', async ({ page, r
     await expect(next.getByText(/Confirmada/)).toBeVisible();
   }
 
-  await page.getByRole('button', { name: /Ver todas/ }).click();
+  await page.getByRole('navigation', { name: 'Secciones del portal' }).getByRole('button', { name: 'Mis citas' }).click();
   await expect(page.getByText(/Corte de dama/).first()).toBeVisible();
 });
 

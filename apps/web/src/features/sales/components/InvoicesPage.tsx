@@ -1,10 +1,11 @@
 'use client';
 
 import Badge from '@/app/components/common/Badge';
-import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
+import { ErrorAlert, LoadError, SuccessAlert } from '@/app/components/common/Alert';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
-import { PagedList } from '@/app/components/common/Pager';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { PAGE_SIZE, Pager } from '@/app/components/common/Pager';
+import { useServerList } from '@/app/components/ui/table/useServerList';
+import { useEffect, useState } from 'react';
 import { Ban, FileText, Loader2, Printer, RefreshCw, Search } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
@@ -39,24 +40,13 @@ const VOID_REASONS = ['Datos del cliente mal escritos.', 'Se emitió el tipo equ
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs';
 
-const isToday = (value: string | null | undefined) => {
-  if (!value) return false;
-  const d = new Date(value);
-  const now = new Date();
-  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-};
-
 export default function InvoicesPage() {
   const vocab = useVocabulary();
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('all');
   const [sunatFilter, setSunatFilter] = useState<'' | 'today' | 'accepted' | 'simulated' | 'rejected' | 'pending'>('');
-  const [rows, setRows] = useState<Invoice[] | null>(null);
-  const [canManage, setCanManage] = useState(false);
-  const [canIssue, setCanIssue] = useState(false);
-  const [provider, setProvider] = useState('simulated');
-  const [notReady, setNotReady] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [error, setError] = useState('');
+  const [term, setTerm] = useState('');
+  const [page, setPage] = useState(1);
   const [notice, setNotice] = useState('');
   const [open, setOpen] = useState<Invoice | null>(null);
   const [voiding, setVoiding] = useState(false);
@@ -64,53 +54,26 @@ export default function InvoicesPage() {
   const [busy, setBusy] = useState('');
   const [panelError, setPanelError] = useState('');
 
-  const load = useCallback(() => {
-    api.get<VentasSchemas['InvoicesList']>('/invoices')
-      .then((res) => {
-        setRows(res.data.invoices);
-        setCanManage(Boolean(res.data.can_manage));
-        setCanIssue(Boolean(res.data.can_issue));
-        setProvider(res.data.provider ?? 'simulated');
-        setNotReady(res.data.not_ready ?? null);
-        setError('');
-      })
-      .catch((err) => setError(apiError(err, 'No se pudieron cargar los comprobantes.')));
-  }, []);
+  const list = useServerList<Invoice, VentasSchemas['InvoicesPage']>({
+    url: '/invoices',
+    params: { view: tab, state: sunatFilter, search: term },
+    errorMessage: (err) => apiError(err, 'No se pudieron cargar los comprobantes.'),
+  });
+  const { onQuery } = list.server;
+  const info = list.response;
+  const counts = info?.counts;
+  const canManage = Boolean(info?.can_manage);
+  const canIssue = Boolean(info?.can_issue);
+  const provider = info?.provider ?? 'simulated';
+  const notReady = info?.not_ready ?? null;
+  const load = list.reload;
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { onQuery({ page, perPage: PAGE_SIZE, dates: {} }); }, [onQuery, page]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setTerm(search.trim()); setPage(1); }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
   useEffect(() => { setVoiding(false); setReason(''); setPanelError(''); }, [open]);
-
-  const shown = useMemo(() => {
-    const term = search.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    return (rows ?? []).filter((row) => {
-      if (tab === 'attention' && !(row.status === 'issued' && (row.sunat_status === 'pending' || row.sunat_status === 'rejected'))) return false;
-      if (tab === 'credit' && row.doc_type !== 'nota_credito') return false;
-      if (tab === 'voided' && row.status !== 'voided') return false;
-      if (sunatFilter === 'today' && !(row.status === 'issued' && isToday(row.issued_at))) return false;
-      if (sunatFilter === 'accepted' && !(row.status === 'issued' && !row.simulated && (row.sunat_status === 'accepted' || row.sunat_status === 'observed'))) return false;
-      if (sunatFilter === 'simulated' && !(row.status === 'issued' && row.simulated)) return false;
-      if (sunatFilter === 'rejected' && !(row.status === 'issued' && row.sunat_status === 'rejected')) return false;
-      if (sunatFilter === 'pending' && !(row.status === 'issued' && row.sunat_status === 'pending')) return false;
-      if (!term) return true;
-      const haystack = [row.number, row.customer_name, row.customer_doc_number, row.sale_code].filter(Boolean).join(' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-      return haystack.includes(term);
-    });
-  }, [rows, tab, search, sunatFilter]);
-
-  const stats = useMemo(() => {
-    const issued = (rows ?? []).filter((row) => row.status === 'issued' && row.sunat_status !== 'not_applicable');
-    return {
-      today: (rows ?? []).filter((row) => row.status === 'issued' && isToday(row.issued_at)).length,
-      accepted: issued.filter((row) => !row.simulated && (row.sunat_status === 'accepted' || row.sunat_status === 'observed')).length,
-      simulated: issued.filter((row) => row.simulated).length,
-      rejected: issued.filter((row) => row.sunat_status === 'rejected').length,
-      pending: issued.filter((row) => row.sunat_status === 'pending').length,
-    };
-  }, [rows]);
-
-  const counts = useMemo(() => ({
-    attention: (rows ?? []).filter((row) => row.status === 'issued' && (row.sunat_status === 'pending' || row.sunat_status === 'rejected')).length,
-  }), [rows]);
 
   const act = async (action: 'resend' | 'void') => {
     if (!open) return;
@@ -140,8 +103,8 @@ export default function InvoicesPage() {
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-2" role="tablist">
           {TABS.map((item) => (
-            <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} data-invoices-tab={item.id} onClick={() => setTab(item.id)} className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-colors ${tab === item.id ? 'bg-brand text-white border-brand' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
-              {item.label}{item.id === 'attention' && counts.attention ? ` (${counts.attention})` : ''}
+            <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} data-invoices-tab={item.id} onClick={() => { setTab(item.id); setPage(1); }} className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-colors ${tab === item.id ? 'bg-brand text-white border-brand' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
+              {item.label}{item.id === 'attention' && counts?.attention ? ` (${counts.attention})` : ''}
             </button>
           ))}
         </div>
@@ -151,22 +114,22 @@ export default function InvoicesPage() {
         </label>
       </div>
 
-      {rows !== null && (
+      {counts && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-invoice-stats>
           {([
-            ['today', 'Emitidos hoy', stats.today, 'text-brand-ink'],
-            provider === 'simulated' && stats.accepted === 0
-              ? (['simulated', 'De prueba (sin SUNAT)', stats.simulated, 'text-slate-600'] as const)
-              : (['accepted', 'Aceptados por SUNAT', stats.accepted, 'text-emerald-700'] as const),
-            ['rejected', 'Con error', stats.rejected, 'text-rose-700'],
-            ['pending', 'En proceso', stats.pending, 'text-amber-700'],
+            ['today', 'Emitidos hoy', counts.today, 'text-brand-ink'],
+            provider === 'simulated' && counts.accepted === 0
+              ? (['simulated', 'De prueba (sin SUNAT)', counts.simulated, 'text-slate-600'] as const)
+              : (['accepted', 'Aceptados por SUNAT', counts.accepted, 'text-emerald-700'] as const),
+            ['rejected', 'Con error', counts.rejected, 'text-rose-700'],
+            ['pending', 'En proceso', counts.pending, 'text-amber-700'],
           ] as const).map(([id, label, value, tone]) => (
             <button
               key={id}
               type="button"
               data-invoice-stat={id}
               aria-pressed={sunatFilter === id}
-              onClick={() => setSunatFilter(sunatFilter === id ? '' : id)}
+              onClick={() => { setSunatFilter(sunatFilter === id ? '' : id); setPage(1); }}
               className={`text-left bg-white px-4 py-3 rounded-2xl border transition-colors ${sunatFilter === id ? 'border-brand ring-2 ring-brand/20' : 'border-slate-100 hover:border-slate-300'}`}
             >
               <span className="block text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{label}</span>
@@ -177,17 +140,17 @@ export default function InvoicesPage() {
       )}
 
       <SuccessAlert message={notice} />
-      <ErrorAlert message={error} />
+      <LoadError message={list.server.error} onRetry={list.server.retry} />
       {notReady && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">{notReady}</p>}
 
       <section className={`${card} overflow-hidden flex flex-col`}>
-        {rows === null ? (
-          <p className="p-6 text-sm text-slate-500">Cargando...</p>
+        {!info ? (
+          <p className="p-6 text-sm text-slate-500">{list.server.failed ? 'La lista no se cargó.' : 'Cargando...'}</p>
+        ) : list.rows.length === 0 ? (
+          <p className="px-5 py-3 text-sm text-slate-500">{list.loading ? 'Cargando...' : list.server.failed ? 'La lista no se cargó.' : tab === 'attention' ? 'No hay comprobantes por enviar ni rechazados.' : 'No hay comprobantes aquí.'}</p>
         ) : (
-          <PagedList
-            items={shown}
-            empty={tab === 'attention' ? 'No hay comprobantes por enviar ni rechazados.' : 'No hay comprobantes aquí.'}
-            renderRow={(row) => (
+          <>
+            <ul className="flex-1 divide-y divide-slate-100">{list.rows.map((row) => (
               <li key={row.id}>
                 <button type="button" data-invoice-row={row.number} onClick={() => setOpen(row)} className="w-full text-left flex flex-wrap sm:flex-nowrap items-center gap-3 px-5 py-3.5 hover:bg-slate-50">
                   <span className="p-2 rounded-xl bg-brand-soft/20 text-brand-ink shrink-0"><FileText size={16} /></span>
@@ -204,8 +167,9 @@ export default function InvoicesPage() {
                     : <Badge tone={SUNAT[row.sunat_status].tone} bold className="shrink-0">{row.sunat_status === 'pending' ? (row.received ? 'Esperando a SUNAT' : 'Pendiente de envío') : SUNAT[row.sunat_status].label}</Badge>}
                 </button>
               </li>
-            )}
-          />
+            ))}</ul>
+            {(info.last_page ?? 1) > 1 && <Pager page={info.current_page ?? 1} pages={info.last_page ?? 1} onChange={setPage} className="px-5 py-2.5 border-t border-slate-100" />}
+          </>
         )}
       </section>
 

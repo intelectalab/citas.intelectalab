@@ -17,7 +17,7 @@ class EnsureStaffAccount
             ], 403);
         }
 
-        if ($request->user()->tenant_id && $request->user()->status === 'inactive') {
+        if ($request->user()->tenant_id && ($request->user()->status === 'inactive' || $request->user()->hasInactiveProfessional())) {
             return response()->json(['message' => 'Tu cuenta está desactivada. Comunícate con quien administra tu empresa.'], 401);
         }
 

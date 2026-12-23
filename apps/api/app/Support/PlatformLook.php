@@ -50,7 +50,7 @@ class PlatformLook
             'highlight'   => null,
             'description' => 'Entra para ver tu agenda del día, atender a tus clientes y cobrar sin papeles.',
             'cards'       => [
-                ['icon' => 'shield', 'title' => 'Todo tu negocio conectado', 'text' => 'Mantén el control de tus ventas, sucursales y citas en una sola plataforma.'],
+                ['icon' => 'shield', 'title' => 'Todo tu negocio conectado', 'text' => 'Mantén el control de tus ventas, sedes y citas en una sola plataforma.'],
             ],
             'background'  => 'brand',
             'panel_side'  => 'left',

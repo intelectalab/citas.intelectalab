@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { MessageSquareHeart, Settings2, Star } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useLoad } from '@/hooks/useLoad';
@@ -9,9 +10,10 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 import Badge from '@/app/components/common/Badge';
 import Button from '@/app/components/common/Button';
 import Select from '@/app/components/common/Select';
-import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
+import { LoadError, SuccessAlert } from '@/app/components/common/Alert';
 import { CustomerLink, ProfessionalLink } from '@/app/components/common/PersonLink';
 import { DataTable, type Column } from '@/app/components/ui/table/DataTable';
+import { useServerList } from '@/app/components/ui/table/useServerList';
 import { apiError } from '@/features/appointments/appointments';
 import SurveySettingsDrawer from './SurveySettingsDrawer';
 import { FOLLOW_TONE, npsText, scoreTone, shortDate, type Breakdown, type Survey } from '../surveys';
@@ -63,6 +65,7 @@ function BreakdownCard({ title, rows }: { title: string; rows: Breakdown[] }) {
 }
 
 export default function SurveysPage() {
+  const router = useRouter();
   const vocab = useVocabulary();
   const [period, setPeriod] = useState('90');
   const [filters, setFilters] = useState<Record<string, string>>({});
@@ -71,15 +74,19 @@ export default function SurveysPage() {
   const [notice, setNotice] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const { data, setData, error } = useLoad<Payload>(() => api.get<Payload>('/surveys', { params: { period, branch_id: filters.branch || undefined, professional_id: filters.professional || undefined, service_id: filters.service || undefined } }).then((res) => res.data), [period, filters], (err) => apiError(err, 'No se pudieron cargar las encuestas.'));
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('survey');
+    if (wanted) router.replace(`/surveys/${encodeURIComponent(wanted)}`);
+  }, [router]);
 
-  const rows = useMemo(() => {
-    if (!data) return [];
-    const term = search.trim().toLowerCase();
-    return data.surveys
-      .filter((s) => (tab === 'answered' ? s.status === 'answered' : tab === 'recover' ? s.follow_up !== null : tab === 'published' ? s.published : true))
-      .filter((s) => !term || `${s.customer.name} ${s.comment ?? ''} ${s.professional?.name ?? ''} ${s.service?.name ?? ''}`.toLowerCase().includes(term));
-  }, [data, tab, search]);
+  const params = { period, branch_id: filters.branch || undefined, professional_id: filters.professional || undefined, service_id: filters.service || undefined };
+  const { data, setData, error, reload } = useLoad<Payload>(() => api.get<Payload>('/surveys', { params: { ...params, only: 'board' } }).then((res) => res.data), [period, filters], (err) => apiError(err, 'No se pudieron cargar las encuestas.'));
+
+  const list = useServerList<Survey, EncuestasSchemas['SurveysPage']>({
+    url: '/surveys',
+    params: { ...params, view: tab, search: search.trim() },
+    errorMessage: (err) => apiError(err, 'No se pudo cargar la lista de encuestas.'),
+  });
 
   const columns: Column<Survey>[] = [
     { header: 'Nota', cell: (s) => <Link href={`/surveys/${s.id}`} data-survey-link={s.id}><Badge tone={scoreTone(s.score)} bold nowrap>{s.score ?? s.status_label}</Badge></Link> },
@@ -91,7 +98,7 @@ export default function SurveysPage() {
   ];
 
   if (!data) {
-    return <div className="space-y-4"><ErrorAlert message={error} />{!error && <p className="text-sm text-slate-500">Cargando...</p>}</div>;
+    return <div className="space-y-4"><LoadError message={error} onRetry={reload} />{!error && <p className="text-sm text-slate-500">Cargando...</p>}</div>;
   }
 
   const s = data.summary;
@@ -120,7 +127,7 @@ export default function SurveysPage() {
         <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">Aún no pusiste el enlace de reseñas de Google: a las notas altas no se les invita a reseñar.</p>
       )}
 
-      <ErrorAlert message={error} />
+      <LoadError message={error} onRetry={reload} />
       <SuccessAlert message={notice} />
 
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3" data-survey-kpis>
@@ -129,7 +136,7 @@ export default function SurveysPage() {
         <Kpi title="Respondieron" value={s.response_rate === null ? '—' : `${s.response_rate} %`} hint={`${s.delivered} enviadas`} />
         <Kpi title="Por recuperar" value={String(s.pending)} hint="notas de 0 a 6 sin contactar" alert={s.pending > 0} />
         <Kpi title="Invitados a Google" value={String(s.google_invited)} hint={`${s.google_clicked} abrieron la reseña`} />
-        <Kpi title="Reseñas publicadas" value={String(s.published)} hint="en tu página de reservas" />
+        <Kpi title="Reseñas publicadas" value={String(s.published)} hint="las que elegiste mostrar en tu página de reservas" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -140,7 +147,7 @@ export default function SurveysPage() {
 
       <DataTable<Survey>
         title="Encuestas"
-        tabs={TABS.map((t) => ({ ...t, count: t.id === 'recover' ? s.pending : t.id === 'published' ? s.published : t.id === 'answered' ? s.answered : data.surveys.length }))}
+        tabs={TABS.map((t) => ({ ...t, count: t.id === 'recover' ? s.pending : t.id === 'published' ? s.published : t.id === 'answered' ? s.answered : list.response?.counts.all ?? 0 }))}
         activeTab={tab}
         onTabChange={setTab}
         searchTerm={search}
@@ -154,9 +161,30 @@ export default function SurveysPage() {
         onFilterChange={(id, value) => setFilters((f) => ({ ...f, [id]: value ? String(value) : '' }))}
         onClearFilters={() => setFilters({})}
         columns={columns}
-        data={rows}
+        data={list.rows}
+        server={list.server}
+        sortOptions={[
+          { id: 'date', label: 'Fecha', type: 'date', value: (r) => r.answered_at ?? r.sent_at ?? r.send_at },
+          { id: 'score', label: 'Nota', type: 'number', value: (r) => r.score },
+          { id: 'customer', label: vocab.client, value: (r) => r.customer.name },
+        ]}
         getItemKey={(r) => r.id}
-        entityLabel={rows.length === 1 ? 'encuesta' : 'encuestas'}
+        entityLabel="encuestas"
+        exportTitle="Encuestas"
+        exportScreen="surveys"
+        exportFilters={[`Periodo: ${data.periods.find((p) => p.value === period)?.label ?? period}`]}
+        exportColumns={[
+          { header: 'Fecha', type: 'datetime', value: (r) => r.answered_at ?? r.sent_at ?? r.send_at },
+          { header: 'Nota', type: 'number', value: (r) => r.score },
+          { header: 'Estado', value: (r) => r.status_label },
+          { header: vocab.client, value: (r) => r.customer.name },
+          { header: vocab.pro, value: (r) => r.professional?.name },
+          { header: 'Servicio', value: (r) => r.service?.name },
+          { header: 'Sede', value: (r) => r.branch?.name },
+          { header: 'Comentario', value: (r) => r.comment ?? r.skip_reason },
+          { header: 'Seguimiento', value: (r) => r.follow_up_label },
+          { header: 'Publicada', value: (r) => (r.published ? 'Sí' : 'No') },
+        ]}
       />
 
       <p className="flex items-center gap-1.5 text-xs text-slate-500"><Star size={13} className="text-brand-accent" /> Del 9 al 10 son promotores, 7 y 8 pasivos, y del 0 al 6 detractores. El NPS va de −100 a +100.</p>

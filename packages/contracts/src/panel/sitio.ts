@@ -536,6 +536,9 @@ export interface components {
             google_verification?: string | null;
             seo_title: string | null;
             seo_description: string | null;
+            canonical?: string | null;
+            noindex?: boolean;
+            socials?: string[];
             texts: {
                 rubros_title: string;
                 rubros_text: string;
@@ -557,6 +560,7 @@ export interface components {
             cookie_banner: boolean;
             cookie_text: string;
             legal_name: string | null;
+            legal_address?: string | null;
             legal_tax_id: string | null;
             landing: {
                 tag?: string | null;
@@ -906,6 +910,14 @@ export interface components {
             popup_delay?: number;
             demo_enabled?: boolean;
         };
+        SiteSocials: {
+            facebook: string | null;
+            instagram: string | null;
+            tiktok: string | null;
+            youtube: string | null;
+            linkedin: string | null;
+            x: string | null;
+        };
         SiteSettings: components["schemas"]["ContentValues"] & {
             url: string | null;
             phone: string | null;
@@ -915,6 +927,9 @@ export interface components {
             google_verification?: string | null;
             seo_title: string | null;
             seo_description: string | null;
+            canonical?: string | null;
+            noindex?: boolean;
+            socials?: components["schemas"]["SiteSocials"];
             rubros_title: string;
             rubros_text: string;
             pricing_title: string;

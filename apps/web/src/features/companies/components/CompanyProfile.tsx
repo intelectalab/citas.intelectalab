@@ -48,7 +48,7 @@ export default function CompanyProfile() {
   ];
 
   const usageLabels: Record<string, { title: string; icon: React.ReactNode; href?: string }> = {
-    branches: { title: 'Sucursales activas', icon: <Store size={18} />, href: '/branches' },
+    branches: { title: 'Sedes activas', icon: <Store size={18} />, href: '/branches' },
     professionals: { title: vocab.pros, icon: <Users size={18} />, href: '/professionals' },
     users: { title: 'Usuarios, sin contar al dueño', icon: <KeyRound size={18} /> },
     appointments_month: { title: 'Citas de este mes', icon: <CalendarDays size={18} />, href: '/appointments' },
@@ -158,7 +158,7 @@ export default function CompanyProfile() {
             </button>
           </div>
           <p className="text-xs text-slate-500">
-            Tus {vocab.clients.toLowerCase()} lo usan para crear su cuenta y reservar en línea. Tienes {data.totals.customers.toLocaleString('es-PE')} {vocab.clients.toLowerCase()} y {data.totals.services} {data.totals.services === 1 ? 'servicio' : 'servicios'}.
+            Tus {vocab.clients.toLowerCase()} lo usan para crear su cuenta desde la pantalla de ingreso; desde tu página de reservas no les hace falta. Tienes {data.totals.customers.toLocaleString('es-PE')} {vocab.clients.toLowerCase()} y {data.totals.services} {data.totals.services === 1 ? 'servicio' : 'servicios'}.
           </p>
         </section>
 
@@ -170,7 +170,7 @@ export default function CompanyProfile() {
           <SectionTitle><Settings size={16} className="text-brand-accent" /> Lo demás de tu empresa</SectionTitle>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[
-              { label: 'Sucursales', detail: 'Direcciones, horarios y salas', href: '/branches', icon: Store },
+              { label: 'Sedes', detail: 'Direcciones, horarios y salas', href: '/branches', icon: Store },
               { label: vocab.pros, detail: 'Tu equipo y sus horarios', href: '/professionals', icon: Users },
               { label: 'Configuración', detail: 'Módulos y nombres que usa tu equipo', href: '/settings', icon: Settings },
             ].map((item) => (

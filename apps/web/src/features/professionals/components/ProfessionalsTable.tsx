@@ -11,6 +11,7 @@ import FormProfessional from './FormProfessional';
 import SpecialtiesPanel from './SpecialtiesPanel';
 import ProfessionalSchedule from './ProfessionalSchedule';
 import { api } from '@/lib/axios';
+import { apiError } from '@/features/appointments/appointments';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { useAuth } from '@/hooks/useAuth';
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
@@ -90,15 +91,18 @@ export default function ProfessionalsTable() {
     }
   ];
 
+  const [loadError, setLoadError] = useState('');
+
   const fetchProfessionals = async (search = '', currentFilters = filters) => {
     try {
       setLoading(true);
       const res = await api.get<Professional[]>('/professionals', {
         params: { search, ...currentFilters }
       });
+      setLoadError('');
       setProfessionals(Array.isArray(res.data) ? res.data : []);
     } catch (error) {
-      console.error('Error al cargar profesionales:', error);
+      setLoadError(apiError(error, 'No se pudo cargar la lista de profesionales.'));
       setProfessionals([]);
     } finally {
       setLoading(false);
@@ -135,7 +139,7 @@ export default function ProfessionalsTable() {
       type: 'confirm',
       variant: 'danger',
       title: `¿Eliminar ${proLower}?`,
-      message: `¿Estás seguro de eliminar este registro de ${proLower}? Esta acción no se puede deshacer.`,
+      message: `¿Estás seguro de eliminar este registro de ${proLower}? Ya no podrá entrar al sistema, salvo que administre la empresa. Esta acción no se puede deshacer.`,
       confirmText: 'Sí, eliminar',
       cancelText: 'Cancelar',
       onConfirm: async () => {
@@ -450,8 +454,10 @@ export default function ProfessionalsTable() {
     <div className="space-y-6 mb-8">
       <div className="mb-6">
         <DataTable<Professional>
-          title={`Gestión de ${vocab.pros}`}
-          primaryActionLabel={`${vocab.pick('pro', 'Nuevo', 'Nueva')} ${vocab.pro}`}
+          loadError={loadError}
+          onRetry={() => fetchProfessionals(searchTerm, filters)}
+          title={vocab.pros}
+          primaryActionLabel={`${vocab.pick('pro', 'Nuevo', 'Nueva')} ${vocab.pro.toLowerCase()}`}
           onPrimaryAction={() => { if (planBlocked) return; setEditingProfessional(null); setShowFormModal(true); }} primaryPermission="professionals.create"
           primaryActionBlocked={planBlocked || undefined}
           headerActions={(can('professionals.create') || can('professionals.edit') || can('professionals.delete')) ? (

@@ -50,7 +50,7 @@ class NiubizClient
 
     private static function unreachable(ConnectionException $e): array
     {
-        return ['ok' => false, 'status' => 0, 'data' => null, 'message' => 'No se pudo conectar con Niubiz. Revisa tu conexión e inténtalo de nuevo.'];
+        return ['ok' => false, 'status' => 0, 'sent' => RefundOutcome::sent($e), 'data' => null, 'message' => 'No se pudo conectar con Niubiz. Revisa tu conexión e inténtalo de nuevo.'];
     }
 
     public function accessToken(bool $fresh = false): array
@@ -85,7 +85,7 @@ class NiubizClient
         $token = $this->accessToken();
 
         if (!$token['ok']) {
-            return ['ok' => false, 'status' => $token['status'] ?? 0, 'data' => null, 'message' => $token['message']];
+            return ['ok' => false, 'sent' => false, 'status' => $token['status'] ?? 0, 'data' => null, 'message' => $token['message']];
         }
 
         try {
@@ -201,6 +201,6 @@ class NiubizClient
 
         $ok = $result['ok'] && (int) ($result['data']['errorCode'] ?? 1) === 0 && (string) ($result['data']['data']['CODERROR'] ?? '100') === '100';
 
-        return ['ok' => $ok, 'data' => $result['data'], 'message' => $ok ? null : ($result['message'] ?? ('Niubiz: ' . ($result['data']['data']['DSCERROR'] ?? $result['data']['errorMessage'] ?? 'no aceptó la devolución.')))];
+        return ['ok' => $ok, 'uncertain' => $result['ok'] ? empty($result['data']) : RefundOutcome::uncertain($result), 'data' => $result['data'], 'message' => $ok ? null : ($result['message'] ?? ('Niubiz: ' . ($result['data']['data']['DSCERROR'] ?? $result['data']['errorMessage'] ?? 'no aceptó la devolución.')))];
     }
 }

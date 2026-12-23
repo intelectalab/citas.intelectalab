@@ -275,6 +275,26 @@ export interface webhooks {
         patch?: never;
         trace?: never;
     };
+    "payment.succeeded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pago recibido
+         * @description Se envía por cada pago recibido de una venta, también adelantos y pagos parciales.
+         */
+        post: operations["webhookPaymentSucceeded"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "sale.paid": {
         parameters: {
             query?: never;
@@ -289,6 +309,26 @@ export interface webhooks {
          * @description Se envía cuando una venta queda pagada (caja, carrito, presupuesto, link de pago o adelanto).
          */
         post: operations["webhookSalePaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "invoice.accepted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Comprobante aceptado por SUNAT
+         * @description Se envía cuando SUNAT acepta una boleta, factura o nota de crédito, con o sin observaciones. En simulación llega con simulated en true.
+         */
+        post: operations["webhookInvoiceAccepted"];
         delete?: never;
         options?: never;
         head?: never;
@@ -509,6 +549,54 @@ export interface components {
             /** @description Cómo nos conoció. Debe ser una de las opciones de la empresa (de fábrica: Instagram, Facebook, TikTok, Google, Referido, Pasaba por aquí, Otro). */
             heard_from?: string;
         };
+        PaymentSucceeded: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sale_id: string;
+            sale_code?: string | null;
+            amount: number;
+            currency?: string | null;
+            /** @description Medio de pago: cash, card, transfer, yape, plin, link, deposit, gift_card, points o credit. */
+            method: string;
+            /** @description true si es un adelanto pagado en línea. */
+            deposit: boolean;
+            /** @description Pasarela, si se pagó en línea. */
+            provider?: string | null;
+            reference?: string | null;
+            /** Format: uuid */
+            customer_id?: string | null;
+            /** Format: uuid */
+            appointment_id?: string | null;
+            /** Format: uuid */
+            branch_id?: string | null;
+            /** Format: date-time */
+            paid_at: string;
+        };
+        InvoiceAccepted: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sale_id?: string | null;
+            /** @enum {string} */
+            doc_type: "boleta" | "factura" | "nota_credito";
+            number: string;
+            total: number;
+            tax?: number;
+            currency?: string | null;
+            /** @enum {string} */
+            sunat_status: "accepted" | "observed";
+            /** @description true si la empresa usa la simulación: no fue a SUNAT. */
+            simulated: boolean;
+            /** Format: uuid */
+            reference_invoice_id?: string | null;
+            /** Format: uuid */
+            customer_id?: string | null;
+            /** Format: uuid */
+            branch_id?: string | null;
+            /** Format: date-time */
+            issued_at: string;
+        };
         SalePaid: {
             /** Format: uuid */
             id: string;
@@ -533,7 +621,7 @@ export interface components {
              */
             id: string;
             /** @enum {string} */
-            event: "appointment.created" | "appointment.confirmed" | "appointment.rescheduled" | "appointment.cancelled" | "appointment.completed" | "appointment.no_show" | "sale.paid" | "customer.created" | "webhook.test";
+            event: "appointment.created" | "appointment.confirmed" | "appointment.rescheduled" | "appointment.cancelled" | "appointment.completed" | "appointment.no_show" | "payment.succeeded" | "sale.paid" | "invoice.accepted" | "customer.created" | "webhook.test";
             /** Format: date-time */
             created_at: string;
         };
@@ -1441,6 +1529,60 @@ export interface operations {
             200: components["responses"]["WebhookReceived"];
         };
     };
+    webhookPaymentSucceeded: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Firma del aviso: `t=<segundos unix>,v1=<firma>`. La firma es el HMAC-SHA256 (en hexadecimal) de
+                 *     `<t>.<cuerpo tal cual llegó>` con la clave secreta del webhook (`whsec_…`). Calcúlala tú y compárala;
+                 *     rechaza el aviso si no coincide o si `t` tiene más de 5 minutos.
+                 */
+                "X-Webhook-Signature": components["parameters"]["WebhookSignature"];
+                "X-Webhook-Event": components["parameters"]["WebhookEvent"];
+                /** @description Id del aviso (igual a `id` del cuerpo). Si llega dos veces, procésalo una sola vez. */
+                "X-Webhook-Id": components["parameters"]["WebhookId"];
+                /** @description Id del intento de envío. */
+                "X-Webhook-Delivery": components["parameters"]["WebhookDelivery"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "id": "0f9e8d7c-6b5a-4938-8271-605f4e3d2c01",
+                 *       "event": "payment.succeeded",
+                 *       "created_at": "2026-11-20T10:35:12-05:00",
+                 *       "data": {
+                 *         "id": "7b6c5d4e-3f2a-4b1c-9d8e-7f6a5b4c3d01",
+                 *         "sale_code": "V-000123",
+                 *         "amount": 20,
+                 *         "currency": "PEN",
+                 *         "method": "deposit",
+                 *         "deposit": true,
+                 *         "provider": "culqi",
+                 *         "reference": "chr_live_123",
+                 *         "sale_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01",
+                 *         "customer_id": "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c01",
+                 *         "branch_id": "3c2a9d4e-8b1f-4e7a-9d3c-5f6a7b8c9d01",
+                 *         "appointment_id": "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f01",
+                 *         "paid_at": "2026-11-20T10:35:10-05:00"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["WebhookEnvelope"] & {
+                    /** @constant */
+                    event?: "payment.succeeded";
+                    data: components["schemas"]["PaymentSucceeded"];
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["WebhookReceived"];
+        };
+    };
     webhookSalePaid: {
         parameters: {
             query?: never;
@@ -1485,6 +1627,60 @@ export interface operations {
                     /** @constant */
                     event?: "sale.paid";
                     data: components["schemas"]["SalePaid"];
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["WebhookReceived"];
+        };
+    };
+    webhookInvoiceAccepted: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Firma del aviso: `t=<segundos unix>,v1=<firma>`. La firma es el HMAC-SHA256 (en hexadecimal) de
+                 *     `<t>.<cuerpo tal cual llegó>` con la clave secreta del webhook (`whsec_…`). Calcúlala tú y compárala;
+                 *     rechaza el aviso si no coincide o si `t` tiene más de 5 minutos.
+                 */
+                "X-Webhook-Signature": components["parameters"]["WebhookSignature"];
+                "X-Webhook-Event": components["parameters"]["WebhookEvent"];
+                /** @description Id del aviso (igual a `id` del cuerpo). Si llega dos veces, procésalo una sola vez. */
+                "X-Webhook-Id": components["parameters"]["WebhookId"];
+                /** @description Id del intento de envío. */
+                "X-Webhook-Delivery": components["parameters"]["WebhookDelivery"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "id": "0f9e8d7c-6b5a-4938-8271-605f4e3d2c02",
+                 *       "event": "invoice.accepted",
+                 *       "created_at": "2026-11-20T10:35:12-05:00",
+                 *       "data": {
+                 *         "id": "8c7d6e5f-4a3b-4c2d-8e9f-6a5b4c3d2e01",
+                 *         "doc_type": "boleta",
+                 *         "number": "B001-00000123",
+                 *         "total": 35,
+                 *         "tax": 5.34,
+                 *         "currency": "PEN",
+                 *         "sunat_status": "accepted",
+                 *         "simulated": false,
+                 *         "reference_invoice_id": null,
+                 *         "sale_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01",
+                 *         "customer_id": "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c01",
+                 *         "branch_id": "3c2a9d4e-8b1f-4e7a-9d3c-5f6a7b8c9d01",
+                 *         "issued_at": "2026-11-20T10:35:10-05:00"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["WebhookEnvelope"] & {
+                    /** @constant */
+                    event?: "invoice.accepted";
+                    data: components["schemas"]["InvoiceAccepted"];
                 };
             };
         };

@@ -76,6 +76,8 @@ export default function AppointmentsTable() {
   const usesDependents = Boolean(user?.tenant?.dependents?.enabled);
   const statusOptions = (user?.tenant?.appointment_statuses ?? []).map((s) => ({ label: s.name, value: s.key }));
 
+  const [loadError, setLoadError] = useState('');
+
   const load = useCallback((soft = false) => {
     const range = dateRange ?? PERIODS.find((p) => p.id === period)!.range();
     const everything = !dateRange && period === 'all';
@@ -105,9 +107,10 @@ export default function AppointmentsTable() {
           return;
         }
         setHeld(null);
+        setLoadError('');
         setAppointments(next);
       })
-      .catch((error) => { console.error('Error al cargar citas:', error); if (!soft) { setAppointments([]); setCut(0); } });
+      .catch((error) => { console.error('Error al cargar citas:', error); if (!soft) { setAppointments([]); setCut(0); setLoadError(apiError(error, 'No se pudieron cargar las citas.')); } });
   }, [period, dateRange, query, filters.professional_id, filters.source, filters.branch_id, charges]);
 
   const refreshSoft = useCallback(() => load(true), [load]);
@@ -373,6 +376,8 @@ export default function AppointmentsTable() {
       ) : (
       <div className="mb-6">
         <DataTable<Appointment>
+          loadError={loadError}
+          onRetry={() => load()}
           title="Citas"
           primaryActionLabel="Nueva cita"
           onPrimaryAction={() => openNew()} primaryPermission="agenda.create"

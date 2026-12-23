@@ -257,7 +257,7 @@ class Surveys
             $ids = array_unique([...Notifier::staffWith($tenant->id, 'surveys.edit', $survey->branch_id), ...Notifier::adminIds($tenant->id)]);
 
             foreach ($ids as $id) {
-                Notifier::send($tenant->id, $id, 'survey.detractor', "{$name} calificó su atención con {$score} de 10", $comment ? "«{$comment}»" : 'No dejó comentario. Llámalo o escríbele para saber qué pasó.', "/surveys?survey={$survey->id}", 'survey', $survey->id, "survey-detractor:{$survey->id}");
+                Notifier::send($tenant->id, $id, 'survey.detractor', "{$name} calificó su atención con {$score} de 10", $comment ? "«{$comment}»" : 'No dejó comentario. Llámalo o escríbele para saber qué pasó.', "/surveys/{$survey->id}", 'survey', $survey->id, "survey-detractor:{$survey->id}");
             }
         }
 

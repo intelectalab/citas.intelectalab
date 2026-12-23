@@ -361,7 +361,7 @@ export default function FormTenant({
                   <input type="time" aria-label="Hora de cierre" value={formData.hours?.closes ?? '19:00'} onChange={(e) => set('hours', { ...(formData.hours ?? EMPTY_FORM.hours!), closes: e.target.value })} className={inputClass} />
                 </div>
               </div>
-              <span className="text-[10px] text-slate-500 mt-1 block">La empresa lo puede cambiar después en Sucursales.</span>
+              <span className="text-[10px] text-slate-500 mt-1 block">La empresa lo puede cambiar después en Sedes.</span>
               {error && errorKey?.startsWith('hours') && <p className="mt-1 text-xs font-medium text-rose-600" data-field-error={errorKey}>{error}</p>}
             </div>
 
@@ -489,7 +489,7 @@ export default function FormTenant({
               <dd className="text-slate-700">{preview.branch.name}{preview.branch.address ? ` · ${preview.branch.address}` : ''}</dd>
               <dt className="text-slate-500">Horario</dt>
               <dd className="text-slate-700" data-preview-hours>
-                {preview.branch.hours ? `${preview.branch.hours.days.join(', ')} de ${preview.branch.hours.opens} a ${preview.branch.hours.closes}` : 'Sin horario: la empresa lo pone en Sucursales'}
+                {preview.branch.hours ? `${preview.branch.hours.days.join(', ')} de ${preview.branch.hours.opens} a ${preview.branch.hours.closes}` : 'Sin horario: la empresa lo pone en Sedes'}
               </dd>
               <dt className="text-slate-500">Administrador</dt>
               <dd className="text-slate-700">{preview.owner.name} · {preview.owner.email}</dd>

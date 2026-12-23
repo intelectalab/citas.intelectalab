@@ -414,6 +414,10 @@ class TenantController extends Controller
         \App\Support\Subscriptions::forget($tenant->id);
         \App\Support\SaasEvents::record($tenant->id);
 
+        if ($reactivated || ($before['plan_id'] ?? null) !== $validated['plan_id']) {
+            \App\Support\Notifier::planChanged($tenant, $plan->name, $reactivated);
+        }
+
         return response()->json($this->detail($tenant));
     }
 

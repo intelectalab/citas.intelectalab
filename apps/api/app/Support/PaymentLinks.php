@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Ramsey\Uuid\Uuid;
 
 class PaymentLinks
 {
@@ -266,7 +267,7 @@ class PaymentLinks
             'purpose'     => 'sale',
             'amount'      => $amount !== null ? round(min($amount, (float) $sale->balance), 2) : round((float) $sale->balance, 2),
             'currency'    => $sale->currency ?? Currency::of($tenant),
-            'description' => mb_substr(($amount !== null ? 'Adelanto · ' : '') . "Venta {$sale->code}" . ($items ? " · {$items}" : ''), 0, 255),
+            'description' => mb_substr(($amount !== null ? "adelanto de la venta {$sale->code}" : "Venta {$sale->code}") . ($items ? " · {$items}" : ''), 0, 255),
             'sale_id'     => $sale->id,
             'customer_id' => $sale->customer_id,
             'expires_at'  => now()->addHours($hours),
@@ -291,7 +292,7 @@ class PaymentLinks
             'purpose'               => 'deposit',
             'amount'                => $amount ?? self::depositAmount($service, $branch->id),
             'currency'              => Currency::of($tenant),
-            'description'           => mb_substr("Adelanto: {$service->name} · {$when}", 0, 255),
+            'description'           => mb_substr("adelanto de {$service->name} · {$when}", 0, 255),
             'customer_id'           => $customer->id,
             'service_id'            => $service->id,
             'professional_id'       => $professional->id,
@@ -339,7 +340,7 @@ class PaymentLinks
             'status_label'  => self::STATUS_LABELS[$link->status] ?? $link->status,
             'amount'        => round((float) $link->amount, 2),
             'currency'      => $link->currency,
-            'description'   => $link->description,
+            'description'   => Str::ucfirst((string) $link->description),
             'expires_at'    => $iso($link->expires_at),
             'held_until'    => $link->purpose === 'deposit' && $link->status === 'pending' ? $iso($link->held_until ?? null) : null,
             'paid_at'       => $iso($link->paid_at),
@@ -435,7 +436,7 @@ class PaymentLinks
             'amount'       => round((float) $link->amount, 2),
             'currency'     => $link->currency,
             'currency_info' => Currency::present($link->currency),
-            'description'  => $link->description,
+            'description'  => Str::ucfirst((string) $link->description),
             'expires_at'   => Carbon::parse($link->expires_at)->toIso8601String(),
             'held_until'   => $link->status === 'pending' && $link->purpose === 'deposit' && !empty($link->held_until) && Carbon::parse($link->held_until)->isFuture() ? Carbon::parse($link->held_until)->toIso8601String() : null,
             'paid_at'      => $link->paid_at ? Carbon::parse($link->paid_at)->toIso8601String() : null,
@@ -471,7 +472,7 @@ class PaymentLinks
             'public_key'  => $provider->publicKey(),
             'script'      => (string) config('payments.culqi.script'),
             'title'       => $title,
-            'description' => (string) $link->description,
+            'description' => Str::ucfirst((string) $link->description),
             'amount'      => \App\Support\Payments\CulqiClient::cents((float) $link->amount),
             'currency'    => $link->currency ?? 'PEN',
             'email'       => $link->customer_id ? DB::table('customers')->where('id', $link->customer_id)->value('email') : null,
@@ -640,7 +641,7 @@ class PaymentLinks
         }
 
         $email = $link->customer_id ? DB::table('customers')->where('id', $link->customer_id)->value('email') : null;
-        $order = $provider->checkout((object) ((array) $link + ['email' => $email, 'attempt' => Str::lower(Str::random(8))]));
+        $order = $provider->checkout((object) (['description' => Str::ucfirst((string) $link->description)] + (array) $link + ['email' => $email, 'attempt' => Str::lower(Str::random(8))]));
 
         DB::table('payment_links')->where('id', $link->id)->update([
             'external_id'  => $order['external_id'],
@@ -962,41 +963,55 @@ class PaymentLinks
             return self::refundByHand($tenant, $link, $sale, $provider, $event, $why);
         }
 
-        $gateway = self::providerFor($tenant->id, $provider);
-        $refund = $gateway
-            ? $gateway->refund((object) ['external_reference' => $event['external_id'] ?? $event['reference']], (float) ($event['amount'] ?? $link->amount))
-            : ['ok' => false];
+        $amount = round((float) ($event['amount'] ?? $link->amount), 2);
+        $reference = (string) ($event['external_id'] ?? $event['reference']);
+
+        try {
+            $refund = self::providerFor($tenant->id, $provider)?->refund((object) [
+                'id' => $link->id, 'tenant_id' => $tenant->id, 'external_reference' => $reference, 'payment_url' => self::url($link->token), 'currency' => $link->currency,
+            ], $amount, Uuid::uuid5(Uuid::NAMESPACE_URL, "unexpected:{$link->id}:{$reference}")->toString()) ?? ['ok' => false];
+        } catch (ValidationException $e) {
+            $refund = ['ok' => false];
+        }
+
+        if (!$refund['ok']) {
+            return self::refundByHand($tenant, $link, $sale, $provider, $event, $why, (bool) ($refund['uncertain'] ?? false));
+        }
+
         $message = "{$why}: se devolvió el pago automáticamente.";
-        self::log($link, $provider, $event, 'refunded', $message . ($refund['ok'] ? '' : ' La pasarela no confirmó la devolución: devuélvelo desde tu cuenta de la pasarela.'));
+        self::log($link, $provider, $event, 'refunded', $message);
 
         return ['status' => 'refunded', 'message' => $message];
     }
 
-    private static function refundByHand(Tenant $tenant, object $link, object $sale, string $provider, array $event, string $why): array
+    private static function refundByHand(Tenant $tenant, object $link, ?object $sale, string $provider, array $event, string $why, bool $uncertain = false): array
     {
         $amount = round((float) ($event['amount'] ?? $link->amount), 2);
-        $label = GatewayWebhooks::PROVIDER_LABELS[$provider] ?? ucfirst($provider);
+        $label = self::PROVIDERS[$provider]['label'] ?? ucfirst($provider);
         $money = Currency::format($amount, $link->currency);
-        $message = "{$why}: {$label} cobró {$money} de más en la venta {$sale->code}. Devolución por hacer desde tu cuenta de {$label}.";
-        self::log($link, $provider, $event, 'processed', $message);
+        $task = $uncertain
+            ? "Revisa en tu cuenta de {$label} si ya se devolvió y, si no, devuélvelo ahí"
+            : "Devuélvelo desde tu cuenta de {$label}";
+        self::log($link, $provider, $event, 'processed', "{$why}: {$label} cobró {$money}" . ($sale ? " de más en la venta {$sale->code}" : '') . '. ' . ($uncertain ? 'No se sabe si se devolvió: revísalo en tu cuenta.' : "Devolución por hacer desde tu cuenta de {$label}."));
 
-        $customer = $sale->customer_id ? DB::table('customers')->where('id', $sale->customer_id)->first(['first_name', 'last_name']) : null;
+        $customerId = $sale->customer_id ?? $link->customer_id;
+        $customer = $customerId ? DB::table('customers')->where('id', $customerId)->first(['first_name', 'last_name']) : null;
 
-        foreach (Notifier::staffWith($tenant->id, 'payments.view', $sale->branch_id) as $userId) {
+        foreach (Notifier::staffWith($tenant->id, 'payments.view', $sale->branch_id ?? $link->branch_id) as $userId) {
             Notifier::send(
                 $tenant->id,
                 $userId,
                 'payment.refund_by_hand',
                 'Devolución por hacer',
-                implode(' · ', array_filter(["Venta {$sale->code} ya estaba pagada", "{$label} cobró {$money} más", $customer ? \App\Support\Person::name($customer) : null, "Devuélvelo desde tu cuenta de {$label}"])),
-                "/sales?venta={$sale->id}",
-                'sale',
-                $sale->id,
+                implode(' · ', array_filter([$sale ? "{$why} (venta {$sale->code})" : $why, "{$label} cobró {$money}" . ($sale ? ' más' : ''), $customer ? \App\Support\Person::name($customer) : null, $task])),
+                $sale ? "/sales?venta={$sale->id}" : '/sales',
+                $sale ? 'sale' : 'payment_link',
+                $sale->id ?? $link->id,
                 "refund-by-hand:{$link->id}:" . mb_substr((string) $event['event_id'], 0, 80),
             );
         }
 
-        return ['status' => 'to_refund', 'message' => $message];
+        return ['status' => 'to_refund', 'message' => "{$why}: tu pago de {$money} no se aplicó. Ya avisamos a la empresa para que te lo devuelva."];
     }
 
     private static function gatewayPayment(Tenant $tenant, object $sale, object $link, string $method, array $event): string
@@ -1022,6 +1037,7 @@ class PaymentLinks
             'created_by'         => $link->created_by,
             'created_at'         => now(),
         ] + Currency::column($link->currency) + (isset($event['fee']) ? ['fee_amount' => max(0, round((float) $event['fee'], 2))] : []));
+        Webhooks::paymentSucceeded($tenant->id, $sale, $paymentId);
 
         return $paymentId;
     }
@@ -1338,30 +1354,7 @@ class PaymentLinks
 
     public static function refundThroughGateway(Tenant $tenant, object $sale, float $amount): array
     {
-        $available = self::gatewayPaid($sale->id);
-
-        if ($available + 0.001 < $amount) {
-            throw ValidationException::withMessages(['amount' => 'Por la pasarela solo se puede devolver ' . Currency::format($available, $sale->currency ?? null) . ', que es lo que se pagó por ella.']);
-        }
-
-        $payment = DB::table('payments')->where('sale_id', $sale->id)->whereIn('method', self::GATEWAY_METHODS)->where('status', 'confirmed')->orderByDesc('created_at')->first();
-        if (($payment->provider ?? null) === 'transfer') {
-            throw ValidationException::withMessages(['amount' => 'Ese pago entró por transferencia, Yape o Plin con comprobante: devuélvelo tú al cliente y regístralo como devolución en efectivo o transferencia.']);
-        }
-
-        $gateway = self::providerFor($tenant->id, $payment->provider ?? 'simulated');
-
-        if (!$gateway) {
-            throw ValidationException::withMessages(['amount' => 'Ese pago entró por ' . (self::PROVIDERS[$payment->provider]['label'] ?? $payment->provider) . ', que ya no está conectada: devuélvelo desde la cuenta de esa pasarela y regístralo como devolución en efectivo o transferencia.']);
-        }
-
-        $result = $gateway->refund($payment, $amount);
-
-        if (!$result['ok']) {
-            throw ValidationException::withMessages(['amount' => 'La pasarela no aceptó la devolución: ' . ($result['message'] ?? 'inténtalo de nuevo.')]);
-        }
-
-        return $result;
+        return GatewayRefunds::take($tenant, $sale, $amount);
     }
 
     public static function afterRefund(object $sale): void

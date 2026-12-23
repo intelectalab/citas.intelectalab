@@ -24,7 +24,7 @@ export function planHighlights(plan: PublicPlan): string[] {
   return [...items, ...OPTIONAL_MODULE_KEYS.filter((key) => included.has(key)).map((key) => MODULE_LABELS[key])];
 }
 
-export default function PlanCard({ plan, onSelect, cycle = 'monthly', actionLabel = 'Elegir Plan y Registrarse' }: { plan: PublicPlan; onSelect: (plan: PublicPlan) => void; cycle?: 'monthly' | 'yearly'; actionLabel?: string }) {
+export default function PlanCard({ plan, onSelect, cycle = 'monthly', actionLabel = 'Elegir plan y registrarse' }: { plan: PublicPlan; onSelect: (plan: PublicPlan) => void; cycle?: 'monthly' | 'yearly'; actionLabel?: string }) {
   useModuleCatalog();
   const yearly = cycle === 'yearly' && Boolean(plan.price_yearly);
   const saving = yearly ? Math.max(0, Math.round(plan.price_monthly * 12 - (plan.price_yearly ?? 0))) : 0;

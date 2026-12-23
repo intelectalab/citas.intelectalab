@@ -8,6 +8,7 @@ use App\Models\Appointment;
 use App\Models\Branch;
 use App\Models\Holiday;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Support\AppointmentFlow;
 use App\Support\AppointmentScheduler;
 use App\Support\Audit;
@@ -63,7 +64,7 @@ class HolidayController extends Controller
         $canManage = $request->user()->allows('holidays.edit');
 
         return response()->json([
-            'holidays'   => $holidays->map(fn (Holiday $holiday) => $this->present($holiday, $tenant, $today, $canManage)),
+            'holidays'   => $holidays->map(fn (Holiday $holiday) => $this->present($request->user(), $holiday, $tenant, $today, $canManage)),
             'years'      => Holiday::where('tenant_id', $tenant->id)->selectRaw('distinct extract(year from date)::int as year')->orderBy('year')->pluck('year'),
             'missing'    => collect([$today->year, $today->year + 1])
                 ->filter(fn (int $year) => !Holiday::where('tenant_id', $tenant->id)->whereNull('branch_id')->whereYear('date', $year)->exists())
@@ -78,7 +79,7 @@ class HolidayController extends Controller
         $holiday = Holiday::where('tenant_id', $tenant->id)->with('branch:id,name')->findOrFail($holiday);
         $today = now($this->timezone($tenant))->startOfDay();
 
-        $affected = $this->affectedQuery($tenant, $holiday)
+        $affected = $this->visibleAffected($request->user(), $tenant, $holiday)
             ->with(['customer:id,first_name,last_name', 'service:id,name', 'professional:id,display_name', 'branch:id,timezone'])
             ->orderBy('starts_at')
             ->limit(100)
@@ -100,7 +101,7 @@ class HolidayController extends Controller
                 ];
             });
 
-        return response()->json($this->present($holiday, $tenant, $today, $request->user()->allows('holidays.edit')) + ['affected' => $affected]);
+        return response()->json($this->present($request->user(), $holiday, $tenant, $today, $request->user()->allows('holidays.edit')) + ['affected' => $affected]);
     }
 
     public function store(Request $request)
@@ -116,7 +117,7 @@ class HolidayController extends Controller
         $this->audit($request, 'holiday.created', $holiday, [], array_filter($this->auditable($holiday), fn ($value) => $value !== null));
         $this->notifyAffected($tenant, $holiday, $request->user()->id);
 
-        return response()->json($this->present($holiday, $tenant, now($this->timezone($tenant))->startOfDay(), true), 201);
+        return response()->json($this->present($request->user(), $holiday, $tenant, now($this->timezone($tenant))->startOfDay(), true), 201);
     }
 
     public function update(Request $request, string $holiday)
@@ -136,7 +137,7 @@ class HolidayController extends Controller
             $this->notifyAffected($tenant, $holiday, $request->user()->id);
         }
 
-        return response()->json($this->present($holiday, $tenant, now($this->timezone($tenant))->startOfDay(), true));
+        return response()->json($this->present($request->user(), $holiday, $tenant, now($this->timezone($tenant))->startOfDay(), true));
     }
 
     public function destroy(Request $request, string $holiday)
@@ -175,7 +176,7 @@ class HolidayController extends Controller
         ]);
 
         $holiday = new Holiday(['date' => $validated['date'], 'branch_id' => $validated['branch_id'] ?? null, 'closed' => true] + (!empty($validated['open_from']) && !empty($validated['open_until']) ? ['open_from' => $validated['open_from'], 'open_until' => $validated['open_until']] : []));
-        $query = $this->affectedQuery($tenant, $holiday)->when(Access::branchLimit($request->user()), fn ($q, $id) => $q->where('branch_id', $id));
+        $query = $this->visibleAffected($request->user(), $tenant, $holiday);
 
         return response()->json([
             'count'    => (clone $query)->count(),
@@ -373,7 +374,16 @@ class HolidayController extends Controller
             });
     }
 
-    private function present(Holiday $holiday, Tenant $tenant, Carbon $today, bool $canManage): array
+    private function visibleAffected(User $user, Tenant $tenant, Holiday $holiday): Builder
+    {
+        $own = Access::ownProfessionalId($user);
+
+        return $this->affectedQuery($tenant, $holiday)
+            ->when(Access::branchLimit($user), fn ($q, $id) => $q->where('branch_id', $id))
+            ->when($own, fn ($q, $id) => $q->where('professional_id', $id === 'none' ? Access::NO_BRANCH : $id));
+    }
+
+    private function present(User $user, Holiday $holiday, Tenant $tenant, Carbon $today, bool $canManage): array
     {
         $date = Carbon::parse($holiday->date->format('Y-m-d'), $today->getTimezone());
 
@@ -387,7 +397,7 @@ class HolidayController extends Controller
             'closed'         => (bool) $holiday->closed,
             'open_from'      => Holidays::hours($holiday)['from'] ?? null,
             'open_until'     => Holidays::hours($holiday)['until'] ?? null,
-            'affected_count' => $holiday->closed ? $this->affectedQuery($tenant, $holiday)->count() : 0,
+            'affected_count' => $holiday->closed ? $this->visibleAffected($user, $tenant, $holiday)->count() : 0,
             'can_manage'     => $canManage,
         ];
     }

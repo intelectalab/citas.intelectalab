@@ -65,7 +65,7 @@ export default function PortalTextsEditor({ onOpenPrivacy }: { onOpenPrivacy: ()
   };
 
   const company = data.portal.privacy.company;
-  const branchHint = 'la dirección y el teléfono de cada sucursal';
+  const branchHint = 'la dirección y el teléfono de cada sede';
   const logo = data.branding.logo_url;
 
   return (
@@ -107,7 +107,7 @@ export default function PortalTextsEditor({ onOpenPrivacy }: { onOpenPrivacy: ()
           <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3" data-portal-contact-toggle>
             <span>
               <span className="block text-sm font-semibold text-slate-800">Mostrar cómo contactarte</span>
-              <span className="block text-xs text-slate-500">En Inicio salen el teléfono de tu empresa y {branchHint}. Se toman de Empresa y Sucursales, así no los escribes dos veces.</span>
+              <span className="block text-xs text-slate-500">En Inicio salen el teléfono de tu empresa y {branchHint}. Se toman de Empresa y Sedes, así no los escribes dos veces.</span>
             </span>
             <Switch checked={draft.show_contact} disabled={!canEdit} label="Mostrar cómo contactarte" onChange={(on) => set('show_contact', on)} />
           </div>
@@ -188,14 +188,14 @@ export default function PortalTextsEditor({ onOpenPrivacy }: { onOpenPrivacy: ()
                 <div className="bg-white rounded-2xl border border-slate-200/80 p-3 space-y-1.5" data-preview-contact>
                   <span className="block text-[11px] font-bold text-brand-ink">Contáctanos</span>
                   <span className="flex items-center gap-1.5 text-[11px] text-slate-600"><Phone size={11} className="text-brand-accent" /> {company['Teléfono'] || 'El teléfono de tu empresa'}</span>
-                  <span className="flex items-center gap-1.5 text-[11px] text-slate-600"><MapPin size={11} className="text-brand-accent" /> Tus sucursales, con su dirección y teléfono</span>
+                  <span className="flex items-center gap-1.5 text-[11px] text-slate-600"><MapPin size={11} className="text-brand-accent" /> Tus sedes, con su dirección y teléfono</span>
                 </div>
               )}
               <p className="text-center text-[10px] text-slate-500">{data.tenant.name} · <span className="underline">Política de privacidad</span></p>
             </div>
           </div>
           {draft.show_contact && !company['Teléfono'] && (
-            <p className="text-xs text-amber-700" data-missing-phone>Tu empresa no tiene teléfono en Empresa: en el portal solo se verán tus sucursales.</p>
+            <p className="text-xs text-amber-700" data-missing-phone>Tu empresa no tiene teléfono en Empresa: en el portal solo se verán tus sedes.</p>
           )}
         </div>
       </div>

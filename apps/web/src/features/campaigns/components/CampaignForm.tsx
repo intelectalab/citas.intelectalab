@@ -51,6 +51,8 @@ const quotaText = (quota: QuotaState | undefined) => {
 
 export default function CampaignForm({ isOpen, onClose, options, editing = null, duplicateFrom = null, onSaved }: CampaignFormProps) {
   const vocab = useVocabulary();
+  const client = vocab.client.toLowerCase();
+  const clients = vocab.clients.toLowerCase();
   const [name, setName] = useState('');
   const [group, setGroup] = useState('all');
   const [serviceId, setServiceId] = useState('');
@@ -234,7 +236,7 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
       isOpen={isOpen}
       onClose={onClose}
       title={editing ? `Cambiar campaña: ${editing.name}` : 'Nueva campaña'}
-      subtitle={editing ? 'Programada: puedes cambiarla mientras no salga' : duplicateFrom ? `Copia de "${duplicateFrom.name}": revisa y cambia lo que quieras` : 'Un correo o un WhatsApp para un grupo de clientes, ahora o programado'}
+      subtitle={editing ? 'Programada: puedes cambiarla mientras no salga' : duplicateFrom ? `Copia de "${duplicateFrom.name}": revisa y cambia lo que quieras` : 'Un correo o un WhatsApp para un grupo de ' + clients + ', ahora o programado'}
       icon={<Megaphone size={20} />}
     >
       <div className="flex flex-col h-full justify-between">
@@ -249,7 +251,7 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
           <div>
             <label className={labelClass} htmlFor="campaign-name">Nombre de la campaña *</label>
             <input id="campaign-name" required maxLength={150} placeholder="Ej. Chequeo preventivo de octubre" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
-            <p className="mt-1 text-xs text-slate-500">Solo lo ve tu equipo; el cliente ve el asunto.</p>
+            <p className="mt-1 text-xs text-slate-500">Solo lo ve tu equipo; {vocab.pick('client', 'el', 'la')} {client} ve el asunto.</p>
           </div>
 
           {waAvailable && (
@@ -302,7 +304,7 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
                       <span className="block text-sm font-semibold text-slate-800">Solo {vocab.clients.toLowerCase()} de mi sede ({options.branch_scope.branch_name})</span>
                       <span className="block text-xs text-slate-500">Quienes tuvieron una cita ahí en los últimos 12 meses. Apágalo para enviar a toda la empresa.</span>
                     </span>
-                    <Switch checked={onlyBranch} onChange={setOnlyBranch} label="Solo clientes de mi sede" />
+                    <Switch checked={onlyBranch} onChange={setOnlyBranch} label={`Solo ${clients} de mi sede`} />
                   </div>
                 ) : (
                   <p className="text-xs text-slate-600">
@@ -318,23 +320,23 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
                 {!segmentReady && (chosen?.needs === 'service' ? 'Elige el servicio para ver a cuántos les llega.' : chosen?.needs === 'branch' ? 'Elige la sede para ver a cuántos les llega.' : chosen?.needs === 'tag' ? 'Elige la etiqueta para ver a cuántos les llega.' : 'Elige el grupo para ver a cuántos les llega.')}
                 {segmentReady && audience && !audience.channels && (
                   <>
-                    <span className="block font-bold" data-eligible={audience.eligible}>Le llegará a {plural(audience.eligible, 'cliente', 'clientes')}</span>
+                    <span className="block font-bold" data-eligible={audience.eligible}>Le llegará a {plural(audience.eligible, client, clients)}</span>
                     <span className="block text-xs text-slate-600">
-                      {audience.total === 0 ? 'Este grupo no tiene clientes por ahora.' : `De ${plural(audience.total, 'cliente', 'clientes')} del grupo${audience.no_consent ? `, ${audience.no_consent} no aceptaron recibir promociones` : ''}${audience.no_email ? `, ${audience.no_email} no tienen correo` : ''}. Solo se envía a quien aceptó promociones por correo.`}
+                      {audience.total === 0 ? `Este grupo no tiene ${clients} por ahora.` : `De ${plural(audience.total, client, clients)} del grupo${audience.no_consent ? `, ${audience.no_consent} no aceptaron recibir promociones` : ''}${audience.no_email ? `, ${audience.no_email} no tienen correo` : ''}. Solo se envía a quien aceptó promociones por correo.`}
                     </span>
                   </>
                 )}
                 {segmentReady && audience?.channels && (
                   <>
-                    <span className="block font-bold" data-eligible={audience.eligible}>Le llegará a {plural(audience.eligible, 'cliente', 'clientes')} de {audience.total}</span>
-                    {audience.total === 0 && <span className="block text-xs text-slate-600">Este grupo no tiene clientes por ahora.</span>}
+                    <span className="block font-bold" data-eligible={audience.eligible}>Le llegará a {plural(audience.eligible, client, clients)} de {audience.total}</span>
+                    {audience.total === 0 && <span className="block text-xs text-slate-600">Este grupo no tiene {clients} por ahora.</span>}
                     {audience.total > 0 && (['email', 'whatsapp'] as const).filter((key) => audience.channels?.[key]).map((key) => {
                       const counts = audience.channels![key]!;
                       const reasons = reasonsText(counts, key === 'email' ? EMAIL_REASON_LABELS : WA_REASON_LABELS);
                       const quota = audience.quota?.[key];
                       return (
                         <span key={key} className="block text-xs text-slate-600 mt-1" data-audience-channel={key} data-channel-eligible={counts.eligible}>
-                          <span className="font-semibold text-brand-ink">{key === 'email' ? 'Por correo' : 'Por WhatsApp'}: {plural(counts.eligible ?? 0, 'cliente', 'clientes')}.</span>
+                          <span className="font-semibold text-brand-ink">{key === 'email' ? 'Por correo' : 'Por WhatsApp'}: {plural(counts.eligible ?? 0, client, clients)}.</span>
                           {reasons && <> No se les envía: {reasons}.</>}
                           {quota && <span className={`block ${quota.enough ? 'text-slate-500' : 'text-rose-700 font-semibold'}`} data-quota={key}>{quotaText(quota)}</span>}
                         </span>
@@ -402,7 +404,7 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
 
           {withEmail && (
             <MessageFields idPrefix="campaign" subject={subject} onSubject={setSubject} body={body} onBody={setBody} variables={variables} subjectPlaceholder="Ej. [Nombre], es momento de tu chequeo" minHeight={180}
-              hint="Cada dato se cambia por el de cada cliente. Al final de cada correo se agrega solo un enlace para dejar de recibir promociones." />
+              hint={`Cada dato se cambia por el de cada ${client}. Al final de cada correo se agrega solo un enlace para dejar de recibir promociones.`} />
           )}
 
           {withEmail && body.trim() && (

@@ -24,7 +24,7 @@ const cardClass = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6
 const FIX: Record<string, { href?: string; target?: string; label: string }> = {
   booking: { href: '/settings#pagina', label: 'Ir a Página de reservas' },
   services: { href: '/services', label: 'Ir a Servicios' },
-  district: { href: '/branches', label: 'Ir a Sucursales' },
+  district: { href: '/branches', label: 'Ir a Sedes' },
   description: { target: 'marketplace-description', label: 'Escribirla' },
   cover: { href: '/settings#pagina', label: 'Subir portada' },
   photos: { target: 'marketplace-photos', label: 'Subir fotos' },

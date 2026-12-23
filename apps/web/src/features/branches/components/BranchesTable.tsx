@@ -48,10 +48,12 @@ export default function BranchesTable() {
   const [cashNote, setCashNote] = useState('');
   const { can } = useAuth();
 
+  const [loadError, setLoadError] = useState('');
+
   const load = useCallback(() => {
     api.get<SedesSchemas['BranchList']>('/branches')
-      .then((res) => setList(res.data))
-      .catch((err) => { console.error('Error al cargar sucursales:', err); setList(null); });
+      .then((res) => { setLoadError(''); setList(res.data); })
+      .catch((err) => { setLoadError(apiError(err, 'No se pudieron cargar las sedes.')); setList(null); });
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -70,7 +72,7 @@ export default function BranchesTable() {
       await api.post(`/branches/${toggling.id}/status`, { status: toggling.status === 'active' ? 'inactive' : 'active' });
       load();
     } catch (err) {
-      setError(apiError(err, 'No se pudo cambiar el estado de la sucursal.'));
+      setError(apiError(err, 'No se pudo cambiar el estado de la sede.'));
     } finally {
       setBusy(false);
       setToggling(null);
@@ -79,8 +81,8 @@ export default function BranchesTable() {
 
   const addBlocked = list && !list.can_add
     ? (list.multi_branch
-      ? `Tu plan permite hasta ${list.limit} ${list.limit === 1 ? 'sucursal activa' : 'sucursales activas'}. Para abrir otra, cambia de plan o desactiva una.`
-      : 'Tu plan incluye una sola sucursal. Para abrir otra necesitas un plan con Multisede.')
+      ? `Tu plan permite hasta ${list.limit} ${list.limit === 1 ? 'sede activa' : 'sedes activas'}. Para abrir otra, cambia de plan o desactiva una.`
+      : 'Tu plan incluye una sola sede. Para abrir otra necesitas un plan con Multisede.')
     : undefined;
 
   const makeMain = async (branch: Branch) => {
@@ -102,7 +104,7 @@ export default function BranchesTable() {
       await api.delete(`/branches/${removing.id}`);
       load();
     } catch (err) {
-      setError(apiError(err, 'No se pudo eliminar la sucursal.'));
+      setError(apiError(err, 'No se pudo eliminar la sede.'));
     } finally {
       setBusy(false);
       setRemoving(null);
@@ -122,7 +124,7 @@ export default function BranchesTable() {
   );
 
   const metricCards: MetricCardItem[] = view !== 'active' ? [] : [
-    allCard({ title: list?.limit ? `Sucursales activas de ${list.limit}` : 'Sucursales activas', value: list?.active ?? 0, icon: <Store size={18} />, selected: !activeCard, onClick: () => setActiveCard('') }),
+    allCard({ title: list?.limit ? `Sedes activas de ${list.limit}` : 'Sedes activas', value: list?.active ?? 0, icon: <Store size={18} />, selected: !activeCard, onClick: () => setActiveCard('') }),
     ...filterCards(CARDS, activeCard, (item) => branches.filter(item.match).length, toggleCard(setActiveCard)),
     {
       title: 'Citas de hoy',
@@ -135,7 +137,7 @@ export default function BranchesTable() {
 
   const columns: Column<Branch>[] = [
     {
-      header: 'Sucursal',
+      header: 'Sede',
       cell: (b) => (
         <div key={`name-${b.id}`} className="flex items-center gap-3">
           <span className="p-2 rounded-lg shrink-0 bg-brand-soft/20 text-brand-ink"><Store size={16} /></span>
@@ -181,7 +183,7 @@ export default function BranchesTable() {
       header: 'Acciones',
       cell: (b) => (
         <div key={`actions-${b.id}`} className="flex items-center gap-1">
-          <Link href={`/branches/${b.id}`} title="Ver la sucursal" className={`${iconButton} hover:text-indigo-600 hover:bg-indigo-50`}>
+          <Link href={`/branches/${b.id}`} title="Ver la sede" className={`${iconButton} hover:text-indigo-600 hover:bg-indigo-50`}>
             <Eye size={16} />
           </Link>
           {canManage && (
@@ -218,7 +220,7 @@ export default function BranchesTable() {
   ];
 
   const exportColumns: ExportColumn<Branch>[] = [
-    { header: 'Sucursal', value: (b) => b.name },
+    { header: 'Sede', value: (b) => b.name },
     { header: 'Teléfono', value: (b) => b.phone },
     { header: 'Dirección', value: (b) => b.address },
     { header: 'Distrito', value: (b) => b.district },
@@ -238,8 +240,10 @@ export default function BranchesTable() {
 
       <div className="mb-6">
         <DataTable<Branch>
-          title="Sucursales"
-          primaryActionLabel="Nueva sucursal"
+          loadError={loadError}
+          onRetry={load}
+          title="Sedes"
+          primaryActionLabel="Nueva sede"
           onPrimaryAction={canCreate ? openNew : undefined}
           primaryActionBlocked={addBlocked}
           tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === 'active' ? list?.active : inactiveCount }))}
@@ -256,22 +260,22 @@ export default function BranchesTable() {
             { id: 'upcoming', label: 'Citas próximas', type: 'number', value: (b) => b.upcoming },
           ]}
           data={rows}
-          exportTitle="Sucursales"
+          exportTitle="Sedes"
           exportScreen="branches"
           exportColumns={exportColumns}
           getItemKey={(b) => b.id}
-          entityLabel="sucursales"
+          entityLabel="sedes"
           metricCards={metricCards}
         />
       </div>
 
-      <FormBranch isOpen={formOpen} onClose={() => setFormOpen(false)} initialData={editing} onSaved={(saved) => { setCashNote(saved.without_cash ? `La sucursal ${saved.name} quedó sin caja: tu empresa no crea cajas solas. Crea una en Caja antes de cobrar en efectivo ahí.` : ''); load(); }} />
+      <FormBranch isOpen={formOpen} onClose={() => setFormOpen(false)} initialData={editing} onSaved={(saved) => { setCashNote(saved.without_cash ? `La sede ${saved.name} quedó sin caja: tu empresa no crea cajas solas. Crea una en Caja antes de cobrar en efectivo ahí.` : ''); load(); }} />
       <BranchHoursPanel isOpen={Boolean(hoursFor)} onClose={() => setHoursFor(null)} branch={hoursFor} onSaved={load} />
 
       <AppModal
         isOpen={Boolean(toggling)}
         variant={toggling?.status === 'active' ? 'danger' : 'default'}
-        title={toggling?.status === 'active' ? 'Desactivar sucursal' : 'Volver a activar sucursal'}
+        title={toggling?.status === 'active' ? 'Desactivar sede' : 'Volver a activar sede'}
         message={toggling?.status === 'active'
           ? `${toggling?.name} dejará de ofrecerse para agendar y para definir horarios. Su historia se conserva y se puede volver a activar.`
           : `${toggling?.name ?? ''} volverá a ofrecerse para agendar.`}
@@ -285,7 +289,7 @@ export default function BranchesTable() {
       <AppModal
         isOpen={Boolean(removing)}
         variant="danger"
-        title="Eliminar sucursal"
+        title="Eliminar sede"
         message={`${removing?.name ?? ''} se borrará para siempre. Solo se puede si nunca tuvo citas, ventas ni otros registros; si los tiene, déjala desactivada.`}
         confirmText="Sí, eliminar"
         cancelText="Cancelar"

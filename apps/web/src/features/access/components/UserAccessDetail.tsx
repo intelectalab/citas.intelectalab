@@ -20,7 +20,7 @@ import AccessHistory from './AccessHistory';
 import RecentAuditCard from '@/features/audit/components/RecentAuditCard';
 import { useAuth } from '@/hooks/useAuth';
 import { momentOf } from '@/features/sales/sales';
-import { NO_BRANCH_NOTE, countOverride, entersModule, initialsOf, type AccessChange, type AdminOnlyScreen, type BranchOption, type GridAction, type GridModule, type RoleOption, type StaffUser } from '../access';
+import { NO_BRANCH_NOTE, countOverride, entersModule, entersPanel, initialsOf, type AccessChange, type AdminOnlyScreen, type BranchOption, type GridAction, type GridModule, type RoleOption, type StaffUser } from '../access';
 
 import type { AccesosSchemas } from '@/types/panel';
 type Detail = AccesosSchemas['UserAccessDetail'];
@@ -138,7 +138,7 @@ export default function UserAccessDetail() {
   const granted = countOverride(grid, true);
   const revoked = countOverride(grid, false);
   const canChange = detail.can_edit && !detail.locked;
-  const inactive = user.status !== 'active';
+  const inactive = !entersPanel(user);
 
   const matches = (module: GridModule) =>
     focus === 'enters' ? entersModule(module)
@@ -219,7 +219,7 @@ export default function UserAccessDetail() {
             </button>
           )}
 
-          {inactive && <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">Con la cuenta desactivada no entra al sistema, aunque tenga permisos encendidos.</p>}
+          {inactive && <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">{user.status === 'active' ? 'No entra al sistema porque su registro para atender está desactivado. Para que vuelva a entrar, actívalo en su página de profesional.' : 'Con la cuenta desactivada no entra al sistema, aunque tenga permisos encendidos.'}</p>}
 
           <div className="pt-4 border-t border-slate-100 space-y-2">
             {user.role && (

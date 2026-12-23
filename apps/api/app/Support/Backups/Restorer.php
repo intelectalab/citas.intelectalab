@@ -8,7 +8,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\CustomerRecords;
-use App\Support\Files;
 use App\Support\Notifier;
 use App\Support\PlatformMail;
 use App\Support\Rls;
@@ -184,8 +183,8 @@ class Restorer
         }
 
         $steps = [
-            'Reponer los adjuntos de las fichas' => fn () => self::restoreFiles($backup, $tenant->id),
-            'Cerrar las sesiones abiertas'       => fn () => TenantDeletion::closeSessions($tenant->id, $actor->id),
+            'Reponer los archivos'         => fn () => Attachments::restore($backup),
+            'Cerrar las sesiones abiertas' => fn () => TenantDeletion::closeSessions($tenant->id, $actor->id),
         ];
 
         foreach ($steps as $label => $step) {
@@ -513,26 +512,6 @@ class Restorer
 
             if (isset($meta[$row->table_name]['columns']['id'], $meta[$row->table_name]['columns']['tenant_id'])) {
                 DB::table($row->table_name)->where('tenant_id', $tenantId)->where('id', $row->row_id)->delete();
-            }
-        }
-    }
-
-    private static function restoreFiles(Backup $backup, string $tenantId): void
-    {
-        $disk = Files::disk();
-        $target = "care-records/{$tenantId}";
-        $wanted = [];
-
-        foreach (Attachments::files($backup) as $relative => $file) {
-            $wanted["{$target}/{$relative}"] = true;
-            Attachments::copy($disk, $file, $disk, "{$target}/{$relative}");
-        }
-
-        $referenced = array_flip(DB::table('care_record_files')->where('tenant_id', $tenantId)->whereNotNull('path')->pluck('path')->all());
-
-        foreach ($disk->allFiles($target) as $file) {
-            if (!isset($wanted[$file]) && !isset($referenced[$file])) {
-                $disk->delete($file);
             }
         }
     }

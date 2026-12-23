@@ -90,6 +90,7 @@ class InvoicingSettingsController extends Controller
             'providers'   => collect(Invoicing::PROVIDERS)->map(fn ($p, $key) => ['key' => $key, 'label' => $p['label']])->values(),
             'series'      => Invoicing::companySeries($tenant->id),
             'defaults'    => Invoicing::DEFAULT_SERIES,
+            'numbering'   => $this->numbering($request, $tenant),
             'branch_series_ready' => true,
             'electronic_ready'    => true,
             'branches'    => $branches->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'series' => (object) Invoicing::branchSeries($b->id)])->values(),
@@ -97,6 +98,59 @@ class InvoicingSettingsController extends Controller
             'void_days'   => Invoicing::VOID_DAYS,
             'can_edit_all_branches' => !Access::ownBranchLimit($request->user()),
         ];
+    }
+
+    private function numbering(Request $request, Tenant $tenant): array
+    {
+        $limit = Access::ownBranchLimit($request->user());
+        $rows = $limit ? [] : collect(Invoicing::companySeries($tenant->id))->map(fn ($serie, $key) => [$key, $serie])->values()->all();
+        $branches = DB::table('branches')->where('tenant_id', $tenant->id)->where('status', 'active')->when($limit, fn ($q, $id) => $q->where('id', $id))->pluck('id');
+
+        foreach ($branches as $branchId) {
+            foreach (Invoicing::branchSeries($branchId) as $key => $serie) {
+                $rows[] = [$key, $serie];
+            }
+        }
+
+        return collect($rows)->unique(fn ($row) => Invoicing::numberingType($row[0]) . ':' . $row[1])
+            ->map(fn ($row) => Invoicing::numbering($tenant->id, $row[0], $row[1]))->values()->all();
+    }
+
+    public function saveNumber(Request $request)
+    {
+        $tenant = $this->tenant($request, 'settings.edit');
+        $validated = $request->validate([
+            'key'         => ['required', Rule::in(array_keys(Invoicing::DEFAULT_SERIES))],
+            'serie'       => 'required|string|size:4',
+            'next_number' => 'required|integer|min:1|max:99999999',
+        ], [
+            'next_number.required' => 'Escribe desde qué número sigue la serie.',
+            'next_number.integer'  => 'Escribe un número entero.',
+            'next_number.min'      => 'El número debe ser 1 o más.',
+            'next_number.max'      => 'El número puede tener hasta 8 cifras.',
+        ]);
+
+        $serie = mb_strtoupper($validated['serie']);
+        $known = collect($this->numbering($request, $tenant))
+            ->contains(fn ($row) => $row['serie'] === $serie && Invoicing::numberingType($row['key']) === Invoicing::numberingType($validated['key']));
+
+        if (!$known) {
+            throw ValidationException::withMessages(['serie' => 'Guarda primero esa serie y después elige su número.']);
+        }
+
+        $change = DB::transaction(fn () => Invoicing::startNumber($tenant->id, $validated['key'], $serie, (int) $validated['next_number']));
+
+        if ($change) {
+            Audit::log($request, 'settings.changed', [
+                'tenant'       => $tenant->id,
+                'entity_type'  => 'settings',
+                'entity_label' => 'Series de comprobantes',
+                'before'       => ['invoice_next_number' => "{$serie}: {$change['before']}"],
+                'after'        => ['invoice_next_number' => "{$serie}: {$change['after']}"],
+            ]);
+        }
+
+        return response()->json($this->payload($request, $tenant));
     }
 
     private function store(Tenant $tenant, ?object $row, array $values, array $settings): void

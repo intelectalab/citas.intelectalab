@@ -16,7 +16,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SurveysBoard'
+                oneOf:
+                  - $ref: '#/components/schemas/SurveysBoard'
+                  - $ref: '#/components/schemas/SurveysPage'
   /surveys/settings:
     get:
       operationId: surveySettings
@@ -356,6 +358,34 @@ components:
               nullable: true
             name:
               type: string
+    SurveysPage:
+      type: object
+      required: [data, total, current_page, per_page, last_page, counts]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Survey'
+        total:
+          type: integer
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        last_page:
+          type: integer
+        counts:
+          type: object
+          required: [all, answered, recover, published]
+          properties:
+            all:
+              type: integer
+            answered:
+              type: integer
+            recover:
+              type: integer
+            published:
+              type: integer
     SurveysBoard:
       type: object
       required: [config, can_edit, summary, by_professional, by_service, by_branch, surveys, periods, options, branch_locked, range]

@@ -50,7 +50,7 @@ export default function PlatformPlanInvoicing() {
   return (
     <section className={card} data-plan-invoicing>
       <SectionTitle><FileText size={16} className="text-brand-accent" /> Boletas y facturas de los planes</SectionTitle>
-      <p className="text-sm text-slate-500">Cada pago de un plan emite una boleta o factura de la plataforma a la empresa que paga, con los datos que ella deja en Mi empresa → Plan. Sin Nubefact conectado, se numeran como simulación.</p>
+      <p className="text-sm text-slate-500">Cada pago de un plan emite una boleta o factura de la plataforma a la empresa que paga, con los datos que ella deja en Empresa → Plan. Sin Nubefact conectado, se numeran como simulación.</p>
       {config && (config.pending > 0 || config.rejected > 0) && (
         <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{config.pending} en envío a SUNAT · {config.rejected} rechazados. Los pendientes se vuelven a enviar solos cada 10 minutos.</p>
       )}

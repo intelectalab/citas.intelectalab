@@ -1,4 +1,5 @@
-import { siteUrl, webGet } from '@/features/web/web';
+import { webGet } from '@/features/web/api';
+import { siteUrl } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
 
 export const revalidate = 300;

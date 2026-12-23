@@ -23,6 +23,8 @@ import {
   type MetricCardItem,
 } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
+import { useServerList } from '@/app/components/ui/table/useServerList';
+import type { FidelizacionSchemas } from '@/types/panel';
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { api } from '@/lib/axios';
@@ -85,6 +87,14 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
   const [referralSearch, setReferralSearch] = useState('');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
+  const giftList = useServerList<GiftCardRow, FidelizacionSchemas['GiftCardsPage']>({
+    url: '/loyalty/gift-cards',
+    params: { view: gcFilter === 'gc_movements' ? '' : gcFilter, search: gcSearch.trim(), ...gcFilters },
+    enabled: section === 'gift_cards',
+    errorMessage: (err) => apiError(err, 'No se pudo cargar la lista de gift cards.'),
+  });
+  const giftCounts = giftList.response?.counts;
+
   const load = useCallback(async () => {
     try {
       setLoading(true);
@@ -104,6 +114,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
 
   const handleSaved = (next: LoyaltyBoardData, message: string) => {
     setData(next);
+    giftList.reload();
     setNotice(message);
     setError('');
   };
@@ -135,7 +146,6 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
 
   const customers = data?.customers ?? [];
   const pointMovements = data?.point_movements ?? [];
-  const giftCards = data?.gift_cards ?? [];
   const gcMovements = data?.gift_card_movements ?? [];
   const referrals = data?.referrals ?? [];
   const summary = data?.summary;
@@ -165,20 +175,13 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
     };
   }, [customers, pointMovements]);
 
-  const gcStats = useMemo(() => {
-    const active = giftCards.filter((g) => g.status === 'active' && g.balance > 0);
-    const expiring = active.filter((g) => g.days_left !== null && g.days_left >= 0 && g.days_left <= 30);
-    const closed = giftCards.filter((g) => g.status !== 'active' || g.balance <= 0);
-    const activeBalance = active.reduce((sum, g) => sum + g.balance, 0);
-    return {
-      totalCount: giftCards.length,
-      activeCount: active.length,
-      expiringCount: expiring.length,
-      closedCount: closed.length,
-      activeBalance,
-      movementsCount: gcMovements.length,
-    };
-  }, [giftCards, gcMovements]);
+  const gcStats = {
+    totalCount: giftCounts?.all ?? 0,
+    activeCount: giftCounts?.active ?? 0,
+    expiringCount: giftCounts?.expiring ?? 0,
+    closedCount: giftCounts?.closed ?? 0,
+    movementsCount: gcMovements.length,
+  };
 
   const filteredCustomers = useMemo(() => {
     const q = pointsSearch.trim().toLowerCase();
@@ -201,20 +204,6 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
       );
     });
   }, [pointMovements, customerHistoryFilter, pointMovFilters, pointMovSearch]);
-
-  const filteredGiftCards = useMemo(() => {
-    const q = gcSearch.trim().toLowerCase();
-    return giftCards.filter((g) => {
-      if (gcFilter === 'active' && !(g.status === 'active' && g.balance > 0)) return false;
-      if (gcFilter === 'expiring' && !(g.status === 'active' && g.days_left !== null && g.days_left >= 0 && g.days_left <= 30)) return false;
-      if (gcFilter === 'closed' && !(g.status !== 'active' || g.balance <= 0)) return false;
-      if (gcFilters.status && g.status !== gcFilters.status) return false;
-      if (!q) return true;
-      return [g.code, g.recipient_name, g.recipient_email, g.purchaser_name].some((v) =>
-        v?.toLowerCase().includes(q),
-      );
-    });
-  }, [giftCards, gcFilter, gcFilters, gcSearch]);
 
   const filteredGcMovements = useMemo(() => {
     const q = gcMovSearch.trim().toLowerCase();
@@ -631,7 +620,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
     {
       title: 'Vigentes con saldo',
       value: gcStats.activeCount,
-      hint: `Saldo por canjear: ${money(summary?.gift_cards_pending ?? gcStats.activeBalance, currency)}`,
+      hint: `Saldo por canjear: ${money(summary?.gift_cards_pending ?? 0, currency)}`,
       icon: <CheckCircle2 size={18} />,
       iconColorClass: 'text-emerald-600',
       borderColorClass: gcFilter === 'active' ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'hover:border-slate-300',
@@ -647,7 +636,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
     },
     {
       title: 'Vendido (histórico)',
-      value: money(summary?.gift_cards_sold ?? giftCards.filter((g) => g.status !== 'cancelled').reduce((sum, g) => sum + g.initial_amount, 0), currency),
+      value: money(summary?.gift_cards_sold ?? 0, currency),
       icon: <CreditCard size={18} />,
       iconColorClass: 'text-brand-ink',
     },
@@ -959,7 +948,8 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
             { id: 'code', label: 'Código', value: (g) => g.code },
           ]}
           columns={giftCardColumns}
-          data={filteredGiftCards}
+          data={giftList.rows}
+          server={giftList.server}
           exportTitle="Gift_Cards"
           exportScreen="loyalty_gift_cards"
           exportColumns={[
@@ -972,7 +962,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
             { header: 'Vence', type: 'datetime', value: (g) => g.expires_at },
           ]}
           getItemKey={(g) => g.id}
-          entityLabel={filteredGiftCards.length === 1 ? 'gift card' : 'gift cards'}
+          entityLabel="gift cards"
           metricCards={gcMetricCards}
         />
       )}

@@ -73,7 +73,7 @@ Pasos para quien administra el servidor. **No se han hecho.** Siguen las reglas 
 2. Copia del código: `git clone` del repositorio en `/var/www/citas-staging` (dueño `citas`), rama `staging`.
 3. Base: `createdb -O citas citas_staging` (PostgreSQL). Solo datos de muestra: `php8.4 artisan migrate --force` y `php8.4 artisan db:seed --force`. **Nunca copiar ahí datos reales de clientes.**
 4. `apps/api/.env`: copiar el de producción y cambiar `APP_URL`, `FRONTEND_URL`, `DB_DATABASE=citas_staging`, `APP_ENV=staging`, correo en modo de prueba y todas las integraciones en modo simulado (sin claves reales).
-5. `apps/web/.env.production`: `NEXT_PUBLIC_API_URL=https://staging.citaspro360.com/api` y `NEXT_PUBLIC_SITE_URL=https://staging.citaspro360.com`.
+5. `apps/web/.env.production`: `NEXT_PUBLIC_API_URL=https://staging.citaspro360.com/api`, `NEXT_PUBLIC_SITE_URL=https://staging.citaspro360.com` y `HIDE_FROM_SEARCH_ENGINES=true` (ver «Que Google no muestre staging»).
 6. Web en otro puerto (por ejemplo 3101) con su propio programa de supervisor:
 
 ```ini
@@ -91,6 +91,40 @@ redirect_stderr=true
 7. Nginx: copiar `citas.conf` como `citas-staging.conf`, cambiar `server_name`, la carpeta `root` de la API (`/var/www/citas-staging/apps/api/public`) y el `proxy_pass` a `127.0.0.1:3101`. Certificado con certbot por webroot (como el sitio actual). Proteger staging con usuario y contraseña de nginx (`auth_basic`) para que no lo indexe Google, **excepto** `/api` si se quiere correr los recorridos desde GitHub.
 8. Llave de despliegue: generar una llave nueva (`ssh-keygen -t ed25519 -f despliegue`), poner la pública en `~/.ssh/authorized_keys` del usuario que usará GitHub y la privada en el secreto `STAGING_SSH_KEY`.
 9. Cron del programador de tareas de staging en el crontab de `citas` (igual que producción, con la carpeta de staging).
+
+### Que Google no muestre staging
+
+En `apps/web/.env.production` **de staging**:
+
+```
+HIDE_FROM_SEARCH_ENGINES=true
+```
+
+Después, reiniciar la web (`supervisorctl restart citas-web-staging`). Hace dos cosas: `robots.txt` responde `Disallow: /` y todas las páginas llevan la cabecera `X-Robots-Tag: noindex, nofollow`.
+
+- Viene apagada: sin la variable, el sitio se comporta como siempre. Valores que la encienden: `true`, `1`, `si`.
+- **Nunca ponerla en el servidor real.** Todo el sitio, también las fichas y las páginas de reservas de las empresas, desaparecería de Google.
+- No depende de `APP_ENV`, a propósito: el servidor real funciona hoy con `APP_ENV=staging`.
+- Con la variable encendida, Lighthouse baja la nota de SEO. Es lo esperado.
+
+Comprobar:
+
+```bash
+curl -s https://staging.citaspro360.com/robots.txt
+curl -sI https://staging.citaspro360.com/ | grep -i x-robots-tag
+```
+
+En el sitio real, el segundo comando no debe mostrar nada.
+
+### Cupo de consultas por visitante (nginx)
+
+Las fichas y el buscador piden los datos a la API desde el servidor web. Para que cada visitante tenga su propio cupo, nginx debe decirle a la web quién visita. En el `location /` que pasa a Next, en staging y en el sitio real:
+
+```
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+```
+
+La web usa solo la última dirección, la que agrega nginx, y la API acepta ese dato solo si la consulta sale del mismo servidor. Sin esa línea, un visitante podría escribir la dirección que quiera. Si algún día la web y la API pasan a servidores distintos, el cupo vuelve a ser uno solo para toda la web y hay que revisar `VisitorIp.php`.
 
 ### Velocidad de la web (Lighthouse CI)
 
@@ -117,7 +151,7 @@ npx --yes @lhci/cli@0.17 autorun --config=.lighthouserc.yml --collect.url=https:
 ### Recorridos contra staging desde una computadora
 
 ```bash
-# en el servidor de staging (ssh licoria), crea las cuentas de prueba:
+# en el servidor de staging (por SSH), crea las cuentas de prueba:
 cd /var/www/citas-staging/apps/api && sudo -u citas -H env E2E_STAGING=si php8.4 ../../e2e/support/prepare.php > /tmp/data.json
 # en tu computadora, copia ese archivo a e2e/.cache/data.json y luego, dentro de la carpeta e2e:
 BASE_URL=https://staging.citaspro360.com node run.mjs --remote

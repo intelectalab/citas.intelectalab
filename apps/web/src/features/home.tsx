@@ -87,7 +87,7 @@ export default function HomePage() {
       .catch((err) => setError(err?.response?.data?.message || 'No se pudo cargar el resumen de tu empresa.'));
   }, [periodDays, branchId]);
 
-  const { openNew, openDetail, panels } = useAppointmentPanels(load);
+  const { openNew, openDetail, openRecord, panels } = useAppointmentPanels(load);
 
   useEffect(() => {
     if (loading || !showsDashboard) return;
@@ -111,7 +111,7 @@ export default function HomePage() {
       <div className="max-w-7xl mx-auto space-y-6 pb-10 font-sans text-[#1F2937]">
         <div className="p-4 bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl flex items-center gap-3 text-xs font-semibold">
           <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600" />
-          <span>Tu empresa no cuenta con un plan o suscripción activa. Selecciona uno para desbloquear tu ERP.</span>
+          <span>Tu empresa no cuenta con un plan o suscripción activa. Elige uno para seguir usando el sistema.</span>
         </div>
         <PlanSelection isEmbedded />
       </div>
@@ -134,7 +134,7 @@ export default function HomePage() {
   const quickActions = hasTenant
     ? [
         { label: 'Nueva cita', icon: CalendarDays, href: '/agenda?nueva=1', need: 'agenda.create' },
-        { label: `${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client}`, icon: UserPlus, href: '/customers?nuevo=1', need: 'customers.create' },
+        { label: `${vocab.pick('client', 'Nuevo', 'Nueva')} ${vocab.client.toLowerCase()}`, icon: UserPlus, href: '/customers?nuevo=1', need: 'customers.create' },
         hasModule('walkin') ? { label: 'Cola sin cita', icon: ListOrdered, href: '/walkin', need: 'walkin.view' }
           : hasModule('classes') ? { label: 'Clases', icon: CalendarClock, href: '/classes', need: 'classes.view' }
           : hasModule('records') ? { label: 'Fichas de atención', icon: ClipboardList, href: '/records', need: 'records.view' }
@@ -288,7 +288,7 @@ export default function HomePage() {
         </div>
       )}
 
-      {data?.my_day && <MyDay data={data.my_day} onOpen={openDetail} onChanged={load} />}
+      {data?.my_day && <MyDay data={data.my_day} onOpen={openDetail} onOpenRecord={openRecord} onChanged={load} />}
 
       {data && (
         <>

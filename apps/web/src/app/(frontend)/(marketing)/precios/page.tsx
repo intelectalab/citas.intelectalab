@@ -5,7 +5,7 @@ import { Faq, SignupBand } from '@/features/web/components/Sections';
 import { clip, freeMonthsLabel, jsonLd, money, siteUrl, yearlyFreeMonths, type WebPlan } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
 import { MODULE_LABELS, OPTIONAL_MODULE_KEYS, ensureModuleCatalog, type ModuleRow } from '@/lib/modules';
-import { webGet } from '@/features/web/web';
+import { webGet } from '@/features/web/api';
 import { shareImages } from '@/lib/brand';
 
 export const revalidate = 60;
@@ -31,8 +31,8 @@ const billingFaq = (freeMonths: number) => [
   { q: '¿Cuándo se me cobra?', a: 'Durante la prueba gratis no se cobra nada. Al activar tu plan se cobra el primer periodo, por mes o por año, y luego se renueva solo.' },
   { q: '¿Cuánto ahorro pagando el año?', a: freeMonths > 0 ? `Tienes ${freeMonthsLabel(freeMonths)}: pagas ${12 - freeMonths} meses y usas 12. El monto de cada plan se muestra al elegir «Anual».` : 'El precio anual sale más barato que pagar doce meses: la diferencia se muestra en cada plan al elegir «Anual».' },
   { q: '¿Puedo pagar por transferencia, Yape o Plin?', a: 'Sí, en el pago anual. El pago mensual se hace con tarjeta y cobro automático.' },
-  { q: '¿Tengo un cupón, dónde lo uso?', a: 'Al crear tu cuenta, en el campo «Cupón», o después en Mi empresa → Tu plan. El descuento se aplica en tus primeros cobros.' },
-  { q: '¿Emiten comprobante?', a: 'Sí, cada pago tiene su constancia y puedes descargarla desde Mi empresa.' },
+  { q: '¿Tengo un cupón, dónde lo uso?', a: 'Al crear tu cuenta, en el campo «Cupón», o después en Empresa → Tu plan. El descuento se aplica en tus primeros cobros.' },
+  { q: '¿Emiten comprobante?', a: 'Sí, cada pago tiene su constancia y puedes descargarla desde Empresa.' },
 ];
 
 function cell(plan: WebPlan, key: string) {
@@ -111,7 +111,7 @@ export default async function PricingPage() {
         <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-14 space-y-4" id="complementos" data-addons>
           <div className="space-y-1">
             <h2 className="text-2xl font-black text-brand-ink tracking-tight">Complementos</h2>
-            <p className="text-sm text-slate-500">Súmalos a cualquier plan cuando los necesites, desde Mi empresa. Se cobran junto con tu plan.</p>
+            <p className="text-sm text-slate-500">Súmalos a cualquier plan cuando los necesites, desde la pantalla Empresa. Se cobran junto con tu plan.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {addons.map((addon) => (

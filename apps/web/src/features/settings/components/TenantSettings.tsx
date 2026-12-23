@@ -668,7 +668,7 @@ export default function TenantSettings() {
           ))}
         </dl>
         <p className="text-xs text-slate-500">
-          Tus clientes usan el código de empresa para crear su cuenta. El rubro y el plan los cambia el equipo de la plataforma.
+          Tus {vocab.clients.toLowerCase()} usan el código de empresa para crear su cuenta desde la pantalla de ingreso; desde tu página de reservas no les hace falta. El rubro y el plan los cambia el equipo de la plataforma.
         </p>
         <CompanyAccessCard
           canSave={canSave}

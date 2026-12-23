@@ -184,3 +184,24 @@ it('dos cobros a la vez de la última unidad de un producto: uno falla y el stoc
         ->and((float) DB::table('stock_balances')->where('product_id', $producto->id)->sum('quantity'))->toBe(0.0)
         ->and(DB::table('sales')->whereIn('id', array_column($ventas, 'id'))->where('status', 'paid')->count())->toBe(1);
 });
+
+it('dos clases movidas a la vez a la misma sala y hora: solo entra una', function () {
+    DB::table('tenant_settings')->where('tenant_id', $this->co->tenant->id)->update(['modules_off' => json_encode([])]);
+    self::forgetCaches();
+    $yoga = $this->servicePriced($this->co->tenant, 35, 'Yoga a la vez');
+    DB::table('services')->where('id', $yoga->id)->update(['kind' => 'group', 'capacity' => 5, 'duration_minutes' => 60]);
+    $sala = (string) Str::uuid();
+    DB::table('rooms')->insert(['id' => $sala, 'tenant_id' => $this->co->tenant->id, 'branch_id' => $this->co->branch->id, 'name' => 'Sala única', 'kind' => 'room', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+    $clases = [];
+
+    foreach (['09:00', '11:00', '13:00', '17:00'] as $i => $hora) {
+        $clases[] = $this->as($this->co->owner)->postJson('/api/classes', [
+            'service_id' => $yoga->id, 'professional_id' => $this->professional($this->co, "Instructor {$i}")->id, 'branch_id' => $this->co->branch->id,
+            'room_id' => $sala, 'date' => $this->workday($this->co->tenant)->format('Y-m-d'), 'time' => $hora,
+        ])->assertCreated()->json('class.id');
+    }
+
+    $results = aLaVez(array_map(fn ($id) => ($this->job)('PUT', "/api/classes/{$id}", ['time' => '15:00']), $clases));
+
+    expect(estados($results))->toBe([200, 409, 409, 409]);
+});

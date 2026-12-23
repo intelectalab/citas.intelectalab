@@ -87,7 +87,7 @@ class RoomController extends Controller
             'capacity.min'  => 'La capacidad es de al menos 1.',
             'capacity.max'  => 'La capacidad va hasta 500.',
             'name.required' => 'Escribe el nombre.',
-            'name.unique'   => 'Esta sucursal ya tiene una sala o equipo con ese nombre.',
+            'name.unique'   => 'Esta sede ya tiene una sala o equipo con ese nombre.',
             'parent_id.exists' => 'Elige una sala de la misma sede.',
         ]);
 

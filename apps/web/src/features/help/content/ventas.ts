@@ -158,7 +158,7 @@ export const ventasTopics: HelpTopics = (vocab) => {
       rules: [
         { title: 'Diferencia permitida al cerrar', text: 'Hasta cuánto puede faltar o sobrar sin tener que explicarlo.', where: 'Configuración → Ventas y caja' },
         { title: 'Cierre en revisión', text: 'Desde qué diferencia un cierre queda en revisión hasta que alguien lo apruebe. Con 0 (así viene) no se pide revisión.', where: 'Configuración → Ventas y caja' },
-        { title: 'Una caja por sede nueva', text: 'Cada sucursal nueva puede recibir su "Caja principal".', where: 'Configuración → Ventas y caja' },
+        { title: 'Una caja por sede nueva', text: 'Cada sede nueva puede recibir su "Caja principal".', where: 'Configuración → Ventas y caja' },
       ],
     },
 

@@ -38,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
         $tooMany = fn (string $message) => fn () => response()->json(['message' => $message, 'code' => 'TOO_MANY_REQUESTS'], 429);
 
         RateLimiter::for('public-booking-read', fn (Request $request) => Limit::perMinute(90)
-            ->by('read|' . $request->ip())
+            ->by('read|' . \App\Support\VisitorIp::of($request))
             ->response($tooMany('Estás consultando muy seguido. Espera un minuto y vuelve a intentar.')));
 
         RateLimiter::for('public-booking-write', fn (Request $request) => Limit::perHour(10)

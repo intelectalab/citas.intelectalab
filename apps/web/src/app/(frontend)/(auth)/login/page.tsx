@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/axios';
+import { enterPanel } from '@/features/web/measure';
 import { withProductLogo } from '@/lib/brand';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlatform } from '@/hooks/usePlatform';
@@ -220,7 +221,7 @@ export default function AuthPage() {
       }
     }
 
-    router.push(userData?.account_type === 'customer' ? '/portal' : '/home');
+    enterPanel(userData?.account_type === 'customer' ? '/portal' : '/home', (path) => router.push(path));
   };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -438,11 +439,11 @@ export default function AuthPage() {
                         </>
                       )}
                     </div>
-                    <span className="text-xs font-semibold text-slate-500">Acceso Seguro</span>
+                    <span className="text-xs font-semibold text-slate-500">Acceso seguro</span>
                   </div>
 
                   <h1 className="text-2xl sm:text-3xl font-black text-brand-ink tracking-tight pt-2">
-                    {challenge ? 'Revisa tu correo' : 'Iniciar Sesión'}
+                    {challenge ? 'Revisa tu correo' : 'Iniciar sesión'}
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 font-medium">
                     {challenge ? 'Escribe el código para terminar de entrar.' : 'Ingresa con tu correo y contraseña.'}
@@ -456,7 +457,7 @@ export default function AuthPage() {
                 )}
 
                 {errorMessage && (
-                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs font-medium">
+                  <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs font-medium">
                     {errorMessage}
                   </div>
                 )}
@@ -635,7 +636,7 @@ export default function AuthPage() {
                 </div>
 
                 {errorMessage && (
-                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs font-medium">
+                  <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs font-medium">
                     {errorMessage}
                   </div>
                 )}
@@ -815,7 +816,7 @@ export default function AuthPage() {
                       className="inline-flex items-center gap-1 text-brand-accent hover:text-brand-ink font-bold transition-colors cursor-pointer"
                     >
                       <LogIn className="w-3.5 h-3.5" />
-                      Iniciar Sesión
+                      Iniciar sesión
                     </button>
                   </div>
                 </div>

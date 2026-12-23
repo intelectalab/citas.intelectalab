@@ -34,11 +34,17 @@ export interface GuestBooking {
   date?: string | null;
 }
 
+export interface BookingPreset {
+  serviceId?: string | null;
+  dependentId?: string | null;
+}
+
 interface BookingFlowProps {
   overview: PortalOverview;
   catalog: PortalCatalog;
   reschedule?: PortalAppointment | null;
   guest?: GuestBooking;
+  preset?: BookingPreset | null;
   onDone: () => void;
   onSaved?: () => void;
   onExit: () => void;
@@ -75,7 +81,7 @@ const optionClass = (active: boolean, disabled = false) =>
 const inputClass =
   'w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand text-slate-800 bg-white';
 
-export default function BookingFlow({ overview, catalog, reschedule, guest, onDone, onSaved, onExit, onDependentAdded, onWaitlisted }: BookingFlowProps) {
+export default function BookingFlow({ overview, catalog, reschedule, guest, preset, onDone, onSaved, onExit, onDependentAdded, onWaitlisted }: BookingFlowProps) {
   const ownVocab = useVocabulary();
   const vocab = useMemo(() => (guest ? makeVocabulary(guest.vocabulary) : ownVocab), [guest, ownVocab]);
   const router = useRouter();
@@ -86,10 +92,11 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
   const [requestKey, setRequestKey] = useState(newKey);
   const [hold, setHold] = useState<{ token: string; held_until: string } | null>(null);
   const [holding, setHolding] = useState(false);
-  const [portalInfo, setPortalInfo] = useState<{ email: string | null; first_use: boolean; known?: boolean; invite_sent?: boolean } | null>(null);
+  const [portalInfo, setPortalInfo] = useState<ReservaSchemas['PublicBooked']['portal'] | null>(null);
 
-  const [dependentId, setDependentId] = useState(overview.dependents.items.length === 1 ? overview.dependents.items[0].id : '');
-  const [serviceId, setServiceId] = useState(reschedule?.service?.id ?? (guest?.serviceId && catalog.services.some((item) => item.id === guest.serviceId) ? guest.serviceId : ''));
+  const [dependentId, setDependentId] = useState(preset?.dependentId ?? (overview.dependents.items.length === 1 ? overview.dependents.items[0].id : ''));
+  const wantedService = guest?.serviceId ?? preset?.serviceId;
+  const [serviceId, setServiceId] = useState(reschedule?.service?.id ?? (wantedService && catalog.services.some((item) => item.id === wantedService) ? wantedService : ''));
   const [branchId, setBranchId] = useState(reschedule?.branch?.id ?? (catalog.branches.length === 1 ? catalog.branches[0].id : ''));
   const [professionalId, setProfessionalId] = useState(reschedule?.professional?.id ?? '');
   const startDay = !reschedule && guest?.date && /^\d{4}-\d{2}-\d{2}$/.test(guest.date) && guest.date >= todayISO() ? guest.date : todayISO();
@@ -193,8 +200,8 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
     return list;
   }, [isReschedule, guest, overview.dependents.enabled, catalog.branches.length, policies.choose_professional, professionals.length]);
 
-  const [presetService] = useState(() => Boolean(guest && !reschedule && serviceId && serviceId === guest.serviceId));
-  const [stepIndex, setStepIndex] = useState(() => (presetService ? steps.indexOf('service') + 1 : 0));
+  const [presetService] = useState(() => Boolean(!reschedule && serviceId && serviceId === wantedService));
+  const [stepIndex, setStepIndex] = useState(() => (presetService && (!steps.includes('who') || preset?.dependentId) ? steps.indexOf('service') + 1 : preset?.dependentId ? Math.max(0, steps.indexOf('service')) : 0));
   const startSent = useRef(false);
   useEffect(() => {
     if (!presetService || startSent.current) return;
@@ -491,14 +498,12 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
           <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200/70 rounded-xl px-4 py-3 space-y-1.5 text-left" data-guest-done>
             <p>
               {done.status === 'confirmed' ? 'Tu cita quedó confirmada.' : 'Tu cita quedó pendiente: la sede la confirmará o podrás confirmarla tú desde el portal.'}
-              {portalInfo?.email ? ` Si la empresa envía avisos por correo, te llegarán a ${portalInfo.email}.` : ''}
+              {portalInfo?.email ? ` Si la empresa envía avisos por correo, te llegarán a ${portalInfo.email} o al correo que ya tenías registrado.` : ''}
             </p>
             <p>
-              {portalInfo?.email ? <>Para ver, confirmar{policies.cancel_allowed ? `, cambiar o cancelar (hasta ${policies.cancel_window_hours} ${policies.cancel_window_hours === 1 ? 'hora' : 'horas'} antes)` : ''} tu cita, entra al portal con tu correo.</> : 'Si necesitas cambiar o cancelar tu cita, comunícate con la sede.'}
-              {!portalInfo?.email ? '' : portalInfo?.known
-                ? ' Ya tenías una cuenta: entra con tu correo y tu contraseña. Si no la recuerdas, pídele a la empresa que te dé una nueva.'
-                : portalInfo?.invite_sent ? ` Te enviamos a ${portalInfo.email} un enlace para crear tu contraseña.`
-                : portalInfo?.first_use ? ' Como es tu primera vez, tu contraseña es tu número de documento; luego te pediremos crear una propia.'
+              {portalInfo?.email ? <>Para ver, confirmar{policies.cancel_allowed ? `, cambiar o cancelar (hasta ${policies.cancel_window_hours} ${policies.cancel_window_hours === 1 ? 'hora' : 'horas'} antes)` : ''} tu cita, entra al portal con tu correo.</> : 'Si necesitas cambiar o cancelar tu cita, entra al portal si ya tienes cuenta o comunícate con la sede.'}
+              {!portalInfo?.email ? '' : portalInfo.first_access === 'link' ? ' Si es tu primera vez aquí, te llegará un enlace para crear tu contraseña. Si ya tenías cuenta, entra con la de siempre.'
+                : portalInfo.first_access === 'document' ? ' Si es tu primera vez aquí, tu contraseña es el número de documento que escribiste; luego te pediremos crear una propia. Si ya tenías cuenta, entra con la de siempre.'
                 : ' Si es tu primera vez, entra con «¿Olvidaste tu contraseña?» para crear una.'}
             </p>
           </div>
@@ -967,7 +972,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, onDo
                 [vocab.dependent, isReschedule ? reschedule?.dependent?.name : guest ? you.dependent_name.trim() : chosenDependent?.name, guest ? 'you' : 'who'],
                 ['Fecha', formatDate(date), 'when'],
                 ['Hora', time, null],
-                [vocab.pro, chosenProfessional?.display_name ?? vocab.pick('pro', 'El primero disponible', 'La primera disponible'), 'professional'],
+                [vocab.pro, chosenProfessional?.display_name ?? 'Cualquiera disponible', 'professional'],
                 ['Sede', catalog.branches.find((b) => b.id === branchId)?.name, 'branch'],
                 ['Precio', service ? money(priceHere) : reschedule ? money(reschedule.price) : null, null],
               ] as [string, string | null | undefined, Step | null][]).filter(([, value]) => value).map(([label, value, target]) => (

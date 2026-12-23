@@ -43,7 +43,7 @@ export type QuoteCancelPolicy = ConfiguracionSchemas['QuoteCancelPolicy'];
 
 export const QUOTE_CANCEL_OPTIONS: { id: QuoteCancelPolicy; title: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'unused_quote', title: 'Lo usado al precio del presupuesto', hint: 'Respeta el descuento del plan. Ej.: 10 sesiones por S/ 800 y usó 4: lo usado vale S/ 320 y se devuelve lo que pagó de más.', icon: <FileText size={18} /> },
-  { id: 'unused_normal', title: 'Lo usado a precio normal', hint: 'El cliente pierde el descuento del plan. Ej.: usó 4 sesiones de S/ 100: lo usado vale S/ 400.', icon: <Calculator size={18} /> },
+  { id: 'unused_normal', title: 'Lo usado a precio normal', hint: 'Se pierde el descuento del plan. Ej.: usó 4 sesiones de S/ 100: lo usado vale S/ 400.', icon: <Calculator size={18} /> },
   { id: 'none', title: 'No se devuelve dinero', hint: 'Lo pagado se queda y se anulan las cuotas que faltaban.', icon: <Lock size={18} /> },
 ];
 

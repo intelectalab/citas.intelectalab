@@ -18,7 +18,9 @@ class EnsurePlatformStaff
 
         if (!$allowed) {
             return response()->json([
-                'message' => 'Esta acción es solo para el equipo de la plataforma.',
+                'message' => $level === 'admin' && $user?->isPlatformUser()
+                    ? 'Esta parte es solo para los administradores de la plataforma. Si la necesitas, pídesela a uno de ellos.'
+                    : 'Esta acción es solo para el equipo de la plataforma.',
             ], 403);
         }
 

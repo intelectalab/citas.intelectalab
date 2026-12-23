@@ -32,6 +32,7 @@ export default function InvoicingSettings({ canSave }: { canSave: boolean }) {
   const [token, setToken] = useState('');
   const [company, setCompany] = useState<Series>({ boleta: '', factura: '', nota_boleta: '', nota_factura: '' });
   const [branches, setBranches] = useState<Record<string, Partial<Series>>>({});
+  const [numbers, setNumbers] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -43,6 +44,7 @@ export default function InvoicingSettings({ canSave }: { canSave: boolean }) {
     setRoute('');
     setToken('');
     setCompany(payload.series);
+    setNumbers({});
     setBranches(Object.fromEntries(payload.branches.map((b) => [b.id, { ...b.series }])));
   };
 
@@ -87,6 +89,8 @@ export default function InvoicingSettings({ canSave }: { canSave: boolean }) {
     ...(data.can_edit_all_branches ? { series: company } : {}),
     ...(data.branch_series_ready ? { branches: data.branches.map((b) => ({ id: b.id, series: branches[b.id] ?? {} })) } : {}),
   }), () => 'Series guardadas. Los próximos comprobantes salen con estas series.');
+
+  const saveNumber = (row: InvoicingPayload['numbering'][number]) => run('number', () => api.put('/integrations/invoicing/series/number', { key: row.key, serie: row.serie, next_number: Number(numbers[`${row.key}:${row.serie}`]) }), () => `Listo: la serie ${row.serie} sigue desde el ${numbers[`${row.key}:${row.serie}`]}.`);
 
   return (
     <div className="space-y-4 pt-4 border-t border-slate-100" data-invoicing>
@@ -218,6 +222,33 @@ export default function InvoicingSettings({ canSave }: { canSave: boolean }) {
             <button type="button" data-series-save disabled={busy !== '' || !seriesDirty} onClick={saveSeries} className="px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50">
               {busy === 'series' ? 'Guardando...' : 'Guardar series'}
             </button>
+          )}
+          {data.numbering.length > 0 && (
+            <div className="space-y-2 pt-3 border-t border-slate-100" data-series-numbers>
+              <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Próximo número</span>
+              <p className="text-xs text-slate-500">Si ya emitías comprobantes en otro sistema, escribe desde qué número sigue cada serie. Si te equivocaste, corrígelo antes de emitir: nunca puede ser menor que el último emitido aquí.</p>
+              <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                {data.numbering.map((row) => {
+                  const id = `${row.key}:${row.serie}`;
+                  const value = numbers[id] ?? String(row.next_number);
+                  const label = SERIES_FIELDS.find((f) => f.key === row.key)?.label ?? row.key;
+                  return (
+                    <li key={id} className="flex flex-wrap items-center gap-3 p-3" data-series-number={row.serie}>
+                      <span className="flex-1 min-w-[10rem]">
+                        <span className="block text-sm font-semibold text-slate-800"><span className="font-mono">{row.serie}</span> · {label}</span>
+                        <span className="block text-xs text-slate-500">{row.last_number ? `Último emitido: ${row.last_number}` : 'Todavía sin comprobantes'}</span>
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <span className="w-32"><input aria-label={`Próximo número de la serie ${row.serie}`} inputMode="numeric" maxLength={8} disabled={!canSave} className={`${inputClass} font-mono`} value={value} onChange={(e) => setNumbers({ ...numbers, [id]: e.target.value.replace(/\D/g, '') })} /></span>
+                        {canSave && (
+                          <button type="button" data-series-number-save disabled={busy !== '' || seriesDirty || !value || Number(value) === row.next_number} title={seriesDirty ? 'Guarda primero las series' : undefined} onClick={() => saveNumber(row)} className="px-4 py-2.5 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50">Guardar</button>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
         </div>
       )}

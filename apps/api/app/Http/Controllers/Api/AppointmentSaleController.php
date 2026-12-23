@@ -149,7 +149,7 @@ class AppointmentSaleController extends AppointmentController
             'credit'           => ['balance' => \App\Support\CustomerCredit::balance($tenant->id, $customer->id ?? null)],
             'cash'             => [
                 'required' => $rules['require_open_cash'],
-                'sessions' => Cash::openSessions($tenant->id, $branchId)->map(fn ($s) => ['id' => $s->id, 'register_name' => $s->register_name])->values(),
+                'sessions' => Cash::choices($tenant->id, $branchId),
             ],
             'doc_types'        => collect(Invoicing::types($tenant))->map(fn ($type) => ['value' => $type, 'label' => Invoicing::LABELS[$type]])->values(),
             'default_doc_type' => Invoicing::defaultType($tenant),

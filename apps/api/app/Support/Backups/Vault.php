@@ -57,8 +57,15 @@ class Vault
 
     private function emit(string $chunk): void
     {
-        fwrite($this->handle, $this->encrypter->encryptString(pack('N', $this->sequence) . $chunk) . "\n");
+        $this->append($this->encrypter->encryptString(pack('N', $this->sequence) . $chunk) . "\n");
         $this->sequence++;
+    }
+
+    private function append(string $line): void
+    {
+        if (fwrite($this->handle, $line) !== strlen($line)) {
+            throw new RuntimeException('No hay espacio en el servidor para cifrar el respaldo.');
+        }
     }
 
     public function finish(): string
@@ -70,7 +77,7 @@ class Vault
             $this->buffer = (string) substr($this->buffer, self::CHUNK);
         }
 
-        fwrite($this->handle, $this->encrypter->encryptString('END' . pack('N', $this->sequence)) . "\n");
+        $this->append($this->encrypter->encryptString('END' . pack('N', $this->sequence)) . "\n");
         fclose($this->handle);
 
         return $this->file;
@@ -91,7 +98,9 @@ class Vault
         $stream = fopen($file, 'rb');
 
         try {
-            $disk->writeStream($path, $stream);
+            if ($disk->writeStream($path, $stream) === false) {
+                throw new RuntimeException("No se pudo guardar {$path}.");
+            }
         } finally {
             if (is_resource($stream)) {
                 fclose($stream);
@@ -105,7 +114,86 @@ class Vault
 
     public static function open(Filesystem $disk, string $path, ?Encrypter $encrypter = null): string
     {
-        $encrypter ??= self::current();
+        $out = '';
+
+        self::read($disk, $path, $encrypter ?? self::current(), function (string $piece) use (&$out) {
+            $out .= $piece;
+        });
+
+        return $out;
+    }
+
+    public static function seal(Filesystem $from, string $source, Filesystem $to, string $target, ?string $hash = null): void
+    {
+        $stream = $from->readStream($source);
+
+        if (!is_resource($stream)) {
+            throw new RuntimeException("No se pudo leer {$source}.");
+        }
+
+        $vault = self::writer();
+        $context = hash_init('sha256');
+
+        try {
+            while (!feof($stream)) {
+                $piece = fread($stream, 1048576);
+
+                if ($piece === false) {
+                    throw new RuntimeException("No se pudo leer {$source}.");
+                }
+
+                hash_update($context, $piece);
+                $vault->write($piece);
+            }
+
+            if ($hash !== null && hash_final($context) !== $hash) {
+                throw new RuntimeException("El archivo {$source} está incompleto o dañado.");
+            }
+
+            self::store($to, $target, $vault->finish());
+        } finally {
+            fclose($stream);
+            $vault->discard();
+        }
+    }
+
+    public static function sealText(string $text, Filesystem $to, string $target): void
+    {
+        $vault = self::writer();
+
+        try {
+            $vault->write($text);
+            self::store($to, $target, $vault->finish());
+        } finally {
+            $vault->discard();
+        }
+    }
+
+    public static function unseal(Filesystem $from, string $source, Encrypter $reader, Filesystem $to, string $target): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'vault');
+        $out = fopen($file, 'wb');
+
+        try {
+            self::read($from, $source, $reader, function (string $piece) use ($out) {
+                if (fwrite($out, $piece) !== strlen($piece)) {
+                    throw new RuntimeException('No hay espacio en el servidor para abrir un archivo de la copia.');
+                }
+            });
+
+            fclose($out);
+            self::store($to, $target, $file);
+        } finally {
+            if (is_resource($out)) {
+                fclose($out);
+            }
+
+            @unlink($file);
+        }
+    }
+
+    private static function read(Filesystem $disk, string $path, Encrypter $encrypter, callable $sink): void
+    {
         $stream = $disk->readStream($path);
 
         if (!is_resource($stream)) {
@@ -122,11 +210,12 @@ class Vault
                     throw new RuntimeException(self::BROKEN);
                 }
 
-                return $raw;
+                $sink($raw);
+
+                return;
             }
 
             $inflate = inflate_init(ZLIB_ENCODING_GZIP);
-            $out = '';
             $sequence = 0;
 
             while (($line = fgets($stream)) !== false) {
@@ -137,7 +226,7 @@ class Vault
                         throw new RuntimeException(self::BROKEN);
                     }
 
-                    return $out;
+                    return;
                 }
 
                 if (unpack('N', substr($plain, 0, 4))[1] !== $sequence) {
@@ -150,7 +239,7 @@ class Vault
                     throw new RuntimeException(self::BROKEN);
                 }
 
-                $out .= $piece;
+                $sink($piece);
                 $sequence++;
             }
 
@@ -214,6 +303,11 @@ class Vault
     public static function keyId(?string $raw = null): string
     {
         return substr(hash_hmac('sha256', 'erp-saas-respaldos', $raw ?? self::current()->getKey()), 0, 12);
+    }
+
+    public static function label(string $hash): string
+    {
+        return self::keyId() . '/' . hash_hmac('sha256', "erp-saas-archivo:{$hash}", self::current()->getKey());
     }
 
     public static function previousKeyIds(): array

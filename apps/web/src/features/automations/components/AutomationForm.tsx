@@ -10,6 +10,7 @@ import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { api } from '@/lib/axios';
+import { useVocabulary } from '@/hooks/useVocabulary';
 import { apiError } from '@/features/appointments/appointments';
 import MessageFields from '@/features/messages/components/MessageFields';
 import { CHANNEL_OPTIONS, REPEAT_OPTIONS, type Automation, type AutomationChannel, type AutomationsPayload } from '../automations';
@@ -24,6 +25,8 @@ interface AutomationFormProps {
 }
 
 export default function AutomationForm({ automation, options, onClose, onSaved }: AutomationFormProps) {
+  const vocab = useVocabulary();
+  const client = vocab.client.toLowerCase();
   const [active, setActive] = useState(false);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -128,7 +131,7 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
               <p className="mt-1 text-xs text-amber-700">Tu empresa aún no conecta WhatsApp: mientras tanto sale por correo. Se conecta en Configuración → Mensajes → WhatsApp.</p>
             )}
             {channel !== 'email' && options?.whatsapp && (
-              <p className="mt-1 text-xs text-slate-500">Por WhatsApp solo les llega a quienes lo aceptaron. Si pasaron más de 24 horas desde que el cliente escribió, hace falta la plantilla aprobada «automation» en Configuración → Mensajes → WhatsApp.</p>
+              <p className="mt-1 text-xs text-slate-500">Por WhatsApp solo les llega a quienes lo aceptaron. Si pasaron más de 24 horas desde que {vocab.pick('client', 'el', 'la')} {client} escribió, hace falta la plantilla aprobada «automation» en Configuración → Mensajes → WhatsApp.</p>
             )}
             <p className="mt-1 text-xs text-slate-500">Si un envío falla, se vuelve a intentar {options?.retries ?? 3} veces, cada vez esperando un poco más.</p>
           </div>
@@ -157,7 +160,7 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
           </div>
 
           <MessageFields idPrefix="automation" subject={subject} onSubject={setSubject} body={body} onBody={setBody} variables={variables} minHeight={160}
-            hint="Cada dato se cambia por el de cada cliente. Al final de cada correo se agrega solo un enlace para dejar de recibir promociones." />
+            hint={`Cada dato se cambia por el de cada ${client}. Al final de cada correo se agrega solo un enlace para dejar de recibir promociones.`} />
 
           {orphanCoupon && (
             <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
@@ -165,7 +168,7 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
             </p>
           )}
 
-          <p className="text-xs text-slate-500">Por correo solo les llega a quienes aceptaron recibir promociones. Cada cliente recibe como máximo una automatización por día.</p>
+          <p className="text-xs text-slate-500">Por correo solo les llega a quienes aceptaron recibir promociones. Cada {client} recibe como máximo una automatización por día.</p>
 
           <ErrorAlert message={error} />
         </form>

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, CalendarCheck, MapPin, Search, Store } from 'lucide-react';
 import SearchBar from './SearchBar';
 import SearchResults from './SearchResults';
+import { orNull } from '@/features/web/api';
 import { marketSearch } from './load';
 import { dayFromParam, dayLabel, type MarketFilters, type SearchState } from './market';
 
@@ -44,7 +45,7 @@ export async function runSearch(state: SearchState & { pagina: number }) {
 }
 
 export default async function SearchPage({ filters, state, heading, intro, crumbs }: { filters: MarketFilters; state: SearchState & { pagina: number }; heading: string; intro: string; crumbs?: { href: string; label: string }[] }) {
-  const data = await runSearch(state);
+  const data = await runSearch(state).catch(orNull);
   const { pagina, ...plain } = state;
 
   return (

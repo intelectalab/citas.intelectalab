@@ -120,9 +120,11 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CareRecord'
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: '#/components/schemas/CareRecord'
+                  - $ref: '#/components/schemas/CareRecordsPage'
   /care-records/{careRecord}:
     get:
       operationId: careRecordsShow
@@ -537,6 +539,32 @@ components:
       type: object
       additionalProperties:
         $ref: '#/components/schemas/RecordValue'
+    CareRecordsPage:
+      type: object
+      required: [data, total, current_page, per_page, last_page, counts]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CareRecord'
+        total:
+          type: integer
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        last_page:
+          type: integer
+        counts:
+          type: object
+          required: [all, draft, locked]
+          properties:
+            all:
+              type: integer
+            draft:
+              type: integer
+            locked:
+              type: integer
     CareRecord:
       type: object
       required: [id, status, template_name, is_private, hidden, can_edit, can_add_note, created_at, signed_at, locked_at, author, appointment_id, appointment, customer, dependent, professional, consent_accepted]

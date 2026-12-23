@@ -17,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 use App\Support\Access;
 use App\Support\Audit;
 use App\Support\Currency;
+use App\Support\ListPage;
 
 class CashController extends Controller
 {
@@ -49,6 +50,11 @@ class CashController extends Controller
     public function index(Request $request)
     {
         $tenant = $this->tenant($request);
+
+        if (ListPage::wanted($request)) {
+            return response()->json($this->sessionsPage($request, $tenant));
+        }
+
         Cash::ensureRegisters($tenant);
 
         $limit = Access::branchLimit($request->user());
@@ -60,14 +66,7 @@ class CashController extends Controller
 
         $user = $request->user();
         $others = $user->allows('cash.others');
-        $closed = DB::table('cash_sessions')
-            ->where('tenant_id', $tenant->id)
-            ->when($limit, fn ($q, $id) => $q->where('branch_id', $id))
-            ->when(!$others, fn ($q) => $q->where(fn ($q) => $q->where('opened_by', $user->id)->when($user->allows('cash.approve'), fn ($q) => $q->orWhereNotNull('review_status'))))
-            ->where('status', 'closed')
-            ->orderByDesc('closed_at')
-            ->limit(300)
-            ->get();
+        $closed = $request->input('only') === 'board' ? collect() : $this->closedSessions($user, $tenant)->orderByDesc('closed_at')->limit(300)->get();
 
         $decorate = fn (array $session) => $session + [
             'register_name' => $registerNames[$session['register_id']] ?? null,
@@ -96,6 +95,65 @@ class CashController extends Controller
             'sessions'   => $closed->map(fn ($s) => $decorate(Cash::present($s)))->values(),
             'online'     => $this->onlineToday($tenant, $branches->where('status', 'active'), $limit),
         ]);
+    }
+
+    private function closedSessions(User $user, Tenant $tenant)
+    {
+        return DB::table('cash_sessions')
+            ->where('tenant_id', $tenant->id)
+            ->when(Access::branchLimit($user), fn ($q, $id) => $q->where('branch_id', $id))
+            ->when(!$user->allows('cash.others'), fn ($q) => $q->where(fn ($q) => $q->where('opened_by', $user->id)->when($user->allows('cash.approve'), fn ($q) => $q->orWhereNotNull('review_status'))))
+            ->where('status', 'closed');
+    }
+
+    private function sessionsPage(Request $request, Tenant $tenant): array
+    {
+        $validated = $request->validate([
+            'card'        => 'nullable|in:squared,difference,review',
+            'branch_id'   => 'nullable|uuid',
+            'register_id' => 'nullable|uuid',
+            'search'      => 'nullable|string|max:100',
+        ]);
+
+        $base = $this->closedSessions($request->user(), $tenant);
+        $counts = (clone $base)->selectRaw("count(*) as \"all\",
+            count(*) filter (where coalesce(difference, 0) = 0) as squared,
+            count(*) filter (where coalesce(difference, 0) <> 0) as difference,
+            count(*) filter (where review_status = 'pending') as review,
+            count(*) filter (where review_status is not null) as reviewed")->first();
+
+        $card = $validated['card'] ?? null;
+        $query = $base
+            ->when($validated['branch_id'] ?? null, fn ($q, $id) => $q->where('branch_id', $id))
+            ->when($validated['register_id'] ?? null, fn ($q, $id) => $q->where('cash_register_id', $id))
+            ->when($card === 'squared', fn ($q) => $q->whereRaw('coalesce(difference, 0) = 0'))
+            ->when($card === 'difference', fn ($q) => $q->whereRaw('coalesce(difference, 0) <> 0'))
+            ->when($card === 'review', fn ($q) => $q->where('review_status', 'pending'));
+
+        $register = '(select r.name from cash_registers r where r.id = cash_sessions.cash_register_id)';
+        $branch = '(select b.name from branches b where b.id = cash_sessions.branch_id)';
+        $person = fn (string $column) => "(select coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '') from users u where u.id = cash_sessions.{$column})";
+
+        ListPage::dates($query, $request, 'closed_at', 'closed_at', $tenant->zone());
+        ListPage::search($query, $request, [$register, $branch, $person('opened_by'), $person('closed_by')]);
+        ListPage::sort($query, $request, [
+            'closed_at'  => 'closed_at',
+            'register'   => $register,
+            'branch'     => $branch,
+            'counted'    => 'closing_amount',
+            'difference' => 'abs(coalesce(difference, 0))',
+        ], 'closed_at');
+        $query->orderBy('id');
+
+        return ListPage::run($query, $request, function ($rows) {
+            $registers = DB::table('cash_registers')->whereIn('id', $rows->pluck('cash_register_id')->unique())->pluck('name', 'id');
+            $branches = DB::table('branches')->whereIn('id', $rows->pluck('branch_id')->unique())->pluck('name', 'id');
+
+            return $rows->map(fn ($s) => Cash::present($s) + [
+                'register_name' => $registers[$s->cash_register_id] ?? null,
+                'branch_name'   => $branches[$s->branch_id] ?? null,
+            ])->all();
+        }) + ['counts' => array_map('intval', (array) $counts)];
     }
 
     private function onlineToday(Tenant $tenant, $branches, ?string $limit): ?array

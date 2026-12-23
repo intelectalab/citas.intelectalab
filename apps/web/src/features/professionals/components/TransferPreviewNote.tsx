@@ -36,7 +36,7 @@ export default function TransferPreviewNote({ preview }: { preview: TransferPrev
           </ul>
         </>
       )}
-      <p>{moved === 0 ? 'Al guardar, queda inactivo y sus citas siguen a su nombre.' : 'Al guardar, se pasan las citas y queda inactivo.'}</p>
+      <p>{moved === 0 ? 'Al guardar, su registro se desactiva y sus citas siguen a su nombre.' : 'Al guardar, se pasan las citas y su registro se desactiva.'}</p>
     </div>
   );
 }

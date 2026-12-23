@@ -9,6 +9,8 @@ export type BranchOption = AccesosSchemas['BranchOption'];
 
 export type StaffUser = AccesosSchemas['StaffUser'];
 
+export const entersPanel = (user: Pick<StaffUser, 'status' | 'professional_inactive'>) => user.status === 'active' && !user.professional_inactive;
+
 export type AccountSecurityInfo = AccesosSchemas['AccountSecurityInfo'];
 
 export type GridAction = AccesosSchemas['GridAction'];

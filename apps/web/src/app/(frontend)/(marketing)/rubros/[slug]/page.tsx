@@ -6,7 +6,8 @@ import PricingPlans from '@/features/web/components/PricingPlans';
 import ContactForm from '@/features/web/components/ContactForm';
 import { Faq, PostCards, SignupBand } from '@/features/web/components/Sections';
 import { Testimonials } from '@/features/web/components/HomeExtras';
-import { jsonLd, money, offers, siteUrl, webGet, type SiteTestimonial, type WebBusinessType, type WebPost } from '@/features/web/web';
+import { webFind, webGet } from '@/features/web/api';
+import { jsonLd, money, offers, siteUrl, type SiteTestimonial, type WebBusinessType, type WebPost } from '@/features/web/web';
 import { shareImages } from '@/lib/brand';
 import { getSite } from '@/features/web/site';
 import { MODULE_LABELS, ensureModuleCatalog, type ModuleRow } from '@/lib/modules';
@@ -17,7 +18,7 @@ export const revalidate = 60;
 type Payload = SitioSchemas['BusinessTypePage'];
 
 async function load(slug: string): Promise<Payload | null> {
-  return webGet<Payload>(`/web/rubros/${encodeURIComponent(slug)}`);
+  return webFind<Payload>(`/web/rubros/${encodeURIComponent(slug)}`);
 }
 
 const lower = (text: string | undefined, fallback: string) => (text || fallback).toLowerCase();

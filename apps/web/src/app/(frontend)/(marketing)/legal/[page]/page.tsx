@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import LegalArticle, { LEGAL_PAGES, LISTING_LEGAL_PAGES, type LegalPayload } from '@/features/web/components/LegalArticle';
-import { webGet } from '@/features/web/web';
+import { webFind } from '@/features/web/api';
 import { getSite } from '@/features/web/site';
 
 export const revalidate = 60;
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ page: str
 export default async function LegalPage({ params }: { params: Promise<{ page: string }> }) {
   const { page } = await params;
   if (!PAGES[page]) notFound();
-  const data = await webGet<LegalPayload>(`/web/legal/${page}`);
+  const data = await webFind<LegalPayload>(`/web/legal/${page}`);
   if (!data) notFound();
 
   return <LegalArticle page={page} data={data} pages={page === 'reserva' ? PAGES : LEGAL_PAGES} />;

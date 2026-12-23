@@ -5,6 +5,7 @@ import { ErrorAlert } from '@/app/components/common/Alert';
 import { useState, useEffect, useRef } from 'react';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { useAuth } from '@/hooks/useAuth';
+import { bioExample, professionalExample } from '../example';
 import { Plus, UserPlus } from 'lucide-react';
 import { api } from '@/lib/axios';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
@@ -253,7 +254,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
     <FormDrawer
       isOpen={isOpen}
       onClose={onClose}
-      title={isEditing ? `Editar ${vocab.pro}` : `${vocab.pick('pro', 'Nuevo', 'Nueva')} ${vocab.pro}`}
+      title={isEditing ? `Editar ${vocab.pro.toLowerCase()}` : `${vocab.pick('pro', 'Nuevo', 'Nueva')} ${vocab.pro.toLowerCase()}`}
       subtitle={isEditing ? 'Actualiza sus datos' : 'Registra sus datos y crea su cuenta de acceso'}
       icon={<UserPlus size={20} />}
     >
@@ -334,7 +335,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
               <Switch checked={form.online_booking} onChange={(checked) => setForm({ ...form, online_booking: checked })} label="Aparece en la reserva en línea" />
               <span className="text-sm text-slate-700">
                 Aparece en la reserva en línea
-                <span className="block text-[10px] text-slate-500">Si lo apagas, los clientes no lo ven en la página de reservas ni en el portal. El personal sí puede agendarle.</span>
+                <span className="block text-[10px] text-slate-500">Si lo apagas, {vocab.pick('client', 'los', 'las')} {vocab.clients.toLowerCase()} no ven su nombre en la página de reservas ni en el portal. El personal sí puede agendarle.</span>
               </span>
             </div>
           )}
@@ -351,7 +352,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Nombre Público / Visual *</label>
             <input 
               type="text" required
-              placeholder="Ej. Dr. Carlos Pérez"
+              placeholder={`Ej. ${professionalExample(user?.tenant?.business_type)}`}
               className="w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand text-slate-800"
               value={form.display_name}
               onChange={e => setForm({...form, display_name: e.target.value})}
@@ -414,7 +415,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
               id="pro-bio"
               rows={3}
               maxLength={1000}
-              placeholder="Ej. Cosmetóloga con 10 años de experiencia en tratamientos faciales."
+              placeholder={`Ej. ${bioExample(user?.tenant?.business_type)}`}
               className="w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand text-slate-800 resize-y"
               value={form.bio}
               onChange={(e) => setForm({ ...form, bio: e.target.value })}

@@ -100,7 +100,7 @@ export default function VouchersPage() {
   return (
     <div className="space-y-5 pb-10 font-sans" data-vouchers>
       <div>
-        <h1 className="flex items-center gap-2.5 text-2xl font-black text-brand-ink tracking-tight"><FileCheck2 className="w-6 h-6 text-brand-accent" /> Comprobantes</h1>
+        <h1 className="flex items-center gap-2.5 text-2xl font-black text-brand-ink tracking-tight"><FileCheck2 className="w-6 h-6 text-brand-accent" /> Pagos por revisar</h1>
         <p className="text-sm text-slate-500 font-medium">Los comprobantes de transferencia, Yape o Plin que envían los clientes al pagar en línea. Revisa que el abono esté en tu cuenta antes de aprobar: al aprobar, el pago queda registrado.</p>
       </div>
 

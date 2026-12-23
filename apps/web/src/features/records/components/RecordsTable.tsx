@@ -1,15 +1,16 @@
 'use client';
 
 import Badge from '@/app/components/common/Badge';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ClipboardList, Eye, EyeOff, FileCheck2, FilePen } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
-import { api } from '@/lib/axios';
+import { useServerList } from '@/app/components/ui/table/useServerList';
+import type { FichasSchemas } from '@/types/panel';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
-import { addDays, dateOf, formatDate, timeOf, todayISO } from '@/features/appointments/appointments';
+import { addDays, apiError, dateOf, formatDate, timeOf, todayISO } from '@/features/appointments/appointments';
 import RecordPanel from './RecordPanel';
 import { RECORD_STATUS, type CareRecord } from '../records';
 import { CustomerLink, ProfessionalLink } from '@/app/components/common/PersonLink';
@@ -30,44 +31,26 @@ export default function RecordsTable() {
   const { user, can } = useAuth();
   const canTemplates = can('record_templates.create') || can('record_templates.edit') || can('record_templates.delete');
   const vocab = useVocabulary();
-  const [records, setRecords] = useState<CareRecord[]>([]);
   const [period, setPeriod] = useState('30');
   const [dateRange, setDateRange] = useState<{ from: string; to: string } | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [openAppointmentId, setOpenAppointmentId] = useState<string | null>(null);
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const usesDependents = Boolean(user?.tenant?.dependents?.enabled);
 
-  const load = useCallback(() => {
-    const days = PERIODS.find((p) => p.id === period)!.days;
-
-    api.get<CareRecord[]>('/care-records', {
-      params: {
-        ...(dateRange ? dateRange : days ? { from: addDays(todayISO(), -(days - 1)) } : {}),
-        ...(query ? { search: query } : {}),
-      },
-    })
-      .then((res) => setRecords(Array.isArray(res.data) ? res.data : []))
-      .catch((error) => { console.error('Error al cargar fichas:', error); setRecords([]); });
-  }, [period, dateRange, query]);
-
-  useEffect(() => { load(); }, [load]);
-
-  const handleSearchChange = (value: string) => {
-    setSearchTerm(value);
-    if (searchTimer.current) clearTimeout(searchTimer.current);
-    searchTimer.current = setTimeout(() => setQuery(value.trim()), 300);
-  };
-
-  const rows = status ? records.filter((r) => r.status === status) : records;
+  const days = PERIODS.find((p) => p.id === period)!.days;
+  const list = useServerList<CareRecord, FichasSchemas['CareRecordsPage']>({
+    url: '/care-records',
+    params: { from: !dateRange && days ? addDays(todayISO(), -(days - 1)) : '', search: searchTerm.trim(), status },
+    errorMessage: (err) => apiError(err, 'No se pudieron cargar las fichas.'),
+  });
+  const counts = list.response?.counts;
 
   const metricCards: MetricCardItem[] = [
     {
       title: 'Fichas del periodo',
-      value: records.length,
+      value: counts?.all ?? 0,
       icon: <ClipboardList size={18} />,
       iconColorClass: 'text-slate-500',
       borderColorClass: !status ? 'border-slate-400 ring-2 ring-slate-400/20' : 'hover:border-slate-300',
@@ -75,7 +58,7 @@ export default function RecordsTable() {
     },
     ...CARDS.map((card) => ({
       title: card.title,
-      value: records.filter((r) => r.status === card.id).length,
+      value: card.id === 'draft' ? counts?.draft ?? 0 : counts?.locked ?? 0,
       icon: card.icon,
       iconColorClass: card.color,
       borderColorClass: status === card.id ? card.active : card.hover,
@@ -174,11 +157,11 @@ export default function RecordsTable() {
           title="Fichas de atención"
           primaryActionLabel="Plantillas de ficha"
           onPrimaryAction={canTemplates ? () => router.push('/records/templates') : undefined}
-          tabs={PERIODS.map((p) => ({ id: p.id, label: p.label, count: p.id === period ? records.length : undefined }))}
+          tabs={PERIODS.map((p) => ({ id: p.id, label: p.label, count: p.id === period && !dateRange ? counts?.all : undefined }))}
           activeTab={dateRange ? '' : period}
           onTabChange={(id) => { setPeriod(id); setStatus(''); }}
           searchTerm={searchTerm}
-          onSearchChange={handleSearchChange}
+          onSearchChange={setSearchTerm}
           filterConfigs={filterConfigs}
           filterValues={{ status }}
           onFilterChange={(_, value) => setStatus(value)}
@@ -196,14 +179,15 @@ export default function RecordsTable() {
             { id: 'professional', label: vocab.pro, value: (r) => r.professional },
             { id: 'status', label: 'Estado', value: (r) => r.status },
           ]}
-          data={rows}
+          data={list.rows}
+          server={list.server}
           getItemKey={(r) => r.id}
           entityLabel="fichas"
           metricCards={metricCards}
         />
       </div>
 
-      <RecordPanel appointmentId={openAppointmentId} onClose={() => setOpenAppointmentId(null)} onChanged={load} />
+      <RecordPanel appointmentId={openAppointmentId} onClose={() => setOpenAppointmentId(null)} onChanged={list.reload} />
     </div>
   );
 }

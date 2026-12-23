@@ -212,7 +212,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
       { name: 'Links de pago', href: '/sales/links', icon: Link2, module: 'pos', perm: 'sales.view' },
       { name: 'Boletas y facturas', href: '/invoices', icon: FileText, module: 'pos', perm: 'sales.view' },
       { name: 'Pagos', href: '/payments', icon: Coins, module: 'pos', perm: 'payments.view' },
-      { name: 'Comprobantes', href: '/payments/vouchers', icon: FileCheck2, module: 'pos', perm: 'payments.review', badge: 'payment_vouchers' },
+      { name: 'Pagos por revisar', href: '/payments/vouchers', icon: FileCheck2, module: 'pos', perm: 'payments.review', badge: 'payment_vouchers' },
       { name: 'Caja', href: '/cash', icon: Wallet, module: 'pos', perm: 'cash.view' },
       { name: 'Comisiones', href: '/commissions', icon: Percent, module: 'commissions', perm: 'commissions.view' },
     ]
@@ -258,7 +258,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
     groupName: 'Tu empresa',
     groupIcon: Building2,
     items: [
-      { name: 'Sucursales', href: '/branches', icon: Store, perm: 'branches.view' },
+      { name: 'Sedes', href: '/branches', icon: Store, perm: 'branches.view' },
       { name: 'Empresa', href: '/companies', icon: Building2, perm: 'company.view' },
       { name: 'Libro de Reclamaciones', href: '/complaints', icon: BookOpenText, perm: 'complaints.view' },
       { name: 'Usuarios y roles', href: '/users', icon: UserCog, perm: 'users.view' },

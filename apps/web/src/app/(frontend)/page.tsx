@@ -9,7 +9,7 @@ import { BusinessTypeGrid, Faq, PostCards, SignupBand } from '@/features/web/com
 import { Partners, Results, Testimonials, ThreeSteps, TrustBadges } from '@/features/web/components/HomeExtras';
 import { HeroVideoButton } from '@/features/web/components/SiteVideo';
 import SiteShell, { baseMetadata } from '@/features/web/components/SiteShell';
-import { EMPTY_CONTENT, jsonLd, money, offers, siteUrl } from '@/features/web/web';
+import { EMPTY_CONTENT, jsonLd, money, offers, organization, siteUrl } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
 import { shareImages } from '@/lib/brand';
 
@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = site.seo_title || `${site.product_name}: agenda, clientes y caja para tu negocio`;
   const description = site.seo_description || site.landing?.description || 'Agenda en línea, recordatorios, fichas, caja y reportes para negocios de servicios. Prueba gratis sin tarjeta.';
 
-  return { ...(await baseMetadata()), title: { absolute: title }, description, alternates: { canonical: '/' }, openGraph: { title, description, url: '/', images: shareImages(site.product_name) } };
+  return { ...(await baseMetadata()), title: { absolute: title }, description, alternates: { canonical: site.canonical || '/' }, robots: site.noindex ? { index: false, follow: true } : undefined, openGraph: { title, description, url: '/', images: shareImages(site.product_name) } };
 }
 
 const JOURNEY = [
@@ -58,7 +58,7 @@ export default async function HomePage() {
       description: site.seo_description || landing?.description,
       offers: offers(plans, url),
     },
-    { '@context': 'https://schema.org', '@type': 'Organization', '@id': `${url}/#organizacion`, name: site.legal_name || site.product_name, url, ...(site.email ? { email: site.email } : {}), ...(site.phone ? { telephone: site.phone } : {}) },
+    { '@context': 'https://schema.org', ...organization(site, url) },
     {
       '@context': 'https://schema.org',
       '@type': 'WebPage',

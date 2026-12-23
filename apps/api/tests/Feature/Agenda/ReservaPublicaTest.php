@@ -79,7 +79,7 @@ describe('reservar sin cuenta', function () {
             ->and($fila->customer_id)->toBe($clienta->id)
             ->and($fila->source)->toBe('online')
             ->and($fila->status)->toBe('pending')
-            ->and($cita['portal']['first_use'])->toBeTrue()
+            ->and($cita['portal']['first_access'])->toBe('document')
             ->and(DB::table('customer_consents')->where('customer_id', $clienta->id)->where('channel', 'data_processing')->value('granted'))->toBeTrue();
     });
 
@@ -96,12 +96,12 @@ describe('reservar sin cuenta', function () {
         $cita = ($this->reservar)()->assertCreated()->json();
         $correo = collect(\App\Support\PlatformMail::$outbox)->firstWhere('to', 'rosa.huaman@cliente.test');
 
-        expect($cita['portal']['invite_sent'])->toBeTrue()
-            ->and($cita['portal']['first_use'])->toBeFalse()
+        expect($cita['portal']['first_access'])->toBe('link')
             ->and($correo['body'] ?? '')->toContain('/restablecer/');
 
         $otra = ($this->reservar)(['starts_at' => $this->at($this->co->tenant, '12:00')])->assertCreated()->json();
-        expect($otra['portal']['invite_sent'])->toBeFalse();
+        expect($otra['portal'])->toBe($cita['portal'])
+            ->and(collect(\App\Support\PlatformMail::$outbox)->where('to', 'rosa.huaman@cliente.test'))->toHaveCount(1);
     });
 
     it('sin aceptar la privacidad no reserva', function () {

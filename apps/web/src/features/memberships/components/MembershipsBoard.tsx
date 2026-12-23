@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { BadgeCheck, CalendarX, Edit2, Eye, Hourglass, Trash2, Users, Wallet } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
+import { useServerList } from '@/app/components/ui/table/useServerList';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { CustomerLink } from '@/app/components/common/PersonLink';
 import { api } from '@/lib/axios';
@@ -35,30 +36,23 @@ export default function MembershipsBoard() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
 
-  const { data, error, setError, reload: load } = useLoad<MembershipsBoardData>(() => api.get<MembershipsBoardData>('/memberships').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar las membresías.'));
+  const { data, error, setError, reload: load } = useLoad<MembershipsBoardData>(() => api.get<MembershipsBoardData>('/memberships', { params: { only: 'board' } }).then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar las membresías.'));
 
-  const memberships = data?.memberships ?? [];
+  const list = useServerList<CustomerMembership, MembresiasSchemas['MembershipsPage']>({
+    url: '/memberships',
+    params: { view, search: tab === 'members' ? searchTerm.trim() : '', ...filters },
+    enabled: tab === 'members',
+    errorMessage: (err) => apiError(err, 'No se pudo cargar la lista de socios.'),
+  });
+  const counts = list.response?.counts;
   const plans = data?.plans ?? [];
   const currency = data?.currency;
   const term = searchTerm.trim().toLowerCase();
-  const active = memberships.filter((m) => m.status === 'active' || m.status === 'grace');
-  const expiring = memberships.filter((m) => m.status === 'active' && m.days_left <= 7);
-  const expired = memberships.filter((m) => m.status === 'expired');
-  const grace = memberships.filter((m) => m.status === 'grace');
-  const monthly = active.reduce((sum, m) => sum + m.price / Math.max(1, m.months), 0);
-
-  const memberRows = memberships.filter((m) =>
-    (view === 'all' || (view === 'active' && (m.status === 'active' || m.status === 'grace')) || (view === 'expiring' && m.status === 'active' && m.days_left <= 7) || (view === 'grace' && m.status === 'grace') || (view === 'expired' && m.status === 'expired')) &&
-    (!filters.status || m.status === filters.status) &&
-    (!filters.plan || m.name === filters.plan) &&
-    (!term || `${m.code} ${m.name} ${m.customer?.name ?? ''}`.toLowerCase().includes(term)),
-  );
-
   const planRows = plans.filter((p) => !term || `${p.name} ${p.benefits_text}`.toLowerCase().includes(term));
 
   const switchTab = (id: string) => { setTab(id as Tab); setSearchTerm(''); setView('all'); setError(''); setNotice(''); };
   const tabs = [
-    { id: 'members', label: 'Socios', count: memberships.length },
+    { id: 'members', label: 'Socios', count: counts?.all },
     { id: 'plans', label: 'Planes', count: plans.length },
   ];
 
@@ -92,11 +86,11 @@ export default function MembershipsBoard() {
   });
 
   const metricCards: MetricCardItem[] = tab === 'members' ? [
-    card('Socios vigentes', active.length, <Users size={18} />, 'active', 'text-brand-accent', 'border-brand-accent ring-2 ring-brand-accent/20'),
-    card('Ingreso recurrente al mes', money(monthly, currency).replace(' ', ' '), <Wallet size={18} />, null, 'text-emerald-600', 'border-emerald-500 ring-2 ring-emerald-500/20'),
-    card('Vencen en 7 días', expiring.length, <Hourglass size={18} />, 'expiring', 'text-amber-600', 'border-amber-500 ring-2 ring-amber-500/20'),
-    card('En periodo de gracia', grace.length, <Hourglass size={18} />, 'grace', grace.length ? 'text-rose-600' : 'text-slate-500', 'border-rose-500 ring-2 ring-rose-500/20'),
-    card('Vencidas', expired.length, <CalendarX size={18} />, 'expired', 'text-slate-500', 'border-slate-400 ring-2 ring-slate-400/20'),
+    card('Socios vigentes', counts?.active ?? 0, <Users size={18} />, 'active', 'text-brand-accent', 'border-brand-accent ring-2 ring-brand-accent/20'),
+    card('Ingreso recurrente al mes', money(list.response?.monthly ?? 0, currency).replace(' ', ' '), <Wallet size={18} />, null, 'text-emerald-600', 'border-emerald-500 ring-2 ring-emerald-500/20'),
+    card('Vencen en 7 días', counts?.expiring ?? 0, <Hourglass size={18} />, 'expiring', 'text-amber-600', 'border-amber-500 ring-2 ring-amber-500/20'),
+    card('En periodo de gracia', counts?.grace ?? 0, <Hourglass size={18} />, 'grace', counts?.grace ? 'text-rose-600' : 'text-slate-500', 'border-rose-500 ring-2 ring-rose-500/20'),
+    card('Vencidas', counts?.expired ?? 0, <CalendarX size={18} />, 'expired', 'text-slate-500', 'border-slate-400 ring-2 ring-slate-400/20'),
   ] : [];
 
   const memberExport: ExportColumn<CustomerMembership>[] = [
@@ -204,7 +198,7 @@ export default function MembershipsBoard() {
 
   const memberFilters: FilterConfig[] = [
     { id: 'status', label: 'Estado', type: 'select', options: (data?.options.statuses ?? []).map((s) => ({ value: s.value, label: s.label })) },
-    { id: 'plan', label: 'Plan', type: 'select', options: [...new Set(memberships.map((m) => m.name))].map((n) => ({ value: n, label: n })) },
+    { id: 'plan', label: 'Plan', type: 'select', options: (list.response?.plan_names ?? []).map((n) => ({ value: n, label: n })) },
   ];
 
   return (
@@ -232,13 +226,14 @@ export default function MembershipsBoard() {
             { id: 'customer', label: 'Socio', value: (m) => m.customer?.name ?? '' },
           ]}
           columns={memberColumns}
-          data={memberRows}
+          data={list.rows}
+          server={list.server}
           exportTitle="Membresías"
           exportScreen="memberships"
           exportFilters={view === 'all' ? [] : [`Tarjeta: ${{ active: 'Socios vigentes', expiring: 'Vencen en 7 días', grace: 'En periodo de gracia', expired: 'Vencidas' }[view]}`]}
           exportColumns={memberExport}
           getItemKey={(m) => m.id}
-          entityLabel={memberRows.length === 1 ? 'membresía' : 'membresías'}
+          entityLabel="membresías"
           metricCards={metricCards}
         />
       ) : (
@@ -267,7 +262,7 @@ export default function MembershipsBoard() {
         />
       )}
 
-      {data && tab === 'members' && memberships.length === 0 && (
+      {data && tab === 'members' && counts?.all === 0 && (
         <p className="text-sm text-slate-500 px-1">Aún no hay membresías vendidas. Crea un plan en la pestaña Planes y véndelo desde el punto de venta.</p>
       )}
       {data && tab === 'plans' && plans.length === 0 && (

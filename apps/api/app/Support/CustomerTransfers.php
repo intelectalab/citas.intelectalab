@@ -412,7 +412,7 @@ class CustomerTransfers
                 $link && $link->sale_id && DB::table('sales')->where('id', $link->sale_id)->value('notes') === PackageSales::ONLINE_NOTE => 'Paquete comprado en línea',
                 default => 'Link de pago',
             },
-            'description'      => $link?->description,
+            'description'      => $link?->description ? \Illuminate\Support\Str::ucfirst($link->description) : null,
             'link_status'      => $link?->status,
             'held_until'       => $link?->held_until ? Carbon::parse($link->held_until)->toIso8601String() : null,
             'sale'             => $sale ? ['id' => $sale->id, 'code' => $sale->code] : null,

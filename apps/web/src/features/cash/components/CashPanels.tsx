@@ -268,7 +268,7 @@ export function CloseCashPanel({ session, registerName, tolerance, onClose, onSa
           <div>
             <label className={labelClass} htmlFor="close-notes">Observaciones{needsNote ? ' *' : ''}</label>
             <textarea id="close-notes" rows={3} maxLength={500} placeholder={needsNote ? 'Explica a qué se debe la diferencia' : 'Opcional'} className={inputClass} value={notes} onChange={(e) => setNotes(e.target.value)} />
-            {needsNote && <p className="text-xs text-slate-500 mt-1.5">Con una diferencia mayor que {money(tolerance, session?.currency)} hay que explicarla, y la administración recibe un aviso.</p>}
+            {needsNote && <p className="text-xs text-slate-500 mt-1.5">{tolerance > 0 ? `Una diferencia mayor que ${money(tolerance, session?.currency)} hay que explicarla,` : 'Cualquier diferencia hay que explicarla,'} y la administración recibe un aviso.</p>}
           </div>
 
           {error && <p role="alert" className={errorClass}>{error}</p>}

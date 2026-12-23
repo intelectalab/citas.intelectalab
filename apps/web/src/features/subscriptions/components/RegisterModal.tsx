@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/axios';
+import { enterPanel, measure } from '@/features/web/measure';
 import type { AccesosSchemas, RubrosSchemas, SitioSchemas } from '@/types/panel';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
@@ -16,6 +17,7 @@ interface Plan {
   currency_symbol?: string;
   id: string;
   name: string;
+  slug?: string;
   price_monthly: number;
   features?: Record<string, any>;
 }
@@ -112,6 +114,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const turnstileBox = useRef<HTMLDivElement | null>(null);
   const turnstileId = useRef<string | null>(null);
+  const started = useRef(false);
 
   const loadFormToken = () => {
     api.get<AccesosSchemas['SignupStart']>('/register-tenant/start')
@@ -125,6 +128,13 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
   useEffect(() => {
     if (isOpen) loadFormToken();
   }, [isOpen]);
+
+  const planKey = selectedPlan ? selectedPlan.slug ?? selectedPlan.name : '';
+  useEffect(() => {
+    if (!isOpen || !planKey || started.current) return;
+    started.current = true;
+    measure('start_signup', { plan: planKey });
+  }, [isOpen, planKey]);
 
   useEffect(() => {
     if (!isOpen || modalStep !== 2 || !siteKey) return;
@@ -252,7 +262,8 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
         if (userData) {
           localStorage.setItem('user', JSON.stringify(userData));
         }
-        router.push('/home');
+        await measure('sign_up', { plan: selectedPlan.slug ?? selectedPlan.name, business_type: selectedBusinessType?.slug });
+        enterPanel('/home', (path) => router.push(path));
       }
     } catch (err: any) {
       const data = err.response?.data ?? {};
@@ -596,7 +607,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
             )}
 
             <p data-trial-note className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
-              Empiezas con una prueba gratis, sin tarjeta. Cuando quieras quedarte, activas tu plan desde Mi empresa.
+              Empiezas con una prueba gratis, sin tarjeta. Cuando quieras quedarte, activas tu plan desde la pantalla Empresa.
             </p>
 
             <div className="flex items-center justify-between pt-3">
@@ -616,7 +627,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <>
-                    <span>Finalizar y Acceder</span>
+                    <span>Finalizar y entrar</span>
                     <ArrowRight className="w-3.5 h-3.5 text-brand-soft" />
                   </>
                 )}

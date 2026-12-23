@@ -26,7 +26,8 @@ import type { Consents } from '@/features/messages/messages';
 import { ProfessionalLink } from '@/app/components/common/PersonLink';
 import { PagedList } from '@/app/components/common/Pager';
 import { useAppointmentPanels } from '@/features/appointments/components/useAppointmentPanels';
-import { RELEASED, dateOf, formatDate, formatMinutes, statusStyle, timeOf, todayISO, type Appointment } from '@/features/appointments/appointments';
+import { LoadError } from '@/app/components/common/Alert';
+import { RELEASED, apiError, dateOf, formatDate, formatMinutes, statusStyle, timeOf, todayISO, type Appointment } from '@/features/appointments/appointments';
 import { RECORD_STATUS, type CareRecord } from '@/features/records/records';
 import DependentAlert from './DependentAlert';
 import type { CustomerDependent } from './CustomerDependents';
@@ -61,6 +62,10 @@ export default function CustomerDetail() {
   const [forgiving, setForgiving] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [records, setRecords] = useState<CareRecord[]>([]);
+  const [appointmentsState, setAppointmentsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [recordsState, setRecordsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [appointmentsError, setAppointmentsError] = useState('');
+  const [recordsError, setRecordsError] = useState('');
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -82,13 +87,13 @@ export default function CustomerDetail() {
   const loadHistory = useCallback(() => {
     if (usesAgenda) {
       api.get('/appointments', { params: { customer_id: params.id } })
-        .then((res) => setAppointments(Array.isArray(res.data) ? res.data : []))
-        .catch(() => setAppointments([]));
+        .then((res) => { setAppointments(Array.isArray(res.data) ? res.data : []); setAppointmentsState('ready'); })
+        .catch((err) => { setAppointments([]); setAppointmentsState('error'); setAppointmentsError(apiError(err, 'No se pudieron cargar las citas.')); });
     }
     if (usesRecords) {
       api.get('/care-records', { params: { customer_id: params.id } })
-        .then((res) => setRecords(Array.isArray(res.data) ? res.data : []))
-        .catch(() => setRecords([]));
+        .then((res) => { setRecords(Array.isArray(res.data) ? res.data : []); setRecordsState('ready'); })
+        .catch((err) => { setRecords([]); setRecordsState('error'); setRecordsError(apiError(err, 'No se pudieron cargar las fichas.')); });
     }
   }, [params.id, usesAgenda, usesRecords]);
 
@@ -225,6 +230,11 @@ export default function CustomerDetail() {
     { id: 'time', title: 'Tiempo promedio', value: formatMinutes(averageMinutes), note: measured.length ? `En ${measured.length} ${measured.length === 1 ? 'atención medida' : 'atenciones medidas'}` : 'Sin atenciones medidas', icon: <Timer size={18} />, color: 'text-teal-600' },
     ...(usesRecords ? [{ id: 'records', title: 'Fichas', value: String(records.length), note: `${records.filter((r) => r.status !== 'draft').length} firmadas`, icon: <ClipboardList size={18} />, color: 'text-violet-600' }] : []),
   ];
+
+  const shownStats = stats.map((stat) => {
+    const failed = stat.id === 'records' ? recordsState === 'error' : appointmentsState === 'error';
+    return failed ? { ...stat, value: '—', note: 'No se pudo cargar' } : stat;
+  });
 
   const appointmentRow = (a: Appointment) => (
     <li key={a.id} className="flex items-center gap-3 px-5 py-3 hover:bg-slate-50 transition-colors">
@@ -399,7 +409,7 @@ export default function CustomerDetail() {
 
         <div className="xl:col-span-2 space-y-5">
         <div className={`grid grid-cols-2 gap-4 ${stats.length > 4 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
-          {stats.map((stat) => (
+          {shownStats.map((stat) => (
             <button
               key={stat.id}
               type="button"
@@ -470,7 +480,11 @@ export default function CustomerDetail() {
               )}
               {historyError && <p role="alert" className="mt-2 text-xs text-red-600">{historyError}</p>}
             </div>
-            {records.length === 0 ? (
+            {recordsState === 'error' ? (
+              <LoadError message={recordsError} onRetry={loadHistory} className="mx-6 mb-6" />
+            ) : recordsState === 'loading' ? (
+              <p className="px-6 pb-6 text-sm text-slate-500">Cargando…</p>
+            ) : records.length === 0 ? (
               <p className="px-6 pb-6 text-sm text-slate-500">Aún no tiene fichas de atención.</p>
             ) : (
               <div className="border-t border-slate-100 flex flex-col">
@@ -516,7 +530,11 @@ export default function CustomerDetail() {
               <SectionTitle><CalendarDays className="w-4 h-4 text-brand-accent" /> Citas</SectionTitle>
               <p className="text-xs text-slate-500 font-medium mt-1">Haz clic en una cita para ver su detalle. Las tarjetas de arriba filtran esta lista.</p>
             </div>
-            {appointments.length === 0 ? (
+            {appointmentsState === 'error' ? (
+              <LoadError message={appointmentsError} onRetry={loadHistory} className="mx-6 mb-6" />
+            ) : appointmentsState === 'loading' ? (
+              <p className="px-6 pb-6 text-sm text-slate-500">Cargando…</p>
+            ) : appointments.length === 0 ? (
               <p className="px-6 pb-6 text-sm text-slate-500">Aún no tiene citas.</p>
             ) : focus && FOCUS_TITLES[focus] ? (
               <div className="border-t border-slate-100 flex flex-col" data-list="focus">

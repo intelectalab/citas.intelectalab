@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
-import { siteUrl, webGet } from '@/features/web/web';
+import { webGet } from '@/features/web/api';
+import { isMainAddress, siteUrl } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
 import { marketSitemap } from '@/features/marketplace/public/load';
 
@@ -15,7 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const date = (value: string | null | undefined) => (value ? new Date(value) : undefined);
 
   return [
-    { url, changeFrequency: 'weekly', priority: 1 },
+    ...(site.noindex || !isMainAddress(site, url) ? [] : [{ url, changeFrequency: 'weekly' as const, priority: 1 }]),
     { url: `${url}/precios`, lastModified: date(data?.plans_updated_at), changeFrequency: 'weekly', priority: 0.9 },
     { url: `${url}/rubros`, changeFrequency: 'monthly', priority: 0.8 },
     ...(data?.business_types ?? []).map((type) => ({ url: `${url}/rubros/${type.slug}`, lastModified: date(type.updated_at), changeFrequency: 'monthly' as const, priority: 0.8 })),

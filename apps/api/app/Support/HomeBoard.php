@@ -143,6 +143,7 @@ class HomeBoard
 
         if ($tenant->hasModule('memberships') && $user->allows('memberships.view')) {
             $add('memberships_ending', DB::table('memberships')->where('tenant_id', $tenant->id)->whereIn('status', Memberships::ALIVE)
+                ->when($limit, fn ($q, $id) => $q->where(fn ($w) => $w->whereNull('branch_id')->orWhere('branch_id', $id)))
                 ->where('ends_at', '>=', $dayStart->toDateString())->where('ends_at', '<=', $dayStart->copy()->addDays(5)->toDateString())->count(), '/memberships');
         }
 

@@ -15,6 +15,7 @@ use App\Support\Audit;
 use App\Support\Cash;
 use App\Support\Currency;
 use App\Support\Inactive;
+use App\Support\ListPage;
 use App\Support\PackageCancellation;
 use App\Support\PackageDates;
 use App\Support\Packages;
@@ -66,9 +67,14 @@ class PackageController extends AppointmentController
         $user = $request->user();
         $customerId = $request->validate(['customer_id' => 'nullable|uuid'])['customer_id'] ?? null;
 
-        $packages = DB::table('customer_packages')
+        if (ListPage::wanted($request)) {
+            return response()->json($this->page($request, $tenant, $customerId));
+        }
+
+        $packages = $request->input('only') === 'board' ? collect() : DB::table('customer_packages')
             ->where('tenant_id', $tenant->id)
             ->when($customerId, fn ($q, $id) => $q->where('customer_id', $id))
+            ->tap($this->inBranch($request, $customerId, 'branch_id'))
             ->orderByDesc('purchased_at')
             ->limit(1000)
             ->get();
@@ -88,6 +94,59 @@ class PackageController extends AppointmentController
             ],
             'allow_overdraw' => Packages::overdraw($tenant),
         ]);
+    }
+
+    private function inBranch(Request $request, ?string $customerId, string $column): \Closure
+    {
+        $branch = $customerId ? null : Access::branchLimit($request->user());
+
+        return fn ($query) => $query->when($branch, fn ($q, $id) => $q->where(fn ($w) => $w->where($column, $id)->orWhereNull($column)));
+    }
+
+    private function page(Request $request, Tenant $tenant, ?string $customerId): array
+    {
+        $validated = $request->validate([
+            'view'   => 'nullable|in:all,active,pending,expiring',
+            'status' => ['nullable', Rule::in(array_keys(Packages::STATUS_LABELS))],
+            'search' => 'nullable|string|max:100',
+        ]);
+
+        $sessions = DB::table('customer_package_items')
+            ->where('tenant_id', $tenant->id)
+            ->groupBy('customer_package_id')
+            ->selectRaw('customer_package_id, sum(sessions_total) as total, sum(sessions_used) as used');
+        $base = DB::table('customer_packages as k')
+            ->leftJoinSub($sessions, 'n', 'n.customer_package_id', '=', 'k.id')
+            ->where('k.tenant_id', $tenant->id)
+            ->when($customerId, fn ($q, $id) => $q->where('k.customer_id', $id))
+            ->tap($this->inBranch($request, $customerId, 'k.branch_id'));
+        $soon = now()->addDays(31)->toIso8601String();
+        $left = 'coalesce(n.total, 0) - coalesce(n.used, 0)';
+        $counts = (clone $base)->selectRaw("count(*) as \"all\",
+            count(*) filter (where k.status = 'active') as active,
+            count(*) filter (where k.status = 'active' and k.expires_at < ?) as expiring,
+            coalesce(sum(greatest(0, {$left})) filter (where k.status = 'active'), 0) as sessions,
+            coalesce(sum(round(k.price * ({$left}) / n.total, 2)) filter (where k.status = 'active' and {$left} > 0), 0) as pending_value", [$soon])->first();
+
+        $view = $validated['view'] ?? 'all';
+        $customer = "coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '')";
+        $query = $base
+            ->leftJoin('customers as c', 'c.id', '=', 'k.customer_id')
+            ->select('k.*')
+            ->when($view !== 'all', fn ($q) => $q->where('k.status', 'active'))
+            ->when($view === 'pending', fn ($q) => $q->whereRaw("{$left} > 0"))
+            ->when($view === 'expiring', fn ($q) => $q->where('k.expires_at', '<', $soon))
+            ->when($validated['status'] ?? null, fn ($q, $status) => $q->where('k.status', $status));
+        ListPage::dates($query, $request, 'purchased_at', 'k.purchased_at', $tenant->zone());
+        ListPage::dates($query, $request, 'expires_at', 'k.expires_at', $tenant->zone());
+        ListPage::search($query, $request, ['k.code', 'k.name', $customer]);
+        ListPage::sort($query, $request, ['purchased_at' => 'k.purchased_at', 'expires_at' => 'k.expires_at', 'left' => $left, 'customer' => $customer], 'k.purchased_at');
+        $query->orderBy('k.id');
+
+        return ListPage::run($query, $request, fn ($rows) => Packages::presentMany($rows)) + [
+            'counts'        => ['all' => (int) $counts->all, 'active' => (int) $counts->active, 'expiring' => (int) $counts->expiring, 'sessions' => (int) $counts->sessions],
+            'pending_value' => round((float) $counts->pending_value, 2),
+        ];
     }
 
     public function overdrawRule(Request $request)

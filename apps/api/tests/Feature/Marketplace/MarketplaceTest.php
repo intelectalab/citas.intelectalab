@@ -428,9 +428,9 @@ describe('la foto de la reseña', function () {
         $backup->id = (string) Str::uuid();
         $backup->tenant_id = $this->co->tenant->id;
         $capturado = \App\Support\Backups\Attachments::capture($backup, "backups/{$this->co->tenant->id}/prueba");
-        $manifiesto = json_decode((string) \App\Support\Files::disk()->get($capturado['path']), true);
+        $manifiesto = \App\Support\Backups\Attachments::parse(\App\Support\Files::disk()->get($capturado['path']))['files'];
 
-        expect(array_keys($manifiesto))->toContain(substr($path, strlen("care-records/{$this->co->tenant->id}/")));
+        expect(array_keys($manifiesto))->toContain('care-records/' . substr($path, strlen("care-records/{$this->co->tenant->id}/")));
     });
 });
 

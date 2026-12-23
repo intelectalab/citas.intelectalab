@@ -727,6 +727,7 @@ export interface components {
             branch: components["schemas"]["BranchOption"] | null;
             extra_branches?: components["schemas"]["BranchOption"][];
             professional_id: string | null;
+            professional_inactive?: boolean;
             granted?: number;
             revoked?: number;
             created_at?: string;

@@ -27,7 +27,7 @@ beforeEach(function () {
     ]);
 });
 
-it('a quien reserva con el DNI de otra clienta no le muestra su correo ni le dice que la contraseña es el DNI', function () {
+it('a quien reserva con el DNI de otra clienta no le muestra su correo ni le dice que ya es clienta', function () {
     $duena = $this->customer($this->co->tenant, 'Rosa', 'Huamán');
     DB::table('customers')->where('id', $duena->id)->update(['document_number' => '45678912', 'email' => 'rosa.verdadera@cliente.test', 'must_change_password' => true]);
 
@@ -35,25 +35,22 @@ it('a quien reserva con el DNI de otra clienta no le muestra su correo ni le dic
     $texto = $respuesta->getContent();
 
     expect($texto)->not->toContain('rosa.verdadera@cliente.test')
-        ->and($respuesta->json('portal.first_use'))->toBeFalse()
-        ->and($respuesta->json('portal.known'))->toBeTrue()
-        ->and($respuesta->json('portal.email'))->toBe('ro•••@cl•••.test');
+        ->and($texto)->not->toContain('ro•••')
+        ->and($respuesta->json('portal'))->toBe(['email' => 'otra.persona@extrana.test', 'first_access' => 'document']);
 });
 
-it('si quien reserva escribió el mismo correo, se lo repite, pero sin la pista de la contraseña', function () {
+it('si quien reserva escribió el mismo correo, se lo repite igual que a cualquiera', function () {
     $duena = $this->customer($this->co->tenant, 'Rosa', 'Huamán');
     DB::table('customers')->where('id', $duena->id)->update(['document_number' => '45678912', 'email' => 'rosa.verdadera@cliente.test', 'must_change_password' => true]);
 
     $respuesta = ($this->reservar)(['email' => 'Rosa.Verdadera@cliente.test'])->assertCreated();
 
-    expect($respuesta->json('portal.email'))->toBe('rosa.verdadera@cliente.test')
-        ->and($respuesta->json('portal.first_use'))->toBeFalse();
+    expect($respuesta->json('portal'))->toBe(['email' => 'Rosa.Verdadera@cliente.test', 'first_access' => 'document']);
 });
 
 it('a una clienta nueva le muestra su correo y que la primera vez entra con su documento', function () {
     $respuesta = ($this->reservar)()->assertCreated();
 
     expect($respuesta->json('portal.email'))->toBe('otra.persona@extrana.test')
-        ->and($respuesta->json('portal.first_use'))->toBeTrue()
-        ->and($respuesta->json('portal.known'))->toBeFalse();
+        ->and($respuesta->json('portal.first_access'))->toBe('document');
 });

@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, CalendarClock, Clock } from 'lucide-react';
 import { CompanyBlogShell, CompanyPostCards, companyBlogPost } from '@/features/booking/components/CompanyBlog';
 import CountPostView from '@/features/booking/components/CountPostView';
-import { jsonLd, shortDate, siteOfSlug } from '@/features/web/web';
+import { siteOfSlug } from '@/features/web/api';
+import { jsonLd, shortDate } from '@/features/web/web';
 import { sanitizeHtml } from '@/lib/richText';
 
 export const revalidate = 60;

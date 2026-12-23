@@ -49,6 +49,16 @@ class Cash
             ->get(['s.id', 's.opened_by', 'r.name as register_name']);
     }
 
+    public static function choices(string $tenantId, string $branchId): array
+    {
+        $sessions = self::openSessions($tenantId, $branchId);
+        $names = DB::table('users')->where('tenant_id', $tenantId)->whereIn('id', $sessions->pluck('opened_by')->filter()->unique())->get(['id', 'first_name', 'last_name'])->keyBy('id');
+
+        return $sessions->map(fn ($s) => [
+            'id' => $s->id, 'register_name' => $s->register_name, 'opened_by_name' => isset($names[$s->opened_by]) ? Person::name($names[$s->opened_by]) : null,
+        ])->values()->all();
+    }
+
     public static function present(object $session, bool $withMovements = false): array
     {
         $currency = $session->currency ?? Currency::DEFAULT;

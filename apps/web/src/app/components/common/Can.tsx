@@ -11,10 +11,12 @@ export const noPermission = (what?: string) =>
     ? `Tu cuenta no tiene permiso para ${what}. Pídeselo a quien administra tu empresa.`
     : 'Tu cuenta no tiene permiso para esto. Pídeselo a quien administra tu empresa.';
 
+export const LOADING_ACCESS = 'Un momento: estamos cargando los permisos de tu cuenta.';
+
 export function useCan(permission: string, what?: string) {
-  const { can } = useAuth();
+  const { can, user, loading } = useAuth();
   const { readOnly, reason: readOnlyReason } = useReadOnly();
-  if (!can(permission)) return { allowed: false, reason: noPermission(what) };
+  if (!can(permission)) return { allowed: false, reason: loading && !user ? LOADING_ACCESS : noPermission(what) };
   if (readOnly && isWritePermission(permission)) return { allowed: false, reason: readOnlyReason };
   return { allowed: true, reason: '' };
 }

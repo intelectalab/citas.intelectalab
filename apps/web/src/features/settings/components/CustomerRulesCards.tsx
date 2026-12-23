@@ -8,7 +8,7 @@ import Switch from '@/app/components/common/Switch';
 import { currencySymbol } from '@/lib/currency';
 import OptionCard from '@/app/components/common/OptionCard';
 import Select from '@/app/components/common/Select';
-import type { Vocabulary } from '@/hooks/useVocabulary';
+import { useVocabulary, type Vocabulary } from '@/hooks/useVocabulary';
 
 interface LoyaltyRulesCardProps {
   loyaltyRules: { pointsEnabled: boolean; amountPerPoint: string; pointValue: string; minRedeemPoints: string; pointsValidityDays: string; giftCardsEnabled: boolean; giftCardValidityDays: string; vipMultiplier: string; };
@@ -20,6 +20,10 @@ interface LoyaltyRulesCardProps {
 }
 
 export function LoyaltyRulesCard({ loyaltyRules, setMessage, setLoyaltyRules, Math, Number, saveBar }: LoyaltyRulesCardProps) {
+  const vocab = useVocabulary();
+  const client = vocab.client.toLowerCase();
+  const clients = vocab.clients.toLowerCase();
+
   return (
     <section className={cardClass} data-card="loyalty-rules">
       <div>
@@ -27,7 +31,7 @@ export function LoyaltyRulesCard({ loyaltyRules, setMessage, setLoyaltyRules, Ma
           <Gift className="w-4 h-4 text-brand-accent" /> Puntos y gift cards
         </SectionTitle>
         <p className="text-xs text-slate-500 font-medium mt-1">
-          Cómo acumulan y canjean puntos tus clientes al pagar, y cuál es la vigencia por defecto de las tarjetas de regalo.
+          Cómo acumulan y canjean puntos tus {clients} al pagar, y cuál es la vigencia por defecto de las tarjetas de regalo.
         </p>
       </div>
 
@@ -35,7 +39,7 @@ export function LoyaltyRulesCard({ loyaltyRules, setMessage, setLoyaltyRules, Ma
         <div>
           <span className="block text-sm font-semibold text-slate-800">Acumular y canjear puntos por compras</span>
           <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">
-            Cada vez que una venta con cliente asignado queda pagada, el cliente suma puntos automáticamente y puede usarlos como medio de pago en sus próximas compras.
+            Cada vez que una venta con {client} {vocab.pick('client', 'asignado', 'asignada')} queda pagada, {vocab.pick('client', 'el', 'la')} {client} suma puntos automáticamente y puede usarlos como medio de pago en sus próximas compras.
           </span>
         </div>
         <Switch
@@ -48,7 +52,7 @@ export function LoyaltyRulesCard({ loyaltyRules, setMessage, setLoyaltyRules, Ma
       {loyaltyRules.pointsEnabled && (
         <div className="space-y-4 pt-4 border-t border-slate-100">
           <div className="flex flex-wrap items-center gap-3">
-            <label htmlFor="loyalty-amount-per-point" className="text-sm font-semibold text-slate-800">El cliente gana 1 punto por cada</label>
+            <label htmlFor="loyalty-amount-per-point" className="text-sm font-semibold text-slate-800">{vocab.pick('client', 'El', 'La')} {client} gana 1 punto por cada</label>
             <span className="text-sm font-semibold text-slate-600">{currencySymbol()}</span>
             <input
               id="loyalty-amount-per-point"
@@ -109,7 +113,7 @@ export function LoyaltyRulesCard({ loyaltyRules, setMessage, setLoyaltyRules, Ma
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <label htmlFor="loyalty-vip-multiplier" className="text-sm font-semibold text-slate-800">Los clientes VIP ganan</label>
+            <label htmlFor="loyalty-vip-multiplier" className="text-sm font-semibold text-slate-800">{vocab.pick('client', 'Los', 'Las')} {clients} VIP ganan</label>
             <input
               id="loyalty-vip-multiplier"
               inputMode="decimal"
@@ -168,6 +172,8 @@ interface QuoteRulesCardProps {
 }
 
 export function QuoteRulesCard({ quoteRules, setMessage, setQuoteRules, vocab, saveBar }: QuoteRulesCardProps) {
+  const client = vocab.client.toLowerCase();
+
   return (
     <section className={cardClass} data-card="quote-rules">
       <div>
@@ -175,7 +181,7 @@ export function QuoteRulesCard({ quoteRules, setMessage, setQuoteRules, vocab, s
           <FileText className="w-4 h-4 text-brand-accent" /> Presupuestos y planes de tratamiento
         </SectionTitle>
         <p className="text-xs text-slate-500 font-medium mt-1">
-          Cómo se arman, cuánto duran y qué ocurre cuando un cliente aprueba un presupuesto o plan de tratamiento.
+          Cómo se arman, cuánto duran y qué ocurre cuando {vocab.pick('client', 'un', 'una')} {client} aprueba un presupuesto o plan de tratamiento.
         </p>
       </div>
 
@@ -223,7 +229,7 @@ export function QuoteRulesCard({ quoteRules, setMessage, setQuoteRules, vocab, s
 
       <div className="flex items-center justify-between gap-4 pt-4 border-t border-slate-100" data-rule="portal-accept">
         <div>
-          <span className="block text-sm font-semibold text-slate-800">El {vocab.client.toLowerCase()} puede aceptar o rechazar el presupuesto desde su portal</span>
+          <span className="block text-sm font-semibold text-slate-800">{vocab.pick('client', 'El', 'La')} {client} puede aceptar o rechazar el presupuesto desde su portal</span>
           <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">
             Ve los presupuestos que marques como &quot;Enviado&quot;, con su PDF. Si acepta, se aprueba igual que desde aquí; si no le interesa, te deja el motivo.
           </span>
@@ -261,13 +267,13 @@ export function QuoteRulesCard({ quoteRules, setMessage, setQuoteRules, vocab, s
         />
         <span className="text-sm text-slate-600">días.</span>
         <span className="w-full text-xs text-slate-500">
-          El presupuesto aprobado se convierte en un paquete con sus sesiones, que se descuentan solas al atender cada cita. Si el cliente no asiste o cancela tarde, la sesión no se pierde.
+          El presupuesto aprobado se convierte en un paquete con sus sesiones, que se descuentan solas al atender cada cita. Si {vocab.pick('client', 'el', 'la')} {client} no asiste o cancela tarde, la sesión no se pierde.
         </span>
       </div>
 
       <div className="space-y-2 pt-4 border-t border-slate-100">
         <span className="block text-sm font-semibold text-slate-800">Si se anula un presupuesto ya aprobado</span>
-        <span className="block text-xs text-slate-500">Cómo se cobra lo que el cliente ya usó. Los productos y otros cargos del presupuesto se cobran completos.</span>
+        <span className="block text-xs text-slate-500">Cómo se cobra lo que {vocab.pick('client', 'el', 'la')} {client} ya usó. Los productos y otros cargos del presupuesto se cobran completos.</span>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3" role="radiogroup" aria-label="Si se anula un presupuesto ya aprobado">
           {QUOTE_CANCEL_OPTIONS.map((option) => {
             const chosen = quoteRules.cancelPolicy === option.id;
@@ -345,6 +351,9 @@ interface PaymentRulesCardProps {
 }
 
 export function PaymentRulesCard({ paymentRules, setMessage, setPaymentRules, data, saveBar }: PaymentRulesCardProps) {
+  const vocab = useVocabulary();
+  const client = vocab.client.toLowerCase();
+
   return (
     <section className={cardClass} data-card="payment-rules">
       <div>
@@ -360,7 +369,7 @@ export function PaymentRulesCard({ paymentRules, setMessage, setPaymentRules, da
         <label htmlFor="link-hours" className="text-sm font-semibold text-slate-800">Un link de pago vence</label>
         <input id="link-hours" inputMode="numeric" data-rule="link_hours" value={paymentRules.linkHours} onChange={(e) => { setMessage(null); setPaymentRules({ ...paymentRules, linkHours: e.target.value.replace(/\D/g, '').slice(0, 3) }); }} className={hoursInput} />
         <span className="text-sm text-slate-600">horas después de crearlo.</span>
-        <span className="w-full text-xs text-slate-500">Pasado ese tiempo el cliente ya no puede pagar con ese link y hay que crearle uno nuevo.</span>
+        <span className="w-full text-xs text-slate-500">Pasado ese tiempo {vocab.pick('client', 'el', 'la')} {client} ya no puede pagar con ese link y hay que crearle uno nuevo.</span>
       </div>
 
       {data.payment_rules?.booking && (
@@ -376,7 +385,7 @@ export function PaymentRulesCard({ paymentRules, setMessage, setPaymentRules, da
           {paymentRules.requireDeposit && (
             <>
               <div className="flex flex-wrap items-center gap-3" data-row="deposit-minutes">
-                <label htmlFor="deposit-minutes" className="text-sm font-semibold text-slate-800">El cliente tiene</label>
+                <label htmlFor="deposit-minutes" className="text-sm font-semibold text-slate-800">{vocab.pick('client', 'El', 'La')} {client} tiene</label>
                 <input id="deposit-minutes" inputMode="numeric" data-rule="deposit_minutes" value={paymentRules.depositMinutes} onChange={(e) => { setMessage(null); setPaymentRules({ ...paymentRules, depositMinutes: e.target.value.replace(/\D/g, '').slice(0, 4) }); }} className={hoursInput} />
                 <span className="text-sm text-slate-600">minutos para pagar el adelanto.</span>
                 <span className="w-full text-xs text-slate-500">
@@ -397,7 +406,7 @@ export function PaymentRulesCard({ paymentRules, setMessage, setPaymentRules, da
                 <span className="block text-sm font-semibold text-slate-800">Si cancela a tiempo, el adelanto</span>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3" role="radiogroup" aria-label="Si cancela a tiempo, el adelanto">
                   {([
-                    { id: 'credit', title: 'Queda como saldo a favor', hint: 'El cliente lo usa en su próxima compra o cita. Lo ve en su portal y el equipo lo ve en su ficha y al cobrar.', icon: <Wallet size={18} /> },
+                    { id: 'credit', title: 'Queda como saldo a favor', hint: `${vocab.pick('client', 'El', 'La')} ${client} lo usa en su próxima compra o cita. Lo ve en su portal y el equipo lo ve en su ficha y al cobrar.`, icon: <Wallet size={18} /> },
                     { id: 'refund', title: 'Se le devuelve el dinero', hint: 'Te llega un aviso de «Adelanto por devolver» y lo devuelves desde la venta.', icon: <Coins size={18} /> },
                   ] as const).map((option) => {
                     const chosen = paymentRules.onCancel === option.id;

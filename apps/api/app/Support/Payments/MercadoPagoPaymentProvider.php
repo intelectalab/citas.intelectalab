@@ -166,7 +166,7 @@ class MercadoPagoPaymentProvider implements PaymentProvider
         ];
     }
 
-    public function refund(object $payment, float $amount): array
+    public function refund(object $payment, float $amount, ?string $key = null): array
     {
         $orderId = (string) ($payment->external_reference ?? '');
 
@@ -193,13 +193,38 @@ class MercadoPagoPaymentProvider implements PaymentProvider
             ? []
             : ['transactions' => [['id' => $transaction['id'], 'amount' => MercadoPagoClient::money($amount)]]];
 
-        $result = $client->call('post', '/v1/orders/' . rawurlencode($orderId) . '/refund', $body, (string) Str::uuid());
+        $result = $client->call('post', '/v1/orders/' . rawurlencode($orderId) . '/refund', $body, $key ?? (string) Str::uuid());
+        $repeated = $result['status'] === 409 && str_contains((string) json_encode($result['data']), 'idempotency_key');
 
         return [
             'ok'          => $result['ok'],
+            'uncertain'   => $repeated || RefundOutcome::uncertain($result),
             'external_id' => $result['ok'] ? (string) ($result['data']['transactions']['refunds'][0]['id'] ?? $orderId) : null,
             'message'     => $result['ok'] ? 'Mercado Pago devolvió el dinero al cliente.' : $result['message'],
         ];
+    }
+
+    public function refunded(object $payment): ?float
+    {
+        $orderId = (string) ($payment->external_reference ?? '');
+        $order = $orderId !== '' ? $this->client()->call('get', '/v1/orders/' . rawurlencode($orderId)) : ['ok' => false];
+
+        if (!$order['ok'] || !$order['data']) {
+            return null;
+        }
+
+        $refunds = collect($order['data']['transactions']['refunds'] ?? [])->filter(fn ($refund) => is_array($refund) && !in_array($refund['status'] ?? '', self::FAILED, true));
+
+        if ($refunds->isNotEmpty()) {
+            return round((float) $refunds->sum(fn ($refund) => (float) ($refund['amount'] ?? 0)), 2);
+        }
+
+        return ($order['data']['status'] ?? null) === 'refunded' ? round((float) ($order['data']['total_paid_amount'] ?? 0), 2) : null;
+    }
+
+    public function repeatsRefundsSafely(): bool
+    {
+        return true;
     }
 
     public function parse(Request $request): ?array

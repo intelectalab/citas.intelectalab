@@ -62,12 +62,14 @@ export default function BlocksTable() {
   const [resolveResult, setResolveResult] = useState<ResolveOutcome | null>(null);
   const [holidayCount, setHolidayCount] = useState<number | undefined>(undefined);
 
+  const [loadError, setLoadError] = useState('');
+
   const load = useCallback(() => {
     if (period === HOLIDAYS_TAB) return;
 
     api.get<SedesSchemas['Block'][]>('/availability-blocks', { params: { period, ...(period === 'past' && pastRange ? { from: pastRange.from, to: addDays(pastRange.to, 1) } : {}) } })
-      .then((res) => setBlocks(Array.isArray(res.data) ? res.data : []))
-      .catch((error) => { console.error('Error al cargar bloqueos:', error); setBlocks([]); });
+      .then((res) => { setLoadError(''); setBlocks(Array.isArray(res.data) ? res.data : []); })
+      .catch((error) => { setLoadError(apiError(error, 'No se pudieron cargar los bloqueos.')); setBlocks([]); });
   }, [period, pastRange]);
 
   const openReview = useCallback((id: string) => {
@@ -293,6 +295,8 @@ export default function BlocksTable() {
     <div className="space-y-6 mb-8">
       <div className="mb-6">
         <DataTable<Block>
+          loadError={loadError}
+          onRetry={load}
           title="Bloqueos y ausencias"
           primaryActionLabel="Nuevo bloqueo"
           onPrimaryAction={() => { setEditing(null); setFormOpen(true); }} primaryPermission="blocks.create"

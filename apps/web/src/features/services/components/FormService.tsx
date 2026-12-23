@@ -310,7 +310,7 @@ export default function FormService({
       <FormDrawer
         isOpen={isOpen}
         onClose={onClose}
-        title={isEditing ? 'Editar Servicio' : 'Nuevo Servicio'}
+        title={isEditing ? 'Editar servicio' : 'Nuevo servicio'}
         subtitle="Complete los detalles de duración, precios y estados del servicio."
         icon={<Briefcase size={20} />}
       >

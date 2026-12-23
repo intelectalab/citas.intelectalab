@@ -12,6 +12,7 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { PagedList } from '@/app/components/common/Pager';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
+import { useVocabulary } from '@/hooks/useVocabulary';
 import type { EmpresaSchemas } from '@/types/panel';
 
 type Action = EmpresaSchemas['MigrationAction'];
@@ -31,10 +32,11 @@ const ORDER = [
   { value: 'services', label: 'Servicios', hint: 'Nombre, duración y precio.' },
   { value: 'professionals', label: 'Profesionales', hint: 'Quién atiende y qué servicios hace.' },
   { value: 'appointments', label: 'Citas', hint: 'Historial y citas futuras.' },
-  { value: 'balances', label: 'Saldos y puntos', hint: 'Saldo a favor y puntos de cada cliente.' },
+  { value: 'balances', label: 'Saldos y puntos', hint: 'Saldo a favor y puntos de cada persona.' },
 ];
 
 export default function DataMigration() {
+  const vocab = useVocabulary();
   const inputRef = useRef<HTMLInputElement>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [ready, setReady] = useState(true);
@@ -121,7 +123,7 @@ export default function DataMigration() {
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4 xl:col-span-3" data-card="data-migration">
       <SectionTitle><DatabaseZap size={16} className="text-brand-accent" /> Traer tus datos de otro sistema</SectionTitle>
-      <p className="text-sm text-slate-600">Sube tus datos en Excel, en este orden: primero clientes (en Clientes → Importar), luego servicios, profesionales, citas y saldos. Antes de guardar ves cómo quedará cada fila. Si vuelves a subir el mismo archivo, no se duplica nada.</p>
+      <p className="text-sm text-slate-600">Sube tus datos en Excel, en este orden: primero {vocab.clients.toLowerCase()} (en {vocab.clients} → Importar), luego servicios, profesionales, citas y saldos. Antes de guardar ves cómo quedará cada fila. Si vuelves a subir el mismo archivo, no se duplica nada.</p>
       {!ready && <ErrorAlert message="Falta actualizar la base de datos para migrar datos." />}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
         {ORDER.map((o) => (

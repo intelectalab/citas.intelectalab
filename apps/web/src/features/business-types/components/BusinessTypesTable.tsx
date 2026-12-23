@@ -9,6 +9,7 @@ import { useModuleCatalog } from '@/lib/useModuleCatalog';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
+import { apiError } from '@/features/appointments/appointments';
 import ModulesBubble from './ModulesBubble';
 import FormBusinessType, { type BusinessType } from './FormBusinessType';
 import type { RubrosSchemas } from '@/types/panel';
@@ -52,12 +53,15 @@ export default function BusinessTypesTable() {
     }
   ];
 
+  const [loadError, setLoadError] = useState('');
+
   const fetchTypes = async (search = '', currentFilters = filters) => {
     try {
       const res = await api.get<RubrosSchemas['BusinessType'][]>('/admin/business-types', { params: { search, ...currentFilters } });
+      setLoadError('');
       setTypes(Array.isArray(res.data) ? res.data : []);
     } catch (error) {
-      console.error('Error al cargar rubros:', error);
+      setLoadError(apiError(error, 'No se pudieron cargar los rubros.'));
       setTypes([]);
     }
   };
@@ -302,6 +306,8 @@ export default function BusinessTypesTable() {
   return (
     <div className="space-y-6 mb-8">
       <DataTable<BusinessType>
+        loadError={loadError}
+        onRetry={() => fetchTypes(searchTerm, filters)}
         title="Plantillas de rubros"
         primaryActionLabel="Nueva plantilla"
         onPrimaryAction={() => { setEditingType(null); setShowFormModal(true); }}

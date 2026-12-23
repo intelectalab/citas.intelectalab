@@ -73,7 +73,7 @@ class ProfessionalScheduleController extends Controller
                 ];
             });
 
-        $activeBranchIds = $branches->pluck('id');
+        $activeBranchIds = Branch::where('tenant_id', $tenantId)->where('status', 'active')->pluck('id');
 
         return response()->json([
             'can_edit' => $user->allows('schedules.edit'),

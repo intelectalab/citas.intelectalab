@@ -94,7 +94,7 @@ class AdminActions
         'refund_approval_over'        => 'Devolución con aprobación desde',
         'tips_enabled'                => 'Recibir propinas al cobrar',
         'max_discount'                => 'Descuento a mano sin permiso hasta (%)',
-        'auto_register'               => 'Crear una caja en cada sucursal nueva',
+        'auto_register'               => 'Crear una caja en cada sede nueva',
         'refund_days'                 => 'Días para devolver',
         'pay_before_service'          => 'Cobrar antes de atender',
         'arrive_minutes'              => 'Minutos antes para llegar',

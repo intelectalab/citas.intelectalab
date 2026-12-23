@@ -1,11 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Building2, Loader2, Zap } from 'lucide-react';
 import { api } from '@/lib/axios';
 import type { FacturacionSchemas, PlanesSchemas } from '@/types/panel';
 import { useAuth } from '@/hooks/useAuth';
+import { ErrorAlert } from '@/app/components/common/Alert';
+import LoadFailed from '@/app/components/common/LoadFailed';
 
 type Plan = PlanesSchemas['SaaSPlan'];
 
@@ -24,36 +26,36 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
   const [submittingPlanId, setSubmittingPlanId] = useState<string | null>(null);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
 
-  useEffect(() => {
-    let isMounted = true;
-    const fetchPlans = async () => {
-      try {
-        const response = await api.get<Plan[]>('/plans');
-        if (isMounted && response.data && Array.isArray(response.data)) {
-          setPlans(response.data);
-        }
-      } catch (error) {
-        console.warn('No se pudieron obtener los planes desde la API, usando fallback.', error);
-      } finally {
-        if (isMounted) setLoadingPlans(false);
-      }
-    };
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [error, setError] = useState('');
 
-    fetchPlans();
-    return () => {
-      isMounted = false;
-    };
+  const loadPlans = useCallback(() => {
+    api.get<Plan[]>('/plans')
+      .then((res) => {
+        setPlans(Array.isArray(res.data) ? res.data : []);
+        setLoadFailed(!Array.isArray(res.data));
+      })
+      .catch(() => setLoadFailed(true))
+      .finally(() => setLoadingPlans(false));
   }, []);
+
+  useEffect(() => { loadPlans(); }, [loadPlans]);
+
+  const retryPlans = () => {
+    setLoadingPlans(true);
+    setLoadFailed(false);
+    loadPlans();
+  };
 
   const handleSelectPlan = async (plan: Plan) => {
     const currentToken = localStorage.getItem('auth_token');
 
     if (!currentToken) {
-      alert("No se encontró una sesión activa. Por favor, inicia sesión nuevamente.");
       router.push('/login');
       return;
     }
 
+    setError('');
     setSubmittingPlanId(plan.id);
     try {
       const response = await api.post<FacturacionSchemas['BillingAction']>('/subscriptions/subscribe', {
@@ -69,9 +71,8 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
         await refetchUser();
         router.refresh();
       }
-    } catch (error: any) {
-      console.error('Error al procesar la selección del plan:', error);
-      alert(error.response?.data?.message || 'Ocurrió un error al seleccionar el plan.');
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'No se pudo elegir el plan. Inténtalo otra vez.');
     } finally {
       setSubmittingPlanId(null);
     }
@@ -97,7 +98,7 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
           Selecciona un plan para activar tu cuenta
         </h2>
         <p className="text-xs md:text-sm text-slate-500 font-medium">
-          Elige la opción que mejor se adapte a tu empresa para acceder a todas las funcionalidades del ERP.
+          Elige la opción que mejor se adapte a tu empresa para acceder a todas las funciones del sistema.
         </p>
 
         <div className="pt-2 flex items-center justify-center gap-3 text-xs font-semibold">
@@ -113,11 +114,15 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
         </div>
       </div>
 
+      {error && <div className="max-w-2xl mx-auto mb-6" data-plan-error><ErrorAlert message={error} /></div>}
+
       {loadingPlans ? (
         <div className="flex flex-col items-center justify-center py-12 gap-3">
           <Loader2 className="w-8 h-8 text-brand-accent animate-spin" />
           <p className="text-xs font-semibold text-slate-500">Cargando opciones de planes...</p>
         </div>
+      ) : loadFailed ? (
+        <LoadFailed what="los planes" onRetry={retryPlans} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {plans.map((plan) => {

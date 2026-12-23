@@ -145,7 +145,7 @@ export default function PlatformMarketplace() {
               {data.search_closed
                 ? 'Cerrado por la plataforma: las fichas se ven en Google y por su enlace, pero /buscar no se muestra al público.'
                 : data.search_open
-                  ? 'Abierto: cualquiera puede buscar negocios por rubro, distrito y día en /buscar, y el botón «Buscar negocios» aparece en toda la web.'
+                  ? 'Abierto: cualquiera puede buscar negocios por rubro, distrito y día en /buscar. La página principal no lo enlaza.'
                   : 'Se abre solo cuando el primer negocio publique su ficha.'}
             </p>
           </div>

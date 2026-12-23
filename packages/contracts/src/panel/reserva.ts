@@ -385,6 +385,7 @@ export interface components {
             cancel_window_hours: number;
             cancel_allowed: boolean;
             appointment: components["schemas"]["PortalAppointment"];
+            branch_address?: string | null;
             link_expires_at: string | null;
         };
         ExpiredLink: {
@@ -618,9 +619,8 @@ export interface components {
         PublicBooked: components["schemas"]["PortalAppointment"] & {
             portal: {
                 email: string | null;
-                first_use: boolean;
-                known: boolean;
-                invite_sent?: boolean;
+                /** @enum {string|null} */
+                first_access: "link" | "document" | null;
             };
         };
         PublicDepositHold: {
@@ -630,9 +630,8 @@ export interface components {
             };
             portal: {
                 email: string | null;
-                first_use: boolean;
-                known: boolean;
-                invite_sent?: boolean;
+                /** @enum {string|null} */
+                first_access: "link" | "document" | null;
             };
         };
         PublicClassesData: {

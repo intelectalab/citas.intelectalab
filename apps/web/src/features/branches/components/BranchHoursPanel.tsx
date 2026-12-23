@@ -96,7 +96,7 @@ export default function BranchHoursPanel({ isOpen, onClose, branch, onSaved }: B
       isOpen={isOpen}
       onClose={onClose}
       title={`Horario de ${branch?.name ?? ''}`}
-      subtitle="Días y horas en que la sucursal atiende"
+      subtitle="Días y horas en que la sede atiende"
       icon={<Clock size={20} />}
     >
       {loading ? (
@@ -104,7 +104,7 @@ export default function BranchHoursPanel({ isOpen, onClose, branch, onSaved }: B
       ) : (
         <div className="space-y-5 pb-4" data-hours-panel>
           <p className="text-sm text-slate-600">
-            Fuera de este horario la agenda no ofrece citas en esta sucursal, aunque alguien tenga horario. El administrador puede agendar igual indicando un motivo.
+            Fuera de este horario la agenda no ofrece citas en esta sede, aunque alguien tenga horario. El administrador puede agendar igual indicando un motivo.
           </p>
 
           <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
@@ -165,7 +165,7 @@ export default function BranchHoursPanel({ isOpen, onClose, branch, onSaved }: B
 
           {openDays === 0 && (
             <p className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2" data-no-hours>
-              Sin ningún día encendido, la sucursal no limita la agenda: vale solo el horario de cada persona.
+              Sin ningún día encendido, la sede no limita la agenda: vale solo el horario de cada persona.
             </p>
           )}
 
@@ -175,7 +175,7 @@ export default function BranchHoursPanel({ isOpen, onClose, branch, onSaved }: B
           {saved && outside.length > 0 && (
             <div className="border border-amber-200 bg-amber-50 rounded-xl p-4 space-y-2" data-outside={outside.length}>
               <p className="text-sm font-semibold text-amber-800">
-                {outside.length === 1 ? 'Un horario de tu equipo queda fuera de la sucursal.' : `${outside.length} horarios de tu equipo quedan fuera de la sucursal.`}{' '}
+                {outside.length === 1 ? 'Un horario de tu equipo queda fuera de la sede.' : `${outside.length} horarios de tu equipo quedan fuera de la sede.`}{' '}
                 <span className="font-normal">En esas horas la agenda ya no ofrece citas. Ajusta su horario o amplía el de la sede.</span>
               </p>
               <ul className="text-xs text-amber-800 space-y-0.5">

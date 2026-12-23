@@ -54,17 +54,20 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
 
   const year = filters.year ? Number(filters.year) : null;
 
+  const [loadError, setLoadError] = useState('');
+
   const load = useCallback(() => {
     api.get<SedesSchemas['HolidayList']>('/holidays', { params: year ? { year } : {} })
       .then((res) => {
         const list: Holiday[] = res.data.holidays ?? [];
+        setLoadError('');
         setHolidays(list);
         setYears(res.data.years ?? []);
         setMissing(res.data.missing ?? []);
         setCanManage(Boolean(res.data.can_manage));
         if (!year) onCount(list.length);
       })
-      .catch((err) => { console.error('Error al cargar feriados:', err); setHolidays([]); });
+      .catch((err) => { setLoadError(apiError(err, 'No se pudieron cargar los feriados.')); setHolidays([]); });
   }, [year, onCount]);
 
   const openReview = useCallback((id: string) => {
@@ -258,6 +261,8 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
 
       <div className="mb-6">
         <DataTable<Holiday>
+          loadError={loadError}
+          onRetry={load}
           title="Bloqueos y ausencias"
           primaryActionLabel="Agregar feriado"
           onPrimaryAction={canManage ? () => { setEditing(null); setFormOpen(true); } : undefined}

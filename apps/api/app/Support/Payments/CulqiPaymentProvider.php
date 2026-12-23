@@ -100,7 +100,7 @@ class CulqiPaymentProvider implements PaymentProvider
         return $result['ok'] && CulqiClient::chargeApproved($result) ? self::event($result, $externalId) : null;
     }
 
-    public function refund(object $payment, float $amount): array
+    public function refund(object $payment, float $amount, ?string $key = null): array
     {
         $chargeId = (string) ($payment->external_reference ?? '');
 
@@ -110,11 +110,29 @@ class CulqiPaymentProvider implements PaymentProvider
 
         $result = $this->client()->refund($chargeId, $amount);
 
+        $rejected = $result['ok'] && mb_strtolower((string) ($result['data']['status'] ?? '')) === 'rechazado';
+        $ok = $result['ok'] && !$rejected;
+
         return [
-            'ok'          => $result['ok'],
-            'external_id' => $result['ok'] ? (string) ($result['data']['id'] ?? $chargeId) : null,
-            'message'     => $result['ok'] ? 'Culqi devolvió el dinero al cliente.' : $result['message'],
+            'ok'          => $ok,
+            'uncertain'   => RefundOutcome::uncertain($result),
+            'external_id' => $ok ? (string) ($result['data']['id'] ?? $chargeId) : null,
+            'message'     => $ok ? 'Culqi devolvió el dinero al cliente.' : ($rejected ? 'Culqi rechazó la devolución.' : $result['message']),
         ];
+    }
+
+    public function refunded(object $payment): ?float
+    {
+        $chargeId = (string) ($payment->external_reference ?? '');
+        $result = str_starts_with($chargeId, 'chr_') ? $this->client()->getCharge($chargeId) : ['ok' => false];
+        $amount = $result['ok'] ? ($result['data']['amount_refunded'] ?? null) : null;
+
+        return is_numeric($amount) ? round(((int) $amount) / 100, 2) : null;
+    }
+
+    public function repeatsRefundsSafely(): bool
+    {
+        return false;
     }
 
     public function parse(Request $request): ?array

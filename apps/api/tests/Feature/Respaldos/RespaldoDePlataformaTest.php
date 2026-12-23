@@ -819,9 +819,8 @@ it('el respaldo queda como restaurado aunque fallen los pasos de después', func
     DB::table('backups')->where('id', $respaldo->id)->update(['status' => 'restoring']);
     $real = Storage::disk('local');
     $disco = Mockery::mock($real)->makePartial();
-    $llamadas = 0;
-    $disco->shouldReceive('allFiles')->andReturnUsing(function (...$args) use ($real, &$llamadas) {
-        if (++$llamadas >= 2) {
+    $disco->shouldReceive('allFiles')->andReturnUsing(function (...$args) use ($real) {
+        if (DB::table('backups')->where('kind', 'pre_restore')->where('status', 'ready')->exists()) {
             throw new RuntimeException('disco roto');
         }
 
@@ -832,7 +831,7 @@ it('el respaldo queda como restaurado aunque fallen los pasos de después', func
     $resultado = App\Support\Backups\Restorer::restoreFor($respaldo->id, $this->co->owner->id);
 
     expect($resultado['restored'])->toBeTrue()
-        ->and($resultado['pending'])->toContain('Reponer los adjuntos de las fichas')
+        ->and($resultado['pending'])->toContain('Reponer los archivos')
         ->and(DB::table('backups')->where('id', $respaldo->id)->value('status'))->toBe('ready')
         ->and(DB::table('backups')->where('id', $respaldo->id)->value('restored_at'))->not->toBeNull();
 });

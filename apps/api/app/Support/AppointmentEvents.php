@@ -53,7 +53,7 @@ class AppointmentEvents
         }
 
         if (!in_array('messaging', $skip, true)) {
-            Messaging::appointmentChanged($tenant, $appointment, $from, $to);
+            Messaging::appointmentChanged($tenant, $appointment, $from, $to, $actor instanceof User);
             Surveys::appointmentChanged($tenant, $appointment, $from, $to);
         }
     }

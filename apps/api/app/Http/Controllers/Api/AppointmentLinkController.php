@@ -67,6 +67,7 @@ class AppointmentLinkController extends PortalController
             'cancel_window_hours' => (int) AppointmentFlow::rule($tenant, 'cancel.window_hours'),
             'cancel_allowed' => (bool) AppointmentFlow::rule($tenant, 'cancel.client_allowed'),
             'appointment' => $this->presentForCustomer($appointment, $tenant),
+            'branch_address' => $appointment->service?->getAttribute('is_virtual') ? null : (collect($appointment->branch?->only(['address', 'district', 'department']))->map(fn ($v) => trim((string) $v))->filter()->implode(', ') ?: null),
             'link_expires_at' => AppointmentLinks::expiresAt($appointment)?->toIso8601String(),
         ]);
     }

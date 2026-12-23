@@ -82,7 +82,10 @@ En el `location /` que pasa a Next, mantener el host original, porque la web dec
 proxy_set_header Host $host;
 proxy_set_header X-Forwarded-Host $host;
 proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 ```
+
+La última línea le dice a la web quién visita, para que cada persona tenga su propio cupo de consultas (ver `staging.md`).
 
 `/api` sigue igual: la API vive en el dominio principal y cada subdominio la llama desde el navegador.
 

@@ -352,6 +352,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/invoicing/series/number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Elegir desde qué número sigue una serie */
+        put: operations["putIntegrationsInvoicingSeriesNumber"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/booking-page": {
         parameters: {
             query?: never;
@@ -837,6 +854,12 @@ export interface components {
                 name: string;
             }[];
         };
+        SeriesNumbering: {
+            key: components["schemas"]["SeriesKey"];
+            serie: string;
+            next_number: number;
+            last_number: number | null;
+        };
         Invoicing: {
             module_on: boolean;
             /** @enum {string} */
@@ -864,6 +887,7 @@ export interface components {
                 series: components["schemas"]["Series"];
             }[];
             pending: number;
+            numbering: components["schemas"]["SeriesNumbering"][];
             void_days: number;
             can_edit_all_branches: boolean;
         };
@@ -1612,6 +1636,26 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Guardar las series de comprobantes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicingResult"];
+                };
+            };
+        };
+    };
+    putIntegrationsInvoicingSeriesNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Elegir desde qué número sigue una serie */
             200: {
                 headers: {
                     [name: string]: unknown;

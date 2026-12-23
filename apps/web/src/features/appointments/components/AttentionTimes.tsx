@@ -4,7 +4,7 @@ import { ErrorAlert } from '@/app/components/common/Alert';
 import { useEffect, useState } from 'react';
 import { CalendarCheck, Clock, Hourglass, Scale, Timer } from 'lucide-react';
 import { api } from '@/lib/axios';
-import { useVocabulary } from '@/hooks/useVocabulary';
+import { suggestPlural, useVocabulary } from '@/hooks/useVocabulary';
 import { addDays, apiError, formatDate, formatMinutes, timeOf, todayISO } from '../appointments';
 import Select from '@/app/components/common/Select';
 import DateField from '@/app/components/common/DateField';
@@ -297,7 +297,7 @@ export default function AttentionTimes() {
         )}
         {(options?.professionals.length ?? 0) > 1 && (
           <div className="w-56" data-attention-professional>
-            <Select ariaLabel={vocab.pro} placeholder={`${vocab.pick('pro', 'Todos los', 'Todas las')} ${vocab.pros.toLowerCase()}`} value={professionalId} onChange={(e) => setProfessionalId(String(e.target.value))} options={(options?.professionals ?? []).map((p) => ({ value: p.id, label: p.name }))} />
+            <Select ariaLabel={vocab.pro} placeholder={`${vocab.pick('pro', 'Todos los', 'Todas las')} ${suggestPlural(vocab.pro).toLowerCase()}`} value={professionalId} onChange={(e) => setProfessionalId(String(e.target.value))} options={(options?.professionals ?? []).map((p) => ({ value: p.id, label: p.name }))} />
           </div>
         )}
         <div className="w-56" data-attention-service>

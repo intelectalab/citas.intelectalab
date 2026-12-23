@@ -294,9 +294,13 @@ class MessageController extends Controller
             throw ValidationException::withMessages(['scheduled_at' => 'Elige el día y la hora del envío.']);
         }
 
-        DB::table('messages')->where('id', $row->id)->where('status', 'scheduled')->update([
+        $changed = Messaging::notTaken(DB::table('messages')->where('id', $row->id)->where('status', 'scheduled'))->update([
             'subject' => trim($data['subject']), 'body' => RichText::normalize($data['body']), 'scheduled_at' => $data['at']->copy()->utc(), 'updated_at' => now(),
         ]);
+
+        if (!$changed) {
+            throw ValidationException::withMessages(['message' => 'Este mensaje ya no se puede cambiar: se está enviando.']);
+        }
 
         return response()->json($this->one($row->id));
     }
@@ -311,10 +315,10 @@ class MessageController extends Controller
         }
 
         $who = trim("{$request->user()->first_name} {$request->user()->last_name}");
-        $cancelled = DB::table('messages')->where('id', $row->id)->whereIn('status', ['scheduled', 'queued'])->update(['status' => 'cancelled', 'error' => "Lo canceló {$who}.", 'updated_at' => now()]);
+        $cancelled = Messaging::notTaken(DB::table('messages')->where('id', $row->id)->whereIn('status', ['scheduled', 'queued']))->update(['status' => 'cancelled', 'error' => "Lo canceló {$who}.", 'updated_at' => now()]);
 
         if (!$cancelled) {
-            throw ValidationException::withMessages(['message' => 'Este mensaje ya no se puede cancelar: acaba de salir.']);
+            throw ValidationException::withMessages(['message' => 'Este mensaje ya no se puede cancelar: se está enviando.']);
         }
 
         $customer = $row->customer_id ? DB::table('customers')->where('id', $row->customer_id)->first(['first_name', 'last_name']) : null;

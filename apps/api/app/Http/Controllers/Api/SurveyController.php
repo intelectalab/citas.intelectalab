@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Access;
 use App\Support\Audit;
+use App\Support\ListPage;
 use App\Support\Reports;
 use App\Support\Surveys;
 use Illuminate\Http\Request;
@@ -63,7 +64,12 @@ class SurveyController extends Controller
     {
         $tenant = $this->tenant($request);
         $filters = $this->filters($request, $tenant);
-        $rows = Surveys::listQuery($tenant, $filters)->orderByDesc('s.created_at')->limit(1000)->get();
+
+        if (ListPage::wanted($request)) {
+            return response()->json($this->page($request, $tenant, $filters));
+        }
+
+        $rows = $request->input('only') === 'board' ? collect() : Surveys::listQuery($tenant, $filters)->orderByDesc('s.created_at')->limit(1000)->get();
 
         return response()->json([
             'config'          => Surveys::config($tenant),
@@ -82,6 +88,37 @@ class SurveyController extends Controller
             ],
             'branch_locked'   => (bool) Access::branchLimit($request->user()),
         ]);
+    }
+
+    private function page(Request $request, Tenant $tenant, array $filters): array
+    {
+        $validated = $request->validate([
+            'view'   => 'nullable|in:answered,recover,published,all',
+            'search' => 'nullable|string|max:100',
+        ]);
+
+        $counts = Surveys::base($tenant, $filters)->selectRaw("count(*) as \"all\",
+            count(*) filter (where s.status = 'answered') as answered,
+            count(*) filter (where s.follow_up = 'pending') as recover,
+            count(*) filter (where s.published) as published")->first();
+
+        $view = $validated['view'] ?? 'all';
+        $customer = "coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '')";
+        $query = Surveys::listQuery($tenant, $filters)
+            ->when($view === 'answered', fn ($q) => $q->where('s.status', 'answered'))
+            ->when($view === 'recover', fn ($q) => $q->whereNotNull('s.follow_up'))
+            ->when($view === 'published', fn ($q) => $q->where('s.published', true));
+        ListPage::search($query, $request, [$customer, 's.comment', 'p.display_name', 'v.name']);
+        ListPage::sort($query, $request, [
+            'date'     => 'coalesce(s.answered_at, s.sent_at, s.send_at)',
+            'score'    => 's.score',
+            'customer' => $customer,
+        ], 's.created_at');
+        $query->orderBy('s.id');
+
+        return ListPage::run($query, $request, fn ($rows) => $rows->map(fn ($row) => Surveys::present($row, $tenant))->all()) + [
+            'counts' => array_map('intval', (array) $counts),
+        ];
     }
 
     public function show(Request $request, string $survey)

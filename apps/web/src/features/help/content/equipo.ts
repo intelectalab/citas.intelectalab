@@ -87,19 +87,19 @@ export const equipoTopics: HelpTopics = (vocab) => {
     },
 
     '/rooms': {
-      summary: 'Son las salas (consultorio, cabina, sillón) y los equipos de cada sede, y si están en uso o fuera de uso.',
+      summary: 'Son las salas (consultorio, cabina, sillón) y los equipos de cada sede, y si están disponibles o fuera de uso.',
       points: [
-        { title: 'Pestañas y tarjetas', text: 'Todos, salas y equipos. Las tarjetas cuentan lo que está en uso y lo que está fuera de uso.' },
-        { title: 'Nueva sala o equipo', text: 'Con su tipo, su sede, su nombre y, para un equipo, la sala donde está. Hace falta al menos una sucursal activa.', perm: 'rooms.edit' },
+        { title: 'Pestañas y tarjetas', text: 'Todos, salas y equipos. Las tarjetas cuentan lo que está disponible y lo que está fuera de uso.' },
+        { title: 'Nueva sala o equipo', text: 'Con su tipo, su sede, su nombre y, para un equipo, la sala donde está. Hace falta al menos una sede activa.', perm: 'rooms.edit' },
         { title: 'Columnas', text: 'Capacidad, los servicios que la usan y los minutos con citas de hoy.' },
         { title: 'Mantenimiento', text: 'El botón «Mantenimiento» la deja fuera de uso con el motivo a la vista; «Terminar» la vuelve a poner en uso. Las citas que ya tenía se mantienen.', perm: 'rooms.edit' },
         { title: 'Capacidad', text: 'Cuántas personas caben a la vez. Por ahora es un dato de referencia: la agenda sigue dando la sala a una cita a la vez.' },
-        { title: 'Fuera de uso', text: 'Apaga "En uso" cuando ya no se usa. Si una sala quedó fuera de uso por su equipo, lo dice.', perm: 'rooms.edit' },
+        { title: 'Fuera de uso', text: 'Apaga "Disponible" cuando ya no se usa. Si una sala quedó fuera de uso por su equipo, lo dice.', perm: 'rooms.edit' },
         { title: 'Exportar', text: 'Descarga a Excel o CSV lo que estás viendo, en el orden de la lista. Eliges cuántas filas y qué columnas.', perm: 'data.export' },
       ],
       tasks: [
         { title: 'Registrar una sala', perm: 'rooms.edit', steps: ['Pulsa "Nueva sala o equipo".', 'Elige "Sala", la sede y escribe el nombre.', 'Pulsa "Registrar sala".'] },
-        { title: 'Poner un equipo fuera de uso', perm: 'rooms.edit', steps: ['Abre el equipo.', 'Apaga "En uso" y pulsa "Guardar cambios".'] },
+        { title: 'Poner un equipo fuera de uso', perm: 'rooms.edit', steps: ['Abre el equipo.', 'Apaga "Disponible" y pulsa "Guardar cambios".'] },
       ],
       rules: [
         { title: 'Si un equipo deja de funcionar', text: 'Puede no pasar nada, mostrarse como observación en su sala o dejar la sala fuera de uso.', where: 'Configuración → Salas y equipos' },
@@ -109,16 +109,16 @@ export const equipoTopics: HelpTopics = (vocab) => {
     '/branches': {
       summary: `Son los locales de tu empresa: su dirección, teléfono, zona horaria y horario de atención. Cada sede muestra quién atiende ahí y sus salas.`,
       points: [
-        { title: 'Uso del plan', text: 'La tarjeta dice cuántas sucursales activas permite tu plan. Para abrir más hace falta un plan con Multisede o desactivar una.' },
+        { title: 'Uso del plan', text: 'La tarjeta dice cuántas sedes activas permite tu plan. Para abrir más hace falta un plan con Multisede o desactivar una.' },
         { title: 'Tarjetas', text: 'Abren hoy, sin horario definido, sin nadie que atienda y citas de hoy.' },
-        { title: 'Nueva sucursal', text: 'Con nombre, dirección, teléfono y zona horaria. Empieza con el horario de la primera sede.', perm: 'branches.edit' },
+        { title: 'Nueva sede', text: 'Con nombre, dirección, teléfono y zona horaria. Empieza con el horario de la primera sede.', perm: 'branches.edit' },
         { title: 'Horario de atención', text: 'El reloj abre los días y horas en que abre. Si ningún día está marcado, la sede no limita la agenda.', perm: 'branches.edit' },
         { title: 'Desactivar', text: 'Cierra una sede sin perder su historia. No se puede si alguien del equipo depende de ella.', perm: 'branches.edit' },
         { title: 'Su página', text: `El ojo abre sus citas de hoy, su horario, sus ${ps} y sus salas.` },
         { title: 'Exportar', text: 'Descarga a Excel o CSV lo que estás viendo, en el orden de la lista. Eliges cuántas filas y qué columnas.', perm: 'data.export' },
       ],
       tasks: [
-        { title: 'Abrir una sede nueva', perm: 'branches.edit', steps: ['Pulsa "Nueva sucursal".', 'Llena sus datos y pulsa "Crear sucursal".', 'Revisa su horario con el reloj y guárdalo.'] },
+        { title: 'Abrir una sede nueva', perm: 'branches.edit', steps: ['Pulsa "Nueva sede".', 'Llena sus datos y pulsa "Crear sede".', 'Revisa su horario con el reloj y guárdalo.'] },
         { title: 'Cambiar el horario de una sede', perm: 'branches.edit', steps: ['Pulsa el reloj "Horario de atención".', 'Cambia los tramos de cada día.', 'Pulsa "Guardar horario". Si alguien del equipo queda fuera, lo avisa.'] },
       ],
     },
@@ -126,8 +126,8 @@ export const equipoTopics: HelpTopics = (vocab) => {
     '/companies': {
       summary: 'Son los datos de tu empresa que salen en los comprobantes, lo que usas de tu plan y tu código de empresa.',
       points: [
-        { title: 'Editar los datos', text: 'Nombre comercial, razón social, RUC, teléfono y dirección fiscal. La dirección de cada local va en Sucursales.', perm: 'company.edit' },
-        { title: 'Uso del plan', text: `Sucursales, ${ps}, usuarios y citas del mes frente al tope de tu plan.` },
+        { title: 'Editar los datos', text: 'Nombre comercial, razón social, RUC, teléfono y dirección fiscal. La dirección de cada local va en Sedes.', perm: 'company.edit' },
+        { title: 'Uso del plan', text: `Sedes, ${ps}, usuarios y citas del mes frente al tope de tu plan.` },
         { title: 'Tu plan', text: 'Cuánto pagas, hasta cuándo vale y la tarjeta guardada con la que se cobra solo cada periodo. La prueba gratis no pide tarjeta. El rubro lo cambia el equipo de la plataforma.' },
         { title: 'Vencimiento de la tarjeta', text: 'Si la pasarela informa el mes y año de vencimiento, se muestra junto a la tarjeta. Un mes antes de que venza, y cuando vence, llega un aviso para registrar una nueva y que el cobro no falle.' },
         { title: 'Si vence sin pagarse', text: 'Si el plan o la prueba gratis vencen sin pagarse, todo sigue funcionando unos días (15, salvo que la plataforma diga otra cosa): se vuelve a intentar el cobro a tu tarjeta y te avisamos por correo. Pasado ese plazo la empresa queda en solo lectura: se puede ver, exportar y pagar, pero no agendar ni vender, y el portal no recibe reservas. Si sigue sin pagarse, el plan se cancela; tus datos se conservan y vuelves a tener todo al pagar.' },
@@ -337,8 +337,8 @@ export const equipoTopics: HelpTopics = (vocab) => {
       points: [
         { title: 'El automático de cada noche', text: 'Cada noche el sistema guarda un respaldo solo, sin que hagas nada. Se guardan los 7 últimos automáticos; al llegar el octavo, se borra el más antiguo.' },
         { title: 'Cuántos se guardan', text: 'Hasta 5 manuales, los que haces tú: al hacer el sexto, se borra solo el manual más antiguo. Los automáticos son 7. El respaldo «antes de restaurar» se guarda 30 días.' },
-        { title: 'Descargar', text: 'Un solo botón «Descargar». Baja tus datos en un archivo de Excel o, si hay archivos adjuntos de las fichas, en un .zip con el Excel y esos adjuntos.' },
-        { title: 'Qué vuelve atrás al restaurar', text: 'Tus clientes, citas, servicios, productos, fichas, configuración y demás datos de la empresa vuelven a como estaban en el momento del respaldo.' },
+        { title: 'Descargar', text: 'Un solo botón «Descargar». Baja tus datos en un archivo de Excel o, si hay archivos guardados (adjuntos de fichas, logo, fotos, comprobantes de pago), en un .zip con el Excel y esos archivos.' },
+        { title: 'Qué vuelve atrás al restaurar', text: 'Tus clientes, citas, servicios, productos, fichas, configuración, logo, fotos y demás datos de la empresa vuelven a como estaban en el momento del respaldo.' },
         { title: 'El respaldo «antes de restaurar»', text: 'Justo antes de restaurar, el sistema guarda un respaldo de cómo estaba todo ese momento. Si te equivocas de respaldo, puedes volver a él. Se guarda 30 días.' },
         { title: 'Qué NO vuelve atrás', text: 'Los usuarios y sus contraseñas; los roles y permisos; las integraciones (claves de pasarelas de pago, WhatsApp y correo); el Libro de Reclamaciones; las ventas que ya tienen boleta o un pago real (no se pueden deshacer); la caja; los mensajes que ya se enviaron; los clientes que se borraron por privacidad (no regresan, para respetar su pedido); y lo que tu empresa ya pagó a la plataforma por su plan.' },
         { title: 'Mientras se restaura', text: 'La empresa queda en solo lectura: se puede mirar pero no cambiar nada. Al terminar, se cierran las sesiones de los demás y cada uno debe volver a entrar; quien restauró sigue con su sesión.' },
@@ -346,7 +346,7 @@ export const equipoTopics: HelpTopics = (vocab) => {
       ],
       tasks: [
         { title: 'Hacer un respaldo ahora', perm: 'backups.manage', steps: ['Entra a "Respaldos".', 'Pulsa "Hacer respaldo".', 'Espera a que aparezca en la lista como listo. Es útil antes de un cambio grande, como cargar muchos datos.'] },
-        { title: 'Descargar un respaldo', perm: 'backups.manage', steps: ['Busca el respaldo en la lista.', 'Pulsa "Descargar". Baja el Excel o, si hay adjuntos de las fichas, un .zip con todo.', 'Guarda el archivo en un lugar seguro.'] },
+        { title: 'Descargar un respaldo', perm: 'backups.manage', steps: ['Busca el respaldo en la lista.', 'Pulsa "Descargar". Baja el Excel o, si hay archivos guardados, un .zip con todo.', 'Guarda el archivo en un lugar seguro.'] },
         { title: 'Restaurar un respaldo', perm: 'backups.manage', steps: ['Elige el respaldo al que quieres volver y pulsa "Restaurar".', 'Lee el aviso de lo que vuelve atrás y lo que no.', 'Escribe el nombre de tu empresa tal como aparece y tu contraseña, para confirmar que eres tú.', 'Pulsa "Restaurar" y espera: mientras tanto la empresa está en solo lectura. Al terminar, vuelve a entrar.'] },
         { title: 'Borrar un respaldo manual que ya no necesitas', perm: 'backups.manage', steps: ['Pulsa el icono de borrar en la fila del respaldo manual (solo los manuales se pueden borrar).', 'Confirma. Los demás respaldos no se tocan.'] },
       ],

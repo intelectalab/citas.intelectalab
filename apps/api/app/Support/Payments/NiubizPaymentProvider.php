@@ -11,6 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 class NiubizPaymentProvider implements PaymentProvider
 {
+    private const PURCHASE_EPOCH = 1760000000;
+
     private array $credentials;
 
     private ?string $mode;
@@ -47,7 +49,9 @@ class NiubizPaymentProvider implements PaymentProvider
 
     public static function purchaseNumber(): string
     {
-        return now()->timestamp . random_int(10, 99);
+        $floor = 200000000000 + max(0, now()->timestamp - self::PURCHASE_EPOCH) * 100;
+
+        return (string) DB::selectOne('UPDATE niubiz_purchase_numbers SET last_number = GREATEST(last_number + 1, ?) WHERE id = 1 RETURNING last_number', [$floor])->last_number;
     }
 
     public static function formUrl(string $token): string
@@ -158,7 +162,7 @@ class NiubizPaymentProvider implements PaymentProvider
         ];
     }
 
-    public function refund(object $payment, float $amount): array
+    public function refund(object $payment, float $amount, ?string $key = null): array
     {
         $transaction = (string) ($payment->external_reference ?? '');
         $ruc = (string) DB::table('companies')->where('tenant_id', $payment->tenant_id)->orderBy('created_at')->value('tax_id');
@@ -167,14 +171,25 @@ class NiubizPaymentProvider implements PaymentProvider
             return ['ok' => false, 'message' => $transaction === '' ? 'No se encontró el cobro en Niubiz.' : 'Para devolver por Niubiz, tu empresa necesita su RUC en Configuración → Empresa.'];
         }
 
-        $result = $this->client()->refund($transaction, $amount, $ruc, substr((string) $payment->id, 0, 20));
+        $result = $this->client()->refund($transaction, $amount, $ruc, substr(str_replace('-', '', $key ?? (string) $payment->id), 0, 20));
         IntegrationLog::write($payment->tenant_id, 'payments', 'niubiz', 'refund', $result['ok'], $result['ok'] ? 'Devolución aceptada por Niubiz.' : $result['message']);
 
         return [
             'ok'          => $result['ok'],
+            'uncertain'   => $result['uncertain'],
             'external_id' => $result['ok'] ? (string) ($result['data']['data']['CODIGODEVOLUCION'] ?? $transaction) : null,
             'message'     => $result['ok'] ? 'Niubiz devolvió el dinero al cliente.' : $result['message'],
         ];
+    }
+
+    public function refunded(object $payment): ?float
+    {
+        return null;
+    }
+
+    public function repeatsRefundsSafely(): bool
+    {
+        return false;
     }
 
     public function parse(Request $request): ?array

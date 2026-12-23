@@ -36,6 +36,10 @@ class OffsiteCopy
 
     public const OFF = 'La copia fuera del servidor no está encendida. Guarda las claves del almacenamiento en la consola, en Integraciones.';
 
+    public const EXCEL = 'datos.xlsx.enc';
+
+    public const LISTING = Attachments::MANIFEST . '.enc';
+
     public const LOCKED = 'La clave de la aplicación (APP_KEY) de este servidor cambió y ya no abre las claves del almacenamiento: la copia fuera del servidor está detenida. Vuelve a guardar las claves en Integraciones, o pon la clave anterior en APP_PREVIOUS_KEYS del archivo .env.';
 
     public const ENV = [
@@ -303,29 +307,18 @@ class OffsiteCopy
             $disk = self::disk();
             $local = Files::disk();
 
-            self::copy($local, $disk, $backup->path, "{$base}/data.json.gz.enc");
-
-            if ($backup->excel_path) {
-                self::copy($local, $disk, $backup->excel_path, "{$base}/datos.xlsx");
+            if (Vault::previousKeyIds() !== []) {
+                Vault::recrypt($local, $backup->path, Vault::current(), $disk, "{$base}/data.json.gz.enc");
+            } else {
+                self::copy($local, $disk, $backup->path, "{$base}/data.json.gz.enc");
             }
 
-            if (Attachments::shared($backup)) {
-                $manifest = Attachments::manifest($backup);
-                $owner = $backup->scope . '/' . $backup->tenant_id;
+            if ($backup->excel_path) {
+                Vault::seal($local, $backup->excel_path, $disk, "{$base}/" . self::EXCEL);
+            }
 
-                foreach ($manifest as $entry) {
-                    $target = "{$owner}/blobs/{$entry['hash']}";
-
-                    if (!$disk->exists($target)) {
-                        self::copy($local, $disk, Attachments::blob((string) $backup->tenant_id, $entry['hash']), $target);
-                    }
-                }
-
-                $disk->put("{$base}/" . Attachments::MANIFEST, json_encode(array_map(fn ($e) => ['hash' => $e['hash'], 'size' => $e['size']], $manifest), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
-            } elseif ($backup->files_path) {
-                foreach ($local->allFiles($backup->files_path) as $file) {
-                    self::copy($local, $disk, $file, "{$base}/files/" . substr($file, strlen($backup->files_path) + 1));
-                }
+            if ($backup->files_path) {
+                self::sealFiles($local, self::inventory($backup, $local), $disk, self::owner($backup->scope, $backup->tenant_id), $base, Attachments::folders($backup));
             }
 
             $name = $backup->tenant_id ? (string) Rls::bypass(fn () => DB::table('tenants')->where('id', $backup->tenant_id)->value('name')) : 'Plataforma';
@@ -339,6 +332,7 @@ class OffsiteCopy
                 'size_bytes'  => (int) $backup->size_bytes,
                 'migrations'  => (array) $backup->schema_migrations,
                 'key_id'      => Vault::keyId(),
+                'encrypted'   => true,
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
             Rls::bypass(fn () => DB::table('backups')->where('id', $backup->id)->update(['offsite_at' => now()]));
@@ -355,6 +349,110 @@ class OffsiteCopy
         }
     }
 
+    private static function owner(string $scope, ?string $tenantId): string
+    {
+        return $scope . '/' . Attachments::owner($tenantId);
+    }
+
+    private static function inventory(Backup $backup, Filesystem $local): array
+    {
+        $saved = Attachments::manifest($backup);
+        $items = [];
+
+        foreach (Attachments::files($backup) as $key => $file) {
+            $items[$key] = [
+                'source' => $file,
+                'hash'   => $saved[$key]['hash'] ?? self::digest($local, $file),
+                'size'   => (int) ($saved[$key]['size'] ?? $local->size($file)),
+            ];
+        }
+
+        return $items;
+    }
+
+    private static function digest(Filesystem $disk, string $file): string
+    {
+        $stream = $disk->readStream($file);
+
+        if (!is_resource($stream)) {
+            throw new RuntimeException("No se pudo leer {$file}.");
+        }
+
+        try {
+            $context = hash_init('sha256');
+            hash_update_stream($context, $stream);
+
+            return hash_final($context);
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    private static function sealFiles(Filesystem $from, array $items, Filesystem $to, string $owner, string $base, array $folders): void
+    {
+        $files = [];
+
+        foreach ($items as $key => $item) {
+            $blob = Vault::label($item['hash']);
+
+            if (!$to->exists("{$owner}/blobs/{$blob}")) {
+                Vault::seal($from, $item['source'], $to, "{$owner}/blobs/{$blob}", $item['check'] ?? null);
+            }
+
+            $files[$key] = ['hash' => $item['hash'], 'size' => $item['size'], 'blob' => $blob];
+        }
+
+        Vault::sealText(Attachments::encode($folders, $files), $to, "{$base}/" . self::LISTING);
+    }
+
+    private static function listing(Filesystem $disk, string $directory, Encrypter $reader): ?array
+    {
+        if ($disk->exists("{$directory}/" . self::LISTING)) {
+            return Attachments::parse(Vault::open($disk, "{$directory}/" . self::LISTING, $reader));
+        }
+
+        $plain = "{$directory}/" . Attachments::MANIFEST;
+
+        return $disk->exists($plain) ? Attachments::parse($disk->get($plain)) : null;
+    }
+
+    private static function encryptOld(array $entry): array
+    {
+        $disk = self::disk();
+        $base = $entry['directory'];
+        $owner = self::owner($entry['scope'], $entry['tenant_id'] ?? null);
+
+        if (($entry['key_id'] ?? null) !== Vault::keyId()) {
+            Vault::recrypt($disk, "{$base}/data.json.gz.enc", Vault::current(), $disk, "{$base}/data.json.gz.enc");
+        }
+
+        if ($disk->exists("{$base}/datos.xlsx")) {
+            Vault::seal($disk, "{$base}/datos.xlsx", $disk, "{$base}/" . self::EXCEL, self::digest($disk, "{$base}/datos.xlsx"));
+        }
+
+        if ($disk->exists("{$base}/" . Attachments::MANIFEST)) {
+            $saved = Attachments::parse($disk->get("{$base}/" . Attachments::MANIFEST));
+            $items = array_map(fn (array $item) => ['source' => "{$owner}/blobs/{$item['hash']}", 'hash' => $item['hash'], 'size' => (int) $item['size'], 'check' => $item['hash']], $saved['files']);
+            self::sealFiles($disk, $items, $disk, $owner, $base, $saved['folders']);
+        } elseif (($loose = $disk->allFiles("{$base}/files")) !== []) {
+            $items = [];
+
+            foreach ($loose as $file) {
+                $hash = self::digest($disk, $file);
+                $items[StoredFolders::LEGACY . substr($file, strlen("{$base}/files"))] = ['source' => $file, 'hash' => $hash, 'size' => (int) $disk->size($file), 'check' => $hash];
+            }
+
+            self::sealFiles($disk, $items, $disk, $owner, $base, [StoredFolders::LEGACY]);
+        }
+
+        $entry = ['key_id' => Vault::keyId(), 'encrypted' => true] + $entry;
+        $disk->put("{$base}/manifest.json", json_encode(array_diff_key($entry, ['directory' => 0]), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $disk->delete(["{$base}/datos.xlsx", "{$base}/" . Attachments::MANIFEST]);
+        $disk->deleteDirectory("{$base}/files");
+
+        return $entry;
+    }
+
     private static function copy(Filesystem $from, Filesystem $to, string $source, string $target): void
     {
         $stream = $from->readStream($source);
@@ -364,7 +462,9 @@ class OffsiteCopy
         }
 
         try {
-            $to->writeStream($target, $stream);
+            if ($to->writeStream($target, $stream) === false) {
+                throw new RuntimeException("No se pudo guardar {$target}.");
+            }
         } finally {
             if (get_resource_type($stream) !== 'Unknown') {
                 fclose($stream);
@@ -440,6 +540,8 @@ class OffsiteCopy
 
         $disk = self::disk();
         $deleted = 0;
+        $converted = 0;
+        $plain = 0;
         $limit = now()->subDays(self::KEEP_DAYS);
 
         $purged = self::purgedTenants();
@@ -462,14 +564,32 @@ class OffsiteCopy
                 if ($i >= self::KEEP_NEWEST && Carbon::parse($entry['created_at'])->lt($limit)) {
                     $disk->deleteDirectory($entry['directory']);
                     $deleted++;
-                } else {
-                    $kept[] = $entry['directory'];
+                    continue;
                 }
+
+                if (empty($entry['encrypted'])) {
+                    try {
+                        $entry = self::encryptOld($entry);
+                        $converted++;
+                    } catch (\Throwable $e) {
+                        report(new RuntimeException("No se pudo cifrar la copia antigua {$entry['id']}: " . $e->getMessage(), 0, $e));
+                        $plain++;
+                    }
+                }
+
+                $kept[] = $entry;
             }
 
-            if ($first['scope'] === Backup::TENANT) {
-                self::sweepBlobs($disk, Backup::TENANT . '/' . $first['tenant_id'], $kept);
-            }
+            self::sweepBlobs($disk, self::owner($first['scope'], $first['tenant_id'] ?? null), $kept);
+        }
+
+        if ($converted > 0) {
+            self::rememberKey();
+            IntegrationLog::write(null, self::KIND, self::PROVIDER, 'send', true, "Copias antiguas que se cifraron: {$converted}.");
+        }
+
+        if ($plain > 0) {
+            IntegrationLog::write(null, self::KIND, self::PROVIDER, 'send', false, "Quedan {$plain} copias antiguas con archivos sin cifrar fuera del servidor. Se vuelve a intentar cada noche.");
         }
 
         return $deleted;
@@ -477,26 +597,41 @@ class OffsiteCopy
 
     private static function sweepBlobs(Filesystem $disk, string $owner, array $kept): void
     {
-        if (!$disk->directoryExists("{$owner}/blobs")) {
+        $root = "{$owner}/blobs";
+
+        if (!$disk->directoryExists($root)) {
             return;
         }
 
         $used = [];
+        $closed = [];
 
-        foreach ($kept as $directory) {
-            $path = "{$directory}/" . Attachments::MANIFEST;
+        foreach ($kept as $entry) {
+            if (!empty($entry['encrypted']) && Vault::opens($entry['key_id'] ?? null) === false) {
+                $closed[$entry['key_id']] = true;
 
-            if ($disk->exists($path)) {
-                foreach ((array) json_decode((string) $disk->get($path), true) as $entry) {
-                    $used[$entry['hash'] ?? ''] = true;
-                }
+                continue;
+            }
+
+            try {
+                $saved = self::listing($disk, $entry['directory'], Vault::current());
+            } catch (\Throwable $e) {
+                report($e);
+
+                return;
+            }
+
+            foreach ($saved['files'] ?? [] as $item) {
+                $used[$item['blob'] ?? $item['hash'] ?? ''] = true;
             }
         }
 
         $limit = now()->subDay()->getTimestamp();
 
-        foreach ($disk->files("{$owner}/blobs") as $file) {
-            if (!isset($used[basename($file)]) && $disk->lastModified($file) < $limit) {
+        foreach ($disk->allFiles($root) as $file) {
+            $name = substr($file, strlen($root) + 1);
+
+            if (!isset($used[$name]) && !isset($closed[strtok($name, '/')]) && $disk->lastModified($file) < $limit) {
                 $disk->delete($file);
             }
         }
@@ -568,39 +703,59 @@ class OffsiteCopy
             throw new RuntimeException(TenantBackups::BUSY);
         }
 
+        $existed = $local->directoryExists($directory);
+        $added = [];
+
         try {
-            Vault::recrypt($disk, "{$source}/data.json.gz.enc", $reader, $local, "{$directory}/data.json.gz.enc");
-        } catch (RuntimeException $e) {
-            throw new RuntimeException($e->getMessage() === Vault::OTHER_KEY ? ($key ? 'La clave que pasaste con --key no abre esta copia.' : self::OTHER_KEY) : $e->getMessage(), 0, $e);
-        }
+            try {
+                Vault::recrypt($disk, "{$source}/data.json.gz.enc", $reader, $local, "{$directory}/data.json.gz.enc");
+            } catch (RuntimeException $e) {
+                throw new RuntimeException($e->getMessage() === Vault::OTHER_KEY ? ($key ? 'La clave que pasaste con --key no abre esta copia.' : self::OTHER_KEY) : $e->getMessage(), 0, $e);
+            }
 
-        if ($disk->exists("{$source}/datos.xlsx")) {
-            self::copy($disk, $local, "{$source}/datos.xlsx", "{$directory}/datos.xlsx");
-        }
+            if ($disk->exists("{$source}/" . self::EXCEL)) {
+                Vault::unseal($disk, "{$source}/" . self::EXCEL, $reader, $local, "{$directory}/datos.xlsx");
+            } elseif ($disk->exists("{$source}/datos.xlsx")) {
+                self::copy($disk, $local, "{$source}/datos.xlsx", "{$directory}/datos.xlsx");
+            }
 
-        $filesPath = null;
+            $filesPath = null;
+            $saved = self::listing($disk, $source, $reader);
 
-        if ($tenantId && $disk->exists("{$source}/" . Attachments::MANIFEST)) {
-            $manifest = [];
+            if ($saved) {
+                $manifest = [];
+                $blobs = self::owner($scope, $tenantId) . '/blobs';
 
-            foreach ((array) json_decode((string) $disk->get("{$source}/" . Attachments::MANIFEST), true) as $relative => $item) {
-                $blob = Attachments::blob($tenantId, $item['hash']);
-                $owned = !$local->exists($blob);
+                foreach ($saved['files'] as $name => $item) {
+                    $blob = Attachments::blob($tenantId, $item['hash']);
+                    $owned = !$local->exists($blob);
 
-                if ($owned) {
-                    self::copy($disk, $local, Backup::TENANT . "/{$tenantId}/blobs/{$item['hash']}", $blob);
+                    if ($owned) {
+                        isset($item['blob'])
+                            ? Vault::unseal($disk, "{$blobs}/{$item['blob']}", $reader, $local, $blob)
+                            : self::copy($disk, $local, "{$blobs}/{$item['hash']}", $blob);
+                        $added[] = $blob;
+                    }
+
+                    $manifest[$name] = ['hash' => $item['hash'], 'size' => (int) $item['size'], 'modified' => 0, 'owned' => $owned];
                 }
 
-                $manifest[$relative] = ['hash' => $item['hash'], 'size' => (int) $item['size'], 'modified' => 0, 'owned' => $owned];
+                $filesPath = "{$directory}/" . Attachments::MANIFEST;
+                $local->put($filesPath, Attachments::encode($saved['folders'], $manifest));
+            } else {
+                foreach ($disk->allFiles("{$source}/files") as $file) {
+                    self::copy($disk, $local, $file, "{$directory}/files/" . substr($file, strlen("{$source}/files/")));
+                    $filesPath = "{$directory}/files";
+                }
+            }
+        } catch (\Throwable $e) {
+            $local->delete($added);
+
+            if (!$existed) {
+                $local->deleteDirectory($directory);
             }
 
-            $filesPath = "{$directory}/" . Attachments::MANIFEST;
-            $local->put($filesPath, json_encode($manifest, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
-        } else {
-            foreach ($disk->allFiles("{$source}/files") as $file) {
-                self::copy($disk, $local, $file, "{$directory}/files/" . substr($file, strlen("{$source}/files/")));
-                $filesPath = "{$directory}/files";
-            }
+            throw $e instanceof RuntimeException && $e->getMessage() === Vault::OTHER_KEY ? new RuntimeException(Vault::BROKEN, 0, $e) : $e;
         }
 
         $values = [

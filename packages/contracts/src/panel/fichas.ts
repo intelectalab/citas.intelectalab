@@ -369,6 +369,18 @@ export interface components {
         RecordData: {
             [key: string]: components["schemas"]["RecordValue"];
         };
+        CareRecordsPage: {
+            data: components["schemas"]["CareRecord"][];
+            total: number;
+            current_page: number;
+            per_page: number;
+            last_page: number;
+            counts: {
+                all: number;
+                draft: number;
+                locked: number;
+            };
+        };
         CareRecord: {
             id: string;
             /** @enum {string} */
@@ -651,7 +663,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CareRecord"][];
+                    "application/json": components["schemas"]["CareRecord"][] | components["schemas"]["CareRecordsPage"];
                 };
             };
         };

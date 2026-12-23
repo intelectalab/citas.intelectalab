@@ -17,7 +17,7 @@ import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Stopwatch from './Stopwatch';
 import RunningLate from './RunningLate';
 import TimeField from '@/app/components/common/TimeField';
-import { actionLabel, addDays, apiError, dateOf, dependentLines, formatDate, formatDateTime, formatMinutes, statusStyle, timeOf, type Appointment } from '../appointments';
+import { actionLabel, addDays, apiError, dateOf, dependentLines, formatDate, formatDateTime, formatMinutes, statusStyle, timeOf, todayISO, type Appointment } from '../appointments';
 import { CustomerLink, ProfessionalLink } from '@/app/components/common/PersonLink';
 import ChargePanel from '@/features/sales/components/ChargePanel';
 import DependentAlert from '@/features/customers/components/DependentAlert';
@@ -32,6 +32,7 @@ interface AppointmentDetailProps {
   reloadKey?: number;
 }
 
+const AFTER_ARRIVAL = ['checked_in', 'in_progress', 'completed'];
 const FLOW = ['pending', 'confirmed', 'checked_in', 'in_progress', 'completed'];
 
 const OTHER = '__other__';
@@ -58,6 +59,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
   const [videoUrl, setVideoUrl] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [markingNoShow, setMarkingNoShow] = useState(false);
+  const [early, setEarly] = useState('');
   const [undoingNoShow, setUndoingNoShow] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [seriesScope, setSeriesScope] = useState<'one' | 'following' | 'all'>('one');
@@ -139,6 +141,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
     setError('');
     setNotice('');
     setCancelling(false);
+    setEarly('');
     setCancelReason('');
     setFixingTimes(false);
     setCancelChoice('');
@@ -178,6 +181,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
       setPayLaterReason('');
       setCancelling(false);
       setMarkingNoShow(false);
+      setEarly('');
       setCancelReason('');
       setCancelChoice('');
       setByCustomer(false);
@@ -185,7 +189,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
       const seriesCancelled = Number(res.data.series_cancelled ?? 0);
       const notices = [
         seriesCancelled > 0 ? `También se cancelaron ${seriesCancelled === 1 ? '1 cita' : `${seriesCancelled} citas`} de la serie.` : '',
-        res.data.late_cancel && !res.data.penalty ? 'Se canceló fuera del plazo sin costo de tu empresa.' : '',
+        res.data.late_cancel && !res.data.penalty ? 'Se canceló fuera del plazo. No se le cobra penalidad.' : '',
         res.data.penalty && (status === 'no_show' || status === 'cancelled')
           ? `Se generó una ${res.data.penalty.label.toLowerCase()} de ${money(res.data.penalty.total, res.data.penalty.currency)} por cobrar (venta ${res.data.penalty.code}).`
           : '',
@@ -293,6 +297,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
   const backward = appointment?.next_statuses.filter((s) => FLOW.includes(s) && FLOW.indexOf(s) < flowIndex) ?? [];
   const exits = appointment?.next_statuses.filter((s) => !FLOW.includes(s)) ?? [];
 
+  const upcoming = Boolean(appointment && dateOf(appointment.starts_at) > todayISO());
   const moreItems: { key: string; label: string; icon: React.ReactNode; danger?: boolean; onClick: () => void }[] = appointment ? [
     ...(appointment.can_reschedule ? [{ key: 'reschedule', label: 'Reprogramar', icon: <CalendarClock size={15} />, onClick: () => onReschedule(appointment) }] : []),
     ...backward.map((status) => ({ key: status, label: actionLabel(status, appointment.status), icon: <Undo2 size={15} />, onClick: () => changeStatus(status) })),
@@ -456,7 +461,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                 )}
                 {(p.balance ?? 0) > 0 && (
                   <p data-customer-balance className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                    Tiene un saldo pendiente de ventas anteriores: <strong>{money(p.balance!, appointment.currency)}</strong>.
+                    Tiene un saldo pendiente de otras ventas: <strong>{money(p.balance!, appointment.currency)}</strong>.
                   </p>
                 )}
               </section>
@@ -510,7 +515,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                     type="button"
                     data-action={status}
                     disabled={busy !== ''}
-                    onClick={() => changeStatus(status)}
+                    onClick={() => (upcoming && AFTER_ARRIVAL.includes(status) ? setEarly(status) : changeStatus(status))}
                     className={index === 0
                       ? 'px-4 py-2 text-sm font-medium bg-brand text-white rounded-lg hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50'
                       : 'px-4 py-2 text-sm font-medium border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50'}
@@ -666,9 +671,21 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
               </div>
             )}
 
+            {early && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2" data-early-confirm>
+                <p className="text-sm font-semibold text-amber-900">Esta cita es para el {formatDate(dateOf(appointment.starts_at))}, todavía no es hoy.</p>
+                <p className="text-xs text-slate-600">Si sigues, quedará como si {vocab.pick('client', 'el', 'la')} {vocab.client.toLowerCase()} ya estuviera aquí y su espera empezará a contar desde ahora.</p>
+                <div className="flex justify-end gap-2">
+                  <button type="button" disabled={busy !== ''} onClick={() => setEarly('')} className="px-3 py-2 text-sm font-medium border border-slate-200 bg-white rounded-lg text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50">Volver</button>
+                  <button type="button" data-action="confirm-early" disabled={busy !== ''} onClick={() => changeStatus(early)} className="px-3 py-2 text-sm font-medium bg-brand text-white rounded-lg hover:bg-brand-hover transition-colors disabled:opacity-50">{busy === early ? 'Guardando...' : `Sí, ${actionLabel(early, appointment.status).toLowerCase()}`}</button>
+                </div>
+              </div>
+            )}
+
             {markingNoShow && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg space-y-2" data-no-show-confirm>
                 <p className="text-sm font-semibold text-rose-800">¿Marcar que {appointment.customer?.name ?? `${vocab.pick('client', 'el', 'la')} ${vocab.client.toLowerCase()}`} no asistió?</p>
+                {upcoming && <p className="text-xs font-semibold text-amber-800" data-no-show-early>Ojo: la cita es para el {formatDate(dateOf(appointment.starts_at))}, todavía no es hoy. Si avisó que no viene, mejor cancélala.</p>}
                 <p className="text-xs text-slate-600">Queda en su historial como una falta y el horario se libera.</p>
                 {appointment.release_notice && <p className="text-xs font-semibold text-amber-800" data-release-notice="no-show">{appointment.release_notice.no_show}</p>}
                 {appointment.penalty_preview?.no_show ? (

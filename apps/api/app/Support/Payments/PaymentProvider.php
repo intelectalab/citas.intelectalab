@@ -14,7 +14,11 @@ interface PaymentProvider
 
     public function status(string $externalId): ?array;
 
-    public function refund(object $payment, float $amount): array;
+    public function refund(object $payment, float $amount, ?string $key = null): array;
+
+    public function refunded(object $payment): ?float;
+
+    public function repeatsRefundsSafely(): bool;
 
     public function parse(Request $request): ?array;
 

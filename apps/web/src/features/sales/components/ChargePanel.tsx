@@ -17,6 +17,7 @@ import { outcomeOf } from '@/features/messages/messages';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { chip, METHOD_ICONS, newKey } from './chargeParts';
 import { ChargeSummary, DocFields, InvoiceCard, PackageNotes, PaymentsList } from './ChargeSections';
+import { cashLabel } from '@/features/sales/cashLabel';
 
 interface ChargePanelProps {
   appointmentId: string | null;
@@ -490,7 +491,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
                 <div className="flex items-start gap-4 rounded-xl border border-slate-200 p-4" data-qr={method}>
                   <img src={qr.image} alt={`QR de ${method === 'yape' ? 'Yape' : 'Plin'}`} className="w-32 h-32 object-contain rounded-lg border border-slate-100 bg-white" />
                   <div className="text-sm text-slate-600 space-y-1">
-                    <span className="block font-bold text-brand-ink">Que el cliente escanee este QR</span>
+                    <span className="block font-bold text-brand-ink">Que {vocab.pick('client', 'el', 'la')} {vocab.client.toLowerCase()} escanee este QR</span>
                     {qr.holder && <span className="block text-xs">A nombre de {qr.holder}</span>}
                     <span className="block text-xs">Debe pagar {money(amountNumber, context?.sale?.currency ?? context?.preview.currency)}. Luego escribe el número de operación que le aparece.</span>
                   </div>
@@ -506,7 +507,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
 
               {isGiftCard && loyalty && loyalty.customer_gift_cards.length > 0 && (
                 <div className="rounded-xl border border-brand-soft bg-brand-soft/10 p-3.5 space-y-2">
-                  <span className="block text-xs font-bold text-brand-ink">Gift cards vigentes del cliente:</span>
+                  <span className="block text-xs font-bold text-brand-ink">Gift cards vigentes {vocab.pick('client', 'del', 'de la')} {vocab.client.toLowerCase()}:</span>
                   <div className="flex flex-wrap gap-2">
                     {loyalty.customer_gift_cards.map((gc) => {
                       const activeCard = reference.toUpperCase() === gc.code.toUpperCase();
@@ -602,9 +603,10 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
                   placeholder="La caja que tienes abierta"
                   value={sessionId}
                   onChange={(e) => setSessionId(String(e.target.value))}
-                  options={context.cash.sessions.map((s) => ({ value: s.id, label: s.register_name }))}
+                  options={context.cash.sessions.map((s) => ({ value: s.id, label: cashLabel(s) }))}
                 />
               )}
+              {!isLink && isCash && context.cash.sessions.length === 1 && <p data-cash-target className="text-xs text-slate-500">Entra a {cashLabel(context.cash.sessions[0])}.</p>}
 
               {!sale && (
                 <div data-coupon>
@@ -624,7 +626,7 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
                       <input
                         id="charge-coupon"
                         maxLength={40}
-                        placeholder="Código que trae el cliente"
+                        placeholder={`Código que trae ${vocab.pick('client', 'el', 'la')} ${vocab.client.toLowerCase()}`}
                         className={`${inputClass} uppercase placeholder:normal-case`}
                         value={couponInput}
                         onChange={(e) => { setCouponInput(e.target.value.toUpperCase().replace(/\s/g, '')); setCouponError(''); }}

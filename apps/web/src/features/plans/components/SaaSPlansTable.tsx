@@ -56,15 +56,18 @@ export default function SaaSPlansTable() {
     }
   ];
 
+  const [loadError, setLoadError] = useState('');
+
   const fetchPlans = async (search = '', currentFilters = filters) => {
     try {
       setLoading(true);
       const res = await api.get<PlanesSchemas['SaaSPlanList']>('/saas-plans', {
         params: { search, ...currentFilters }
       });
+      setLoadError('');
       setPlans(Array.isArray(res.data?.data) ? res.data.data : []);
     } catch (error) {
-      console.error('Error al cargar planes:', error);
+      setLoadError(apiError(error, 'No se pudieron cargar los planes.'));
       setPlans([]);
     } finally {
       setLoading(false);
@@ -364,8 +367,10 @@ export default function SaaSPlansTable() {
     <div className="space-y-6 mb-8">
       <div className="mb-6">
         <DataTable<SaaSPlan>
+          loadError={loadError}
+          onRetry={() => fetchPlans(searchTerm, filters)}
           title="Planes SaaS"
-          primaryActionLabel="Nuevo Plan"
+          primaryActionLabel="Nuevo plan"
           onPrimaryAction={() => { setEditingPlan(null); setShowFormModal(true); }}
           tabs={[{ id: 'all', label: 'Todos los planes', count: safePlans.length }]}
           activeTab={activeTab}

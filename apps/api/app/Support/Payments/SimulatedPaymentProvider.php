@@ -32,13 +32,23 @@ class SimulatedPaymentProvider implements PaymentProvider
         return ['ok' => true, 'message' => 'La simulación responde. Recuerda: con la simulación no se cobra dinero de verdad.'];
     }
 
-    public function refund(object $payment, float $amount): array
+    public function refund(object $payment, float $amount, ?string $key = null): array
     {
         return [
             'ok'          => true,
             'external_id' => 'sim_rf_' . Str::lower(Str::random(12)),
             'message'     => 'Simulación: la devolución no pasó por una pasarela real.',
         ];
+    }
+
+    public function refunded(object $payment): ?float
+    {
+        return null;
+    }
+
+    public function repeatsRefundsSafely(): bool
+    {
+        return true;
     }
 
     public static function sign(string $body): string

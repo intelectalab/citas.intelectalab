@@ -266,6 +266,14 @@ class PlatformWebController extends Controller
             'email'            => 'nullable|email|max:190',
             'seo_title'        => 'nullable|string|max:70',
             'seo_description'  => 'nullable|string|max:' . WebPosts::SEO_DESCRIPTION_MAX,
+            'canonical'        => ['nullable', 'url', 'max:190', 'regex:#^https://#i'],
+            'noindex'          => 'boolean',
+            'socials'          => 'array:' . implode(',', array_keys(WebSite::SOCIALS)),
+            ...collect(WebSite::SOCIALS)->mapWithKeys(fn ($network, $key) => ["socials.{$key}" => ['nullable', 'string', 'max:190', 'url', function ($attribute, $value, $fail) use ($key, $network) {
+                if (!WebSite::isSocialUrl($key, $value)) {
+                    $fail("El enlace de {$network[0]} debe empezar con https:// y ser de {$network[1][0]}.");
+                }
+            }]])->all(),
             'google_verification' => ['nullable', 'string', 'regex:/^[A-Za-z0-9_-]{20,100}$/'],
             'rubros_title'     => 'required|string|max:120',
             'rubros_text'      => 'nullable|string|max:300',
@@ -330,6 +338,9 @@ class PlatformWebController extends Controller
             'testimonials.*.text.required'  => 'Cada testimonio necesita su texto.',
             'testimonials.*.name.required'  => 'Cada testimonio necesita el nombre de quien lo dice.',
             'url.url'            => 'Escribe la dirección completa, por ejemplo https://www.tusitio.com.',
+            'canonical.url'      => 'Escribe la dirección principal completa, por ejemplo https://www.tusitio.com.',
+            'canonical.regex'    => 'La dirección principal debe empezar con https://',
+            'socials.*.url'      => 'Pega el enlace completo de tu perfil, tal como sale en el navegador.',
             'whatsapp.regex'     => 'Escribe el WhatsApp solo con números, con el código del país (ej. +51 999 888 777).',
             'ga4_id.regex'       => 'El código de Google Analytics empieza con G- (ej. G-AB12CD34EF).',
             'google_verification.regex' => 'Pega el código que te da Google Search Console en «Etiqueta HTML», tal como lo copias.',
@@ -344,6 +355,9 @@ class PlatformWebController extends Controller
         $next['popup_delay'] = (int) ($next['popup_delay'] ?? 20) ?: 20;
         $next['promo_coupon'] = !empty($next['promo_coupon']) ? mb_strtoupper(trim($next['promo_coupon'])) : null;
         $next['url'] = $next['url'] ? rtrim($next['url'], '/') : null;
+        $next['canonical'] = $next['canonical'] ? rtrim($next['canonical'], '/') : null;
+        $next['noindex'] = (bool) $next['noindex'];
+        $next['socials'] = array_map(fn ($url) => trim((string) $url) ?: null, array_merge($before['socials'], $values['socials'] ?? []));
         $next['legal'] = array_merge($before['legal'], collect($values['legal'] ?? [])->map(fn ($html) => RichText::normalize((string) $html))->all());
 
         if ($next['legal'] !== $before['legal']) {

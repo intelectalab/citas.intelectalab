@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Rss } from 'lucide-react';
 import { PostCards, SignupBand } from '@/features/web/components/Sections';
-import { clip, webGet, type WebBusinessType, type WebPost } from '@/features/web/web';
+import { webGet } from '@/features/web/api';
+import { clip, type WebBusinessType, type WebPost } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
 
 import type { SitioSchemas } from '@/types/panel';

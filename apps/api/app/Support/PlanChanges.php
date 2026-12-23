@@ -13,7 +13,7 @@ class PlanChanges
 {
     public const LIMITS = [
         'users'         => ['label' => 'Usuarios', 'fix' => 'desactiva cuentas en Usuarios y roles'],
-        'branches'      => ['label' => 'Sedes', 'fix' => 'desactiva sedes en Sucursales'],
+        'branches'      => ['label' => 'Sedes', 'fix' => 'desactiva sedes en Sedes'],
         'professionals' => ['label' => 'Profesionales', 'fix' => 'desactiva profesionales en Profesionales'],
     ];
 

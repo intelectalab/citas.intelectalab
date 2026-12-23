@@ -23,7 +23,7 @@ export default function PlatformHomeCards() {
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const cards = data ? [
     { id: 'mrr', label: 'Ingreso mensual', value: money(data.mrr.amount), note: `${money(data.yearly.amount)} al año`, icon: Repeat, href: '/admin/reports' },
-    { id: 'active', label: 'Empresas activas', value: String(data.active), note: `De ${data.total} en total`, icon: Building2, href: '/admin/reports?tab=tenants' },
+    { id: 'active', label: 'Empresas que pagan', value: String(data.active), note: `De ${data.total} en total`, icon: Building2, href: '/admin/reports?tab=tenants' },
     { id: 'trial', label: 'En prueba', value: String(data.trial), note: 'Aún no pagan su plan', icon: CalendarClock, href: '/admin/reports?tab=tenants' },
     {
       id: 'owed',

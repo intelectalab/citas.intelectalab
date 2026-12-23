@@ -241,14 +241,15 @@ class Refunds
     {
         $sale = DB::table('sales')->where('tenant_id', $tenant->id)->where('id', $saleId)->lockForUpdate()->first();
         abort_unless($sale, 404);
+        GatewayRefunds::assertNone($sale->id);
 
         $state = self::availability($tenant, $sale);
 
-        if ($state['blocked']) {
+        if ($state['blocked'] && !(GatewayRefunds::settling() && $state['available'] > 0)) {
             throw ValidationException::withMessages(['amount' => $state['blocked']]);
         }
 
-        $amount = round((float) $data['amount'], 2);
+        $amount = GatewayRefunds::scaled(round((float) $data['amount'], 2));
 
         if ($amount <= 0 || $amount > $state['available']) {
             throw ValidationException::withMessages(['amount' => 'El monto debe ser mayor que cero y no pasar de ' . Currency::format($state['available'], $sale->currency ?? null) . ', que es lo que queda por devolver.']);
@@ -279,10 +280,14 @@ class Refunds
         $loyalty = Loyalty::giveBack($tenant, $sale, $last ? 1.0 : $amount / $state['available'], $user);
         $money = round(max(0, $amount - $loyalty), 2);
         $session = null;
-        $gateway = null;
+        $parts = [];
 
         if ($money > 0 && $data['method'] === 'gateway') {
-            $gateway = PaymentLinks::refundThroughGateway($tenant, $sale, $money);
+            $parts = PaymentLinks::refundThroughGateway($tenant, $sale, $money);
+            $money = round(array_sum(array_column($parts, 'amount')), 2);
+            $amount = round(min($state['available'], $loyalty + $money), 2);
+        } elseif ($money > 0) {
+            $parts = [['id' => null, 'amount' => $money, 'external_id' => null]];
         }
 
         if ($money > 0 && $data['method'] === 'cash') {
@@ -303,16 +308,22 @@ class Refunds
             }
         }
 
-        $paymentId = $money > 0 ? (string) Str::uuid() : null;
+        $paymentId = null;
 
-        if ($paymentId) {
+        foreach ($parts as $part) {
+            $partPaymentId = (string) Str::uuid();
+            $paymentId ??= $partPaymentId;
             DB::table('payments')->insert([
-                'id' => $paymentId, 'tenant_id' => $tenant->id, 'branch_id' => $sale->branch_id, 'sale_id' => $sale->id,
+                'id' => $partPaymentId, 'tenant_id' => $tenant->id, 'branch_id' => $sale->branch_id, 'sale_id' => $sale->id,
                 'appointment_id' => $sale->appointment_id, 'customer_id' => $sale->customer_id,
-                'method' => $data['method'], 'status' => 'refunded', 'amount' => -$money,
-                'external_reference' => $gateway ? mb_substr((string) $gateway['external_id'], 0, 190) : 'Devolución', 'confirmed_at' => now(), 'cash_session_id' => $session?->id,
+                'method' => $data['method'], 'status' => 'refunded', 'amount' => -$part['amount'],
+                'external_reference' => mb_substr((string) $part['external_id'], 0, 190) ?: 'Devolución', 'confirmed_at' => now(), 'cash_session_id' => $session?->id,
                 'created_by' => $user->id, 'created_at' => now(),
             ] + Currency::column($sale->currency ?? Currency::of($tenant)));
+
+            if ($part['id']) {
+                GatewayRefunds::registered($part['id'], $partPaymentId);
+            }
         }
 
         if ($session && $paymentId) {
@@ -366,6 +377,9 @@ class Refunds
             Inventory::returnForSale($tenant, $fresh, $user, $data['reason'] ?? null);
             Loyalty::afterSaleRefunded($tenant, $fresh, $user);
         }
+
+        $fresh->refund_id = $id;
+        $fresh->refund_amount = $amount;
 
         return $fresh;
     }

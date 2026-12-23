@@ -112,7 +112,7 @@ class Notifier
 
     private static function mailOut(string $tenantId, string $userId, string $type, string $title, ?string $body, ?string $link): void
     {
-        if ((PlatformMail::$outbox === null && !PlatformMail::ready()) || !self::wantsEmail($tenantId, $userId, $type)) {
+        if (GatewayRefunds::rehearsing() || (PlatformMail::$outbox === null && !PlatformMail::ready()) || !self::wantsEmail($tenantId, $userId, $type)) {
             return;
         }
 
@@ -597,6 +597,18 @@ class Notifier
     {
         return DB::table('user_notifications')->where('user_id', $userId)->where('entity_type', $entityType)->where('entity_id', $entityId)
             ->orderByDesc('created_at')->value('type');
+    }
+
+    public static function planChanged(Tenant $tenant, string $plan, bool $reactivated): void
+    {
+        try {
+            foreach (User::where('tenant_id', $tenant->id)->where('status', 'active')->where('is_owner', true)->pluck('id') as $userId) {
+                self::send($tenant->id, $userId, 'plan.changed_by_platform', $reactivated ? 'Tu suscripción volvió a estar activa' : 'Cambió tu plan',
+                    "La plataforma puso a tu empresa en el plan {$plan}. Revisa qué incluye. Si no lo esperabas, escríbenos.", '/companies#plan', 'tenant', $tenant->id);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     public static function adminIds(string $tenantId): array

@@ -114,8 +114,6 @@ export default function FormSaaSPlan({
 
   useEffect(() => {
     if (initialData && Object.keys(initialData).length > 0) {
-      console.log("📥 Mapeando datos reales desde la BD:", initialData);
-
       const rawModules = initialData.modules || {};
       const flattenedModules: Record<string, boolean> = Object.fromEntries(
         OPTIONAL_MODULE_KEYS.map((key) => [key, false])

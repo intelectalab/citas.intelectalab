@@ -33,10 +33,10 @@ export default function BranchDetail() {
   const [roomSaving, setRoomSaving] = useState(false);
   const [roomDeleting, setRoomDeleting] = useState<Room | null>(null);
 
-  const { data: branch, error, setError, loading, reload: load } = useLoad<BranchDetailData>(() => api.get<SedesSchemas['BranchDetailData']>(`/branches/${params.id}`).then((res) => res.data), [params.id], (err) => apiError(err, 'No se pudo cargar la sucursal.'));
+  const { data: branch, error, setError, loading, reload: load } = useLoad<BranchDetailData>(() => api.get<SedesSchemas['BranchDetailData']>(`/branches/${params.id}`).then((res) => res.data), [params.id], (err) => apiError(err, 'No se pudo cargar la sede.'));
 
   const backLink = (
-    <BackLink href="/branches">Sucursales</BackLink>
+    <BackLink href="/branches">Sedes</BackLink>
   );
 
   if (!branch) {
@@ -44,8 +44,8 @@ export default function BranchDetail() {
       <div className="space-y-5 font-sans">
         {backLink}
         {loading
-          ? <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={15} className="animate-spin" /> Cargando sucursal...</p>
-          : <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{error || 'No se encontró la sucursal.'}</p>}
+          ? <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={15} className="animate-spin" /> Cargando sede...</p>
+          : <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{error || 'No se encontró la sede.'}</p>}
       </div>
     );
   }
@@ -109,7 +109,7 @@ export default function BranchDetail() {
               </div>
             </div>
             {canManage && (
-              <button type="button" data-action="edit-branch" title="Editar sucursal" onClick={() => setEditing(true)} className="p-2 text-slate-500 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors shrink-0">
+              <button type="button" data-action="edit-branch" title="Editar sede" onClick={() => setEditing(true)} className="p-2 text-slate-500 hover:text-brand-ink hover:bg-slate-100 rounded-lg transition-colors shrink-0">
                 <Pencil size={16} />
               </button>
             )}

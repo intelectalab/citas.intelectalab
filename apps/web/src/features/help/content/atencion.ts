@@ -129,7 +129,7 @@ export const atencionTopics: HelpTopics = (vocab) => {
         { title: 'Exportar', text: 'Descarga a Excel o CSV lo que estás viendo, en el orden de la lista. Eliges cuántas filas y qué columnas.', perm: 'data.export' },
       ],
       tasks: [
-        { title: 'Llenar y firmar una ficha', perm: 'records.edit', steps: ['Abre la cita y pulsa su "Ficha de atención", o abre la ficha con el ojo.', 'Llena los campos; los obligatorios llevan *.', `Marca el consentimiento si ${theClient} lo aceptó.`, 'Pulsa "Guardar borrador" si vas a seguir luego, o "Firmar ficha" al terminar.'] },
+        { title: 'Llenar y firmar una ficha', perm: 'records.edit', steps: ['Abre la cita y pulsa su "Ficha de atención", o abre la ficha con el ojo.', 'Llena los campos; los obligatorios llevan *.', `Marca el consentimiento si ${theClient} lo aceptó.`, 'Pulsa "Guardar borrador" si vas a seguir luego, o "Firmar ficha" al terminar y confirma con "Sí, firmar".'] },
         { title: 'Corregir una ficha firmada', perm: 'records.edit', steps: ['Ábrela con el ojo.', 'En "Agregar una nota", escribe lo que falta o la corrección.', 'Pulsa "Agregar nota": la nota queda debajo con tu nombre y la fecha, y lo firmado no cambia.'] },
         { title: 'Crear una plantilla', perm: 'record_templates.edit', steps: ['Pulsa "Plantillas de ficha" y luego "Nueva ficha".', 'Escribe el nombre y agrega los campos con su tipo.', 'Si hace falta, escribe el consentimiento informado.', 'Elige los servicios que la usan y pulsa "Crear ficha".'] },
       ],

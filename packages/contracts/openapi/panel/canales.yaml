@@ -330,6 +330,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InvoicingResult'
+  /integrations/invoicing/series/number:
+    put:
+      operationId: putIntegrationsInvoicingSeriesNumber
+      summary: Elegir desde qué número sigue una serie
+      responses:
+        '200':
+          description: Elegir desde qué número sigue una serie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoicingResult'
   /booking-page:
     get:
       operationId: getBookingPage
@@ -1093,9 +1104,22 @@ components:
                 type: string
               name:
                 type: string
+    SeriesNumbering:
+      type: object
+      required: [key, serie, next_number, last_number]
+      properties:
+        key:
+          $ref: '#/components/schemas/SeriesKey'
+        serie:
+          type: string
+        next_number:
+          type: integer
+        last_number:
+          type: integer
+          nullable: true
     Invoicing:
       type: object
-      required: [module_on, provider, active, mode, saved, test, series, defaults, branch_series_ready, electronic_ready, branches, pending, void_days, can_edit_all_branches]
+      required: [module_on, provider, active, mode, saved, test, series, defaults, numbering, branch_series_ready, electronic_ready, branches, pending, void_days, can_edit_all_branches]
       properties:
         module_on:
           type: boolean
@@ -1155,6 +1179,10 @@ components:
                 $ref: '#/components/schemas/Series'
         pending:
           type: number
+        numbering:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeriesNumbering'
         void_days:
           type: number
         can_edit_all_branches:

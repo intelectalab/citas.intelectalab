@@ -187,7 +187,7 @@ export default function Select({
         </div>
       )}
       {visible.length === 0 && (
-        <div className="px-3.5 py-2 text-sm text-slate-500">Nada coincide con «{query.trim()}»</div>
+        <div className="px-3.5 py-2 text-sm text-slate-500">{query.trim() ? `Nada coincide con «${query.trim()}»` : 'No hay opciones para elegir'}</div>
       )}
       {visible.map((opt, index) => {
         const isSelected = opt.value === value;

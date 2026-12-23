@@ -19,6 +19,17 @@ import SiteContentEditor, { type ContentValues } from './SiteContentEditor';
 import type { SitioSchemas } from '@/types/panel';
 type Settings = SitioSchemas['SiteSettings'];
 
+const SOCIALS: { key: keyof SitioSchemas['SiteSocials']; label: string; placeholder: string }[] = [
+  { key: 'facebook', label: 'Facebook', placeholder: 'https://www.facebook.com/tumarca' },
+  { key: 'instagram', label: 'Instagram', placeholder: 'https://www.instagram.com/tumarca' },
+  { key: 'tiktok', label: 'TikTok', placeholder: 'https://www.tiktok.com/@tumarca' },
+  { key: 'youtube', label: 'YouTube', placeholder: 'https://www.youtube.com/@tumarca' },
+  { key: 'linkedin', label: 'LinkedIn', placeholder: 'https://www.linkedin.com/company/tumarca' },
+  { key: 'x', label: 'X (Twitter)', placeholder: 'https://x.com/tumarca' },
+];
+const NO_SOCIALS: SitioSchemas['SiteSocials'] = { facebook: null, instagram: null, tiktok: null, youtube: null, linkedin: null, x: null };
+const trimUrl = (value: string | null | undefined) => (value ?? '').trim().replace(/\/$/, '');
+
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4';
 
 function Field({ id, label, value, onChange, max, placeholder, hint, mono }: { id: string; label: string; value: string | null; onChange: (v: string) => void; max: number; placeholder?: string; hint?: string; mono?: boolean }) {
@@ -51,6 +62,7 @@ export default function SiteSettingsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [dirty, setDirty] = useState(false);
+  const [askHide, setAskHide] = useState(false);
 
   useEffect(() => {
     api.get<SitioSchemas['SiteSettingsData']>('/admin/web/settings').then((res) => { setValues(res.data.values); setPages(res.data.legal_pages); }).catch((err) => setError(apiError(err, 'No se pudieron cargar los ajustes del sitio.')));
@@ -71,6 +83,7 @@ export default function SiteSettingsPage() {
       const payload = {
         ...values,
         url: values.url || null,
+        canonical: values.canonical?.trim() || null,
         faq: values.faq.filter((item) => item.q.trim() || item.a.trim()),
         video_chapters: (values.video_chapters ?? []).filter((item) => item.time.trim() || item.label.trim()),
         trust_badges: (values.trust_badges ?? []).filter((item) => item.label.trim()),
@@ -89,6 +102,8 @@ export default function SiteSettingsPage() {
   };
 
   const faq = values.faq;
+  const siteOrigin = window.location.origin;
+  const otherAddress = Boolean(trimUrl(values.canonical)) && trimUrl(values.canonical) !== trimUrl(values.url || siteOrigin);
 
   return (
     <div className="space-y-5 pb-24 font-sans" data-site-settings>
@@ -135,6 +150,16 @@ export default function SiteSettingsPage() {
         </div>
       </section>
 
+      <section className={card} data-site-socials>
+        <SectionTitle>Redes sociales</SectionTitle>
+        <p className="text-xs text-slate-500">Salen al pie del sitio y Google las usa para reconocer tu marca. Pega el enlace de cada perfil; las que dejes vacías no se publican. El logo y la dirección salen de Personalización y de los datos legales de Configuración.</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {SOCIALS.map(({ key, label, placeholder }) => (
+            <Field key={key} id={`site-social-${key}`} label={label} value={values.socials?.[key] ?? null} onChange={(v) => set('socials', { ...NO_SOCIALS, ...values.socials, [key]: v.trim() || null })} max={190} placeholder={placeholder} />
+          ))}
+        </div>
+      </section>
+
       <section className={card}>
         <SectionTitle>Buscadores</SectionTitle>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -142,6 +167,22 @@ export default function SiteSettingsPage() {
           <Field id="site-seo-title" label="Título de la portada en Google" value={values.seo_title} onChange={(v) => set('seo_title', v)} max={70} hint="Entre 30 y 65 caracteres se ve completo." />
         </div>
         <Area id="site-seo-description" label="Descripción de la portada en Google" value={values.seo_description} onChange={(v) => set('seo_description', v)} max={160} />
+        <Field id="site-canonical" label="Dirección principal de la portada (opcional)" value={values.canonical ?? null} onChange={(v) => set('canonical', v || null)} max={190} placeholder={values.url || siteOrigin} hint="Déjala vacía. Solo se llena si otra página tiene el mismo contenido y prefieres que Google muestre esa." />
+        {otherAddress && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2" data-canonical-warning>Google dejará de mostrar esta portada y mostrará {values.canonical} en su lugar. Úsala solo si esa página también es tuya.</p>}
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3" data-site-index>
+          <span className="text-sm"><span className="block font-semibold text-slate-700">Mostrar la portada en Google</span><span className="block text-xs text-slate-500">Las demás páginas del sitio no cambian.</span></span>
+          <Switch label="Mostrar la portada en Google" checked={!values.noindex} onChange={(v) => { if (v) { set('noindex', false); setAskHide(false); } else setAskHide(true); }} />
+        </div>
+        {askHide && (
+          <div role="alertdialog" aria-label="Ocultar la portada de Google" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 space-y-3" data-hide-confirm>
+            <p className="text-sm text-rose-900"><strong className="block">¿Ocultar la portada de Google?</strong>Quien busque «{product_name}» dejará de encontrar tu página principal. Google puede tardar días en quitarla y también en volver a mostrarla.</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setAskHide(false)} className="px-3 py-2 text-sm font-bold rounded-xl bg-brand text-white hover:bg-brand-hover cursor-pointer">No, dejarla visible</button>
+              <button type="button" data-hide-accept onClick={() => { set('noindex', true); setAskHide(false); }} className="px-3 py-2 text-sm font-semibold rounded-xl border border-rose-300 bg-white text-rose-700 hover:bg-rose-100 cursor-pointer">Sí, ocultarla</button>
+            </div>
+          </div>
+        )}
+        {values.noindex && <p className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2" data-hidden-warning>La portada está oculta: Google no la mostrará mientras esto siga apagado. Recuerda guardar los cambios.</p>}
         <SeoPreview title={values.seo_title || `${product_name}: agenda, clientes y caja para tu negocio`} description={values.seo_description || 'Agenda en línea, recordatorios, fichas, caja y reportes para negocios de servicios. Prueba gratis sin tarjeta.'} url={values.url || window.location.origin} image={PRODUCT_LOGO.share} />
         <Field id="site-google-verification" label="Código de Google Search Console" value={values.google_verification ?? null} onChange={(v) => set('google_verification', v || null)} max={300} placeholder='<meta name="google-site-verification" content="..." />' hint="En Search Console elige «Etiqueta HTML», cópiala y pégala aquí. Guarda y luego pulsa «Verificar» allá." mono />
         <p className="text-xs text-slate-500">El mapa del sitio está en <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-accent">/sitemap.xml</a> y el blog tiene <a href="/blog/rss.xml" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-accent">RSS</a>.</p>

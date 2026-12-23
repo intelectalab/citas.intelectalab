@@ -107,7 +107,7 @@ export default function FormCompany({ isOpen, onClose, initialData, onSaved }: F
           <div>
             <label className={labelClass} htmlFor="company-address">Dirección fiscal</label>
             <input id="company-address" type="text" maxLength={255} placeholder="Ej. Av. Larco 123" className={inputClass} value={form.address} onChange={(e) => set({ address: e.target.value })} />
-            <p className="text-xs text-slate-500 mt-1.5">La dirección de cada local se define en Sucursales.</p>
+            <p className="text-xs text-slate-500 mt-1.5">La dirección de cada local se define en Sedes.</p>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -128,7 +128,7 @@ export default function FormCompany({ isOpen, onClose, initialData, onSaved }: F
               onChange={(e) => set({ timezone: String(e.target.value) })}
               options={[...TIMEZONES, ...(TIMEZONES.some((z) => z.value === form.timezone) || !form.timezone ? [] : [{ value: form.timezone, label: form.timezone.replace(/_/g, ' ') }])]}
             />
-            <p className="text-xs text-slate-500 mt-1.5">Se usa en los reportes, los avisos y los horarios de la empresa. Cada sucursal guarda su propia zona en Sucursales.</p>
+            <p className="text-xs text-slate-500 mt-1.5">Se usa en los reportes, los avisos y los horarios de la empresa. Cada sede guarda su propia zona en Sedes.</p>
           </div>
 
           <ErrorAlert message={error} />

@@ -108,12 +108,12 @@ export default function RoomsTable() {
 
   const filterConfigs: FilterConfig[] = [
     ...(branchOptions.length > 1 ? [{ id: 'branch_id', label: 'Sede', type: 'select' as const, options: branchOptions }] : []),
-    { id: 'status', label: 'Estado', type: 'select', options: [{ label: 'En uso', value: 'active' }, { label: 'Fuera de uso', value: 'inactive' }] },
+    { id: 'status', label: 'Estado', type: 'select', options: [{ label: 'Disponible', value: 'active' }, { label: 'Fuera de uso', value: 'inactive' }] },
   ];
 
   const metricCards: MetricCardItem[] = [
     {
-      title: 'Salas en uso',
+      title: 'Salas disponibles',
       value: rooms.filter((r) => r.kind === 'room' && statusOf(r) === 'active').length,
       icon: <DoorOpen size={18} />,
       iconColorClass: 'text-brand-accent',
@@ -121,7 +121,7 @@ export default function RoomsTable() {
       onClick: () => { setActiveCard(''); setView(view === 'room' ? 'all' : 'room'); },
     },
     {
-      title: 'Equipos en uso',
+      title: 'Equipos disponibles',
       value: rooms.filter((r) => r.kind === 'equipment' && statusOf(r) === 'active').length,
       icon: <Wrench size={18} />,
       iconColorClass: 'text-violet-600',
@@ -147,7 +147,7 @@ export default function RoomsTable() {
     { header: 'Capacidad', type: 'number', value: (r) => r.capacity ?? 1 },
     { header: 'Servicios que la usan', value: (r) => (r.services ?? []).join(', ') },
     { header: 'Uso hoy (min)', type: 'number', value: (r) => r.minutes_today ?? 0 },
-    { header: 'Estado', value: (r) => (r.maintenance_reason ? `En mantenimiento: ${r.maintenance_reason}` : r.block_now ? `En mantenimiento hasta ${untilLabel(r.block_now.ends_at)}${r.block_now.reason ? `: ${r.block_now.reason}` : ''}` : statusOf(r) === 'active' ? 'En uso' : 'Fuera de uso') },
+    { header: 'Estado', value: (r) => (r.maintenance_reason ? `En mantenimiento: ${r.maintenance_reason}` : r.block_now ? `En mantenimiento hasta ${untilLabel(r.block_now.ends_at)}${r.block_now.reason ? `: ${r.block_now.reason}` : ''}` : statusOf(r) === 'active' ? 'Disponible' : 'Fuera de uso') },
     { header: 'Equipos fuera de uso', value: (r) => (r.down_equipment ?? []).join(', ') },
     { header: 'Registrado', type: 'date', value: (r) => r.created_at },
   ];
@@ -212,7 +212,7 @@ export default function RoomsTable() {
       cell: (room) => (
         <div key={`status-${room.id}`}>
           <Badge data-status={statusOf(room)} tone={room.maintenance_reason || room.block_now ? 'bg-amber-50 text-amber-700' : statusOf(room) === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'} nowrap>
-            {room.maintenance_reason || room.block_now ? 'En mantenimiento' : statusOf(room) === 'active' ? 'En uso' : 'Fuera de uso'}
+            {room.maintenance_reason || room.block_now ? 'En mantenimiento' : statusOf(room) === 'active' ? 'Disponible' : 'Fuera de uso'}
           </Badge>
           {room.maintenance_reason && <span className="block mt-1.5 text-[11px] text-amber-700">{room.maintenance_reason}</span>}
           {!room.maintenance_reason && room.block_now && (
@@ -262,7 +262,7 @@ export default function RoomsTable() {
           title="Salas y equipos"
           primaryActionLabel="Nueva sala o equipo"
           onPrimaryAction={canCreate ? () => { setError(''); setNotice(''); setEditing(null); setFormOpen(true); } : undefined}
-          primaryActionBlocked={canCreate && (list?.branches.length ?? 0) === 0 ? 'Primero necesitas una sucursal activa donde registrarlos.' : undefined}
+          primaryActionBlocked={canCreate && (list?.branches.length ?? 0) === 0 ? 'Primero necesitas una sede activa donde registrarlos.' : undefined}
           tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, count: v.id === 'all' ? rooms.length : rooms.filter((r) => r.kind === v.id).length }))}
           activeTab={view}
           onTabChange={(id) => { setView(id); setActiveCard(''); }}
@@ -281,7 +281,7 @@ export default function RoomsTable() {
             { id: 'branch', label: 'Sede', value: (r) => r.branch_name },
             { id: 'capacity', label: 'Capacidad', type: 'number', value: (r) => r.capacity ?? 1 },
             { id: 'use', label: 'Uso hoy', type: 'number', value: (r) => r.minutes_today ?? 0 },
-            { id: 'status', label: 'Estado', value: (r) => ((r.effective_status ?? r.status) === 'active' ? 'En uso' : 'Fuera de uso') },
+            { id: 'status', label: 'Estado', value: (r) => ((r.effective_status ?? r.status) === 'active' ? 'Disponible' : 'Fuera de uso') },
             { id: 'created_at', label: 'Fecha de registro', type: 'date', value: (r) => r.created_at },
           ]}
           data={rows}

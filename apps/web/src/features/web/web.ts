@@ -1,3 +1,4 @@
+import { PRODUCT_LOGO, PRODUCT_NAME } from '@/lib/brand';
 import type { PublicPlan } from '@/features/subscriptions/components/PlanCard';
 
 import type { SitioSchemas } from '@/types/panel';
@@ -40,19 +41,7 @@ export type WebMessage = SitioSchemas['WebMessage'];
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 
-const SERVER_API = process.env.API_INTERNAL_URL || API_URL;
-
-export async function webGet<T>(path: string): Promise<T | null> {
-  try {
-    const res = await fetch(`${SERVER_API}${path}`, { headers: { Accept: 'application/json' }, next: { revalidate: 60 } });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
-const EMPTY_SITE: SitePayload = {
+export const EMPTY_SITE: SitePayload = {
   product_name: 'CitasPro360',
   allow_signup: true,
   url: null,
@@ -62,6 +51,9 @@ const EMPTY_SITE: SitePayload = {
   email: null,
   seo_title: null,
   seo_description: null,
+  canonical: null,
+  noindex: false,
+  socials: [],
   texts: { rubros_title: 'Hecho para tu rubro', rubros_text: '', pricing_title: 'Precios', pricing_text: '', cta_title: 'Prueba gratis', cta_text: '' },
   contact_form: false,
   faq: [],
@@ -70,16 +62,10 @@ const EMPTY_SITE: SitePayload = {
   cookie_text: '',
   legal_name: null,
   legal_tax_id: null,
+  legal_address: null,
   landing: null,
   brand: null,
 };
-
-export const siteOfSlug = (slug: string) => webGet<import('./tenantHost').SiteHost>(`/public/sites?slug=${encodeURIComponent(slug)}`);
-
-export async function getSiteBase(): Promise<SiteData> {
-  const data = await webGet<SiteData>('/web/site');
-  return data ?? { site: EMPTY_SITE, plans: [], business_types: [], posts: [] };
-}
 
 export async function siteUrl(site?: SitePayload | null): Promise<string> {
   const fixed = site?.url || process.env.NEXT_PUBLIC_SITE_URL;
@@ -91,6 +77,46 @@ export async function siteUrl(site?: SitePayload | null): Promise<string> {
     if (host) return `${list.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https')}://${host}`;
   } catch {}
   return 'http://localhost:3000';
+}
+
+export function isMainAddress(site: Pick<SitePayload, 'canonical'>, url: string): boolean {
+  return !site.canonical || site.canonical.replace(/\/$/, '') === url.replace(/\/$/, '');
+}
+
+const NETWORKS: [string, string[]][] = [
+  ['Facebook', ['facebook.com', 'fb.com']],
+  ['Instagram', ['instagram.com']],
+  ['TikTok', ['tiktok.com']],
+  ['YouTube', ['youtube.com']],
+  ['LinkedIn', ['linkedin.com']],
+  ['X', ['x.com', 'twitter.com']],
+];
+
+export function socialLinks(site: Pick<SitePayload, 'socials'>): { name: string; url: string }[] {
+  return (site.socials ?? []).flatMap((url) => {
+    let host = '';
+    try { host = new URL(url).hostname.toLowerCase(); } catch {}
+    const network = NETWORKS.find(([, domains]) => domains.some((domain) => host === domain || host.endsWith(`.${domain}`)));
+    return network ? [{ name: network[0], url }] : [];
+  });
+}
+
+export function organization(site: SitePayload, url: string) {
+  const logo = site.brand?.logo_url || (site.product_name === PRODUCT_NAME ? PRODUCT_LOGO.light : null);
+  const socials = site.socials ?? [];
+
+  return {
+    '@type': 'Organization',
+    '@id': `${url}/#organizacion`,
+    name: site.legal_name || site.product_name,
+    ...(site.legal_name && site.legal_name !== site.product_name ? { alternateName: site.product_name } : {}),
+    url,
+    ...(logo ? { logo: new URL(logo, url).href } : {}),
+    ...(site.email ? { email: site.email } : {}),
+    ...(site.phone ? { telephone: site.phone } : {}),
+    ...(site.legal_address ? { address: { '@type': 'PostalAddress', streetAddress: site.legal_address, addressCountry: 'PE' } } : {}),
+    ...(socials.length ? { sameAs: socials } : {}),
+  };
 }
 
 export function jsonLd(data: unknown): { __html: string } {

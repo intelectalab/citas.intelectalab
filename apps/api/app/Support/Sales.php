@@ -315,6 +315,7 @@ class Sales
 
         $sale = DB::table('sales')->where('id', $sale->id)->first();
         self::auditPayment($tenant->id, $sale, $method, $amount, $reference);
+        Webhooks::paymentSucceeded($tenant->id, $sale, $paymentId);
         PaymentLinks::cancelForSale($sale->id, 'Se cobró en la sede.');
         $packages = [];
 

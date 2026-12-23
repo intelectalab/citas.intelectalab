@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Service;
 use App\Models\Tenant;
+use App\Support\Access;
 use App\Support\Audit;
 use App\Support\Currency;
 use App\Support\Inactive;
+use App\Support\ListPage;
 use App\Support\Memberships;
 use App\Support\Person;
 use App\Support\Sales;
@@ -50,9 +52,14 @@ class MembershipController extends Controller
         $user = $request->user();
         $customerId = $request->validate(['customer_id' => 'nullable|uuid'])['customer_id'] ?? null;
 
-        $rows = DB::table('memberships')
+        if (ListPage::wanted($request)) {
+            return response()->json($this->page($request, $tenant, $customerId));
+        }
+
+        $rows = $request->input('only') === 'board' ? collect() : DB::table('memberships')
             ->where('tenant_id', $tenant->id)
             ->when($customerId, fn ($q, $id) => $q->where('customer_id', $id))
+            ->tap($this->inBranch($request, $customerId, 'branch_id'))
             ->orderByDesc('created_at')
             ->limit(1000)
             ->get();
@@ -76,6 +83,59 @@ class MembershipController extends Controller
                 'sell'   => $tenant->hasModule('pos') && $user->allows('pos.create'),
             ],
         ]);
+    }
+
+    private function inBranch(Request $request, ?string $customerId, string $column): \Closure
+    {
+        $branch = $customerId ? null : Access::branchLimit($request->user());
+
+        return fn ($query) => $query->when($branch, fn ($q, $id) => $q->where(fn ($w) => $w->where($column, $id)->orWhereNull($column)));
+    }
+
+    private function page(Request $request, Tenant $tenant, ?string $customerId): array
+    {
+        $validated = $request->validate([
+            'view'   => 'nullable|in:all,active,expiring,grace,expired',
+            'status' => ['nullable', Rule::in(array_keys(Memberships::STATUS_LABELS))],
+            'plan'   => 'nullable|string|max:150',
+            'search' => 'nullable|string|max:100',
+        ]);
+
+        $base = DB::table('memberships as m')
+            ->where('m.tenant_id', $tenant->id)
+            ->when($customerId, fn ($q, $id) => $q->where('m.customer_id', $id))
+            ->tap($this->inBranch($request, $customerId, 'm.branch_id'));
+        $soon = Memberships::today($tenant)->copy()->addDays(7)->toDateString();
+        $alive = "m.status in ('active', 'grace')";
+        $counts = (clone $base)->selectRaw("count(*) as \"all\",
+            count(*) filter (where {$alive}) as active,
+            count(*) filter (where m.status = 'active' and m.ends_at <= ?) as expiring,
+            count(*) filter (where m.status = 'grace') as grace,
+            count(*) filter (where m.status = 'expired') as expired,
+            coalesce(sum(m.price / greatest(1, coalesce((m.benefits->>'months')::numeric, 1))) filter (where {$alive}), 0) as monthly", [$soon])->first();
+        $plans = (clone $base)->whereNotNull('m.name')->distinct()->orderBy('m.name')->pluck('m.name');
+
+        $view = $validated['view'] ?? 'all';
+        $customer = "coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '')";
+        $query = $base
+            ->leftJoin('customers as c', 'c.id', '=', 'm.customer_id')
+            ->select('m.*')
+            ->when($view === 'active', fn ($q) => $q->whereIn('m.status', ['active', 'grace']))
+            ->when($view === 'expiring', fn ($q) => $q->where('m.status', 'active')->where('m.ends_at', '<=', $soon))
+            ->when(in_array($view, ['grace', 'expired'], true), fn ($q) => $q->where('m.status', $view))
+            ->when($validated['status'] ?? null, fn ($q, $status) => $q->where('m.status', $status))
+            ->when($validated['plan'] ?? null, fn ($q, $plan) => $q->where('m.name', $plan));
+        ListPage::days($query, $request, 'starts_at', 'm.starts_at');
+        ListPage::days($query, $request, 'ends_at', 'm.ends_at');
+        ListPage::search($query, $request, ['m.code', 'm.name', $customer]);
+        ListPage::sort($query, $request, ['ends_at' => 'm.ends_at', 'starts_at' => 'm.starts_at', 'customer' => $customer], 'm.created_at');
+        $query->orderBy('m.id');
+
+        return ListPage::run($query, $request, fn ($rows) => Memberships::presentMany($tenant, $rows)) + [
+            'counts'     => array_map('intval', array_diff_key((array) $counts, ['monthly' => 0])),
+            'monthly'    => round((float) $counts->monthly, 2),
+            'plan_names' => $plans->all(),
+        ];
     }
 
     public function show(Request $request, string $membership)

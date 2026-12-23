@@ -1,6 +1,7 @@
 'use client';
 
 import Badge from '@/app/components/common/Badge';
+import { LoadError } from '@/app/components/common/Alert';
 import SectionTitle from '@/app/components/common/SectionTitle';
 import { useCallback, useEffect, useState } from 'react';
 import { Mail, PhoneCall, Plus } from 'lucide-react';
@@ -28,6 +29,7 @@ interface CustomerMessagesProps {
 export default function CustomerMessages({ customer, consents: initial, canView, canEditConsents, onConsentsChanged }: CustomerMessagesProps) {
   const [board, setBoard] = useState<MessagesBoard | null>(null);
   const [consents, setConsents] = useState<Consents | null>(initial);
+  const [loadError, setLoadError] = useState('');
   const [composing, setComposing] = useState(false);
   const [calling, setCalling] = useState(false);
   const [editing, setEditing] = useState<Message | null>(null);
@@ -37,7 +39,9 @@ export default function CustomerMessages({ customer, consents: initial, canView,
 
   const load = useCallback(() => {
     if (!canView) return;
-    api.get<MessagesBoard>('/messages', { params: { customer_id: customer.id } }).then((res) => setBoard(res.data)).catch(() => setBoard(null));
+    api.get<MessagesBoard>('/messages', { params: { customer_id: customer.id } })
+      .then((res) => { setBoard(res.data); setLoadError(''); })
+      .catch((err) => setLoadError(apiError(err, 'No se pudieron cargar los mensajes.')));
   }, [canView, customer.id]);
 
   useEffect(() => { load(); }, [load]);
@@ -91,7 +95,9 @@ export default function CustomerMessages({ customer, consents: initial, canView,
 
       {canView && (
         <div className="border-t border-slate-100 flex flex-col">
-          <PagedList
+          <LoadError message={loadError} onRetry={load} className="mx-6 my-3" />
+          {!board && !loadError && <p className="px-5 py-3 text-sm text-slate-500">Cargando…</p>}
+          {board && <PagedList
             items={messages}
             empty="Aún no se le envió ningún mensaje."
             renderRow={(m) => (
@@ -105,7 +111,7 @@ export default function CustomerMessages({ customer, consents: initial, canView,
                 </button>
               </li>
             )}
-          />
+          />}
         </div>
       )}
 

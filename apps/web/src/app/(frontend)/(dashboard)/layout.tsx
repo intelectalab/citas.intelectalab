@@ -10,6 +10,7 @@ import IdleLogout from '@/app/components/layout/IdleLogout';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import BrandStyle from '@/app/components/layout/BrandStyle';
 import BillingBanner from '@/features/billing/components/BillingBanner';
+import PlanPurchaseFrame from '@/features/web/components/PlanPurchaseFrame';
 import SupportAccessBanner from '@/features/support/components/SupportAccessBanner';
 import { useTheme } from '@/hooks/useTheme';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -89,6 +90,7 @@ export default function DashboardLayout({
       <StaffOnly>
       <IdleLogout />
       <BrandStyle />
+      <PlanPurchaseFrame />
       <div className={`flex h-screen overflow-hidden ${mounted ? 'bg-brand-menu' : 'bg-brand-menu'}`}>
         {menuOpen && !isDesktop && (
           <button type="button" aria-label="Cerrar el menú" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden" />

@@ -112,7 +112,7 @@ export default function PayPage() {
         return;
       }
       apply(res.data.link);
-      if (res.data.result?.status === 'refunded') setError(res.data.result.message);
+      if (res.data.result?.status === 'refunded' || res.data.result?.status === 'to_refund') setError(res.data.result.message);
     } catch (err) {
       setError(apiError(err, 'El pago no se pudo completar. Inténtalo de nuevo.'));
       load();
@@ -166,7 +166,7 @@ export default function PayPage() {
       const res = await api.post<PagosSchemas['PaymentAttempt']>(`/pay/${params.token}/simulate`, { result });
       apply(res.data.link);
       if (res.data.result?.status === 'rejected') setNotice(res.data.result.message);
-      if (res.data.result?.status === 'refunded') setError(res.data.result.message);
+      if (res.data.result?.status === 'refunded' || res.data.result?.status === 'to_refund') setError(res.data.result.message);
     } catch (err: any) {
       const fresh: PublicLink | undefined = err?.response?.data?.link;
       if (fresh) apply(fresh);

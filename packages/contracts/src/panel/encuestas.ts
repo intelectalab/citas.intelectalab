@@ -240,6 +240,19 @@ export interface components {
             id: string | null;
             name: string;
         };
+        SurveysPage: {
+            data: components["schemas"]["Survey"][];
+            total: number;
+            current_page: number;
+            per_page: number;
+            last_page: number;
+            counts: {
+                all: number;
+                answered: number;
+                recover: number;
+                published: number;
+            };
+        };
         SurveysBoard: {
             config: components["schemas"]["SurveyConfig"];
             can_edit: boolean;
@@ -337,7 +350,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SurveysBoard"];
+                    "application/json": components["schemas"]["SurveysBoard"] | components["schemas"]["SurveysPage"];
                 };
             };
         };

@@ -75,7 +75,7 @@ class LoginController extends Controller
 
         $enabled = fn (User|Customer $account) => $account instanceof Customer
             ? $account->portal_enabled !== false
-            : $account->status === 'active';
+            : $account->canEnter();
 
         $allowed = $matches->filter(fn (User|Customer $account) => $enabled($account)
             && (is_null($account->tenant_id) || $account->tenant?->isActive()))->values();
@@ -166,7 +166,7 @@ class LoginController extends Controller
         ], ['code.required' => 'Escribe el código que te llegó al correo.']);
 
         $account = AccountSecurity::verify($request, $validated['challenge'], $validated['code']);
-        $active = $account instanceof Customer ? $account->portal_enabled !== false : $account->status === 'active';
+        $active = $account instanceof Customer ? $account->portal_enabled !== false : $account->canEnter();
         abort_unless($active && (is_null($account->tenant_id) || $account->tenant?->isActive()), 403, 'Tu cuenta ya no tiene acceso. Comunícate con el administrador.');
 
         return response()->json(self::issue($request, $account) + (!empty($validated['trust']) ? ['device_token' => AccountSecurity::trust($request, $account)] : []));

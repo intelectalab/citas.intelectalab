@@ -23,6 +23,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BillingPayload'
+  /billing/conversion:
+    post:
+      operationId: claimBillingConversion
+      summary: Primer pago del plan para la medición (se entrega una vez; se repite solo durante 10 minutos)
+      responses:
+        '200':
+          description: Pago por medir, o nada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanConversionPayload'
   /billing/card:
     post:
       operationId: saveBillingCard
@@ -1292,6 +1303,38 @@ components:
           type: array
           items:
             type: string
+    PlanConversion:
+      type: object
+      required: [analytics, transaction_id, value, currency, plan, billing_cycle]
+      properties:
+        analytics:
+          type: object
+          required: [ga4_id, meta_pixel_id]
+          properties:
+            ga4_id:
+              type: string
+              nullable: true
+            meta_pixel_id:
+              type: string
+              nullable: true
+        transaction_id:
+          type: string
+        value:
+          type: number
+        currency:
+          type: string
+        plan:
+          type: string
+        billing_cycle:
+          type: string
+    PlanConversionPayload:
+      type: object
+      required: [conversion]
+      properties:
+        conversion:
+          allOf:
+            - $ref: '#/components/schemas/PlanConversion'
+          nullable: true
     BillingPayload:
       type: object
       required: [billing, history, invoices, plans]

@@ -107,7 +107,7 @@ export const apiError = (error: any, fallback: string): string => {
     const first = Object.values(errors)[0];
     if (Array.isArray(first) && first[0]) return String(first[0]);
   }
-  if (error?.response?.data?.message) return error.response.data.message;
+  if (error?.response?.data?.message && error.response.data.message !== 'Server Error') return error.response.data.message;
   if (error?.response?.data?.code === 'OUT_OF_SCOPE') return 'Esto es de otra sede o de otra persona, y tu cuenta solo trabaja con lo suyo.';
   return fallback;
 };

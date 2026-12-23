@@ -1,4 +1,4 @@
-import { webGet } from '@/features/web/web';
+import { webFind, webGet } from '@/features/web/api';
 import type { MarketFilters, MarketListing, MarketSearch, MarketSitemap, MarketStatus } from './market';
 
 const EMPTY_STATUS: MarketStatus = { search_open: false, zone: 'Lima Moderna', reasons: [] };
@@ -9,7 +9,7 @@ export async function marketStatus(): Promise<MarketStatus> {
 
 export async function marketListing(slug: string): Promise<MarketListing | { redirect: string } | null> {
   if (!/^[a-z0-9-]+$/.test(slug)) return null;
-  return webGet<MarketListing | { redirect: string }>(`/public/marketplace/listings/${slug}`);
+  return webFind<MarketListing | { redirect: string }>(`/public/marketplace/listings/${slug}`);
 }
 
 export type ListingIdentity = { code: string | null; initials: string | null; brand: { logo: string | null } | null; privacy?: { html: string | null; updated_at: string | null } | null };
@@ -18,8 +18,16 @@ export async function listingIdentity(slug: string): Promise<ListingIdentity | n
   return webGet<ListingIdentity>(`/public/booking/${slug}`);
 }
 
+export async function findIdentity(slug: string): Promise<ListingIdentity | null> {
+  return webFind<ListingIdentity>(`/public/booking/${slug}`);
+}
+
+export async function findStatus(): Promise<MarketStatus> {
+  return (await webFind<MarketStatus>('/public/marketplace/status')) ?? EMPTY_STATUS;
+}
+
 export async function marketFilters(): Promise<MarketFilters | null> {
-  return webGet<MarketFilters>('/public/marketplace/filters');
+  return webFind<MarketFilters>('/public/marketplace/filters');
 }
 
 export async function marketSitemap(): Promise<MarketSitemap | null> {
@@ -41,5 +49,5 @@ export async function marketSearch(query: SearchQuery): Promise<MarketSearch | n
   }
   if (query.page && query.page > 1) params.set('page', String(Math.min(100, query.page)));
   const text = params.toString();
-  return webGet<MarketSearch>(`/public/marketplace/search${text ? `?${text}` : ''}`);
+  return webFind<MarketSearch>(`/public/marketplace/search${text ? `?${text}` : ''}`);
 }

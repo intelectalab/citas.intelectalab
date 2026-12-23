@@ -19,7 +19,7 @@ import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import Select from '@/app/components/common/Select';
 import { labelClass } from '@/app/components/ui/forms/styles';
 import CredentialsNote from './CredentialsNote';
-import { initialsOf, scopeTitle, type BranchOption, type PlanUsage, type RoleOption, type RoleRow, type StaffUser } from '../access';
+import { entersPanel, initialsOf, scopeTitle, type BranchOption, type PlanUsage, type RoleOption, type RoleRow, type StaffUser } from '../access';
 import type { AccesosSchemas } from '@/types/panel';
 
 const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors';
@@ -100,7 +100,7 @@ export default function UsersRolesBoard() {
 
   const userRows = all.filter((user) =>
     (!filters.role || user.role?.id === filters.role) &&
-    (!filters.status || (filters.status === 'active' ? user.status === 'active' : user.status !== 'active')) &&
+    (!filters.status || (filters.status === 'active' ? entersPanel(user) : !entersPanel(user))) &&
     (!filters.changed || changedOf(user) > 0) &&
     (!filters.nobranch || lacksBranch(user)) &&
     (!term || `${user.name} ${user.email}`.toLowerCase().includes(term)),
@@ -173,7 +173,7 @@ export default function UsersRolesBoard() {
     }] : []),
     {
       title: 'Activos',
-      value: all.filter((u) => u.status === 'active').length,
+      value: all.filter(entersPanel).length,
       icon: <UserCheck size={18} />,
       iconColorClass: 'text-emerald-500',
       borderColorClass: filters.status === 'active' ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'hover:border-emerald-300',
@@ -197,7 +197,7 @@ export default function UsersRolesBoard() {
     }] : []),
     {
       title: 'Desactivados',
-      value: all.filter((u) => u.status !== 'active').length,
+      value: all.filter((u) => !entersPanel(u)).length,
       icon: <UserX size={18} />,
       iconColorClass: 'text-rose-500',
       borderColorClass: filters.status === 'inactive' ? 'border-rose-500 ring-2 ring-rose-500/20' : 'hover:border-rose-300',
@@ -220,7 +220,7 @@ export default function UsersRolesBoard() {
     { header: 'Permisos agregados', type: 'number', value: (u) => u.granted ?? 0 },
     { header: 'Permisos quitados', type: 'number', value: (u) => u.revoked ?? 0 },
     { header: 'Sede', value: (u) => (lacksBranch(u) ? 'Falta su sede' : u.branch?.name ?? 'Sin sede fija') },
-    { header: 'Estado', value: (u) => (u.status === 'active' ? 'Activo' : 'Desactivado') },
+    { header: 'Estado', value: (u) => (entersPanel(u) ? 'Activo' : 'Desactivado') },
     { header: 'Último ingreso', type: 'datetime', value: (u) => u.last_login_at },
     { header: 'Registrado', type: 'date', value: (u) => u.created_at },
   ];
@@ -267,9 +267,10 @@ export default function UsersRolesBoard() {
       header: 'Estado',
       cell: (user) => (
         <div key={`status-${user.id}`}>
-          <Badge data-status={user.status} tone={user.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}>
-            {user.status === 'active' ? 'Activo' : 'Desactivado'}
+          <Badge data-status={user.status} tone={entersPanel(user) ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}>
+            {entersPanel(user) ? 'Activo' : 'Desactivado'}
           </Badge>
+          {user.professional_inactive && user.status === 'active' && <span data-professional-inactive className="block mt-1 text-[11px] text-slate-500">Su registro para atender está desactivado</span>}
           <span className="block mt-1 text-[11px] text-slate-500" data-last-login>{user.last_login_at ? `Entró ${momentOf(user.last_login_at)}` : 'Todavía no entra'}</span>
           {(user.security?.mfa_active || user.security?.locked_minutes) && (
             <span className="flex flex-wrap gap-1 mt-1">

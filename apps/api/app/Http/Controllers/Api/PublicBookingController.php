@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\Customer;
 use App\Models\Tenant;
 use App\Support\AppointmentFlow;
 use App\Support\Backups\Restorer;
@@ -10,8 +11,10 @@ use App\Support\Inactive;
 use App\Support\OnlineBooking;
 use App\Support\PortalLook;
 use App\Support\PublicBooking;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -169,7 +172,7 @@ class PublicBookingController extends PortalController
             $strikes = OnlineBooking::state($tenant, $existing->id);
 
             if ($strikes && $strikes['blocked']) {
-                return response()->json(['message' => OnlineBooking::blockedMessage($tenant, $strikes), 'code' => 'BOOKING_BLOCKED'], 403);
+                return response()->json(['message' => PublicBooking::ASK_BRANCH, 'code' => 'ASK_BRANCH'], 403);
             }
         }
 
@@ -229,32 +232,49 @@ class PublicBookingController extends PortalController
             throw $e;
         }
 
-        $inviteSent = !$existing && PublicBooking::invite($tenant, $customer);
-
-        $data = $response->getData(true);
-        $sameEmail = $customer->email && mb_strtolower(trim((string) ($validated['email'] ?? ''))) === mb_strtolower((string) $customer->email);
-
-        return response()->json($data + [
-            'portal' => [
-                'email'     => !$existing || $sameEmail ? $customer->email : self::maskEmail($customer->email),
-                'first_use' => !$existing && (bool) $customer->must_change_password,
-                'known'     => (bool) $existing,
-                'invite_sent' => (bool) $inviteSent,
-            ],
-        ], $response->getStatusCode());
-    }
-
-    public static function maskEmail(?string $email): ?string
-    {
-        if (!$email || !str_contains($email, '@')) {
-            return null;
+        if (!$existing) {
+            PublicBooking::invite($tenant, $customer);
         }
 
-        [$user, $domain] = explode('@', mb_strtolower($email), 2);
-        $dot = mb_strrpos($domain, '.');
-        $host = $dot === false ? $domain : mb_substr($domain, 0, $dot);
-        $tld = $dot === false ? '' : mb_substr($domain, $dot);
+        $data = $response->getData(true);
 
-        return mb_substr($user, 0, 2) . '•••@' . mb_substr($host, 0, 2) . '•••' . $tld;
+        if (isset($data['id'])) {
+            $data = array_merge($data, ['package' => null], !empty($data['dependent']) ? ['dependent' => [
+                'id'      => $data['dependent']['id'],
+                'name'    => trim((string) $validated['dependent_name']),
+                'species' => trim((string) ($validated['dependent_species'] ?? '')) ?: null,
+            ]] : []);
+        }
+
+        return response()->json($data + ['portal' => $this->portalHint($tenant, $validated)], $response->getStatusCode());
+    }
+
+    private function portalHint(Tenant $tenant, array $validated): array
+    {
+        $email = trim((string) ($validated['email'] ?? '')) ?: null;
+
+        return [
+            'email'        => $email,
+            'first_access' => match (true) {
+                !$email => null,
+                \App\Support\AccountSecurity::portalLink($tenant) => 'link',
+                trim((string) ($validated['document_number'] ?? '')) !== '' => 'document',
+                default => null,
+            },
+        ];
+    }
+
+    protected function assertCustomerFree(Tenant $tenant, Customer $customer, Carbon $start, Carbon $end, ?string $ignoreId = null): void
+    {
+        try {
+            parent::assertCustomerFree($tenant, $customer, $start, $end, $ignoreId);
+        } catch (HttpResponseException) {
+            throw new HttpResponseException($this->unavailableForCustomer(['reasons' => []]));
+        }
+    }
+
+    protected function strikeDepositUnavailable(): string
+    {
+        return PublicBooking::ASK_BRANCH;
     }
 }

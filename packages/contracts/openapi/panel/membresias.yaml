@@ -16,7 +16,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MembershipsBoardData'
+                oneOf:
+                  - $ref: '#/components/schemas/MembershipsBoardData'
+                  - $ref: '#/components/schemas/MembershipsPage'
   /memberships/{membership}:
     get:
       operationId: showMembership
@@ -137,6 +139,42 @@ components:
       properties:
         kept:
           type: boolean
+    MembershipsPage:
+      type: object
+      required: [data, total, current_page, per_page, last_page, counts, monthly, plan_names]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerMembership'
+        total:
+          type: integer
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        last_page:
+          type: integer
+        counts:
+          type: object
+          required: [all, active, expiring, grace, expired]
+          properties:
+            all:
+              type: integer
+            active:
+              type: integer
+            expiring:
+              type: integer
+            grace:
+              type: integer
+            expired:
+              type: integer
+        monthly:
+          type: number
+        plan_names:
+          type: array
+          items:
+            type: string
     MembershipsBoardData:
       type: object
       required: [currency, memberships, plans, options, can]

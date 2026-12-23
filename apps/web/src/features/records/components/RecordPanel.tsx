@@ -58,6 +58,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
   const [openPrevious, setOpenPrevious] = useState<string | null>(null);
   const [accessReason, setAccessReason] = useState('');
   const [confirmUpdate, setConfirmUpdate] = useState(false);
+  const [confirmSign, setConfirmSign] = useState(false);
   const [showReads, setShowReads] = useState(false);
   const [correctionReason, setCorrectionReason] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -77,6 +78,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
     setAccessReason('');
     setOpenPrevious(null);
     setConfirmUpdate(false);
+    setConfirmSign(false);
     setLoading(true);
 
     api.get<AppointmentRecord>(source)
@@ -103,6 +105,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
 
     try {
       setBusy(sign ? 'sign' : 'save');
+      setConfirmSign(false);
       setErrors({});
       setMessage(null);
       const res = await api.put<CareRecord>(source, { data, consent_accepted: consent, sign, correction_reason: isSigned ? correctionReason.trim() || null : null });
@@ -712,6 +715,9 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
             )}
           </div>
 
+          {editable && confirmSign && !isSigned && (
+            <p data-confirm-sign role="alert" className="mt-auto text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Al firmar, la ficha queda cerrada: después solo se corrige con una nota y su motivo. Pulsa «Sí, firmar» si ya la revisaste.</p>
+          )}
           <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3 bg-white sticky bottom-0 py-3 mt-auto">
             <span role={message?.type === 'error' ? 'alert' : undefined} data-record-message className={`text-sm font-medium ${message?.type === 'ok' ? 'text-emerald-600' : 'text-red-600'}`}>
               {message?.text}
@@ -752,11 +758,11 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
                   type="button"
                   data-action={isSigned ? 'save-changes' : 'sign'}
                   disabled={busy !== ''}
-                  onClick={() => save(!isSigned)}
+                  onClick={() => (isSigned || confirmSign ? save(!isSigned) : setConfirmSign(true))}
                   className="flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-brand text-white rounded-lg hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50"
                 >
                   {!isSigned && <PenLine size={15} />}
-                  {busy === 'sign' || (isSigned && busy === 'save') ? 'Guardando...' : isSigned ? 'Guardar cambios' : 'Firmar ficha'}
+                  {busy === 'sign' || (isSigned && busy === 'save') ? 'Guardando...' : isSigned ? 'Guardar cambios' : confirmSign ? 'Sí, firmar' : 'Firmar ficha'}
                 </button>
               )}
             </div>

@@ -102,7 +102,7 @@ export default function RegisterPage() {
         <div className="text-center text-xs text-slate-500 font-medium pt-4 border-t border-slate-100">
           ¿Ya tienes una cuenta registrada?{' '}
           <Link href="/login" className="text-brand-accent font-bold hover:underline">
-            Iniciar Sesión
+            Iniciar sesión
           </Link>
         </div>
       </div>

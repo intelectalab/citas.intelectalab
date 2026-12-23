@@ -99,7 +99,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
                 href="/home"
                 className="block w-full py-2 px-3 bg-brand-soft hover:bg-brand-soft/80 text-brand-ink font-bold text-xs rounded-lg transition-colors"
               >
-                Elegir Plan
+                Elegir plan
               </Link>
             </div>
           ) : (

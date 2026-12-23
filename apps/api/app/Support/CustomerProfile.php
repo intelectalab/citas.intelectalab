@@ -29,7 +29,9 @@ class CustomerProfile
         $row = DB::table('sales')
             ->where('tenant_id', $tenant->id)
             ->where('customer_id', $customerId)
-            ->when($exceptAppointmentId, fn ($q) => $q->where(fn ($w) => $w->whereNull('appointment_id')->orWhere('appointment_id', '<>', $exceptAppointmentId)))
+            ->when($exceptAppointmentId, fn ($q) => $q
+                ->where(fn ($w) => $w->whereNull('appointment_id')->orWhere('appointment_id', '<>', $exceptAppointmentId))
+                ->whereNotIn('id', Sales::holding($exceptAppointmentId)))
             ->selectRaw("coalesce(sum(paid) FILTER (WHERE status IN ('paid', 'partial', 'partially_refunded')), 0) AS spent")
             ->selectRaw("coalesce(sum(balance) FILTER (WHERE status IN ('pending', 'partial')), 0) AS balance")
             ->selectRaw("count(*) FILTER (WHERE status NOT IN ('void')) AS purchases")

@@ -30,8 +30,9 @@ import TableTabs from './TableTabs';
 import type { ExportColumn } from './exportTable';
 import type { ServerPaging } from './useServerList';
 import { useAuth } from '@/hooks/useAuth';
-import { noPermission } from '@/app/components/common/Can';
+import { LOADING_ACCESS, noPermission } from '@/app/components/common/Can';
 import { useReadOnly } from '@/hooks/useReadOnly';
+import { LoadError } from '@/app/components/common/Alert';
 
 export type { ExportColumn } from './exportTable';
 export type { ServerPaging, ServerQuery } from './useServerList';
@@ -56,6 +57,7 @@ export interface FilterConfig {
   label: string;
   type: FilterType;
   options?: FilterOption[];
+  fromTab?: boolean;
 }
 
 export interface DateFilterConfig<T> {
@@ -183,6 +185,8 @@ interface DataTableProps<T> {
   onViewChange?: (view: 'table' | 'board') => void;
   server?: ServerPaging<T>;
   fresh?: { count: number; onShow: () => void; label?: string };
+  loadError?: string;
+  onRetry?: () => void;
 }
 
 export function DataTable<T extends Record<string, any>>({
@@ -226,12 +230,17 @@ export function DataTable<T extends Record<string, any>>({
   onViewChange,
   server,
   fresh: freshProp,
+  loadError,
+  onRetry,
 }: DataTableProps<T>) {
+  const loadMessage = loadError || server?.error || '';
+  const loadFailed = Boolean(loadMessage || server?.failed);
+  const unknown = loadFailed && allData.length === 0;
   const fresh = freshProp ?? (server?.fresh && server.onShowFresh ? { count: server.fresh, onShow: server.onShowFresh } : undefined);
   const showBoard = Boolean(boardView) && view === 'board';
-  const { can, user } = useAuth();
+  const { can, user, loading: accessLoading } = useAuth();
   const { readOnly, reason: readOnlyReason } = useReadOnly();
-  const primaryActionBlocked = blockedByCaller || (primaryPermission && !can(primaryPermission) ? noPermission(`usar «${primaryActionLabel}»`) : undefined) || (readOnly && !allowWhenReadOnly ? readOnlyReason : undefined);
+  const primaryActionBlocked = blockedByCaller || (primaryPermission && !can(primaryPermission) ? accessLoading && !user ? LOADING_ACCESS : noPermission(`usar «${primaryActionLabel}»`) : undefined) || (readOnly && !allowWhenReadOnly ? readOnlyReason : undefined);
   const stateKey = `table-state:${exportScreen || title}`;
   const [saved] = useState<SavedTable>(() => readSaved(stateKey));
   const [selected, setSelected] = useState<Set<string | number>>(new Set());
@@ -443,7 +452,7 @@ export function DataTable<T extends Record<string, any>>({
     if (searchText.trim()) out.push(`Búsqueda: "${searchText.trim()}"`);
     filterConfigs.forEach((config) => {
       const value = filterValues[config.id];
-      if (value === undefined || value === null || value === '') return;
+      if (config.fromTab || value === undefined || value === null || value === '') return;
       const option = config.options?.find((o) => String(o.value) === String(value));
       out.push(`${config.label}: ${option?.label ?? value}`);
     });
@@ -469,7 +478,7 @@ export function DataTable<T extends Record<string, any>>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stateKey, sortId, sortDir, thenId, thenDir, dateValues, filterKey, searchText, page, pageSig]);
 
-  const noRows = pageRows.length === 0 && !serverLoading;
+  const noRows = pageRows.length === 0 && !serverLoading && !loadFailed;
   const [emptyReady, setEmptyReady] = useState(false);
   useEffect(() => {
     if (!noRows) return;
@@ -514,7 +523,7 @@ export function DataTable<T extends Record<string, any>>({
           </div>
         </div>
 
-        {tabs.length > 0 && <TableTabs tabs={tabs} activeTab={activeTab ?? ''} onChoose={chooseTab} storageKey={`table-tabs:${exportScreen || title}`} />}
+        {tabs.length > 0 && <TableTabs tabs={unknown ? tabs.map((tab) => ({ ...tab, count: undefined })) : tabs} activeTab={activeTab ?? ''} onChoose={chooseTab} storageKey={`table-tabs:${exportScreen || title}`} />}
       </div>
 
       {metricCards && metricCards.length > 0 && (
@@ -534,7 +543,7 @@ export function DataTable<T extends Record<string, any>>({
                       {card.title}
                     </span>
                     <div className="mt-0.5 text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900">
-                      {card.value}
+                      {unknown ? '—' : card.value}
                     </div>
                     {card.hint && <span className="block text-[11px] text-slate-500 leading-snug">{card.hint}</span>}
                   </div>
@@ -815,6 +824,8 @@ export function DataTable<T extends Record<string, any>>({
         </div>
       )}
 
+      {loadMessage && <LoadError message={loadMessage} onRetry={onRetry ?? server?.retry} className="mx-3 sm:mx-4 mb-3" />}
+
       {showBoard && boardView?.(data)}
 
       {!showBoard && (
@@ -886,9 +897,11 @@ export function DataTable<T extends Record<string, any>>({
 
       <div className={styles.footer}>
         <span className="flex items-center gap-2">
-          <span className={styles.counterBadge}>
-            {totalRows} {totalRows === 1 ? singularLabel(entityLabel) : entityLabel}
-          </span>
+          {!unknown && (
+            <span className={styles.counterBadge}>
+              {totalRows} {totalRows === 1 ? singularLabel(entityLabel) : entityLabel}
+            </span>
+          )}
           {selectedRows.length > 0 && (
             <span className="text-xs text-slate-500" data-selected-count>
               {selectedRows.length} {selectedRows.length === 1 ? 'seleccionada' : 'seleccionadas'} ·{' '}

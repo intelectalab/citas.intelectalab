@@ -33,10 +33,10 @@ it('al desactivar a quien tiene una sola cita por venir, los avisos hablan en si
     $datos = ['display_name' => 'Ana Torres', 'first_name' => 'Ana', 'last_name' => 'Torres', 'status_id' => estadoProfesional('inactive')];
 
     $this->as($this->co->owner)->putJson("/api/professionals/{$this->ana->id}", $datos)
-        ->assertStatus(422)->assertJsonPath('message', 'Ana Torres tiene 1 cita por venir. Pásala a otra persona o confirma que quieres desactivarlo igual.');
+        ->assertStatus(422)->assertJsonPath('message', 'Ana Torres tiene 1 cita por venir. Pásala a otra persona o confirma que quieres desactivar su registro igual.');
 
     $this->as($this->co->owner)->putJson("/api/professionals/{$this->ana->id}", $datos + ['future_action' => 'keep'])
-        ->assertOk()->assertJsonPath('notice', 'Quedó inactivo. Su cita por venir sigue agendada: pásala a otra persona desde Citas.');
+        ->assertOk()->assertJsonPath('notice', 'Se desactivó. Ya no puede entrar al sistema. Su cita por venir sigue agendada: pásala a otra persona desde Citas.');
 });
 
 it('la tienda del portal solo ofrece las sedes donde se atiende el paquete', function () {
