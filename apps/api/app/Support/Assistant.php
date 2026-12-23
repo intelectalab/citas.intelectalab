@@ -327,6 +327,11 @@ class Assistant
         }
 
         self::resolved($conversation);
+
+        if ($text && self::clinicalWord($tenant, $text)) {
+            $text = 'Listo, tu cita quedó reservada. Te esperamos.';
+        }
+
         $sent = $text ? WhatsApp::reply($tenant, $conversation, $text, null, true) : null;
         self::log($tenant, $conversation, $inbound, $provider, 'booking', $sent?->body, 'Cita ' . ($data['code'] ?? $data['id'] ?? ''), $sent?->id);
 

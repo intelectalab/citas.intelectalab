@@ -47,7 +47,7 @@ class NiubizPaymentProvider implements PaymentProvider
 
     public static function purchaseNumber(): string
     {
-        return now()->format('ymdHis') . random_int(10, 99);
+        return now()->timestamp . random_int(10, 99);
     }
 
     public static function formUrl(string $token): string
@@ -59,7 +59,7 @@ class NiubizPaymentProvider implements PaymentProvider
     {
         $this->client();
 
-        return ['external_id' => mb_substr(self::purchaseNumber(), 0, 12), 'checkout_url' => self::formUrl($link->token)];
+        return ['external_id' => self::purchaseNumber(), 'checkout_url' => self::formUrl($link->token)];
     }
 
     public function form(object $link, string $ip, ?string $email, string $title, ?string $logo): string

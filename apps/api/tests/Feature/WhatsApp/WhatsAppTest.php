@@ -304,6 +304,20 @@ it('el asistente reserva por chat con el flujo de reserva en línea', function (
         ->and(DB::table('appointments')->where('customer_id', $this->clienta->id)->exists())->toBeTrue();
 });
 
+it('si la IA mezcla un tema de salud al reservar, el cliente recibe un texto simple', function () {
+    waConnect($this, $this->co);
+    $this->setRules($this->co->tenant, ['assistant.enabled' => true]);
+    Assistant::$provider = new FakeProvider();
+    FakeProvider::$answers = [['action' => 'book', 'text' => 'Listo, y para el dolor toma un medicamento.', 'booking' => [
+        'service_id' => $this->servicio->id, 'branch_id' => $this->co->branch->id, 'professional_id' => $this->ana->id, 'starts_at' => $this->at($this->co->tenant, '11:00'),
+    ]]];
+
+    waInbound($this, $this->co, '51987654321', 'Quiero cita el jueves a las 11')->assertOk();
+
+    expect(DB::table('assistant_logs')->value('action'))->toBe('booking')
+        ->and(DB::table('whatsapp_messages')->where('by_assistant', true)->value('body'))->toBe('Listo, tu cita quedó reservada. Te esperamos.');
+});
+
 it('guarda las llaves cifradas, pide el token y prueba la conexión con Meta', function () {
     $this->as($this->co->owner)->putJson('/api/messaging/whatsapp', ['provider' => 'cloud', 'phone_number_id' => '1234567890', 'app_secret' => WA_SECRET])
         ->assertStatus(422)->assertJsonValidationErrors('token');

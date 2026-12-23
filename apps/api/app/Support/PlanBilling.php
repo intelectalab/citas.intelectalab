@@ -446,6 +446,11 @@ class PlanBilling
 
     public static function confirmPay(Subscription $subscription, string $paymentId, string $token, User $user): array
     {
+        return ChargeLock::run($subscription->tenant_id, "plan:{$subscription->id}", 'plan', fn () => self::confirmPayNow($subscription, $paymentId, $token, $user));
+    }
+
+    private static function confirmPayNow(Subscription $subscription, string $paymentId, string $token, User $user): array
+    {
         $row = self::culqiRow($subscription, $paymentId, 'link');
         $plan = SaaSPlan::find($row->plan_id);
         $result = self::culqiClient()->charge(
@@ -657,6 +662,17 @@ class PlanBilling
     }
 
     private static function paid(Subscription $subscription, object $row, string $reference, ?string $reason = null): void
+    {
+        DB::transaction(function () use ($subscription, $row, $reference, $reason) {
+            $current = DB::table('plan_payments')->where('id', $row->id)->lockForUpdate()->first();
+
+            if ($current && $current->status !== 'paid') {
+                self::registerPaid($subscription, $current, $reference, $reason);
+            }
+        });
+    }
+
+    private static function registerPaid(Subscription $subscription, object $row, string $reference, ?string $reason = null): void
     {
         $intent = $row->intent ?? null;
 

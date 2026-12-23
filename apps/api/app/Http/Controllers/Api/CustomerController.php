@@ -440,10 +440,9 @@ class CustomerController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json([
-                'message' => 'Error al registrar el cliente',
-                'error' => $e->getMessage()
-            ], 500);
+            report($e);
+
+            return response()->json(['message' => 'No se pudo registrar el cliente. Inténtalo de nuevo.'], 500);
         }
     }
 

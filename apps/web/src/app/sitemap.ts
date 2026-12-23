@@ -21,7 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(data?.business_types ?? []).map((type) => ({ url: `${url}/rubros/${type.slug}`, lastModified: date(type.updated_at), changeFrequency: 'monthly' as const, priority: 0.8 })),
     { url: `${url}/blog`, changeFrequency: 'weekly', priority: 0.6 },
     ...posts.map((post) => ({ url: `${url}/blog/${post.slug}`, lastModified: date(post.updated_at), changeFrequency: 'monthly' as const, priority: 0.6 })),
-    ...['terminos', 'privacidad', 'cookies'].map((page) => ({ url: `${url}/legal/${page}`, lastModified: date(data?.legal_updated_at), changeFrequency: 'yearly' as const, priority: 0.2 })),
+    ...['terminos', 'reserva', 'privacidad', 'cookies'].map((page) => ({ url: `${url}/legal/${page}`, lastModified: date(data?.legal_updated_at), changeFrequency: 'yearly' as const, priority: 0.2 })),
     { url: `${url}/reclamaciones`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${url}/register`, changeFrequency: 'monthly', priority: 0.7 },
     ...(market?.listings ?? []).map((listing) => ({ url: `${url}/negocio/${listing.slug}`, lastModified: date(listing.updated_at), changeFrequency: 'weekly' as const, priority: 0.7 })),

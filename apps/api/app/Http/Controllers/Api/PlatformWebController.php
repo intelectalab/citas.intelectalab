@@ -285,6 +285,7 @@ class PlatformWebController extends Controller
             'cookie_text'      => 'required|string|max:400',
             'legal'            => 'array',
             'legal.terminos'   => 'nullable|string|max:60000',
+            'legal.reserva'    => 'nullable|string|max:60000',
             'legal.privacidad' => 'nullable|string|max:60000',
             'legal.cookies'    => 'nullable|string|max:60000',
             'promo_enabled'    => 'boolean',

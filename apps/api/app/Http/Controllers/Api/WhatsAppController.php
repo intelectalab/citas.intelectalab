@@ -22,6 +22,8 @@ class WhatsAppController extends Controller
 {
     use ResolvesTenant;
 
+    private const INLINE_MEDIA = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf', 'audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/amr', 'video/mp4'];
+
     private const RULE_LABELS = [
         'email'          => 'Solo correo',
         'whatsapp'       => 'WhatsApp (si no se puede, correo)',
@@ -533,9 +535,13 @@ class WhatsAppController extends Controller
         abort_unless($row && $row->media_path && \App\Support\Files::disk()->exists($row->media_path), 404, 'Este archivo ya no está disponible.');
         $conversation = $this->find($tenant, $row->conversation_id);
 
+        $mime = strtolower(trim(explode(';', (string) $row->media_mime)[0]));
+        $safe = in_array($mime, self::INLINE_MEDIA, true);
+
         return \App\Support\Files::serve($row->media_path, [
-            'Content-Type'        => $row->media_mime ?: 'application/octet-stream',
-            'Content-Disposition' => 'inline; filename="' . addslashes($row->media_name ?: basename($row->media_path)) . '"',
+            'Content-Type'        => $safe ? $mime : 'application/octet-stream',
+            'Content-Disposition' => ($safe ? 'inline' : 'attachment') . '; filename="' . addslashes($row->media_name ?: basename($row->media_path)) . '"',
+            'X-Content-Type-Options' => 'nosniff',
             'X-Conversation'      => $conversation->id,
         ]);
     }

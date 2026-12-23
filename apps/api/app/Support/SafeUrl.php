@@ -21,16 +21,27 @@ class SafeUrl
         }
 
         foreach ($ips as $ip) {
-            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-                return false;
-            }
-
-            if (str_starts_with($ip, '100.64.') || str_starts_with($ip, '169.254.') || str_starts_with($ip, '0.') || in_array($ip, ['::1', '::'], true) || preg_match('/^(fc|fd|fe80)/i', $ip)) {
+            if (!self::publicIp($ip)) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    public static function publicIp(string $ip): bool
+    {
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return false;
+        }
+
+        $long = ip2long($ip);
+
+        if ($long !== false && ($long & 0xFFC00000) === ip2long('100.64.0.0')) {
+            return false;
+        }
+
+        return !preg_match('/^(::1?$|::ffff:|f[cd]|fe[89ab])/i', $ip);
     }
 
     private static function resolve(string $host): array
@@ -56,9 +67,14 @@ class SafeUrl
         }
 
         $ip = (gethostbynamel($host) ?: [])[0] ?? null;
+
+        if ($ip === null || !self::publicIp($ip)) {
+            throw new \RuntimeException($ip === null ? 'No se encontró la dirección del destino.' : self::INTERNAL);
+        }
+
         $port = $parts['port'] ?? (strtolower($parts['scheme'] ?? '') === 'http' ? 80 : 443);
 
-        return $ip ? ['curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]]] : [];
+        return ['curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]]];
     }
 
     public static function problem(string $url, bool $requireHttps = true): ?string

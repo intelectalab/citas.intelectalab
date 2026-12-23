@@ -64,7 +64,7 @@ function loadAnalytics(ga4: string | null, pixel: string | null) {
   }
 }
 
-export default function SiteExtras({ site }: { site: SitePayload }) {
+export default function SiteExtras({ site, cookiesHref = '/legal/cookies' }: { site: SitePayload; cookiesHref?: string }) {
   const pathname = usePathname();
   const [consent, setConsent] = useState<Consent>(null);
   const [ready, setReady] = useState(false);
@@ -145,7 +145,7 @@ export default function SiteExtras({ site }: { site: SitePayload }) {
           <div className="pointer-events-auto max-w-3xl mx-auto bg-white border border-slate-200 shadow-2xl rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
             <Cookie size={22} className="text-brand-accent shrink-0 hidden sm:block" />
             <p className="text-xs sm:text-sm text-slate-600 flex-1">
-              {site.cookie_text} <Link href="/legal/cookies" className="block sm:inline w-fit font-semibold text-brand-accent hover:text-brand-ink">Ver la política de cookies</Link>
+              {site.cookie_text} <Link href={cookiesHref} className="block sm:inline w-fit font-semibold text-brand-accent hover:text-brand-ink">Ver la política de cookies</Link>
             </p>
             <div className="flex gap-2 shrink-0">
               <button type="button" data-cookie-necessary onClick={() => choose('necessary')} className="flex-1 sm:flex-none px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer">{hasTrackers ? 'Solo las necesarias' : 'Entendido'}</button>

@@ -159,6 +159,7 @@ class BranchController extends Controller
         $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
         $branch = Branch::where('tenant_id', $tenant->id)->findOrFail($branch);
+        Access::assertBranch($request->user(), $branch->id);
 
         $branch->update($this->validated($request, $tenant, $branch->id));
 
@@ -170,6 +171,7 @@ class BranchController extends Controller
         $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
         $branch = Branch::where('tenant_id', $tenant->id)->findOrFail($branch);
+        Access::assertBranch($request->user(), $branch->id);
 
         $validated = $request->validate(['status' => ['required', Rule::in(['active', 'inactive'])]]);
         $to = $validated['status'];
@@ -246,6 +248,7 @@ class BranchController extends Controller
         $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
         $branch = Branch::where('tenant_id', $tenant->id)->findOrFail($branch);
+        Access::assertBranch($request->user(), $branch->id);
 
         if ($branch->status !== 'active') {
             return response()->json(['message' => 'Solo una sucursal activa puede ser la principal.', 'code' => 'INACTIVE'], 422);
@@ -278,6 +281,7 @@ class BranchController extends Controller
         $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
         $branch = Branch::where('tenant_id', $tenant->id)->findOrFail($branch);
+        Access::assertBranch($request->user(), $branch->id);
 
         if ($branch->status === 'active' && Branch::where('tenant_id', $tenant->id)->where('status', 'active')->where('id', '!=', $branch->id)->doesntExist()) {
             return response()->json(['message' => 'Es tu única sucursal activa: no se puede eliminar.', 'code' => 'LAST_BRANCH'], 422);
@@ -323,6 +327,7 @@ class BranchController extends Controller
         $tenant = $this->currentTenant($request);
         $this->assertCanManage($request);
         $branch = Branch::where('tenant_id', $tenant->id)->findOrFail($branch);
+        Access::assertBranch($request->user(), $branch->id);
 
         $validated = $request->validate([
             'ranges'           => 'present|array|max:42',

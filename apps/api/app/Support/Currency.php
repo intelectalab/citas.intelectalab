@@ -184,7 +184,9 @@ class Currency
     public static function apply(Tenant $tenant, string $kind, string $from, string $to, ?float $factor, ?string $startsOn, ?string $endsOn, User $user): array
     {
         return DB::transaction(function () use ($tenant, $kind, $from, $to, $factor, $startsOn, $endsOn, $user) {
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['currency:' . $tenant->id]);
             $scope = self::scope($tenant, $from, $startsOn, $endsOn);
+            abort_if(!$scope['sales'] && !$scope['payments'] && !$scope['appointments'] && !$scope['sessions'], 422, 'No hay registros que cambiar con lo que elegiste.');
             $decimals = (int) self::present($to)['decimals'];
             $convert = $kind === 'convert';
             $factor = sprintf('%.8F', (float) $factor);

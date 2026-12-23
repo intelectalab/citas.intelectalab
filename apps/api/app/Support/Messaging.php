@@ -23,6 +23,8 @@ class Messaging
 
     public const MAX_ATTEMPTS = 3;
 
+    private const CLAIM_MINUTES = 10;
+
     public const STATUS_LABELS = [
         'scheduled' => 'Programado',
         'queued'    => 'Por enviar',
@@ -540,13 +542,14 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
 
         foreach (self::due($tenantId)->orderBy('created_at')->limit($limit)->get() as $message) {
             $claimed = DB::table('messages')->where('id', $message->id)->where('status', $message->status)->where('attempts', $message->attempts)
-                ->update(['attempts' => $message->attempts + 1, 'updated_at' => now()]);
+                ->update(['attempts' => $message->attempts + 1, 'scheduled_at' => now()->addMinutes(self::CLAIM_MINUTES), 'updated_at' => now()]);
 
             if (!$claimed) {
                 continue;
             }
 
             $result = Rls::asTenant($message->tenant_id, fn () => self::deliver($message));
+            DB::table('messages')->where('id', $message->id)->whereNotIn('status', ['queued', 'scheduled'])->update(['scheduled_at' => $message->scheduled_at]);
             $done[$result]++;
         }
 

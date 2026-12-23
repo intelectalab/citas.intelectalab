@@ -215,6 +215,11 @@ class Addons
 
     public static function contract(Subscription $subscription, string $addonId, int $quantity, User $user): array
     {
+        return ChargeLock::run($subscription->tenant_id, "plan:{$subscription->id}", 'addon_id', fn () => self::contractNow($subscription, $addonId, $quantity, $user));
+    }
+
+    private static function contractNow(Subscription $subscription, string $addonId, int $quantity, User $user): array
+    {
         $preview = self::preview($subscription, $addonId, $quantity);
 
         if ($preview['blocked']) {

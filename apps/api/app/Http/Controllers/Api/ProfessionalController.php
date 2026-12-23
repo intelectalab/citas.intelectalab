@@ -370,6 +370,19 @@ class ProfessionalController extends Controller
             ], 422);
         }
 
+        if (array_key_exists('service_ids', $validated) && $currentUser->allows('services.edit') && ($alone = \App\Support\ServiceProfessionals::lastOnes($professional, $validated['service_ids'] ?? []))) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['service_ids' => 'Nadie más hace ' . implode(', ', $alone) . '. Déjalo marcado por ahora: cuando otra persona del equipo lo haga, márcala en Servicios y recién ahí quítaselo.']);
+        }
+
+        if ($professional->user instanceof \App\Models\User) {
+            $account = array_intersect_key($validated, array_flip(['first_name', 'last_name', 'email']));
+            $changes = array_filter($account, fn ($value, $key) => (string) $value !== (string) $professional->user->getAttribute($key), ARRAY_FILTER_USE_BOTH);
+
+            if ($changes) {
+                Access::assertAccountEditable($currentUser, $professional->user, array_key_exists('email', $changes));
+            }
+        }
+
         $transfer = null;
 
         if ($future > 0 && ($validated['future_action'] ?? null) === 'transfer') {
@@ -381,10 +394,6 @@ class ProfessionalController extends Controller
         }
 
         $auditBefore = $this->auditProfessional($professional);
-
-        if (array_key_exists('service_ids', $validated) && $currentUser->allows('services.edit') && ($alone = \App\Support\ServiceProfessionals::lastOnes($professional, $validated['service_ids'] ?? []))) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['service_ids' => 'Nadie más hace ' . implode(', ', $alone) . '. Déjalo marcado por ahora: cuando otra persona del equipo lo haga, márcala en Servicios y recién ahí quítaselo.']);
-        }
 
         if ($professional->user) {
             $userData = [];

@@ -275,13 +275,6 @@ class PaymentController extends Controller
             return $this->integrations($request);
         }
 
-        $real = in_array($provider, PaymentLinks::PREFERENCE, true);
-        DB::table('tenant_integrations')->where('tenant_id', $tenant->id)->where('kind', 'payments')
-            ->where(fn ($q) => $real
-                ? $q->whereNotIn('provider', PaymentLinks::PREFERENCE)
-                : $q->where('provider', '!=', $provider))
-            ->delete();
-
         $values = ['provider' => $provider, 'updated_at' => now()];
 
         if ($provider === 'simulated') {
@@ -386,6 +379,13 @@ class PaymentController extends Controller
                 'settings'    => json_encode($settings),
             ];
         }
+
+        $real = in_array($provider, PaymentLinks::PREFERENCE, true);
+        DB::table('tenant_integrations')->where('tenant_id', $tenant->id)->where('kind', 'payments')
+            ->where(fn ($q) => $real
+                ? $q->whereNotIn('provider', PaymentLinks::PREFERENCE)
+                : $q->where('provider', '!=', $provider))
+            ->delete();
 
         if ($current) {
             DB::table('tenant_integrations')->where('id', $current->id)->update($values);

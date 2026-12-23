@@ -668,6 +668,7 @@ class QuoteController extends Controller
 
             abort_unless($row, 404);
             Access::assertBranch($user, $row->branch_id, true);
+            Access::assertBranch($user, $validated['branch_id'] ?? $row->branch_id, true);
 
             if (!in_array($row->status, ['draft', 'sent'], true)) {
                 throw ValidationException::withMessages([

@@ -141,11 +141,15 @@ class CommissionController extends Controller
         }
 
         $column = $validated['to'] === 'paid' ? 'paid' : 'approved';
-        $total = (float) DB::table('commission_entries')->whereIn('id', $ids)->sum('amount');
+        [$ids, $total] = DB::transaction(function () use ($ids, $from, $validated, $column, $user) {
+            $rows = DB::table('commission_entries')->whereIn('id', $ids)->whereIn('status', $from)->lockForUpdate()->get(['id', 'amount']);
 
-        DB::table('commission_entries')->whereIn('id', $ids)->update([
-            'status' => $validated['to'], "{$column}_at" => now(), "{$column}_by" => $user->id, 'updated_at' => now(),
-        ]);
+            DB::table('commission_entries')->whereIn('id', $rows->pluck('id'))->update([
+                'status' => $validated['to'], "{$column}_at" => now(), "{$column}_by" => $user->id, 'updated_at' => now(),
+            ]);
+
+            return [$rows->pluck('id'), (float) $rows->sum('amount')];
+        });
 
         Audit::log($request, $validated['to'] === 'paid' ? 'commission.paid' : 'commission.approved', [
             'tenant' => $tenant->id, 'entity_type' => 'commission',

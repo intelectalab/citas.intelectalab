@@ -183,7 +183,13 @@ class MercadoPagoPaymentProvider implements PaymentProvider
 
         $paid = (float) ($order['data']['total_paid_amount'] ?? 0);
         $transaction = collect($order['data']['transactions']['payments'] ?? [])->first();
-        $body = abs($paid - $amount) < 0.01 || !$transaction
+        $whole = abs($paid - $amount) < 0.01;
+
+        if (!$whole && !$transaction) {
+            return ['ok' => false, 'message' => 'Mercado Pago no mostró el detalle del cobro: no se devolvió nada. Inténtalo de nuevo o haz la devolución desde tu cuenta de Mercado Pago.'];
+        }
+
+        $body = $whole
             ? []
             : ['transactions' => [['id' => $transaction['id'], 'amount' => MercadoPagoClient::money($amount)]]];
 

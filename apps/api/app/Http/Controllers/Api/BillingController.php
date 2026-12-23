@@ -145,6 +145,13 @@ class BillingController extends Controller
             return response()->json(self::changePlan($request, $subscription, $plan, $cycle));
         }
 
+        return \App\Support\ChargeLock::run($subscription->tenant_id, "plan:{$subscription->id}", 'plan', fn () => $this->activateNow($request, $subscription->fresh('plan'), $plan, $cycle));
+    }
+
+    private function activateNow(Request $request, Subscription $subscription, SaaSPlan $plan, string $cycle)
+    {
+        $previous = $subscription->only(['plan_id', 'billing_cycle', 'pending_plan_id', 'pending_billing_cycle']);
+
         if ($plan->id !== $subscription->plan_id || $cycle !== $subscription->billing_cycle) {
             $before = $subscription->only(['plan_id', 'billing_cycle']);
             $subscription->update(['plan_id' => $plan->id, 'billing_cycle' => $cycle, 'pending_plan_id' => null, 'pending_billing_cycle' => null]);
@@ -157,6 +164,12 @@ class BillingController extends Controller
             $result = PlanBilling::chargeSaved($subscription, 'activate');
 
             if (!$result['ok']) {
+                if ($previous['plan_id'] !== $plan->id || $previous['billing_cycle'] !== $cycle) {
+                    $subscription->fresh()->update($previous);
+                    AuditEvent::record($request, 'subscription.plan_changed', \App\Models\Tenant::find($subscription->tenant_id), ['plan_id' => $plan->id, 'billing_cycle' => $cycle], ['plan_id' => $previous['plan_id'], 'billing_cycle' => $previous['billing_cycle']]);
+                    Subscriptions::forget($subscription->tenant_id);
+                }
+
                 throw ValidationException::withMessages(['plan' => 'El cobro no pasó: ' . rtrim($result['message'], '.') . '. Cambia la tarjeta o paga con otro medio.']);
             }
 
@@ -481,7 +494,7 @@ class BillingController extends Controller
 
     public function transferVoucher(Request $request, string $id)
     {
-        $subscription = $this->subscription($request, false);
+        $subscription = $this->subscription($request);
         $row = \Illuminate\Support\Facades\DB::table('plan_payments')->where('id', $id)->where('subscription_id', $subscription->id)->where('kind', 'transfer')->first();
         abort_unless($row, 404);
 

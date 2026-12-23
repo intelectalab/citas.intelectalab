@@ -143,8 +143,23 @@ class Dunning
         $retry = self::due($config['retry_days'], $day);
 
         if ($retry !== null && PlanBilling::savedCard($subscription) && !self::attempted($subscription, DunningStep::Retry, $retry)) {
-            $result = PlanBilling::chargeSaved($subscription, $retry === 0 ? 'cycle' : 'retry');
-            self::log($subscription, DunningStep::Retry, $result['ok'] ? 'ok' : 'failed', $result['message'], $result['payment_id'] ?? null, null, $retry);
+            $result = ChargeLock::attempt($subscription->tenant_id, "plan:{$subscription->id}", function () use ($subscription, $retry) {
+                $subscription = $subscription->fresh('plan');
+
+                if (self::dayOf($subscription) === null || self::attempted($subscription, DunningStep::Retry, $retry)) {
+                    return null;
+                }
+
+                $result = PlanBilling::chargeSaved($subscription, $retry === 0 ? 'cycle' : 'retry');
+                self::log($subscription, DunningStep::Retry, $result['ok'] ? 'ok' : 'failed', $result['message'], $result['payment_id'] ?? null, null, $retry);
+
+                return $result;
+            });
+
+            if ($result === null) {
+                return $done;
+            }
+
             $done[] = 'cobros';
 
             if ($result['ok']) {
@@ -256,8 +271,16 @@ class Dunning
             return ['ok' => false, 'message' => 'Esta empresa no tiene una tarjeta guardada para cobrar. Usa «Recordar» para avisarle.'];
         }
 
-        $result = PlanBilling::chargeSaved($subscription, 'retry');
-        self::log($subscription, DunningStep::Retry, $result['ok'] ? 'ok' : 'failed', $result['message'], $result['payment_id'] ?? null, $actor->id);
+        $result = ChargeLock::attempt($subscription->tenant_id, "plan:{$subscription->id}", function () use ($subscription, $actor) {
+            $result = PlanBilling::chargeSaved($subscription, 'retry');
+            self::log($subscription, DunningStep::Retry, $result['ok'] ? 'ok' : 'failed', $result['message'], $result['payment_id'] ?? null, $actor->id);
+
+            return $result;
+        });
+
+        if ($result === null) {
+            return ['ok' => false, 'message' => ChargeLock::BUSY];
+        }
 
         return ['ok' => $result['ok'], 'message' => $result['ok'] ? 'Cobro aprobado: la empresa quedó al día.' : 'El cobro no pasó: ' . $result['message']];
     }

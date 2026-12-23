@@ -217,6 +217,11 @@ class PlanTransfers
 
     public static function approve(string $id, User $reviewer): object
     {
+        return DB::transaction(fn () => self::approveLocked($id, $reviewer));
+    }
+
+    private static function approveLocked(string $id, User $reviewer): object
+    {
         $row = DB::table('plan_payments')->where('id', $id)->where('kind', 'transfer')->lockForUpdate()->first();
         abort_unless($row, 404);
         abort_unless($row->status === 'review', 422, 'Este comprobante ya fue revisado.');
@@ -249,9 +254,10 @@ class PlanTransfers
         abort_unless($row, 404);
         abort_unless($row->status === 'review', 422, 'Este comprobante ya fue revisado.');
 
-        DB::table('plan_payments')->where('id', $row->id)->update([
+        $rejected = DB::table('plan_payments')->where('id', $row->id)->where('status', 'review')->update([
             'status' => 'rejected', 'message' => mb_substr($reason, 0, 255), 'reviewed_by' => $reviewer->id, 'reviewed_at' => now(), 'updated_at' => now(),
         ]);
+        abort_unless($rejected > 0, 422, 'Este comprobante ya fue revisado.');
 
         self::notify($row->tenant_id, 'subscription.charge_failed', 'No pudimos confirmar tu pago', "{$reason} Revisa los datos y vuelve a enviar tu comprobante desde Tu plan.", "transfer-no:{$row->id}");
 

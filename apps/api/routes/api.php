@@ -524,7 +524,8 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:account', 'plan', 'idempot
     Route::get('/announcements', [\App\Http\Controllers\Api\AnnouncementController::class, 'feed']);
     Route::post('/announcements/{announcement}/dismiss', [\App\Http\Controllers\Api\AnnouncementController::class, 'dismiss'])->whereUuid('announcement');
 
-    Route::apiResource('statuses', StatusController::class)->except(['show']);
+    Route::apiResource('statuses', StatusController::class)->only(['index']);
+    Route::apiResource('statuses', StatusController::class)->only(['store', 'update', 'destroy'])->middleware('perm:settings.edit');
 
     $guarded = function (string $name, string $controller, string $key, bool $guardView = false, array $except = []) {
         foreach (['view' => ['index', 'show'], 'create' => ['store'], 'edit' => ['update'], 'delete' => ['destroy']] as $action => $methods) {

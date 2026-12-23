@@ -79,7 +79,7 @@ class MessageController extends Controller
                 'from_address'  => $config['from_address'] ?? '',
                 'from_name'     => $config['from_name'] ?? '',
                 'reply_to'      => $config['reply_to'] ?? '',
-                'password_saved' => !empty($config['password']) ? str_repeat('•', 8) . mb_substr((string) $config['password'], -2) : null,
+                'password_saved' => !empty($config['password']) ? str_repeat('•', 8) : null,
                 'tested_at'     => $iso($config['tested_at'] ?? null),
                 'test_message'  => $config['test_message'] ?? null,
                 'saved_at'      => $iso($config['updated_at']),
@@ -274,6 +274,7 @@ class MessageController extends Controller
     {
         $message = DB::table('messages')->where('tenant_id', $tenant->id)->where('id', $id)->first();
         abort_unless($message, 404);
+        Access::assertBranch($request->user(), $message->branch_id);
 
         return $message;
     }
@@ -310,7 +311,11 @@ class MessageController extends Controller
         }
 
         $who = trim("{$request->user()->first_name} {$request->user()->last_name}");
-        DB::table('messages')->where('id', $row->id)->update(['status' => 'cancelled', 'error' => "Lo canceló {$who}.", 'updated_at' => now()]);
+        $cancelled = DB::table('messages')->where('id', $row->id)->whereIn('status', ['scheduled', 'queued'])->update(['status' => 'cancelled', 'error' => "Lo canceló {$who}.", 'updated_at' => now()]);
+
+        if (!$cancelled) {
+            throw ValidationException::withMessages(['message' => 'Este mensaje ya no se puede cancelar: acaba de salir.']);
+        }
 
         $customer = $row->customer_id ? DB::table('customers')->where('id', $row->customer_id)->first(['first_name', 'last_name']) : null;
         Audit::log($request, 'message.cancelled', [

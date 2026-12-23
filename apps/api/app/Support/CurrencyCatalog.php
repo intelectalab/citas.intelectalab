@@ -88,6 +88,7 @@ class CurrencyCatalog
     public static function apply(Tenant $tenant, array $groups, string $from, string $to, float $factor, User $user): array
     {
         return DB::transaction(function () use ($tenant, $groups, $from, $to, $factor, $user) {
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['currency:' . $tenant->id]);
             $decimals = (int) Currency::present($to)['decimals'];
             $minimum = sprintf('%.8F', 10 ** -$decimals);
             $f = sprintf('%.8F', $factor);
@@ -108,6 +109,12 @@ class CurrencyCatalog
                     }
                 }
             }
+
+            $repeated = DB::table('currency_changes')->where('tenant_id', $tenant->id)->where('kind', 'catalog')->whereNull('reverted_at')
+                ->where('from_currency', $from)->where('to_currency', $to)->whereRaw("created_at > clock_timestamp() - interval '1 minute'")
+                ->pluck('counts')
+                ->contains(fn ($done) => array_intersect_key((array) json_decode((string) $done, true), array_filter($counts)) !== []);
+            abort_if($repeated, 422, 'Estos precios se acaban de convertir hace un momento. Revisa el catálogo antes de convertirlos otra vez.');
 
             DB::table('currency_changes')->insert([
                 'id'            => $changeId,

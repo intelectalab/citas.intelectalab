@@ -498,6 +498,20 @@ class PaymentLinks
 
     public static function payWithNiubiz(string $token, string $transactionToken): array
     {
+        return ChargeLock::attempt(self::tenantOfLink($token), "link:{$token}", fn () => self::chargeNiubiz($token, $transactionToken))
+            ?? ['status' => 'ignored', 'message' => ChargeLock::BUSY];
+    }
+
+    private static function tenantOfLink(string $token): string
+    {
+        $tenantId = DB::table('payment_links')->where('token', $token)->value('tenant_id');
+        abort_unless($tenantId !== null, 404, 'Este link de pago no existe.');
+
+        return (string) $tenantId;
+    }
+
+    private static function chargeNiubiz(string $token, string $transactionToken): array
+    {
         $link = DB::table('payment_links')->where('token', $token)->first();
         abort_unless($link && $link->provider === 'niubiz', 404, 'Este link de pago no existe.');
 
@@ -529,6 +543,11 @@ class PaymentLinks
     }
 
     public static function payWithCulqi(string $token, string $culqiToken, ?string $email, ?array $authentication = null, ?string $device = null): array
+    {
+        return ChargeLock::run(self::tenantOfLink($token), "link:{$token}", 'link', fn () => self::chargeCulqi($token, $culqiToken, $email, $authentication, $device));
+    }
+
+    private static function chargeCulqi(string $token, string $culqiToken, ?string $email, ?array $authentication, ?string $device): array
     {
         $link = DB::table('payment_links')->where('token', $token)->first();
         abort_unless($link, 404, 'Este link de pago no existe.');
@@ -836,16 +855,16 @@ class PaymentLinks
         Restorer::assertOpen($tenantId);
 
         return DB::transaction(function () use ($provider, $event, $tenantId) {
-            if (DB::table('payment_events')->where('provider', $provider)->where('event_id', $event['event_id'])->exists()) {
-                return ['status' => 'duplicate', 'message' => 'Este aviso ya se había recibido: no se registra dos veces.'];
-            }
-
             $link = DB::table('payment_links')
                 ->where('provider', $provider)
                 ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
                 ->where(fn ($q) => $q->where('external_id', $event['reference'])->orWhere('token', $event['reference']))
                 ->lockForUpdate()
                 ->first();
+
+            if (DB::table('payment_events')->where('provider', $provider)->where('event_id', $event['event_id'])->exists()) {
+                return ['status' => 'duplicate', 'message' => 'Este aviso ya se había recibido: no se registra dos veces.'];
+            }
 
             if (!$link) {
                 self::log(null, $provider, $event, 'ignored', 'No hay un link con esa referencia.');

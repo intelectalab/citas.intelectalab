@@ -125,7 +125,7 @@ export default async function ListingPage({ params }: Params) {
   ];
 
   return (
-    <ListingShell site={site} name={card.name} logo={identity?.brand?.logo ?? null} initials={identity?.initials || card.name.slice(0, 1).toUpperCase()} bookingPath={card.booking_path} complaintsCode={identity?.code ?? null}>
+    <ListingShell site={site} slug={card.slug} name={card.name} identity={identity} bookingPath={card.booking_path}>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(schema)} />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-28 md:pb-16 space-y-5" data-market-listing={card.slug}>

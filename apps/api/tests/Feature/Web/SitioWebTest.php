@@ -78,6 +78,24 @@ describe('Precios y páginas públicas', function () {
         $this->getJson('/api/web/legal/otra')->assertNotFound();
     });
 
+    it('quien reserva tiene sus propios términos, editables desde la consola y sin planes ni prueba gratis', function () {
+        $legal = $this->getJson('/api/web/legal/reserva')->assertOk()->json();
+        expect($legal['title'])->toBe('Términos para quien reserva')
+            ->and($legal['html'])->toContain('Quién te atiende')->not->toContain('{producto}')->not->toContain('prueba gratis')->not->toContain('plan ');
+
+        $admin = webAdmin();
+        $settings = $this->as($admin)->getJson('/api/admin/web/settings')->assertOk()->json();
+        expect($settings['legal_pages'])->toHaveKey('reserva');
+
+        $values = $settings['values'];
+        $terms = $values['legal']['terminos'];
+        $values['legal']['reserva'] = '<h2>Reglas nuevas</h2><p>Texto cambiado en {producto}.</p>';
+        $this->putJson('/api/admin/web/settings', $values)->assertOk();
+
+        $this->assertStringContainsString('Reglas nuevas', $this->getJson('/api/web/legal/reserva')->json('html'));
+        expect(\App\Support\WebSite::settings()['legal']['terminos'])->toBe($terms);
+    });
+
     it('los ajustes del sitio se guardan desde la consola y se ven en la web sin desplegar', function () {
         $admin = webAdmin();
         $settings = $this->as($admin)->getJson('/api/admin/web/settings')->assertOk()->json('values');

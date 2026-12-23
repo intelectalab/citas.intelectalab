@@ -12,7 +12,7 @@ export async function marketListing(slug: string): Promise<MarketListing | { red
   return webGet<MarketListing | { redirect: string }>(`/public/marketplace/listings/${slug}`);
 }
 
-export type ListingIdentity = { code: string | null; initials: string | null; brand: { logo: string | null } | null };
+export type ListingIdentity = { code: string | null; initials: string | null; brand: { logo: string | null } | null; privacy?: { html: string | null; updated_at: string | null } | null };
 
 export async function listingIdentity(slug: string): Promise<ListingIdentity | null> {
   return webGet<ListingIdentity>(`/public/booking/${slug}`);

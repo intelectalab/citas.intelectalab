@@ -531,6 +531,16 @@ class Access
         self::outOfScope(self::otherBranch($user, $branchId === null));
     }
 
+    public static function assertAccountEditable(User $actor, User $target, bool $changesEmail = false): void
+    {
+        if ($actor->id === $target->id) {
+            return;
+        }
+
+        abort_if($target->is_owner && $changesEmail, 422, 'El correo del dueño solo lo cambia el dueño, desde Mi cuenta.');
+        abort_if($target->isTenantAdmin() && !$actor->isTenantAdmin(), 403, 'Solo un administrador puede cambiar los datos de otro administrador.');
+    }
+
     public static function outOfScope(string $message): never
     {
         throw new \App\Exceptions\OutOfScopeException($message);

@@ -9,6 +9,7 @@ class WebSite
 {
     public const LEGAL = [
         'terminos'   => 'Términos y condiciones',
+        'reserva'    => 'Términos para quien reserva',
         'privacidad' => 'Política de privacidad',
         'cookies'    => 'Política de cookies',
     ];
@@ -48,6 +49,7 @@ class WebSite
             'cookie_text'      => 'Usamos cookies propias para que el sitio funcione y, si aceptas, cookies de medición para saber qué páginas sirven más.',
             'legal'            => [
                 'terminos'   => self::defaultTerms(),
+                'reserva'    => self::defaultBookingTerms(),
                 'privacidad' => self::defaultPrivacy(),
                 'cookies'    => self::defaultCookies(),
             ],
@@ -289,6 +291,19 @@ class WebSite
             . '<h2>5. Cupones y promociones</h2><p>Un cupón vale por el descuento, los meses y la vigencia que indica, y no se cambia por dinero.</p>'
             . '<h2>6. Baja del servicio</h2><p>Puedes pedir la baja cuando quieras desde Mi empresa. Antes puedes descargar todos tus datos.</p>'
             . '<h2>7. Reclamos</h2><p>Tienes a tu disposición nuestro Libro de Reclamaciones virtual. Respondemos dentro del plazo que fija la ley.</p>';
+    }
+
+    private static function defaultBookingTerms(): string
+    {
+        return '<h2>1. Para quién son estos términos</h2><p>Son para ti, que reservas una cita o miras la página de un negocio que usa {producto}. Al reservar, los aceptas junto con las reglas del negocio que elegiste.</p>'
+            . '<h2>2. Quién te atiende</h2><p>El servicio te lo da el negocio, no {producto}. El negocio decide sus servicios, precios, horarios y quién atiende, y responde por la atención y por la información que publica. {producto} pone el sistema con el que reservas.</p>'
+            . '<h2>3. Tu reserva</h2><p>Escribe datos verdaderos: el negocio los usa para confirmar tu cita y avisarte si algo cambia. Algunas citas quedan pendientes hasta que el negocio las confirme. Si reservas para otra persona, hazlo con su permiso; si es menor de edad, debe hacerlo su madre, padre o apoderado.</p>'
+            . '<h2>4. Precios, adelantos y pagos</h2><p>Los precios los pone el negocio. Cuando dice «desde», el precio final puede cambiar según lo que necesites. Algunos negocios piden un adelanto para separar la hora: verás el monto antes de reservar. Lo que pagas es para el negocio, que te entrega tu comprobante.</p>'
+            . '<h2>5. Cambios, cancelaciones y tardanzas</h2><p>Cada negocio pone su plazo para cambiar o cancelar, y sus reglas si llegas tarde o no vas. Las verás en su página antes de reservar. Si necesitas la devolución de un pago, pídesela al negocio.</p>'
+            . '<h2>6. Reseñas</h2><p>Solo puede opinar quien ya fue atendido. Cuenta tu experiencia con respeto y sin datos personales de otros. {producto} puede ocultar una reseña falsa u ofensiva.</p>'
+            . '<h2>7. Tus datos</h2><p>El negocio es responsable de los datos que le das al reservar, y {producto} los guarda por encargo suyo. En «Privacidad», al pie de la página del negocio, ves cómo los usa y cómo pedir que los corrija o los borre.</p>'
+            . '<h2>8. Reclamos</h2><p>Si tienes un problema con la atención, el precio o un pago, habla con el negocio o usa su Libro de Reclamaciones, al pie de su página. Si falla el sistema de reservas, escríbenos a {correo}.</p>'
+            . '<h2>9. Quién administra {producto}</h2><p>{empresa}, con RUC {ruc} y domicilio en {direccion}. Nada de lo que dice aquí te quita los derechos que te da la ley como consumidor.</p>';
     }
 
     private static function defaultPrivacy(): string

@@ -404,6 +404,7 @@ class AccessController extends Controller
         $targets = User::where('tenant_id', $tenant->id)->whereIn('id', array_unique($validated['user_ids']))->get()
             ->reject(fn (User $user) => $user->branch_id === $validated['branch_id'])
             ->values();
+        $targets->each(fn (User $target) => Access::assertAccountEditable($actor, $target));
 
         $busy = $targets->map(fn (User $user) => ($cash = $this->openCashOf($user)) ? "{$user->first_name} ({$cash->register_name} de {$cash->branch_name})" : null)->filter()->values();
 
@@ -438,6 +439,7 @@ class AccessController extends Controller
         $target = $this->findUser($tenant, $user);
         $this->assertMyStaff($actor, $target);
         $validated = $this->validateUser($request, $tenant, $target);
+        Access::assertAccountEditable($actor, $target, Str::lower((string) $target->email) !== $validated['email']);
         if (Access::ownBranchLimit($actor) !== null && !DB::table('professionals')->where('user_id', $target->id)->exists()) {
             $validated['branch_id'] = Access::ownBranchLimit($actor);
         }
@@ -535,6 +537,7 @@ class AccessController extends Controller
         $this->assertMyStaff($actor, $target);
 
         Access::outOfScopeIf(Access::ownBranchLimit($actor) !== null, 'Solo quien ve toda la empresa puede darle a una persona otra sede más.');
+        Access::assertAccountEditable($actor, $target);
 
         $validated = $request->validate([
             'extra_branch_ids'   => 'present|array|max:20',
