@@ -43,7 +43,7 @@ export default function PlatformHomeCards() {
         : cards.map((card) => {
             const Icon = card.icon;
             return (
-              <Link key={card.id} href={card.href} data-summary={card.id} className="group bg-white px-4 py-3 rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] hover:border-brand-soft/60 transition-colors">
+              <Link key={card.id} href={card.href} data-summary={card.id} className="group bg-white px-4 py-3 rounded-2xl border border-slate-100 hover:border-brand-soft/60 transition-colors">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{card.label}</span>

@@ -169,13 +169,13 @@ class PaymentLinks
         return (float) $service->price;
     }
 
-    public static function depositAmount(object $service, ?string $branchId = null): float
+    public static function depositAmount(object $service, ?string $branchId = null, ?float $price = null): float
     {
         if (!$service->requires_deposit) {
             return 0.0;
         }
 
-        $price = self::priceAt($service, $branchId);
+        $price ??= self::priceAt($service, $branchId);
         $value = (float) ($service->deposit_value ?? 30);
 
         $amount = ($service->deposit_type ?? 'percent') === 'amount'
@@ -279,6 +279,7 @@ class PaymentLinks
     {
         $minutes = max(5, (int) AppointmentFlow::rule($tenant, 'booking.deposit_minutes'));
         $when = $start->copy()->locale('es')->isoFormat('ddd D [de] MMM, HH:mm');
+        $quote = OffPeak::quote($tenant, $service, $branch, $start);
 
         DB::table('payment_links')
             ->where('tenant_id', $tenant->id)
@@ -290,7 +291,7 @@ class PaymentLinks
         return self::create($tenant, [
             'branch_id'             => $branch->id,
             'purpose'               => 'deposit',
-            'amount'                => $amount ?? self::depositAmount($service, $branch->id),
+            'amount'                => $amount ?? self::depositAmount($service, $branch->id, $quote['price']),
             'currency'              => Currency::of($tenant),
             'description'           => mb_substr("adelanto de {$service->name} · {$when}", 0, 255),
             'customer_id'           => $customer->id,
@@ -300,6 +301,9 @@ class PaymentLinks
             'starts_at'             => $start->copy()->utc(),
             'ends_at'               => $end->copy()->utc(),
             'notes'                 => $notes,
+            'booking_price'         => $quote['price'],
+            'booking_list_price'    => $quote['list_price'],
+            'booking_off_peak_percent' => $quote['off_peak_percent'],
             'expires_at'            => now()->addMinutes($minutes),
         ] + ['held_until' => self::holdUntil(now()->addMinutes($minutes))] + Channels::linkColumn());
     }
@@ -424,8 +428,7 @@ class PaymentLinks
                 'professional' => Professional::find($link->professional_id)?->display_name,
                 'branch'       => $branch?->name,
                 'starts_at'    => $link->starts_at ? Carbon::parse($link->starts_at)->setTimezone($timezone)->format('Y-m-d\TH:i') : null,
-                'price'        => $service ? round((float) $service->priceAt($link->branch_id), 2) : null,
-            ];
+            ] + self::bookingPrice($tenant, $link, $service, $branch);
         }
 
         return [
@@ -448,7 +451,7 @@ class PaymentLinks
             'locked'       => $link->status === 'pending' && $link->purpose === 'deposit' && Subscriptions::lockedFor($link->tenant_id),
             'company'      => [
                 'name'  => $company->trade_name ?? $tenant->name,
-                'color' => $tenant->settings?->brand_color ?? null,
+                'color' => Branding::colors($tenant)['primary'],
                 'logo'  => $tenant->settings?->logo_url ?? null,
             ],
             'booking'      => $booking,
@@ -1140,8 +1143,7 @@ class PaymentLinks
             'ends_at'               => Carbon::parse($link->ends_at),
             'status'                => AppointmentFlow::CONFIRMED,
             'source'                => 'online',
-            'price'                 => $service->priceAt($link->branch_id),
-        ] + Currency::column($tenant) + (!empty($link->channel) ? ['channel' => $link->channel] : []) + [
+        ] + self::bookingPrice($tenant, $link, $service, Branch::find($link->branch_id)) + Currency::column($tenant) + (!empty($link->channel) ? ['channel' => $link->channel] : []) + [
             'notes'                 => $link->notes,
             'confirmed_at'          => now(),
             'created_by'            => null,
@@ -1164,6 +1166,23 @@ class PaymentLinks
         return ['status' => 'paid', 'message' => 'Pago confirmado.', 'appointment' => $appointment->code];
     }
 
+    private static function bookingPrice(Tenant $tenant, object $link, ?Service $service, ?Branch $branch): array
+    {
+        if ($link->booking_price !== null) {
+            return [
+                'price'            => round((float) $link->booking_price, 2),
+                'list_price'       => $link->booking_list_price !== null ? round((float) $link->booking_list_price, 2) : null,
+                'off_peak_percent' => $link->booking_off_peak_percent !== null ? (int) $link->booking_off_peak_percent : null,
+            ];
+        }
+
+        return [
+            'price'            => $service ? round((float) $service->priceAt($branch?->id), 2) : null,
+            'list_price'       => null,
+            'off_peak_percent' => null,
+        ];
+    }
+
     public static function invalidateClashing(Tenant $tenant, Appointment $appointment, ?string $exceptId = null): void
     {
         DB::table('payment_links')
@@ -1173,6 +1192,9 @@ class PaymentLinks
             ->where('professional_id', $appointment->professional_id)
             ->where('starts_at', '<', Carbon::parse($appointment->ends_at)->toIso8601String())
             ->where('ends_at', '>', Carbon::parse($appointment->starts_at)->toIso8601String())
+            ->when($appointment->rest_starts_at && $appointment->rest_ends_at, fn ($q) => $q->where(fn ($q) => $q
+                ->where('starts_at', '<', Carbon::parse($appointment->rest_starts_at)->toIso8601String())
+                ->orWhere('ends_at', '>', Carbon::parse($appointment->rest_ends_at)->toIso8601String())))
             ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
             ->update(['status' => 'cancelled', 'cancel_reason' => self::SLOT_TAKEN, 'updated_at' => now()]);
     }
@@ -1260,7 +1282,7 @@ class PaymentLinks
         }
 
         $service = $appointment->service;
-        $amount = $service ? self::depositAmount($service, $appointment->branch_id) : 0.0;
+        $amount = $service ? self::depositAmount($service, $appointment->branch_id, $appointment->off_peak_percent ? (float) $appointment->price : null) : 0.0;
 
         return $amount > 0 && $amount + 0.001 < (float) $appointment->price ? $amount : null;
     }

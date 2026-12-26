@@ -29,7 +29,7 @@ export function Results({ items }: { items: SiteContent['results'] }) {
           <div key={item.label} data-reveal style={{ ['--d' as string]: `${index * 90}ms` }} className="space-y-1">
             <dt className="sr-only">{item.label}</dt>
             <dd className="text-3xl sm:text-4xl font-black tracking-tight text-brand-soft tabular-nums">{item.value}</dd>
-            <dd className="text-sm text-white/80">{item.label}</dd>
+            <dd className="text-sm text-white">{item.label}</dd>
           </div>
         ))}
       </dl>

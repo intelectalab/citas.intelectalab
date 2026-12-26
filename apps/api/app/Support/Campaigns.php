@@ -67,7 +67,7 @@ class Campaigns
         'not_connected' => 'Tu empresa aún no conecta WhatsApp.',
         'no_phone'      => 'No tiene un celular registrado.',
         'unsubscribed'  => 'Pidió no recibir más promociones.',
-        'no_consent'    => 'No aceptó recibir mensajes por WhatsApp.',
+        'no_consent'    => 'No aceptó recibir promociones por WhatsApp.',
     ];
 
     public static function channelsOf(?string $channel): array
@@ -179,6 +179,7 @@ class Campaigns
         $visits = DB::table('appointments')
             ->where('tenant_id', $tenant->id)
             ->where('status', AppointmentStatus::Completed)
+            ->when($segment['only_ids'] ?? null, fn ($q, $ids) => $q->whereIn('customer_id', $ids))
             ->groupBy('customer_id')
             ->selectRaw('customer_id, count(*) AS visits, max(starts_at) AS last_visit, count(*) FILTER (WHERE starts_at >= ?) AS recent', [$now->copy()->subDays(90)->toIso8601String()]);
 
@@ -187,11 +188,13 @@ class Campaigns
             ->whereIn('status', ['paid', 'partial', 'partially_refunded'])
             ->whereRaw('coalesce(paid_at, created_at) >= ?', [$now->copy()->subMonths(12)->toIso8601String()])
             ->whereNotNull('customer_id')
+            ->when($segment['only_ids'] ?? null, fn ($q, $ids) => $q->whereIn('customer_id', $ids))
             ->groupBy('customer_id')
             ->selectRaw('customer_id, sum(paid) AS spent');
 
         $query = DB::table('customers as c')
             ->where('c.tenant_id', $tenant->id)
+            ->when($segment['only_ids'] ?? null, fn ($q, $ids) => $q->whereIn('c.id', $ids))
             ->whereNull('c.deleted_at')
             ->leftJoinSub($visits, 'v', 'v.customer_id', '=', 'c.id')
             ->leftJoinSub($spend, 's', 's.customer_id', '=', 'c.id');
@@ -241,13 +244,13 @@ class Campaigns
             ->leftJoin('customer_consents as cc', fn ($j) => $j->on('cc.customer_id', '=', 'c.id')->where('cc.channel', '=', 'email'));
 
         if ($withWhatsApp) {
-            $query->leftJoin('customer_consents as cw', fn ($j) => $j->on('cw.customer_id', '=', 'c.id')->where('cw.channel', '=', 'whatsapp'));
+            $query->leftJoin('customer_consents as cw', fn ($j) => $j->on('cw.customer_id', '=', 'c.id')->where('cw.channel', '=', Promotions::CONSENTS['whatsapp']))
+                ->leftJoin('customer_consents as cv', fn ($j) => $j->on('cv.customer_id', '=', 'c.id')->where('cv.channel', '=', 'whatsapp'));
         }
 
-        $rows = $query->get(array_merge(['c.id', 'c.email', 'c.phone', 'cc.granted', 'cc.source'], $withWhatsApp ? ['cw.granted as wa_granted', 'cw.id as wa_id'] : []));
+        $rows = $query->get(array_merge(['c.id', 'c.email', 'c.phone', 'cc.granted', 'cc.source'], $withWhatsApp ? ['cw.granted as wa_granted', 'cw.source as wa_source', 'cv.granted as wa_notices', 'cv.revoked_at as wa_revoked_at'] : []));
 
         $connected = $withWhatsApp && WhatsApp::connected($tenant->id);
-        $unlessRevoked = AppointmentFlow::rule($tenant, 'whatsapp.consent') === 'unless_revoked';
         $counts = [];
         $ids = [];
         $reach = [];
@@ -269,9 +272,10 @@ class Campaigns
                     : match (true) {
                         !$connected => 'not_connected',
                         WhatsApp::phone($row->phone) === '' => 'no_phone',
-                        $row->source === 'unsubscribe' && $row->granted !== null && !$row->granted => 'unsubscribed',
-                        !($unlessRevoked ? (!$row->wa_id || $row->wa_granted) : (bool) $row->wa_granted) => 'no_consent',
-                        default => 'eligible',
+                        $row->wa_notices === false && $row->wa_revoked_at !== null => 'unsubscribed',
+                        (bool) $row->wa_granted => 'eligible',
+                        in_array($row->wa_source, Promotions::WITHDRAWN, true), $row->granted === false && $row->source === 'unsubscribe' => 'unsubscribed',
+                        default => 'no_consent',
                     };
 
                 $counts[$one][$reason]++;

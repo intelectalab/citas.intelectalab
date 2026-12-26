@@ -146,7 +146,7 @@ export default function PlatformMarketplace() {
                 ? 'Cerrado por la plataforma: las fichas se ven en Google y por su enlace, pero /buscar no se muestra al público.'
                 : data.search_open
                   ? 'Abierto: cualquiera puede buscar negocios por rubro, distrito y día en /buscar. La página principal no lo enlaza.'
-                  : 'Se abre solo cuando el primer negocio publique su ficha.'}
+                  : `Cerrado: hay ${progress.listings} de ${progress.needed} negocios publicados en ${progress.zone}. Se abre solo al llegar a ${progress.needed} y se vuelve a cerrar si bajan de ese número.`}
             </p>
           </div>
           <span data-marketplace-search-switch>
@@ -156,7 +156,7 @@ export default function PlatformMarketplace() {
 
         <div className="space-y-3 pt-3 border-t border-slate-100">
           <p className="text-xs text-slate-600">
-            Meta de crecimiento: {progress.needed} negocios publicados en {progress.zone} ({progress.districts.length} distritos) y al menos {progress.groups_needed} rubros con {progress.per_group} o más. Mientras no se llegue, quien busca ve un aviso de que pronto habrá más negocios en su zona.
+            Para abrir el buscador hacen falta {progress.needed} negocios publicados en {progress.zone} ({progress.districts.length} distritos), sin contar los suspendidos ni los de otros distritos. Como meta de variedad, conviene tener al menos {progress.groups_needed} rubros con {progress.per_group} o más.
           </p>
           <Bar label={`Negocios en ${progress.zone}`} value={progress.listings} total={progress.needed} data="listings" />
           <Bar label={`Rubros con ${progress.per_group} o más`} value={progress.groups_ready} total={progress.groups_needed} data="groups" />

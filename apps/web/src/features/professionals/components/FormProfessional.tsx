@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_BRAND } from '@/lib/brand';
 import DrawerFooter from '@/app/components/common/DrawerFooter';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { useState, useEffect, useRef } from 'react';
@@ -18,7 +19,7 @@ import { ColorPicker } from '@/features/customers/components/TagChip';
 import { CATEGORY_COLORS } from '@/features/services/services';
 
 import type { ProfesionalesSchemas, ServiciosSchemas, ConfiguracionSchemas } from '@/types/panel';
-const AGENDA_COLORS = ['#002D5A', ...CATEGORY_COLORS];
+const AGENDA_COLORS = [DEFAULT_BRAND.primary, ...CATEGORY_COLORS];
 
 type Professional = ProfesionalesSchemas['Professional'];
 

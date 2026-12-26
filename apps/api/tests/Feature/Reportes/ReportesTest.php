@@ -124,7 +124,7 @@ it('el profesional solo ve sus propios números', function () {
 
     expect($datos['tab'])->toBe('mine')
         ->and($datos['own_only'])->toBeTrue()
-        ->and(collect($datos['tabs'])->pluck('key')->all())->toBe(['mine'])
+        ->and(collect($datos['tabs'])->pluck('key')->all())->toBe(['build', 'mine'])
         ->and($datos['data']['summary']['completed'])->toBe(1);
 
     $sinFicha = $this->staff($this->co, 'professional');

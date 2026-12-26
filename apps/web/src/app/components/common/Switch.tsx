@@ -20,7 +20,7 @@ export default function Switch({ checked, onChange, label, disabled = false }: S
         checked ? 'bg-[var(--accent)]' : 'bg-slate-300'
       }`}
     >
-      <span className={`absolute left-1 w-4 h-4 rounded-full bg-[#fff] shadow transition-transform ${checked ? 'translate-x-4' : ''}`} />
+      <span className={`absolute left-1 w-4 h-4 rounded-full bg-pure shadow transition-transform ${checked ? 'translate-x-4' : ''}`} />
     </button>
   );
 }

@@ -470,8 +470,11 @@ components:
               type: string
     PublicSurvey:
       type: object
-      required: [state, company, service, professional, date, score, google, detractor, can_publish, marketplace, photo]
+      required: [state, company, service, professional, date, score, google, detractor, can_publish, marketplace, photo, marketing_text]
       properties:
+        marketing_text:
+          type: string
+          nullable: true
         state:
           type: string
           enum: [open, answered, expired]
@@ -489,6 +492,15 @@ components:
             accent:
               type: string
               nullable: true
+            colors:
+              type: object
+              required: [primary, accent, menu, soft, pair]
+              properties:
+                primary: {type: string}
+                accent: {type: string}
+                menu: {type: string}
+                soft: {type: string}
+                pair: {type: boolean}
             logo:
               type: string
               nullable: true

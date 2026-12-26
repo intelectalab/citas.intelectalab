@@ -27,9 +27,6 @@ class PlatformLook
     public const DEFAULTS = [
         'brand' => [
             'short_name'  => null,
-            'primary'     => null,
-            'accent'      => null,
-            'menu'        => null,
             'made_by'     => null,
             'made_by_url' => null,
         ],
@@ -152,10 +149,11 @@ class PlatformLook
     public static function present(bool $admin = false): array
     {
         $files = collect(self::FILES)->mapWithKeys(fn ($name) => [$name => self::fileUrl($name)])->all();
+        $colors = Palette::platform();
 
         return [
-            'brand'       => self::section('brand') + ['logo_url' => $files['logo'], 'logo_dark_url' => $files['logo-dark']],
-            'landing'     => self::section('landing') + ['image_url' => $files['landing']],
+            'brand'       => self::section('brand') + ['primary' => $colors['dark'], 'accent' => $colors['accent'], 'menu' => $colors['menu'], 'soft' => $colors['soft'], 'pair' => !$colors['legacy'], 'logo_url' => $files['logo'], 'logo_dark_url' => $files['logo-dark']],
+            'landing'     => self::section('landing') + ['image_url' => SiteImages::customUrl('portada') ?? $files['landing']],
             'login'       => self::section('login') + ['image_url' => $files['login']],
             'maintenance' => $admin ? self::section('maintenance') : self::maintenance(),
         ];
@@ -176,7 +174,6 @@ class PlatformLook
 
     public static function rules(string $section): array
     {
-        $hex = ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'];
         $cards = [
             'cards'         => 'present|array|max:3',
             'cards.*.icon'  => ['required', Rule::in(self::ICONS)],
@@ -188,9 +185,6 @@ class PlatformLook
             'brand' => [
                 'product_name' => 'required|string|max:60',
                 'short_name'   => 'nullable|string|max:6',
-                'primary'      => $hex,
-                'accent'       => $hex,
-                'menu'         => $hex,
                 'accent_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
                 'made_by'      => 'nullable|string|max:80',
                 'made_by_url'  => 'nullable|url|max:190',
@@ -235,9 +229,6 @@ class PlatformLook
         'cards.*.text.max'          => 'El texto de una tarjeta puede tener hasta 140 letras.',
         'made_by_url.url'           => 'Escribe el enlace completo, por ejemplo https://intelectalab.com.',
         'ends_at.after'             => 'El aviso debe terminar después de empezar.',
-        'primary.regex'             => 'Escribe el color como # y seis letras o números, por ejemplo #01C6BC.',
-        'accent.regex'              => 'Escribe el color como # y seis letras o números, por ejemplo #01C6BC.',
-        'menu.regex'                => 'Escribe el color como # y seis letras o números, por ejemplo #01C6BC.',
         'accent_color.regex'        => 'Escribe el color como # y seis letras o números, por ejemplo #10B981.',
     ];
 
@@ -251,9 +242,6 @@ class PlatformLook
             PlatformSetting::put(['product_name' => trim($values['product_name']), 'accent_color' => strtoupper($values['accent_color'])]);
             $before += ['product_name' => $productBefore['product_name'], 'accent_color' => $productBefore['accent_color']];
             $data['short_name'] = isset($data['short_name']) && trim((string) $data['short_name']) !== '' ? mb_strtoupper(trim($data['short_name'])) : null;
-            foreach (['primary', 'accent', 'menu'] as $key) {
-                $data[$key] = isset($data[$key]) && $data[$key] ? strtoupper($data[$key]) : null;
-            }
         }
 
         if (isset($data['cards'])) {
@@ -279,12 +267,23 @@ class PlatformLook
     {
         $before = self::section($section);
         PlatformSetting::query()->where('key', "look.{$section}")->delete();
+
+        if ($section === 'brand') {
+            Palette::storePlatform(null);
+        }
+
         self::forget();
         AuditEvent::record($request, "platform.look_{$section}_reset", null, $before, self::DEFAULTS[$section]);
     }
 
     public static function storeFile(Request $request, string $name, UploadedFile $file): void
     {
+        if ($name === 'landing') {
+            SiteImages::upload($request, 'portada', $file);
+
+            return;
+        }
+
         self::removeFile($name);
         $extension = strtolower($file->extension() ?: 'png');
         \App\Support\Files::disk()->putFileAs('platform', $file, "{$name}.{$extension}");
@@ -292,8 +291,25 @@ class PlatformLook
         AuditEvent::record($request, 'platform.look_file_changed', null, null, ['archivo' => $name]);
     }
 
+    public static function dropLanding(): void
+    {
+        self::removeFile('landing');
+        self::forget();
+    }
+
+    public static function hasFile(string $name): bool
+    {
+        return self::filePath($name) !== null || ($name === 'landing' && SiteImages::customUrl('portada') !== null);
+    }
+
     public static function deleteFile(Request $request, string $name): void
     {
+        if ($name === 'landing' && SiteImages::customUrl('portada')) {
+            SiteImages::restore($request, 'portada');
+
+            return;
+        }
+
         self::removeFile($name);
         self::forget();
         AuditEvent::record($request, 'platform.look_file_removed', null, ['archivo' => $name], null);

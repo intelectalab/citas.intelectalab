@@ -91,6 +91,7 @@ function mergeRanges(parts: { branchName: string; data: RangePayload }[]): Range
   };
 }
 
+const REST_HATCH = 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-pure) 80%, transparent) 0 5px, color-mix(in srgb, var(--color-pure) 35%, transparent) 5px 10px)';
 const HATCH ='repeating-linear-gradient(135deg, rgba(148,163,184,0.28) 0 4px, transparent 4px 8px)';
 
 const MARKS: { test: (a: Appointment) => boolean; label: string; tone?: string }[] = [
@@ -1027,7 +1028,7 @@ export default function AgendaDay() {
                           title={`${appointment.code} · ${appointment.customer?.name ?? ''} · ${appointment.service?.name ?? ''}${appointment.room ? ` · ${appointment.room.name}` : ''} · ${appointment.status_name}${MARKS.filter((mark) => mark.test(appointment)).map((mark) => ` · ${mark.label}`).join('')}`}
                           className={`absolute rounded-lg border px-2 py-1 text-left overflow-hidden shadow-xs hover:shadow-md transition-shadow ${
                             appointment.can_reschedule ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
-                          } ${style.block} ${RELEASED.includes(appointment.status) ? 'opacity-70' : ''} ${
+                          } ${appointment.rest ? 'flex flex-col justify-start' : ''} ${style.block} ${RELEASED.includes(appointment.status) ? 'opacity-70' : ''} ${
                             isDragging && dragging.current?.appointment.id === appointment.id ? 'opacity-40' : ''
                           }`}
                           style={{
@@ -1037,7 +1038,16 @@ export default function AgendaDay() {
                             width: `calc(${100 / lanes}% - 6px)`,
                           }}
                         >
-                          <span className="flex items-center gap-1.5 text-xs font-bold leading-tight">
+                          {appointment.rest && !RELEASED.includes(appointment.status) && stretched === null && (
+                            <span
+                              data-rest
+                              className="absolute inset-x-0 flex items-end justify-end px-1.5 pb-0.5 border-y border-dashed border-current/30 pointer-events-none"
+                              style={{ top: (toMinutes(timeOf(appointment.rest.starts_at)) - toMinutes(timeOf(appointment.starts_at))) * PX, height: Math.max(12, (toMinutes(timeOf(appointment.rest.ends_at)) - toMinutes(timeOf(appointment.rest.starts_at))) * PX), backgroundImage: REST_HATCH }}
+                            >
+                              <span className="px-1 rounded bg-white/70 text-[11px] font-semibold leading-tight">Reposo</span>
+                            </span>
+                          )}
+                          <span className="relative flex items-center gap-1.5 text-xs font-bold leading-tight">
                             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${style.dot}`} />
                             <span className="truncate">{timeOf(appointment.starts_at)} {appointment.dependent?.name ?? appointment.customer?.name}</span>
                             {timing.running && (
@@ -1118,6 +1128,12 @@ export default function AgendaDay() {
           <span className="w-5 h-3 rounded border border-dashed border-slate-300" style={{ backgroundImage: HATCH }} />
           Bloqueo, ausencia o preparación y limpieza
         </span>
+        {visible.some((a) => a.rest) && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-5 h-3 rounded border border-dashed border-slate-400 bg-sky-100" style={{ backgroundImage: REST_HATCH }} />
+            Reposo: se puede atender a otra persona
+          </span>
+        )}
         <span className="inline-flex items-center gap-1.5">
           <span data-off-hours className="w-5 h-3 rounded border border-slate-200 bg-slate-100" />
           Fuera de horario

@@ -59,6 +59,7 @@ class RegisterTenantController extends Controller
             'ref'             => 'nullable|string|max:20',
             'plan_id'         => ['required', 'uuid', Rule::exists('saas_plans', 'id')->where('status', 'active')->where('is_public_catalog', true)],
             'coupon'          => 'nullable|string|max:30',
+            'proposal'        => 'nullable|string|max:80',
             'utm'             => 'nullable|array',
             'heard_from'      => ['nullable', Rule::in(array_keys(\App\Support\WebLeads::HEARD_FROM))],
             'sample_data'     => 'nullable|boolean',
@@ -70,13 +71,25 @@ class RegisterTenantController extends Controller
         ] + PasswordRule::messages('password', 'Escribe una contraseña.'));
 
         $coupon = trim((string) ($validated['coupon'] ?? ''));
+        $token = trim((string) ($validated['proposal'] ?? ''));
+        $proposal = \App\Support\LeadProposals::forSignup($token, $validated['plan_id']);
+        $promised = $proposal && $proposal['honored'] && $proposal['coupon'];
+        $coupon = $promised ? $proposal['coupon'] : $coupon;
 
-        if ($coupon !== '') {
+        if ($coupon !== '' && !$promised) {
             \App\Support\PlanCoupons::check($coupon, $validated['plan_id']);
         }
 
-        $result = \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $coupon) {
+        $result = \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $coupon, $token, &$proposal) {
             SignupGuard::lockEmail($validated['email']);
+            $before = $proposal;
+            $proposal = \App\Support\LeadProposals::forSignup($token, $validated['plan_id']);
+
+            if ($before && $before['honored'] && !$proposal['honored']) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['proposal' => 'Esa propuesta ya se usó para crear una cuenta.']);
+            }
+
+            $honored = $proposal && $proposal['honored'];
 
             $result = TenantProvisioner::provision([
                 'name'             => trim((string) ($validated['commercial_name'] ?? '')) ?: $validated['company_name'],
@@ -90,6 +103,7 @@ class RegisterTenantController extends Controller
                 'business_type_id' => $validated['business_type_id'] ?? null,
                 'plan_id'          => $validated['plan_id'],
                 'start_trial'      => true,
+                'billing_cycle'    => $honored ? $proposal['cycle'] : 'monthly',
                 'first_name'       => $validated['first_name'],
                 'last_name'        => $validated['last_name'],
                 'email'            => $validated['email'],
@@ -97,7 +111,11 @@ class RegisterTenantController extends Controller
             ]);
 
             if ($coupon !== '' && ($subscription = \App\Support\Subscriptions::latest($result['tenant']->id))) {
-                \App\Support\PlanCoupons::redeem($subscription, $coupon, 'signup');
+                \App\Support\PlanCoupons::redeem($subscription, $coupon, $honored && $proposal['coupon'] === $coupon ? 'proposal' : 'signup', $honored && $proposal['coupon'] === $coupon);
+            }
+
+            if ($honored) {
+                \App\Support\LeadProposals::used($proposal);
             }
 
             return $result;
@@ -110,6 +128,9 @@ class RegisterTenantController extends Controller
             'utm'    => $validated['utm'] ?? [],
             'coupon' => $coupon !== '' ? \App\Support\PlanCoupons::normalize($coupon) : null,
             'heard_from' => $validated['heard_from'] ?? null,
+            'lead_id'    => $proposal['lead_id'] ?? null,
+            'plan_id'    => $validated['plan_id'],
+            'cycle'      => $proposal && $proposal['honored'] ? $proposal['cycle'] : 'monthly',
         ]);
 
         if (!empty($validated['sample_data'])) {

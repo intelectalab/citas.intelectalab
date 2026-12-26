@@ -103,6 +103,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Message'
+  /admin/plan-modules:
+    get:
+      operationId: listPlanModules
+      summary: Qué incluye cada plan, todos juntos
+      responses:
+        '200':
+          description: Planes y herramientas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanModules'
+    put:
+      operationId: updatePlanModule
+      summary: Sumar o quitar una herramienta de un plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_id, module, enabled]
+              properties:
+                plan_id:
+                  type: string
+                module:
+                  type: string
+                enabled:
+                  type: boolean
+                confirm:
+                  type: boolean
+      responses:
+        '200':
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanModules'
+        '409':
+          description: Falta confirmar porque hay negocios que lo pierden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanModuleImpact'
   /admin/addons:
     get:
       operationId: listAddons
@@ -372,10 +415,18 @@ components:
           nullable: true
         reason:
           type: string
+        confirm_modules:
+          type: boolean
     Addon:
       type: object
-      required: [id, code, name, description, monthly_price, currency, module_key, limit_key, limit_amount, max_quantity, status, presentation_order, tenants]
+      required: [id, code, name, description, monthly_price, currency, module_key, limit_key, limit_amount, max_quantity, status, presentation_order, tenants, module_keys, retired]
       properties:
+        module_keys:
+          type: array
+          items:
+            type: string
+        retired:
+          type: boolean
         id:
           type: string
         code:
@@ -406,6 +457,74 @@ components:
           type: integer
         tenants:
           type: integer
+    PlanModuleImpact:
+      type: object
+      required: [message, code, affected, kept, names]
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+        affected:
+          type: integer
+        kept:
+          type: integer
+        names:
+          type: array
+          items:
+            type: string
+    PlanModules:
+      type: object
+      required: [plans, modules]
+      properties:
+        plans:
+          type: array
+          items:
+            type: object
+            required: [id, name, status, price_monthly, currency, tenants, modules]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              status:
+                type: string
+              price_monthly:
+                type: number
+              currency:
+                type: string
+              tenants:
+                type: integer
+              modules:
+                type: array
+                items:
+                  type: string
+        modules:
+          type: array
+          items:
+            type: object
+            required: [key, name, hint, off_effect, group_key, group_title, addons]
+            properties:
+              key:
+                type: string
+              name:
+                type: string
+              hint:
+                type: string
+                nullable: true
+              off_effect:
+                type: string
+                nullable: true
+              group_key:
+                type: string
+                nullable: true
+              group_title:
+                type: string
+                nullable: true
+              addons:
+                type: array
+                items:
+                  type: string
     AddonList:
       type: object
       required: [addons, limits, modules]
@@ -453,6 +572,10 @@ components:
         module_key:
           type: string
           nullable: true
+        module_keys:
+          type: array
+          items:
+            type: string
         limit_key:
           type: string
           nullable: true

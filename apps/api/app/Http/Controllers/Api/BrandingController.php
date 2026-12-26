@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Branding;
 use App\Support\EmailDesign;
+use App\Support\Palette;
 use App\Support\PortalLook;
 use App\Support\Documents;
 use App\Support\Codes;
@@ -29,7 +30,9 @@ class BrandingController extends Controller
     {
         return [
             'branding' => Branding::present($tenant),
-            'defaults' => Branding::DEFAULTS,
+            'defaults' => array_intersect_key(Branding::inherited($tenant), array_flip(['primary', 'accent', 'menu'])),
+            'inherited' => Branding::inherited($tenant),
+            'combos'   => Palette::COMBOS,
             'tenant'   => ['name' => $tenant->name],
             'email'    => EmailDesign::of($tenant),
             'portal'   => PortalLook::present($tenant),
@@ -172,8 +175,8 @@ class BrandingController extends Controller
     public function save(Request $request)
     {
         $tenant = $this->tenant($request, 'settings.edit');
-        $hex = ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'];
-        $message = 'Escribe el color como # y seis letras o números, por ejemplo #01C6BC.';
+        $hex = ['nullable', 'regex:' . Palette::PATTERN];
+        $message = Palette::INVALID;
 
         $validated = $request->validate([
             'primary'    => $hex,
@@ -187,9 +190,10 @@ class BrandingController extends Controller
             'short_name.max' => 'La sigla puede tener hasta 6 letras.',
         ]);
 
-        Branding::save($request, $tenant, $validated);
+        $asked = Palette::parse($validated['primary'] ?? null);
+        $saved = Branding::save($request, $tenant, $validated);
 
-        return response()->json($this->payload($request, $tenant->fresh(['settings', 'businessType'])));
+        return response()->json($this->payload($request, $tenant->fresh(['settings', 'businessType'])) + ['adjusted' => $asked && $saved['primary'] !== $asked ? $saved['primary'] : null]);
     }
 
     public function uploadLogo(Request $request)

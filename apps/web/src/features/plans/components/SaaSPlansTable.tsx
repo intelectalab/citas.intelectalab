@@ -6,6 +6,7 @@ import { Ticket, Pencil, Trash2, Users, Store, Contact, CalendarDays, CheckCircl
 import { DataTable, type Column, type ExportColumn, type FilterConfig, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import FormSaaSPlan from './FormSaaSPlan';
+import { moduleImpact } from '../planModules';
 import Link from 'next/link';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { api } from '@/lib/axios';
@@ -99,6 +100,7 @@ export default function SaaSPlansTable() {
       setShowFormModal(false);
       fetchPlans(searchTerm, filters);
     } catch (error: any) {
+      if (moduleImpact(error)) throw error;
       if (error.response && error.response.status === 422) {
         const serverErrors = error.response.data.errors;
         

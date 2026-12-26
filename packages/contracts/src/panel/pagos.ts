@@ -209,6 +209,8 @@ export interface components {
                 branch: string | null;
                 starts_at: string | null;
                 price: number | null;
+                list_price?: number | null;
+                off_peak_percent?: number | null;
             } | null;
             appointment: string | null;
             culqi: components["schemas"]["CulqiCheckoutConfig"] | null;

@@ -147,8 +147,22 @@ class SaaSPlanController extends Controller
             $validated['slug'] = Str::slug($validated['name']);
         }
 
+        $lost = array_key_exists('modules', $validated) ? \App\Support\PlanModules::removed($plan, $validated['modules']) : [];
+        $impact = \App\Support\PlanModules::impact($plan, $lost);
+
+        if ($impact['affected'] && !$request->boolean('confirm_modules')) {
+            return response()->json([
+                'message'  => \App\Support\PlanModules::message($plan, $lost, $impact),
+                'code'     => \App\Support\PlanModules::CONFIRM,
+                'affected' => $impact['affected'],
+                'kept'     => $impact['kept'],
+                'names'    => $impact['names'],
+            ], 409);
+        }
+
         [$was, $now] = \App\Support\Audit::changed($plan->only(array_keys($validated)), $validated);
         $plan->update($validated);
+        \App\Support\PlanModules::stop($impact['ids'], $plan->id);
         $this->onlyOnePopular($plan);
 
         if ($now) {

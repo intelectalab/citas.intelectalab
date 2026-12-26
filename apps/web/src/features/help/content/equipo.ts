@@ -8,6 +8,19 @@ export const equipoTopics: HelpTopics = (vocab) => {
   const aPro = `${vocab.pick('pro', 'un', 'una')} ${p}`;
 
   return {
+    '/off-peak': {
+      summary: `Baja el precio solo en los días y horas que casi no se llenan. ${vocab.pick('client', 'Los', 'Las')} ${lower(vocab.clients)} ven el precio rebajado al reservar en línea y también se aplica cuando agendas tú.`,
+      points: [
+        { title: 'Tus horas más flojas', text: 'Son los ratos con menos citas de los últimos dos meses. Aparecen cuando ya tienes citas en ese tiempo.' },
+        { title: 'Tus descuentos', text: 'Cada uno dice cuánto baja, en qué días y horas, en qué servicios y en qué sede vale.' },
+        { title: 'Qué precio se cobra', text: 'El de la hora de la cita. Si la cita cambia de hora, el precio se vuelve a calcular. Si coinciden dos descuentos, vale el mayor. Las citas que usan un paquete no cambian de precio.' },
+      ],
+      tasks: [
+        { title: 'Poner un descuento en una hora floja', perm: 'services.edit', steps: ['En «Tus horas más flojas», pulsa «Poner descuento».', 'Escribe cuánto baja el precio. El día y las horas ya vienen puestos.', 'Pulsa «Crear descuento».'] },
+        { title: 'Pausar un descuento', perm: 'services.edit', steps: ['Pulsa el lápiz del descuento.', 'Apaga «Activo» y guarda.'] },
+      ],
+    },
+
     '/services': {
       summary: 'Es el catálogo de lo que ofreces, con su duración, su precio y si está activo. La agenda, la reserva en línea, los adelantos y los controles leen sus datos de aquí.',
       points: [
@@ -23,6 +36,7 @@ export const equipoTopics: HelpTopics = (vocab) => {
         { title: 'Nuevo servicio', text: 'Con nombre, categoría, duración, tiempos de preparación antes y después, precio y estado.', perm: 'services.create' },
         { title: 'Editar o eliminar', text: 'Cambia un servicio o lo quita. Un servicio inactivo deja de ofrecerse sin perder su historia. Si tiene citas por venir, o ya tiene citas o ventas, no se borra: se deja inactivo y te dice cuáles son esas citas, que se mantienen.', perm: 'services.edit|services.delete' },
         { title: 'Duración', text: 'Un servicio dura como mínimo 5 minutos y como máximo 12 horas.' },
+        { title: 'Tiempo de reposo', text: `En «Duración». Es un rato dentro del servicio en que ${vocab.pick('pro', 'el', 'la')} ${lower(vocab.pro)} queda libre, como cuando actúa un tinte. La agenda lo dibuja con la palabra «Reposo» y en ese rato se puede agendar a otra persona.`, perm: 'services.edit' },
         { title: 'Precio por sede', text: 'Si tienes varias sedes, en "Reserva y seguimiento" eliges si cuesta lo mismo en todas o si cambia por sede. Una sede sin precio propio cobra el precio general. La cita y el punto de venta toman el precio de la sede donde se agenda o se vende.' },
         { title: 'Reserva en línea y adelanto', text: 'En "Reserva y seguimiento" eliges si se reserva desde el portal y si pide un adelanto, en porcentaje o en monto fijo.' },
         { title: 'Videollamada', text: 'Un servicio por videollamada no ocupa sala ni equipo. Puedes ponerle un enlace fijo de la sala: sale en el correo de la cita, en el portal y en el enlace de la cita. En cada cita se puede cambiar por otro.' },
@@ -141,9 +155,9 @@ export const equipoTopics: HelpTopics = (vocab) => {
         { title: 'RUC', text: 'Tiene 11 dígitos y empieza con 10 (persona) o 20 (empresa). Cada cambio de los datos queda en Auditoría.', perm: 'company.edit' },
         { title: 'Pago vencido', text: 'Si tu plan venció, arriba de cada pantalla y en "Tu plan" ves cuánto debes y cuántos días faltan para quedar en solo lectura.', admin: true },
         { title: 'Avisos de uso', text: 'Al llegar al 80 % de las citas o los WhatsApp del mes sale un aviso amarillo; al llegar al 100 %, uno rojo. Pueden salir varios a la vez.' },
-        { title: 'Planes y límites', text: 'En "Cambiar plan" cada plan muestra sus límites (usuarios, sedes, citas y WhatsApp al mes). "Cada año" dice cuántos meses te regala pagar por año.', admin: true },
+        { title: 'Planes y límites', text: 'En "Cambiar plan" cada plan muestra sus límites (usuarios, sedes, citas y envíos por WhatsApp al mes). El tope de WhatsApp es de uso: cada mensaje te lo cobra Meta en tu propia cuenta. "Cada año" dice cuántos meses te regala pagar por año.', admin: true },
         { title: 'Pasar a pago anual hoy', text: 'Si pagas cada mes y eliges "Cada año", con tarjeta guardada pasas hoy: se descuenta lo que te queda del mes ya pagado y tu nuevo año empieza hoy.', admin: true },
-        { title: 'Bajar de plan', text: 'Si este mes ya pasaste las citas o los WhatsApp que incluye el plan menor, en la prueba no te deja cambiar; si el cambio es para el próximo periodo, te avisa.', admin: true },
+        { title: 'Bajar de plan', text: 'Si este mes ya pasaste las citas o los envíos por WhatsApp que permite el plan menor, en la prueba no te deja cambiar; si el cambio es para el próximo periodo, te avisa.', admin: true },
         { title: 'Pagos con descuento', text: 'En "Ver pagos", cada periodo pagado dice su estado y cuánto se descontó frente al precio del plan.', admin: true },
         { title: 'Importar el catálogo de un rubro', text: 'Suma los servicios de otro rubro a los tuyos, sin repetir los que ya tienes (mismo nombre o código). Antes de importar te dice cuántos se agregan.', perm: 'services.create' },
         { title: 'Código de empresa', text: `Tus ${cs} lo usan para registrarse y reservar en línea. "Copiar" lo deja listo para enviarlo.` },

@@ -217,9 +217,7 @@ class WebRubros
 
     public static function imageUrl(string $slug): ?string
     {
-        $path = self::stored($slug)['image_path'] ?? null;
-
-        return $path ? rtrim((string) config('app.url'), '/') . "/api/web/rubros/{$slug}/image?v=" . substr(md5($path), 0, 8) : null;
+        return SiteImages::customUrl(SiteImages::RUBRO . $slug);
     }
 
     public static function seo(string $slug, string $shortName, ?string $description, array $vocabulary): array

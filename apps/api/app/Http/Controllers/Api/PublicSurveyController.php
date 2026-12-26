@@ -35,7 +35,7 @@ class PublicSurveyController extends Controller
 
         return [
             'state'        => $state,
-            'company'      => ['name' => $tenant->name, 'slug' => $tenant->slug, 'primary' => $brand['primary'], 'accent' => $brand['accent'], 'logo' => $brand['logo_url']],
+            'company'      => ['name' => $tenant->name, 'slug' => $tenant->slug, 'primary' => $brand['colors']['primary'], 'accent' => $brand['colors']['accent'], 'colors' => Branding::publicColors($tenant), 'logo' => $brand['logo_url']],
             'service'      => DB::table('services')->where('id', $survey->service_id)->value('name'),
             'professional' => DB::table('professionals')->where('id', $survey->professional_id)->value('display_name'),
             'date'         => Carbon::parse(DB::table('appointments')->where('id', $survey->appointment_id)->value('starts_at'))->setTimezone($tenant->zone())->toDateString(),
@@ -45,7 +45,13 @@ class PublicSurveyController extends Controller
             'can_publish'  => Surveys::canPublish($tenant),
             'marketplace'  => Marketplace::settings($tenant)['published'],
             'photo'        => !empty($survey->photo_path),
+            'marketing_text' => $state === 'open' && !$this->acceptsPromotions($survey) ? \App\Support\Promotions::text($tenant) : null,
         ];
+    }
+
+    private function acceptsPromotions(object $survey): bool
+    {
+        return \App\Support\Promotions::allowed($survey->customer_id, 'email') && \App\Support\Promotions::allowed($survey->customer_id, 'whatsapp');
     }
 
     public function show(string $token)
@@ -62,6 +68,7 @@ class PublicSurveyController extends Controller
             'score'           => 'required|integer|min:0|max:10',
             'comment'         => 'nullable|string|max:1000',
             'publish_consent' => 'nullable|boolean',
+            'marketing'       => 'nullable|boolean',
             'photo'           => 'nullable|' . ReviewPhoto::RULE,
         ], [
             'score.required' => 'Elige una nota del 0 al 10.',
@@ -80,6 +87,10 @@ class PublicSurveyController extends Controller
             abort_unless($current->status === 'answered', 410, 'Esta encuesta venció. Si quieres contarnos algo, escríbenos directamente.');
 
             return response()->json(['message' => 'Ya respondiste esta encuesta. ¡Gracias!', 'code' => 'ALREADY_ANSWERED'] + $this->payload($current, $tenant), 409);
+        }
+
+        if (!empty($validated['marketing']) && $survey->customer_id) {
+            \App\Support\Promotions::accept($tenant, $survey->customer_id, 'survey');
         }
 
         if (isset($validated['photo']) && $fresh->publish_consent && Marketplace::settings($tenant)['published']) {

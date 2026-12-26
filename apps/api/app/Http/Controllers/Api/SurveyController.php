@@ -210,6 +210,7 @@ class SurveyController extends Controller
     public function saveSettings(Request $request)
     {
         $tenant = $this->tenant($request, 'surveys.edit');
+        $request->mergeIfMissing(Surveys::config($tenant));
         $validated = $request->validate([
             'enabled'         => 'required|boolean',
             'delay_hours'     => 'required|integer|min:0|max:48',

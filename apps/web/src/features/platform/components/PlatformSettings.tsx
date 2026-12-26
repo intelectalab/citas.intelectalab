@@ -144,7 +144,7 @@ export default function PlatformSettings() {
 
   if (!isAdmin || !values) {
     return (
-      <div className="max-w-2xl mx-auto pt-10 font-sans text-[#1F2937]">
+      <div className="max-w-2xl mx-auto pt-10 font-sans text-ink">
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-8 flex items-start gap-4">
           <span className="p-3 bg-brand-soft/20 text-brand-ink rounded-2xl shrink-0"><Lock className="w-6 h-6" /></span>
           <div className="space-y-2">
@@ -161,7 +161,7 @@ export default function PlatformSettings() {
   const thresholdsOk = values.usage_warning_percent < values.usage_danger_percent;
 
   return (
-    <div className="space-y-5 pb-10 font-sans text-[#1F2937]">
+    <div className="space-y-5 pb-10 font-sans text-ink">
       <div>
         <h1 className="text-2xl font-black text-brand-ink tracking-tight">Configuración de la plataforma</h1>
         <p className="text-sm text-slate-500 font-medium">Lo que aplica a todo el SaaS, no a una empresa en particular. Elige una sección a la izquierda.</p>

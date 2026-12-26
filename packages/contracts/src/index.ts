@@ -89,6 +89,8 @@ export type RubrosSchemas = import('./panel/rubros').components['schemas'];
 
 export type FacturacionSchemas = import('./panel/facturacion').components['schemas'];
 
+export type SaldoSchemas = import('./panel/saldo').components['schemas'];
+
 export type PlanesSchemas = import('./panel/planes').components['schemas'];
 
 export type EmpresasConsolaSchemas = import('./panel/empresas-consola').components['schemas'];

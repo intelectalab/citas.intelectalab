@@ -308,13 +308,21 @@ class PortalController extends AppointmentController
         $ignoreId = empty($validated['ignore_id']) ? null : $this->ownAppointment($request, $validated['ignore_id'])->id;
 
         $date = Carbon::createFromFormat('Y-m-d', $validated['date'], AppointmentScheduler::timezone($branch, $tenant));
-        $groups = (new AppointmentScheduler($tenant, true))->ignoringHoldsOf($request->user() instanceof Customer ? $request->user()->id : null)->slots($service, $branch, $date, $professional, $ignoreId);
+        $customerId = $request->user() instanceof Customer ? $request->user()->id : null;
+        $groups = (new AppointmentScheduler($tenant, true))->ignoringHoldsOf($customerId)->slots($service, $branch, $date, $professional, $ignoreId);
 
         $times = collect($groups)->flatMap(fn (array $group) => $group['slots'])->unique()->sort()->values();
+        $moving = $ignoreId ? Appointment::where('tenant_id', $tenant->id)->find($ignoreId) : null;
+        $deposit = function (float $price) use ($tenant, $service, $branch, $customerId) {
+            $amount = AppointmentFlow::rule($tenant, 'booking.require_deposit') ? \App\Support\PaymentLinks::depositAmount($service, $branch->id, $price) : 0.0;
+
+            return $amount > 0 ? $amount : \App\Support\OnlineBooking::strikeDeposit($tenant, $customerId, $service, $branch->id, $price);
+        };
 
         return response()->json([
             'date'          => $validated['date'],
             'times'         => $times,
+            'offers'        => $moving && !\App\Support\OffPeak::recalculates($moving, $service) ? (object) [] : \App\Support\OffPeak::offers($tenant, $service, $branch, $validated['date'], $times, $moving ? null : $deposit),
             'holiday'       => \App\Support\Holidays::describe(\App\Support\Holidays::closure($tenant, $branch->id, $validated['date'])) ?: null,
             'professionals' => AppointmentFlow::rule($tenant, 'booking.choose_professional') ? $groups : [],
         ]);
@@ -468,7 +476,8 @@ class PortalController extends AppointmentController
 
         $start = Carbon::createFromFormat(self::LOCAL_FORMAT, $validated['starts_at'], AppointmentScheduler::timezone($branch, $tenant))->startOfMinute();
         $package = \App\Support\Packages::linkable($tenant) ? (\App\Support\Packages::usable($tenant->id, $customer->id, $service->id, $start)[0] ?? null) : null;
-        $strikeDeposit = $package ? 0.0 : \App\Support\OnlineBooking::strikeDeposit($tenant, $customer->id, $service, $branch->id);
+        $quote = \App\Support\OffPeak::quote($tenant, $service, $branch, $start, $package ? collect() : null);
+        $strikeDeposit = $package ? 0.0 : \App\Support\OnlineBooking::strikeDeposit($tenant, $customer->id, $service, $branch->id, $quote['price']);
         $needsDeposit = !$package && (($service->requires_deposit && AppointmentFlow::rule($tenant, 'booking.require_deposit') && \App\Support\PaymentLinks::depositAmount($service, $branch->id) > 0) || $strikeDeposit > 0);
 
         if ($strikeDeposit > 0 && !\App\Support\PaymentLinks::available($tenant)) {
@@ -484,7 +493,7 @@ class PortalController extends AppointmentController
         $duration = (int) $service->duration_minutes;
         $end = $start->copy()->addMinutes($duration);
 
-        return DB::transaction(function () use ($tenant, $user, $customer, $validated, $service, $branch, $dependentId, $start, $end, $duration, $needsDeposit, $package, $staffNote, $newDependent, $strikeDeposit) {
+        return DB::transaction(function () use ($tenant, $user, $customer, $validated, $service, $branch, $dependentId, $start, $end, $duration, $needsDeposit, $package, $staffNote, $newDependent, $strikeDeposit, $quote) {
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['appointments:' . $tenant->id]);
 
             if ($newDependent) {
@@ -532,8 +541,7 @@ class PortalController extends AppointmentController
                 'ends_at'               => $end,
                 'status'                => $status,
                 'source'                => 'online',
-                'price'                 => $service->priceAt($branch->id),
-            ] + Currency::column($tenant) + \App\Support\Channels::column() + [
+            ] + $quote + Currency::column($tenant) + \App\Support\Channels::column() + [
                 'notes'                 => $validated['notes'] ?? null,
                 'confirmed_at'          => $status === AppointmentFlow::CONFIRMED ? now() : null,
                 'created_by'            => null,
@@ -711,20 +719,21 @@ class PortalController extends AppointmentController
             $this->assertCustomerFree($tenant, $appointment->customer, $start, $end, $appointment->id);
             $auditBefore = $this->auditPlace($appointment);
             $freed = $this->freedSlot($appointment);
+            $moved = \App\Support\OffPeak::moved($tenant, $appointment, $service, $branch, $start);
 
             $appointment->update([
                 'starts_at'        => $start,
                 'ends_at'          => $end,
                 'professional_id'  => $professional->id,
                 'reschedule_count' => $appointment->reschedule_count + 1,
-            ]);
+            ] + $moved['columns']);
 
             $this->log($appointment, $appointment->status, $appointment->status, $user,
-                'Reprogramada por el cliente de ' . $previous->format('d/m/Y H:i') . ' a ' . $start->format('d/m/Y H:i'));
+                'Reprogramada por el cliente de ' . $previous->format('d/m/Y H:i') . ' a ' . $start->format('d/m/Y H:i') . ($moved['change'] ? ' · ' . $moved['change']['message'] : ''));
             $this->auditRescheduled($request, $appointment->fresh(self::RELATIONS), $auditBefore, null);
             $this->offerFreedSlot($tenant, $freed);
 
-            return response()->json($this->presentForCustomer($appointment->fresh(self::RELATIONS), $tenant));
+            return response()->json($this->presentForCustomer($appointment->fresh(self::RELATIONS), $tenant) + ['price_change' => $moved['change']]);
         });
     }
 
@@ -1138,9 +1147,19 @@ class PortalController extends AppointmentController
     {
         $tenant = $this->tenant($request);
         $customer = $this->customer($request);
-        $validated = $request->validate(['email' => 'nullable|boolean', 'whatsapp' => 'nullable|boolean', 'sms' => 'nullable|boolean']);
+        $validated = $request->validate(['email' => 'nullable|boolean', 'whatsapp' => 'nullable|boolean', 'marketing' => 'nullable|boolean', 'sms' => 'nullable|boolean']);
 
-        MessageController::saveConsents($tenant->id, $customer->id, array_intersect_key($validated, array_flip(['email', 'whatsapp'])), 'portal');
+        $texts = [
+            'email'     => \App\Support\Promotions::channelText($tenant, 'email'),
+            'marketing' => \App\Support\Promotions::channelText($tenant, 'whatsapp'),
+            'whatsapp'  => 'Recibir los avisos de mis citas por WhatsApp.',
+        ];
+
+        foreach ($texts as $channel => $text) {
+            if (isset($validated[$channel])) {
+                MessageController::saveConsents($tenant->id, $customer->id, [$channel => (bool) $validated[$channel]], 'portal', $text);
+            }
+        }
 
         if (array_key_exists('sms', $validated) && $validated['sms'] !== null) {
             $granted = (bool) $validated['sms'];
@@ -1519,6 +1538,8 @@ class PortalController extends AppointmentController
             'ends_at'          => $full['ends_at'],
             'duration_minutes' => $full['duration_minutes'],
             'price'            => $full['price'],
+            'list_price'       => $full['list_price'],
+            'off_peak_percent' => $full['off_peak_percent'],
             'service'          => $full['service'],
             'professional'     => $full['professional'] ? ['id' => $full['professional']['id'], 'display_name' => $full['professional']['display_name']] : null,
             'branch'           => $full['branch'],

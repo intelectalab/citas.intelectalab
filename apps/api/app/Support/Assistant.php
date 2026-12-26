@@ -236,12 +236,17 @@ class Assistant
             return 'error';
         }
 
+        if ($tools->deposit) {
+            $answer['text'] = $tools->deposit;
+            $answer['action'] = ($answer['action'] ?? null) === 'handoff' ? 'handoff' : 'reply';
+        }
+
         if (!empty($answer['done'])) {
             self::resolved($conversation);
         }
 
         foreach ((array) ($answer['done'] ?? []) as $done) {
-            self::log($tenant, $conversation, $inbound, $provider->key(), $done['action'] === 'booking' || !WhatsApp::mediaReady() ? 'booking' : 'acted', null, mb_substr((['booking' => 'Reservó la cita ', 'move' => 'Reprogramó la cita ', 'cancel' => 'Canceló la cita ', 'confirm' => 'Confirmó la cita '][$done['action']] ?? '') . ($done['code'] ?? ''), 0, 255));
+            self::log($tenant, $conversation, $inbound, $provider->key(), $done['action'] === 'booking' || !WhatsApp::mediaReady() ? 'booking' : 'acted', null, mb_substr((['booking' => 'Reservó la cita ', 'move' => 'Reprogramó la cita ', 'cancel' => 'Canceló la cita ', 'confirm' => 'Confirmó la cita ', 'hold' => 'Apartó el horario con adelanto de '][$done['action']] ?? '') . ($done['code'] ?? ''), 0, 255));
         }
 
         $action = (string) ($answer['action'] ?? 'none');
@@ -283,6 +288,15 @@ class Assistant
         self::log($tenant, $conversation, $inbound, $provider->key(), 'none', null, $answer['reason'] ?? null);
 
         return 'none';
+    }
+
+    public static function depositText(array $deposit): string
+    {
+        $minutes = (int) $deposit['minutes'];
+
+        return 'Tu horario está apartado, pero la cita todavía no está confirmada. Para confirmarla paga el adelanto de '
+            . Currency::format((float) $deposit['amount'], $deposit['currency']) . " en los próximos {$minutes} minutos:\n{$deposit['url']}\n"
+            . 'Apenas se registre el pago te llega la confirmación. Si no se paga a tiempo, el horario se libera.';
     }
 
     public static function context(Tenant $tenant, object $conversation, object $inbound): array
@@ -327,6 +341,13 @@ class Assistant
         }
 
         self::resolved($conversation);
+
+        if (isset($data['deposit'])) {
+            $sent = WhatsApp::reply($tenant, $conversation, self::depositText($data['deposit']), null, true);
+            self::log($tenant, $conversation, $inbound, $provider, WhatsApp::mediaReady() ? 'acted' : 'booking', $sent->body, 'Horario apartado, falta el adelanto', $sent->id);
+
+            return 'held';
+        }
 
         if ($text && self::clinicalWord($tenant, $text)) {
             $text = 'Listo, tu cita quedó reservada. Te esperamos.';

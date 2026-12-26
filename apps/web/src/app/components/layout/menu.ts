@@ -40,6 +40,7 @@ import {
   DoorOpen,
   Wallet,
   TicketPercent,
+  TrendingDown,
   Receipt,
   Link2,
   Coins,
@@ -76,6 +77,7 @@ export interface MenuItem {
   perm?: string;
   saasAdminOnly?: boolean;
   tenantOnly?: boolean;
+  walletOnly?: boolean;
   badge?: 'platform_transfers' | 'payment_vouchers';
   exact?: boolean;
   gateModule?: boolean;
@@ -125,6 +127,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
     items: [
       { name: 'Cobros', href: '/admin/cobros', icon: Wallet, saasAdminOnly: true, badge: 'platform_transfers' },
       { name: 'Planes SaaS', href: '/admin/plans', icon: Ticket, saasAdminOnly: true },
+      { name: 'Mensajería', href: '/admin/messaging', icon: Mail, saasAdminOnly: true },
       { name: 'Cupones de planes', href: '/admin/plan-coupons', icon: TicketPercent, saasAdminOnly: true },
       { name: 'Plantillas de rubros', href: '/admin/business-types', icon: Layers, saasAdminOnly: true },
       { name: 'Reportes', href: '/admin/reports', icon: ChartColumn, saasAdminOnly: true },
@@ -136,7 +139,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
     groupIcon: Filter,
     platform: true,
     items: [
-      { name: 'Embudo e interesados', href: '/admin/funnel', icon: Filter, saasAdminOnly: true },
+      { name: 'Interesados', href: '/admin/funnel', icon: Filter },
       { name: 'Contactos', href: '/admin/contacts', icon: Users, saasAdminOnly: true },
       { name: 'Recomienda y gana', href: '/admin/referrals', icon: Gift, saasAdminOnly: true },
     ]
@@ -197,6 +200,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
     groupIcon: Layers,
     items: [
       { name: 'Servicios', href: '/services', icon: Wrench, module: 'agenda', perm: 'services.view' },
+      { name: 'Precio en horas vacías', href: '/off-peak', icon: TrendingDown, module: 'agenda', perm: 'services.view' },
       { name: vocab.pros, href: '/professionals', icon: Contact, module: 'agenda', perm: 'professionals.view', exact: true },
       { name: 'Horarios del equipo', href: '/schedules', icon: Clock, module: 'agenda', perm: 'schedules.view' },
       { name: 'Salas y equipos', href: '/rooms', icon: DoorOpen, module: 'resources', perm: 'rooms.view' },
@@ -246,6 +250,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
     items: [
       { name: 'Campañas', href: '/campaigns', icon: Megaphone, module: 'marketing', perm: 'campaigns.view' },
       { name: 'Automatizaciones', href: '/automations', icon: Workflow, module: 'automations', perm: 'automations.view' },
+      { name: 'Saldo para correos', href: '/wallet', icon: Wallet, perm: 'wallet.view', tenantOnly: true, walletOnly: true },
       { name: 'Encuestas y reseñas', href: '/surveys', icon: MessageSquareHeart, module: 'surveys', perm: 'surveys.view', gateModule: true },
       { name: 'Marketplace', href: '/marketplace', icon: Store, perm: 'marketplace.view', tenantOnly: true },
       { name: 'Blog', href: '/posts', icon: Newspaper, module: 'blog', perm: 'blog.view', tenantOnly: true, gateModule: true },
@@ -362,6 +367,7 @@ export function useMenu() {
     const items = group.items.filter((item) => {
       if (item.saasAdminOnly && !isSaasAdmin) return false;
       if (item.tenantOnly && isSuperAdmin) return false;
+      if (item.walletOnly && !user?.wallet_enabled) return false;
       if (item.requireAdmin && !user?.is_tenant_admin) return false;
       if (item.perm && !isSuperAdmin && !can(item.perm)) return false;
       if (item.feature && !hasFeature(item.feature)) return false;

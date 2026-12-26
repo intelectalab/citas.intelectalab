@@ -20,6 +20,8 @@ class PlatformWhatsApp
         'readonly' => 'Empresa en solo lectura',
         'canceled' => 'Plan cancelado',
         'purge'    => 'Aviso de borrado de datos',
+        'demo'     => 'Pedido de demostración (al equipo)',
+        'proposal' => 'Propuesta para un interesado',
     ];
 
     private static ?array $loaded = null;
@@ -89,6 +91,8 @@ class PlatformWhatsApp
             'readonly' => "Hola. {$a} quedó en solo lectura porque el plan no está pagado. Puedes ver y descargar tus datos; para volver a agendar y vender, paga el plan en Mi empresa → Plan.",
             'canceled' => "Hola. El plan de {$a} se canceló por falta de pago. Tus datos se conservan: si pagas el plan, tu empresa vuelve a tener todo.",
             'purge'    => "Hola. {$a} está dada de baja y el {$b} se borrarán los datos personales de tus clientes y de tu equipo. Si quieres conservarlos, descárgalos en Mi empresa → Plan o paga tu plan para volver.",
+            'demo'     => "Pidieron una demostración: {$a}, {$b}. Prefiere {$c}. Míralo en {$d}",
+            'proposal' => "Hola, {$a}. Esta es tu propuesta del plan {$b}: tu primer pago es {$c}. Ábrela aquí: {$d}",
             default    => $a,
         };
     }
@@ -136,6 +140,47 @@ class PlatformWhatsApp
         PlatformLog::system('subscription.overdue_whatsapp', $tenantId, ['tipo' => self::KINDS[$kind] ?? $kind, 'enviados' => $sent, 'resultado' => $error ?? 'Enviado']);
 
         return $sent;
+    }
+
+    public static function direct(string $phone, ?string $text, ?string $template = null, array $params = [], ?string $language = null): array
+    {
+        if (!self::enabled()) {
+            return ['ok' => false, 'message' => 'El WhatsApp de la plataforma no está conectado.'];
+        }
+
+        $to = WhatsApp::phone($phone);
+
+        if ($to === '') {
+            return ['ok' => false, 'message' => 'Ese celular no sirve para WhatsApp: revísalo.'];
+        }
+
+        $config = (array) self::config();
+        $provider = WhatsApp::provider($config);
+        $language = $language ?: (string) ($config['language'] ?? 'es');
+        $error = $template ? self::templateBlocker($template, $language) : null;
+        $error = $error ? str_replace(' El aviso salió por correo.', '', $error) : null;
+
+        if (!$error) {
+            try {
+                $template
+                    ? $provider->sendTemplate($config, $to, $template, $language, array_values(array_map('strval', $params)))
+                    : $provider->sendText($config, $to, (string) $text);
+            } catch (SendFailed $e) {
+                $error = $e->getMessage();
+            } catch (\Throwable $e) {
+                report($e);
+                $error = 'No se pudo enviar el WhatsApp.';
+            }
+        }
+
+        IntegrationLog::write(null, 'whatsapp', $provider->key(), 'send', $error === null, $error ?? 'Mensaje del equipo de la plataforma enviado por WhatsApp.');
+
+        return ['ok' => $error === null, 'message' => $error ?? 'Enviado.'];
+    }
+
+    public static function template(string $kind): ?string
+    {
+        return trim((string) (self::config()['templates'][$kind] ?? '')) ?: null;
     }
 
     public static function save(array $values): array

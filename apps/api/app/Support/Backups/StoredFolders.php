@@ -38,6 +38,7 @@ class StoredFolders
         'platform'        => self::MIRROR,
         'web-posts'       => self::SHARED,
         'web-rubros'      => self::SHARED,
+        'site-images'     => self::SHARED,
         self::BLOG_IMAGES => self::SHARED,
     ];
 
@@ -58,6 +59,7 @@ class StoredFolders
         'platform'         => 'Logo de la plataforma',
         'web-posts'        => 'Portadas del blog',
         'web-rubros'       => 'Imágenes de rubros',
+        'site-images'      => 'Fotos del sitio',
     ];
 
     private const PROFESSIONAL_FOLDERS = ['professional-photos', 'signatures'];

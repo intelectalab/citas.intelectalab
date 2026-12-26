@@ -560,7 +560,16 @@ export interface components {
             decimals: number;
             is_active?: boolean;
         };
+        BrandCombo: {
+            name: string;
+            dark: string;
+            accent: string;
+        };
         BrandColors: {
+            soft?: string;
+            pair?: boolean;
+            /** @enum {string} */
+            source?: "own" | "rubro" | "platform";
             primary: string;
             accent: string;
             menu: string;
@@ -572,6 +581,7 @@ export interface components {
             short_name: string | null;
             logo_url: string | null;
             logo_dark_url: string | null;
+            colors?: components["schemas"]["BrandColors"];
         };
         SettingsModule: {
             key: string;
@@ -1087,6 +1097,9 @@ export interface components {
             can_edit: boolean;
         };
         BrandData: {
+            inherited: components["schemas"]["BrandColors"];
+            combos: components["schemas"]["BrandCombo"][];
+            adjusted?: string | null;
             branding: components["schemas"]["TenantBranding"];
             defaults: components["schemas"]["BrandColors"];
             tenant: {

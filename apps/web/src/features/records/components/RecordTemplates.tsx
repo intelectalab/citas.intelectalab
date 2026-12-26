@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_BRAND } from '@/lib/brand';
 import BackLink from '@/app/components/common/BackLink';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -214,7 +215,7 @@ export default function RecordTemplates() {
               <RecordSheetEditor
                 template={blank}
                 isNew
-                color={user?.tenant?.color || '#002D5A'}
+                color={user?.tenant?.color || DEFAULT_BRAND.primary}
                 companyName={user?.tenant?.name ?? ''}
                 onSaved={(template) => { setCreating(false); setSheetDirty(false); load(template.id); }}
                 onCancel={() => { setCreating(false); setSheetDirty(false); }}
@@ -224,7 +225,7 @@ export default function RecordTemplates() {
             {!creating && selected && canEdit && (
               <RecordSheetEditor
                 template={selected}
-                color={user?.tenant?.color || '#002D5A'}
+                color={user?.tenant?.color || DEFAULT_BRAND.primary}
                 companyName={user?.tenant?.name ?? ''}
                 onSaved={(template) => load(template.id)}
                 onDirtyChange={setSheetDirty}
@@ -233,7 +234,7 @@ export default function RecordTemplates() {
             {!creating && selected && !canEdit && (
               <RecordPreview
                 record={{ name: selected.name, consent_text: selected.consent_text, require_consent: selected.require_consent, fields: selected.fields }}
-                color={user?.tenant?.color || '#002D5A'}
+                color={user?.tenant?.color || DEFAULT_BRAND.primary}
                 businessTypeName={user?.tenant?.name ?? ''}
               />
             )}

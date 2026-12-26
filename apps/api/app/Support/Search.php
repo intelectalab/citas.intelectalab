@@ -21,6 +21,14 @@ class Search
         return self::contains($query, $expression, $term, 'or');
     }
 
+    public static function pattern(string $term): string
+    {
+        $term = mb_strtolower(trim($term));
+        $term = str_replace(mb_str_split(self::ACCENTED), str_split(self::PLAIN), $term);
+
+        return strtr(preg_quote($term), ['a' => '[aáàäâã]', 'e' => '[eéèëê]', 'i' => '[iíìïî]', 'o' => '[oóòöôõ]', 'u' => '[uúùüû]', 'n' => '[nñ]']);
+    }
+
     public static function normalize(string $term): string
     {
         $term = mb_strtolower(trim($term));

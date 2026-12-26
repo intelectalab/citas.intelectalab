@@ -480,6 +480,8 @@ class PosController extends AppointmentSaleController
             'now'              => $now->format('H:i'),
             'duration_minutes' => (int) $service->duration_minutes,
             'price'            => round((float) $service->priceAt($branch->id), 2),
+            'now_price'        => \App\Support\OffPeak::quote($tenant, $service, $branch, $now),
+            'offers'           => \App\Support\OffPeak::offers($tenant, $service, $branch, $now->format('Y-m-d'), $professionals->flatMap(fn (array $p) => $p['slots'])->unique()->all()),
             'currency'         => Currency::of($tenant),
             'professionals'    => $professionals,
         ]);

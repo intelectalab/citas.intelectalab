@@ -21,11 +21,14 @@ class Addons
         'branches'       => 'Sedes',
         'users'          => 'Usuarios',
         'professionals'  => 'Profesionales',
-        'whatsapp_month' => 'Mensajes de WhatsApp al mes',
+        'whatsapp_month' => 'Envíos por WhatsApp al mes',
         'appointments_month' => 'Citas al mes',
         'campaign_emails_month' => 'Correos de campañas al mes',
         'sms_month' => 'SMS al mes',
+        'campaign_emails_platform_month' => 'Correos de campaña incluidos al mes',
     ];
+
+    public const RETIRED = ['whatsapp-500'];
 
     public const YEAR_MONTHS = 10;
 
@@ -43,7 +46,22 @@ class Addons
             ->where('t.status', 'active')
             ->where(fn ($q) => $q->whereNull('t.ends_at')->orWhere('t.ends_at', '>', now()))
             ->orderBy('a.presentation_order')
-            ->get(['t.*', 'a.code', 'a.name', 'a.description', 'a.module_key', 'a.limit_key', 'a.limit_amount', 'a.max_quantity', 'a.currency']));
+            ->get(['t.*', 'a.code', 'a.name', 'a.description', 'a.module_key', 'a.module_keys', 'a.limit_key', 'a.limit_amount', 'a.max_quantity', 'a.currency']));
+    }
+
+    public static function keysOf(object $addon): array
+    {
+        $several = $addon->module_keys ?? null;
+        $several = is_string($several) ? (json_decode($several, true) ?: []) : (array) $several;
+
+        return array_values(array_unique(array_filter([$addon->module_key ?? null, ...$several], fn ($key) => is_string($key) && $key !== '')));
+    }
+
+    private static function covered(object $addon, array $modules): bool
+    {
+        $keys = self::keysOf($addon);
+
+        return $keys && !$addon->limit_key && !array_diff($keys, $modules);
     }
 
     public static function extend(string $tenantId, ?array $limits): array
@@ -65,7 +83,7 @@ class Addons
 
     public static function moduleKeys(string $tenantId): array
     {
-        return self::active($tenantId)->pluck('module_key')->filter()->unique()->values()->all();
+        return self::active($tenantId)->flatMap(fn ($row) => self::keysOf($row))->unique()->values()->all();
     }
 
     public static function unitPrice(float $monthly, string $cycle): float
@@ -73,12 +91,13 @@ class Addons
         return round($cycle === 'yearly' ? $monthly * self::YEAR_MONTHS : $monthly, 2);
     }
 
-    public static function total(string $tenantId, string $cycle, ?SaaSPlan $plan = null): float
+    public static function total(string $tenantId, string $cycle, ?SaaSPlan $plan = null, bool $withPending = false): float
     {
         $included = $plan ? $plan->moduleKeys() : [];
 
         return round(self::active($tenantId)->whereNull('ends_at')
-            ->reject(fn ($row) => $row->module_key && !$row->limit_key && in_array($row->module_key, $included, true))
+            ->concat($withPending ? self::pending($tenantId) : [])
+            ->reject(fn ($row) => self::covered($row, $included))
             ->sum(fn ($row) => self::unitPrice((float) $row->monthly_price, $cycle) * (int) $row->quantity), 2);
     }
 
@@ -110,14 +129,14 @@ class Addons
 
     public static function included(object $addon, ?SaaSPlan $plan): bool
     {
-        return $addon->module_key && !$addon->limit_key && $plan && in_array($addon->module_key, $plan->moduleKeys(), true);
+        return $plan !== null && self::covered($addon, $plan->moduleKeys());
     }
 
     public static function includedBy(string $tenantId, SaaSPlan $plan): Collection
     {
         $keys = $plan->moduleKeys();
 
-        return self::active($tenantId)->filter(fn ($row) => $row->module_key && !$row->limit_key && in_array($row->module_key, $keys, true))->values();
+        return self::active($tenantId)->filter(fn ($row) => self::covered($row, $keys))->values();
     }
 
     public static function dropIncluded(Subscription $subscription): array
@@ -138,6 +157,130 @@ class Addons
         }
 
         return $rows->pluck('name')->all();
+    }
+
+    public static function pending(string $tenantId): Collection
+    {
+        return Rls::bypass(fn () => DB::table('tenant_addons as t')
+            ->join('saas_addons as a', 'a.id', '=', 't.addon_id')
+            ->where('t.tenant_id', $tenantId)
+            ->where('t.status', 'pending')
+            ->orderBy('a.presentation_order')
+            ->get(['t.*', 'a.code', 'a.name', 'a.description', 'a.module_key', 'a.module_keys', 'a.limit_key', 'a.limit_amount', 'a.max_quantity', 'a.currency']));
+    }
+
+    public static function offers(string $tenantId, ?SaaSPlan $from, SaaSPlan $to, string $cycle): array
+    {
+        $lost = array_diff($from?->moduleKeys() ?? [], $to->moduleKeys(), self::moduleKeys($tenantId));
+        $names = DB::table('saas_modules')->pluck('name', 'key');
+
+        return self::catalog()
+            ->reject(fn ($addon) => $addon->limit_key || in_array($addon->code, self::RETIRED, true) || self::covered($addon, $to->moduleKeys()) || !array_intersect(self::keysOf($addon), $lost))
+            ->map(fn ($addon) => [
+                'id'          => $addon->id,
+                'name'        => $addon->name,
+                'description' => $addon->description,
+                'price'       => self::unitPrice((float) $addon->monthly_price, $cycle),
+                'currency'    => $addon->currency ?: 'PEN',
+                'modules'     => collect(self::keysOf($addon))->map(fn ($key) => $names[$key] ?? $key)->all(),
+            ])->values()->all();
+    }
+
+    public static function schedule(string $tenantId, array $addonIds, User $user): void
+    {
+        Rls::bypass(function () use ($tenantId, $addonIds, $user) {
+            self::dropPending($tenantId);
+
+            foreach (array_unique($addonIds) as $addonId) {
+                $addon = self::addon($addonId);
+                $row = self::current($tenantId, $addon->id);
+
+                if (self::owned($row)) {
+                    continue;
+                }
+
+                $values = ['quantity' => 1, 'monthly_price' => $addon->monthly_price, 'status' => 'pending', 'requested_by' => $user->id, 'since' => now(), 'ends_at' => null, 'removed_at' => null, 'removed_reason' => null, 'plan_payment_id' => null, 'updated_at' => now()];
+                $row
+                    ? DB::table('tenant_addons')->where('id', $row->id)->update($values)
+                    : DB::table('tenant_addons')->insert($values + ['id' => (string) Str::uuid(), 'tenant_id' => $tenantId, 'addon_id' => $addon->id, 'created_at' => now()]);
+            }
+        });
+    }
+
+    public static function dropPending(string $tenantId): void
+    {
+        Rls::bypass(fn () => DB::table('tenant_addons')->where('tenant_id', $tenantId)->where('status', 'pending')
+            ->update(['status' => 'removed', 'removed_at' => now(), 'ends_at' => now(), 'updated_at' => now()]));
+    }
+
+    public static function planChanged(Subscription $subscription, ?string $previousPending): void
+    {
+        $tenantId = $subscription->tenant_id;
+
+        if ($subscription->wasChanged('plan_id')) {
+            if (!$subscription->pending_plan_id) {
+                Rls::bypass(fn () => DB::table('tenant_addons')->where('tenant_id', $tenantId)->where('status', 'pending')
+                    ->update(['status' => 'active', 'since' => now(), 'ends_at' => null, 'updated_at' => now()]));
+            }
+
+            Subscriptions::forget($tenantId);
+            self::dropIncluded($subscription);
+            self::stopLost($tenantId, $subscription->plan_id);
+
+            return;
+        }
+
+        if ($previousPending && $subscription->wasChanged('pending_plan_id')) {
+            self::dropPending($tenantId);
+        }
+    }
+
+    public static function stopLost(string $tenantId, ?string $planId = null): void
+    {
+        $plan = SaaSPlan::find($planId ?? Subscriptions::latest($tenantId)?->plan_id);
+
+        if (!$plan) {
+            return;
+        }
+
+        $modules = array_merge($plan->moduleKeys(), self::moduleKeys($tenantId));
+
+        if (!in_array('marketing', $modules, true)) {
+            $campaigns = Rls::bypass(fn () => collect(DB::select("UPDATE marketing_campaigns SET status = 'cancelled', updated_at = now() WHERE tenant_id = ? AND status = 'scheduled' RETURNING id", [$tenantId])));
+
+            foreach ($campaigns as $campaign) {
+                MessageWallet::releaseCampaign($tenantId, $campaign->id, 'La campaña se canceló porque tu plan ya no incluye campañas.');
+            }
+        }
+
+        if (!in_array('automations', $modules, true)) {
+            Rls::bypass(fn () => DB::table('automation_rules')->where('tenant_id', $tenantId)->where('is_active', true)
+                ->update(['is_active' => false, 'enabled_at' => null, 'updated_at' => now()]));
+        }
+    }
+
+    public static function retire(): int
+    {
+        $rows = Rls::bypass(fn () => DB::table('tenant_addons as t')->join('saas_addons as a', 'a.id', '=', 't.addon_id')
+            ->whereIn('a.code', self::RETIRED)->where('a.status', 'inactive')->where('t.status', 'active')->whereNull('t.ends_at')
+            ->get(['t.id', 't.tenant_id', 'a.name']));
+
+        foreach ($rows as $row) {
+            $subscription = Subscriptions::latest($row->tenant_id);
+            $end = $subscription ? Subscriptions::endOf($subscription) : null;
+            $end = $end && $end->isFuture() ? $end : now();
+            Rls::bypass(fn () => DB::table('tenant_addons')->where('id', $row->id)->whereNull('ends_at')->update(['ends_at' => $end, 'updated_at' => now()]));
+            Subscriptions::forget($row->tenant_id);
+
+            if ($subscription) {
+                PlanBilling::syncRecurring($subscription->fresh());
+            }
+
+            $day = $end->copy()->setTimezone(Tenant::find($row->tenant_id)?->zone() ?? 'America/Lima')->locale('es')->isoFormat('D [de] MMMM');
+            PlanBilling::notify($row->tenant_id, 'subscription.addon_retired', 'Un complemento deja de ofrecerse', "«{$row->name}» sigue hasta el {$day} y ya no se cobra después. Los mensajes de WhatsApp los cobra Meta directamente a tu negocio: ese complemento solo ampliaba el límite de envíos desde el sistema.", 'addon-retired:' . $row->id);
+        }
+
+        return $rows->count();
     }
 
     public static function dropped(string $tenantId, int $days = 30): Collection
@@ -352,6 +495,11 @@ class Addons
             : ['ends_at' => $end, 'updated_at' => now()]));
 
         Subscriptions::forget($subscription->tenant_id);
+
+        if ($now) {
+            self::stopLost($subscription->tenant_id, $subscription->plan_id);
+        }
+
         PlanBilling::syncRecurring($subscription->fresh());
         SaasEvents::record($subscription->tenant_id, null, ['meta' => ['reason' => 'addon_removed']]);
 
@@ -368,6 +516,7 @@ class Addons
     {
         $row = self::current($subscription->tenant_id, $addonId);
         abort_unless($row && self::owned($row) > 0 && $row->ends_at, 422, 'Ese complemento no tiene un retiro programado.');
+        abort_if(in_array(DB::table('saas_addons')->where('id', $addonId)->value('code'), self::RETIRED, true), 422, 'Ese complemento ya no se ofrece: termina en la fecha indicada.');
         Rls::bypass(fn () => DB::table('tenant_addons')->where('id', $row->id)->update(['ends_at' => null, 'updated_at' => now()]));
         Subscriptions::forget($subscription->tenant_id);
         PlanBilling::syncRecurring($subscription->fresh());
@@ -378,8 +527,14 @@ class Addons
 
     public static function expireDue(): int
     {
-        return Rls::bypass(fn () => DB::table('tenant_addons')->where('status', 'active')->whereNotNull('ends_at')->where('ends_at', '<=', now())
-            ->update(['status' => 'removed', 'removed_at' => now(), 'updated_at' => now()]));
+        $tenants = Rls::bypass(fn () => collect(DB::select("UPDATE tenant_addons SET status = 'removed', removed_at = now(), updated_at = now() WHERE status = 'active' AND ends_at IS NOT NULL AND ends_at <= ? RETURNING tenant_id", [now()->toIso8601String()])));
+
+        foreach ($tenants->pluck('tenant_id')->unique() as $tenantId) {
+            Subscriptions::forget($tenantId);
+            self::stopLost($tenantId);
+        }
+
+        return $tenants->count();
     }
 
     public static function present(Tenant $tenant, ?Subscription $subscription): ?array
@@ -413,6 +568,7 @@ class Addons
                 'removed_on' => Carbon::parse($row->removed_at)->setTimezone($zone)->format('Y-m-d'),
                 'plan'       => $subscription?->plan instanceof SaaSPlan ? $subscription->plan->name : null,
             ])->values()->all(),
+            'pending'       => self::pending($tenant->id)->map(fn ($row) => ['id' => $row->addon_id, 'name' => $row->name, 'price' => self::unitPrice((float) $row->monthly_price, $cycle), 'currency' => $row->currency ?: 'PEN'])->values()->all(),
             'billing_cycle' => $cycle,
             'total'         => self::total($tenant->id, $cycle),
         ];
@@ -430,6 +586,8 @@ class Addons
             'monthly_price'      => round((float) $addon->monthly_price, 2),
             'currency'           => $addon->currency ?: 'PEN',
             'module_key'         => $addon->module_key,
+            'module_keys'        => self::keysOf($addon),
+            'retired'            => in_array($addon->code, self::RETIRED, true),
             'limit_key'          => $addon->limit_key,
             'limit_amount'       => (int) $addon->limit_amount,
             'max_quantity'       => (int) $addon->max_quantity,

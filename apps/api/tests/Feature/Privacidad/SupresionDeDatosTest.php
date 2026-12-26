@@ -46,7 +46,7 @@ it('borra el texto de los mensajes y los datos de contacto que quedaron en otras
         ->and($mensaje->body)->not->toContain('Rosa')
         ->and($aviso->subject)->toBeNull()
         ->and($aviso->body)->not->toContain('Rosa')
-        ->and($chat->phone)->toBe('')
+        ->and($chat->phone)->toBeNull()
         ->and($chat->contact_name)->toBeNull()
         ->and(DB::table('whatsapp_messages')->where('conversation_id', $conversacion)->value('body'))->not->toContain('Rosa')
         ->and($tarjeta->recipient_name)->toBeNull()

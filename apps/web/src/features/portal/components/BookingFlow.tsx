@@ -1,7 +1,8 @@
 'use client';
 
 import TurnstileBox from '@/app/components/common/TurnstileBox';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import OfferPrice from '@/app/components/common/OfferPrice';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, CalendarCheck, Check, ChevronLeft, ChevronRight, Clock, Hourglass, Loader2, PawPrint, Plus, Search, UserRound, Video } from 'lucide-react';
 import { api } from '@/lib/axios';
@@ -24,6 +25,7 @@ export interface GuestBooking {
   vocabulary: Partial<Record<string, string>>;
   documentTypes: { id: string; name: string; value: string | null; length: number | null; minimum: number | null }[];
   privacyHtml: string | null;
+  marketingText?: string | null;
   portalSignup: boolean;
   channel?: string | null;
   captchaSiteKey?: string | null;
@@ -166,9 +168,10 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, pres
   const shownServices = catalog.services.filter((s) =>
     (!category || s.category === category) && (!query.trim() || plain(`${s.name} ${s.category ?? ''}`).includes(plain(query.trim()))),
   );
-  const priceHere = service ? Number(service.branch_prices?.[branchId] ?? service.price) : 0;
+  const offerHere = time && !service?.package ? availability?.offers?.[time] : undefined;
+  const priceHere = offerHere?.price ?? (service ? Number(service.branch_prices?.[branchId] ?? service.price) : 0);
   const depositOf = (item: PortalService) => Number((branchId ? item.deposit_amounts?.[branchId] : undefined) ?? item.deposit_amount ?? 0);
-  const depositHere = service ? depositOf(service) : 0;
+  const depositHere = service ? offerHere?.deposit_amount ?? depositOf(service) : 0;
   const listPrice = (item: PortalService) => {
     if (branchId) return money(Number(item.branch_prices?.[branchId] ?? item.price));
     const prices = catalog.branches
@@ -411,7 +414,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, pres
               dependent_name: you.dependent_name.trim() || null,
               dependent_species: you.dependent_species.trim() || null,
               accept_privacy: you.accept_privacy,
-              marketing: you.email.trim() !== '' && you.marketing,
+              marketing: you.marketing,
               website: you.website,
               request_key: requestKey,
               channel: guest.channel ?? null,
@@ -434,7 +437,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, pres
       }
       if (guest) {
         setPortalInfo('portal' in res.data ? res.data.portal : null);
-        guest.onBooked?.({ value: service ? Number(service.price) : null, service: service?.name ?? null });
+        guest.onBooked?.({ value: service ? priceHere : null, service: service?.name ?? null });
       }
       if ('id' in res.data) {
         setDone(res.data);
@@ -473,6 +476,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, pres
             {done.service?.name}{done.professional ? ` · ${done.professional.display_name}` : ''} · Código {done.code}
           </p>
         </div>
+        {done.price_change?.message && <p role="status" data-price-change className="text-sm font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">{done.price_change.message}</p>}
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left" data-done-ticket>
           {([
             ['Lugar', done.is_virtual ? 'En línea, por videollamada' : done.branch?.name],
@@ -824,11 +828,13 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, pres
                           }`}
                         >
                           {slot}
+                          {!service?.package && availability?.offers?.[slot]?.off_peak_percent ? <span data-slot-offer className={`block text-[11px] font-bold leading-tight ${time === slot ? 'text-white' : 'text-emerald-700'}`}>−{availability.offers[slot].off_peak_percent}%</span> : null}
                         </button>
                       ))}
                     </div>
                   </div>
                 ))}
+                {offerHere?.off_peak_percent ? <p role="status" data-offer-chosen className="text-sm font-semibold text-slate-700">A las {time} pagas <OfferPrice price={offerHere.price} listPrice={offerHere.list_price} percent={offerHere.off_peak_percent} /></p> : null}
               </div>
             )}
 
@@ -974,8 +980,8 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, pres
                 ['Hora', time, null],
                 [vocab.pro, chosenProfessional?.display_name ?? 'Cualquiera disponible', 'professional'],
                 ['Sede', catalog.branches.find((b) => b.id === branchId)?.name, 'branch'],
-                ['Precio', service ? money(priceHere) : reschedule ? money(reschedule.price) : null, null],
-              ] as [string, string | null | undefined, Step | null][]).filter(([, value]) => value).map(([label, value, target]) => (
+                ['Precio', offerHere ? <OfferPrice price={offerHere.price} listPrice={offerHere.list_price} percent={offerHere.off_peak_percent} /> : service ? money(priceHere) : reschedule ? money(reschedule.price) : null, null],
+              ] as [string, ReactNode, Step | null][]).filter(([, value]) => value).map(([label, value, target]) => (
                 <div key={label} className="flex items-center justify-between gap-3 px-4 py-3">
                   <dt className="text-xs font-bold text-slate-500 uppercase tracking-wider">{label}</dt>
                   <dd className="flex items-center gap-3 text-sm font-semibold text-slate-800 text-right first-letter:uppercase">
@@ -1081,6 +1087,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, pres
             dependents={overview.dependents}
             dependentLabel={vocab.dependent}
             privacyHtml={guest.privacyHtml}
+            marketingText={guest.marketingText}
             matchByPhone={policies.dedupe_clients !== false}
             ask={guestAsk(policies)}
             heardFromOptions={policies.heard_from_options ?? []}
@@ -1104,7 +1111,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, pres
             data-action="submit"
             disabled={saving || Boolean(guest?.captchaSiteKey && !captcha && !captchaDown)}
             onClick={submit}
-            className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover transition-colors disabled:opacity-50"
+            className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold bg-cta text-cta-on rounded-xl hover:bg-cta-hover transition-colors disabled:opacity-50"
           >
             <CalendarCheck size={16} /> {saving ? 'Guardando...' : isReschedule ? 'Cambiar mi cita' : service?.needs_deposit ? `Pagar adelanto de ${money(depositHere)}` : 'Reservar cita'}
           </button>

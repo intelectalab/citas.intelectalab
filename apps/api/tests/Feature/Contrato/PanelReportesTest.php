@@ -27,7 +27,7 @@ it('cada pestaña de reportes sigue el contrato', function (string $tab) {
 
     expect($datos['tab'])->toBe($tab)->and($datos['data'])->not->toBeNull();
     $this->assertContrato($datos, 'reportes', 'ReportData');
-})->with(['sales', 'appointments', 'customers', 'pros', 'catalog', 'cash', 'inventory']);
+})->with(['build', 'sales', 'appointments', 'customers', 'pros', 'catalog', 'cash', 'inventory']);
 
 it('los números propios del profesional siguen el contrato', function () {
     $datos = $this->as($this->pro->user)->getJson('/api/reports')->assertOk()->json();
@@ -45,6 +45,29 @@ it('pedir el reporte en Excel y ver las descargas siguen el contrato', function 
     $lista = $this->as($this->co->owner)->getJson('/api/reports/exports')->assertOk()->json();
     expect($lista['items'])->not->toBeEmpty();
     $this->assertContrato($lista, 'reportes', 'ReportExportsList');
+});
+
+it('el reporte armado, su detalle, los guardados y los envíos siguen el contrato', function () {
+    $consulta = ['group' => 'service', 'metrics' => ['sales', 'completed', 'ticket', 'no_show_rate'], 'period' => '30', 'compare' => true, 'filters' => ['branch_id' => $this->co->branch->id]];
+    $reporte = $this->as($this->co->owner)->postJson('/api/reports/query', $consulta)->assertOk()->json();
+    expect($reporte['rows'])->not->toBeEmpty();
+    $this->assertContrato($reporte, 'reportes', 'ReportResult');
+
+    foreach (['sales', 'completed'] as $cifra) {
+        $detalle = $this->as($this->co->owner)->postJson('/api/reports/query/rows', ['query' => ['metric' => $cifra] + $consulta, 'key' => $this->servicio->id])->assertOk()->json();
+        expect($detalle['items'])->not->toBeEmpty();
+        $this->assertContrato($detalle, 'reportes', 'ReportRows');
+    }
+
+    $guardado = $this->as($this->co->owner)->postJson('/api/reports/saved', ['name' => 'Mis servicios', 'shared' => true, 'definition' => $consulta])->assertCreated()->json();
+    $this->assertContrato($guardado, 'reportes', 'SavedReport');
+    $this->assertContrato($this->as($this->co->owner)->getJson('/api/reports/saved')->assertOk()->json(), 'reportes', 'SavedReportsList');
+
+    $envio = $this->as($this->co->owner)->postJson('/api/reports/schedules', ['saved_report_id' => $guardado['id'], 'frequency' => 'weekly', 'format' => 'xlsx', 'recipients' => [$this->co->owner->email]])->assertCreated()->json();
+    $this->assertContrato($envio, 'reportes', 'ReportSchedule');
+    $this->assertContrato($this->as($this->co->owner)->getJson('/api/reports/schedules')->assertOk()->json(), 'reportes', 'ReportSchedulesList');
+
+    $this->assertContrato($this->as($this->co->owner)->postJson('/api/reports/export', ['query' => $consulta, 'kind' => 'detail', 'format' => 'csv'])->assertCreated()->json(), 'reportes', 'ReportExportResult');
 });
 
 it('el contrato de reportes está completo y sus rutas existen', function () {

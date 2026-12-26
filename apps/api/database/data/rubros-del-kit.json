@@ -5,7 +5,7 @@
         "short_name": "Uñas y pestañas",
         "description": "Manicure, uñas acrílicas y en gel, extensiones y lifting de pestañas, diseño de cejas. Retoques recordados solos y ficha con técnica, tamaño y color.",
         "icon": "brush",
-        "color": "#B03A6F",
+        "color": "#F05C89",
         "vocabulary": {
             "client": "Clienta",
             "clients": "Clientas",
@@ -270,7 +270,7 @@
         "short_name": "Tatuajes y piercing",
         "description": "Cotización de diseño, sesiones largas con adelanto obligatorio, consentimiento firmado (mayores de edad o con autorización) y retoque recordado.",
         "icon": "pen",
-        "color": "#3A3F4B",
+        "color": "#E8645A",
         "vocabulary": {
             "client": "Cliente",
             "clients": "Clientes",
@@ -504,7 +504,7 @@
         "short_name": "Podología",
         "description": "Evaluación del pie, quiropodia, uña encarnada y hongos con controles, alerta para pacientes con diabetes y plantillas a medida.",
         "icon": "foot",
-        "color": "#2F6F8F",
+        "color": "#1DA8A3",
         "vocabulary": {
             "client": "Paciente",
             "clients": "Pacientes",
@@ -684,7 +684,7 @@
         "short_name": "Terapia infantil",
         "description": "La familia reserva para su hijo o hija; cada niño tiene su ficha y su evolución. Planes de sesiones semanales, informe a los padres y recordatorios.",
         "icon": "smile",
-        "color": "#C2571A",
+        "color": "#B9A7E0",
         "vocabulary": {
             "client": "Apoderado",
             "clients": "Familias",
@@ -884,7 +884,7 @@
         "short_name": "Nutrición",
         "description": "Primera consulta y controles con peso, medidas e IMC, consulta en línea, planes por meses y recordatorio del siguiente control.",
         "icon": "leaf",
-        "color": "#4E8A2E",
+        "color": "#FC9078",
         "vocabulary": {
             "client": "Paciente",
             "clients": "Pacientes",
@@ -1070,7 +1070,7 @@
         "short_name": "Peluquería canina",
         "description": "El tutor reserva para su mascota; precio por tamaño, ficha con temperamento y corte, recojo a domicilio opcional y aviso del próximo baño.",
         "icon": "droplet",
-        "color": "#2E8B74",
+        "color": "#2BD4BD",
         "vocabulary": {
             "client": "Tutor",
             "clients": "Tutores",
@@ -1288,7 +1288,7 @@
         "short_name": "Adiestramiento",
         "description": "El tutor reserva para su perro; evaluación inicial, sesiones de obediencia y conducta, educación de cachorros, clases grupales y paquetes de varias sesiones, con la ficha de avances de cada perro.",
         "icon": "paw",
-        "color": "#8A5A2B",
+        "color": "#D99A45",
         "vocabulary": {
             "client": "Tutor",
             "clients": "Tutores",

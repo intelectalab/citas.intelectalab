@@ -105,9 +105,9 @@ export default function HelpCenter() {
                         <span className={`p-2 rounded-xl shrink-0 ${active ? 'bg-white/15 text-white' : 'bg-slate-50 text-brand-accent'}`}><Icon size={16} /></span>
                         <span className="min-w-0 flex-1">
                           <span className={`block text-sm font-semibold ${active ? 'text-white' : 'text-slate-800'}`}>{screen.name}</span>
-                          <span className={`block text-xs truncate ${active ? 'text-white/75' : 'text-slate-500'}`}>{screen.topic?.summary ?? 'Guía en preparación'}</span>
+                          <span className={`block text-xs truncate ${active ? 'text-white' : 'text-slate-500'}`}>{screen.topic?.summary ?? 'Guía en preparación'}</span>
                         </span>
-                        <ChevronRight size={16} className={active ? 'text-white/80' : 'text-slate-300'} />
+                        <ChevronRight size={16} className={active ? 'text-white' : 'text-slate-300'} />
                       </button>
                     </li>
                   );

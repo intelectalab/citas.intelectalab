@@ -337,11 +337,11 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-slate-100/70 flex items-center justify-center p-4 md:p-8 font-sans text-[#1F2937]">
+    <div className="min-h-screen w-full bg-slate-100/70 flex items-center justify-center p-4 md:p-8 font-sans text-ink">
       <div className="w-full max-w-5xl bg-white rounded-3xl border border-slate-200/80 shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[620px]">
         
         <div
-          className={`hidden lg:flex lg:col-span-5 ${look.background === 'image' && look.image_url ? 'bg-brand' : 'bg-gradient-to-br from-brand via-brand-hover to-[#001F3E]'} text-white p-10 flex-col justify-between relative overflow-hidden ${look.panel_side === 'right' ? 'lg:order-last' : ''}`}
+          className={`hidden lg:flex lg:col-span-5 ${look.background === 'image' && look.image_url ? 'bg-brand' : 'bg-gradient-to-br from-brand via-brand-hover to-brand-menu'} text-white p-10 flex-col justify-between relative overflow-hidden ${look.panel_side === 'right' ? 'lg:order-last' : ''}`}
           style={panelBackground}
           data-login-panel={look.background}
         >

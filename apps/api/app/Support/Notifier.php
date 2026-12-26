@@ -22,7 +22,7 @@ class Notifier
         'confirmations' => ['label' => 'Citas sin confirmar y liberadas', 'desc' => 'Citas que siguen sin confirmar y las que se liberaron por eso.', 'prefixes' => ['appointment.unconfirmed', 'appointment.released']],
         'team'          => ['label' => 'Ausencias del equipo y salas', 'desc' => 'Vacaciones y permisos que se acercan, y salas o equipos que dejan de funcionar.', 'prefixes' => ['block.soon', 'room.']],
         'walkin'        => ['label' => 'Cola sin cita y lista de espera', 'desc' => 'Quien se anota en la cola y los horarios que se liberan para la lista de espera.', 'prefixes' => ['walkin.', 'waitlist.']],
-        'money'         => ['label' => 'Caja, pagos y devoluciones', 'desc' => 'Pagos en línea, diferencias de caja y devoluciones por aprobar.', 'prefixes' => ['cash.', 'refund.', 'payment.']],
+        'money'         => ['label' => 'Caja, pagos y devoluciones', 'desc' => 'Pagos en línea, diferencias de caja y devoluciones por aprobar.', 'prefixes' => ['cash.', 'refund.', 'payment.', 'wallet.']],
         'customers'     => ['label' => '{Clients}', 'desc' => 'Paquetes, membresías, presupuestos, controles, encuestas, respuestas por correo y {clients} que ya no pueden reservar.', 'prefixes' => ['package.', 'membership.', 'quote.', 'recall.', 'survey.', 'customer.', 'inbox.']],
         'stock'         => ['label' => 'Stock', 'desc' => 'Productos que se acaban y reposiciones.', 'prefixes' => ['inventory.']],
         'records'       => ['label' => 'Fichas y atenciones', 'desc' => 'Fichas sin firmar, atenciones abiertas y accesos de emergencia.', 'prefixes' => ['record.', 'attention.']],
@@ -643,5 +643,22 @@ class Notifier
         if ($inserted > 0) {
             self::mailOut($tenantId, $userId, $type, $title, $body, $link);
         }
+    }
+
+    public static function platform(string $userId, string $type, string $title, ?string $body, ?string $link, ?string $entityType = null, ?string $entityId = null, ?string $dedupeKey = null): bool
+    {
+        return Rls::bypass(fn () => DB::table('user_notifications')->insertOrIgnore([
+            'id'          => (string) Str::uuid(),
+            'tenant_id'   => null,
+            'user_id'     => $userId,
+            'type'        => $type,
+            'title'       => mb_substr($title, 0, 190),
+            'body'        => $body ? mb_substr($body, 0, 500) : null,
+            'link'        => $link,
+            'entity_type' => $entityType,
+            'entity_id'   => $entityId,
+            'dedupe_key'  => $dedupeKey,
+            'created_at'  => now(),
+        ])) > 0;
     }
 }

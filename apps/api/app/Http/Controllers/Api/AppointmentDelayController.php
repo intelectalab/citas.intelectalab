@@ -154,6 +154,11 @@ class AppointmentDelayController extends AppointmentController
         $plan = [];
 
         foreach ($following as $next) {
+            if ($current->rest_starts_at && $current->rest_ends_at
+                && $next->starts_at->gte($current->rest_starts_at) && $next->ends_at->lte($current->rest_ends_at)) {
+                continue;
+            }
+
             if ($next->starts_at->gte($cursor)) {
                 break;
             }

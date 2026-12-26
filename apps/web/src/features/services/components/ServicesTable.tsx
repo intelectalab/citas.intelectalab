@@ -207,6 +207,7 @@ export default function ServicesTable() {
     { header: 'Duración (min)', type: 'number', value: (s) => s.duration_minutes },
     { header: 'Preparación antes (min)', type: 'number', value: (s) => s.buffer_before_minutes },
     { header: 'Preparación después (min)', type: 'number', value: (s) => s.buffer_after_minutes },
+    { header: 'Reposo (min)', type: 'number', value: (s) => s.rest_minutes ?? 0 },
     { header: 'Precio', type: 'money', value: (s) => priceOf(s) },
     ...(usesRooms ? [{ header: 'Requiere', value: (s: Service) => (s.room_names ?? []).join(', ') }] : []),
     { header: vocab.pros, value: (s) => prosLabel(s).join(', ') },
@@ -255,6 +256,7 @@ export default function ServicesTable() {
               {[service.buffer_before_minutes > 0 && `Preparación ${service.buffer_before_minutes} min`, service.buffer_after_minutes > 0 && `limpieza ${service.buffer_after_minutes} min`].filter(Boolean).join(' · ')}
             </span>
           )}
+          {(service.rest_minutes ?? 0) > 0 && <span className="text-slate-500 text-[11px]">Reposo {service.rest_minutes} min</span>}
         </div>
       ),
     },

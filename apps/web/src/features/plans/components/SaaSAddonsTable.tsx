@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, PackagePlus, Pencil, Trash2 } from 'lucide-react';
+import { Loader2, PackagePlus, Pencil, Trash2, X } from 'lucide-react';
 import Badge from '@/app/components/common/Badge';
 import Select from '@/app/components/common/Select';
 import Switch from '@/app/components/common/Switch';
@@ -16,7 +16,9 @@ import type { PlanesSchemas } from '@/types/panel';
 
 type Addon = PlanesSchemas['Addon'];
 
-const EMPTY = { name: '', description: '', monthly_price: '', limit_key: '', limit_amount: '1', module_key: '', max_quantity: '1', status: 'active' as 'active' | 'inactive', presentation_order: '0' };
+const EMPTY = { name: '', description: '', monthly_price: '', limit_key: '', limit_amount: '1', module_keys: [] as string[], max_quantity: '1', status: 'active' as 'active' | 'inactive', presentation_order: '0' };
+
+const keysOf = (addon: Addon) => (addon.module_keys.length ? addon.module_keys : addon.module_key ? [addon.module_key] : []);
 
 export default function SaaSAddonsTable() {
   const [rows, setRows] = useState<Addon[]>([]);
@@ -47,7 +49,7 @@ export default function SaaSAddonsTable() {
     setFormError('');
     setForm(addon ? {
       name: addon.name, description: addon.description ?? '', monthly_price: String(addon.monthly_price), limit_key: addon.limit_key ?? '', limit_amount: String(addon.limit_amount || 1),
-      module_key: addon.module_key ?? '', max_quantity: String(addon.max_quantity), status: addon.status, presentation_order: String(addon.presentation_order),
+      module_keys: keysOf(addon), max_quantity: String(addon.max_quantity), status: addon.status, presentation_order: String(addon.presentation_order),
     } : EMPTY);
     setOpen(true);
   };
@@ -58,7 +60,7 @@ export default function SaaSAddonsTable() {
       setFormError('');
       const body = {
         name: form.name, description: form.description || null, monthly_price: Number(form.monthly_price || 0), limit_key: form.limit_key || null,
-        limit_amount: form.limit_key ? Number(form.limit_amount || 0) : 0, module_key: form.module_key || null, max_quantity: Number(form.max_quantity || 1),
+        limit_amount: form.limit_key ? Number(form.limit_amount || 0) : 0, module_keys: form.module_keys, max_quantity: Number(form.max_quantity || 1),
         status: form.status, presentation_order: Number(form.presentation_order || 0),
       };
       if (editing) await api.put(`/admin/addons/${editing.id}`, body);
@@ -101,12 +103,12 @@ export default function SaaSAddonsTable() {
       header: 'Qué suma',
       cell: (row) => (
         <span key={`w-${row.id}`} className="text-sm text-slate-700">
-          {[row.limit_key ? `${limitLabel(row.limit_key)}: +${row.limit_amount}` : null, row.module_key ? `Enciende ${moduleLabel(row.module_key)}` : null].filter(Boolean).join(' · ')}
+          {[row.limit_key ? `${limitLabel(row.limit_key)}: +${row.limit_amount}` : null, keysOf(row).length ? `Enciende ${keysOf(row).map(moduleLabel).join(', ')}` : null].filter(Boolean).join(' · ')}
         </span>
       ),
     },
     { header: 'Empresas', cell: (row) => <span key={`t-${row.id}`} className="text-sm text-slate-700">{row.tenants}</span> },
-    { header: 'Estado', cell: (row) => <Badge key={`s-${row.id}`} tone={row.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'} nowrap>{row.status === 'active' ? 'Se ofrece' : 'Apagado'}</Badge> },
+    { header: 'Estado', cell: (row) => <Badge key={`s-${row.id}`} tone={row.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'} nowrap>{row.status === 'active' ? 'Se ofrece' : row.retired ? 'Retirado' : 'Apagado'}</Badge> },
     {
       header: 'Acciones',
       cell: (row) => (
@@ -149,10 +151,26 @@ export default function SaaSAddonsTable() {
             <Select label="Qué amplía" options={limits.map((item) => ({ value: item.key, label: item.label }))} value={form.limit_key} onChange={(e) => setForm({ ...form, limit_key: String(e.target.value) })} clearable placeholder="Nada" />
             {form.limit_key && <div><label className={labelClass} htmlFor="ad-amount">Cuánto suma cada uno</label><input id="ad-amount" inputMode="numeric" value={form.limit_amount} onChange={(e) => setForm({ ...form, limit_amount: e.target.value.replace(/\D/g, '') })} className={inputClass} /></div>}
           </div>
-          <Select label="Módulo que enciende (opcional)" options={modules.map((item) => ({ value: item.key, label: item.name }))} value={form.module_key} onChange={(e) => setForm({ ...form, module_key: String(e.target.value) })} clearable placeholder="Ninguno" />
+          <div className="space-y-2">
+            <Select label="Módulos que enciende (opcional)" options={modules.filter((item) => !form.module_keys.includes(item.key)).map((item) => ({ value: item.key, label: item.name }))} value="" onChange={(e) => { const key = String(e.target.value); if (key) setForm({ ...form, module_keys: [...form.module_keys, key] }); }} placeholder={form.module_keys.length ? 'Sumar otro módulo' : 'Ninguno'} />
+            {form.module_keys.length > 0 && (
+              <ul className="flex flex-wrap gap-2" data-addon-modules>
+                {form.module_keys.map((key) => (
+                  <li key={key} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 pl-2.5 pr-1 py-1 text-xs font-semibold text-slate-700">
+                    {moduleLabel(key)}
+                    <button type="button" aria-label={`Quitar ${moduleLabel(key)}`} onClick={() => setForm({ ...form, module_keys: form.module_keys.filter((item) => item !== key) })} className="p-1 text-slate-500 hover:text-rose-600 rounded-md"><X size={12} /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {form.module_keys.length > 1 && <p className="text-xs text-slate-500">Deja de ofrecerse a una empresa solo cuando su plan ya incluye todos estos módulos.</p>}
+          </div>
           <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
-            <span className="text-sm font-semibold text-slate-700">Se ofrece a las empresas</span>
-            <Switch checked={form.status === 'active'} onChange={(on) => setForm({ ...form, status: on ? 'active' : 'inactive' })} label="Se ofrece a las empresas" />
+            <span>
+              <span className="block text-sm font-semibold text-slate-700">Se ofrece a las empresas</span>
+              {editing?.retired && <span className="block text-xs text-slate-500 mt-0.5" data-addon-retired>Este complemento se retiró: WhatsApp lo cobra Meta a cada negocio, así que ya no se vende.</span>}
+            </span>
+            <Switch disabled={editing?.retired} checked={form.status === 'active'} onChange={(on) => setForm({ ...form, status: on ? 'active' : 'inactive' })} label="Se ofrece a las empresas" />
           </div>
           <ErrorAlert message={formError} />
           <button type="button" data-addon-save disabled={busy || !form.name || form.monthly_price === ''} onClick={save} className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover disabled:opacity-50">

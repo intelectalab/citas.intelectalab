@@ -29,6 +29,7 @@ Schedule::command('subscriptions:expire')->hourly();
 
 Artisan::command('billing:dunning', function () {
     $bajas = \App\Support\Cancellations::runDue();
+    \App\Support\Addons::retire();
     \App\Support\Addons::expireDue();
     $done = \App\Support\Dunning::run();
     $cuadre = \App\Support\SaasEvents::reconcile();
@@ -98,6 +99,13 @@ Artisan::command('exports:run', function () {
 
 Schedule::command('exports:run')->everyFiveMinutes()->withoutOverlapping();
 
+Artisan::command('reports:send', function () {
+    $done = \App\Support\ReportSchedules::runDue();
+    $this->info("Reportes enviados por correo: {$done['sent']}. Con error: {$done['failed']}. Detenidos: {$done['stopped']}.");
+})->purpose('Prepara y envía por correo los reportes programados que ya tocan');
+
+Schedule::command('reports:send')->everyFiveMinutes()->withoutOverlapping();
+
 Artisan::command('messages:send', function () {
     \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->whereNotIn('id', \App\Support\Backups\Restorer::pausedTenants())->with('settings')->get(), fn ($tenant) => \App\Support\Messaging::generate($tenant, true));
 
@@ -165,6 +173,18 @@ Artisan::command('notifications:prune', function () {
 })->purpose('Borra los avisos de la campana leídos hace más de 90 días y los no leídos de más de 180 días');
 
 Schedule::command('notifications:prune')->dailyAt('03:50')->withoutOverlapping();
+
+Artisan::command('crm:tareas', function () {
+    $this->info('Avisos enviados: ' . \App\Support\LeadTasks::remind() . '.');
+})->purpose('Avisa a cada responsable sus tareas de interesados vencidas y de hoy');
+
+Schedule::command('crm:tareas')->dailyAt('08:00')->timezone('America/Lima')->withoutOverlapping();
+
+Artisan::command('crm:demostraciones', function () {
+    $this->info('Avisos enviados: ' . \App\Support\DemoRequests::escalate() . '.');
+})->purpose('Avisa a los administradores si nadie atendió un pedido de demostración');
+
+Schedule::command('crm:demostraciones')->everyTenMinutes()->withoutOverlapping();
 
 Artisan::command('exchange-rates:fetch', function () {
     if (!\App\Support\ExchangeRates::provider()) {
@@ -593,3 +613,53 @@ Artisan::command('colas:revisar', function () {
 
     return 0;
 })->purpose('Muestra la conexión de colas y cuántos trabajos esperan en cada una');
+
+Artisan::command('wallet:release', function () {
+    $this->info('Mensajes soltados: ' . \App\Support\MessageWallet::releaseStale());
+})->purpose('Devuelve al saldo lo apartado hace más de 72 horas que no llegó a enviarse');
+
+Schedule::command('wallet:release')->hourlyAt(17)->withoutOverlapping();
+
+Artisan::command('wallet:check', function () {
+    $wrong = \App\Support\MessageWallet::mismatches();
+
+    if (!$wrong) {
+        $this->info('Los saldos cuadran con sus movimientos y con lo apartado.');
+
+        return 0;
+    }
+
+    foreach ($wrong as $row) {
+        $this->error("{$row['tenant']}: saldo {$row['balance']} y movimientos {$row['moves']}; apartado {$row['reserved']} y mensajes abiertos {$row['open_charges']}");
+    }
+
+    report(new \RuntimeException('El saldo para correos no cuadra en ' . count($wrong) . ' empresa(s): ' . implode(', ', array_column($wrong, 'tenant_id'))));
+
+    return 1;
+})->purpose('Compara el saldo de cada empresa con sus movimientos; avisa y no corrige');
+
+Schedule::command('wallet:check')->dailyAt('04:40')->withoutOverlapping();
+
+Artisan::command('wallet:topup', function () {
+    $this->info('Recargas automáticas hechas: ' . \App\Support\WalletTopups::autoTopup());
+})->purpose('Recarga con la tarjeta guardada a quien encendió la recarga automática y bajó de su límite');
+
+Schedule::command('wallet:topup')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('wallet:reconcile', function () {
+    $result = \App\Support\WalletTopups::reconcile();
+    $this->line("Mes {$result['month']}: {$result['emails']} correos de campaña con un costo de " . \App\Support\MessageWallet::money($result['cost']) . '. Compáralo con la factura de tu proveedor de correo.');
+
+    if ($result['missing']) {
+        $this->error('Recargas pagadas que no llegaron al saldo: ' . implode(', ', $result['missing']));
+        report(new \RuntimeException('Hay recargas pagadas que no llegaron al saldo: ' . implode(', ', $result['missing'])));
+
+        return 1;
+    }
+
+    $this->info('Todas las recargas pagadas están en el saldo.');
+
+    return 0;
+})->purpose('Resume el costo de los correos del mes anterior y revisa que cada recarga pagada esté en el saldo');
+
+Schedule::command('wallet:reconcile')->monthlyOn(2, '05:10')->withoutOverlapping();

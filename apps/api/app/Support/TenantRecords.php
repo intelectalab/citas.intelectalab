@@ -70,11 +70,14 @@ final class TenantRecords
         'refundRequest'      => 'refund_requests',
         'export'             => 'data_exports',
         'suppression'        => 'email_suppressions',
+        'savedReport'        => 'saved_reports',
+        'reportSchedule'     => 'report_schedules',
     ];
 
     public const TABLE_BY_ROUTE = [
         'api/billing/invoices/{invoice}/receipt'       => ['invoice' => 'subscription_invoices'],
         'api/billing/transfers/{id}/voucher'           => ['id' => 'plan_payments'],
+        'api/wallet/topups/{payment}/confirm'          => ['payment' => 'plan_payments'],
         'api/support/tickets/{ticket}/files/{message}' => ['message' => 'saas_support_messages'],
         'api/membership-plans/{plan}'                  => ['plan' => 'membership_plans'],
         'api/availability-blocks/{id}/notify-customers' => ['id' => 'availability_blocks'],

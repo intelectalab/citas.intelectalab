@@ -86,6 +86,19 @@ class ApiTransport extends AbstractTransport
         return $address->getName() !== '' ? sprintf('%s <%s>', str_replace(['<', '>', '"'], '', $address->getName()), $address->getAddress()) : $address->getAddress();
     }
 
+    private static function listHeaders(Email $email): ?array
+    {
+        $headers = [];
+
+        foreach (['List-Unsubscribe', 'List-Unsubscribe-Post'] as $name) {
+            if ($header = $email->getHeaders()->get($name)) {
+                $headers[$name] = $header->getBodyAsString();
+            }
+        }
+
+        return $headers ?: null;
+    }
+
     private static function attachments(Email $email, string $nameKey, string $contentKey): array
     {
         $files = [];
@@ -133,6 +146,7 @@ class ApiTransport extends AbstractTransport
                     'text'        => $email->getTextBody(),
                     'reply_to'    => $email->getReplyTo() ? array_map(fn ($a) => $a->getAddress(), $email->getReplyTo()) : null,
                     'attachments' => self::attachments($email, 'filename', 'content') ?: null,
+                    'headers'     => self::listHeaders($email),
                 ]));
         } catch (ConnectionException $e) {
             return ['ok' => false, 'message' => 'No se pudo conectar con Resend.'];
@@ -155,6 +169,7 @@ class ApiTransport extends AbstractTransport
                     'textContent' => $email->getTextBody(),
                     'replyTo'     => $email->getReplyTo() ? ['email' => $email->getReplyTo()[0]->getAddress()] : null,
                     'attachment'  => self::attachments($email, 'name', 'content') ?: null,
+                    'headers'     => self::listHeaders($email),
                 ]));
         } catch (ConnectionException $e) {
             return ['ok' => false, 'message' => 'No se pudo conectar con Brevo.'];

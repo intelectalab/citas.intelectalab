@@ -15,6 +15,7 @@ import { ProfessionalLink } from '@/app/components/common/PersonLink';
 import CustomerPicker, { type PickedCustomer } from '@/features/customers/components/CustomerPicker';
 import { apiError } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
+import OfferPrice from '@/app/components/common/OfferPrice';
 import type { PosService, WalkInOptions } from '../pos';
 
 import type { VentasSchemas } from '@/types/panel';
@@ -78,6 +79,7 @@ export default function WalkInPanel({ isOpen, onClose, branchId, services, custo
   const professionals = options?.professionals ?? [];
   const { rows, page, pages, setPage } = usePaged(professionals);
   const service = services.find((s) => s.id === serviceId) ?? null;
+  const offer = options && choice ? (choice.at === 'now' ? options.now_price : options.offers?.[choice.at]) : null;
   const chosen = professionals.find((p) => p.id === choice?.professionalId);
 
   const submit = async () => {
@@ -166,7 +168,7 @@ export default function WalkInPanel({ isOpen, onClose, branchId, services, custo
                           )}
                           {pro.slots.map((slot) => (
                             <button key={slot} type="button" data-at={slot} onClick={() => setChoice({ professionalId: pro.id, at: slot })} className={chip(choice?.professionalId === pro.id && choice.at === slot)}>
-                              {slot}
+                              {slot}{options?.offers?.[slot]?.off_peak_percent ? ` · −${options.offers[slot].off_peak_percent}%` : ''}
                             </button>
                           ))}
                           {!pro.free_now && canForce && (
@@ -196,6 +198,7 @@ export default function WalkInPanel({ isOpen, onClose, branchId, services, custo
           {summary && (
             <p data-walk-in-summary className="flex items-center gap-2 text-sm text-brand-ink bg-brand-soft/15 border border-brand-soft/40 rounded-lg px-3 py-2">
               <Clock size={15} className="shrink-0" /> {summary}{service ? ` · ${service.duration_minutes} min` : ''}
+              {service && offer?.off_peak_percent ? <OfferPrice price={offer.price} listPrice={offer.list_price} percent={offer.off_peak_percent} currency={options?.currency} className="ml-auto shrink-0 font-semibold" /> : null}
             </p>
           )}
 

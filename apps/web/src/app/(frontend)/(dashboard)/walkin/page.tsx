@@ -1,7 +1,7 @@
 import WalkinBoard from '@/features/walkin/components/WalkinBoard';
 
 export const metadata = {
-  title: 'Cola sin cita | Agenda 360',
+  title: 'Cola sin cita | CitasPro360',
 };
 
 export default function WalkinPage() {

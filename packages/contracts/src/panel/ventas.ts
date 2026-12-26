@@ -1268,11 +1268,47 @@ export interface components {
                 }) | null;
             }[];
         };
+        OffPeakOffer: {
+            price: number;
+            list_price: number | null;
+            off_peak_percent: number | null;
+        };
+        NextVisit: {
+            existing: {
+                id: string;
+                code: string;
+                starts_at: string;
+                starts_local: string;
+                service: string | null;
+                professional: string | null;
+            } | null;
+            service_id: string | null;
+            service_name?: string;
+            customer_id?: string;
+            customer_name?: string;
+            customer_dependent_id?: string | null;
+            currency?: string;
+            options: {
+                starts_at: string;
+                ends_at: string;
+                starts_local: string;
+                professional_id: string;
+                professional_name: string;
+                branch_id: string;
+                price: string;
+                list_price: string | null;
+                off_peak_percent: number | null;
+            }[];
+        };
         WalkInOptions: {
             now: string;
             duration_minutes: number;
             price: number;
             currency: string;
+            now_price?: components["schemas"]["OffPeakOffer"];
+            offers?: {
+                [key: string]: components["schemas"]["OffPeakOffer"];
+            };
             professionals: {
                 id: string;
                 display_name: string;

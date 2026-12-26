@@ -37,6 +37,7 @@ export default function CustomerImport({ isOpen, onClose, onImported, clientsWor
   const [mode, setMode] = useState<'skip' | 'update'>('skip');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [filter, setFilter] = useState<PreviewRow['action'] | ''>('');
+  const [backed, setBacked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
@@ -50,12 +51,14 @@ export default function CustomerImport({ isOpen, onClose, onImported, clientsWor
     setError('');
     setDone('');
     setMode('skip');
+    setBacked(false);
   }, [isOpen]);
 
   const send = (url: string, chosen: File, chosenMode: 'skip' | 'update') => {
     const data = new FormData();
     data.append('file', chosen);
     data.append('mode', chosenMode);
+    if (backed) data.append('promotions_backed', '1');
     return api.post(url, data, { headers: { 'Content-Type': 'multipart/form-data' } });
   };
 
@@ -72,6 +75,7 @@ export default function CustomerImport({ isOpen, onClose, onImported, clientsWor
 
   const pick = (chosen: File | null) => {
     setFile(chosen);
+    setBacked(false);
     analyze(chosen, mode);
   };
 
@@ -167,6 +171,17 @@ export default function CustomerImport({ isOpen, onClose, onImported, clientsWor
               </div>
               {preview.missing_columns.length > 0 && (
                 <p className="text-xs text-slate-500">Columnas que no vienen en tu archivo (se dejan vacías): {preview.missing_columns.join(', ')}.</p>
+              )}
+              {(preview.promotions ?? 0) > 0 ? (
+                <label className="flex items-start gap-2.5 px-3 py-2.5 border border-amber-200 bg-amber-50 rounded-xl cursor-pointer" data-promotions-backed>
+                  <input type="checkbox" checked={backed} onChange={(e) => setBacked(e.target.checked)} className="mt-0.5 rounded border-slate-300 text-brand focus:ring-brand" />
+                  <span className="text-xs text-slate-700">
+                    <span className="block font-semibold text-slate-800">Tu archivo dice que {preview.promotions} {preview.promotions === 1 ? 'persona acepta' : 'personas aceptan'} promociones.</span>
+                    Declaro que cada una dio su permiso y que tengo cómo demostrarlo. Si no lo marcas, se importan igual, pero sin permiso para promociones.
+                  </span>
+                </label>
+              ) : (
+                <p className="text-xs text-slate-500" data-promotions-none>Importar no da permiso para enviar promociones: cada persona tiene que aceptarlas.</p>
               )}
               <div className="rounded-xl border border-slate-200 overflow-hidden">
                 <PagedList

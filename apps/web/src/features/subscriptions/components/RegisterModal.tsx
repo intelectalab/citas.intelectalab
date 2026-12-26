@@ -74,9 +74,10 @@ interface RegisterModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedPlan: Plan | null;
+  proposal?: (SitioSchemas['WebProposal'] & { token: string }) | null;
 }
 
-export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalProps) {
+export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }: RegisterModalProps) {
   const router = useRouter();
   const { platform } = usePlatform();
   const [modalStep, setModalStep] = useState<number>(1);
@@ -243,7 +244,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
         ...rest,
         plan_id: selectedPlan.id,
         ...(ref ? { ref } : {}),
-        ...(coupon.trim() ? { coupon: coupon.trim() } : {}),
+        ...(proposal ? { proposal: proposal.token } : coupon.trim() ? { coupon: coupon.trim() } : {}),
         ...(heard_from ? { heard_from } : {}),
         utm,
         form_token: formToken,
@@ -315,8 +316,9 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
             <span className="font-extrabold text-brand-ink text-sm">{selectedPlan.name}</span>
           </div>
           <div className="text-right">
-            <span className="text-slate-500 font-medium block">Precio</span>
-            <span className="font-extrabold text-brand-ink text-sm">{selectedPlan.currency_symbol ?? 'S/'} {selectedPlan.price_monthly} / mes</span>
+            <span className="text-slate-500 font-medium block">{proposal ? 'Tu primer pago' : 'Precio'}</span>
+            <span className="font-extrabold text-brand-ink text-sm" data-register-price>{proposal ? `${proposal.currency_symbol} ${proposal.amount}${proposal.cycle === 'yearly' ? ' por un año' : ' por un mes'}` : `${selectedPlan.currency_symbol ?? 'S/'} ${selectedPlan.price_monthly} / mes`}</span>
+            {proposal?.coupon_text && <span className="block text-emerald-700 font-semibold">{proposal.coupon_text}</span>}
           </div>
         </div>
 
@@ -545,7 +547,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
               {fieldErrors.password && <p className="text-[11px] font-semibold text-rose-600" data-password-error>{fieldErrors.password}</p>}
             </div>
 
-            <div className="space-y-1" data-register-coupon>
+            {!proposal && <div className="space-y-1" data-register-coupon>
               <label className="text-[11px] font-bold text-brand-ink uppercase" htmlFor="register-coupon">Cupón (opcional)</label>
               <div className="flex gap-2">
                 <input
@@ -560,7 +562,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan }: RegisterModalPr
               </div>
               {couponText && <p className="text-[11px] font-semibold text-emerald-700" data-coupon-ok>{couponText}</p>}
               {couponError && <p className="text-[11px] font-semibold text-rose-600" data-coupon-error>{couponError}</p>}
-            </div>
+            </div>}
 
             <div className="space-y-1" data-register-heard>
               <label className="text-[11px] font-bold text-brand-ink uppercase">¿Cómo nos conociste? (opcional)</label>

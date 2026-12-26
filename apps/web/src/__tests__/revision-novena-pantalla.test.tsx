@@ -61,7 +61,7 @@ describe('Si no vienes: el adelanto según la regla «Quedarse con el adelanto s
 
 describe('Marca clara: lo que va sobre el color principal se lee', () => {
   it('con amarillo, la inicial del círculo va oscura', () => {
-    const vars = tokens({ ...DEFAULT_BRAND, primary: '#FACC15' })!;
+    const vars = tokens({ primary: '#FACC15', accent: '#01C6BC', menu: '#001F3E', pair: false })!;
 
     expect(vars.light['--brand-solid-soft']).toBe('#0F172A');
     expect(contrast(vars.light['--brand-solid-soft'], '#FACC15')).toBeGreaterThan(4.5);
@@ -70,8 +70,8 @@ describe('Marca clara: lo que va sobre el color principal se lee', () => {
   it('con los colores de fábrica no cambia nada', () => {
     const vars = tokens(DEFAULT_BRAND, true)!;
 
-    expect(vars.light['--brand-solid-soft']).toBe('#01C6BC');
-    expect(vars.dark['--brand-solid-soft']).toBe('#A8F0EA');
+    expect(vars.light['--brand-solid-soft']).toBe('#00BDE0');
+    expect(vars.dark['--brand-solid-soft']).toBe('#A6E8F6');
   });
 
   it('con un color oscuro propio, mantiene el tono suave si se lee', () => {

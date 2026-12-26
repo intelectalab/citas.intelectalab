@@ -148,7 +148,7 @@ export default function PortalTextsEditor({ onOpenPrivacy }: { onOpenPrivacy: ()
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-slate-100/70 overflow-hidden text-[#1F2937]" data-portal-preview>
+          <div className="rounded-2xl border border-slate-200 bg-slate-100/70 overflow-hidden text-ink" data-portal-preview>
             <div className="bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-2.5">
               {logo ? (
                 <img src={logo} alt="" className="h-8 max-w-24 object-contain shrink-0" />

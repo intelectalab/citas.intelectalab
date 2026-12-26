@@ -8,6 +8,7 @@ export type { AnunciosSchemas, IntegracionesSchemas } from '../../../../packages
 export type { AyudaSchemas } from '../../../../packages/contracts/src';
 export type { EmpresaSchemas } from '../../../../packages/contracts/src';
 export type { RubrosSchemas } from '../../../../packages/contracts/src';
+export type { SaldoSchemas } from '../../../../packages/contracts/src';
 export type { FacturacionSchemas } from '../../../../packages/contracts/src';
 export type { PlanesSchemas } from '../../../../packages/contracts/src';
 export type { EmpresasConsolaSchemas } from '../../../../packages/contracts/src';

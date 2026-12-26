@@ -605,7 +605,7 @@ class TenantController extends Controller
             ? $subscription->invoices()->with('status')->latest('invoice_date')->limit(24)->get()
             : collect();
 
-        $voidable = $invoices->first(fn ($invoice) => $invoice->status?->slug === 'paid');
+        $voidable = $invoices->first(fn ($invoice) => $invoice->status?->slug === 'paid' && $invoice->billing_reason !== \App\Support\WalletTopups::INTENT);
         if ($voidable && (DB::table('plan_payments')->where('invoice_id', $voidable->id)->exists()
             || ($voidable->doc_type && !$voidable->simulated && $voidable->sunat_status === 'accepted'))) {
             $voidable = null;

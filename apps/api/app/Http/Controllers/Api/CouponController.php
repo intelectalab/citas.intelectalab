@@ -319,29 +319,29 @@ class CouponController extends Controller
             $vars = MessageController::variablesFor($tenant, $customer) + $extra;
 
             if ($validated['channel'] === 'whatsapp') {
-                if ($blocker = \App\Support\WhatsApp::blocker($tenant, $customer, 'manual')) {
+                if ($blocker = \App\Support\WhatsApp::blocker($tenant, $customer, 'manual', true)) {
                     $skipped[] = ['name' => $name, 'reason' => $blocker];
                     continue;
                 }
             } else {
-                $consent = DB::table('customer_consents')->where('customer_id', $customer->id)->where('channel', 'email')->first();
-
                 if (!trim((string) $customer->email)) {
                     $skipped[] = ['name' => $name, 'reason' => 'No tiene un correo registrado.'];
                     continue;
                 }
 
-                if (!$consent || !$consent->granted) {
+                if (!\App\Support\Promotions::allowed($customer->id, 'email')) {
                     $skipped[] = ['name' => $name, 'reason' => 'No aceptó recibir promociones por correo.'];
                     continue;
                 }
             }
 
+            $messageId = (string) \Illuminate\Support\Str::uuid();
             $payload = [
+                'id'           => $messageId,
                 'kind'         => 'manual',
                 'customer'     => $customer,
                 'subject'      => trim(strtr((string) ($validated['subject'] ?? 'Un descuento para ti'), $vars)),
-                'body'         => \App\Support\RichText::normalize(strtr($validated['body'], $vars)),
+                'body'         => \App\Support\RichText::append(\App\Support\RichText::normalize(strtr($validated['body'], $vars)), "—\nSi no quieres recibir más promociones de " . \App\Support\Messaging::companyName($tenant) . ', entra aquí: ' . \App\Support\Campaigns::unsubscribeUrl($messageId)),
                 'scheduled_at' => null,
                 'branch_id'    => $request->user()->branch_id,
                 'entity_type'  => 'coupon',

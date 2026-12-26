@@ -12,10 +12,11 @@ import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { useEffect, useState } from 'react';
-import { CalendarClock, Loader2, Mail, Megaphone, MessageCircle, Plus, Send, Users, X } from 'lucide-react';
+import { CalendarClock, Loader2, Mail, Megaphone, MessageCircle, Send, Users } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { apiError, todayISO } from '@/features/appointments/appointments';
 import MessageFields from '@/features/messages/components/MessageFields';
+import WhatsAppTemplateFields, { templateNameValid } from '@/features/messages/components/WhatsAppTemplateFields';
 import EmailPreview from '@/features/messages/components/EmailPreview';
 import { CHANNEL_LABELS, COUPON_TOKEN, EMAIL_NOTICE, EMAIL_REASON_LABELS, WA_REASON_LABELS, channelsOf, copyName, type Audience, type Campaign, type CampaignChannel, type CampaignOptions, type QuotaState } from '../campaigns';
 
@@ -25,6 +26,7 @@ interface CampaignFormProps {
   options: CampaignOptions | null;
   editing?: Campaign | null;
   duplicateFrom?: Campaign | null;
+  preset?: { group: string; channel: CampaignChannel } | null;
   onSaved: (campaign: Campaign, notice: string) => void;
 }
 
@@ -49,7 +51,7 @@ const quotaText = (quota: QuotaState | undefined) => {
     : `No alcanza: necesita ${quota.needed} ${quota.label} y a tu plan le quedan ${quota.remaining} este mes (usas ${used} de ${quota.limit}).`;
 };
 
-export default function CampaignForm({ isOpen, onClose, options, editing = null, duplicateFrom = null, onSaved }: CampaignFormProps) {
+export default function CampaignForm({ isOpen, onClose, options, editing = null, duplicateFrom = null, preset = null, onSaved }: CampaignFormProps) {
   const vocab = useVocabulary();
   const client = vocab.client.toLowerCase();
   const clients = vocab.clients.toLowerCase();
@@ -81,7 +83,7 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
     setError('');
     setCouponNotice('');
     const from = duplicateFrom ?? editing;
-    setChannel(from?.channel ?? 'email');
+    setChannel(from?.channel ?? preset?.channel ?? 'email');
     setWaTemplate(from?.whatsapp?.template ?? '');
     setWaLanguage(from?.whatsapp?.language ?? 'es');
     setWaParams(from?.whatsapp?.params ?? ['Nombre']);
@@ -114,7 +116,7 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
       setTime(parts.time);
     } else {
       setName('');
-      setGroup('all');
+      setGroup(preset?.group ?? 'all');
       setServiceId('');
       setBranchId('');
       setTagId('');
@@ -125,7 +127,7 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
       setDate(todayISO());
       setTime('09:00');
     }
-  }, [isOpen, editing, duplicateFrom]);
+  }, [isOpen, editing, duplicateFrom, preset]);
 
   const source = duplicateFrom ?? editing;
 
@@ -142,7 +144,7 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
   const waAvailable = (options?.channels?.length ?? 0) > 1 && options?.whatsapp?.state !== 'not_ready';
   const withEmail = channelsOf(channel).includes('email');
   const withWhatsApp = channelsOf(channel).includes('whatsapp');
-  const waTemplateValid = /^[a-z0-9_]+$/.test(waTemplate.trim());
+  const waTemplateValid = templateNameValid(waTemplate);
   const shortage = audience?.quota ? Object.values(audience.quota).find((q) => q && !q.enough) : undefined;
 
   useEffect(() => {
@@ -265,7 +267,7 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
                   </button>
                 ))}
               </div>
-              {withWhatsApp && <p className="mt-1 text-xs text-slate-500">Por WhatsApp solo llega a quien tiene celular y aceptó recibir mensajes por WhatsApp, y nunca a quien pidió no recibir promociones.</p>}
+              {withWhatsApp && <p className="mt-1 text-xs text-slate-500">Por WhatsApp solo llega a quien tiene celular y aceptó recibir promociones por WhatsApp.</p>}
             </div>
           )}
 
@@ -359,47 +361,18 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
           </div>
 
           {withWhatsApp && (
-            <div className="space-y-3 rounded-2xl border border-slate-200 p-4" data-whatsapp-template>
-              <div>
-                <span className="block text-sm font-bold text-slate-800">Plantilla de WhatsApp</span>
-                <p className="text-xs text-slate-500">WhatsApp solo deja enviar promociones con una plantilla de tipo marketing aprobada por Meta. Escríbela igual que en Meta.</p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <label className={labelClass} htmlFor="campaign-wa-template">Nombre de la plantilla *</label>
-                  <input id="campaign-wa-template" maxLength={512} placeholder="Ej. promo_noviembre" className={inputClass} value={waTemplate} onChange={(e) => setWaTemplate(e.target.value)} />
-                </div>
-                <div>
-                  <label className={labelClass} htmlFor="campaign-wa-language">Idioma</label>
-                  <input id="campaign-wa-language" maxLength={15} placeholder="es" className={inputClass} value={waLanguage} onChange={(e) => setWaLanguage(e.target.value)} />
-                </div>
-              </div>
-              {waTemplate.trim() !== '' && !waTemplateValid && (
-                <p className="text-xs text-amber-800" data-template-invalid>El nombre va como en Meta: minúsculas, números y guion bajo (ej. promo_noviembre).</p>
-              )}
-              <div className="space-y-2">
-                <span className={labelClass}>Datos de la plantilla, en orden</span>
-                {waParams.length === 0 && <p className="text-xs text-slate-500">La plantilla no lleva datos. Si tu plantilla tiene {'{{1}}'}, {'{{2}}'}…, agrégalos aquí en el mismo orden.</p>}
-                {waParams.map((param, index) => (
-                  <div key={index} className="flex items-center gap-2" data-wa-param={index + 1}>
-                    <span className="w-12 shrink-0 text-xs font-mono font-bold text-slate-500">{`{{${index + 1}}}`}</span>
-                    <div className="flex-1 min-w-0">
-                      <Select ariaLabel={`Dato ${index + 1} de la plantilla`} options={waVariables.map((v) => ({ value: v.key, label: v.label }))} value={param}
-                        onChange={(e) => { const value = String(e.target.value); if (!value) return; setWaParams(waParams.map((p, i) => (i === index ? value : p))); }} />
-                    </div>
-                    <button type="button" title="Quitar este dato" aria-label={`Quitar el dato ${index + 1}`} onClick={() => setWaParams(waParams.filter((_, i) => i !== index))} className="p-2 text-slate-500 hover:text-rose-600 hover:bg-slate-100 rounded-lg transition-colors">
-                      <X size={15} />
-                    </button>
-                  </div>
-                ))}
-                {waParams.length < maxParams && (
-                  <button type="button" data-action="add-wa-param" onClick={() => setWaParams([...waParams, 'Nombre'])} className="flex items-center gap-1.5 text-xs font-semibold text-brand-ink hover:underline">
-                    <Plus size={14} /> Agregar dato {`{{${waParams.length + 1}}}`}
-                  </button>
-                )}
-                {!waParams.includes('Baja') && <p className="text-xs text-slate-500">Si tu plantilla tiene un espacio para el enlace de baja, elige el dato «Enlace para dejar de recibir promociones».</p>}
-              </div>
-            </div>
+            <WhatsAppTemplateFields
+              idPrefix="campaign"
+              template={waTemplate}
+              onTemplate={setWaTemplate}
+              language={waLanguage}
+              onLanguage={setWaLanguage}
+              params={waParams}
+              onParams={setWaParams}
+              variables={waVariables}
+              maxParams={maxParams}
+              hint="WhatsApp solo deja enviar promociones con una plantilla de tipo marketing aprobada por Meta. Escríbela igual que en Meta."
+            />
           )}
 
           {withEmail && (
@@ -454,6 +427,8 @@ export default function CampaignForm({ isOpen, onClose, options, editing = null,
               <p className="col-span-2 text-xs text-slate-500">El grupo se calcula al momento de enviarla: si alguien entra o sale del grupo antes, se toma en cuenta.</p>
             </div>
           )}
+
+          <p className="text-xs text-slate-500" data-promotions-hours>Las promociones salen de 9:00 a 20:00. Si la envías fuera de ese horario, los mensajes esperan a las 9:00.</p>
 
           <ErrorAlert message={error} />
         </form>

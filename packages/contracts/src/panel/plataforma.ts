@@ -1301,6 +1301,8 @@ export interface components {
                 primary: string | null;
                 accent: string | null;
                 menu: string | null;
+                soft?: string;
+                pair?: boolean;
                 made_by: string | null;
                 made_by_url: string | null;
                 logo_url: string | null;
@@ -1388,6 +1390,7 @@ export interface components {
             qr?: string;
         };
         TransferPayment: {
+            topup?: boolean;
             id: string;
             /** @enum {string} */
             status: "review" | "paid" | "rejected";

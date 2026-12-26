@@ -60,6 +60,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/plan-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Qué incluye cada plan, todos juntos */
+        get: operations["listPlanModules"];
+        /** Sumar o quitar una herramienta de un plan */
+        put: operations["updatePlanModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/addons": {
         parameters: {
             query?: never;
@@ -209,8 +227,11 @@ export interface components {
             is_popular?: boolean;
             tagline?: string | null;
             reason?: string;
+            confirm_modules?: boolean;
         };
         Addon: {
+            module_keys: string[];
+            retired: boolean;
             id: string;
             code: string;
             name: string;
@@ -225,6 +246,33 @@ export interface components {
             status: "active" | "inactive";
             presentation_order: number;
             tenants: number;
+        };
+        PlanModuleImpact: {
+            message: string;
+            code: string;
+            affected: number;
+            kept: number;
+            names: string[];
+        };
+        PlanModules: {
+            plans: {
+                id: string;
+                name: string;
+                status: string;
+                price_monthly: number;
+                currency: string;
+                tenants: number;
+                modules: string[];
+            }[];
+            modules: {
+                key: string;
+                name: string;
+                hint: string | null;
+                off_effect: string | null;
+                group_key: string | null;
+                group_title: string | null;
+                addons: string[];
+            }[];
         };
         AddonList: {
             addons: components["schemas"]["Addon"][];
@@ -244,6 +292,7 @@ export interface components {
             monthly_price: number;
             currency?: string;
             module_key?: string | null;
+            module_keys?: string[];
             limit_key?: string | null;
             limit_amount?: number | null;
             max_quantity: number;
@@ -394,6 +443,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Message"];
+                };
+            };
+        };
+    };
+    listPlanModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Planes y herramientas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanModules"];
+                };
+            };
+        };
+    };
+    updatePlanModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    plan_id: string;
+                    module: string;
+                    enabled: boolean;
+                    confirm?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Guardado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanModules"];
+                };
+            };
+            /** @description Falta confirmar porque hay negocios que lo pierden */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanModuleImpact"];
                 };
             };
         };

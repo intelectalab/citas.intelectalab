@@ -12,8 +12,8 @@ const END = 13;
 const HOUR = 56;
 
 const PROS = [
-  { name: 'Carla', color: '#016F6A' },
-  { name: 'Jorge', color: '#002D5A' },
+  { name: 'Carla', color: 'var(--brand-link)' },
+  { name: 'Jorge', color: 'var(--brand-solid)' },
 ];
 
 const BOOKED = [

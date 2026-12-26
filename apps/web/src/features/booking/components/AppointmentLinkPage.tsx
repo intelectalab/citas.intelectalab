@@ -34,7 +34,7 @@ export default function AppointmentLinkPage({ token }: { token: string }) {
       });
   }, [token]);
 
-  const style = useMemo(() => (data ? previewStyle(resolveColors({ primary: data.company.primary, accent: data.company.accent }), false) : undefined), [data]);
+  const style = useMemo(() => (data ? previewStyle(resolveColors(data.company), false) : undefined), [data]);
 
   const act = async (action: 'confirm' | 'cancel') => {
     if (!data) return;
@@ -54,7 +54,7 @@ export default function AppointmentLinkPage({ token }: { token: string }) {
 
   if (expired) {
     return (
-      <main className="min-h-screen bg-[#F2F2F2] flex items-center justify-center px-4" data-link-expired={expired.reason}>
+      <main className="min-h-screen bg-app flex items-center justify-center px-4" data-link-expired={expired.reason}>
         <section className="max-w-md w-full bg-white border border-slate-200/80 rounded-3xl shadow-xs p-6 space-y-4 text-center">
           <span className="mx-auto w-12 h-12 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center">{expired.reason === 'cancelled' ? <CalendarX2 size={22} /> : <CalendarClock size={22} />}</span>
           <div className="space-y-1">
@@ -73,7 +73,7 @@ export default function AppointmentLinkPage({ token }: { token: string }) {
 
   if (!data) {
     return (
-      <main className="min-h-screen bg-[#F2F2F2] flex items-center justify-center px-4">
+      <main className="min-h-screen bg-app flex items-center justify-center px-4">
         {error
           ? <p role="alert" className="max-w-md text-center text-sm text-slate-600 bg-white border border-slate-200 rounded-2xl px-6 py-5">{error}</p>
           : <Loader2 size={22} className="animate-spin text-slate-500" />}
@@ -91,7 +91,7 @@ export default function AppointmentLinkPage({ token }: { token: string }) {
   };
 
   return (
-    <main className="theme-scope min-h-screen bg-[#F2F2F2] text-slate-800 px-4 py-8" style={style} data-appointment-link>
+    <main className="theme-scope min-h-screen bg-app text-slate-800 px-4 py-8" style={style} data-appointment-link>
       <div className="max-w-md mx-auto space-y-4">
         <header className="flex items-center gap-3">
           {data.company.logo ? (

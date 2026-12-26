@@ -8,6 +8,7 @@ import FeatureBento from '@/features/web/components/FeatureBento';
 import { BusinessTypeGrid, Faq, PostCards, SignupBand } from '@/features/web/components/Sections';
 import { Partners, Results, Testimonials, ThreeSteps, TrustBadges } from '@/features/web/components/HomeExtras';
 import { HeroVideoButton } from '@/features/web/components/SiteVideo';
+import SiteImage from '@/features/web/components/SiteImage';
 import SiteShell, { baseMetadata } from '@/features/web/components/SiteShell';
 import { EMPTY_CONTENT, jsonLd, money, offers, organization, siteUrl } from '@/features/web/web';
 import { getSite } from '@/features/web/site';
@@ -40,7 +41,7 @@ const DEFAULT_CARDS = [
 ];
 
 export default async function HomePage() {
-  const { site, plans, business_types, posts, rubro_groups } = await getSite();
+  const { site, plans, business_types, posts, rubro_groups, images } = await getSite();
   const content = site.content ?? EMPTY_CONTENT;
   const paid = plans.filter((plan) => plan.price_monthly > 0).sort((a, b) => a.price_monthly - b.price_monthly);
   const cheapest = paid[0] ?? null;
@@ -125,7 +126,7 @@ export default async function HomePage() {
 
           <div data-reveal style={{ ['--d' as string]: '200ms' }} className="min-w-0">
             {landing?.image_url ? (
-              <img src={landing.image_url} alt="" className="w-full max-h-[26rem] object-cover rounded-3xl border border-slate-200 shadow-2xl" data-landing-image />
+              <SiteImage image={images?.portada?.custom ? images.portada : { url: landing.image_url }} sizes="(min-width: 1024px) 50vw, 100vw" className="w-full max-h-[26rem] rounded-4xl border border-slate-200" priority data-landing-image />
             ) : (
               <HeroLive cards={landing?.cards?.length ? landing.cards : DEFAULT_CARDS} />
             )}
@@ -225,7 +226,7 @@ export default async function HomePage() {
             <h2 className="text-2xl font-black text-brand-ink tracking-tight">Del blog</h2>
             <Link href="/blog" className="text-sm font-bold text-brand-accent hover:text-brand-ink">Ver todo</Link>
           </div>
-          <div data-reveal style={{ ['--d' as string]: '100ms' }}><PostCards posts={posts} /></div>
+          <div data-reveal style={{ ['--d' as string]: '100ms' }}><PostCards posts={posts} images={images} /></div>
         </section>
       )}
 

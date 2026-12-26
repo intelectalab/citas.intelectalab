@@ -1,5 +1,6 @@
 'use client';
 
+import { inkOn } from '@/lib/brand';
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Loader2, Trash2 } from 'lucide-react';
 import { api } from '@/lib/axios';
@@ -76,7 +77,7 @@ export default function ProfessionalPhoto({ professionalId, photoUrl, initials, 
     <div className="relative shrink-0" data-photo-box>
       <span
         className="w-14 h-14 rounded-2xl bg-brand text-brand-soft flex items-center justify-center overflow-hidden"
-        style={!src && color ? { backgroundColor: color, color: '#fff' } : undefined}
+        style={!src && color ? { backgroundColor: color, color: inkOn(color) } : undefined}
       >
         {busy ? <Loader2 size={18} className="animate-spin" /> : face}
       </span>

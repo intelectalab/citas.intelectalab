@@ -1,312 +1,269 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Filter, Hourglass, Loader2, MessageCircle, Phone, TicketPercent, UserPlus } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { AlarmClock, BellRing, CircleHelp, Download, Filter, Loader2, Percent, Search, Settings2, UserPlus, Wallet, X } from 'lucide-react';
 import { api } from '@/lib/axios';
-import Badge from '@/app/components/common/Badge';
+import { useAuth } from '@/hooks/useAuth';
 import Select from '@/app/components/common/Select';
-import DateField from '@/app/components/common/DateField';
-import SectionTitle from '@/app/components/common/SectionTitle';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
-import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
-import { DataTable, type Column, type ExportColumn, type MetricCardItem } from '@/app/components/ui/table/DataTable';
-import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
+import { ErrorAlert, LoadError, SuccessAlert } from '@/app/components/common/Alert';
+import { downloadBlob } from '@/app/components/ui/table/exportTable';
+import { inputClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
-import { STAGE_TONE, when, type Lead } from './leads';
+import { NO_OPTIONS, isConflict, STAGE_LABEL, card, money, pct, type Lead, type LeadBoardData, type LeadColumn, type LeadDetailData, type LeadOptions, type Stage } from './leads';
+import { Labeled, LostForm, SaveButton, ghost, type LostValues } from './crm/ui';
+import LeadBoard from './crm/LeadBoard';
+import LeadsList from './crm/LeadsList';
+import LeadTasksView from './crm/LeadTasksView';
+import LeadResults from './crm/LeadResults';
+import LeadSettings from './crm/LeadSettings';
 
-import type { SitioSchemas } from '@/types/panel';
-type Option = SitioSchemas['Option'];
+const VIEWS = [
+  { id: 'tablero', label: 'Tablero' },
+  { id: 'lista', label: 'Lista' },
+  { id: 'tareas', label: 'Tareas' },
+  { id: 'resultados', label: 'Resultados' },
+] as const;
 
-type Group = SitioSchemas['FunnelGroup'];
+type View = (typeof VIEWS)[number]['id'];
+type Panel = '' | 'new' | 'lost' | 'recipients' | 'settings';
 
-type Funnel = SitioSchemas['WebFunnel'];
+const FILTERS = ['q', 'business_type', 'channel', 'owner_id', 'stage', 'due'] as const;
+type FilterKey = (typeof FILTERS)[number];
 
-type Extras = SitioSchemas['FunnelExtras'];
+const EMPTY = { name: '', phone: '', email: '', business: '', business_type: '', heard_from: '', plan_id: '', owner_id: '', note: '' };
 
-const waLink = (phone: string) => {
-  const digits = phone.replace(/\D/g, '');
-  return `https://wa.me/${digits.length === 9 ? `51${digits}` : digits}`;
-};
-
-const PAGE_LABELS: Record<string, string> = { home: 'Portada', pricing: 'Precios', business: 'Rubros', blog: 'Blog', post: 'Artículos', legal: 'Legales', signup: 'Registro' };
-const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const pct = (value: number | null) => (value === null ? '—' : `${value.toLocaleString('es-PE')} %`);
-
-const isoDay = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
-
-function GroupTable({ title, rows }: { title: string; rows: Group[] }) {
-  return (
-    <div className={`${card} p-5 space-y-3 min-w-0`}>
-      <SectionTitle>{title}</SectionTitle>
-      {rows.length === 0 ? <p className="text-sm text-slate-500">Aún no hay interesados en estas fechas.</p> : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[420px]">
-            <thead>
-              <tr className="text-left text-xs text-slate-500">
-                <th className="py-2 font-semibold">De dónde</th>
-                <th className="py-2 font-semibold text-right">Interesados</th>
-                <th className="py-2 font-semibold text-right">Pruebas</th>
-                <th className="py-2 font-semibold text-right">Pagaron</th>
-                <th className="py-2 font-semibold text-right">Conversión</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.key || 'none'} className="border-t border-slate-100">
-                  <td className="py-2 font-semibold text-slate-700">{row.label}</td>
-                  <td className="py-2 text-right">{row.leads}</td>
-                  <td className="py-2 text-right">{row.trials}</td>
-                  <td className="py-2 text-right">{row.paid}</td>
-                  <td className="py-2 text-right font-bold text-brand-ink">{pct(row.paid_rate)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-}
+const moveCard = (columns: LeadColumn[], lead: Lead, from: Stage): LeadColumn[] =>
+  columns.map((column) => {
+    const value = Number(lead.monthly_value ?? 0);
+    if (column.stage === from) return { ...column, count: Math.max(0, column.count - 1), value: String(Math.max(0, Number(column.value) - value)), items: column.items.filter((item) => item.id !== lead.id) };
+    if (column.stage === lead.stage) return { ...column, count: column.count + 1, value: String(Number(column.value) + value), items: [lead, ...column.items.filter((item) => item.id !== lead.id)] };
+    return column;
+  });
 
 export default function FunnelPage() {
-  const today = new Date();
-  const [range, setRange] = useState({ from: isoDay(new Date(today.getTime() - 29 * 86400000)), to: isoDay(today) });
-  const [funnel, setFunnel] = useState<Funnel | null>(null);
-  const [extras, setExtras] = useState<Extras | null>(null);
-  const [only, setOnly] = useState<'' | 'chatbot' | 'coupon'>('');
-  const [changing, setChanging] = useState('');
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [options, setOptions] = useState<{ stages: Option[]; sources: Option[]; business_types: Option[] }>({ stages: [], sources: [], business_types: [] });
-  const [tab, setTab] = useState('open');
-  const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState<Record<string, string>>({ source: '', business_type: '' });
+  const router = useRouter();
+  const search = useSearchParams();
+  const { user } = useAuth();
+  const isAdmin = Boolean(user?.is_saas_admin);
+  const asked = search.get('vista');
+  const view: View = VIEWS.find((item) => item.id === asked)?.id ?? 'tablero';
+  const filters = Object.fromEntries(FILTERS.map((key) => [key, search.get(key) ?? ''])) as Record<FilterKey, string>;
+  const active = Object.fromEntries(Object.entries(filters).filter(([key, value]) => value && !(key === 'stage' && view !== 'lista') && !(key === 'due' && view === 'tareas')));
+  const filterKey = JSON.stringify(active);
+  const query = search.toString();
+
+  const [board, setBoard] = useState<LeadBoardData | null>(null);
+  const [text, setText] = useState(filters.q);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
-  const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<Panel>('');
+  const [losing, setLosing] = useState<Lead | null>(null);
+  const [moving, setMoving] = useState('');
+  const [loadingStage, setLoadingStage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [formError, setFormError] = useState('');
-  const [form, setForm] = useState({ name: '', phone: '', email: '', business: '', business_type: '', note: '' });
+  const [form, setForm] = useState(EMPTY);
+  const [version, setVersion] = useState(0);
+  const seq = useRef(0);
 
-  const loadFunnel = useCallback(() => {
-    api.get<Funnel>('/admin/web/funnel', { params: range }).then((res) => setFunnel(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar el embudo.')));
-    api.get<Extras>('/admin/funnel/extras', { params: range }).then((res) => setExtras(res.data)).catch(() => setExtras(null));
-  }, [range]);
+  const options: LeadOptions = board ?? NO_OPTIONS;
+  const summary = board?.summary;
 
-  const loadLeads = useCallback(() => {
-    api.get<SitioSchemas['WebLeadsList']>('/admin/web/leads').then((res) => {
-      setLeads(res.data.items);
-      setOptions({ stages: res.data.stages, sources: res.data.sources, business_types: res.data.business_types });
-    }).catch((err) => setError(apiError(err, 'No se pudieron cargar los interesados.')));
-  }, []);
+  const setParams = useCallback((values: Record<string, string>) => {
+    const next = new URLSearchParams(query);
+    Object.entries(values).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
+    router.replace(`/admin/funnel${next.toString() ? `?${next}` : ''}`, { scroll: false });
+  }, [query, router]);
 
-  useEffect(() => { loadFunnel(); }, [loadFunnel]);
-  useEffect(() => { loadLeads(); }, [loadLeads]);
+  const loadBoard = useCallback(() => {
+    const id = ++seq.current;
+    api.get<LeadBoardData>('/admin/web/leads', { params: JSON.parse(filterKey) })
+      .then((res) => {
+        if (id !== seq.current) return;
+        setLoadError('');
+        setBoard((current) => (res.data.columns.length === 1 && current ? { ...res.data, columns: current.columns } : res.data));
+      })
+      .catch((err) => { if (id === seq.current) setLoadError(apiError(err, 'No se pudieron cargar los interesados.')); });
+  }, [filterKey]);
 
-  const changeStage = async (lead: Lead, stage: string) => {
-    if (!stage || stage === lead.stage) return;
-    try {
-      setChanging(lead.id);
-      setError('');
-      await api.put(`/admin/web/leads/${lead.id}/stage`, { stage });
-      setNotice(`${lead.name}: etapa cambiada.`);
-      loadLeads();
-      loadFunnel();
-    } catch (err) {
-      setError(apiError(err, 'No se pudo cambiar la etapa.'));
-    } finally {
-      setChanging('');
-    }
+  useEffect(() => { loadBoard(); }, [loadBoard]);
+
+  useEffect(() => {
+    if (text === filters.q) return;
+    const timer = window.setTimeout(() => setParams({ q: text.trim() }), 350);
+    return () => window.clearTimeout(timer);
+  }, [text, filters.q, setParams]);
+
+  const refreshSummary = () => {
+    api.get<LeadBoardData>('/admin/web/leads', { params: { stage: 'new' } }).then((res) => setBoard((current) => (current ? { ...current, summary: res.data.summary } : current))).catch(() => undefined);
   };
 
-  const create = async () => {
-    try {
-      setBusy(true);
+  const move = async (lead: Lead, stage: Stage, lost?: LostValues) => {
+    if (stage === 'lost' && !lost) {
+      setLosing(lead);
       setFormError('');
-      await api.post('/admin/web/leads', { ...form, business_type: form.business_type || null });
-      setOpen(false);
-      setNotice('Interesado agregado.');
-      setForm({ name: '', phone: '', email: '', business: '', business_type: '', note: '' });
-      loadLeads();
-      loadFunnel();
+      setPanel('lost');
+      return;
+    }
+    try {
+      setMoving(lead.id);
+      setBusy(true);
+      setError('');
+      setNotice('');
+      const res = await api.put<LeadDetailData>(`/admin/web/leads/${lead.id}/stage`, { stage, from: lead.stage, ...lost });
+      setBoard((current) => (current ? { ...current, columns: moveCard(current.columns, res.data.lead, lead.stage) } : current));
+      setNotice(`${lead.name} pasó a ${STAGE_LABEL[stage]}.`);
+      setPanel('');
+      refreshSummary();
     } catch (err) {
-      setFormError(apiError(err, 'No se pudo agregar al interesado.'));
+      const message = apiError(err, 'No se pudo cambiar la etapa.');
+      if (isConflict(err)) {
+        setPanel('');
+        setError(message);
+        loadBoard();
+      } else if (lost) setFormError(message);
+      else setError(message);
     } finally {
+      setMoving('');
       setBusy(false);
     }
   };
 
-  const tabs = [
-    { id: 'open', label: 'Por atender', test: (l: Lead) => l.stage === 'new' || l.stage === 'contacted' },
-    { id: 'trial', label: 'En prueba', test: (l: Lead) => l.stage === 'trial' },
-    { id: 'paid', label: 'Pagaron', test: (l: Lead) => l.stage === 'paid' },
-    { id: 'lost', label: 'Perdidos', test: (l: Lead) => l.stage === 'lost' },
-    { id: 'all', label: 'Todos', test: () => true },
-  ];
-  const term = search.trim().toLowerCase();
-  const shown = leads
-    .filter(tabs.find((t) => t.id === tab)?.test ?? (() => true))
-    .filter((l) => !filters.source || l.source === filters.source)
-    .filter((l) => !filters.business_type || l.business_type === filters.business_type)
-    .filter((l) => only !== 'chatbot' || l.source === 'chatbot')
-    .filter((l) => only !== 'coupon' || Boolean(l.coupon))
-    .filter((l) => !term || [l.name, l.business, l.email, l.phone].some((v) => (v ?? '').toLowerCase().includes(term)));
+  const more = async (column: LeadColumn) => {
+    const id = seq.current;
+    try {
+      setLoadingStage(column.stage);
+      const res = await api.get<LeadBoardData>('/admin/web/leads', { params: { ...JSON.parse(filterKey), stage: column.stage, cursor: column.next_cursor } });
+      const extra = res.data.columns[0];
+      if (id !== seq.current) return;
+      setBoard((current) => current && { ...current, columns: current.columns.map((item) => (item.stage === column.stage ? { ...item, count: extra.count, value: extra.value, next_cursor: extra.next_cursor, items: [...item.items, ...extra.items.filter((lead) => !item.items.some((old) => old.id === lead.id))] } : item)) });
+    } catch (err) {
+      setError(apiError(err, 'No se pudieron cargar más interesados.'));
+    } finally { setLoadingStage(''); }
+  };
 
-  const columns: Column<Lead>[] = [
-    { header: 'Interesado', cell: (l) => <Link href={`/admin/funnel/${l.id}`} data-lead-link={l.name} className="block"><span className="block font-bold text-brand-accent hover:text-brand-ink">{l.name}</span><span className="block text-xs text-slate-500">{[l.business, l.phone, l.email].filter(Boolean).join(' · ')}</span></Link> },
-    { header: 'Rubro', cell: (l) => l.business_type_name ?? '—' },
-    { header: 'Fuente', cell: (l) => <span className="text-sm">{l.source_label}{l.utm.source && <span className="block text-xs text-slate-500">{l.utm.source}{l.utm.campaign ? ` · ${l.utm.campaign}` : ''}</span>}</span> },
-    {
-      header: 'Etapa',
-      cell: (l) => (l.stage === 'new' || l.stage === 'contacted') ? (
-        <div className="min-w-[9rem]" data-lead-stage={l.id}>
-          <Select ariaLabel={`Etapa de ${l.name}`} clearable={false} disabled={changing === l.id} value={l.stage} onChange={(e) => changeStage(l, String(e.target.value))} options={options.stages.filter((s) => s.value === 'new' || s.value === 'contacted')} />
-        </div>
-      ) : <Badge tone={STAGE_TONE[l.stage]} bold>{l.stage_label}</Badge>,
-    },
-    { header: 'Empresa', cell: (l) => (l.tenant_id ? <Link href={`/admin/tenants/${l.tenant_id}`} className="font-semibold text-brand-ink hover:text-brand-accent hover:underline">{l.tenant_name}</Link> : '—') },
-    { header: 'Llegó', cell: (l) => <span className="text-sm">{when(l.created_at)}{l.notes ? <span className="block text-xs text-slate-500">{l.notes} {l.notes === 1 ? 'nota' : 'notas'}</span> : null}</span> },
-  ];
+  const create = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      setBusy(true);
+      setFormError('');
+      await api.post('/admin/web/leads', Object.fromEntries(Object.entries(form).map(([key, value]) => [key, value.trim() || null])));
+      setPanel('');
+      setNotice('Interesado agregado.');
+      setForm(EMPTY);
+      loadBoard();
+      setVersion((n) => n + 1);
+    } catch (err) {
+      setFormError(apiError(err, 'No se pudo agregar al interesado.'));
+    } finally { setBusy(false); }
+  };
 
-  const top = funnel?.steps[0]?.value || 0;
+  const download = async () => {
+    try {
+      setExporting(true);
+      setError('');
+      const res = await api.get<Blob>('/admin/web/leads/export', { params: JSON.parse(filterKey), responseType: 'blob' });
+      downloadBlob(res.data, 'Interesados.xlsx');
+    } catch {
+      setError('No se pudo descargar la lista. Inténtalo de nuevo.');
+    } finally { setExporting(false); }
+  };
 
-  const exportColumns: ExportColumn<Lead>[] = [
-    { header: 'Nombre', value: (l) => l.name },
-    { header: 'Negocio', value: (l) => l.business },
-    { header: 'Celular', value: (l) => l.phone },
-    { header: 'Correo', value: (l) => l.email },
-    { header: 'Rubro', value: (l) => l.business_type_name },
-    { header: 'Fuente', value: (l) => l.source_label },
-    { header: 'Cupón', value: (l) => l.coupon },
-    { header: 'Etapa', value: (l) => l.stage_label },
-    { header: 'Empresa', value: (l) => l.tenant_name },
-    { header: 'Llegó', type: 'date', value: (l) => l.created_at },
-  ];
+  const openPanel = (next: Panel) => { setFormError(''); setPanel(next); };
+  const field = (key: keyof typeof EMPTY) => ({ value: form[key], onChange: (e: { target: { value: string | number } }) => setForm({ ...form, [key]: String(e.target.value) }) });
 
-  const metricCards: MetricCardItem[] = extras ? [
-    { title: `Pruebas que vencen en ${extras.days} ${extras.days === 1 ? 'día' : 'días'}`, value: extras.expiring.length, icon: <Hourglass size={18} />, iconColorClass: 'text-amber-600', onClick: () => document.getElementById('funnel-call-today')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
-    { title: 'Llegaron por el chat', value: extras.chatbot, icon: <MessageCircle size={18} />, iconColorClass: 'text-sky-600', hint: 'En las fechas elegidas', onClick: () => { setOnly(only === 'chatbot' ? '' : 'chatbot'); setTab('all'); }, borderColorClass: only === 'chatbot' ? 'border-sky-500 ring-2 ring-sky-100 shadow-sm' : 'hover:border-sky-300' },
-    { title: 'Llegaron con cupón', value: extras.coupon, icon: <TicketPercent size={18} />, iconColorClass: 'text-emerald-600', hint: 'En las fechas elegidas', onClick: () => { setOnly(only === 'coupon' ? '' : 'coupon'); setTab('all'); }, borderColorClass: only === 'coupon' ? 'border-emerald-500 ring-2 ring-emerald-100 shadow-sm' : 'hover:border-emerald-300' },
+  const figures = summary ? [
+    { key: 'open', label: 'Interesados activos', value: summary.open, hint: `${money(summary.currency_symbol, summary.monthly_value)} al mes si todos pagan`, icon: <Wallet size={18} /> },
+    { key: 'late', label: 'Tareas vencidas', value: summary.late_tasks, hint: 'Ver las tareas', icon: <AlarmClock size={18} />, onClick: () => setParams({ vista: 'tareas' }) },
+    { key: 'without', label: 'Sin próxima tarea', value: summary.without_task, hint: 'Nadie quedó en escribirles', icon: <CircleHelp size={18} />, onClick: () => setParams({ vista: 'lista', due: 'none', stage: '' }) },
+    { key: 'rate', label: 'Terminan pagando', value: pct(summary.paid_rate), hint: `De los que llegaron en ${summary.paid_days} días`, icon: <Percent size={18} />, onClick: () => setParams({ vista: 'resultados' }) },
   ] : [];
 
   return (
     <div className="space-y-5 pb-10 font-sans" data-funnel-page>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2.5 text-2xl font-black text-brand-ink tracking-tight"><Filter className="w-6 h-6 text-brand-accent" /> Embudo e interesados</h1>
-          <p className="text-sm text-slate-500 font-medium">Del primer contacto al pago: visitas del sitio, interesados, pruebas gratis y empresas que pagaron.</p>
+          <h1 className="flex items-center gap-2.5 text-2xl font-black text-brand-ink tracking-tight"><Filter className="w-6 h-6 text-brand-accent" /> Interesados</h1>
+          <p className="text-sm text-slate-500 font-medium">Del primer contacto al pago, con lo que sigue para cada uno.</p>
         </div>
-        <div className="flex items-end gap-2">
-          <div className="w-40"><label className={labelClass}>Desde</label><DateField ariaLabel="Desde" size="compact" value={range.from} max={range.to} onChange={(v) => v && setRange({ ...range, from: v })} /></div>
-          <div className="w-40"><label className={labelClass}>Hasta</label><DateField ariaLabel="Hasta" size="compact" value={range.to} min={range.from} onChange={(v) => v && setRange({ ...range, to: v })} /></div>
+        <div className="flex flex-wrap gap-2">
+          {isAdmin && (
+            <>
+              <button type="button" data-open-recipients onClick={() => openPanel('recipients')} className={ghost}><BellRing size={14} /> Quién recibe los pedidos</button>
+              <button type="button" data-open-settings onClick={() => openPanel('settings')} className={ghost}><Settings2 size={14} /> Ajustes</button>
+              <button type="button" data-export-leads disabled={exporting} onClick={download} className={ghost}>{exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Exportar</button>
+            </>
+          )}
+          <button type="button" data-new-lead onClick={() => openPanel('new')} className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-brand rounded-lg hover:bg-brand-hover cursor-pointer"><UserPlus size={14} /> Nuevo interesado</button>
         </div>
       </div>
 
-      <SuccessAlert message={notice} />
-      <ErrorAlert message={error || (funnel && !funnel.ready ? funnel.message ?? '' : '')} />
+      <div aria-live="polite" className="space-y-2"><SuccessAlert message={notice} /><ErrorAlert message={error} /></div>
+      <LoadError message={loadError} onRetry={loadBoard} />
 
-      {funnel?.ready && (
-        <>
-          <div className={`${card} p-5 space-y-3`} data-funnel-steps>
-            {funnel.steps.map((step, index) => (
-              <div key={step.key} className="grid grid-cols-[6.5rem_1fr] sm:grid-cols-[8rem_1fr_9rem] items-center gap-3" data-funnel-step={step.key}>
-                <span className="text-sm font-semibold text-slate-600">{step.label}</span>
-                <div className="h-9 rounded-xl bg-slate-100 overflow-hidden">
-                  <div className="h-full rounded-xl bg-brand flex items-center px-3 text-white text-sm font-black" style={{ width: `${Math.max(8, top ? (step.value / top) * 100 : 0)}%` }}>{step.value.toLocaleString('es-PE')}</div>
-                </div>
-                <span className="col-start-2 sm:col-start-auto text-xs text-slate-500">{index === 0 ? 'Conteo anónimo, sin datos personales' : `${pct(step.rate)} del paso anterior`}</span>
-              </div>
-            ))}
-            <p className="text-xs text-slate-500">Se cuentan los interesados que llegaron en estas fechas y, de ellos, cuántos empezaron la prueba y cuántos pagaron. {funnel.lost > 0 && `${funnel.lost} se marcaron como perdidos.`}</p>
-          </div>
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-3" data-lead-figures>
+        {figures.map((item) => {
+          const body = (<><span className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-600">{item.label}<span className="text-brand-accent">{item.icon}</span></span><span className="block text-2xl font-black text-brand-ink">{item.value}</span><span className="block text-xs text-slate-500">{item.hint}</span></>);
+          return item.onClick
+            ? <button key={item.key} type="button" data-figure={item.key} onClick={item.onClick} className={`${card} p-3 sm:p-4 text-left hover:border-brand-accent cursor-pointer`}>{body}</button>
+            : <div key={item.key} data-figure={item.key} className={`${card} p-3 sm:p-4`}>{body}</div>;
+        })}
+      </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-            <GroupTable title="Por fuente" rows={funnel.by_source} />
-            <GroupTable title="Por rubro" rows={funnel.by_business_type} />
-          </div>
+      <nav aria-label="Vistas de interesados" className="flex flex-wrap gap-x-1 border-b border-slate-200">
+        {VIEWS.map((item) => <button key={item.id} type="button" data-view={item.id} aria-current={view === item.id ? 'page' : undefined} onClick={() => setParams({ vista: item.id === 'tablero' ? '' : item.id })} className={`px-2 sm:px-4 py-2.5 text-[13px] sm:text-sm font-bold border-b-2 -mb-px cursor-pointer ${view === item.id ? 'border-brand-accent text-brand-ink' : 'border-transparent text-slate-500 hover:text-brand-ink'}`}>{item.label}</button>)}
+      </nav>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className={`${card} p-5 space-y-2`}>
-              <SectionTitle>Visitas por origen</SectionTitle>
-              {funnel.visits_by_source.length === 0 ? <p className="text-sm text-slate-500">Aún no hay visitas en estas fechas.</p> : funnel.visits_by_source.map((row) => (
-                <div key={row.source} className="flex justify-between text-sm border-t border-slate-100 pt-2 first:border-0 first:pt-0"><span className="text-slate-600">{row.source === 'directo' ? 'Directo o sin origen' : row.source}</span><span className="font-bold text-brand-ink">{row.visits}</span></div>
-              ))}
-            </div>
-            <div className={`${card} p-5 space-y-2`}>
-              <SectionTitle>Visitas por página</SectionTitle>
-              {funnel.visits_by_page.length === 0 ? <p className="text-sm text-slate-500">Aún no hay visitas en estas fechas.</p> : funnel.visits_by_page.map((row) => (
-                <div key={row.page} className="flex justify-between text-sm border-t border-slate-100 pt-2 first:border-0 first:pt-0"><span className="text-slate-600">{PAGE_LABELS[row.page] ?? row.page}</span><span className="font-bold text-brand-ink">{row.visits}</span></div>
-              ))}
-            </div>
-          </div>
-        </>
-      )}
-
-      {extras && (
-        <div id="funnel-call-today" className={`${card} p-5 space-y-3`} data-funnel-expiring>
-          <SectionTitle><Phone size={16} className="text-brand-accent" /> Llamar hoy: pruebas por vencer</SectionTitle>
-          <p className="text-xs text-slate-500">Empresas en prueba gratis que terminan en los próximos {extras.days} {extras.days === 1 ? 'día' : 'días'} y aún no guardaron tarjeta. Una llamada a tiempo ayuda a que se queden.</p>
-          {extras.expiring.length === 0 ? <p className="text-sm text-slate-500">Ninguna prueba vence en estos días.</p> : (
-            <ul className="divide-y divide-slate-100">
-              {extras.expiring.map((row) => (
-                <li key={row.tenant_id} className="flex flex-wrap items-center gap-3 py-2.5" data-expiring={row.tenant_id}>
-                  <span className="flex-1 min-w-[12rem]">
-                    <Link href={`/admin/tenants/${row.tenant_id}`} className="block font-bold text-brand-ink hover:text-brand-accent">{row.name}</Link>
-                    <span className="block text-xs text-slate-500">{[row.owner, row.plan, row.days_left <= 0 ? 'vence hoy' : row.days_left === 1 ? 'vence mañana' : `vence en ${row.days_left} días`].filter(Boolean).join(' · ')}</span>
-                  </span>
-                  {row.phone ? (
-                    <span className="flex gap-2">
-                      <a href={`tel:${row.phone}`} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-brand rounded-lg hover:bg-brand-hover"><Phone size={13} /> Llamar</a>
-                      <a href={waLink(row.phone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-50"><MessageCircle size={13} /> WhatsApp</a>
-                    </span>
-                  ) : row.email ? <a href={`mailto:${row.email}`} className="text-xs font-semibold text-brand-accent hover:text-brand-ink">{row.email}</a> : <span className="text-xs text-slate-500">Sin celular</span>}
-                </li>
-              ))}
-            </ul>
-          )}
+      {view !== 'resultados' && (
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-5 gap-3 items-end" role="search" data-lead-filters>
+          <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input aria-label="Buscar interesado" value={text} maxLength={100} onChange={(e) => setText(e.target.value)} placeholder="Nombre, negocio o celular" className={`${inputClass} pl-9`} /></div>
+          <Select ariaLabel="Rubro" value={filters.business_type} onChange={(e) => setParams({ business_type: String(e.target.value) })} options={options.business_types} placeholder="Todos los rubros" />
+          <Select ariaLabel="Canal" value={filters.channel} onChange={(e) => setParams({ channel: String(e.target.value) })} options={options.channels} placeholder="Todos los canales" />
+          <Select ariaLabel="Responsable" value={filters.owner_id} onChange={(e) => setParams({ owner_id: String(e.target.value) })} options={[...(user?.id ? [{ value: user.id, label: 'Los míos' }] : []), { value: 'none', label: 'Sin responsable' }, ...options.owners.filter((owner) => owner.value !== user?.id)]} placeholder="Todo el equipo" />
+          {view !== 'tareas' && <Select ariaLabel="Vencimiento" value={filters.due} onChange={(e) => setParams({ due: String(e.target.value) })} options={[{ value: 'today', label: 'Tarea para hoy' }, { value: 'late', label: 'Tarea vencida' }, { value: 'none', label: 'Sin próxima tarea' }]} placeholder="Cualquier vencimiento" />}
+          {view === 'lista' && <Select ariaLabel="Etapa" value={filters.stage} onChange={(e) => setParams({ stage: String(e.target.value) })} options={options.stages} placeholder="Todas las etapas" />}
+          {Object.keys(active).length > 0 && <button type="button" data-clear-filters onClick={() => { setText(''); setParams(Object.fromEntries(FILTERS.map((key) => [key, '']))); }} className={ghost}><X size={14} /> Quitar filtros</button>}
         </div>
       )}
 
-      <DataTable<Lead>
-        title="Interesados"
-        metricCards={metricCards}
-        exportColumns={exportColumns}
-        primaryActionLabel="Nuevo interesado"
-        onPrimaryAction={() => { setFormError(''); setOpen(true); }}
-        tabs={tabs.map((t) => ({ id: t.id, label: t.label, count: leads.filter(t.test).length }))}
-        activeTab={tab}
-        onTabChange={setTab}
-        searchTerm={search}
-        onSearchChange={setSearch}
-        filterConfigs={[
-          { id: 'source', label: 'Fuente', type: 'select', options: options.sources },
-          { id: 'business_type', label: 'Rubro', type: 'select', options: options.business_types },
-        ]}
-        filterValues={filters}
-        onFilterChange={(id, value) => setFilters({ ...filters, [id]: value ?? '' })}
-        onClearFilters={() => { setFilters({ source: '', business_type: '' }); setOnly(''); }}
-        sortOptions={[{ id: 'created', label: 'Fecha de llegada', type: 'date', value: (l) => l.created_at }, { id: 'name', label: 'Nombre', value: (l) => l.name }]}
-        columns={columns}
-        data={shown}
-        getItemKey={(l) => l.id}
-        entityLabel={shown.length === 1 ? 'interesado' : 'interesados'}
-      />
+      {view === 'tablero' && (board ? <LeadBoard columns={board.columns} symbol={board.summary.currency_symbol} moving={moving} loadingStage={loadingStage} onMove={move} onMore={more} /> : !loadError && <Loader2 className="animate-spin text-slate-500" />)}
+      {view === 'lista' && <LeadsList key={version} params={active} />}
+      {view === 'tareas' && <LeadTasksView params={active} onChanged={refreshSummary} />}
+      {view === 'resultados' && <LeadResults days={summary?.paid_days ?? 90} />}
 
-      <FormDrawer isOpen={open} onClose={() => setOpen(false)} title="Nuevo interesado" subtitle="Alguien que te escribió o llamó" icon={<UserPlus size={18} />}>
-        <div className="space-y-4" data-lead-form>
-          <div><label className={labelClass} htmlFor="lead-name">Nombre</label><input id="lead-name" maxLength={150} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} /></div>
+      <FormDrawer isOpen={panel === 'new'} onClose={() => setPanel('')} title="Nuevo interesado" subtitle="Alguien que te escribió o llamó" icon={<UserPlus size={18} />}>
+        <form className="space-y-4" data-lead-form onSubmit={create}>
+          <Labeled label="Nombre" htmlFor="lead-name"><input id="lead-name" maxLength={150} {...field('name')} className={inputClass} /></Labeled>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div><label className={labelClass} htmlFor="lead-phone">Celular</label><input id="lead-phone" maxLength={30} inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass} htmlFor="lead-email">Correo</label><input id="lead-email" maxLength={190} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={inputClass} /></div>
+            <Labeled label="Celular" htmlFor="lead-phone"><input id="lead-phone" maxLength={30} inputMode="tel" {...field('phone')} className={inputClass} /></Labeled>
+            <Labeled label="Correo" htmlFor="lead-email"><input id="lead-email" maxLength={190} {...field('email')} className={inputClass} /></Labeled>
           </div>
-          <div><label className={labelClass} htmlFor="lead-business">Negocio</label><input id="lead-business" maxLength={200} value={form.business} onChange={(e) => setForm({ ...form, business: e.target.value })} className={inputClass} /></div>
-          <div><label className={labelClass}>Rubro</label><Select ariaLabel="Rubro" value={form.business_type} onChange={(e) => setForm({ ...form, business_type: String(e.target.value) })} options={options.business_types} placeholder="Elige el rubro" /></div>
-          <div><label className={labelClass} htmlFor="lead-note">Nota (opcional)</label><textarea id="lead-note" rows={3} maxLength={2000} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={inputClass} /></div>
+          <Labeled label="Negocio" htmlFor="lead-business"><input id="lead-business" maxLength={200} {...field('business')} className={inputClass} /></Labeled>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Labeled label="Rubro"><Select ariaLabel="Rubro del interesado" {...field('business_type')} options={options.business_types} placeholder="Elige el rubro" /></Labeled>
+            <Labeled label="Cómo nos conoció"><Select ariaLabel="Cómo nos conoció" {...field('heard_from')} options={options.heard_from} placeholder="Sin anotar" /></Labeled>
+            <Labeled label="Plan que le interesa"><Select ariaLabel="Plan que le interesa" {...field('plan_id')} options={options.plans} placeholder="Aún no sabe" /></Labeled>
+            <Labeled label="Responsable"><Select ariaLabel="Responsable del interesado" {...field('owner_id')} options={options.owners} placeholder="Sin responsable" /></Labeled>
+          </div>
+          <Labeled label="Nota (opcional)" htmlFor="lead-note"><textarea id="lead-note" rows={3} maxLength={2000} {...field('note')} className={inputClass} /></Labeled>
           <ErrorAlert message={formError} />
-          <button type="button" data-lead-save disabled={busy || form.name.trim().length < 2 || (!form.phone.trim() && !form.email.trim())} onClick={create} className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover disabled:opacity-50 cursor-pointer">
-            {busy && <Loader2 size={16} className="animate-spin" />} Agregar interesado
-          </button>
-        </div>
+          <SaveButton busy={busy} name="lead" disabled={form.name.trim().length < 2 || (!form.phone.trim() && !form.email.trim())}>Agregar interesado</SaveButton>
+        </form>
+      </FormDrawer>
+
+      <FormDrawer isOpen={panel === 'lost' && Boolean(losing)} onClose={() => setPanel('')} title={`Marcar como perdido a ${losing?.name ?? ''}`} icon={<X size={18} />}>
+        {losing && <LostForm key={losing.id} reasons={options.lost_reasons} busy={busy} error={formError} onSave={(values) => move(losing, 'lost', values)} />}
+      </FormDrawer>
+
+      <FormDrawer isOpen={panel === 'recipients'} onClose={() => setPanel('')} title="Quién recibe los pedidos" subtitle="Demostraciones pedidas desde la página" icon={<BellRing size={18} />}>
+        <LeadSettings mode="recipients" onSaved={(message) => { setPanel(''); setNotice(message); }} />
+      </FormDrawer>
+      <FormDrawer isOpen={panel === 'settings'} onClose={() => setPanel('')} title="Ajustes de Interesados" icon={<Settings2 size={18} />}>
+        <LeadSettings mode="settings" onSaved={(message) => { setPanel(''); setNotice(message); loadBoard(); }} />
       </FormDrawer>
     </div>
   );

@@ -32,6 +32,7 @@ class PlatformBackups
         'saas_addons'             => 'config',
         'saas_coupons'            => 'config',
         'platform_settings'       => 'config',
+        'platform_message_rates'  => 'ledger',
         'saas_invoice_series'     => 'counter',
         'platform_integrations'   => 'integration',
         'tenants'                 => 'tenants',

@@ -23,7 +23,7 @@ function Shell({ title, text, children }: { title: string; text: string; childre
   const { platform } = usePlatform();
 
   return (
-    <div className="min-h-screen w-full bg-slate-100/70 flex items-center justify-center p-4 font-sans text-[#1F2937]">
+    <div className="min-h-screen w-full bg-slate-100/70 flex items-center justify-center p-4 font-sans text-ink">
       <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200/80 shadow-xl p-6 sm:p-10 space-y-5">
         <div className="space-y-2">
           <span className="text-xs font-semibold text-slate-500">{platform.product_name}</span>

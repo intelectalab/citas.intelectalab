@@ -3,10 +3,18 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/axios';
-import type { PlanesSchemas, PlataformaSchemas } from '@/types/panel';
+import type { PlanesSchemas, PlataformaSchemas, SitioSchemas } from '@/types/panel';
 import { ArrowRight, Sparkles, DoorClosed, Mail } from 'lucide-react';
 import { RegisterModal } from '@/features/subscriptions/components/RegisterModal';
 import PlanCard, { type PublicPlan as Plan } from '@/features/subscriptions/components/PlanCard';
+
+type Proposal = SitioSchemas['WebProposal'] & { token: string };
+
+const PROPOSAL_NOTICE: Record<'used' | 'expired' | 'changed', string> = {
+  used: 'Esta propuesta ya se usó para crear una cuenta. Si es tuya, inicia sesión.',
+  expired: 'Esta propuesta ya venció. Puedes registrarte con los precios de hoy o pedir una nueva.',
+  changed: 'El precio de ese plan cambió después de enviarte la propuesta. Pide una nueva o regístrate con los precios de hoy.',
+};
 
 export default function RegisterPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -14,6 +22,7 @@ export default function RegisterPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [signupOpen, setSignupOpen] = useState<boolean | null>(null);
   const [supportEmail, setSupportEmail] = useState<string | null>(null);
+  const [proposal, setProposal] = useState<Proposal | null>(null);
 
   useEffect(() => {
     api.get<PlanesSchemas['SaaSPlan'][]>('/plans')
@@ -21,6 +30,17 @@ export default function RegisterPage() {
         setPlans(res.data);
         const wanted = new URLSearchParams(window.location.search).get('plan');
         const match = wanted ? res.data.find((plan) => plan.slug === wanted || plan.id === wanted) : null;
+        const token = new URLSearchParams(window.location.search).get('propuesta');
+        if (token && /^[A-Za-z0-9]{40}$/.test(token)) {
+          api.get<SitioSchemas['WebProposal']>(`/web/proposals/${token}`).then(({ data }) => {
+            setProposal({ ...data, token });
+            const offered = data.state === 'valid' ? res.data.find((plan) => plan.id === data.plan_id) : null;
+            if (offered) {
+              setSelectedPlan(offered);
+              setIsModalOpen(true);
+            }
+          }).catch(() => undefined);
+        }
         if (match) {
           setSelectedPlan(match);
           setIsModalOpen(true);
@@ -46,7 +66,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100/70 text-[#1F2937] p-6 md:p-12 font-sans flex items-center justify-center">
+    <div className="min-h-screen bg-slate-100/70 text-ink p-6 md:p-12 font-sans flex items-center justify-center">
       <div className="max-w-5xl w-full mx-auto space-y-8 bg-white p-8 md:p-12 rounded-3xl border border-slate-200/80 shadow-xl">
 
         {signupOpen === false ? (
@@ -90,6 +110,8 @@ export default function RegisterPage() {
           </p>
         </div>
 
+        {proposal && proposal.state !== 'valid' && <p role="status" data-proposal-notice className="max-w-2xl mx-auto text-sm text-center font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">{PROPOSAL_NOTICE[proposal.state]}</p>}
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
           {plans.map((plan) => (
             <PlanCard key={plan.id} plan={plan} onSelect={handleSelectPlan} />
@@ -111,6 +133,7 @@ export default function RegisterPage() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         selectedPlan={selectedPlan}
+        proposal={proposal && proposal.state === 'valid' && proposal.plan_id === selectedPlan?.id ? proposal : null}
       />
     </div>
   );

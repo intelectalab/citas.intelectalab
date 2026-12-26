@@ -36,6 +36,8 @@ const STYLES: Record<string, { icon: LucideIcon; tone: string }> = {
   'record.draft': { icon: NotebookPen, tone: 'bg-amber-50 text-amber-600' },
   'attention.open': { icon: Hourglass, tone: 'bg-amber-50 text-amber-600' },
   'record.emergency': { icon: ShieldAlert, tone: 'bg-rose-50 text-rose-600' },
+  'wallet.low': { icon: Wallet, tone: 'bg-amber-50 text-amber-600' },
+  'wallet.empty': { icon: Wallet, tone: 'bg-rose-50 text-rose-600' },
   'plan.limit': { icon: Gauge, tone: 'bg-amber-50 text-amber-600' },
   'subscription.ending': { icon: CreditCard, tone: 'bg-rose-50 text-rose-600' },
   'subscription.charged': { icon: CreditCard, tone: 'bg-emerald-50 text-emerald-600' },

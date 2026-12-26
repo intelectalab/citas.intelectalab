@@ -32,8 +32,13 @@ class ReportExports
         $tenant = $user->tenant;
         abort_unless($tenant instanceof Tenant, 403);
 
+        if (isset($filters['query'])) {
+            return self::requestBuilt($user, $tenant, $filters, $request);
+        }
+
         $ownOnly = !$user->allows('reports.view') || Access::scopeOf($user) === 'own';
         $tab = $ownOnly ? 'mine' : ($filters['tab'] ?? 'sales');
+        abort_if($tab === 'build', 422, 'Elige qué reporte quieres descargar.');
         abort_if(Reports::TABS[$tab]['advanced'] && !$tenant->hasModule('reports_adv'), 403, 'Esta pestaña viene con el módulo Analítica avanzada.');
 
         $limit = $ownOnly ? null : Access::ownBranchLimit($user);
@@ -49,12 +54,7 @@ class ReportExports
             }
         }
 
-        $busy = DB::table('data_exports')->where('tenant_id', $tenant->id)->where('kind', self::KIND)->where('requested_by', $user->id)
-            ->whereIn('status', ['queued', 'running'])->where('created_at', '>', now()->subHour())->exists();
-
-        if ($busy) {
-            throw ValidationException::withMessages(['export' => 'Ya estamos preparando otro reporte tuyo. Te avisaremos en la campana cuando esté listo.']);
-        }
+        self::assertFree($user);
 
         $params = ['tab' => $tab, 'period' => $period, 'from' => $filters['from'] ?? null, 'to' => $filters['to'] ?? null, 'branch_id' => $branchId];
         $range = Reports::range($tenant, $period, $params['from'], $params['to']);
@@ -62,10 +62,27 @@ class ReportExports
         $queued = $size > self::queueAfter();
         $title = 'Reporte de ' . mb_strtolower(self::tabLabel($tenant, $tab)) . ' · ' . self::rangeText($range['from'], $range['to']);
 
+        $texts = [self::rangeText($range['from'], $range['to']), $branchId ? 'Sede: ' . DB::table('branches')->where('id', $branchId)->value('name') : 'Todas las sedes'];
+
+        return self::launch($user, $params, $title, 'xlsx', $size, $queued, $texts, $request);
+    }
+
+    private static function assertFree(User $user): void
+    {
+        $busy = DB::table('data_exports')->where('tenant_id', $user->tenant_id)->where('kind', self::KIND)->where('requested_by', $user->id)
+            ->whereIn('status', ['queued', 'running'])->where('created_at', '>', now()->subHour())->exists();
+
+        if ($busy) {
+            throw ValidationException::withMessages(['export' => 'Ya estamos preparando otro reporte tuyo. Te avisaremos en la campana cuando esté listo.']);
+        }
+    }
+
+    private static function store(User $user, array $params, string $title): string
+    {
         $id = (string) Str::uuid();
         DB::table('data_exports')->insert([
             'id'           => $id,
-            'tenant_id'    => $tenant->id,
+            'tenant_id'    => $user->tenant_id,
             'requested_by' => $user->id,
             'status'       => 'queued',
             'kind'         => self::KIND,
@@ -75,8 +92,13 @@ class ReportExports
             'updated_at'   => now(),
         ]);
 
+        return $id;
+    }
+
+    private static function audit(User $user, string $id, string $title, string $format, int $rows, array $texts, ?Request $request): void
+    {
         AuditEvent::create([
-            'tenant_id'     => $tenant->id,
+            'tenant_id'     => $user->tenant_id,
             'actor_user_id' => $user->id,
             'action'        => DataExportController::ACTION,
             'entity_type'   => 'reports',
@@ -84,21 +106,75 @@ class ReportExports
             'user_agent'    => mb_substr((string) $request?->userAgent(), 0, 500),
             'after_data'    => [
                 'title'     => $title,
-                'format'    => 'xlsx',
+                'format'    => $format,
                 'scope'     => 'filtered',
-                'rows'      => $size,
-                'filters'   => array_values(array_filter([self::rangeText($range['from'], $range['to']), $branchId ? 'Sede: ' . DB::table('branches')->where('id', $branchId)->value('name') : 'Todas las sedes', $queued ? 'Preparado en cola' : null])),
+                'rows'      => $rows,
+                'filters'   => $texts,
                 'export_id' => $id,
             ],
         ]);
+    }
+
+    private static function launch(User $user, array $params, string $title, string $format, int $size, bool $queued, array $texts, ?Request $request): array
+    {
+        $id = self::store($user, $params, $title);
+        self::audit($user, $id, $title, $format, $size, $queued ? [...$texts, 'Preparado en cola'] : $texts, $request);
 
         if (!$queued || config('queue.default') === 'sync' || app()->runningInConsole()) {
             DataExports::run($id);
         } else {
-            Queues::run(new \App\Jobs\RunDataExportJob($id, $tenant->id), fn () => DataExports::run($id), $tenant->id);
+            Queues::run(new \App\Jobs\RunDataExportJob($id, $user->tenant_id), fn () => DataExports::run($id), $user->tenant_id);
         }
 
         return ['queued' => $queued, 'export' => self::present(DB::table('data_exports')->where('id', $id)->first())];
+    }
+
+    private static function requestBuilt(User $user, Tenant $tenant, array $filters, ?Request $request): array
+    {
+        $kind = $filters['kind'] ?? 'summary';
+        $format = $filters['format'] ?? 'xlsx';
+        $query = ReportBuilder::query($user, $filters['query'], true);
+        $definition = $query->definition();
+
+        if ($kind === 'detail' && $format === 'pdf') {
+            throw ValidationException::withMessages(['format' => 'El detalle se descarga en Excel o CSV. El PDF es para imprimir el resumen.']);
+        }
+
+        self::assertFree($user);
+        $size = self::builtSize($query, $kind, $format);
+        $title = ReportBuilder::title($tenant, $definition) . ' · ' . mb_strtolower(ReportFiles::periodText($query->period()));
+        $params = ['query' => $definition, 'kind' => $kind, 'format' => $format];
+
+        return self::launch($user, $params, $title, $format, $size, $size > self::queueAfter(), [ReportFiles::periodText($query->period()), ...ReportBuilder::filterTexts($tenant, $definition), ReportFiles::KINDS[$kind]], $request);
+    }
+
+    private static function builtSize(ReportQuery $query, string $kind, string $format): int
+    {
+        $size = $kind === 'detail'
+            ? ReportQuery::limited(fn () => array_sum(array_map(fn (string $type) => $query->detailSummary($type)['count'], $query->detailKinds())))
+            : $query->run()['count'];
+
+        if ($format === 'pdf' && $size > DataExportController::PDF_MAX_ROWS) {
+            throw ValidationException::withMessages(['format' => 'El PDF admite hasta ' . number_format(DataExportController::PDF_MAX_ROWS) . ' filas. Descárgalo en Excel o agrega un filtro.']);
+        }
+
+        if ($size > ReportFiles::maxRows()) {
+            throw ValidationException::withMessages(['query' => 'Son demasiadas filas para un archivo. Elige un periodo más corto o agrega un filtro.']);
+        }
+
+        return $size;
+    }
+
+    public static function scheduled(User $user, array $definition, string $format, string $name): object
+    {
+        $query = ReportBuilder::query($user, $definition, true);
+        $size = self::builtSize($query, 'summary', $format);
+        $title = $name . ' · ' . mb_strtolower(ReportFiles::periodText($query->period()));
+        $id = self::store($user, ['query' => $query->definition(), 'kind' => 'summary', 'format' => $format, 'scheduled' => true], $title);
+        self::audit($user, $id, $title, $format, $size, [ReportFiles::periodText($query->period()), 'Envío programado por correo'], null);
+        DataExports::run($id);
+
+        return DB::table('data_exports')->where('id', $id)->first();
     }
 
     public static function size(Tenant $tenant, ?string $branchId, Carbon $from, Carbon $to): int
@@ -125,11 +201,22 @@ class ReportExports
                 $tenant = Tenant::findOrFail($row->tenant_id);
                 $user = User::where('tenant_id', $tenant->id)->findOrFail($row->requested_by);
                 $params = json_decode((string) $row->params, true) ?: [];
-                $payload = (new ReportController())->build($user, array_filter($params, fn ($value) => $value !== null));
-                $sheets = self::sheets($tenant, $user, $payload);
-                $path = "exports/{$tenant->id}/{$row->id}.xlsx";
-                \App\Support\Files::disk()->put($path, DataExports::xlsx($sheets));
-                $rows = array_sum(array_map(fn ($sheet) => count($sheet['rows']), $sheets));
+                $built = is_array($params['query'] ?? null);
+                $format = $built ? $params['format'] : 'xlsx';
+
+                if ($built) {
+                    abort_unless($user->status === 'active' && $user->allows('data.export'), 403);
+                    $name = explode(' · ', (string) $row->title)[0];
+                    [$content, $rows] = ReportFiles::content($user, ReportBuilder::query($user, $params['query'], true), $params['kind'], $format, $name);
+                } else {
+                    $payload = (new ReportController())->build($user, array_filter($params, fn ($value) => $value !== null));
+                    $sheets = self::sheets($tenant, $user, $payload);
+                    $content = DataExports::xlsx($sheets);
+                    $rows = array_sum(array_map(fn ($sheet) => count($sheet['rows']), $sheets));
+                }
+
+                $path = "exports/{$tenant->id}/{$row->id}.{$format}";
+                \App\Support\Files::disk()->put($path, $content);
 
                 DB::table('data_exports')->where('id', $row->id)->update([
                     'status'      => 'ready',
@@ -141,6 +228,10 @@ class ReportExports
                     'updated_at'  => now(),
                 ]);
 
+                if (!empty($params['scheduled'])) {
+                    return;
+                }
+
                 Notifier::send($tenant->id, $user->id, 'report.export_ready', 'Tu reporte está listo', ($row->title ?: 'El reporte') . '. Descárgalo en Reportes → Tus descargas. El enlace sirve por ' . DataExports::DAYS . ' días.', '/reports#descargas', 'data_export', $row->id, "export:{$row->id}");
             } catch (\Throwable $e) {
                 report($e);
@@ -151,7 +242,7 @@ class ReportExports
 
     public static function present(object $row): array
     {
-        return DataExports::present($row) + ['title' => $row->title ?? null];
+        return DataExports::present($row) + ['title' => $row->title ?? null, 'format' => json_decode((string) ($row->params ?? ''), true)['format'] ?? 'xlsx'];
     }
 
     public static function listFor(User $user): array
@@ -164,6 +255,10 @@ class ReportExports
     {
         $company = DB::table('tenants')->where('id', $row->tenant_id)->value('name') ?? 'empresa';
         $params = json_decode((string) ($row->params ?? ''), true) ?: [];
+
+        if (isset($params['query'])) {
+            return 'Reporte ' . Str::slug(explode(' · ', (string) $row->title)[0]) . ' ' . Str::slug($company) . ' ' . Carbon::parse($row->finished_at)->format('Y-m-d') . '.' . ($params['format'] ?? 'xlsx');
+        }
 
         return 'Reporte ' . Str::slug(Reports::TABS[$params['tab'] ?? 'sales']['label'] ?? 'reporte') . ' ' . Str::slug($company) . ' ' . Carbon::parse($row->finished_at)->format('Y-m-d') . '.xlsx';
     }

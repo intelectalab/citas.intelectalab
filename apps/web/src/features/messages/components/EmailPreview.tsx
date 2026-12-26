@@ -50,7 +50,7 @@ export default function EmailPreview({ subject, body, design, version = 0, title
       {failed ? (
         <p className="px-5 py-4 text-sm text-slate-500">No se pudo mostrar la vista previa. Revisa tu conexión.</p>
       ) : (
-        <iframe ref={frame} title="Vista previa del correo" sandbox="allow-same-origin" srcDoc={html} onLoad={fit} className="w-full block bg-[#f1f5f9]" style={{ height }} />
+        <iframe ref={frame} title="Vista previa del correo" sandbox="allow-same-origin" srcDoc={html} onLoad={fit} className="w-full block bg-app" style={{ height }} />
       )}
     </div>
   );

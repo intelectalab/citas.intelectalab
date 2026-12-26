@@ -45,8 +45,399 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReportExportsList'
+  /reports/query:
+    post:
+      operationId: reportQuery
+      summary: Reporte armado con agrupación, columnas y filtros de listas cerradas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportQuery'
+      responses:
+        '200':
+          description: Filas, totales y gráfico
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResult'
+  /reports/query/rows:
+    post:
+      operationId: reportQueryRows
+      summary: Citas, cobros o comisiones que forman una fila
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportRowsRequest'
+      responses:
+        '200':
+          description: Detalle de la fila
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportRows'
+  /reports/saved:
+    get:
+      operationId: savedReports
+      summary: Reportes guardados propios y compartidos
+      responses:
+        '200':
+          description: Reportes guardados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedReportsList'
+    post:
+      operationId: savedReportStore
+      summary: Guarda un reporte
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedReportInput'
+      responses:
+        '201':
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedReport'
+  /reports/saved/{savedReport}:
+    put:
+      operationId: savedReportUpdate
+      summary: Cambia un reporte guardado propio
+      parameters:
+        - {name: savedReport, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedReportInput'
+      responses:
+        '200':
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedReport'
+    delete:
+      operationId: savedReportDestroy
+      summary: Borra un reporte guardado propio
+      parameters:
+        - {name: savedReport, in: path, required: true, schema: {type: string}}
+      responses:
+        '204':
+          description: Borrado
+  /reports/schedules:
+    get:
+      operationId: reportSchedules
+      summary: Envíos por correo programados por la persona
+      responses:
+        '200':
+          description: Envíos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportSchedulesList'
+    post:
+      operationId: reportScheduleStore
+      summary: Programa un envío por correo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportScheduleInput'
+      responses:
+        '201':
+          description: Programado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportSchedule'
+  /reports/schedules/{reportSchedule}:
+    put:
+      operationId: reportScheduleUpdate
+      summary: Cambia un envío propio
+      parameters:
+        - {name: reportSchedule, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportScheduleInput'
+      responses:
+        '200':
+          description: Programado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportSchedule'
+    delete:
+      operationId: reportScheduleDestroy
+      summary: Quita un envío propio
+      parameters:
+        - {name: reportSchedule, in: path, required: true, schema: {type: string}}
+      responses:
+        '204':
+          description: Borrado
 components:
   schemas:
+    ReportGroup:
+      type: string
+      enum: [day, week, month, hour, weekday, service, professional, payment, channel, customer]
+    ReportMetric:
+      type: string
+      enum: [sales, completed, ticket, no_show, no_show_rate, customers, new_customers, commission]
+    ReportFilters:
+      type: object
+      properties:
+        branch_id: {type: string}
+        professional_id: {type: string}
+        service_id: {type: string}
+        category_id: {type: string}
+        channel: {type: string}
+        payment: {type: string}
+        status: {type: string}
+    ReportQuery:
+      type: object
+      required: [group, metrics, period]
+      properties:
+        group:
+          $ref: '#/components/schemas/ReportGroup'
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportMetric'
+        metric:
+          $ref: '#/components/schemas/ReportMetric'
+        period: {type: string}
+        from: {type: string, nullable: true}
+        to: {type: string, nullable: true}
+        compare: {type: boolean}
+        filters:
+          $ref: '#/components/schemas/ReportFilters'
+        sort: {type: string, nullable: true}
+        desc: {type: boolean}
+        page: {type: number}
+    ReportValues:
+      type: object
+      additionalProperties: {type: string, nullable: true}
+    ReportResult:
+      type: object
+      required: [rows, totals, previous, count, page, per_page, chart, range, missing, query]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [key, label, values]
+            properties:
+              key: {type: string}
+              label: {type: string}
+              values:
+                $ref: '#/components/schemas/ReportValues'
+        totals:
+          $ref: '#/components/schemas/ReportValues'
+        previous:
+          allOf:
+            - $ref: '#/components/schemas/ReportValues'
+          nullable: true
+        count: {type: number}
+        page: {type: number}
+        per_page: {type: number}
+        chart:
+          type: array
+          items:
+            type: object
+            required: [key, label, value]
+            properties:
+              key: {type: string}
+              label: {type: string}
+              value: {type: string, nullable: true}
+        range:
+          type: object
+          required: [from, to, prev_from, prev_to]
+          properties:
+            from: {type: string}
+            to: {type: string}
+            prev_from: {type: string}
+            prev_to: {type: string}
+        missing:
+          type: object
+          additionalProperties: {type: string}
+        query:
+          $ref: '#/components/schemas/ReportQuery'
+    ReportRowsRequest:
+      type: object
+      required: [query, key]
+      properties:
+        query:
+          $ref: '#/components/schemas/ReportQuery'
+        key: {type: string}
+        cursor: {type: string, nullable: true}
+    ReportDetailRow:
+      type: object
+      required: [type, id, at, code, customer, concept, professional, branch, channel, method, status, status_label, amount, href]
+      properties:
+        type: {type: string, enum: [appointment, payment, commission]}
+        id: {type: string}
+        at: {type: string}
+        code: {type: string, nullable: true}
+        customer: {type: string, nullable: true}
+        concept: {type: string, nullable: true}
+        professional: {type: string, nullable: true}
+        branch: {type: string, nullable: true}
+        channel: {type: string, nullable: true}
+        method: {type: string, nullable: true}
+        status: {type: string, nullable: true}
+        status_label: {type: string, nullable: true}
+        amount: {type: string, nullable: true}
+        href: {type: string, nullable: true}
+    ReportRows:
+      type: object
+      required: [kind, items, next_cursor, summary]
+      properties:
+        kind: {type: string, enum: [appointment, payment, commission]}
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportDetailRow'
+        next_cursor: {type: string, nullable: true}
+        summary:
+          type: object
+          nullable: true
+          required: [count, amount]
+          properties:
+            count: {type: number}
+            amount: {type: string, nullable: true}
+    ReportPreset:
+      type: object
+      required: [key, label, group, metrics, period, locked]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        group:
+          $ref: '#/components/schemas/ReportGroup'
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportMetric'
+        period: {type: string}
+        locked: {type: boolean}
+    ReportBuilderOptions:
+      type: object
+      required: [unlocked, groups, metrics, periods, presets, professionals, services, categories, channels, payments, statuses, can_export, can_schedule]
+      properties:
+        unlocked: {type: boolean}
+        groups:
+          type: array
+          items:
+            type: object
+            required: [value, label, title, time]
+            properties:
+              value:
+                $ref: '#/components/schemas/ReportGroup'
+              label: {type: string}
+              title: {type: string}
+              time: {type: boolean}
+        metrics:
+          type: array
+          items:
+            type: object
+            required: [key, label, type, better, hint]
+            properties:
+              key:
+                $ref: '#/components/schemas/ReportMetric'
+              label: {type: string}
+              type: {type: string, enum: [money, count, percent]}
+              better: {type: string, enum: [up, down]}
+              hint: {type: string}
+        presets:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportPreset'
+        periods:
+          type: array
+          items: {type: object, required: [value, label], properties: {value: {type: string}, label: {type: string}}}
+        professionals:
+          type: array
+          items: {type: object, required: [value, label], properties: {value: {type: string}, label: {type: string}}}
+        services:
+          type: array
+          items: {type: object, required: [value, label], properties: {value: {type: string}, label: {type: string}}}
+        categories:
+          type: array
+          items: {type: object, required: [value, label], properties: {value: {type: string}, label: {type: string}}}
+        channels:
+          type: array
+          items: {type: object, required: [value, label], properties: {value: {type: string}, label: {type: string}}}
+        payments:
+          type: array
+          items: {type: object, required: [value, label], properties: {value: {type: string}, label: {type: string}}}
+        statuses:
+          type: array
+          items: {type: object, required: [value, label], properties: {value: {type: string}, label: {type: string}}}
+        can_export: {type: boolean}
+        can_schedule: {type: boolean}
+    SavedReportInput:
+      type: object
+      properties:
+        name: {type: string}
+        shared: {type: boolean}
+        definition:
+          $ref: '#/components/schemas/ReportQuery'
+    SavedReport:
+      type: object
+      required: [id, name, shared, mine, by, definition]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        shared: {type: boolean}
+        mine: {type: boolean}
+        by: {type: string, nullable: true}
+        definition:
+          $ref: '#/components/schemas/ReportQuery'
+    SavedReportsList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedReport'
+    ReportScheduleInput:
+      type: object
+      required: [saved_report_id, frequency, format, recipients]
+      properties:
+        saved_report_id: {type: string}
+        frequency: {type: string, enum: [daily, weekly, monthly]}
+        format: {type: string, enum: [xlsx, pdf]}
+        recipients: {type: array, items: {type: string}}
+        active: {type: boolean}
+        confirm_external: {type: boolean}
+    ReportSchedule:
+      type: object
+      required: [id, saved_report_id, name, frequency, format, recipients, active, next_run_at, last_run_at, last_error]
+      properties:
+        id: {type: string}
+        saved_report_id: {type: string}
+        name: {type: string, nullable: true}
+        frequency: {type: string, enum: [daily, weekly, monthly]}
+        format: {type: string, enum: [xlsx, pdf]}
+        recipients: {type: array, items: {type: string}}
+        active: {type: boolean}
+        next_run_at: {type: string}
+        last_run_at: {type: string, nullable: true}
+        last_error: {type: string, nullable: true}
+    ReportSchedulesList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportSchedule'
     ReportExportResult:
       type: object
       required: [queued, export, message, items]
@@ -143,6 +534,8 @@ components:
         data:
           type: object
           properties:
+            builder:
+              $ref: '#/components/schemas/ReportBuilderOptions'
             summary:
               oneOf:
                 -
@@ -615,13 +1008,16 @@ components:
           type: number
     ReportTab:
       type: string
-      enum: [sales, appointments, customers, pros, catalog, cash, inventory, mine]
+      enum: [build, sales, appointments, customers, pros, catalog, cash, inventory, mine]
     ReportDownload:
       type: object
-      required: [id, status, label, title, rows, created_at, expires_at, expired, url, error]
+      required: [id, status, label, title, rows, created_at, expires_at, expired, url, error, format]
       properties:
         id:
           type: string
+        format:
+          type: string
+          enum: [xlsx, csv, pdf]
         status:
           type: string
           enum: [queued, running, ready, failed]

@@ -27,7 +27,7 @@ class SiteAddressController extends Controller
     private function payload(Tenant $tenant): array
     {
         $enabled = TenantSites::domainsEnabled($tenant);
-        $addon = DB::table('saas_addons')->where('module_key', TenantSites::MODULE)->first(['status']);
+        $addon = DB::table('saas_addons')->where(fn ($q) => $q->where('module_key', TenantSites::MODULE)->orWhereJsonContains('module_keys', TenantSites::MODULE))->orderBy('status')->first(['status']);
 
         return [
             'root_domain'        => TenantSites::root(),

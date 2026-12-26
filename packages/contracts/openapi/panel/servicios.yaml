@@ -181,6 +181,10 @@ components:
           type: number
         buffer_after_minutes:
           type: number
+        rest_start_minutes:
+          type: number
+        rest_minutes:
+          type: number
         price:
           type: string
         tax_mode:
@@ -305,6 +309,83 @@ components:
             notice:
               type: string
               nullable: true
+    OffPeakPrice:
+      type: object
+      required: [id, name, branch_id, weekdays, starts_local, ends_local, percent, service_ids, ends_on, active]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        branch_id:
+          type: string
+          nullable: true
+        weekdays:
+          type: array
+          items:
+            type: number
+        starts_local:
+          type: string
+        ends_local:
+          type: string
+        percent:
+          type: number
+        service_ids:
+          type: array
+          items:
+            type: string
+          nullable: true
+        ends_on:
+          type: string
+          nullable: true
+        active:
+          type: boolean
+    QuietHour:
+      type: object
+      required: [weekday, starts_local, ends_local, occupancy]
+      properties:
+        weekday:
+          type: number
+        starts_local:
+          type: string
+        ends_local:
+          type: string
+        occupancy:
+          type: number
+    OffPeakPricesData:
+      type: object
+      required: [items, suggestions, branches, services, all_branches]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OffPeakPrice'
+        suggestions:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuietHour'
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        services:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        all_branches:
+          type: boolean
     ServiceDeleted:
       type: object
       required: [message]

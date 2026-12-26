@@ -13,6 +13,17 @@ export const channelLabel = (channel: AutomationChannel | undefined) => ({ email
 
 export type Automation = AutomatizacionesSchemas['Automation'];
 
+export type AutomationItem = AutomatizacionesSchemas['AutomationItem'];
+
+export type AutomationType = AutomatizacionesSchemas['AutomationType'];
+
+export const ORIGIN_BADGES: Record<AutomationItem['origin'], string> = {
+  message: 'bg-sky-50 text-sky-700',
+  survey: 'bg-violet-50 text-violet-700',
+  base: 'bg-amber-50 text-amber-800',
+  custom: 'bg-slate-100 text-slate-600',
+};
+
 export type AutomationsPayload = AutomatizacionesSchemas['AutomationsPayload'];
 
 export type AutomationRun = AutomatizacionesSchemas['AutomationRun'];

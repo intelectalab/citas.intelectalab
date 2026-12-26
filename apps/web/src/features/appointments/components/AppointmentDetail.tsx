@@ -1,5 +1,6 @@
 'use client';
 
+import OfferPrice from '@/app/components/common/OfferPrice';
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass } from '@/app/components/ui/forms/styles';
@@ -368,9 +369,10 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
           {[appointment.buffers!.before > 0 ? `+${appointment.buffers!.before} min de preparación` : '', appointment.buffers!.after > 0 ? `+${appointment.buffers!.after} min de limpieza` : ''].filter(Boolean).join(' · ')}
         </span>
       )}
+      {appointment.rest && <span className="block text-xs font-medium text-slate-500" data-rest-detail>Reposo de {timeOf(appointment.rest.starts_at)} a {timeOf(appointment.rest.ends_at)}</span>}
     </span>],
     ['Precio', <span data-price>
-      {money(appointment.price, appointment.currency)}
+      <OfferPrice price={appointment.price} listPrice={appointment.list_price} percent={appointment.off_peak_percent} currency={appointment.currency} />
       {appointment.deposit && (
         <span data-deposit={appointment.deposit.status} className={`block text-xs font-semibold ${appointment.deposit.status === 'paid' ? 'text-emerald-700' : 'text-amber-700'}`}>
           {appointment.deposit.status === 'paid' ? `Adelanto pagado: ${money(appointment.deposit.amount, appointment.deposit.currency ?? appointment.currency)}` : `Adelanto pendiente: ${money(appointment.deposit.amount, appointment.deposit.currency ?? appointment.currency)}`}

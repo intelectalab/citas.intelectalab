@@ -340,6 +340,10 @@ components:
                 enum: [monthly, yearly]
               intent:
                 type: string
+              addons:
+                type: array
+                items:
+                  type: string
     AddonChoice:
       required: true
       content:
@@ -645,6 +649,20 @@ components:
       type: object
       required: [mine, available, billing_cycle, total]
       properties:
+        pending:
+          type: array
+          items:
+            type: object
+            required: [id, name, price, currency]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              price:
+                type: number
+              currency:
+                type: string
         mine:
           type: array
           items:
@@ -977,6 +995,8 @@ components:
       type: object
       required: [id, status, amount, currency, sent_at]
       properties:
+        topup:
+          type: boolean
         id:
           type: string
         status:
@@ -1025,6 +1045,9 @@ components:
       type: object
       required: [id, kind, status, amount, currency, provider, message, at]
       properties:
+        concept:
+          type: string
+          nullable: true
         id:
           type: string
         kind:
@@ -1211,6 +1234,27 @@ components:
             total:
               type: number
           nullable: true
+        addon_offers:
+          type: array
+          items:
+            type: object
+            required: [id, name, description, price, currency, modules]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              description:
+                type: string
+                nullable: true
+              price:
+                type: number
+              currency:
+                type: string
+              modules:
+                type: array
+                items:
+                  type: string
         warnings:
           type: array
           items:

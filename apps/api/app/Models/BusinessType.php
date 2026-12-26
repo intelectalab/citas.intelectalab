@@ -49,6 +49,7 @@ class BusinessType extends Model
     protected static function booted(): void
     {
         static::saved(fn (BusinessType $type) => \App\Support\BusinessTemplateVersions::record($type));
+        static::saved(fn (BusinessType $type) => $type->wasChanged('color') ? \App\Support\RubroPalette::colorEdited($type) : null);
     }
 
     public static function groupPosition(?string $group): int

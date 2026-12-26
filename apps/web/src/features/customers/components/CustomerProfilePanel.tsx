@@ -45,7 +45,7 @@ type Profile = ClientesSchemas['CustomerProfile'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
-const CHANNELS: Record<string, string> = { email: 'Correo', whatsapp: 'WhatsApp', sms: 'SMS', marketing: 'Promociones', data_processing: 'Uso de sus datos' };
+const CHANNELS: Record<string, string> = { email: 'Promociones por correo', whatsapp: 'Avisos por WhatsApp', sms: 'Avisos por SMS', marketing: 'Promociones por WhatsApp', data_processing: 'Uso de sus datos' };
 const when = (local: string) => `${formatDate(dateOf(local), { day: 'numeric', month: 'short', year: 'numeric' })}, ${timeOf(local)}`;
 
 interface CustomerProfilePanelProps {
@@ -582,6 +582,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
                     <div className="flex-1 min-w-0">
                       <span className="block text-sm font-semibold text-slate-800">{CHANNELS[e.channel] ?? e.channel}: {e.granted ? 'aceptó' : 'lo retiró'}</span>
                       <span className="block text-xs text-slate-500 truncate">{e.by} · {when(e.at)}{e.ip ? ` · IP ${e.ip}` : ''}</span>
+                      {e.text && <span className="block text-xs text-slate-500" data-consent-text>Lo que leyó: «{e.text}»</span>}
                     </div>
                     <Badge tone={e.granted ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'} nowrap>{e.granted ? 'Aceptado' : 'Retirado'}</Badge>
                   </li>

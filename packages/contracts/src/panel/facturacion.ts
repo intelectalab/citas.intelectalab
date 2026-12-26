@@ -531,6 +531,12 @@ export interface components {
             note: string | null;
         };
         PlanAddonsInfo: {
+            pending?: {
+                id: string;
+                name: string;
+                price: number;
+                currency: string;
+            }[];
             mine: {
                 id: string;
                 name: string;
@@ -670,6 +676,7 @@ export interface components {
             qr?: string;
         };
         TransferPayment: {
+            topup?: boolean;
             id: string;
             /** @enum {string} */
             status: "review" | "paid" | "rejected";
@@ -693,6 +700,7 @@ export interface components {
             period?: string[];
         };
         PlanPayment: {
+            concept?: string | null;
             id: string;
             /** @enum {string} */
             kind: "link" | "card" | "charge" | "transfer";
@@ -776,6 +784,14 @@ export interface components {
                 days_period: number;
                 total: number;
             } | null;
+            addon_offers?: {
+                id: string;
+                name: string;
+                description: string | null;
+                price: number;
+                currency: string;
+                modules: string[];
+            }[];
             warnings?: string[];
             immediate: boolean;
             transfer?: {
@@ -904,6 +920,7 @@ export interface components {
                     /** @enum {string} */
                     billing_cycle?: "monthly" | "yearly";
                     intent?: string;
+                    addons?: string[];
                 };
             };
         };

@@ -10,30 +10,23 @@ import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { useAuth } from '@/hooks/useAuth';
 import {
-  DEFAULT_BRAND,
-  checkAccent,
   checkPrimary,
   initials,
-  isLight,
   paletteFromImage,
   resolveColors,
-  textOn,
   type BrandColors,
   type LogoPalette,
   type TenantBranding,
 } from '@/lib/brand';
 import BrandPreview from './BrandPreview';
-import ColorField from './ColorField';
+import ColorPair from './ColorPair';
 
 import type { ConfiguracionSchemas } from '@/types/panel';
 type BrandData = ConfiguracionSchemas['BrandData'];
 
 type Variant = 'light' | 'dark';
-type Draft = { primary: string | null; accent: string | null; menu: string | null; short_name: string };
+type Draft = { primary: string | null; accent: string | null; menu: string | null; short_name: string; touched: boolean };
 
-const PRIMARY_PRESETS = ['#002D5A', '#1D4F91', '#0F766E', '#15803D', '#9F1239', '#7C3AED', '#B45309', '#334155'];
-const ACCENT_PRESETS = ['#01C6BC', '#D97706', '#0E7490', '#16A34A', '#DB2777', '#6D28D9', '#C2410C', '#475569'];
-const MENU_PRESETS = ['#001F3E', '#111827', '#1E293B', '#0F2A24', '#2E1065', '#3B0A18', '#F8FAFC', '#FFFFFF'];
 const MAX_LOGO = 1024 * 1024;
 
 const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
@@ -46,7 +39,7 @@ const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, rejec
 export default function BrandEditor() {
   const { refetchUser } = useAuth();
   const [data, setData] = useState<BrandData | null>(null);
-  const [draft, setDraft] = useState<Draft>({ primary: null, accent: null, menu: null, short_name: '' });
+  const [draft, setDraft] = useState<Draft>({ primary: null, accent: null, menu: null, short_name: '', touched: false });
   const [pending, setPending] = useState<Partial<Record<Variant, File | null>>>({});
   const [previews, setPreviews] = useState<Partial<Record<Variant, string>>>({});
   const [suggestion, setSuggestion] = useState<LogoPalette | null>(null);
@@ -63,6 +56,7 @@ export default function BrandEditor() {
       accent: payload.branding.accent,
       menu: payload.branding.menu,
       short_name: payload.branding.short_name ?? '',
+      touched: false,
     });
     setPending({});
     setPreviews({});
@@ -74,7 +68,13 @@ export default function BrandEditor() {
       .catch((err) => setError(apiError(err, 'No se pudo cargar la marca de tu empresa.')));
   }, [apply]);
 
-  const colors = useMemo(() => resolveColors(draft), [draft]);
+  const colors = useMemo<BrandColors>(() => {
+    if (!data) return resolveColors(null);
+    if (!draft.touched) return resolveColors(data.branding);
+    if (!draft.primary || !draft.accent) return resolveColors(data.inherited);
+    const primary = checkPrimary(draft.primary).suggestion;
+    return { primary, accent: draft.accent, menu: primary, pair: true };
+  }, [data, draft]);
   const canEdit = Boolean(data?.can_edit);
 
   const logoOf = (variant: Variant) => {
@@ -180,7 +180,7 @@ export default function BrandEditor() {
     setError('');
   };
 
-  const resetColors = () => setDraft((current) => ({ ...current, primary: null, accent: null, menu: null }));
+  const resetColors = () => setDraft((current) => ({ ...current, primary: null, accent: null, menu: null, touched: true }));
 
   if (!data) {
     return (
@@ -192,9 +192,7 @@ export default function BrandEditor() {
   }
 
   const mark = draft.short_name.trim().toUpperCase() || initials(data.tenant.name);
-  const primaryCheck = checkPrimary(colors.primary);
-  const accentCheck = checkAccent(colors.accent);
-  const primaryText = textOn(colors.primary);
+  const ownMenu = data.branding.menu && data.branding.menu !== colors.primary ? data.branding.menu : null;
   const hasCustom = Boolean(draft.primary || draft.accent || draft.menu);
 
   const logoSlot = (variant: Variant, title: string, hint: string) => {
@@ -205,7 +203,7 @@ export default function BrandEditor() {
         <span className="block text-xs text-slate-500">{hint}</span>
         <div className="flex flex-wrap items-center gap-3">
           <div className={`h-16 w-44 rounded-xl border border-dashed border-slate-300 flex items-center justify-center overflow-hidden ${variant === 'dark' ? 'bg-brand-menu' : 'bg-white'}`} style={variant === 'dark' ? { backgroundColor: colors.menu } : undefined}>
-            {src ? <img src={src} alt={title} className="max-h-14 max-w-40 object-contain" data-logo-image={variant} /> : <span className={`text-xs ${variant === 'dark' ? 'text-white/60' : 'text-slate-500'}`}>Sin logo</span>}
+            {src ? <img src={src} alt={title} className="max-h-14 max-w-40 object-contain" data-logo-image={variant} /> : <span className={`text-xs ${variant === 'dark' ? 'text-pure/70' : 'text-slate-500'}`}>Sin logo</span>}
           </div>
           {canEdit && (
             <div className="flex flex-wrap gap-2">
@@ -228,7 +226,7 @@ export default function BrandEditor() {
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-5" data-card="brand">
       <div>
-        <SectionTitle><Palette className="w-4 h-4 text-brand-accent" /> Marca y colores</SectionTitle>
+        <SectionTitle><Palette className="w-4 h-4 text-brand-accent" /> Mi marca</SectionTitle>
         <p className="text-xs text-slate-500 mt-1">Tu logo y tus colores se ven en tu panel, en el portal de tus clientes, en tus correos y en tus documentos. Nada cambia para los demás hasta que pulses &quot;Guardar&quot;.</p>
       </div>
 
@@ -250,8 +248,7 @@ export default function BrandEditor() {
                   <div className="flex flex-wrap gap-4">
                     {([
                       ['Principal', suggestion.colors.primary, checkPrimary(suggestion.colors.primary).suggestion],
-                      ['Acento', suggestion.colors.accent, checkAccent(suggestion.colors.accent).suggestion],
-                      ['Menú', suggestion.colors.menu, suggestion.colors.menu],
+                      ['Botones', suggestion.colors.accent, suggestion.colors.accent],
                     ] as const).map(([name, original, adjusted]) => (
                       <div key={name} className="flex items-center gap-2" data-suggested={name}>
                         <span className="w-9 h-9 rounded-xl border border-black/10" style={{ backgroundColor: adjusted }} />
@@ -263,15 +260,16 @@ export default function BrandEditor() {
                       </div>
                     ))}
                   </div>
-                  {suggestion.mono && <p className="text-xs text-slate-600">Tu logo tiene un solo color: el acento es una versión más clara del mismo tono.</p>}
+                  {suggestion.mono && <p className="text-xs text-slate-600">Tu logo tiene un solo color: el de botones es una versión más clara del mismo tono.</p>}
                   {canEdit && (
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" variant="primary" data-use-suggestion-all onClick={() => {
                         setDraft((current) => ({
                           ...current,
                           primary: checkPrimary(suggestion.colors!.primary).suggestion,
-                          accent: checkAccent(suggestion.colors!.accent).suggestion,
-                          menu: suggestion.colors!.menu,
+                          accent: suggestion.colors!.accent,
+                          menu: null,
+                          touched: true,
                         }));
                         setSuggestion(null);
                       }}>Usar estos colores</Button>
@@ -298,50 +296,24 @@ export default function BrandEditor() {
           </div>
 
           <div className="space-y-5 pt-4 border-t border-slate-100">
-            <ColorField
-              id="primary"
-              label="Color principal"
-              hint="Botones principales, pestaña y menú activos, interruptores, la franja de tus correos y el encabezado de tus documentos."
-              value={colors.primary}
-              original={DEFAULT_BRAND.primary}
-              presets={PRIMARY_PRESETS}
-              check={primaryCheck}
-              checkText={(ratio) => `Con texto blanco encima se lee poco (${ratio.toFixed(1)}:1; lo recomendado es 4.5:1 o más). Para que se lea, el texto de tus botones se pondrá ${primaryText.auto ? 'oscuro' : 'blanco'} solo (${primaryText.ratio.toFixed(1)}:1).`}
-              suggestText="Si prefieres texto blanco, usa este tono más oscuro:"
+            <ColorPair
+              value={{ dark: colors.primary, accent: colors.accent }}
+              combos={data.combos}
               disabled={!canEdit}
-              onChange={(value) => setDraft((current) => ({ ...current, primary: value }))}
+              onChange={(pair) => setDraft((current) => ({ ...current, primary: pair.dark, accent: pair.accent, menu: null, touched: true }))}
+              originalLabel="Volver a los de mi rubro"
+              isOriginal={!hasCustom}
+              onReset={resetColors}
             />
-            <ColorField
-              id="accent"
-              label="Color de acento"
-              hint="Enlaces, íconos e insignias. Sus fondos suaves se calculan solos."
-              value={colors.accent}
-              original={DEFAULT_BRAND.accent}
-              presets={ACCENT_PRESETS}
-              check={accentCheck}
-              checkText={(ratio) => `Ni el texto blanco ni el oscuro se leen bien encima (${ratio.toFixed(1)}:1; lo recomendado es 4.5:1 o más).`}
-              disabled={!canEdit}
-              onChange={(value) => setDraft((current) => ({ ...current, accent: value }))}
-            />
-            <ColorField
-              id="menu"
-              label="Color del menú"
-              hint={`El fondo del menú lateral. Su texto se pone ${isLight(colors.menu) ? 'oscuro' : 'claro'} solo, para que se lea.`}
-              value={colors.menu}
-              original={DEFAULT_BRAND.menu}
-              presets={MENU_PRESETS}
-              disabled={!canEdit}
-              onChange={(value) => setDraft((current) => ({ ...current, menu: value }))}
-            />
+            {!draft.touched && ownMenu && (
+              <p className="text-xs text-slate-600" data-own-menu>Tu menú usa hoy otro color ({ownMenu}). Si cambias tus colores, el menú usará el principal.</p>
+            )}
           </div>
 
-          <p className="text-xs text-slate-500">Los títulos usan un tono muy oscuro del principal. Los avisos (verde, ámbar y rojo), los fondos y los grises no cambian, porque significan algo o dan descanso a la vista.</p>
+          <p className="text-xs text-slate-500">El resto se calcula solo para que siempre se lea bien. Los avisos (verde, ámbar y rojo) y los estados de las citas no cambian.</p>
 
           {canEdit && (
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
-              <button type="button" data-reset-colors onClick={resetColors} disabled={!hasCustom} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-brand-ink disabled:opacity-40">
-                <RotateCcw size={13} /> Restablecer al diseño original
-              </button>
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-slate-100">
               <div className="flex gap-2">
                 {dirty && <Button type="button" variant="secondary" onClick={undo}>Deshacer cambios</Button>}
                 <Button type="button" variant="primary" data-save-brand disabled={busy || !dirty} onClick={save}>{busy ? 'Guardando…' : 'Guardar'}</Button>

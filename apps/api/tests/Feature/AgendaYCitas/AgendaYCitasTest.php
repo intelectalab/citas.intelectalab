@@ -124,7 +124,7 @@ it('el permiso de promociones del alta rápida solo se da al registrar, no a una
 
     $this->as($this->co->owner)->postJson('/api/appointments/customer-consent', ['customer_id' => $nueva->id])->assertOk()
         ->assertJsonPath('consents.email.granted', true)
-        ->assertJsonPath('consents.whatsapp.granted', true);
+        ->assertJsonPath('consents.marketing.granted', true);
 
     DB::table('customers')->where('id', $this->clienta->id)->update(['created_at' => now()->subDays(3)]);
     $this->as($this->co->owner)->postJson('/api/appointments/customer-consent', ['customer_id' => $this->clienta->id])->assertForbidden();

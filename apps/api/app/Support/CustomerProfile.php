@@ -161,7 +161,7 @@ class CustomerProfile
             ->where('e.customer_id', $customerId)
             ->orderByDesc('e.created_at')
             ->limit(200)
-            ->get(['e.id', 'e.channel', 'e.granted', 'e.source', 'e.ip_address', 'e.actor_customer_id', 'e.created_at', 'u.first_name', 'u.last_name', 'u.email'])
+            ->get(['e.id', 'e.channel', 'e.granted', 'e.source', 'e.ip_address', 'e.actor_customer_id', 'e.created_at', 'e.text_shown', 'u.first_name', 'u.last_name', 'u.email'])
             ->map(fn ($e) => [
                 'id'      => $e->id,
                 'channel' => $e->channel,
@@ -169,6 +169,7 @@ class CustomerProfile
                 'source'  => $e->source,
                 'by'      => $e->first_name || $e->last_name ? trim("{$e->first_name} {$e->last_name}") : ($e->email ?? ($e->actor_customer_id ? 'La misma persona, desde su portal' : self::SOURCE_LABELS[$e->source] ?? 'El sistema')),
                 'ip'      => $e->ip_address,
+                'text'    => $e->text_shown,
                 'at'      => Carbon::parse($e->created_at)->setTimezone($zone)->format('Y-m-d\TH:i:s'),
             ])
             ->all();
@@ -179,9 +180,13 @@ class CustomerProfile
         'public_booking' => 'La misma persona, al reservar en línea',
         'portal'         => 'La misma persona, desde su portal',
         'import'         => 'Importación de clientes',
+        'merged'         => 'Unión de fichas repetidas',
+        'survey'         => 'La misma persona, al responder la encuesta',
+        'whatsapp_stop'  => 'La misma persona, al escribir BAJA por WhatsApp',
+        'previous_whatsapp' => 'Permiso de promociones por WhatsApp que ya tenía',
     ];
 
-    public static function recordConsent(string $tenantId, string $customerId, string $channel, bool $granted, string $source): void
+    public static function recordConsent(string $tenantId, string $customerId, string $channel, bool $granted, string $source, ?string $text = null): void
     {
         $request = request();
         $actor = $request?->user();
@@ -192,6 +197,8 @@ class CustomerProfile
             'channel'           => $channel,
             'granted'           => $granted,
             'source'            => $source,
+            'text_version'      => $text === null ? null : (string) config('promotions.text_version'),
+            'text_shown'        => $text === null ? null : mb_substr($text, 0, 600),
             'ip_address'        => $request?->ip(),
             'user_id'           => $actor instanceof User ? $actor->id : null,
             'actor_customer_id' => $actor instanceof \App\Models\Customer ? $actor->id : null,

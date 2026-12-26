@@ -372,6 +372,7 @@ export interface components {
             } | null;
         };
         ImportPreview: {
+            promotions: number;
             rows: components["schemas"]["ImportPreviewRow"][];
             columns: string[];
             missing_columns: string[];
@@ -389,6 +390,19 @@ export interface components {
             last_name: string;
             phone?: string | null;
             document_number?: string | null;
+            last_visit_at?: string | null;
+            group?: {
+                key: string;
+                label: string;
+            } | null;
+            last_service?: {
+                service_id: string;
+                service_name: string;
+                professional_id: string;
+                professional_name: string;
+                branch_id: string;
+                dependent_id: string | null;
+            } | null;
             dependents?: {
                 id: string;
                 name: string;
@@ -429,6 +443,7 @@ export interface components {
             created_at: string;
         };
         ConsentEvent: {
+            text: string | null;
             id: string;
             channel: string;
             granted: boolean;
@@ -658,6 +673,11 @@ export interface components {
             referral_bonus?: number;
         };
         Consents: {
+            marketing: {
+                granted: boolean;
+                source: string | null;
+                at: string | null;
+            };
             email: {
                 granted: boolean;
                 source: string | null;

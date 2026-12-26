@@ -1,5 +1,6 @@
 'use client';
 
+import { inkOn } from '@/lib/brand';
 import Badge from '@/app/components/common/Badge';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -296,7 +297,7 @@ export default function ProfessionalsTable() {
       header: vocab.pro,
       cell: (prof) => (
         <div key={`name-${prof.id}`} className={styles.customerCell}>
-          <div className={styles.avatar} style={overview[prof.id]?.color ? { backgroundColor: overview[prof.id]!.color as string, color: '#fff' } : undefined} data-agenda-color={overview[prof.id]?.color ?? ''}>
+          <div className={styles.avatar} style={overview[prof.id]?.color ? { backgroundColor: overview[prof.id]!.color as string, color: inkOn(overview[prof.id]!.color as string) } : undefined} data-agenda-color={overview[prof.id]?.color ?? ''}>
             <Contact size={16} />
           </div>
           <div>
@@ -324,7 +325,7 @@ export default function ProfessionalsTable() {
               <>
                 <span className="block text-xs text-slate-500">Ocupación {info.occupancy} %</span>
                 <span className="block mt-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                  <span className="block h-full rounded-full" style={{ width: `${info.occupancy}%`, backgroundColor: info.color || '#3C7DC4' }} />
+                  <span className="block h-full rounded-full" style={{ width: `${info.occupancy}%`, backgroundColor: info.color || 'var(--brand-accent-solid)' }} />
                 </span>
               </>
             ) : info ? <span className="block text-xs text-slate-500">No atiende hoy</span> : null}

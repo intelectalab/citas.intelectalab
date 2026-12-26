@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\SaaSPlan;
 use App\Support\Currency;
+use App\Support\DemoRequests;
+use App\Support\LeadProposals;
 use App\Support\PlanCoupons;
 use App\Support\RichText;
 use App\Support\WebLeads;
@@ -25,6 +27,7 @@ class WebController extends Controller
             'plans'          => WebSite::plans(),
             'business_types' => WebSite::businessTypes(),
             'posts'          => WebPosts::published(3),
+            'images'         => \App\Support\SiteImages::publicMap(),
             'addons'         => WebSite::addons(),
             'rubro_groups'   => collect(\App\Models\BusinessType::GROUPS)->map(fn ($name) => ['name' => $name, 'benefits' => \App\Support\WebRubros::GROUP_BENEFITS[$name] ?? []])->values(),
             'heard_from'     => collect(WebLeads::HEARD_FROM)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
@@ -38,6 +41,7 @@ class WebController extends Controller
 
         return response()->json([
             'business_type' => $type,
+            'image'         => \App\Support\SiteImages::one(\App\Support\SiteImages::RUBRO . $slug),
             'testimonials'  => collect(WebSite::settings()['testimonials'])->where('rubro', $slug)->values(),
             'others'        => collect(WebSite::businessTypes())->where('slug', '!=', $slug)->values(),
             'posts'         => WebPosts::published(3, $slug),
@@ -46,10 +50,10 @@ class WebController extends Controller
 
     public function businessTypeImage(string $slug)
     {
-        $path = WebRubros::stored($slug)['image_path'] ?? null;
-        abort_unless($path && \App\Support\Files::disk()->exists($path), 404);
+        $url = WebRubros::imageUrl($slug);
+        abort_if($url === null, 404);
 
-        return \App\Support\Files::serve($path, ['Cache-Control' => 'public, max-age=86400']);
+        return redirect()->away($url, 302, ['Cache-Control' => 'no-store']);
     }
 
     public function posts(Request $request)
@@ -141,12 +145,31 @@ class WebController extends Controller
             'consent'       => 'accepted',
             'utm'           => 'nullable|array',
             'website'       => 'nullable|max:0',
+            'form'          => 'nullable|in:contact,demo',
+            'preferred_on'   => ['nullable', 'required_if:form,demo', 'date_format:Y-m-d', Rule::in(DemoRequests::days())],
+            'preferred_slot' => ['nullable', 'required_if:form,demo', Rule::in(array_keys(DemoRequests::SLOTS))],
         ], [
+            'preferred_on.required_if'   => 'Elige un día para la demostración.',
+            'preferred_on.in'            => 'Ese día no está disponible. Elige uno de los que ves en la página.',
+            'preferred_slot.required_if' => 'Elige en qué parte del día te acomoda.',
             'name.required'  => 'Escribe tu nombre.',
             'phone.required' => 'Escribe tu celular para que te llamemos.',
             'consent.accepted' => 'Para llamarte necesitamos que aceptes la política de privacidad.',
             'website.max'    => 'No pudimos enviar tus datos.',
         ]);
+
+        if (($values['form'] ?? null) === 'demo') {
+            DemoRequests::submit(['name' => trim($values['name']), 'phone' => trim($values['phone'])] + $values);
+
+            return response()->json([
+                'message' => '¡Gracias! Te escribiremos para confirmar el día y la hora.',
+                'summary' => 'Preferencia: ' . DemoRequests::describe($values['preferred_on'], $values['preferred_slot']) . '.',
+            ], 201);
+        }
+
+        if (WebLeads::askedAgain($values)) {
+            return response()->json(['message' => '¡Gracias! Te llamaremos pronto.'], 201);
+        }
 
         WebLeads::create([
             'name'          => trim($values['name']),
@@ -161,6 +184,14 @@ class WebController extends Controller
         ]);
 
         return response()->json(['message' => '¡Gracias! Te llamaremos pronto.'], 201);
+    }
+
+    public function proposal(string $token)
+    {
+        $proposal = LeadProposals::open($token);
+        abort_if($proposal === null, 404, 'No encontramos esa propuesta. Pide que te la envíen de nuevo.');
+
+        return response()->json($proposal);
     }
 
     public function coupon(Request $request)

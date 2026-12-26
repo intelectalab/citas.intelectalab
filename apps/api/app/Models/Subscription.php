@@ -20,8 +20,8 @@ class Subscription extends Model
     protected static function booted(): void
     {
         static::updated(function (Subscription $subscription) {
-            if ($subscription->wasChanged('plan_id')) {
-                \App\Support\Addons::dropIncluded($subscription);
+            if ($subscription->wasChanged(['plan_id', 'pending_plan_id'])) {
+                \App\Support\Addons::planChanged($subscription, $subscription->getOriginal('pending_plan_id'));
             }
 
             if ($subscription->wasChanged(self::RECURRING_FIELDS)) {

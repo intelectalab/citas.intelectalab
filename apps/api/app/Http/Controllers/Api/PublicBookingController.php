@@ -47,13 +47,14 @@ class PublicBookingController extends PortalController
             'code'       => $tenant->code,
             'open'       => $open,
             'message'    => $open ? null : PublicBooking::UNAVAILABLE,
-            'brand'      => ['primary' => $brand['primary'], 'accent' => $brand['accent'], 'logo' => $brand['logo_url']],
+            'brand'      => ['primary' => $brand['colors']['primary'], 'accent' => $brand['colors']['accent'], 'colors' => Branding::publicColors($tenant), 'logo' => $brand['logo_url']],
             'page'       => PublicBooking::page($tenant),
             'vocabulary' => $tenant->vocabulary(),
             'currency'   => \App\Support\Currency::present(\App\Support\Currency::of($tenant)),
             'currencies' => \App\Support\Currency::catalog(),
             'contact'    => PortalLook::forPortal($tenant)['contact'],
             'privacy'    => PortalLook::privacyHtml($tenant),
+            'marketing_text' => \App\Support\Promotions::text($tenant),
             'portal_signup' => $tenant->settings?->allow_customer_signup !== false,
             'document_types' => DB::table('type_documents')->where('status', 1)->orderBy('name')->get(['id', 'name', 'value', 'length', 'minimum']),
             'policies'   => array_merge($policies, ['booking_enabled' => $open]),
@@ -192,7 +193,7 @@ class PublicBookingController extends PortalController
             }
 
             if (!empty($validated['marketing'])) {
-                MessageController::saveConsents($tenant->id, $customer->id, ['email' => true], 'public_booking');
+                \App\Support\Promotions::accept($tenant, $customer->id, 'public_booking');
             }
 
             $response = $this->placeBooking(

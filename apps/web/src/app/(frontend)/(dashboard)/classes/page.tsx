@@ -1,7 +1,7 @@
 import ClassesBoard from '@/features/classes/components/ClassesBoard';
 
 export const metadata = {
-  title: 'Clases | Agenda 360',
+  title: 'Clases | CitasPro360',
 };
 
 export default function ClassesPage() {

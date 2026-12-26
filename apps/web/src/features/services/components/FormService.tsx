@@ -13,6 +13,7 @@ import { apiError } from '@/features/appointments/appointments';
 import { currencySymbol } from '@/lib/currency';
 import { companyTaxRate, taxChoiceOf, taxNote, taxPayload, type TaxChoice } from '../services';
 import TaxModeField from './TaxModeField';
+import RestFields from './RestFields';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import ServiceSuppliesFields, { toLines, validLines, type ServiceSuppliesData, type SupplyLine } from '@/features/inventory/components/ServiceSuppliesFields';
 
@@ -31,6 +32,8 @@ const EMPTY_FORM = {
   duration_minutes: 30,
   buffer_before_minutes: 0,
   buffer_after_minutes: 0,
+  rest_start_minutes: 0,
+  rest_minutes: 0,
   price: 0,
   status_id: '',
   requires_deposit: false,
@@ -141,6 +144,8 @@ export default function FormService({
         duration_minutes: initialData.duration_minutes || 30,
         buffer_before_minutes: initialData.buffer_before_minutes || 0,
         buffer_after_minutes: initialData.buffer_after_minutes || 0,
+        rest_start_minutes: initialData.rest_start_minutes || 0,
+        rest_minutes: initialData.rest_minutes || 0,
         price: Number(initialData.price) || 0,
         status_id: initialData.status_id || '',
         requires_deposit: Boolean(initialData.requires_deposit),
@@ -266,6 +271,8 @@ export default function FormService({
       const payload = {
         ...form,
         capacity: form.kind === 'group' ? form.capacity : 1,
+        rest_start_minutes: form.kind !== 'group' && form.rest_minutes > 0 ? form.rest_start_minutes : 0,
+        rest_minutes: form.kind === 'group' ? 0 : form.rest_minutes,
         recall_label: hasRecall ? form.recall_label.trim() : null,
         recall_days: hasRecall ? form.recall_days : null,
         recall_service_id: hasRecall ? form.recall_service_id || null : null,
@@ -430,6 +437,7 @@ export default function FormService({
                               />
                             </div>
                           </div>
+                          {form.kind !== 'group' && <RestFields start={form.rest_start_minutes} minutes={form.rest_minutes} duration={form.duration_minutes} onChange={(rest) => setForm({ ...form, ...rest })} />}
                         </div>
                       )}
 

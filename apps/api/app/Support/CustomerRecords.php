@@ -41,6 +41,10 @@ class CustomerRecords
     {
         $moved = [];
 
+        DB::table('customer_consents')->where('customer_id', $keep->id)->where('granted', true)->whereIn('channel', Promotions::CONSENTS)
+            ->whereIn('channel', DB::table('customer_consents')->where('customer_id', $duplicate->id)->where('granted', false)->whereNotNull('revoked_at')->select('channel'))
+            ->update(['granted' => false, 'revoked_at' => now(), 'source' => 'merged', 'updated_at' => now()]);
+
         DB::table('customer_consents')->where('customer_id', $duplicate->id)
             ->whereIn('channel', DB::table('customer_consents')->where('customer_id', $keep->id)->select('channel'))
             ->delete();
@@ -154,7 +158,7 @@ class CustomerRecords
         $conversations = DB::table('whatsapp_conversations')->where('customer_id', $id)->pluck('id');
 
         if ($conversations->isNotEmpty()) {
-            DB::table('whatsapp_conversations')->whereIn('id', $conversations)->update(['phone' => '', 'contact_name' => null, 'email' => null, 'subject' => null]);
+            DB::table('whatsapp_conversations')->whereIn('id', $conversations)->update(['phone' => null, 'contact_name' => null, 'email' => null, 'subject' => null]);
             DB::table('whatsapp_messages')->whereIn('conversation_id', $conversations)->update(['body' => self::ERASED]);
             DB::table('assistant_logs')->whereIn('conversation_id', $conversations)->update(['question' => null, 'reply' => null]);
         }

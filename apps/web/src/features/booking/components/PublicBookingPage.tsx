@@ -83,7 +83,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
   }, [slug]);
 
   const style = useMemo(
-    () => (info ? previewStyle(resolveColors({ primary: info.brand.primary, accent: info.brand.accent }), false) : undefined),
+    () => (info ? previewStyle(resolveColors(info.brand), false) : undefined),
     [info],
   );
 
@@ -96,7 +96,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
 
   if (error) {
     return (
-      <main className="min-h-screen bg-[#F2F2F2] flex items-center justify-center px-4">
+      <main className="min-h-screen bg-app flex items-center justify-center px-4">
         <p role="alert" className="max-w-md text-center text-sm text-slate-600 bg-white border border-slate-200 rounded-2xl px-6 py-5">{error}</p>
       </main>
     );
@@ -104,7 +104,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
 
   if (!info || !overview) {
     return (
-      <main className="min-h-screen bg-[#F2F2F2] flex items-center justify-center">
+      <main className="min-h-screen bg-app flex items-center justify-center">
         <Loader2 size={22} className="animate-spin text-slate-500" />
       </main>
     );
@@ -127,7 +127,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
   const actionClass = 'inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-brand-ink bg-white border border-slate-200 rounded-xl hover:border-brand-accent transition-colors';
 
   return (
-    <main className="theme-scope min-h-screen bg-[#F2F2F2] text-slate-800" style={style} data-public-booking={slug}>
+    <main className="theme-scope min-h-screen bg-app text-slate-800" style={style} data-public-booking={slug}>
       <header className="relative">
         {info.page.cover_url ? (
           <div className="h-40 sm:h-56 w-full bg-slate-200 overflow-hidden">
@@ -173,7 +173,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
             )}
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2" data-booking-actions>
               {info.open && (
-                <a href="#reservar" className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover transition-colors">
+                <a href="#reservar" className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-bold bg-cta text-cta-on rounded-xl hover:bg-cta-hover transition-colors">
                   <CalendarClock size={16} /> Reservar ahora
                 </a>
               )}
@@ -231,6 +231,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
               vocabulary: info.vocabulary,
               documentTypes: info.document_types,
               privacyHtml: info.privacy?.html ?? null,
+              marketingText: info.marketing_text,
               portalSignup: info.portal_signup,
               channel,
               captchaSiteKey: info.captcha_site_key ?? null,
@@ -252,7 +253,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
         )}
 
         {info.open && info.classes && (
-          <PublicClasses slug={slug} captchaSiteKey={info.captcha_site_key ?? null} documentTypes={info.document_types} privacyHtml={info.privacy?.html ?? null} dependentLabel={info.vocabulary.dependent ?? 'Dependiente'} matchByPhone={info.policies.dedupe_clients !== false} ask={guestAsk(info.policies)} heardFromOptions={info.policies.heard_from_options ?? []} />
+          <PublicClasses slug={slug} captchaSiteKey={info.captcha_site_key ?? null} documentTypes={info.document_types} privacyHtml={info.privacy?.html ?? null} marketingText={info.marketing_text} dependentLabel={info.vocabulary.dependent ?? 'Dependiente'} matchByPhone={info.policies.dedupe_clients !== false} ask={guestAsk(info.policies)} heardFromOptions={info.policies.heard_from_options ?? []} />
         )}
 
         {info.open && info.page.show_policies && (

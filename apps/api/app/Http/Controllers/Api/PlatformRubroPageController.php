@@ -5,13 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Support\Audit;
 use App\Support\Files;
-use App\Support\Uploads;
+use App\Support\SiteImages;
 use App\Support\WebPosts;
 use App\Support\WebRubros;
 use App\Support\WebSite;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class PlatformRubroPageController extends Controller
@@ -47,7 +46,7 @@ class PlatformRubroPageController extends Controller
             'edited'     => WebRubros::edited($type['slug']),
             'has_seo'    => isset($stored['seo_title']) || isset($stored['seo_description']),
             'noindex'    => (bool) ($stored['noindex'] ?? false),
-            'has_image'  => isset($stored['image_path']),
+            'has_image'  => WebRubros::imageUrl($type['slug']) !== null,
             'updated_at' => $stored['updated_at'] ?? null,
         ];
     }
@@ -151,39 +150,29 @@ class PlatformRubroPageController extends Controller
     public function uploadImage(Request $request, string $slug)
     {
         $type = $this->type($slug);
-        $file = $request->validate(['file' => 'required|file|mimes:png,jpg,jpeg,webp|max:3072'], [
-            'file.required' => 'Elige la imagen.',
-            'file.mimes'    => 'La imagen debe ser PNG, JPG o WEBP.',
-            'file.max'      => 'La imagen pesa más de 3 MB. Usa una más liviana.',
-        ])['file'];
-        $size = @getimagesize($file->getRealPath());
-        abort_unless($size, 422, 'Ese archivo no es una imagen válida.');
-        abort_if($size[0] < 600 || $size[1] < 300, 422, "La imagen es muy pequeña ({$size[0]}×{$size[1]} px): usa una de al menos 1200×630 px para que se vea nítida al compartirla.");
+        $file = $request->validate(SiteImageController::RULES, SiteImageController::MESSAGES)['file'];
+        $saved = SiteImages::upload($request, SiteImages::RUBRO . $type['slug'], $file);
+        $this->forgetOldImage($slug);
 
-        $path = $file->storeAs('web-rubros', $slug . '-' . Str::random(6) . '.' . Uploads::extension($file, 'jpg'), Files::name());
-        $this->replaceImage($slug, $path);
-        $this->log($request, 'web.rubro_updated', $type, ['imagen' => 'nueva']);
-
-        return $this->show($slug);
+        return response()->json($this->show($slug)->getData(true) + ['notice' => $saved['notice']]);
     }
 
     public function removeImage(Request $request, string $slug)
     {
         $type = $this->type($slug);
-        $this->replaceImage($slug, null);
-        $this->log($request, 'web.rubro_updated', $type, ['imagen' => 'quitada']);
+        SiteImages::restore($request, SiteImages::RUBRO . $type['slug']);
+        $this->forgetOldImage($slug);
 
         return $this->show($slug);
     }
 
-    private function replaceImage(string $slug, ?string $path): void
+    private function forgetOldImage(string $slug): void
     {
         $stored = WebRubros::stored($slug);
-        $old = $stored['image_path'] ?? null;
-        WebRubros::store($slug, array_merge(array_diff_key($stored, ['updated_at' => true]), ['image_path' => $path]));
 
-        if ($old) {
-            Files::disk()->delete($old);
+        if (isset($stored['image_path'])) {
+            WebRubros::store($slug, array_diff_key($stored, ['updated_at' => true, 'image_path' => true]));
+            Files::disk()->delete($stored['image_path']);
         }
     }
 

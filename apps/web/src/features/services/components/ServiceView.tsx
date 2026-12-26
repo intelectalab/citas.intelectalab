@@ -23,6 +23,7 @@ export default function ServiceView({ service, onClose }: { service: ServiceView
     ) : 'Sin categoría'],
     ['Tipo', service.kind === 'group' ? `Clase grupal · cupo ${service.capacity ?? 1}` : 'Individual'],
     ['Duración', `${service.duration_minutes} min${service.buffer_before_minutes || service.buffer_after_minutes ? ` (+${service.buffer_before_minutes} antes / +${service.buffer_after_minutes} después)` : ''}`],
+    ['Reposo', service.rest_minutes ? `${service.rest_minutes} min desde el minuto ${service.rest_start_minutes}` : 'No tiene'],
     ['Precio', `${formatMoney(Number(service.price))} (${taxNote(user?.tenant?.rules, service)})`],
     ['IGV', taxLabel(user?.tenant?.rules, service)],
     ['Requiere', service.room_names?.length ? service.room_names.join(', ') : '—'],

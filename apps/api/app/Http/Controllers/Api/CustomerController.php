@@ -159,12 +159,15 @@ class CustomerController extends Controller
 
     public function index(Request $request)
     {
-        $pick = $request->boolean('pick') && mb_strlen(trim((string) $request->input('search'))) >= 2 && (\App\Support\Access::ownProfessionalId($request->user()) !== null || Customer::branchLimitFor($request->user()) !== null);
-        if (!$pick && $request->user()->tenant) {
+        if ($request->boolean('pick') && ($picking = $this->userTenant($request))) {
+            return response()->json(['data' => \App\Support\CustomerFinder::find($picking, $request->user(), is_string($request->input('search')) ? $request->input('search') : '')]);
+        }
+
+        if ($request->user()->tenant) {
             \App\Support\CustomerStages::refreshStale($request->user()->tenant);
         }
 
-        $query = ($pick ? Customer::where('tenant_id', $request->user()->tenant_id) : $this->tenantQuery($request))->with($this->relations($request));
+        $query = $this->tenantQuery($request)->with($this->relations($request));
 
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search, $request) {
@@ -191,15 +194,15 @@ class CustomerController extends Controller
 
         $tenant = $this->userTenant($request);
 
-        if (!$pick && $tenant && ($segment = $request->input('segment')) && in_array($segment, \App\Support\CustomerInsights::segmentKeys($request->user()), true)) {
+        if ($tenant && ($segment = $request->input('segment')) && in_array($segment, \App\Support\CustomerInsights::segmentKeys($request->user()), true)) {
             $query->whereIn('customers.id', \App\Support\CustomerInsights::segmentIds($tenant, $segment));
         }
 
-        if (!$pick && ($heard = $request->input('heard_from')) && is_string($heard)) {
+        if (($heard = $request->input('heard_from')) && is_string($heard)) {
             $query->where('customers.heard_from', $heard);
         }
 
-        if (!$pick && ($branchId = $request->input('home_branch_id')) && \Illuminate\Support\Str::isUuid($branchId)) {
+        if (($branchId = $request->input('home_branch_id')) && \Illuminate\Support\Str::isUuid($branchId)) {
             $query->where('customers.home_branch_id', $branchId);
         }
 
@@ -213,14 +216,12 @@ class CustomerController extends Controller
         }
 
         $sexCounts = ['M' => 0, 'F' => 0];
-        if (!$pick) {
-            $base = (clone $query)->toBase();
-            $base->columns = null;
-            foreach ($base->reorder()->selectRaw('lower(customers.biological_sex) as sex, count(*) as total')->groupByRaw('lower(customers.biological_sex)')->get() as $row) {
-                $key = in_array($row->sex, ['m', 'masculino'], true) ? 'M' : (in_array($row->sex, ['f', 'femenino'], true) ? 'F' : null);
-                if ($key) {
-                    $sexCounts[$key] += (int) $row->total;
-                }
+        $base = (clone $query)->toBase();
+        $base->columns = null;
+        foreach ($base->reorder()->selectRaw('lower(customers.biological_sex) as sex, count(*) as total')->groupByRaw('lower(customers.biological_sex)')->get() as $row) {
+            $key = in_array($row->sex, ['m', 'masculino'], true) ? 'M' : (in_array($row->sex, ['f', 'femenino'], true) ? 'F' : null);
+            if ($key) {
+                $sexCounts[$key] += (int) $row->total;
             }
         }
 
@@ -230,14 +231,14 @@ class CustomerController extends Controller
 
         $perPage = min(max((int) $request->input('per_page', 10), 1), 500);
 
-        if (!$pick && $tenant) {
+        if ($tenant) {
             \App\Support\ListPage::dates($query, $request, 'created_at', 'customers.created_at', $tenant->zone());
             $this->stageFilter($query, $request, $tenant);
             $this->sortCustomers($query, $request);
         }
 
         $stageSpend = null;
-        if (!$pick && $tenant && $request->filled('stage_id') && $request->user()->allows('sales.view')) {
+        if ($tenant && $request->filled('stage_id') && $request->user()->allows('sales.view')) {
             $ids = (clone $query)->toBase();
             $ids->columns = null;
             $ids->orders = null;
@@ -249,11 +250,7 @@ class CustomerController extends Controller
                 ->sum('paid'), 2);
         }
 
-        $customers = $query->orderBy('created_at', 'desc')->paginate($pick ? min($perPage, 20) : $perPage);
-
-        if ($pick) {
-            return response()->json($customers->through(fn (Customer $c) => $c->only(['id', 'code', 'first_name', 'last_name', 'document_number', 'phone']) + ($c->relationLoaded('dependents') ? ['dependents' => $c->getRelation('dependents')] : [])));
-        }
+        $customers = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
         if ($tenant = $request->user()->tenant) {
             $ids = $customers->getCollection()->pluck('id')->all();
@@ -378,14 +375,14 @@ class CustomerController extends Controller
     {
         $validated = $request->validate([
             'first_name' => 'required|string|max:255',
-            'last_name' => 'required|string|max:255',
+            'last_name' => ($request->boolean('quick') ? 'nullable' : 'required') . '|string|max:255',
             'birth_date' => 'nullable|date',
             'biological_sex' => 'nullable|string|in:M,F,O',
             'blood_type' => 'nullable|string|max:10',
             'type_document_id' => 'nullable|uuid',
             'document_number' => 'nullable|string|max:50',
             'email' => 'nullable|email|max:255',
-            'phone' => 'nullable|string|max:50',
+            'phone' => ($request->boolean('quick') ? 'required' : 'nullable') . '|string|max:50',
             'emergency_contact_name' => 'nullable|string|max:255',
             'emergency_contact_phone' => 'nullable|string|max:50',
             'status_id' => 'nullable|uuid',
@@ -401,6 +398,7 @@ class CustomerController extends Controller
 
         $this->assertUniqueDocument($request, $validated['document_number'] ?? null);
         $validated = $this->normalizePhones($request, $validated);
+        $validated['last_name'] = (string) ($validated['last_name'] ?? '');
         $dependents = $validated['dependents'] ?? [];
         $stage = array_intersect_key($validated, ['pipeline_stage_id' => true]);
         unset($validated['dependents'], $validated['pipeline_stage_id']);

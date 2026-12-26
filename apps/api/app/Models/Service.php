@@ -28,6 +28,8 @@ class Service extends Model
         'duration_minutes',
         'buffer_before_minutes',
         'buffer_after_minutes',
+        'rest_start_minutes',
+        'rest_minutes',
         'price',
         'tax_mode',
         'tax_rate',
@@ -52,6 +54,8 @@ class Service extends Model
         'duration_minutes' => 'integer',
         'buffer_before_minutes' => 'integer',
         'buffer_after_minutes' => 'integer',
+        'rest_start_minutes' => 'integer',
+        'rest_minutes' => 'integer',
         'requires_deposit' => 'boolean',
         'deposit_value' => 'decimal:2',
         'online_booking' => 'boolean',
@@ -60,6 +64,16 @@ class Service extends Model
         'recall_days' => 'integer',
         'requires_record' => 'boolean',
     ];
+
+    public function restAt(\Illuminate\Support\Carbon $start, int $duration): ?array
+    {
+        $from = (int) $this->rest_start_minutes;
+        $length = (int) $this->rest_minutes;
+
+        return $from > 0 && $length > 0 && $from + $length < $duration
+            ? [$start->copy()->addMinutes($from), $start->copy()->addMinutes($from + $length)]
+            : null;
+    }
 
     public function category()
     {

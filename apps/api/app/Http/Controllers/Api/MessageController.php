@@ -583,10 +583,12 @@ class MessageController extends Controller
         ]);
 
         $def = Messaging::KINDS[$kind];
+        $current = Messaging::settings($tenant->id)[$kind];
+        $validated += ['subject' => $current['subject'], 'body' => $current['body'], 'options' => $current['options']];
         $subject = trim((string) ($validated['subject'] ?? ''));
         $body = RichText::normalize($validated['body'] ?? '');
         $options = array_intersect_key($validated['options'] ?? [], $def['options'] ?? []);
-        $previous = Messaging::settings($tenant->id)[$kind];
+        $previous = $current;
 
         DB::table('message_settings')->upsert([[
             'id'         => (string) Str::uuid(),
@@ -600,6 +602,10 @@ class MessageController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ]], ['tenant_id', 'kind'], ['enabled', 'subject', 'body', 'options', 'updated_by', 'updated_at']);
+
+        if ($validated['enabled']) {
+            \App\Support\Automations::turnOffRule($tenant->id, $kind, $request->user()->id);
+        }
 
         $saved = Messaging::settings($tenant->id)[$kind];
         $noticeAudit = fn (array $notice) => [
@@ -767,21 +773,23 @@ class MessageController extends Controller
         return response()->json($this->one($message->id));
     }
 
+    public const CONSENT_CHANNELS = ['email', 'whatsapp', 'marketing'];
+
     public static function consentsOf(string $customerId): array
     {
-        $rows = DB::table('customer_consents')->where('customer_id', $customerId)->whereIn('channel', ['email', 'whatsapp'])->get()->keyBy('channel');
+        $rows = DB::table('customer_consents')->where('customer_id', $customerId)->whereIn('channel', self::CONSENT_CHANNELS)->get()->keyBy('channel');
         $iso = fn ($value) => $value ? Carbon::parse($value)->toIso8601String() : null;
 
-        return collect(['email', 'whatsapp'])->mapWithKeys(fn ($channel) => [$channel => [
+        return collect(self::CONSENT_CHANNELS)->mapWithKeys(fn ($channel) => [$channel => [
             'granted' => (bool) ($rows[$channel]->granted ?? false),
             'source'  => $rows[$channel]->source ?? null,
             'at'      => $iso(($rows[$channel] ?? null)?->granted ? $rows[$channel]->granted_at : (($rows[$channel] ?? null)?->revoked_at)),
         ]])->all();
     }
 
-    public static function saveConsents(string $tenantId, string $customerId, array $values, string $source): array
+    public static function saveConsents(string $tenantId, string $customerId, array $values, string $source, ?string $text = null): array
     {
-        foreach (['email', 'whatsapp'] as $channel) {
+        foreach (self::CONSENT_CHANNELS as $channel) {
             if (!array_key_exists($channel, $values)) {
                 continue;
             }
@@ -806,7 +814,11 @@ class MessageController extends Controller
                 'updated_at'  => now(),
             ]], ['customer_id', 'channel'], ['granted', 'source', 'granted_at', 'revoked_at', 'updated_at']);
 
-            \App\Support\CustomerProfile::recordConsent($tenantId, $customerId, $channel, $granted, $source);
+            \App\Support\CustomerProfile::recordConsent($tenantId, $customerId, $channel, $granted, $source, $text);
+
+            if (!$granted && ($via = array_search($channel, \App\Support\Promotions::CONSENTS, true))) {
+                \App\Support\Promotions::cancelQueued($tenantId, [$customerId], [$via]);
+            }
         }
 
         return self::consentsOf($customerId);
@@ -817,10 +829,10 @@ class MessageController extends Controller
         $tenant = $request->user()->tenant;
         abort_unless($tenant, 403);
         $row = Customer::visibleTo($request->user())->findOrFail($customer);
-        $validated = $request->validate(['email' => 'nullable|boolean', 'whatsapp' => 'nullable|boolean']);
+        $validated = $request->validate(['email' => 'nullable|boolean', 'whatsapp' => 'nullable|boolean', 'marketing' => 'nullable|boolean']);
         $before = self::consentsOf($row->id);
         $after = self::saveConsents($tenant->id, $row->id, $validated, 'staff');
-        $labels = ['email' => 'Correo', 'whatsapp' => 'WhatsApp'];
+        $labels = ['email' => 'Promociones por correo', 'marketing' => 'Promociones por WhatsApp', 'whatsapp' => 'Avisos por WhatsApp'];
         $changed = collect($labels)->filter(fn ($label, $channel) => $before[$channel]['granted'] !== $after[$channel]['granted']);
 
         if ($changed->isNotEmpty()) {

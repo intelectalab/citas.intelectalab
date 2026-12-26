@@ -166,6 +166,8 @@ class ServiceController extends Controller
             'branch_prices.*.price' => 'nullable|numeric|min:0|max:9999999',
             'buffer_before_minutes' => 'nullable|integer|min:0',
             'buffer_after_minutes' => 'nullable|integer|min:0',
+            'rest_start_minutes' => 'sometimes|nullable|integer|min:0|max:720',
+            'rest_minutes' => 'sometimes|nullable|integer|min:0|max:720',
             'price' => 'required|numeric|min:0',
             'tax_mode' => 'sometimes|nullable|in:company,' . implode(',', \App\Support\Taxes::MODES),
             'tax_rate' => 'nullable|required_if:tax_mode,custom|numeric|min:0|max:100',
@@ -202,6 +204,12 @@ class ServiceController extends Controller
         'status_id.exists'   => 'Ese estado no es válido para un servicio.',
         'duration_minutes.min' => 'La duración mínima de un servicio es de 5 minutos.',
         'duration_minutes.max' => 'La duración máxima de un servicio es de 12 horas (720 minutos).',
+        'rest_start_minutes.integer' => 'Escribe los minutos del reposo sin decimales.',
+        'rest_start_minutes.min' => 'Los minutos del reposo van de 0 a 720.',
+        'rest_start_minutes.max' => 'Los minutos del reposo van de 0 a 720.',
+        'rest_minutes.integer' => 'Escribe los minutos del reposo sin decimales.',
+        'rest_minutes.min'     => 'Los minutos del reposo van de 0 a 720.',
+        'rest_minutes.max'     => 'Los minutos del reposo van de 0 a 720.',
         'tax_mode.in'          => 'Elige cómo le toca el IGV: como la empresa, exonerado, inafecto u otra tasa.',
         'tax_rate.required_if' => 'Escribe la tasa de IGV de este servicio.',
         'tax_rate.numeric'     => 'Escribe la tasa de IGV como un porcentaje entre 0 y 100.',
@@ -216,6 +224,20 @@ class ServiceController extends Controller
         if ($kind !== Service::KIND_GROUP) {
             $data['capacity'] = 1;
         }
+
+        $restStart = (int) ($data['rest_start_minutes'] ?? (array_key_exists('rest_start_minutes', $data) ? 0 : $service?->rest_start_minutes));
+        $rest = (int) ($data['rest_minutes'] ?? (array_key_exists('rest_minutes', $data) ? 0 : $service?->rest_minutes));
+
+        if ($rest <= 0 || $kind === Service::KIND_GROUP) {
+            $restStart = $rest = 0;
+        } elseif ($restStart <= 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['rest_start_minutes' => 'Escribe a los cuántos minutos empieza el reposo.']);
+        } elseif ($restStart + $rest >= (int) ($data['duration_minutes'] ?? $service?->duration_minutes)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['rest_minutes' => 'El reposo tiene que terminar antes que el servicio: después del reposo el profesional vuelve a atender.']);
+        }
+
+        $data['rest_start_minutes'] = $restStart;
+        $data['rest_minutes'] = $rest;
 
         if (array_key_exists('code', $data)) {
             $data['code'] = trim((string) $data['code']) ?: null;
@@ -416,6 +438,8 @@ class ServiceController extends Controller
             'duration_minutes'      => (int) $service->duration_minutes,
             'buffer_before_minutes' => (int) $service->buffer_before_minutes,
             'buffer_after_minutes'  => (int) $service->buffer_after_minutes,
+            'rest_start_minutes'    => (int) $service->rest_start_minutes,
+            'rest_minutes'          => (int) $service->rest_minutes,
             'price'                 => (float) $service->price,
             'tax'                   => \App\Support\Taxes::label(\App\Support\Taxes::resolve($service->getAttribute('tax_mode'), $service->getAttribute('tax_rate'), (float) \App\Support\Sales::rules(\App\Models\Tenant::find($service->tenant_id))['tax_rate']), $service->getAttribute('tax_mode') === null),
             'status'                => $service->status_id ? Status::where('id', $service->status_id)->value('name') : null,

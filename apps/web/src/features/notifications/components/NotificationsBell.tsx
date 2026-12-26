@@ -19,7 +19,7 @@ export default function NotificationsBell() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
 
-  const enabled = (Boolean(user?.tenant) || Boolean(user?.is_saas_admin)) && user?.account_type !== 'customer';
+  const enabled = (Boolean(user?.tenant) || Boolean(user?.is_saas_admin) || Boolean(user?.is_saas_support)) && user?.account_type !== 'customer';
   const { unread, total, items, loaded, load, markRead, markAllRead } = useNotifications(BELL_LIMIT, enabled);
   const { openDetail, panels, isOpen: panelOpen } = useAppointmentPanels(load);
 
@@ -54,7 +54,7 @@ export default function NotificationsBell() {
       >
         <Bell size={20} />
         {unread > 0 && (
-          <span data-bell-count className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold text-white bg-[#FF7A00] rounded-full ring-2 ring-white">
+          <span data-bell-count className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold text-on-warn bg-coral-brand rounded-full ring-2 ring-white">
             {unread > 99 ? '99+' : unread}
           </span>
         )}

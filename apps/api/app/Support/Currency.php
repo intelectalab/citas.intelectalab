@@ -242,7 +242,7 @@ class Currency
             }
 
             if ($scope['appointments']) {
-                DB::table('appointments')->whereIn('id', $scope['appointments'])->update(['currency' => $to] + ($convert ? $scaled(['price']) : []));
+                DB::table('appointments')->whereIn('id', $scope['appointments'])->update(['currency' => $to] + ($convert ? $scaled(['price']) + $nullable(['list_price']) : []));
             }
 
             if ($scope['sessions']) {

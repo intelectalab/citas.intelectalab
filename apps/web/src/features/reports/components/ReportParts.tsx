@@ -81,7 +81,7 @@ const byWeek = (points: Point[], aggregate: 'sum' | 'avg'): Point[] => {
   }));
 };
 
-const niceMax = (value: number) => {
+export const niceMax = (value: number) => {
   if (value <= 0) return 1;
   const power = Math.pow(10, Math.floor(Math.log10(value)));
   const step = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((s) => s * power >= value) ?? 10;
@@ -161,7 +161,7 @@ function ItemLabel({ href, className, children }: { href?: string; className: st
   return <Link href={href} data-drill={href} className={`${className} hover:text-brand-accent hover:underline`} title="Ver el detalle">{children}</Link>;
 }
 
-const DONUT_COLORS = ['var(--brand-link)', 'var(--brand-soft)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)', 'var(--chart-7)', 'var(--chart-8)'];
+const DONUT_COLORS = ['var(--brand-link)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)', 'var(--chart-7)', 'var(--chart-8)'];
 
 export function Donut({ items, format, unit, empty, limit = 6, hrefOf }: { items: Serie[]; format: (v: number) => string; unit: string; empty: string; limit?: number; hrefOf?: (item: Serie) => string | undefined }) {
   const positive = items.filter((i) => i.value > 0).sort((a, b) => b.value - a.value);

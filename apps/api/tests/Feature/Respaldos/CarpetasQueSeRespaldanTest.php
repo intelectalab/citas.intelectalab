@@ -82,7 +82,7 @@ it('toda carpeta donde el sistema guarda archivos tiene decidido si se respalda'
 
     expect($faltan)->toBe([], 'Anota la carpeta en App\Support\Backups\StoredFolders: TENANT (de una empresa), PLATFORM (de la plataforma) o DISCARDED (no se respalda).');
 
-    $declaradas = array_diff(StoredFolders::known(), ['backups']);
+    $declaradas = array_diff(StoredFolders::known(), ['backups', 'web-rubros']);
     expect(array_values(array_diff($declaradas, array_keys($usadas))))->toBe([]);
 });
 

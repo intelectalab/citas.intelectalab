@@ -55,27 +55,27 @@ export default function SitePlanCard({ plan, previous, cycle, onSelect, index, b
       <div className="lg:min-h-[6.25rem]">
         <h3 className={`text-lg font-black ${popular ? 'text-white' : 'text-brand-ink'}`}>{plan.name}</h3>
         {plan.tagline && <p className={`text-xs font-bold mt-0.5 ${popular ? 'text-brand-soft' : 'text-brand-accent'}`} data-plan-tagline>{plan.tagline}</p>}
-        {plan.description && <p className={`text-xs mt-1.5 leading-relaxed ${popular ? 'text-white/70' : 'text-slate-500'}`}>{plan.description}</p>}
+        {plan.description && <p className={`text-xs mt-1.5 leading-relaxed ${popular ? 'text-white' : 'text-slate-500'}`}>{plan.description}</p>}
       </div>
 
       <div className="mt-4" data-plan-price={yearly ? plan.price_yearly : plan.price_monthly}>
         <div className="flex items-baseline gap-1">
-          <span className={`text-sm font-bold ${popular ? 'text-white/70' : 'text-slate-500'}`}>{symbol}</span>
+          <span className={`text-sm font-bold ${popular ? 'text-white' : 'text-slate-500'}`}>{symbol}</span>
           <span key={`${cycle}-${plan.id}`} className={`text-4xl font-black tabular-nums tracking-tight site-pop ${popular ? 'text-white' : 'text-brand-ink'}`}>{money(yearly ? plan.price_yearly : plan.price_monthly)}</span>
-          <span className={`text-xs font-semibold ${popular ? 'text-white/60' : 'text-slate-500'}`}>{yearly ? '/ año' : '/ mes'}</span>
+          <span className={`text-xs font-semibold ${popular ? 'text-white' : 'text-slate-500'}`}>{yearly ? '/ año' : '/ mes'}</span>
         </div>
-        <p className={`text-[11px] mt-1 min-h-4 whitespace-nowrap ${popular ? 'text-white/70' : 'text-slate-500'}`}>
+        <p className={`text-[11px] mt-1 min-h-4 whitespace-nowrap ${popular ? 'text-white' : 'text-slate-500'}`}>
           {yearly ? <>Equivale a {symbol} {money(Math.round(plan.price_yearly / 12))} al mes{saving > 0 && <span className={`font-bold ${popular ? 'text-brand-soft' : 'text-emerald-700'}`} data-plan-saving> · ahorras {symbol} {money(saving)}</span>}</> : trial ? `${trial} ${trial === 1 ? 'día' : 'días'} gratis, sin tarjeta` : 'Pago mes a mes'}
         </p>
       </div>
 
       {rows.length > 0 && (
-        <div className={`mt-5 grid gap-1.5 rounded-2xl p-3 ${popular ? 'bg-white/10' : 'bg-brand-soft/10'}`} data-plan-capacity>
+        <div className={`mt-5 grid gap-1.5 rounded-2xl p-3 ${popular ? 'bg-black/15' : 'bg-brand-soft/10'}`} data-plan-capacity>
           {rows.map((row) => (
             <div key={row.label} className="flex items-center gap-2.5 text-xs">
               <row.icon className={`w-4 h-4 shrink-0 ${popular ? 'text-brand-soft' : 'text-brand-accent'}`} />
               <span className={`font-black tabular-nums ${popular ? 'text-white' : 'text-brand-ink'}`}>{row.value}</span>
-              <span className={popular ? 'text-white/70' : 'text-slate-500'}>{row.label}</span>
+              <span className={popular ? 'text-white' : 'text-slate-500'}>{row.label}</span>
             </div>
           ))}
         </div>
@@ -87,7 +87,7 @@ export default function SitePlanCard({ plan, previous, cycle, onSelect, index, b
         </p>
         <ul className="space-y-2" data-plan-includes>
           {list.map((item) => (
-            <li key={item} className={`flex items-start gap-2 text-xs ${popular ? 'text-white/85' : 'text-slate-600'}`}>
+            <li key={item} className={`flex items-start gap-2 text-xs ${popular ? 'text-white' : 'text-slate-600'}`}>
               <span className={`mt-px w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${popular ? 'bg-brand-soft/25 text-brand-soft' : inherits ? 'bg-brand-soft/25 text-brand-accent' : 'bg-emerald-50 text-emerald-600'}`}>
                 {inherits ? <Plus className="w-2.5 h-2.5" strokeWidth={3} /> : <Check className="w-2.5 h-2.5" strokeWidth={3} />}
               </span>

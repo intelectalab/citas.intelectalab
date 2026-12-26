@@ -451,7 +451,7 @@ class BusinessTemplates
                 'short_name'    => $rubro['short_name'],
                 'description'   => $rubro['description'] ?? null,
                 'icon'          => $rubro['icon'] ?? null,
-                'color'         => $rubro['color'] ?? '#3C7DC4',
+                'color'         => $rubro['color'] ?? Palette::FACTORY['accent'],
                 'vocabulary'    => json_encode($rubro['vocabulary'] ?? [], JSON_UNESCAPED_UNICODE),
                 'modules_off'   => json_encode($rubro['modules_off'] ?? []),
                 'default_rules' => json_encode((object) ($rubro['default_rules'] ?? [])),

@@ -23,7 +23,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<{ rubro?: string }> }) {
   const { rubro } = await searchParams;
-  const { site, business_types } = await getSite();
+  const { site, business_types, images } = await getSite();
   const data = await webGet<Payload>(`/web/posts${rubro ? `?rubro=${encodeURIComponent(rubro)}` : ''}`);
   const posts = data?.items ?? [];
   const types = data?.business_types ?? business_types;
@@ -46,7 +46,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
           ))}
         </nav>
 
-        {posts.length ? <PostCards posts={posts} /> : <p className="text-sm text-slate-500 bg-white border border-slate-200 rounded-2xl p-6" data-blog-empty>Pronto publicaremos artículos{rubro ? ' para este rubro' : ''}.</p>}
+        {posts.length ? <PostCards posts={posts} images={images} /> : <p className="text-sm text-slate-500 bg-white border border-slate-200 rounded-2xl p-6" data-blog-empty>Pronto publicaremos artículos{rubro ? ' para este rubro' : ''}.</p>}
       </section>
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-16">
         <SignupBand site={site} />

@@ -219,10 +219,10 @@ describe('las 4 automatizaciones nuevas y WhatsApp', function () {
 
     it('por WhatsApp: sale por WhatsApp a quien tiene celular y lo aceptó; si no se puede, sale por correo', function () {
         hWhatsAppSimulado($this->co);
-        $this->setRules($this->co->tenant, ['whatsapp.consent' => 'unless_revoked']);
-        ($this->encender)('appointment_cancelled', ['channel' => 'whatsapp'])->assertOk();
+        ($this->encender)('appointment_cancelled', ['channel' => 'whatsapp', 'wa_template' => 'otro_horario'])->assertOk();
 
         $conCelular = ($this->clienta)('Celular');
+        \App\Http\Controllers\Api\MessageController::saveConsents($this->co->tenant->id, $conCelular->id, ['marketing' => true], 'staff');
         DB::table('customers')->where('id', $conCelular->id)->update(['phone' => '987654321']);
         $sinCelular = ($this->clienta)('Correo');
 
@@ -241,9 +241,9 @@ describe('las 4 automatizaciones nuevas y WhatsApp', function () {
 
     it('correo y WhatsApp: le llegan los dos', function () {
         hWhatsAppSimulado($this->co);
-        $this->setRules($this->co->tenant, ['whatsapp.consent' => 'unless_revoked']);
-        ($this->encender)('appointment_cancelled', ['channel' => 'both'])->assertOk();
+        ($this->encender)('appointment_cancelled', ['channel' => 'both', 'wa_template' => 'otro_horario'])->assertOk();
         $c = ($this->clienta)('Ambos');
+        \App\Http\Controllers\Api\MessageController::saveConsents($this->co->tenant->id, $c->id, ['marketing' => true], 'staff');
         DB::table('customers')->where('id', $c->id)->update(['phone' => '987654322']);
 
         $cita = $this->book($this->co, $c, $this->servicio, $this->pro, $this->at($this->co->tenant, '10:00', 4))->assertCreated()->json('id');

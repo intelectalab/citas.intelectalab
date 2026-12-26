@@ -209,10 +209,26 @@ components:
                 type: string
         message:
           type: string
+    OffPeakOffer:
+      type: object
+      required: [price, list_price, off_peak_percent]
+      properties:
+        price:
+          type: number
+        list_price:
+          type: number
+          nullable: true
+        off_peak_percent:
+          type: number
+          nullable: true
     Availability:
       type: object
       required: [date, duration_minutes, professionals]
       properties:
+        offers:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/OffPeakOffer'
         date:
           type: string
         duration_minutes:
@@ -310,6 +326,21 @@ components:
           type: number
         price:
           type: string
+        list_price:
+          type: string
+          nullable: true
+        off_peak_percent:
+          type: number
+          nullable: true
+        rest:
+          type: object
+          required: [starts_at, ends_at]
+          properties:
+            starts_at:
+              type: string
+            ends_at:
+              type: string
+          nullable: true
         source:
           type: string
         source_label:
@@ -776,6 +807,14 @@ components:
                 type: number
               buffer_after:
                 type: number
+              rest_start:
+                type: number
+              rest_minutes:
+                type: number
+              branch_prices:
+                type: object
+                additionalProperties:
+                  type: number
               deposit:
                 type: object
                 required: [label, amount]
@@ -1071,6 +1110,36 @@ components:
           nullable: true
         document_number:
           type: string
+          nullable: true
+        last_visit_at:
+          type: string
+          nullable: true
+        group:
+          type: object
+          required: [key, label]
+          properties:
+            key:
+              type: string
+            label:
+              type: string
+          nullable: true
+        last_service:
+          type: object
+          required: [service_id, service_name, professional_id, professional_name, branch_id, dependent_id]
+          properties:
+            service_id:
+              type: string
+            service_name:
+              type: string
+            professional_id:
+              type: string
+            professional_name:
+              type: string
+            branch_id:
+              type: string
+            dependent_id:
+              type: string
+              nullable: true
           nullable: true
         dependents:
           type: array

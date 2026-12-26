@@ -68,6 +68,7 @@ export const INVOICE_REASONS: Record<string, string> = {
   subscription_create: 'Primer pago',
   subscription_cycle: 'Cobro a la tarjeta',
   online: 'Pago en línea',
+  topup: 'Recarga de saldo para correos',
   manual: 'Registrado por la plataforma',
   transfer: 'Transferencia',
   subscription_upgrade: 'Cambio a un plan mayor',

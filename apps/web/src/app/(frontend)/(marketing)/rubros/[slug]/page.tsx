@@ -5,6 +5,7 @@ import { ArrowRight, BellRing, CalendarCheck, Check, ClipboardList, Clock, FileT
 import PricingPlans from '@/features/web/components/PricingPlans';
 import ContactForm from '@/features/web/components/ContactForm';
 import { Faq, PostCards, SignupBand } from '@/features/web/components/Sections';
+import SiteImage from '@/features/web/components/SiteImage';
 import { Testimonials } from '@/features/web/components/HomeExtras';
 import { webFind, webGet } from '@/features/web/api';
 import { jsonLd, money, offers, siteUrl, type SiteTestimonial, type WebBusinessType, type WebPost } from '@/features/web/web';
@@ -45,10 +46,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function BusinessTypePage({ params }: { params: Promise<{ slug: string }> }) {
   await ensureModuleCatalog(() => webGet<ModuleRow[]>('/modules'));
   const { slug } = await params;
-  const [data, { site, plans }] = await Promise.all([load(slug), getSite()]);
+  const [data, { site, plans, images }] = await Promise.all([load(slug), getSite()]);
   if (!data) notFound();
 
   const type = data.business_type;
+  const image = data.image ?? null;
   const url = await siteUrl(site);
   const client = lower(type.vocabulary.client, 'cliente');
   const clients = lower(type.vocabulary.clients, 'clientes');
@@ -116,7 +118,7 @@ export default async function BusinessTypePage({ params }: { params: Promise<{ s
             <Link href="/precios" className="bg-white hover:bg-slate-50 text-brand-ink border border-slate-200 font-bold text-sm px-5 py-3 rounded-xl">Ver precios</Link>
           </div>
           </div>
-          {type.seo?.image_url && <img src={type.seo.image_url} alt="" className="w-full lg:w-[26rem] aspect-[1200/630] object-cover rounded-2xl border border-slate-200 shadow-md" data-business-image />}
+          {image?.url && <SiteImage image={image} sizes="(min-width: 1024px) 26rem, 100vw" className="w-full lg:w-[26rem] aspect-[1200/630] rounded-4xl border border-slate-200" priority data-business-image />}
         </div>
       </section>
 
@@ -224,7 +226,7 @@ export default async function BusinessTypePage({ params }: { params: Promise<{ s
       {data.posts.length > 0 && (
         <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 space-y-5">
           <h2 className="text-2xl font-black text-brand-ink tracking-tight">Ideas para {type.short_name.toLowerCase()}</h2>
-          <PostCards posts={data.posts} />
+          <PostCards posts={data.posts} images={images} />
         </section>
       )}
 

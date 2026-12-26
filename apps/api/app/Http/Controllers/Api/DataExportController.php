@@ -43,9 +43,9 @@ class DataExportController extends Controller
     {
         $validated = $this->validated($request, true);
         $this->platformRecord($request, $validated);
-        $color = \App\Support\Branding::DEFAULTS['primary'];
+        $color = \App\Support\Palette::platform()['dark'];
 
-        return $this->pdfResponse($request, $validated, (string) config('app.name'), $color, \App\Support\Contrast::on($color), null);
+        return $this->pdfResponse($request, $validated, (string) config('app.name'), $color, \App\Support\Palette::on($color), null);
     }
 
     public const PDF_COLUMNS = 8;

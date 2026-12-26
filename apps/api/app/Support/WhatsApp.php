@@ -205,7 +205,7 @@ class WhatsApp
         return self::conversationByPhone($tenant->id, $phone);
     }
 
-    public static function blocker(Tenant $tenant, ?Customer $customer, string $kind): ?string
+    public static function blocker(Tenant $tenant, ?Customer $customer, string $kind, bool $promotion = false, ?array $template = null): ?string
     {
         if (in_array($kind, self::EMAIL_ONLY_KINDS, true)) {
             return 'Este aviso solo sale por correo.';
@@ -225,21 +225,25 @@ class WhatsApp
             return 'El cliente no tiene un celular registrado.';
         }
 
-        if (!self::consentAllows($tenant, $customer->id)) {
+        if ($promotion && !Promotions::allowed($customer->id, 'whatsapp')) {
+            return Promotions::NO_CONSENT['whatsapp'];
+        }
+
+        if (!$promotion && !self::consentAllows($tenant, $customer->id)) {
             return 'El cliente no aceptó recibir mensajes por WhatsApp.';
         }
 
         $config = self::config($tenant->id);
 
-        if (!self::windowOpen(self::conversationByPhone($tenant->id, $phone))) {
-            $template = self::template($config, $kind);
+        if ($template || !self::windowOpen(self::conversationByPhone($tenant->id, $phone))) {
+            $template ??= self::template($config, $kind);
 
             if (!$template) {
                 return 'Pasaron más de 24 horas desde que el cliente escribió y este aviso no tiene una plantilla aprobada de WhatsApp.';
             }
 
             if ($why = WhatsAppTemplates::check($tenant, $config, $template['name'], $template['language'])) {
-                return 'Pasaron más de 24 horas desde que el cliente escribió. ' . $why;
+                return $promotion ? $why : 'Pasaron más de 24 horas desde que el cliente escribió. ' . $why;
             }
         }
 
@@ -258,7 +262,7 @@ class WhatsApp
         }
 
         $status = $scheduled && Carbon::parse($scheduled)->isFuture() ? 'scheduled' : 'queued';
-        $id = (string) Str::uuid();
+        $id = $data['id'] ?? (string) Str::uuid();
 
         DB::table('messages')->insertOrIgnore([
             'id'           => $id,
@@ -301,10 +305,12 @@ class WhatsApp
         $customer = $message->customer_id ? Customer::find($message->customer_id) : null;
         $phone = self::phone($customer?->phone ?? $message->to_address);
 
+        $promotion = Promotions::is($message);
         $stop = match (true) {
             !$tenant || !$config || !self::connected($message->tenant_id) => 'No enviado: tu empresa aún no conecta WhatsApp (Configuración → Mensajes → WhatsApp).',
             $phone === ''                                                => 'No enviado: el cliente no tiene un celular registrado.',
-            $customer && !self::consentAllows($tenant, $customer->id)    => 'No enviado: el cliente no aceptó recibir mensajes por WhatsApp.',
+            $promotion && !Promotions::allowed($customer?->id, 'whatsapp') => 'No enviado: el cliente no aceptó recibir promociones por WhatsApp.',
+            !$promotion && $customer && !self::consentAllows($tenant, $customer->id) => 'No enviado: el cliente no aceptó recibir mensajes por WhatsApp.',
             ($capped = MessageQuota::reached($tenant, 'whatsapp'))      => MessageQuota::stopReason($tenant, 'whatsapp'),
             default                                                      => null,
         };
@@ -412,7 +418,7 @@ class WhatsApp
         $tenant = Tenant::find($message->tenant_id);
         $customer = $message->customer_id ? Customer::find($message->customer_id) : null;
 
-        if (!$tenant || !$customer) {
+        if (!$tenant || !$customer || (Promotions::is($message) && !Promotions::allowed($customer->id, 'email'))) {
             return null;
         }
 
@@ -595,6 +601,16 @@ class WhatsApp
             'unread'          => DB::raw('unread + 1'),
             'status'          => $conversation->status === 'closed' ? 'open' : $conversation->status,
         ]);
+
+        if (in_array($type, ['text', 'button', 'interactive'], true) && Promotions::asksToStop($body)) {
+            try {
+                Promotions::stopFromWhatsApp($tenant, DB::table('whatsapp_conversations')->where('id', $conversation->id)->first());
+            } catch (\Throwable $e) {
+                report($e);
+            }
+
+            return $row;
+        }
 
         try {
             Assistant::handle($tenant, DB::table('whatsapp_conversations')->where('id', $conversation->id)->first(), $row);

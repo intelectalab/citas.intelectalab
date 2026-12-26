@@ -38,8 +38,52 @@ components:
   schemas:
     AutomationsPayload:
       type: object
-      required: [automations, coupons, variables, email, whatsapp, retries, inactive_days, booked_days, history, month]
+      required: [items, types, hours, automations, wa_templates, wa_variables, coupons, variables, email, whatsapp, retries, inactive_days, booked_days, history, month]
       properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutomationItem'
+        types:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key:
+                $ref: '#/components/schemas/AutomationType'
+              label:
+                type: string
+        hours:
+          type: object
+          required: [from, until]
+          properties:
+            from:
+              type: number
+            until:
+              type: number
+        wa_templates:
+          type: array
+          items:
+            type: object
+            required: [name, language, body]
+            properties:
+              name:
+                type: string
+              language:
+                type: string
+              body:
+                type: string
+        wa_variables:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
         automations:
           type: array
           items:
@@ -104,8 +148,16 @@ components:
               type: number
     Automation:
       type: object
-      required: [id, key, label, when, daily, active, subject, body, coupon_id, coupon_code, send_time, delay_minutes, repeat_days, channel, condition, enabled_at, results]
+      required: [id, key, label, when, daily, active, subject, body, coupon_id, coupon_code, send_time, delay_minutes, repeat_days, channel, condition, enabled_at, results, wa_template, wa_language, wa_params]
       properties:
+        wa_template:
+          type: string
+        wa_language:
+          type: string
+        wa_params:
+          type: array
+          items:
+            type: string
         id:
           type: string
         key:
@@ -156,6 +208,47 @@ components:
             last_sent_at:
               type: string
               nullable: true
+    AutomationItem:
+      type: object
+      required: [id, origin, origin_label, type, type_label, name, when, timing, trigger_event, channel, is_active, sent_30_days, booked, blocked_reason, can_edit]
+      properties:
+        id:
+          type: string
+        origin:
+          type: string
+          enum: [base, custom, message, survey]
+        origin_label:
+          type: string
+        type:
+          $ref: '#/components/schemas/AutomationType'
+        type_label:
+          type: string
+        name:
+          type: string
+        when:
+          type: string
+        timing:
+          type: string
+          nullable: true
+        trigger_event:
+          type: string
+        channel:
+          $ref: '#/components/schemas/AutomationChannel'
+        is_active:
+          type: boolean
+        sent_30_days:
+          type: number
+        booked:
+          type: number
+          nullable: true
+        blocked_reason:
+          type: string
+          nullable: true
+        can_edit:
+          type: boolean
+    AutomationType:
+      type: string
+      enum: [citas, opiniones, volver, fidelizar, cobros]
     AutomationRun:
       type: object
       required: [id, automation, customer, result, result_label, reason, channel, at]

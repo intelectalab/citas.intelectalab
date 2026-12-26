@@ -42,7 +42,7 @@ export default function ProfessionalPerformance({ professionalId, color }: { pro
           <div className="relative h-36 flex items-end gap-[3px]" role="img" aria-label="Producción de cada día de los últimos 30 días">
             {data.days.map((d) => (
               <div key={d.date} className="flex-1 h-full flex items-end group relative min-w-0" data-day={d.date}>
-                <div className="w-full rounded-t-sm group-hover:opacity-80 transition-opacity" style={{ height: `${d.amount > 0 ? Math.max(3, (d.amount / max) * 100) : 1.5}%`, backgroundColor: d.amount > 0 ? tint : '#E2E8F0' }} />
+                <div className="w-full rounded-t-sm group-hover:opacity-80 transition-opacity" style={{ height: `${d.amount > 0 ? Math.max(3, (d.amount / max) * 100) : 1.5}%`, backgroundColor: d.amount > 0 ? tint : 'var(--color-slate-200)' }} />
                 <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-1 hidden group-hover:block whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white shadow z-10">
                   {dayLabel(d.date, { day: 'numeric', month: 'short' })}: {formatMoney(d.amount)}
                 </span>

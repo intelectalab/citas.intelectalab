@@ -121,14 +121,20 @@ class PlanTransfers
         return self::config();
     }
 
-    public static function pendingFor(string $subscriptionId): ?object
+    private static function sent(string $subscriptionId, bool $topup = false)
     {
-        return DB::table('plan_payments')->where('subscription_id', $subscriptionId)->where('kind', 'transfer')->where('status', 'review')->orderByDesc('created_at')->first();
+        return DB::table('plan_payments')->where('subscription_id', $subscriptionId)->where('kind', 'transfer')
+            ->whereRaw("coalesce(intent, '') " . ($topup ? '=' : '<>') . ' ?', [WalletTopups::INTENT]);
+    }
+
+    public static function pendingFor(string $subscriptionId, bool $topup = false): ?object
+    {
+        return self::sent($subscriptionId, $topup)->where('status', 'review')->orderByDesc('created_at')->first();
     }
 
     public static function lastRejected(string $subscriptionId): ?object
     {
-        $transfers = DB::table('plan_payments')->where('subscription_id', $subscriptionId)->where('kind', 'transfer');
+        $transfers = self::sent($subscriptionId);
         $last = (clone $transfers)->where('status', 'rejected')->orderByDesc('reviewed_at')->orderByDesc('created_at')->first();
 
         if (!$last) {
@@ -153,15 +159,7 @@ class PlanTransfers
             throw ValidationException::withMessages(['voucher' => 'Ya enviaste un comprobante que estamos revisando. Espera la respuesta antes de enviar otro.']);
         }
 
-        if (!preg_match('#^data:(image/(png|jpe?g|webp)|application/pdf);base64,([A-Za-z0-9+/=]+)$#', $values['voucher'], $match)) {
-            throw ValidationException::withMessages(['voucher' => 'Sube una foto (PNG, JPG o WEBP) o un PDF del comprobante.']);
-        }
-
-        $bytes = base64_decode($match[3], true);
-
-        if ($bytes === false || strlen($bytes) > self::MAX_VOUCHER) {
-            throw ValidationException::withMessages(['voucher' => 'El comprobante pesa demasiado: usa uno de menos de 5 MB (una captura basta).']);
-        }
+        [$bytes, $extension] = self::readVoucher($values['voucher']);
 
         $plan = !empty($values['plan_id']) ? SaaSPlan::whereKey($values['plan_id'])->firstOrFail() : ($subscription->pending_plan_id ? SaaSPlan::whereKey($subscription->pending_plan_id)->first() : $subscription->plan);
         abort_unless($plan instanceof SaaSPlan, 422, 'Ese plan ya no existe.');
@@ -185,22 +183,85 @@ class PlanTransfers
             $amount = Cancellations::chargeFor($subscription, $plan, $cycle);
         }
 
-        $id = (string) Str::uuid();
+        return self::store($subscription, $user, $account, $bytes, $extension, $values, [
+            'plan_id'       => $plan->id,
+            'billing_cycle' => $cycle,
+            'amount'        => $amount,
+            'currency'      => substr($plan->currency ?? 'PEN', 0, 3),
+        ] + ($intent ? ['intent' => $intent] : []));
+    }
+
+    public static function reportTopup(Subscription $subscription, User $user, string $amount, array $meta, array $values): object
+    {
+        abort_unless(self::enabled(), 422, 'La plataforma no recibe pagos por transferencia por ahora.');
+        $account = self::account($values['method_id']);
+
+        if (!$account) {
+            throw ValidationException::withMessages(['method_id' => 'Elige a dónde pagaste.']);
+        }
+
+        if (($account['currency'] ?? MessageRates::CURRENCY) !== MessageRates::CURRENCY) {
+            throw ValidationException::withMessages(['method_id' => 'El saldo se recarga en soles: elige una cuenta en soles, Yape o Plin.']);
+        }
+
+        [$bytes, $extension] = self::readVoucher($values['voucher']);
+
+        return DB::transaction(function () use ($subscription, $user, $amount, $meta, $values, $account, $bytes, $extension) {
+            DB::table('subscriptions')->where('id', $subscription->id)->lockForUpdate()->value('id');
+
+            if (self::pendingFor($subscription->id, true)) {
+                throw ValidationException::withMessages(['voucher' => 'Ya enviaste el comprobante de una recarga y lo estamos revisando. Espera la respuesta antes de enviar otro.']);
+            }
+
+            $used = DB::table('plan_payments')->where('kind', 'transfer')->where('method_id', $account['id'])
+                ->where('operation_number', mb_substr(trim($values['operation_number']), 0, 60))
+                ->where('subscription_id', $subscription->id)->whereIn('status', ['review', 'paid'])->exists();
+
+            if ($used) {
+                throw ValidationException::withMessages(['operation_number' => 'Ese número de operación ya lo usaste en otro pago.']);
+            }
+
+            return self::store($subscription, $user, $account, $bytes, $extension, $values, [
+                'plan_id'       => $subscription->plan_id,
+                'billing_cycle' => $subscription->billing_cycle ?: 'monthly',
+                'amount'        => $amount,
+                'currency'      => MessageRates::CURRENCY,
+                'intent'        => WalletTopups::INTENT,
+                'meta'          => json_encode($meta),
+            ]);
+        });
+    }
+
+    private static function readVoucher(string $voucher): array
+    {
+        if (!preg_match('#^data:(image/(png|jpe?g|webp)|application/pdf);base64,([A-Za-z0-9+/=]+)$#', $voucher, $match)) {
+            throw ValidationException::withMessages(['voucher' => 'Sube una foto (PNG, JPG o WEBP) o un PDF del comprobante.']);
+        }
+
+        $bytes = base64_decode($match[3], true);
+
+        if ($bytes === false || strlen($bytes) > self::MAX_VOUCHER) {
+            throw ValidationException::withMessages(['voucher' => 'El comprobante pesa demasiado: usa uno de menos de 5 MB (una captura basta).']);
+        }
+
         $extension = $match[1] === 'application/pdf' ? 'pdf' : ($match[2] === 'jpeg' ? 'jpg' : $match[2]);
         Uploads::assertBytes($bytes, $extension, 'voucher');
+
+        return [$bytes, $extension];
+    }
+
+    private static function store(Subscription $subscription, User $user, array $account, string $bytes, string $extension, array $values, array $extra): object
+    {
+        $id = (string) Str::uuid();
         $path = "plan-vouchers/{$subscription->tenant_id}/{$id}.{$extension}";
         \App\Support\Files::disk()->put($path, $bytes);
 
-        DB::table('plan_payments')->insert([
+        DB::table('plan_payments')->insert($extra + [
             'id'               => $id,
             'tenant_id'        => $subscription->tenant_id,
             'subscription_id'  => $subscription->id,
-            'plan_id'          => $plan->id,
-            'billing_cycle'    => $cycle,
             'kind'             => 'transfer',
             'status'           => 'review',
-            'amount'           => $amount,
-            'currency'         => substr($plan->currency ?? 'PEN', 0, 3),
             'provider'         => 'transfer',
             'method_id'        => $account['id'],
             'method_label'     => mb_substr(self::label($account), 0, 120),
@@ -210,7 +271,7 @@ class PlanTransfers
             'created_by'       => $user->id,
             'created_at'       => now(),
             'updated_at'       => now(),
-        ] + ($intent ? ['intent' => $intent] : []));
+        ]);
 
         return DB::table('plan_payments')->where('id', $id)->first();
     }
@@ -227,6 +288,13 @@ class PlanTransfers
         abort_unless($row->status === 'review', 422, 'Este comprobante ya fue revisado.');
 
         $subscription = Subscription::findOrFail($row->subscription_id);
+
+        if (WalletTopups::is($row)) {
+            WalletTopups::applyPaid($subscription, $row, (string) $row->operation_number, "Transferencia a {$row->method_label}", $reviewer->id);
+
+            return DB::table('plan_payments')->where('id', $row->id)->first();
+        }
+
         $invoice = ($row->intent ?? null) === 'yearly_now'
             ? Subscriptions::recordYearlyNow($subscription->load('plan'), SaaSPlan::findOrFail($row->plan_id), (float) $row->amount, ['reference' => $row->operation_number])
             : Subscriptions::recordPayment($subscription, [
@@ -258,6 +326,12 @@ class PlanTransfers
             'status' => 'rejected', 'message' => mb_substr($reason, 0, 255), 'reviewed_by' => $reviewer->id, 'reviewed_at' => now(), 'updated_at' => now(),
         ]);
         abort_unless($rejected > 0, 422, 'Este comprobante ya fue revisado.');
+
+        if (WalletTopups::is($row)) {
+            MessageWallet::tell($row->tenant_id, 'wallet.topup_failed', 'No pudimos confirmar tu recarga', "{$reason} Tu plan sigue igual. Revisa los datos y vuelve a enviar tu comprobante desde Saldo para correos.", "transfer-no:{$row->id}");
+
+            return DB::table('plan_payments')->where('id', $row->id)->first();
+        }
 
         self::notify($row->tenant_id, 'subscription.charge_failed', 'No pudimos confirmar tu pago', "{$reason} Revisa los datos y vuelve a enviar tu comprobante desde Tu plan.", "transfer-no:{$row->id}");
 
@@ -291,8 +365,9 @@ class PlanTransfers
             'status'           => $row->status,
             'amount'           => round((float) $row->amount, 2),
             'currency'         => $row->currency,
-            'plan'             => $plan?->name,
-            'billing_cycle'    => $row->billing_cycle,
+            'plan'             => WalletTopups::is($row) ? WalletTopups::NAME : $plan?->name,
+            'topup'            => WalletTopups::is($row) ? true : null,
+            'billing_cycle'    => WalletTopups::is($row) ? null : $row->billing_cycle,
             'method'           => $row->method_label,
             'operation_number' => $row->operation_number,
             'paid_on'          => $row->paid_on ? Carbon::parse($row->paid_on)->format('Y-m-d') : null,
@@ -303,7 +378,7 @@ class PlanTransfers
             'tenant'           => $tenant ? ['id' => $tenant->id, 'name' => $tenant->name] : null,
             'voucher_type'     => $row->voucher_path && str_ends_with($row->voucher_path, '.pdf') ? 'pdf' : 'image',
             'yearly_now'       => ($row->intent ?? null) === 'yearly_now' ? true : null,
-            'period'           => $row->status === 'review' && ($subscription = \App\Models\Subscription::find($row->subscription_id))
+            'period'           => $row->status === 'review' && !WalletTopups::is($row) && ($subscription = \App\Models\Subscription::find($row->subscription_id))
                 ? array_map(fn ($date) => $date->setTimezone(\App\Models\Tenant::find($row->tenant_id)?->zone() ?? config('app.timezone'))->format('Y-m-d'), ($row->intent ?? null) === 'yearly_now' ? [now(), now()->addYear()] : Subscriptions::periodFor($subscription, $row->billing_cycle, $row->paid_on ? Carbon::parse($row->paid_on)->endOfDay()->min(now()) : now()))
                 : null,
         ], fn ($value) => $value !== null);

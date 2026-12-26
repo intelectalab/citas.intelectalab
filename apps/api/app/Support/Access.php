@@ -218,6 +218,10 @@ class Access
             'view' => 'Ver los artículos del blog de la empresa, publicados y borradores',
             'edit' => 'Escribir, cambiar, publicar y eliminar artículos del blog de la empresa',
         ]],
+        'wallet' => ['label' => 'Saldo para correos', 'module' => null, 'actions' => [
+            'view'  => 'Ver el saldo para correos de campaña y sus movimientos',
+            'topup' => 'Recargar el saldo y cambiar el aviso de saldo bajo y la recarga automática',
+        ]],
         'marketplace' => ['label' => 'Marketplace', 'module' => null, 'actions' => [
             'view'  => 'Ver la ficha del negocio en el marketplace, sus reseñas y las reservas que llegaron por ahí',
             'edit'  => 'Publicar o quitar el negocio del marketplace y cambiar su ficha, fotos y ubicación',
@@ -305,6 +309,7 @@ class Access
         'blog'             => ['section' => 'marketing', 'screens' => ['Blog'], 'short' => ['view' => 'Ver', 'edit' => 'Escribir y publicar']],
         'marketplace'      => ['section' => 'marketing', 'screens' => ['Configuración → Marketplace'], 'short' => ['view' => 'Ver', 'edit' => 'Publicar y cambiar la ficha', 'reply' => 'Responder reseñas']],
         'messages'         => ['section' => 'marketing', 'screens' => ['Mensajes'], 'short' => ['view' => 'Ver', 'create' => 'Escribir', 'edit' => 'Cambiar, cancelar y reintentar', 'reply' => 'Responder WhatsApp']],
+        'wallet'           => ['section' => 'marketing', 'screens' => ['Saldo para correos'], 'short' => ['view' => 'Ver', 'topup' => 'Recargar']],
         'coupons'          => ['section' => 'marketing', 'screens' => ['Cupones'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar', 'delete' => 'Eliminar']],
         'branches'         => ['section' => 'company', 'screens' => ['Sedes'], 'short' => ['view' => 'Ver', 'create' => 'Crear', 'edit' => 'Cambiar']],
         'company'          => ['section' => 'company', 'screens' => ['Empresa'], 'short' => ['view' => 'Ver', 'edit' => 'Cambiar']],

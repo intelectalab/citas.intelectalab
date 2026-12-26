@@ -4,6 +4,7 @@ import { unstable_cache } from 'next/cache';
 import { headers } from 'next/headers';
 import { API_URL } from './web';
 import type { SiteHost } from './tenantHost';
+import type { PlatformConfig } from '@/hooks/usePlatform';
 
 const SERVER_API = process.env.API_INTERNAL_URL || API_URL;
 
@@ -51,5 +52,13 @@ export async function webFind<T>(path: string): Promise<T | null> {
 export async function webGet<T>(path: string): Promise<T | null> {
   return webFind<T>(path).catch(orNull);
 }
+
+const PLATFORM_WAIT = 1500;
+
+export const platformConfig = cache(async (): Promise<PlatformConfig | null> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), PLATFORM_WAIT); });
+  return Promise.race([webGet<PlatformConfig>('/platform').catch(() => null), late]).finally(() => clearTimeout(timer));
+});
 
 export const siteOfSlug = (slug: string) => webGet<SiteHost>(`/public/sites?slug=${encodeURIComponent(slug)}`);

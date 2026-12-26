@@ -12,7 +12,7 @@ export default function ListingError({ error, retry }: { error: Error & { digest
   }, [error]);
 
   return (
-    <div data-listing-error className="min-h-screen bg-[#F2F2F2] flex items-center justify-center px-4">
+    <div data-listing-error className="min-h-screen bg-app flex items-center justify-center px-4">
       <div className="w-full max-w-lg bg-white rounded-3xl border border-slate-200 shadow-sm p-8 sm:p-10 text-center">
         <div className="mx-auto mb-6 w-16 h-16 rounded-2xl bg-brand-soft/25 text-brand-accent flex items-center justify-center">
           <TriangleAlert size={30} />

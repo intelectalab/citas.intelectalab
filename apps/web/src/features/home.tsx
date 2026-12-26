@@ -108,7 +108,7 @@ export default function HomePage() {
 
   if (!hasActiveSubscription) {
     return (
-      <div className="max-w-7xl mx-auto space-y-6 pb-10 font-sans text-[#1F2937]">
+      <div className="max-w-7xl mx-auto space-y-6 pb-10 font-sans text-ink">
         <div className="p-4 bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl flex items-center gap-3 text-xs font-semibold">
           <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600" />
           <span>Tu empresa no cuenta con un plan o suscripción activa. Elige uno para seguir usando el sistema.</span>
@@ -191,7 +191,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 pb-10 font-sans text-[#1F2937]" data-dashboard={data ? 'ready' : 'loading'}>
+    <div className="max-w-7xl mx-auto space-y-8 pb-10 font-sans text-ink" data-dashboard={data ? 'ready' : 'loading'}>
       <AnnouncementsBar />
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pt-2 pb-2 border-b border-slate-200/60">
         <div className="space-y-1">

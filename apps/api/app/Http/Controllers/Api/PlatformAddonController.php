@@ -35,6 +35,8 @@ class PlatformAddonController extends Controller
             'monthly_price'      => 'required|numeric|min:0|max:99999',
             'currency'           => 'nullable|string|size:3',
             'module_key'         => ['nullable', 'string', Rule::exists('saas_modules', 'key')],
+            'module_keys'        => 'nullable|array|max:20',
+            'module_keys.*'      => ['string', 'distinct', Rule::exists('saas_modules', 'key')],
             'limit_key'          => ['nullable', Rule::in(array_keys(Addons::LIMITS))],
             'limit_amount'       => 'nullable|integer|min:0|max:100000',
             'max_quantity'       => 'required|integer|min:1|max:100',
@@ -45,9 +47,12 @@ class PlatformAddonController extends Controller
             'monthly_price.required' => 'Escribe el precio mensual.',
             'code.regex'             => 'Usa solo letras minúsculas, números y guiones (por ejemplo sede-adicional).',
             'code.unique'            => 'Ya hay un complemento con ese código.',
+            'module_keys.*.exists'   => 'Uno de los módulos elegidos ya no existe.',
         ]);
 
-        if (empty($values['module_key']) && (empty($values['limit_key']) || empty($values['limit_amount']))) {
+        $keys = Addons::keysOf((object) ['module_key' => $values['module_key'] ?? null, 'module_keys' => $values['module_keys'] ?? []]);
+
+        if (!$keys && (empty($values['limit_key']) || empty($values['limit_amount']))) {
             throw ValidationException::withMessages(['limit_key' => 'Elige qué amplía el complemento (por ejemplo «Sedes» y cuántas) o qué módulo enciende.']);
         }
 
@@ -57,7 +62,8 @@ class PlatformAddonController extends Controller
             'description'        => $values['description'] ?? null,
             'monthly_price'      => round((float) $values['monthly_price'], 2),
             'currency'           => strtoupper($values['currency'] ?? 'PEN'),
-            'module_key'         => $values['module_key'] ?? null,
+            'module_key'         => count($keys) === 1 ? $keys[0] : null,
+            'module_keys'        => json_encode(count($keys) > 1 ? $keys : []),
             'limit_key'          => $values['limit_key'] ?? null,
             'limit_amount'       => (int) ($values['limit_key'] ?? null ? ($values['limit_amount'] ?? 0) : 0),
             'max_quantity'       => (int) $values['max_quantity'],
@@ -66,10 +72,18 @@ class PlatformAddonController extends Controller
         ];
     }
 
+    private function notRetired(string $code, string $status): void
+    {
+        if ($status === 'active' && in_array($code, Addons::RETIRED, true)) {
+            throw ValidationException::withMessages(['status' => 'Este complemento está retirado: los mensajes de WhatsApp los cobra Meta a cada negocio y no se pueden vender aquí.']);
+        }
+    }
+
     public function store(Request $request)
     {
         $values = $this->validated($request);
         $values['code'] ??= Str::slug($values['name']);
+        $this->notRetired($values['code'], $values['status']);
 
         if (DB::table('saas_addons')->where('code', $values['code'])->exists()) {
             $values['code'] .= '-' . Str::lower(Str::random(4));
@@ -88,10 +102,12 @@ class PlatformAddonController extends Controller
         abort_if(!$row, 404, 'Ese complemento no existe.');
         $values = $this->validated($request, $addon);
         $values['code'] ??= $row->code;
+        $this->notRetired($row->code, $values['status']);
+        $this->notRetired($values['code'], $values['status']);
         DB::table('saas_addons')->where('id', $addon)->update($values + ['updated_at' => now()]);
         [$before, $after] = Audit::changed(
-            ['name' => $row->name, 'price_monthly' => (float) $row->monthly_price, 'status' => $row->status, 'max_quantity' => (int) $row->max_quantity],
-            ['name' => $values['name'], 'price_monthly' => $values['monthly_price'], 'status' => $values['status'], 'max_quantity' => $values['max_quantity']],
+            ['name' => $row->name, 'price_monthly' => (float) $row->monthly_price, 'status' => $row->status, 'max_quantity' => (int) $row->max_quantity, 'modules' => Addons::keysOf($row)],
+            ['name' => $values['name'], 'price_monthly' => $values['monthly_price'], 'status' => $values['status'], 'max_quantity' => $values['max_quantity'], 'modules' => Addons::keysOf((object) $values)],
         );
         Audit::log($request, 'platform.addon_updated', ['entity_type' => 'addon', 'entity_id' => $addon, 'entity_label' => $values['name'], 'before' => $before ?: null, 'after' => $after ?: null]);
 

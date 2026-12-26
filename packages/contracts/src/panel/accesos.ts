@@ -629,6 +629,7 @@ export interface components {
             account_type: "staff" | "customer";
             idle_minutes: number | null;
             help_enabled?: boolean;
+            wallet_enabled?: boolean;
             must_change_password: boolean;
             theme?: string | null;
             platform_pending?: {
@@ -1030,6 +1031,15 @@ export interface components {
         Ok: {
             ok: boolean;
         };
+        BrandColors: {
+            soft?: string;
+            pair?: boolean;
+            /** @enum {string} */
+            source?: "own" | "rubro" | "platform";
+            primary: string;
+            accent: string;
+            menu: string;
+        };
         TenantBranding: {
             primary: string | null;
             accent: string | null;
@@ -1037,8 +1047,15 @@ export interface components {
             short_name: string | null;
             logo_url: string | null;
             logo_dark_url: string | null;
+            colors?: components["schemas"]["BrandColors"];
         };
         PlanAddonsInfo: {
+            pending?: {
+                id: string;
+                name: string;
+                price: number;
+                currency: string;
+            }[];
             mine: {
                 id: string;
                 name: string;
@@ -1117,6 +1134,7 @@ export interface components {
             } | null;
         };
         TransferPayment: {
+            topup?: boolean;
             id: string;
             /** @enum {string} */
             status: "review" | "paid" | "rejected";

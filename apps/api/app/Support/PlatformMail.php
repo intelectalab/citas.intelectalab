@@ -145,7 +145,7 @@ class PlatformMail
             return EmailDesign::render($tenant, $body, null, '');
         }
 
-        $color = (string) (PlatformSetting::value('accent_color') ?: '#10B981');
+        $color = Palette::platform()['dark'];
         $name = e(self::productName());
         $logo = $logoSrc ?? PlatformLook::productLogoData(true);
         $head = $logo ? '<img src="' . e($logo) . '" alt="' . $name . '" style="display:block;height:32px;width:auto;border:0">' : $name;
@@ -154,7 +154,7 @@ class PlatformMail
             . '<body style="margin:0;padding:24px 12px;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#1f2937">'
             . '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0">'
             . '<div style="height:6px;background:' . e($color) . ';font-size:0;line-height:0">&nbsp;</div>'
-            . '<div style="padding:24px 28px 0;font-size:17px;font-weight:bold;color:#002D5A">' . $head . '</div>'
+            . '<div style="padding:24px 28px 0;font-size:17px;font-weight:bold;color:' . $color . '">' . $head . '</div>'
             . '<div style="padding:20px 28px 10px;font-size:15px;line-height:1.6">' . RichText::email($body, Contrast::readable($color)) . '</div>'
             . '</div></body></html>';
     }

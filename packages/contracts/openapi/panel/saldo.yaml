@@ -1,0 +1,444 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Saldo para correos
+  version: 1.0.0
+  description: Saldo prepagado para correos de campaña, sus recargas y las tarifas que edita la consola. WhatsApp lo cobra Meta y no se descuenta. Los montos viajan como texto para no perder decimales. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /wallet:
+    get:
+      operationId: showWallet
+      summary: Saldo para correos, con lo que se puede recargar
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Wallet'}
+  /wallet/moves:
+    get:
+      operationId: listWalletMoves
+      summary: Movimientos del saldo
+      parameters:
+        - {in: query, name: cursor, schema: {type: integer}}
+        - {in: query, name: from, schema: {type: string}}
+        - {in: query, name: to, schema: {type: string}}
+        - {in: query, name: kind, schema: {type: string}}
+        - {in: query, name: limit, schema: {type: integer}}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WalletMoves'}
+  /wallet/settings:
+    put:
+      operationId: updateWalletSettings
+      summary: Aviso de saldo bajo y recarga automática
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WalletSettingsInput'}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Wallet'}
+  /wallet/transfer:
+    get:
+      operationId: walletTransferOptions
+      summary: Cuentas para recargar con Yape, Plin o transferencia
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WalletTransferOptions'}
+  /wallet/topups:
+    post:
+      operationId: createTopup
+      summary: Recargar el saldo. Exige la cabecera Idempotency-Key
+      parameters:
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TopupInput'}
+      responses:
+        '201':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TopupResult'}
+  /wallet/topups/{payment}/confirm:
+    post:
+      operationId: confirmTopup
+      summary: Confirmar la recarga pagada con Culqi
+      parameters:
+        - {in: path, name: payment, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TopupConfirm'}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentResult'}
+  /wallet/quote:
+    post:
+      operationId: quoteMessages
+      summary: Cuánto costaría un envío
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QuoteInput'}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessageQuote'}
+  /admin/message-rates:
+    get:
+      operationId: listMessageRates
+      summary: Tarifas vigentes, historial y ajustes de recarga
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessageRates'}
+    post:
+      operationId: createMessageRate
+      summary: Guardar una tarifa nueva
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MessageRateInput'}
+      responses:
+        '201':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessageRate'}
+  /admin/message-settings:
+    put:
+      operationId: updateMessageSettings
+      summary: Encender el saldo y cambiar montos de recarga
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TopupSettings'}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TopupSettings'}
+  /admin/message-wallets:
+    get:
+      operationId: listMessageWallets
+      summary: Saldo de los negocios
+      parameters:
+        - {in: query, name: search, schema: {type: string}}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformWallets'}
+  /admin/tenants/{tenant}/wallet:
+    get:
+      operationId: showTenantWallet
+      summary: Saldo y movimientos de un negocio
+      parameters:
+        - {in: path, name: tenant, required: true, schema: {type: string}}
+        - {in: query, name: cursor, schema: {type: integer}}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TenantWallet'}
+  /admin/tenants/{tenant}/wallet/adjust:
+    post:
+      operationId: adjustTenantWallet
+      summary: Saldo de cortesía o ajuste con motivo
+      parameters:
+        - {in: path, name: tenant, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdjustInput'}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TenantWallet'}
+components:
+  schemas:
+    WalletIncluded:
+      type: object
+      required: [limit, used, left]
+      properties:
+        limit: {type: integer}
+        used: {type: integer}
+        left: {type: integer}
+    WalletOptions:
+      type: object
+      required: [quick, min, max, card, link, transfer]
+      properties:
+        quick: {type: array, items: {type: integer}}
+        min: {type: integer}
+        max: {type: integer}
+        card: {type: object, nullable: true, required: [brand, last4], properties: {brand: {type: string, nullable: true}, last4: {type: string, nullable: true}}}
+        link: {type: boolean}
+        transfer: {type: boolean}
+    Topup:
+      type: object
+      required: [payment_id, status, amount, currency, method, message, checkout_url, created_at]
+      properties:
+        payment_id: {type: string}
+        status: {type: string, enum: [pending, review, paid, failed, rejected, cancelled, expired]}
+        amount: {type: string}
+        currency: {type: string}
+        method: {type: string}
+        message: {type: string, nullable: true}
+        checkout_url: {type: string, nullable: true}
+        created_at: {type: string}
+    Wallet:
+      type: object
+      required: [currency, balance, reserved, available, low_alert_at, auto_topup, auto_below, auto_amount, auto_month_max, paused, email_price, included, own_email, options, topups, can_topup]
+      properties:
+        currency: {type: string}
+        balance: {type: string}
+        reserved: {type: string}
+        available: {type: string}
+        low_alert_at: {type: string}
+        auto_topup: {type: boolean}
+        auto_below: {type: string, nullable: true}
+        auto_amount: {type: string, nullable: true}
+        auto_month_max: {type: string, nullable: true}
+        paused: {type: boolean}
+        email_price: {type: string, nullable: true}
+        included: {$ref: '#/components/schemas/WalletIncluded'}
+        own_email: {type: boolean}
+        options: {type: object, nullable: true, allOf: [{$ref: '#/components/schemas/WalletOptions'}]}
+        topups: {type: array, items: {$ref: '#/components/schemas/Topup'}}
+        can_topup: {type: boolean}
+    WalletMove:
+      type: object
+      required: [id, kind, amount, balance_after, label, note, created_at]
+      properties:
+        id: {type: string}
+        kind: {type: string, enum: [topup, charge, refund, bonus, adjust]}
+        amount: {type: string}
+        balance_after: {type: string}
+        label: {type: string}
+        note: {type: string, nullable: true}
+        created_at: {type: string}
+    WalletMoves:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/WalletMove'}}
+        next_cursor: {type: string, nullable: true}
+    WalletSettingsInput:
+      type: object
+      properties:
+        low_alert_at: {type: number}
+        auto_topup: {type: boolean}
+        auto_below: {type: number, nullable: true}
+        auto_amount: {type: number, nullable: true}
+        auto_month_max: {type: number, nullable: true}
+    WalletAccount:
+      type: object
+      required: [id, type, label]
+      properties:
+        id: {type: string}
+        type: {type: string, enum: [bank, yape, plin]}
+        label: {type: string}
+        holder: {type: string}
+        bank: {type: string}
+        currency: {type: string}
+        account_number: {type: string}
+        cci: {type: string}
+        phone: {type: string}
+        qr: {type: string}
+    WalletTransferOptions:
+      type: object
+      required: [review_text, accounts]
+      properties:
+        review_text: {type: string}
+        accounts: {type: array, items: {$ref: '#/components/schemas/WalletAccount'}}
+    TopupInput:
+      type: object
+      required: [amount, method]
+      properties:
+        amount: {type: number}
+        method: {type: string, enum: [link, card, transfer]}
+        method_id: {type: string}
+        operation_number: {type: string}
+        paid_on: {type: string}
+        voucher: {type: string}
+    TopupCulqi:
+      type: object
+      required: [public_key, script, title, amount, currency, payment_id]
+      properties:
+        public_key: {type: string}
+        script: {type: string}
+        title: {type: string}
+        description: {type: string}
+        amount: {type: integer}
+        currency: {type: string}
+        email: {type: string, nullable: true}
+        action: {type: string}
+        payment_id: {type: string}
+    TopupResult:
+      type: object
+      required: [payment_id, status, checkout_url, message]
+      properties:
+        payment_id: {type: string}
+        status: {type: string, enum: [paid, pending, review]}
+        checkout_url: {type: string, nullable: true}
+        message: {type: string, nullable: true}
+        culqi: {$ref: '#/components/schemas/TopupCulqi'}
+    TopupConfirm:
+      type: object
+      required: [token]
+      properties:
+        token: {type: string}
+    PaymentResult:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string}
+        checkout_url: {type: string}
+        status: {type: string}
+    QuoteInput:
+      type: object
+      required: [channel, category, count]
+      properties:
+        channel: {type: string, enum: [email, whatsapp]}
+        category: {type: string, enum: [marketing, utility, service, authentication]}
+        count: {type: integer}
+    MessageQuote:
+      type: object
+      required: [channel, category, billing, currency, unit_price, count, included, included_left, included_limit, to_pay, total, available, after, missing, enough, approximate, breakeven_appointments]
+      properties:
+        channel: {type: string}
+        category: {type: string}
+        billing: {type: string, enum: [meta, wallet, own, free]}
+        currency: {type: string}
+        unit_price: {type: string}
+        count: {type: integer}
+        included: {type: integer}
+        included_left: {type: integer}
+        included_limit: {type: integer}
+        to_pay: {type: integer}
+        total: {type: string}
+        available: {type: string}
+        after: {type: string}
+        missing: {type: string}
+        enough: {type: boolean}
+        approximate: {type: boolean}
+        breakeven_appointments: {type: integer, nullable: true}
+    MessageRate:
+      type: object
+      required: [id, channel, category, label, currency, cost, price, margin_net, valid_from, scheduled, note]
+      properties:
+        id: {type: string}
+        channel: {type: string, enum: [email, whatsapp]}
+        category: {type: string}
+        label: {type: string}
+        currency: {type: string}
+        cost: {type: string}
+        price: {type: string}
+        margin_net: {type: string, nullable: true}
+        valid_from: {type: string}
+        scheduled: {type: boolean}
+        note: {type: string, nullable: true}
+    MessageRates:
+      type: object
+      required: [current, history, tax_rate, notice_days, settings]
+      properties:
+        current: {type: array, items: {$ref: '#/components/schemas/MessageRate'}}
+        history: {type: array, items: {$ref: '#/components/schemas/MessageRate'}}
+        tax_rate: {type: number}
+        notice_days: {type: integer}
+        settings: {$ref: '#/components/schemas/TopupSettings'}
+    MessageRateInput:
+      type: object
+      required: [channel, category, cost]
+      properties:
+        channel: {type: string, enum: [email, whatsapp]}
+        category: {type: string}
+        cost: {type: string}
+        price: {type: string}
+        valid_from: {type: string, nullable: true}
+        accept_loss: {type: boolean}
+        note: {type: string, nullable: true}
+    TopupSettings:
+      type: object
+      required: [enabled, quick, min, max]
+      properties:
+        enabled: {type: boolean}
+        quick: {type: array, items: {type: integer}}
+        min: {type: integer}
+        max: {type: integer}
+    PlatformWallet:
+      type: object
+      required: [id, name, currency, balance, reserved, available, paused, auto_topup]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        currency: {type: string}
+        balance: {type: string}
+        reserved: {type: string}
+        available: {type: string}
+        paused: {type: boolean}
+        auto_topup: {type: boolean}
+    PlatformWallets:
+      type: object
+      required: [items, liability]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PlatformWallet'}}
+        liability: {type: string}
+    TenantWallet:
+      type: object
+      required: [currency, balance, reserved, available, low_alert_at, auto_topup, auto_below, auto_amount, auto_month_max, paused, email_price, included, own_email, tenant, moves]
+      properties:
+        currency: {type: string}
+        balance: {type: string}
+        reserved: {type: string}
+        available: {type: string}
+        low_alert_at: {type: string}
+        auto_topup: {type: boolean}
+        auto_below: {type: string, nullable: true}
+        auto_amount: {type: string, nullable: true}
+        auto_month_max: {type: string, nullable: true}
+        paused: {type: boolean}
+        email_price: {type: string, nullable: true}
+        included: {$ref: '#/components/schemas/WalletIncluded'}
+        own_email: {type: boolean}
+        tenant: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}}}
+        moves: {$ref: '#/components/schemas/WalletMoves'}
+    AdjustInput:
+      type: object
+      required: [kind, amount, note]
+      properties:
+        kind: {type: string, enum: [bonus, adjust]}
+        amount: {type: string}
+        note: {type: string}

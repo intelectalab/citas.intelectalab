@@ -257,7 +257,7 @@ export default function TeamSchedules() {
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {stats.map((stat) => (
-              <div key={stat.id} data-stat={stat.id} className="bg-white px-4 py-3 rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] flex items-start justify-between gap-2">
+              <div key={stat.id} data-stat={stat.id} className="bg-white px-4 py-3 rounded-2xl border border-slate-100 flex items-start justify-between gap-2">
                 <div>
                   <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{stat.title}</span>
                   <div className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">{stat.value}</div>

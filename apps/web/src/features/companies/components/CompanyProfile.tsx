@@ -52,7 +52,7 @@ export default function CompanyProfile() {
     professionals: { title: vocab.pros, icon: <Users size={18} />, href: '/professionals' },
     users: { title: 'Usuarios, sin contar al dueño', icon: <KeyRound size={18} /> },
     appointments_month: { title: 'Citas de este mes', icon: <CalendarDays size={18} />, href: '/appointments' },
-    whatsapp_month: { title: 'WhatsApp de este mes', icon: <MessageCircle size={18} />, href: '/messages' },
+    whatsapp_month: { title: 'Envíos por WhatsApp de este mes', icon: <MessageCircle size={18} />, href: '/messages' },
     campaign_emails_month: { title: 'Correos de campañas del mes', icon: <Mail size={18} />, href: '/campaigns' },
     sms_month: { title: 'SMS de este mes', icon: <MessageCircle size={18} />, href: '/messages' },
   };
@@ -139,7 +139,7 @@ export default function CompanyProfile() {
                 </span>
               </>
             );
-            const className = 'block bg-white px-4 py-3 rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)]';
+            const className = 'block bg-white px-4 py-3 rounded-2xl border border-slate-100 ';
 
             return meta?.href
               ? <Link key={item.key} href={meta.href} data-usage={item.key} className={`${className} hover:border-brand-soft/60 transition-colors`}>{body}</Link>

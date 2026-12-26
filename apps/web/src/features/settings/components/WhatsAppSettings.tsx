@@ -39,8 +39,8 @@ const CHANNELS: [Rules['channel'], string, string][] = [
 ];
 
 const CONSENTS: [Rules['consent'], string, string][] = [
-  ['required', 'Solo a quien aceptó', 'Se escribe por WhatsApp solo a los clientes que marcaron que aceptan WhatsApp en su ficha.'],
-  ['unless_revoked', 'A todos, salvo quien lo rechazó', 'Se escribe a todos los que tienen celular, menos a quien pidió no recibir WhatsApp.'],
+  ['required', 'Solo a quien aceptó', 'Los avisos salen por WhatsApp solo a quienes aceptaron los avisos por WhatsApp en su ficha.'],
+  ['unless_revoked', 'A todos, salvo quien lo rechazó', 'Los avisos salen a todos los que tienen celular, menos a quien pidió no recibir WhatsApp.'],
 ];
 
 export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: boolean; onDirtyChange?: (dirty: boolean) => void }) {
@@ -366,7 +366,8 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
           </div>
           {rules.channel !== 'email' && !connected && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Mientras WhatsApp no esté conectado, los avisos siguen saliendo por correo.</p>}
           <div className="space-y-1.5">
-            <span className={labelClass}>A quién se le escribe por WhatsApp</span>
+            <span className={labelClass}>A quién le llegan los avisos por WhatsApp</span>
+            <p className="text-xs text-slate-500" data-wa-consent-note>Esto es solo para los avisos de citas, pagos y paquetes. Las promociones siempre necesitan el permiso expreso de cada persona.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Permiso del cliente">
               {CONSENTS.map(([key, label, hint]) => (
                 <OptionCard key={key} type="button" role="radio" aria-checked={rules.consent === key} data-wa-consent={key} disabled={!canSave} selected={rules.consent === key}

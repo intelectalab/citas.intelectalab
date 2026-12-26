@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\AuditEvent;
+use App\Models\BusinessType;
 use App\Models\Tenant;
 use App\Models\TenantSetting;
 use Illuminate\Http\Request;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Storage;
 
 class Branding
 {
-    public const DEFAULTS = ['primary' => '#002D5A', 'accent' => '#01C6BC', 'menu' => '#001F3E'];
+    public const LEGACY = ['primary' => '#002D5A', 'accent' => '#01C6BC', 'menu' => '#001F3E'];
 
     public const VARIANTS = ['light' => 'logo', 'dark' => 'logo-dark'];
 
@@ -32,13 +33,66 @@ class Branding
         $stored = self::stored($tenant);
 
         return [
-            'primary'       => self::hex($tenant->settings?->brand_color),
+            'primary'       => self::primary($tenant),
             'accent'        => self::hex($stored['accent'] ?? null),
             'menu'          => self::hex($stored['menu'] ?? null),
             'short_name'    => isset($stored['short_name']) && trim((string) $stored['short_name']) !== '' ? (string) $stored['short_name'] : null,
             'logo_url'      => self::logoPath($tenant->id, 'light') ? $tenant->settings?->logo_url : null,
             'logo_dark_url' => self::logoPath($tenant->id, 'dark') ? ($stored['logo_dark_url'] ?? null) : null,
+            'colors'        => self::colors($tenant),
         ];
+    }
+
+    public static function colors(Tenant $tenant): array
+    {
+        $tenant->loadMissing(['settings', 'businessType']);
+        $stored = self::stored($tenant);
+        $own = array_filter([
+            'primary' => self::primary($tenant),
+            'accent'  => self::hex($stored['accent'] ?? null),
+            'menu'    => self::hex($stored['menu'] ?? null),
+        ]);
+
+        if (!$own) {
+            return self::inherited($tenant);
+        }
+
+        $colors = $own + (!empty($stored['pair']) && isset($own['primary']) ? ['menu' => $own['primary']] : []) + self::LEGACY;
+
+        return [
+            'primary' => $colors['primary'],
+            'accent'  => $colors['accent'],
+            'menu'    => $colors['menu'],
+            'soft'    => Palette::soft($colors['accent']),
+            'pair'    => !empty($stored['pair']),
+            'source'  => 'own',
+        ];
+    }
+
+    public static function inherited(Tenant $tenant): array
+    {
+        $type = $tenant->businessType;
+        $rubro = $type instanceof BusinessType ? RubroPalette::forType($type) : null;
+        $tones = $rubro ?? Palette::platform();
+
+        return [
+            'primary' => $tones['dark'],
+            'accent'  => $tones['accent'],
+            'menu'    => $tones['menu'] ?? $tones['dark'],
+            'soft'    => $tones['soft'],
+            'pair'    => true,
+            'source'  => $rubro ? 'rubro' : 'platform',
+        ];
+    }
+
+    public static function publicColors(Tenant $tenant): array
+    {
+        return array_intersect_key(self::colors($tenant), array_flip(['primary', 'accent', 'menu', 'soft', 'pair']));
+    }
+
+    public static function hasOwnColors(Tenant $tenant): bool
+    {
+        return self::colors($tenant)['source'] === 'own';
     }
 
     public static function primary(Tenant $tenant): ?string
@@ -52,9 +106,23 @@ class Branding
         $settings = $tenant->settings ?? new TenantSetting(['tenant_id' => $tenant->id]);
         $stored = self::stored($tenant);
 
-        $settings->brand_color = self::hex($values['primary'] ?? null);
-        $stored['accent'] = self::hex($values['accent'] ?? null);
-        $stored['menu'] = self::hex($values['menu'] ?? null);
+        $next = [
+            'primary' => Palette::parse($values['primary'] ?? null),
+            'accent'  => Palette::parse($values['accent'] ?? null),
+            'menu'    => Palette::parse($values['menu'] ?? null),
+        ];
+
+        if ($next !== array_intersect_key($before, $next)) {
+            if ($next['primary'] && $next['primary'] !== $before['primary']) {
+                $next['primary'] = Palette::dark($next['primary']);
+            }
+
+            $stored['pair'] = $next['primary'] && $next['accent'] && (!$next['menu'] || $next['menu'] === $next['primary']);
+        }
+
+        $settings->brand_color = $next['primary'];
+        $stored['accent'] = $next['accent'];
+        $stored['menu'] = $next['menu'];
         $short = trim((string) ($values['short_name'] ?? ''));
         $stored['short_name'] = $short !== '' ? mb_strtoupper(mb_substr($short, 0, 6)) : null;
         $settings->setAttribute('branding', $stored);

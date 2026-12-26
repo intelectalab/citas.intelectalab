@@ -210,7 +210,7 @@ class PlatformReports
             ->join('subscriptions as s', 's.id', '=', 'i.subscription_id')
             ->leftJoin('plan_payments as pp', 'pp.invoice_id', '=', 'i.id')
             ->get(array_merge(
-                ['i.id', 'i.amount', 'i.paid_at', 's.plan_id as sub_plan'],
+                ['i.id', 'i.amount', 'i.paid_at', 'i.billing_reason', 's.plan_id as sub_plan'],
                 ['pp.kind as pp_kind', 'pp.provider as pp_provider', 'pp.plan_id as pp_plan'],
                 ['pp.method_label as pp_method'],
             ))
@@ -244,8 +244,8 @@ class PlatformReports
             'by_method' => $rows->groupBy(fn ($r) => self::methodLabel($r))
                 ->map(fn ($g, $label) => ['key' => $label, 'label' => $label, 'value' => round((float) $g->sum('amount'), 2), 'count' => $g->count()])
                 ->sortByDesc('value')->values()->all(),
-            'by_plan'   => $rows->groupBy(fn ($r) => $r->pp_plan ?? $r->sub_plan)
-                ->map(fn ($g, $id) => ['key' => (string) $id, 'label' => $plans[$id] ?? 'Plan borrado', 'value' => round((float) $g->sum('amount'), 2), 'count' => $g->count()])
+            'by_plan'   => $rows->groupBy(fn ($r) => $r->billing_reason === WalletTopups::INTENT ? WalletTopups::INTENT : ($r->pp_plan ?? $r->sub_plan))
+                ->map(fn ($g, $id) => ['key' => (string) $id, 'label' => $id === WalletTopups::INTENT ? WalletTopups::NAME : ($plans[$id] ?? 'Plan borrado'), 'value' => round((float) $g->sum('amount'), 2), 'count' => $g->count()])
                 ->sortByDesc('value')->values()->all(),
             'recurring_by_plan' => $this->recurring()->where('currency', $main)->groupBy('plan')
                 ->map(fn ($g, $name) => ['key' => (string) $name, 'label' => (string) $name, 'value' => round((float) $g->sum('monthly'), 2), 'count' => $g->count()])
@@ -360,7 +360,7 @@ class PlatformReports
                     ->where('s.trial_ends_at', '>=', $this->iso($from))->where('s.trial_ends_at', '<', $this->iso($to->copy()->min(now()))))
                 ->orWhere(fn ($left) => $left->where('s.status', SubscriptionStatus::Canceled)
                     ->where('s.canceled_at', '>=', $this->iso($from))->where('s.canceled_at', '<', $this->iso($to->copy()->min(now())))
-                    ->whereNotExists(fn ($paid) => $paid->from('subscription_invoices as si')->whereColumn('si.tenant_id', 's.tenant_id')->where('si.status_id', $this->paidStatusId())->whereNotNull('si.paid_at'))))
+                    ->whereNotExists(fn ($paid) => $paid->from('subscription_invoices as si')->whereColumn('si.tenant_id', 's.tenant_id')->where('si.status_id', $this->paidStatusId())->whereNotNull('si.paid_at')->whereRaw("coalesce(si.billing_reason, '') <> ?", [WalletTopups::INTENT]))))
             ->distinct()->count('s.tenant_id');
 
         return [

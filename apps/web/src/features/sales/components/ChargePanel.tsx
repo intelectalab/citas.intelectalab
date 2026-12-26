@@ -1,5 +1,6 @@
 'use client';
 
+import NextVisitCard from './NextVisitCard';
 import Button from '@/app/components/common/Button';
 import DrawerFooter from '@/app/components/common/DrawerFooter';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
@@ -96,6 +97,11 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
   const balance = context ? balanceOf(context) : 0;
   const paidSale = sale?.status === 'paid' ? sale : null;
   const isPaid = paidSale !== null;
+  const [unpaidSeen, setUnpaidSeen] = useState(false);
+  const justPaid = Boolean(paidSale && (unpaidSeen || paidSale.free));
+
+  useEffect(() => { setUnpaidSeen(false); }, [base]);
+  useEffect(() => { if (context && context.sale?.status !== 'paid') setUnpaidSeen(true); }, [context]);
   const invoice = sale?.invoice ?? null;
   const canPay = !sale || sale.status === 'pending' || sale.status === 'partial';
   const isCash = method === 'cash';
@@ -650,6 +656,8 @@ export default function ChargePanel({ appointmentId, saleId = null, initialAmoun
               <DrawerFooter look="modern" onCancel={onClose} cancelLabel="Cerrar" saving={saving} disabled={cashClosed || amountNumber <= 0} submitData={{ 'data-pay': true }} savingLabel="Registrando..." submitLabel={isLink ? undefined : `Cobrar ${money(amountNumber, context?.sale?.currency ?? context?.preview.currency)}`} />
             </form>
           )}
+
+          {paidSale && justPaid && <NextVisitCard key={paidSale.id} saleId={paidSale.id} />}
 
           {sale && sale.payments.length > 0 && <PaymentsList context={context} sale={sale} />}
 

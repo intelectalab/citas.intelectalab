@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_BRAND } from '@/lib/brand';
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { Check, Copy, Download, ExternalLink, Globe, ImagePlus, Loader2, Trash2 } from 'lucide-react';
@@ -68,7 +69,7 @@ export default function BookingPageSettings() {
 
   useEffect(() => {
     if (!data?.url) return;
-    const color = getComputedStyle(document.documentElement).getPropertyValue('--brand-solid').trim() || '#002D5A';
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--brand-solid').trim() || DEFAULT_BRAND.primary;
     QRCode.toDataURL(data.url, { width: 1024, margin: 2, color: { dark: color, light: '#FFFFFF' } })
       .then(setQr)
       .catch(() => setQr(''));

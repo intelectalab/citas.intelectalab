@@ -613,6 +613,7 @@ components:
         account_type: {type: string, enum: [staff, customer]}
         idle_minutes: {type: integer, nullable: true}
         help_enabled: {type: boolean}
+        wallet_enabled: {type: boolean}
         must_change_password: {type: boolean}
         theme: {type: string, nullable: true}
         platform_pending: {type: object, nullable: true, required: [transfers], properties: {transfers: {type: integer}}}

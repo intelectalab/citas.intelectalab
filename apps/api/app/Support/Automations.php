@@ -121,6 +121,33 @@ class Automations
 
     public const CHANNELS = ['email', 'whatsapp', 'both'];
 
+    public const TWINS = ['package_low', 'membership_expiring'];
+
+    public static function noticeOn(string $tenantId, string $key): bool
+    {
+        return in_array($key, self::TWINS, true) && (Messaging::settings($tenantId)[$key]['enabled'] ?? false);
+    }
+
+    public static function turnOffNotice(string $tenantId, string $key, ?string $userId): bool
+    {
+        if (!self::noticeOn($tenantId, $key)) {
+            return false;
+        }
+
+        DB::table('message_settings')->upsert([[
+            'id' => (string) Str::uuid(), 'tenant_id' => $tenantId, 'kind' => $key, 'enabled' => false,
+            'options' => json_encode(Messaging::settings($tenantId)[$key]['options']), 'updated_by' => $userId, 'created_at' => now(), 'updated_at' => now(),
+        ]], ['tenant_id', 'kind'], ['enabled', 'updated_by', 'updated_at']);
+
+        return true;
+    }
+
+    public static function turnOffRule(string $tenantId, string $key, ?string $userId): bool
+    {
+        return in_array($key, self::TWINS, true) && DB::table('automation_rules')->where('tenant_id', $tenantId)->where('trigger_event', $key)->where('is_active', true)
+            ->update(['is_active' => false, 'enabled_at' => null, 'updated_by' => $userId, 'updated_at' => now()]) > 0;
+    }
+
     public const OUTCOME_SQL = "CASE WHEN m.status IN ('failed', 'not_sent') AND coalesce(m.error, '') NOT LIKE '%Se envió por correo.' THEN 'failed' WHEN m.status = 'queued' AND m.attempts > 0 THEN 'retrying' ELSE l.result END";
 
     public static function outcome(object $row): array
@@ -224,7 +251,7 @@ class Automations
         $sent = 0;
 
         foreach (self::rules($tenant) as $key => $rule) {
-            if (!$rule->is_active || !$rule->enabled_at) {
+            if (!$rule->is_active || !$rule->enabled_at || self::noticeOn($tenant->id, $key)) {
                 continue;
             }
 
@@ -244,16 +271,29 @@ class Automations
             ->where('c.tenant_id', $tenant->id)
             ->whereNull('c.deleted_at')
             ->where(fn ($reach) => $reach
-                ->where(fn ($mail) => $mail->whereNotNull('c.email')
-                    ->whereExists(fn ($q) => $q->select(DB::raw(1))->from('customer_consents as cc')
-                        ->whereColumn('cc.customer_id', 'c.id')->where('cc.channel', 'email')->where('cc.granted', true)))
-                ->when(self::channelOf($rule) !== 'email', fn ($q) => $q->orWhereNotNull('c.phone')))
+                ->where(fn ($mail) => $mail->whereNotNull('c.email')->whereExists(self::accepted('email')))
+                ->when(self::channelOf($rule) !== 'email', fn ($q) => $q->orWhere(fn ($wa) => $wa->whereNotNull('c.phone')->whereExists(self::accepted('whatsapp'))
+                    ->whereNotExists(fn ($no) => $no->select(DB::raw(1))->from('customer_consents as cv')->whereColumn('cv.customer_id', 'c.id')
+                        ->where('cv.channel', 'whatsapp')->where('cv.granted', false)->whereNotNull('cv.revoked_at')))))
             ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('automation_logs as l')
                 ->whereColumn('l.customer_id', 'c.id')->where('l.tenant_id', $tenant->id)->where('l.result', 'sent')
                 ->where('l.created_at', '>=', $dayStart->toIso8601String()))
             ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('automation_logs as l')
                 ->whereColumn('l.customer_id', 'c.id')->where('l.automation_rule_id', $rule->id)->where('l.result', 'sent')
                 ->when((int) $rule->repeat_days > 0, fn ($q) => $q->where('l.created_at', '>=', $now->copy()->subDays((int) $rule->repeat_days)->toIso8601String())));
+    }
+
+    private static function accepted(string $channel): \Closure
+    {
+        return fn ($q) => $q->select(DB::raw(1))->from('customer_consents as cc')->whereColumn('cc.customer_id', 'c.id')
+            ->where('cc.channel', Promotions::CONSENTS[$channel])->where('cc.granted', true);
+    }
+
+    public static function template(object $rule): ?array
+    {
+        $value = is_string($rule->whatsapp ?? null) ? json_decode($rule->whatsapp, true) : (array) ($rule->whatsapp ?? []);
+
+        return empty($value['template']) ? null : ['name' => (string) $value['template'], 'language' => (string) ($value['language'] ?? 'es'), 'params' => array_values((array) ($value['params'] ?? []))];
     }
 
     private static function candidates(Tenant $tenant, string $key, object $rule)
@@ -421,17 +461,32 @@ class Automations
 
         $channel = self::channelOf($rule);
         $message = null;
+        $why = null;
 
-        if ($channel !== 'email' && WhatsApp::blocker($tenant, $customer, 'automation') === null) {
-            $message = WhatsApp::store($tenant, $data + ['vars' => $vars, 'fallback' => $channel === 'whatsapp']);
+        if ($channel !== 'email') {
+            $template = self::template($rule);
+            $why = $template ? WhatsApp::blocker($tenant, $customer, 'automation', true, $template) : self::NO_TEMPLATE;
+
+            if ($why === null) {
+                $values = $vars + ['Apellido' => (string) $customer->last_name, 'Baja' => Campaigns::unsubscribeUrl($logId)];
+                $message = WhatsApp::store($tenant, $data + [
+                    'vars'     => collect($template['params'])->mapWithKeys(fn ($key, $i) => [(string) ($i + 1) => (string) ($values[$key] ?? '')])->all(),
+                    'template' => ['name' => $template['name'], 'language' => $template['language']],
+                    'fallback' => $channel === 'whatsapp',
+                ]);
+            }
         }
 
-        if ($channel === 'both' || !$message) {
+        if (($channel === 'both' || !$message) && Promotions::allowed($customer->id, 'email')) {
             $email = Messaging::store($tenant, $data);
             $message ??= $email;
         }
 
         if (!$message) {
+            if ($why !== null && !Promotions::allowed($customer->id, 'email')) {
+                self::logBlocked($tenant, $rule, $customer->id, $appointmentId, $why);
+            }
+
             return false;
         }
 
@@ -448,6 +503,29 @@ class Automations
         ]);
 
         return $message->status !== 'not_sent';
+    }
+
+    public const NO_TEMPLATE = 'Esta automatización no tiene su plantilla de WhatsApp aprobada por Meta.';
+
+    private static function logBlocked(Tenant $tenant, object $rule, string $customerId, ?string $appointmentId, string $why): void
+    {
+        $known = DB::table('automation_logs')->where('tenant_id', $tenant->id)->where('automation_rule_id', $rule->id)->where('customer_id', $customerId)
+            ->where('created_at', '>=', now($tenant->zone())->startOfDay()->toIso8601String())->exists();
+
+        if ($known) {
+            return;
+        }
+
+        DB::table('automation_logs')->insert([
+            'id'                 => (string) Str::uuid(),
+            'tenant_id'          => $tenant->id,
+            'automation_rule_id' => $rule->id,
+            'customer_id'        => $customerId,
+            'appointment_id'     => $appointmentId,
+            'result'             => 'skipped',
+            'reason'             => mb_substr($why, 0, 255),
+            'created_at'         => now(),
+        ]);
     }
 
     public static function results(Tenant $tenant): array

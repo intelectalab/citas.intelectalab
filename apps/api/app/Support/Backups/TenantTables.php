@@ -17,7 +17,10 @@ class TenantTables
         'subscriptions', 'subscription_invoices', 'payment_events', 'plan_payments', 'tenant_addons',
         'saas_cancellations', 'saas_coupon_redemptions', 'saas_dunning_attempts', 'saas_events',
         'saas_payment_methods', 'saas_support_messages', 'saas_support_sessions', 'saas_support_tickets',
+        'message_wallets', 'message_charges', 'message_wallet_moves',
         'calendar_feeds', 'backups', 'data_exports', 'data_erasures', 'error_logs',
+        'saved_reports', 'report_schedules',
+        'web_leads',
     ];
 
     public const TENANT_CONFIG = [

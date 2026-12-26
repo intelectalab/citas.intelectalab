@@ -38,7 +38,7 @@ export default function BillingBanner() {
   const goPlan = (label: string) => <Link href="/companies?tab=plan" data-banner-action className="shrink-0 px-3 py-1 rounded-lg bg-brand text-white font-bold hover:bg-brand-hover transition-colors">{label}</Link>;
   const tones: Record<BillingBannerItem['tone'], string> = {
     danger: 'bg-rose-600 text-white',
-    warning: 'bg-amber-400 text-[#0B1B2B]',
+    warning: 'bg-amber-400 text-on-warn',
     info: 'bg-sky-100 text-sky-900',
     'danger-soft': 'bg-rose-100 text-rose-900',
     'warning-soft': 'bg-amber-100 text-amber-900',

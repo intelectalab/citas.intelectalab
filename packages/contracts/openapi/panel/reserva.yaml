@@ -240,6 +240,7 @@ components:
         - currencies
         - contact
         - privacy
+        - marketing_text
         - portal_signup
         - document_types
         - policies
@@ -278,6 +279,15 @@ components:
             accent:
               type: string
               nullable: true
+            colors:
+              type: object
+              required: [primary, accent, menu, soft, pair]
+              properties:
+                primary: {type: string}
+                accent: {type: string}
+                menu: {type: string}
+                soft: {type: string}
+                pair: {type: boolean}
             logo:
               type: string
               nullable: true
@@ -357,6 +367,8 @@ components:
             html:
               type: string
               nullable: true
+        marketing_text:
+          type: string
         portal_signup:
           type: boolean
         document_types:
@@ -616,6 +628,15 @@ components:
             accent:
               type: string
               nullable: true
+            colors:
+              type: object
+              required: [primary, accent, menu, soft, pair]
+              properties:
+                primary: {type: string}
+                accent: {type: string}
+                menu: {type: string}
+                soft: {type: string}
+                pair: {type: boolean}
             logo:
               type: string
               nullable: true
@@ -750,6 +771,15 @@ components:
             accent:
               type: string
               nullable: true
+            colors:
+              type: object
+              required: [primary, accent, menu, soft, pair]
+              properties:
+                primary: {type: string}
+                accent: {type: string}
+                menu: {type: string}
+                soft: {type: string}
+                pair: {type: boolean}
             slug:
               type: string
         contact:
@@ -850,6 +880,22 @@ components:
           type: number
         price:
           type: string
+        price_change:
+          type: object
+          required: [message]
+          properties:
+            message:
+              type: string
+              nullable: true
+            kept:
+              type: boolean
+          nullable: true
+        list_price:
+          type: string
+          nullable: true
+        off_peak_percent:
+          type: number
+          nullable: true
         service:
           type: object
           required:
@@ -1227,6 +1273,21 @@ components:
           type: array
           items:
             type: string
+    OffPeakOffer:
+      type: object
+      required: [price, list_price, off_peak_percent]
+      properties:
+        price:
+          type: number
+        list_price:
+          type: number
+          nullable: true
+        off_peak_percent:
+          type: number
+          nullable: true
+        deposit_amount:
+          type: number
+          nullable: true
     PortalAvailability:
       type: object
       required:
@@ -1234,6 +1295,10 @@ components:
         - times
         - professionals
       properties:
+        offers:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/OffPeakOffer'
         date:
           type: string
         holiday:

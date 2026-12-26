@@ -61,7 +61,7 @@ class AppointmentLinkController extends PortalController
         $brand = Branding::present($tenant);
 
         return response()->json([
-            'company'     => ['name' => $tenant->name, 'logo' => $brand['logo_url'], 'primary' => $brand['primary'], 'accent' => $brand['accent'], 'slug' => $tenant->slug],
+            'company'     => ['name' => $tenant->name, 'logo' => $brand['logo_url'], 'primary' => $brand['colors']['primary'], 'accent' => $brand['colors']['accent'], 'colors' => Branding::publicColors($tenant), 'slug' => $tenant->slug],
             'contact'     => PortalLook::forPortal($tenant)['contact'],
             'customer'    => $appointment->customer->first_name,
             'cancel_window_hours' => (int) AppointmentFlow::rule($tenant, 'cancel.window_hours'),

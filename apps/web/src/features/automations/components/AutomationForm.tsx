@@ -12,6 +12,7 @@ import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { api } from '@/lib/axios';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import { apiError } from '@/features/appointments/appointments';
+import WhatsAppTemplateFields, { templateNameValid } from '@/features/messages/components/WhatsAppTemplateFields';
 import MessageFields from '@/features/messages/components/MessageFields';
 import { CHANNEL_OPTIONS, REPEAT_OPTIONS, type Automation, type AutomationChannel, type AutomationsPayload } from '../automations';
 
@@ -36,6 +37,9 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
   const [delayUnit, setDelayUnit] = useState<'hours' | 'days'>('days');
   const [repeatDays, setRepeatDays] = useState(0);
   const [channel, setChannel] = useState<AutomationChannel>('email');
+  const [waTemplate, setWaTemplate] = useState('');
+  const [waLanguage, setWaLanguage] = useState('es');
+  const [waParams, setWaParams] = useState<string[]>([]);
   const [condition, setCondition] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -53,13 +57,20 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
     setDelayValue(String(inDays ? automation.delay_minutes / 1440 : Math.max(0, Math.round(automation.delay_minutes / 60))));
     setRepeatDays(automation.repeat_days);
     setChannel(automation.channel ?? 'email');
+    setWaTemplate(automation.wa_template);
+    setWaLanguage(automation.wa_language);
+    setWaParams(automation.wa_template ? automation.wa_params : ['Nombre']);
     setCondition(automation.condition ? String(automation.condition) : '');
   }, [automation]);
 
   if (!automation) return null;
 
   const coupon = options?.coupons.find((c) => c.id === couponId) ?? null;
-  const orphanCoupon = !couponId && (body.includes(COUPON_TOKEN) || subject.includes(COUPON_TOKEN));
+  const withWhatsApp = channel !== 'email';
+  const orphanCoupon = !couponId && (body.includes(COUPON_TOKEN) || subject.includes(COUPON_TOKEN) || (withWhatsApp && waParams.includes('Cupón')));
+  const missingTemplate = withWhatsApp && active && !templateNameValid(waTemplate);
+  const brokenTemplate = withWhatsApp && waTemplate.trim() !== '' && !templateNameValid(waTemplate);
+  const waVariables = (options?.wa_variables ?? []).filter((v) => v.key !== 'Cupón' || couponId || waParams.includes('Cupón'));
   const variables = (options?.variables ?? []).filter((v) => v.token !== COUPON_TOKEN || couponId);
   const repeatOptions = REPEAT_OPTIONS.some((o) => o.value === repeatDays) ? REPEAT_OPTIONS : [...REPEAT_OPTIONS, { value: repeatDays, label: `Como máximo una vez cada ${repeatDays} ${repeatDays === 1 ? 'día' : 'días'}` }];
 
@@ -76,6 +87,7 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
         coupon_id: couponId || null,
         repeat_days: repeatDays,
         channel,
+        ...(withWhatsApp ? { wa_template: waTemplate.trim() || null, wa_language: waLanguage.trim() || 'es', wa_params: waTemplate.trim() ? waParams : [] } : {}),
         ...(automation.condition != null && condition ? { condition: Number(condition) } : {}),
         ...(automation.daily ? { send_time: sendTime } : { delay_minutes: delay }),
       });
@@ -131,10 +143,26 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
               <p className="mt-1 text-xs text-amber-700">Tu empresa aún no conecta WhatsApp: mientras tanto sale por correo. Se conecta en Configuración → Mensajes → WhatsApp.</p>
             )}
             {channel !== 'email' && options?.whatsapp && (
-              <p className="mt-1 text-xs text-slate-500">Por WhatsApp solo les llega a quienes lo aceptaron. Si pasaron más de 24 horas desde que {vocab.pick('client', 'el', 'la')} {client} escribió, hace falta la plantilla aprobada «automation» en Configuración → Mensajes → WhatsApp.</p>
+              <p className="mt-1 text-xs text-slate-500">Por WhatsApp solo les llega a quienes aceptaron recibir promociones por WhatsApp. Sale de 9:00 a 20:00.</p>
             )}
             <p className="mt-1 text-xs text-slate-500">Si un envío falla, se vuelve a intentar {options?.retries ?? 3} veces, cada vez esperando un poco más.</p>
           </div>
+
+          {withWhatsApp && (
+            <WhatsAppTemplateFields
+              idPrefix="automation"
+              template={waTemplate}
+              onTemplate={setWaTemplate}
+              language={waLanguage}
+              onLanguage={setWaLanguage}
+              params={waParams}
+              onParams={setWaParams}
+              variables={waVariables}
+              approved={options?.wa_templates ?? []}
+              hint="Cada automatización usa su propia plantilla aprobada por Meta. Sin plantilla no se puede encender por WhatsApp."
+            />
+          )}
+          {missingTemplate && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-missing-template>Para encenderla por WhatsApp, elige su plantilla. También puedes guardarla apagada o dejarla por correo.</p>}
 
           {automation.condition != null && (
             <div data-condition-field>
@@ -168,12 +196,12 @@ export default function AutomationForm({ automation, options, onClose, onSaved }
             </p>
           )}
 
-          <p className="text-xs text-slate-500">Por correo solo les llega a quienes aceptaron recibir promociones. Cada {client} recibe como máximo una automatización por día.</p>
+          <p className="text-xs text-slate-500">Solo les llega a quienes aceptaron recibir promociones. Cada {client} recibe como máximo una automatización por día.</p>
 
           <ErrorAlert message={error} />
         </form>
 
-        <DrawerFooter look="modern" onCancel={onClose} form={formId} saving={saving} disabled={orphanCoupon} submitData={{ 'data-save-automation': true }} submitLabel="Guardar" />
+        <DrawerFooter look="modern" onCancel={onClose} form={formId} saving={saving} disabled={orphanCoupon || missingTemplate || brokenTemplate} submitData={{ 'data-save-automation': true }} submitLabel="Guardar" />
       </div>
     </FormDrawer>
   );

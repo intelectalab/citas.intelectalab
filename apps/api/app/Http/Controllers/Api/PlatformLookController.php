@@ -49,7 +49,7 @@ class PlatformLookController extends Controller
         $files = ['brand' => ['logo', 'logo-dark'], 'landing' => ['landing'], 'login' => ['login']][$section] ?? [];
 
         foreach ($files as $name) {
-            if (PlatformLook::filePath($name)) {
+            if (PlatformLook::hasFile($name)) {
                 PlatformLook::deleteFile($request, $name);
             }
         }

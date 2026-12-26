@@ -29,7 +29,8 @@ class ReportController extends Controller
     public function export(Request $request)
     {
         abort_unless($request->user()->tenant !== null, 403);
-        $result = \App\Support\ReportExports::request($request->user(), $this->filters($request), $request);
+        $filters = $request->has('query') && $request->isMethod('POST') ? $this->builtFilters($request) : $this->filters($request);
+        $result = \App\Support\ReportExports::request($request->user(), $filters, $request);
         $days = \App\Support\DataExports::DAYS;
 
         return response()->json($result + [
@@ -45,6 +46,17 @@ class ReportController extends Controller
         abort_unless($request->user()->tenant !== null, 403);
 
         return response()->json(['items' => \App\Support\ReportExports::listFor($request->user()), 'ready' => true]);
+    }
+
+    private function builtFilters(Request $request): array
+    {
+        $data = $request->validate([
+            'query'  => 'required|array',
+            'kind'   => ['sometimes', Rule::in(array_keys(\App\Support\ReportFiles::KINDS))],
+            'format' => ['sometimes', Rule::in(array_keys(\App\Support\ReportFiles::FORMATS))],
+        ]);
+
+        return ['query' => ReportBuilderController::focused($request, $data['query'])] + $data;
     }
 
     public function filters(Request $request): array
@@ -76,7 +88,8 @@ class ReportController extends Controller
             'inventory' => \App\Support\Inventory::enabled($tenant),
             default     => true,
         };
-        $tab = $ownOnly ? 'mine' : ($validated['tab'] ?? 'sales');
+        $building = ($validated['tab'] ?? null) === 'build';
+        $tab = $ownOnly && !$building ? 'mine' : ($validated['tab'] ?? 'sales');
         $tab = ($tab === 'mine' && !$ownPro) || !$available($tab) ? 'sales' : $tab;
         $period = $validated['period'] ?? '30';
 
@@ -106,6 +119,7 @@ class ReportController extends Controller
         $previous = new Reports($tenant, $branchId, $range['prev_from'], $range['prev_to'], $mineId);
 
         $data = $locked ? null : match ($tab) {
+            'build' => ['builder' => \App\Support\ReportBuilder::options($user)],
             'sales' => [
                 'summary'  => $this->hide($current->salesSummary(), $money),
                 'previous' => $advanced ? $this->hide($previous->salesSummary(), $money) : null,
@@ -142,7 +156,7 @@ class ReportController extends Controller
         return [
             'tab'      => $tab,
             'tabs'     => collect(Reports::TABS)
-                ->filter(fn ($t, $key) => $ownOnly ? $key === 'mine' : (($key !== 'mine' || $ownPro) && $available($key)))
+                ->filter(fn ($t, $key) => $ownOnly ? in_array($key, ['build', 'mine'], true) : (($key !== 'mine' || $ownPro) && $available($key)))
                 ->map(fn ($t, $key) => ['key' => $key, 'label' => $t['label'], 'locked' => $t['advanced'] && !$advanced])->values(),
             'own_only' => $ownOnly,
             'periods'  => collect(Reports::PERIODS)->map(fn ($label, $key) => ['value' => (string) $key, 'label' => $label])->values(),

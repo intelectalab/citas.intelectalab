@@ -43,6 +43,16 @@ function eventoDeLead(string $tenantId): string
     return $evento;
 }
 
+function etapaDe(string $tenantId): string
+{
+    $embudo = (string) Str::uuid();
+    $etapa = (string) Str::uuid();
+    DB::table('pipelines')->insert(['id' => $embudo, 'tenant_id' => $tenantId, 'name' => 'Embudo']);
+    DB::table('pipeline_stages')->insert(['id' => $etapa, 'pipeline_id' => $embudo, 'name' => 'Etapa']);
+
+    return $etapa;
+}
+
 function etapasDe(string $tenantId): array
 {
     return DB::table('pipeline_stages as s')->join('pipelines as p', 'p.id', '=', 's.pipeline_id')->where('p.tenant_id', $tenantId)->pluck('s.id')->all();
@@ -103,8 +113,8 @@ it('el respaldo trae las citas, los clientes y los adjuntos de la empresa, y nad
         }
     }
 
-    $eventos = array_column($leido['tables']['web_lead_events'], 'id');
-    expect($eventos)->toContain($eventoA)->not->toContain($eventoB);
+    expect($leido['tables'])->not->toHaveKeys(['web_leads', 'web_lead_events'])
+        ->and(json_encode($leido))->not->toContain($eventoA)->not->toContain($eventoB);
 
     $citasA = DB::table('appointments')->where('tenant_id', $a->tenant->id)->count();
     expect($leido['tables']['appointments'])->toHaveCount($citasA);
@@ -214,8 +224,8 @@ it('con el rol real de la aplicación y sin empresa fijada, el respaldo queda li
     $b = $this->company();
     $clienteA = clienteDe($a->tenant->id, 'Marisol');
     $clienteB = clienteDe($b->tenant->id, 'Roberto');
-    $eventoA = eventoDeLead($a->tenant->id);
-    $eventoB = eventoDeLead($b->tenant->id);
+    $etapaA = etapaDe($a->tenant->id);
+    $etapaB = etapaDe($b->tenant->id);
     $backup = respaldoNuevo($a->tenant->id);
 
     appRole();
@@ -229,7 +239,7 @@ it('con el rol real de la aplicación y sin empresa fijada, el respaldo queda li
     $leido = Snapshot::read($backup);
 
     expect(array_column($leido['tables']['customers'], 'id'))->toContain($clienteA)->not->toContain($clienteB)
-        ->and(array_column($leido['tables']['web_lead_events'], 'id'))->toContain($eventoA)->not->toContain($eventoB);
+        ->and(array_column($leido['tables']['pipeline_stages'], 'id'))->toContain($etapaA)->not->toContain($etapaB);
 });
 
 it('con el rol real de la aplicación, si algo falla el respaldo queda como fallido con su aviso', function () {

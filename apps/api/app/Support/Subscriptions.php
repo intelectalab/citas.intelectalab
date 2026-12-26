@@ -351,7 +351,7 @@ class Subscriptions
         $day = fn ($value) => $value ? Carbon::parse($value)->setTimezone($zone)->format('Y-m-d') : null;
         $pending = $subscription && $subscription->pending_plan_id ? SaaSPlan::find($subscription->pending_plan_id) : null;
         $overdue = $subscription && in_array($state['state'], ['grace', 'locked'], true) && ($state['reason'] ?? null) !== 'canceled';
-        $lastFailure = $overdue ? DB::table('plan_payments')->where('subscription_id', $subscription->id)->where('kind', 'charge')->where('status', 'failed')->orderByDesc('created_at')->value('message') : null;
+        $lastFailure = $overdue ? DB::table('plan_payments')->where('subscription_id', $subscription->id)->where('kind', 'charge')->where('status', 'failed')->whereRaw("coalesce(intent, '') <> ?", [WalletTopups::INTENT])->orderByDesc('created_at')->value('message') : null;
 
         $data = [
             'state'         => $state['state'],

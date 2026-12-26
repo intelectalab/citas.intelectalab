@@ -30,6 +30,7 @@ class CustomerImport
         'home_branch'     => ['label' => 'Sede preferida', 'example' => '', 'aliases' => ['sede preferida', 'sede', 'local', 'sucursal']],
         'preferred_professional' => ['label' => 'Profesional preferido', 'example' => '', 'aliases' => ['profesional preferido', 'profesional', 'especialista', 'atiende']],
         'heard_from'      => ['label' => 'Cómo nos conoció', 'example' => 'Instagram', 'aliases' => ['como nos conocio', 'como nos conociste', 'como nos conocieron', 'origen', 'canal', 'fuente']],
+        'accepts_promotions' => ['label' => 'Acepta promociones', 'example' => '', 'aliases' => ['acepta promociones', 'promociones', 'permiso de promociones', 'acepta publicidad']],
     ];
 
     public static function columns(): array
@@ -75,6 +76,7 @@ class CustomerImport
                 'En Sexo escribe Masculino o Femenino.',
                 isset($columns['tags']) ? 'En Etiquetas separa varias con coma (por ejemplo: VIP, Prefiere mañanas). Si una etiqueta no existe, se crea.' : null,
                 isset($columns['home_branch']) ? 'En Sede preferida y Profesional preferido escribe el nombre tal como aparece en el sistema, o déjalo vacío.' : null,
+                'En Acepta promociones escribe Sí solo si tienes cómo demostrar que la persona aceptó recibirlas. Vacío o No la deja sin permiso.',
                 $sources ? 'En Cómo nos conoció escribe una de estas opciones o déjalo vacío: ' . implode(', ', $sources) . '.' : null,
             ]),
         ];
@@ -353,6 +355,14 @@ class CustomerImport
                 }
             }
 
+            if ($promotionsText = self::plain($get('accepts_promotions'))) {
+                if (in_array($promotionsText, ['si', 's', 'x', '1', 'yes', 'acepta', 'verdadero', 'true'], true)) {
+                    $data['accepts_promotions'] = true;
+                } elseif (!in_array($promotionsText, ['no', 'n', '0', 'falso', 'false', 'no acepta'], true)) {
+                    $errors[] = 'En Acepta promociones escribe Sí o No.';
+                }
+            }
+
             if (!$data['first_name']) {
                 $errors[] = 'Falta el nombre.';
             }
@@ -471,19 +481,22 @@ class CustomerImport
             'rows'    => $result,
             'columns' => array_map(fn ($key) => self::COLUMNS[$key]['label'], array_keys($map)),
             'missing_columns' => array_values(array_map(fn ($key) => self::COLUMNS[$key]['label'], array_diff(array_keys(self::columns()), array_keys($map)))),
+            'promotions' => collect($result)->filter(fn ($row) => in_array($row['action'], ['create', 'update'], true) && !empty($row['data']['accepts_promotions']))->count(),
             'counts'  => ['create' => $counts['create'] ?? 0, 'update' => $counts['update'] ?? 0, 'skip' => $counts['skip'] ?? 0, 'error' => $counts['error'] ?? 0],
         ];
     }
 
-    public static function apply(Tenant $tenant, array $analysis): array
+    public static function apply(Tenant $tenant, array $analysis, bool $backed = false): array
     {
         $created = 0;
         $updated = 0;
+        $promotions = 0;
         $tagIds = [];
 
         foreach ($analysis['rows'] as $row) {
             $tags = $row['data']['tags'] ?? [];
-            unset($row['data']['tags']);
+            $accepts = $backed && !empty($row['data']['accepts_promotions']);
+            unset($row['data']['tags'], $row['data']['accepts_promotions']);
             $customer = null;
 
             if ($row['action'] === 'create') {
@@ -504,9 +517,29 @@ class CustomerImport
             if ($customer && $tags) {
                 self::assignTags($tenant, $customer->id, $tags, $tagIds);
             }
+
+            if ($customer && $accepts && self::grantPromotions($tenant, $customer->id)) {
+                $promotions++;
+            }
         }
 
-        return ['created' => $created, 'updated' => $updated];
+        return ['created' => $created, 'updated' => $updated, 'promotions' => $promotions];
+    }
+
+    public const BACKED_TEXT = 'El negocio declara que tiene cómo demostrar que estas personas aceptaron recibir promociones por correo y WhatsApp.';
+
+    private static function grantPromotions(Tenant $tenant, string $customerId): bool
+    {
+        $known = DB::table('customer_consents')->where('customer_id', $customerId)->whereIn('channel', Promotions::CONSENTS)->pluck('channel')->all();
+        $new = array_fill_keys(array_diff(array_values(Promotions::CONSENTS), $known), true);
+
+        if (!$new) {
+            return false;
+        }
+
+        \App\Http\Controllers\Api\MessageController::saveConsents($tenant->id, $customerId, $new, 'import', self::BACKED_TEXT);
+
+        return true;
     }
 
     private static function assignTags(Tenant $tenant, string $customerId, array $names, array &$cache): void

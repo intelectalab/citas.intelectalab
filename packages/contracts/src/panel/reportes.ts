@@ -55,10 +55,304 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reporte armado con agrupación, columnas y filtros de listas cerradas */
+        post: operations["reportQuery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/query/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Citas, cobros o comisiones que forman una fila */
+        post: operations["reportQueryRows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reportes guardados propios y compartidos */
+        get: operations["savedReports"];
+        put?: never;
+        /** Guarda un reporte */
+        post: operations["savedReportStore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/saved/{savedReport}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cambia un reporte guardado propio */
+        put: operations["savedReportUpdate"];
+        post?: never;
+        /** Borra un reporte guardado propio */
+        delete: operations["savedReportDestroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Envíos por correo programados por la persona */
+        get: operations["reportSchedules"];
+        put?: never;
+        /** Programa un envío por correo */
+        post: operations["reportScheduleStore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/schedules/{reportSchedule}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cambia un envío propio */
+        put: operations["reportScheduleUpdate"];
+        post?: never;
+        /** Quita un envío propio */
+        delete: operations["reportScheduleDestroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        ReportGroup: "day" | "week" | "month" | "hour" | "weekday" | "service" | "professional" | "payment" | "channel" | "customer";
+        /** @enum {string} */
+        ReportMetric: "sales" | "completed" | "ticket" | "no_show" | "no_show_rate" | "customers" | "new_customers" | "commission";
+        ReportFilters: {
+            branch_id?: string;
+            professional_id?: string;
+            service_id?: string;
+            category_id?: string;
+            channel?: string;
+            payment?: string;
+            status?: string;
+        };
+        ReportQuery: {
+            group: components["schemas"]["ReportGroup"];
+            metrics: components["schemas"]["ReportMetric"][];
+            metric?: components["schemas"]["ReportMetric"];
+            period: string;
+            from?: string | null;
+            to?: string | null;
+            compare?: boolean;
+            filters?: components["schemas"]["ReportFilters"];
+            sort?: string | null;
+            desc?: boolean;
+            page?: number;
+        };
+        ReportValues: {
+            [key: string]: string | null;
+        };
+        ReportResult: {
+            rows: {
+                key: string;
+                label: string;
+                values: components["schemas"]["ReportValues"];
+            }[];
+            totals: components["schemas"]["ReportValues"];
+            previous: components["schemas"]["ReportValues"] | null;
+            count: number;
+            page: number;
+            per_page: number;
+            chart: {
+                key: string;
+                label: string;
+                value: string | null;
+            }[];
+            range: {
+                from: string;
+                to: string;
+                prev_from: string;
+                prev_to: string;
+            };
+            missing: {
+                [key: string]: string;
+            };
+            query: components["schemas"]["ReportQuery"];
+        };
+        ReportRowsRequest: {
+            query: components["schemas"]["ReportQuery"];
+            key: string;
+            cursor?: string | null;
+        };
+        ReportDetailRow: {
+            /** @enum {string} */
+            type: "appointment" | "payment" | "commission";
+            id: string;
+            at: string;
+            code: string | null;
+            customer: string | null;
+            concept: string | null;
+            professional: string | null;
+            branch: string | null;
+            channel: string | null;
+            method: string | null;
+            status: string | null;
+            status_label: string | null;
+            amount: string | null;
+            href: string | null;
+        };
+        ReportRows: {
+            /** @enum {string} */
+            kind: "appointment" | "payment" | "commission";
+            items: components["schemas"]["ReportDetailRow"][];
+            next_cursor: string | null;
+            summary: {
+                count: number;
+                amount: string | null;
+            } | null;
+        };
+        ReportPreset: {
+            key: string;
+            label: string;
+            group: components["schemas"]["ReportGroup"];
+            metrics: components["schemas"]["ReportMetric"][];
+            period: string;
+            locked: boolean;
+        };
+        ReportBuilderOptions: {
+            unlocked: boolean;
+            groups: {
+                value: components["schemas"]["ReportGroup"];
+                label: string;
+                title: string;
+                time: boolean;
+            }[];
+            metrics: {
+                key: components["schemas"]["ReportMetric"];
+                label: string;
+                /** @enum {string} */
+                type: "money" | "count" | "percent";
+                /** @enum {string} */
+                better: "up" | "down";
+                hint: string;
+            }[];
+            presets: components["schemas"]["ReportPreset"][];
+            periods: {
+                value: string;
+                label: string;
+            }[];
+            professionals: {
+                value: string;
+                label: string;
+            }[];
+            services: {
+                value: string;
+                label: string;
+            }[];
+            categories: {
+                value: string;
+                label: string;
+            }[];
+            channels: {
+                value: string;
+                label: string;
+            }[];
+            payments: {
+                value: string;
+                label: string;
+            }[];
+            statuses: {
+                value: string;
+                label: string;
+            }[];
+            can_export: boolean;
+            can_schedule: boolean;
+        };
+        SavedReportInput: {
+            name?: string;
+            shared?: boolean;
+            definition?: components["schemas"]["ReportQuery"];
+        };
+        SavedReport: {
+            id: string;
+            name: string;
+            shared: boolean;
+            mine: boolean;
+            by: string | null;
+            definition: components["schemas"]["ReportQuery"];
+        };
+        SavedReportsList: {
+            items: components["schemas"]["SavedReport"][];
+        };
+        ReportScheduleInput: {
+            saved_report_id: string;
+            /** @enum {string} */
+            frequency: "daily" | "weekly" | "monthly";
+            /** @enum {string} */
+            format: "xlsx" | "pdf";
+            recipients: string[];
+            active?: boolean;
+            confirm_external?: boolean;
+        };
+        ReportSchedule: {
+            id: string;
+            saved_report_id: string;
+            name: string | null;
+            /** @enum {string} */
+            frequency: "daily" | "weekly" | "monthly";
+            /** @enum {string} */
+            format: "xlsx" | "pdf";
+            recipients: string[];
+            active: boolean;
+            next_run_at: string;
+            last_run_at: string | null;
+            last_error: string | null;
+        };
+        ReportSchedulesList: {
+            items: components["schemas"]["ReportSchedule"][];
+        };
         ReportExportResult: {
             queued: boolean;
             export: components["schemas"]["ReportDownload"];
@@ -100,6 +394,7 @@ export interface components {
             currency: string;
             locked: boolean;
             data: {
+                builder?: components["schemas"]["ReportBuilderOptions"];
                 summary?: components["schemas"]["SalesSummary"] | components["schemas"]["AppointmentsSummary"] | components["schemas"]["CustomersSummary"] | components["schemas"]["MineSummary"] | components["schemas"]["CashSummary"] | components["schemas"]["InventorySummary"];
                 previous?: (components["schemas"]["SalesSummary"] | components["schemas"]["AppointmentsSummary"] | components["schemas"]["CustomersSummary"] | components["schemas"]["MineSummary"] | components["schemas"]["CashSummary"] | components["schemas"]["InventorySummary"]) | null;
                 by_day?: {
@@ -285,9 +580,11 @@ export interface components {
             visits: number;
         };
         /** @enum {string} */
-        ReportTab: "sales" | "appointments" | "customers" | "pros" | "catalog" | "cash" | "inventory" | "mine";
+        ReportTab: "build" | "sales" | "appointments" | "customers" | "pros" | "catalog" | "cash" | "inventory" | "mine";
         ReportDownload: {
             id: string;
+            /** @enum {string} */
+            format: "xlsx" | "csv" | "pdf";
             /** @enum {string} */
             status: "queued" | "running" | "ready" | "failed";
             label: string;
@@ -374,6 +671,234 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReportExportsList"];
                 };
+            };
+        };
+    };
+    reportQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportQuery"];
+            };
+        };
+        responses: {
+            /** @description Filas, totales y gráfico */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResult"];
+                };
+            };
+        };
+    };
+    reportQueryRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportRowsRequest"];
+            };
+        };
+        responses: {
+            /** @description Detalle de la fila */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRows"];
+                };
+            };
+        };
+    };
+    savedReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reportes guardados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReportsList"];
+                };
+            };
+        };
+    };
+    savedReportStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SavedReportInput"];
+            };
+        };
+        responses: {
+            /** @description Guardado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+        };
+    };
+    savedReportUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                savedReport: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SavedReportInput"];
+            };
+        };
+        responses: {
+            /** @description Guardado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+        };
+    };
+    savedReportDestroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                savedReport: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Borrado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reportSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Envíos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedulesList"];
+                };
+            };
+        };
+    };
+    reportScheduleStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Programado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+        };
+    };
+    reportScheduleUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportSchedule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Programado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+        };
+    };
+    reportScheduleDestroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportSchedule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Borrado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

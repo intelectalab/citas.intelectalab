@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_BRAND } from '@/lib/brand';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -159,7 +160,7 @@ export default function BusinessTypeDetail() {
     );
   }
 
-  const color = type.color || '#3C7DC4';
+  const color = type.color || DEFAULT_BRAND.accent;
   const modulesOff = type.modules_off ?? [];
   const enabledModules = OPTIONAL_MODULE_KEYS.length - modulesOff.filter((key) => OPTIONAL_MODULE_KEYS.includes(key)).length;
   const template = parseTemplate(type.template);
@@ -171,7 +172,7 @@ export default function BusinessTypeDetail() {
   const dependents = type.dependents?.enabled ? type.dependents : null;
 
   return (
-    <div className="space-y-5 pb-10 font-sans text-[#1F2937]">
+    <div className="space-y-5 pb-10 font-sans text-ink">
       <nav className="flex items-center gap-2 text-sm">
         <Link
           href="/admin/business-types"

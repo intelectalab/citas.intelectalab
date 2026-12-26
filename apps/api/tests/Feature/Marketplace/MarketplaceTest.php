@@ -39,6 +39,7 @@ beforeEach(function () {
 
         return $encuesta->id;
     };
+    config(['marketplace.open_listings' => 1]);
     $this->abrirBuscador = fn (bool $open = true) => PlatformSetting::put(['marketplace' => ['search_open' => $open]]);
 });
 
@@ -455,7 +456,7 @@ describe('reservas que llegan del marketplace', function () {
 });
 
 describe('el buscador', function () {
-    it('se abre solo con la primera ficha publicada y la plataforma puede cerrarlo', function () {
+    it('se abre solo al llegar a la meta y la plataforma puede cerrarlo', function () {
         $this->getJson('/api/public/marketplace/status')->assertOk()->assertJsonPath('search_open', false);
         $this->getJson('/api/public/marketplace/search?q=corte')->assertNotFound();
 
@@ -475,6 +476,44 @@ describe('el buscador', function () {
             ->and($res['items'][0]['services'][0]['name'])->toBe('Corte clásico');
 
         $this->getJson('/api/public/marketplace/search?q=depilacion')->assertOk()->assertJsonPath('total', 0);
+    });
+
+    it('cuenta solo negocios publicados en Lima Moderna, sin suspendidos, y se cierra si baja de la meta', function () {
+        config(['marketplace.open_listings' => 3]);
+        $ficha = function (string $slug, string $distrito, string $estado = 'published') {
+            $id = (string) Str::uuid();
+            DB::table('marketplace_listings')->insert(['id' => $id, 'tenant_ref' => (string) Str::uuid(), 'slug' => $slug, 'name' => $slug, 'status' => $estado]);
+            DB::table('marketplace_locations')->insert(['id' => (string) Str::uuid(), 'listing_id' => $id, 'branch_ref' => (string) Str::uuid(), 'name' => 'Sede', 'district' => $distrito, 'district_slug' => $distrito]);
+
+            return $id;
+        };
+        $abierto = function () {
+            $this->forgetCaches();
+
+            return $this->getJson('/api/public/marketplace/status')->assertOk()->json('search_open');
+        };
+
+        $primera = $ficha('uno', 'miraflores');
+        $ficha('dos', 'barranco');
+        $ficha('fuera', 'comas');
+        $suspendida = $ficha('suspendido', 'surquillo', 'suspended');
+        expect($abierto())->toBeFalse();
+
+        DB::table('marketplace_listings')->where('id', $suspendida)->update(['status' => 'published']);
+        expect($abierto())->toBeTrue();
+
+        ($this->abrirBuscador)(false);
+        expect($abierto())->toBeFalse();
+        ($this->abrirBuscador)();
+        expect($abierto())->toBeTrue();
+
+        DB::table('marketplace_listings')->where('id', $primera)->update(['status' => 'suspended']);
+        expect($abierto())->toBeFalse();
+    });
+
+    it('la meta es de 30 negocios si nadie la cambia', function () {
+        config(['marketplace' => require base_path('config/marketplace.php')]);
+        expect(\App\Support\Marketplace::openListings())->toBe(30);
     });
 
     it('ordena por calificación ajustada: una sola reseña de 5 no gana a muchas de 4,8', function () {

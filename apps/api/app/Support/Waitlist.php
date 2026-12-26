@@ -200,6 +200,12 @@ class Waitlist
             ->whereNotIn('status', AppointmentFlow::RELEASED)
             ->where('starts_at', '<', $appointment->ends_at->toIso8601String())
             ->where('ends_at', '>', $appointment->starts_at->toIso8601String())
+            ->whereRaw('appointment_busy(starts_at, ends_at, rest_starts_at, rest_ends_at) && appointment_busy(?::timestamptz, ?::timestamptz, ?::timestamptz, ?::timestamptz)', [
+                $appointment->starts_at->toIso8601String(),
+                $appointment->ends_at->toIso8601String(),
+                $appointment->rest_starts_at?->toIso8601String(),
+                $appointment->rest_ends_at?->toIso8601String(),
+            ])
             ->exists();
     }
 

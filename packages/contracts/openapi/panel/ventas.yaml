@@ -2468,6 +2468,81 @@ components:
                         type: string
                         nullable: true
                 nullable: true
+    OffPeakOffer:
+      type: object
+      required: [price, list_price, off_peak_percent]
+      properties:
+        price:
+          type: number
+        list_price:
+          type: number
+          nullable: true
+        off_peak_percent:
+          type: number
+          nullable: true
+    NextVisit:
+      type: object
+      required: [existing, service_id, options]
+      properties:
+        existing:
+          type: object
+          required: [id, code, starts_at, starts_local, service, professional]
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            starts_at:
+              type: string
+            starts_local:
+              type: string
+            service:
+              type: string
+              nullable: true
+            professional:
+              type: string
+              nullable: true
+          nullable: true
+        service_id:
+          type: string
+          nullable: true
+        service_name:
+          type: string
+        customer_id:
+          type: string
+        customer_name:
+          type: string
+        customer_dependent_id:
+          type: string
+          nullable: true
+        currency:
+          type: string
+        options:
+          type: array
+          items:
+            type: object
+            required: [starts_at, ends_at, starts_local, professional_id, professional_name, branch_id, price, list_price, off_peak_percent]
+            properties:
+              starts_at:
+                type: string
+              ends_at:
+                type: string
+              starts_local:
+                type: string
+              professional_id:
+                type: string
+              professional_name:
+                type: string
+              branch_id:
+                type: string
+              price:
+                type: string
+              list_price:
+                type: string
+                nullable: true
+              off_peak_percent:
+                type: number
+                nullable: true
     WalkInOptions:
       type: object
       required: [now, duration_minutes, price, currency, professionals]
@@ -2480,6 +2555,12 @@ components:
           type: number
         currency:
           type: string
+        now_price:
+          $ref: '#/components/schemas/OffPeakOffer'
+        offers:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/OffPeakOffer'
         professionals:
           type: array
           items:

@@ -40,7 +40,7 @@ export default function ErrorScreen({ kind, onRetry, fullPage = false }: ErrorSc
   const { code, icon: Icon, title, message } = KINDS[kind];
 
   return (
-    <div data-error-screen={kind} className={`flex items-center justify-center px-4 ${fullPage ? 'min-h-screen bg-[#F2F2F2]' : 'min-h-[70vh]'}`}>
+    <div data-error-screen={kind} className={`flex items-center justify-center px-4 ${fullPage ? 'min-h-screen bg-app' : 'min-h-[70vh]'}`}>
       <div className="w-full max-w-lg bg-white rounded-3xl border border-slate-200 shadow-sm p-8 sm:p-10 text-center">
         <div className="mx-auto mb-6 w-16 h-16 rounded-2xl bg-brand-soft/25 text-brand-accent flex items-center justify-center">
           <Icon size={30} />

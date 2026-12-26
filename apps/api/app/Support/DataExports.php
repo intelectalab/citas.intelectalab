@@ -203,25 +203,33 @@ class DataExports
         $contentSheets = '';
         $workbookSheets = '';
         $rels = '';
+        $parts = [];
 
         foreach (array_values($sheets) as $i => $sheet) {
             $n = $i + 1;
             $name = mb_substr(preg_replace('/[\[\]\*\?\/\\\\:]/', '', $sheet['sheet']), 0, 31);
             $names[] = $name;
-            $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
-            $all = array_merge([array_column($sheet['columns'], 'header')], $sheet['rows']);
+            $parts[] = $part = tempnam(sys_get_temp_dir(), 'exp');
+            $handle = fopen($part, 'wb');
+            fwrite($handle, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>');
+            $r = -1;
 
-            foreach ($all as $r => $values) {
-                $xml .= '<row r="' . ($r + 1) . '">';
+            foreach ([[array_column($sheet['columns'], 'header')], $sheet['rows']] as $group) {
+                foreach ($group as $values) {
+                    $r++;
+                    $xml = '<row r="' . ($r + 1) . '">';
 
-                foreach (array_values((array) $values) as $c => $value) {
-                    $xml .= self::cell($value, self::column($c) . ($r + 1));
+                    foreach (array_values((array) $values) as $c => $value) {
+                        $xml .= self::cell($value, self::column($c) . ($r + 1));
+                    }
+
+                    fwrite($handle, $xml . '</row>');
                 }
-
-                $xml .= '</row>';
             }
 
-            $zip->addFromString("xl/worksheets/sheet{$n}.xml", $xml . '</sheetData></worksheet>');
+            fwrite($handle, '</sheetData></worksheet>');
+            fclose($handle);
+            $zip->addFile($part, "xl/worksheets/sheet{$n}.xml");
             $contentSheets .= '<Override PartName="/xl/worksheets/sheet' . $n . '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
             $workbookSheets .= '<sheet name="' . htmlspecialchars($name, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '" sheetId="' . $n . '" r:id="rId' . $n . '"/>';
             $rels .= '<Relationship Id="rId' . $n . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' . $n . '.xml"/>';
@@ -233,7 +241,7 @@ class DataExports
         $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' . $rels . '</Relationships>');
         $zip->close();
         $content = (string) file_get_contents($file);
-        @unlink($file);
+        array_map(fn (string $path) => @unlink($path), [$file, ...$parts]);
 
         return $content;
     }

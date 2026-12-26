@@ -66,6 +66,7 @@ class PublicClassController extends Controller
         $validated = $request->validate([
             ...PublicBooking::guestRules($tenant),
             'accept_privacy'   => 'accepted',
+            'marketing'        => 'nullable|boolean',
             'request_key'      => 'required|uuid',
             'website'          => 'nullable|string|max:0',
         ], [
@@ -98,6 +99,10 @@ class PublicClassController extends Controller
 
             if (!$existing || !PortalController::privacyAccepted($customer->id)) {
                 PortalController::acceptPrivacy($tenant->id, $customer->id, 'public_booking');
+            }
+
+            if (!empty($validated['marketing'])) {
+                \App\Support\Promotions::accept($tenant, $customer->id, 'public_booking');
             }
 
             $result = ClassSessions::enroll($tenant, $row->id, $customer, 'online', null);

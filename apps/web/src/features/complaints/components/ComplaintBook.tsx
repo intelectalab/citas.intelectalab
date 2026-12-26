@@ -265,7 +265,7 @@ export default function ComplaintBook({ code }: { code?: string }) {
 
 function Page({ children, home }: { children: React.ReactNode; home: boolean }) {
   return (
-    <div className="min-h-screen bg-slate-100/70 px-4 py-6 sm:py-10 font-sans text-[#1F2937]">
+    <div className="min-h-screen bg-slate-100/70 px-4 py-6 sm:py-10 font-sans text-ink">
       <div className="max-w-2xl mx-auto space-y-4">
         {children}
         {home && <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-accent hover:text-brand-ink print:hidden">

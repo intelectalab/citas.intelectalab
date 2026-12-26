@@ -42,7 +42,7 @@ class EmailDesign
         $default = self::defaultFooter($tenant);
 
         return [
-            'color'          => Branding::primary($tenant) ?? $rules['email.color'] ?? $tenant->businessType?->color ?? self::COLORS[0],
+            'color'          => Branding::primary($tenant) ?? $rules['email.color'] ?? Branding::colors($tenant)['primary'],
             'color_from_brand' => Branding::primary($tenant) !== null,
             'show_name'      => (bool) ($rules['email.show_name'] ?? true),
             'footer'         => array_key_exists('email.footer', $rules) ? (string) $rules['email.footer'] : $default,

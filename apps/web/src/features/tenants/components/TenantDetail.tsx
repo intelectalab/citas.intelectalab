@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_BRAND } from '@/lib/brand';
 import SectionTitle from '@/app/components/common/SectionTitle';
 import TenantAuditCard from '@/features/audit/components/TenantAuditCard';
 import React, { useEffect, useState } from 'react';
@@ -43,7 +44,7 @@ const USAGE: Record<string, { label: string; icon: React.ReactNode; tint: string
   branches: { label: 'Sedes', icon: <Store size={18} />, tint: 'bg-violet-50 border-violet-100', iconColor: 'text-violet-600 bg-violet-100' },
   professionals: { label: 'Profesionales', icon: <Stethoscope size={18} />, tint: 'bg-teal-50 border-teal-100', iconColor: 'text-teal-600 bg-teal-100' },
   appointments_month: { label: 'Citas este mes', icon: <CalendarCheck size={18} />, tint: 'bg-amber-50 border-amber-100', iconColor: 'text-amber-600 bg-amber-100' },
-  whatsapp_month: { label: 'WhatsApp este mes', icon: <MessageCircle size={18} />, tint: 'bg-emerald-50 border-emerald-100', iconColor: 'text-emerald-600 bg-emerald-100' },
+  whatsapp_month: { label: 'Envíos por WhatsApp este mes', icon: <MessageCircle size={18} />, tint: 'bg-emerald-50 border-emerald-100', iconColor: 'text-emerald-600 bg-emerald-100' },
   campaign_emails_month: { label: 'Correos de campañas este mes', icon: <MessageCircle size={18} />, tint: 'bg-sky-50 border-sky-100', iconColor: 'text-sky-600 bg-sky-100' },
   sms_month: { label: 'SMS este mes', icon: <MessageCircle size={18} />, tint: 'bg-slate-50 border-slate-200', iconColor: 'text-slate-600 bg-slate-100' },
 };
@@ -79,7 +80,7 @@ function UsageTile({ item }: { item: { key: string; used: number; limit: number 
   const ratio = hasLimit ? item.used / (item.limit as number) : 0;
   const percent = Math.round(ratio * 100);
   const level = !hasLimit ? 'none' : ratio > 1 ? 'over' : ratio >= dangerAt ? 'high' : ratio >= warnAt ? 'mid' : 'ok';
-  const ring = { none: '#CBD5E1', ok: 'var(--accent)', mid: '#F59E0B', high: '#F43F5E', over: '#E11D48' }[level];
+  const ring = { none: 'var(--color-slate-300)', ok: 'var(--accent)', mid: 'var(--color-amber-500)', high: 'var(--color-rose-500)', over: 'var(--color-rose-600)' }[level];
   const note = {
     none: 'Sin límite en su plan',
     ok: `Le quedan ${((item.limit ?? 0) - item.used).toLocaleString('es-PE')}`,
@@ -203,7 +204,7 @@ export default function TenantDetail() {
   }
 
   const status = TENANT_STATUS[detail.status] ?? TENANT_STATUS.inactive;
-  const color = detail.settings?.brand_color || detail.business_type?.color || '#016F6A';
+  const color = detail.settings?.brand_color || detail.business_type?.color || DEFAULT_BRAND.primary;
   const subscription = detail.subscription;
   const selectedPlan = plans.find((plan) => plan.id === planId);
   const defaultAmount = subscription?.plan && subscription.charge !== undefined && payment.billing_cycle === subscription.billing_cycle
@@ -247,7 +248,7 @@ export default function TenantDetail() {
   };
 
   return (
-    <div className="space-y-5 pb-10 font-sans text-[#1F2937]">
+    <div className="space-y-5 pb-10 font-sans text-ink">
       <nav className="flex items-center gap-2 text-sm">
         <Link
           href="/admin/tenants"
@@ -313,7 +314,7 @@ export default function TenantDetail() {
               onClick={handleImpersonate}
               disabled={busy || !detail.can_impersonate}
               title={!detail.can_impersonate ? 'La empresa no tiene una cuenta de dueño activa' : 'Abre su panel como su administrador. El ingreso queda registrado.'}
-              className="px-4 py-2.5 text-sm font-bold bg-amber-400 text-[#0B1B2B] rounded-xl hover:bg-amber-300 shadow-sm transition-colors disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2.5 text-sm font-bold bg-amber-400 text-on-warn rounded-xl hover:bg-amber-300 shadow-sm transition-colors disabled:opacity-50 flex items-center gap-2 cursor-pointer"
             >
               <LogIn size={16} /> Entrar al panel
             </button>
@@ -334,7 +335,7 @@ export default function TenantDetail() {
           </div>
         </section>
 
-        <section className="xl:col-span-4 rounded-3xl p-6 text-white bg-gradient-to-br from-brand via-[#06375f] to-brand-accent shadow-lg flex flex-col justify-between gap-5">
+        <section className="xl:col-span-4 rounded-3xl p-6 text-white bg-gradient-to-br from-brand to-brand-accent shadow-lg flex flex-col justify-between gap-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-brand-soft">
@@ -357,32 +358,32 @@ export default function TenantDetail() {
             <>
               <div>
                 <span className="text-4xl font-black" data-tenant-charge>{subscription.plan.currency || 'PEN'} {subscription.charge ?? (subscription.billing_cycle === 'yearly' ? subscription.plan.price_yearly : subscription.plan.price_monthly)}</span>
-                <span className="text-sm font-medium text-white/70"> / {subscription.billing_cycle === 'yearly' ? 'año' : 'mes'}</span>
+                <span className="text-sm font-medium text-white"> / {subscription.billing_cycle === 'yearly' ? 'año' : 'mes'}</span>
                 {subscription.charge !== undefined && subscription.list_price !== undefined && Number(subscription.charge) !== Number(subscription.list_price) && (
-                  <span className="block text-xs text-white/70 mt-1">Lo que se cobra, con descuentos y complementos. Precio del plan: {subscription.plan.currency || 'PEN'} {subscription.list_price}.</span>
+                  <span className="block text-xs text-white mt-1">Lo que se cobra, con descuentos y complementos. Precio del plan: {subscription.plan.currency || 'PEN'} {subscription.list_price}.</span>
                 )}
                 {subscription.mrr !== undefined && subscription.billing_cycle === 'yearly' && Number(subscription.mrr) > 0 && (
-                  <span className="block text-xs text-white/70">Ingreso mensual: {subscription.plan.currency || 'PEN'} {subscription.mrr}.</span>
+                  <span className="block text-xs text-white">Ingreso mensual: {subscription.plan.currency || 'PEN'} {subscription.mrr}.</span>
                 )}
               </div>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div className="rounded-2xl bg-white/10 px-3.5 py-2.5">
-                  <span className="block text-white/60 font-semibold">Inició</span>
+                  <span className="block text-white font-semibold">Inició</span>
                   <span className="block font-bold">{formatDate(subscription.starts_at)}</span>
                 </div>
                 <div className="rounded-2xl bg-white/10 px-3.5 py-2.5">
-                  <span className="block text-white/60 font-semibold">Vence</span>
+                  <span className="block text-white font-semibold">Vence</span>
                   <span className="block font-bold">
                     {subscription.ends_at ? formatDate(subscription.ends_at) : 'Sin vencimiento'}
                     {daysLeft !== null && subscription.is_current && (
-                      <span className={`ml-1 font-semibold ${daysLeft <= 7 ? 'text-amber-300' : 'text-white/70'}`}>· en {daysLeft} {daysLeft === 1 ? 'día' : 'días'}</span>
+                      <span className={`ml-1 font-semibold ${daysLeft <= 7 ? 'text-amber-300' : 'text-white'}`}>· en {daysLeft} {daysLeft === 1 ? 'día' : 'días'}</span>
                     )}
                   </span>
                 </div>
               </div>
             </>
           ) : (
-            <p className="text-sm text-white/80">Esta empresa no tiene una suscripción. Sin plan no tiene módulos.</p>
+            <p className="text-sm text-white">Esta empresa no tiene una suscripción. Sin plan no tiene módulos.</p>
           )}
         </section>
 
@@ -669,7 +670,7 @@ export default function TenantDetail() {
         <section className={`xl:col-span-4 ${card}`}>
           <CardTitle icon={<Layers size={16} />} title="Rubro" />
           <div className="flex items-center gap-3 mb-4">
-            <span className="p-3 rounded-2xl" style={{ backgroundColor: `${detail.business_type?.color ?? '#016F6A'}1A`, color: detail.business_type?.color ?? '#016F6A' }}>
+            <span className="p-3 rounded-2xl" style={{ backgroundColor: `${detail.business_type?.color ?? DEFAULT_BRAND.accent}1A`, color: detail.business_type?.color ?? DEFAULT_BRAND.accent }}>
               <Layers size={20} />
             </span>
             <div>

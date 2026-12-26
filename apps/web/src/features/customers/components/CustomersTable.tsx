@@ -22,6 +22,7 @@ import { useAppointmentPanels } from '@/features/appointments/components/useAppo
 import ComposePanel from '@/features/messages/components/ComposePanel';
 import type { PickedCustomer } from './CustomerPicker';
 import CustomerImport from './CustomerImport';
+import SegmentBar from './SegmentBar';
 import TagsManager from './TagsManager';
 import TagChip, { type CustomerTag } from './TagChip';
 import { formatPhone } from '@/lib/phone';
@@ -503,6 +504,7 @@ export default function CustomersTable() {
   return (
     <div className="space-y-6 mb-8">
       <div className="mb-6">
+        {activeTab !== 'all' && activeTab !== 'debt' && hasModule('marketing') && can('campaigns.create') && can('campaigns.view') && <SegmentBar segment={activeTab} />}
 
         <DataTable<Customer>
           title={vocab.clients}

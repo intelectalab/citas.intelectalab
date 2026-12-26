@@ -179,6 +179,9 @@ class AppointmentScheduler
                 'ends'   => AppointmentTiming::occupiedUntil($a)->copy()->setTimezone($timezone),
                 'before' => (int) ($a->service?->buffer_before_minutes ?? 0),
                 'after'  => (int) ($a->service?->buffer_after_minutes ?? 0),
+                'rest'   => $a->rest_starts_at && $a->rest_ends_at
+                    ? [$a->rest_starts_at->copy()->setTimezone($timezone), $a->rest_ends_at->copy()->setTimezone($timezone)]
+                    : null,
             ])
             ->all();
 
@@ -331,15 +334,16 @@ class AppointmentScheduler
         $from = $start->copy()->subMinutes($buffers ? (int) $service->buffer_before_minutes : 0);
         $to = $end->copy()->addMinutes($buffers ? (int) $service->buffer_after_minutes : 0);
 
+        $rest = $service->restAt($start, $duration);
+
         foreach ($day['appointments'] as $other) {
-            if ($other['starts']->lt($end) && $start->lt($other['ends'])) {
+            if (self::clash($start, $end, $rest, $other['starts'], $other['ends'], $other['rest'] ?? null)) {
                 $add(empty($other['class']) ? 'DOUBLE_BOOKING' : 'CLASS_BUSY', trim(($other['code'] ?? '') . " {$other['starts']->format('H:i')}–{$other['ends']->format('H:i')}"));
                 continue;
             }
 
             if ($buffers
-                && $other['starts']->copy()->subMinutes($other['before'])->lt($to)
-                && $from->lt($other['ends']->copy()->addMinutes($other['after']))) {
+                && self::clash($from, $to, $rest, $other['starts']->copy()->subMinutes($other['before']), $other['ends']->copy()->addMinutes($other['after']), $other['rest'] ?? null)) {
                 $add('BUFFER', $other['code']);
             }
         }
@@ -353,6 +357,28 @@ class AppointmentScheduler
             'reasons'     => $reasons,
             'overridable' => $reasons !== [] && collect($reasons)->every(fn (array $r) => in_array($r['code'], self::OVERRIDABLE, true)),
         ];
+    }
+
+    private static function clash(Carbon $start, Carbon $end, ?array $rest, Carbon $otherStart, Carbon $otherEnd, ?array $otherRest): bool
+    {
+        foreach (self::busyParts($start, $end, $rest) as [$from, $to]) {
+            foreach (self::busyParts($otherStart, $otherEnd, $otherRest) as [$otherFrom, $otherTo]) {
+                if ($otherFrom->lt($to) && $from->lt($otherTo)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static function busyParts(Carbon $start, Carbon $end, ?array $rest): array
+    {
+        if (!$rest || $rest[0]->gte($end)) {
+            return [[$start, $end]];
+        }
+
+        return $rest[1]->lt($end) ? [[$start, $rest[0]], [$rest[1], $end]] : [[$start, $rest[0]]];
     }
 
     private array $assigned = [];

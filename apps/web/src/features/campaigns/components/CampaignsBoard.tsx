@@ -12,7 +12,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import CampaignForm from './CampaignForm';
-import { CAMPAIGN_BADGES, EMAIL_NOTICE, type Campaign, type CampaignOptions, type CampaignStatus, type SegmentsList, type CampaignList } from '../campaigns';
+import { CAMPAIGN_BADGES, EMAIL_NOTICE, type Campaign, type CampaignChannel, type CampaignOptions, type CampaignStatus, type SegmentsList, type CampaignList } from '../campaigns';
 import Can from '@/app/components/common/Can';
 
 export default function CampaignsBoard() {
@@ -23,6 +23,7 @@ export default function CampaignsBoard() {
   const [status, setStatus] = useState<CampaignStatus | ''>('');
   const [searchTerm, setSearchTerm] = useState('');
   const [creating, setCreating] = useState(false);
+  const [preset, setPreset] = useState<{ group: string; channel: CampaignChannel } | null>(null);
   const [editing, setEditing] = useState<Campaign | null>(null);
   const [duplicating, setDuplicating] = useState<Campaign | null>(null);
   const [error, setError] = useState('');
@@ -51,11 +52,25 @@ export default function CampaignsBoard() {
 
   const openCampaign = (campaign: Campaign | null, duplicate: Campaign | null = null) => {
     setNotice('');
+    setPreset(null);
     setEditing(campaign);
     setDuplicating(duplicate);
     loadOptions();
     setCreating(true);
   };
+
+  const canCreate = can('campaigns.create');
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const group = query.get('grupo');
+    if (!group || !canCreate) return;
+    const channel = query.get('canal');
+    setPreset({ group, channel: channel === 'whatsapp' || channel === 'both' ? channel : 'email' });
+    loadOptions();
+    setCreating(true);
+    window.history.replaceState(null, '', window.location.pathname);
+  }, [canCreate, loadOptions]);
 
   const term = searchTerm.trim().toLowerCase();
   const rows = campaigns.filter((c) => (!status || c.status === status || (status === 'sent' && c.status === 'sending')) && (!term || `${c.name} ${c.subject} ${c.audience}`.toLowerCase().includes(term)));
@@ -230,10 +245,11 @@ export default function CampaignsBoard() {
 
       <CampaignForm
         isOpen={creating}
-        onClose={() => { setCreating(false); setEditing(null); setDuplicating(null); }}
+        onClose={() => { setCreating(false); setEditing(null); setDuplicating(null); setPreset(null); }}
         options={options}
         editing={editing}
         duplicateFrom={duplicating}
+        preset={preset}
         onSaved={(_, text) => { setNotice(text); load(); }}
       />
     </div>

@@ -709,6 +709,12 @@ export interface components {
         /** @enum {string} */
         BillingState: "trial" | "active" | "grace" | "locked" | "none";
         PlanAddonsInfo: {
+            pending?: {
+                id: string;
+                name: string;
+                price: number;
+                currency: string;
+            }[];
             mine: {
                 id: string;
                 name: string;
@@ -785,6 +791,7 @@ export interface components {
             } | null;
         };
         TransferPayment: {
+            topup?: boolean;
             id: string;
             /** @enum {string} */
             status: "review" | "paid" | "rejected";
@@ -885,6 +892,7 @@ export interface components {
             } | null;
         };
         PlanPayment: {
+            concept?: string | null;
             id: string;
             /** @enum {string} */
             kind: "link" | "card" | "charge" | "transfer";

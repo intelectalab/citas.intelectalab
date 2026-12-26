@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import OfferPrice from '@/app/components/common/OfferPrice';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { AlertTriangle, CalendarCheck, CheckCircle2, Clock, CreditCard, Loader2, ShieldCheck, XCircle } from 'lucide-react';
@@ -12,7 +13,7 @@ import { CulqiClosed, openCulqi, runCulqi3ds, type CulqiCheckoutConfig } from '@
 import TransferPanel from './TransferPanel';
 import { TrackingConsent } from '@/features/booking/components/BookingExtras';
 import { loadTrackers, purchaseAlreadySent, readConsent, trackDepositPurchase } from '@/features/booking/tracking';
-import { inkOn } from '@/lib/brand';
+import { DEFAULT_BRAND, inkOn } from '@/lib/brand';
 
 import type { PagosSchemas } from '@/types/panel';
 type PublicLink = PagosSchemas['PublicPaymentLink'];
@@ -178,20 +179,20 @@ export default function PayPage() {
 
   if (!link) {
     return (
-      <div className="min-h-screen bg-[#F2F2F2] flex items-center justify-center px-4">
+      <div className="min-h-screen bg-app flex items-center justify-center px-4">
         <p className={`text-sm ${error ? 'text-red-600' : 'text-slate-500'}`}>{error || 'Abriendo el link de pago...'}</p>
       </div>
     );
   }
 
   const left = minutesLeft(link.expires_at);
-  const accent = link.company.color || '#002D5A';
+  const accent = link.company.color || DEFAULT_BRAND.primary;
   const isDeposit = link.purpose === 'deposit';
   const onlyTransfer = link.gateway === 'transfer';
   const showTransfer = Boolean(link.transfer) && (onlyTransfer || way === 'transfer');
 
   return (
-    <div className="min-h-screen bg-[#F2F2F2] py-10 px-4 font-sans" data-pay-page={link.status}>
+    <div className="min-h-screen bg-app py-10 px-4 font-sans" data-pay-page={link.status}>
       <div className="max-w-md mx-auto space-y-4">
         <header className="flex items-center gap-3">
           {link.company.logo
@@ -224,9 +225,9 @@ export default function PayPage() {
                 ['Cuándo', link.booking.starts_at ? `${formatDate(link.booking.starts_at.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long' })}, ${link.booking.starts_at.slice(11)}` : null],
                 ['Con', link.booking.professional],
                 ['Sede', link.booking.branch],
-                ['Precio del servicio', link.booking.price !== null ? money(link.booking.price, link.currency) : null],
+                ['Precio del servicio', link.booking.price !== null ? <OfferPrice price={link.booking.price} listPrice={link.booking.list_price} percent={link.booking.off_peak_percent} currency={link.currency} /> : null],
                 ['Pagas en la sede', link.booking.price !== null ? money(Math.max(0, link.booking.price - link.amount), link.currency) : null],
-              ] as [string, string | null][]).filter(([, value]) => value).map(([label, value]) => (
+              ] as [string, ReactNode][]).filter(([, value]) => value).map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{label}</dt>
                   <dd className="font-semibold text-slate-800 first-letter:uppercase">{value}</dd>

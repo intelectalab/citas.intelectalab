@@ -13,7 +13,7 @@ class EnsurePlanPaid
     public const RESTORING = 'Estamos restaurando un respaldo. Vuelve a intentarlo en unos minutos.';
 
     private const OPEN = [
-        'api/billing/*', 'api/subscriptions/*', 'api/account/*', 'api/notifications*', 'api/data-exports', 'api/reports/export', 'api/logout', 'api/impersonation/*', 'api/complaints/*', 'api/support/*', 'api/announcements/*',
+        'api/billing/*', 'api/subscriptions/*', 'api/account/*', 'api/notifications*', 'api/data-exports', 'api/reports/export', 'api/reports/query', 'api/reports/query/rows', 'api/logout', 'api/impersonation/*', 'api/complaints/*', 'api/support/*', 'api/announcements/*',
     ];
 
     public function handle(Request $request, Closure $next, ?string $area = null): Response

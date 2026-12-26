@@ -68,7 +68,7 @@ class PlatformMarketplaceController extends Controller
 
         $open = MarketplaceCatalog::searchOpen();
         $message = !$validated['open'] ? 'El buscador quedó cerrado. Las fichas siguen publicadas.'
-            : ($open ? 'El buscador quedó abierto al público.' : 'El buscador se abrirá solo con la primera ficha publicada.');
+            : ($open ? 'El buscador quedó abierto al público.' : 'El buscador se abrirá solo al llegar a ' . \App\Support\Marketplace::openListings() . ' negocios publicados en ' . \App\Support\Marketplace::ZONE_NAME . '.');
 
         return response()->json(['search_open' => $open, 'search_closed' => MarketplaceCatalog::searchClosed(), 'message' => $message]);
     }

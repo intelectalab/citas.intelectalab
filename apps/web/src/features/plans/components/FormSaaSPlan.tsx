@@ -9,6 +9,8 @@ import type { PlanesSchemas } from '@/types/panel';
 import { MODULE_GROUPS, OPTIONAL_MODULE_KEYS } from '@/lib/modules';
 import { useModuleCatalog } from '@/lib/useModuleCatalog';
 import InfoTip from '@/app/components/common/InfoTip';
+import { moduleImpact, type PlanModuleImpact } from '../planModules';
+import ModuleImpactModal from './ModuleImpactModal';
 
 interface FormSaaSPlanProps {
   isOpen: boolean;
@@ -46,6 +48,7 @@ const defaultFormState = {
     appointments_month: 0,
     whatsapp_month: 0,
     campaign_emails_month: '' as number | '',
+    campaign_emails_platform_month: 0,
     sms_month: 0 as number | '',
   },
 
@@ -83,6 +86,7 @@ export default function FormSaaSPlan({
   useModuleCatalog();
   const [activeAccordion, setActiveAccordion] = useState<number>(1);
   const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState<{ payload: Record<string, unknown>; impact: PlanModuleImpact } | null>(null);
 
   const sectionRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
@@ -170,6 +174,7 @@ export default function FormSaaSPlan({
           appointments_month: initialData.limits?.appointments_month ?? 0,
           whatsapp_month: initialData.limits?.whatsapp_month ?? 0,
           campaign_emails_month: typeof initialData.limits?.campaign_emails_month === 'number' ? initialData.limits.campaign_emails_month : ('' as number | ''),
+          campaign_emails_platform_month: initialData.limits?.campaign_emails_platform_month ?? 0,
           sms_month: typeof initialData.limits?.sms_month === 'number' ? initialData.limits.sms_month : initialData.limits?.sms_month === null ? ('' as number | '') : 0,
         },
 
@@ -243,6 +248,7 @@ export default function FormSaaSPlan({
           appointments_month: Number(formData.limits.appointments_month),
           whatsapp_month: Number(formData.limits.whatsapp_month),
           campaign_emails_month: formData.limits.campaign_emails_month === '' ? null : Number(formData.limits.campaign_emails_month),
+          campaign_emails_platform_month: Number(formData.limits.campaign_emails_platform_month),
           sms_month: formData.limits.sms_month === '' ? null : Number(formData.limits.sms_month),
         },
         consumption: {
@@ -256,10 +262,29 @@ export default function FormSaaSPlan({
         features: formData.features,
       };
 
-      await onSubmit(payload);
+      try {
+        await onSubmit(payload);
+      } catch (error) {
+        const impact = moduleImpact(error);
+        if (!impact) throw error;
+        setPending({ payload: { ...payload, confirm_modules: true }, impact });
+      }
     } catch (error) {
       console.error('Error al guardar plan SaaS:', error);
     } finally {
+      setLoading(false);
+    }
+  };
+
+  const confirmPending = async () => {
+    if (!pending) return;
+    try {
+      setLoading(true);
+      await onSubmit(pending.payload);
+    } catch (error) {
+      console.error('Error al guardar plan SaaS:', error);
+    } finally {
+      setPending(null);
       setLoading(false);
     }
   };
@@ -560,7 +585,7 @@ export default function FormSaaSPlan({
                             { key: 'branches', label: 'Sedes' },
                             { key: 'professionals', label: 'Profesionales', hint: 'Los que atienden citas. Cada uno gasta un usuario.' },
                             { key: 'appointments_month', label: 'Citas al mes' },
-                            { key: 'whatsapp_month', label: 'Mensajes de WhatsApp al mes', hint: 'Cuenta los avisos automáticos y las campañas por WhatsApp. Al llegar al tope, los avisos salen por correo y las campañas por WhatsApp no salen.' },
+                            { key: 'whatsapp_month', label: 'Envíos por WhatsApp al mes', hint: 'Es un tope de uso, no mensajes pagados: Meta le cobra cada mensaje al negocio. Al llegar al tope, los avisos salen por correo y las campañas por WhatsApp no salen.' },
                           ].map((limit) => (
                             <div key={limit.key}>
                               <label className="block text-xs text-slate-600 mb-1">{limit.label}</label>
@@ -591,6 +616,23 @@ export default function FormSaaSPlan({
                                 setFormData({
                                   ...formData,
                                   limits: { ...formData.limits, campaign_emails_month: e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value) || 0) },
+                                })
+                              }
+                              className="w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2 bg-white text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none"
+                            />
+                          </div>
+                          <div data-limit-field="campaign_emails_platform_month">
+                            <label className="block text-xs text-slate-600 mb-1" htmlFor="plan-platform-emails">Correos de campaña incluidos al mes</label>
+                            <p className="text-[11px] text-slate-500 -mt-0.5 mb-1">Los que salen con el correo de la plataforma sin gastar saldo. Los demás se pagan con el saldo de la empresa. Con 0 no se incluye ninguno.</p>
+                            <input
+                              id="plan-platform-emails"
+                              type="number"
+                              min={0}
+                              value={formData.limits.campaign_emails_platform_month}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  limits: { ...formData.limits, campaign_emails_platform_month: Math.max(0, parseInt(e.target.value) || 0) },
                                 })
                               }
                               className="w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2 bg-white text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none"
@@ -753,6 +795,7 @@ export default function FormSaaSPlan({
           </button>
         </div>
       </form>
+      <ModuleImpactModal impact={pending?.impact ?? null} busy={loading} onConfirm={confirmPending} onClose={() => setPending(null)} />
     </FormDrawer>
   );
 }

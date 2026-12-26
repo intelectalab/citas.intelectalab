@@ -625,8 +625,10 @@ components:
           nullable: true
     ImportPreview:
       type: object
-      required: [rows, columns, missing_columns, counts]
+      required: [rows, columns, missing_columns, counts, promotions]
       properties:
+        promotions:
+          type: number
         rows:
           type: array
           items:
@@ -668,6 +670,36 @@ components:
           nullable: true
         document_number:
           type: string
+          nullable: true
+        last_visit_at:
+          type: string
+          nullable: true
+        group:
+          type: object
+          required: [key, label]
+          properties:
+            key:
+              type: string
+            label:
+              type: string
+          nullable: true
+        last_service:
+          type: object
+          required: [service_id, service_name, professional_id, professional_name, branch_id, dependent_id]
+          properties:
+            service_id:
+              type: string
+            service_name:
+              type: string
+            professional_id:
+              type: string
+            professional_name:
+              type: string
+            branch_id:
+              type: string
+            dependent_id:
+              type: string
+              nullable: true
           nullable: true
         dependents:
           type: array
@@ -755,8 +787,11 @@ components:
           type: string
     ConsentEvent:
       type: object
-      required: [id, channel, granted, source, by, ip, at]
+      required: [id, channel, granted, source, by, ip, text, at]
       properties:
+        text:
+          type: string
+          nullable: true
         id:
           type: string
         channel:
@@ -1313,8 +1348,20 @@ components:
           type: number
     Consents:
       type: object
-      required: [email, whatsapp]
+      required: [email, whatsapp, marketing]
       properties:
+        marketing:
+          type: object
+          required: [granted, source, at]
+          properties:
+            granted:
+              type: boolean
+            source:
+              type: string
+              nullable: true
+            at:
+              type: string
+              nullable: true
         email:
           type: object
           required: [granted, source, at]

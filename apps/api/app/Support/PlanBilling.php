@@ -185,17 +185,22 @@ class PlanBilling
         return "Plan {$plan->name} (" . ($cycle === 'yearly' ? 'un año' : 'un mes') . ") · {$tenant->name}";
     }
 
-    private static function culqiCheckout(object $row, string $action, User $user, SaaSPlan $plan, string $cycle): array
+    private static function describe(object $row): string
     {
         $tenant = Tenant::find($row->tenant_id);
 
+        return WalletTopups::is($row) ? WalletTopups::NAME . " · {$tenant->name}" : self::description(SaaSPlan::find($row->plan_id), $row->billing_cycle, $tenant);
+    }
+
+    private static function culqiCheckout(object $row, string $action, User $user): array
+    {
         return ['culqi' => [
             'action'      => $action,
             'payment_id'  => $row->id,
             'public_key'  => self::credentials('culqi')['public_key'] ?? '',
             'script'      => (string) config('payments.culqi.script'),
             'title'       => PlatformMail::productName(),
-            'description' => self::description($plan, $cycle, $tenant),
+            'description' => self::describe($row),
             'amount'      => CulqiClient::cents((float) $row->amount),
             'currency'    => $row->currency,
             'email'       => $user->email,
@@ -204,7 +209,7 @@ class PlanBilling
 
     private static function pendingRow(Subscription $subscription, string $kind, User $user, SaaSPlan $plan, string $cycle, string $provider, ?string $intent = null): object
     {
-        DB::table('plan_payments')->where('subscription_id', $subscription->id)->where('kind', $kind)->where('status', 'pending')
+        DB::table('plan_payments')->where('subscription_id', $subscription->id)->where('kind', $kind)->where('status', 'pending')->whereRaw("coalesce(intent, '') <> ?", [WalletTopups::INTENT])
             ->update(['status' => 'cancelled', 'message' => $kind === 'card' ? 'Lo reemplazó una autorización nueva.' : 'Lo reemplazó un pago nuevo.', 'updated_at' => now()]);
 
         return self::insert($subscription, [
@@ -245,7 +250,7 @@ class PlanBilling
         }
 
         if ($provider === 'culqi') {
-            return self::culqiCheckout(self::pendingRow($subscription, 'card', $user, $plan, $cycle, 'culqi', $intent), 'card', $user, $plan, $cycle);
+            return self::culqiCheckout(self::pendingRow($subscription, 'card', $user, $plan, $cycle, 'culqi', $intent), 'card', $user);
         }
 
         if ($intent === 'activate') {
@@ -304,7 +309,7 @@ class PlanBilling
         }
 
         if ($provider === 'culqi') {
-            return self::culqiCheckout(self::pendingRow($subscription, 'link', $user, $plan, $cycle, 'culqi'), 'pay', $user, $plan, $cycle);
+            return self::culqiCheckout(self::pendingRow($subscription, 'link', $user, $plan, $cycle, 'culqi'), 'pay', $user);
         }
 
         $row = self::pendingRow($subscription, 'link', $user, $plan, $cycle, 'mercadopago');
@@ -453,12 +458,13 @@ class PlanBilling
     {
         $row = self::culqiRow($subscription, $paymentId, 'link');
         $plan = SaaSPlan::find($row->plan_id);
+        $topup = WalletTopups::is($row);
         $result = self::culqiClient()->charge(
             (float) $row->amount,
             $row->currency,
             $user->email,
             $token,
-            self::description($plan, $row->billing_cycle, Tenant::find($subscription->tenant_id)),
+            self::describe($row),
             ['plan_payment' => $row->id, 'subscription' => $subscription->id],
         );
 
@@ -467,13 +473,17 @@ class PlanBilling
             DB::table('plan_payments')->where('id', $row->id)->update(['external_id' => $chargeId, 'updated_at' => now()]);
             self::paid($subscription, DB::table('plan_payments')->where('id', $row->id)->first(), 'culqi:' . $chargeId);
 
-            return ['status' => 'paid', 'message' => 'Pago confirmado: tu plan quedó activo.'];
+            return ['status' => 'paid', 'message' => $topup ? 'Pago confirmado: sumamos la recarga a tu saldo.' : 'Pago confirmado: tu plan quedó activo.'];
         }
 
         if (CulqiClient::unavailable($result) && self::connected('mercadopago')) {
             self::failRow($row, 'Culqi no respondió; se ofreció Mercado Pago.');
 
-            return self::pay($subscription, $user, $plan, $row->billing_cycle, 'culqi') + ['message' => 'Culqi no respondió. Te llevamos a Mercado Pago para que pagues ahí.'];
+            $retry = $topup
+                ? self::topupLink($subscription, $user, (float) $row->amount, json_decode((string) $row->meta, true) ?: [], 'mercadopago')
+                : self::pay($subscription, $user, $plan, $row->billing_cycle, 'culqi');
+
+            return $retry + ['message' => 'Culqi no respondió. Te llevamos a Mercado Pago para que pagues ahí.'];
         }
 
         $message = $result['message'] ?? 'El pago fue rechazado. Prueba con otra tarjeta.';
@@ -519,6 +529,82 @@ class PlanBilling
         ]);
         $row->label = $meta['label'] ?? null;
 
+        return self::chargeRow($subscription, $row);
+    }
+
+    public static function chargeTopup(Subscription $subscription, float $amount, array $meta, ?User $user = null): array
+    {
+        if (!self::savedCard($subscription)) {
+            return ['ok' => false, 'skipped' => true, 'message' => 'No hay una tarjeta guardada para cobrar.'];
+        }
+
+        return self::chargeRow($subscription, self::insert($subscription, [
+            'plan_id'       => $subscription->plan_id,
+            'billing_cycle' => $subscription->billing_cycle ?: 'monthly',
+            'kind'          => 'charge',
+            'amount'        => $amount,
+            'currency'      => MessageRates::CURRENCY,
+            'provider'      => $subscription->external_provider,
+            'created_by'    => $user?->id,
+            'intent'        => WalletTopups::INTENT,
+            'meta'          => $meta,
+        ]));
+    }
+
+    public static function topupLink(Subscription $subscription, User $user, float $amount, array $meta, ?string $provider = null): array
+    {
+        $provider ??= self::active() ?? 'simulated';
+        $settings = $provider === 'mercadopago' ? json_decode((string) (self::integration($provider)->settings ?? ''), true) : null;
+
+        if (!empty($settings['currency']) && $settings['currency'] !== MessageRates::CURRENCY) {
+            throw ValidationException::withMessages(['method' => "La cuenta de cobro de la plataforma cobra en {$settings['currency']} y el saldo está en " . MessageRates::CURRENCY . '. Escribe a soporte.']);
+        }
+
+        $row = self::insert($subscription, [
+            'plan_id'       => $subscription->plan_id,
+            'billing_cycle' => $subscription->billing_cycle ?: 'monthly',
+            'kind'          => 'link',
+            'amount'        => $amount,
+            'currency'      => MessageRates::CURRENCY,
+            'provider'      => $provider,
+            'created_by'    => $user->id,
+            'intent'        => WalletTopups::INTENT,
+            'meta'          => $meta,
+        ]);
+
+        if ($provider === 'simulated') {
+            return ['payment_id' => $row->id, 'checkout_url' => self::simulatorUrl($row)];
+        }
+
+        if ($provider === 'culqi') {
+            return ['payment_id' => $row->id] + self::culqiCheckout($row, 'pay', $user);
+        }
+
+        try {
+            $order = self::mpProvider()->order([
+                'amount'      => $amount,
+                'currency'    => $row->currency,
+                'reference'   => 'plan:' . $row->id,
+                'description' => mb_substr(self::describe($row), 0, 250),
+                'email'       => $user->email,
+                'return_url'  => self::url(MessageWallet::LINK . '?recarga=pago'),
+                'idempotency' => 'plan:' . $row->id,
+            ]);
+        } catch (\Throwable $e) {
+            self::failRow($row, 'Mercado Pago no preparó el pago.');
+
+            throw $e;
+        }
+
+        DB::table('plan_payments')->where('id', $row->id)->update(['external_id' => $order['external_id'], 'checkout_url' => $order['checkout_url'], 'updated_at' => now()]);
+
+        return ['payment_id' => $row->id, 'checkout_url' => $order['checkout_url']];
+    }
+
+    private static function chargeRow(Subscription $subscription, object $row): array
+    {
+        $provider = $row->provider;
+
         if ($provider === 'simulated') {
             if (!PaymentLinks::simulationAllowed()) {
                 self::failRow($row, 'La simulación no está disponible.');
@@ -543,11 +629,11 @@ class PlanBilling
         }
 
         $result = $client->charge(
-            $amount,
+            (float) $row->amount,
             $row->currency,
             self::ownerEmail($subscription->tenant_id) ?? 'pagos@example.com',
             $subscription->external_subscription_id,
-            self::description($plan, $cycle, Tenant::find($subscription->tenant_id)),
+            self::describe($row),
             ['plan_payment' => $row->id, 'subscription' => $subscription->id],
         );
 
@@ -565,6 +651,12 @@ class PlanBilling
     private static function chargeFailed(Subscription $subscription, object $row, string $message, bool $notify = true): array
     {
         self::failRow($row, $message);
+
+        if (WalletTopups::is($row)) {
+            WalletTopups::chargeFailed($row, $message);
+
+            return ['ok' => false, 'payment_id' => $row->id, 'message' => $message];
+        }
 
         if ($notify) {
             self::failed($subscription, (float) $row->amount, $row->currency, "charge-failed:{$row->id}", $message, $row->label ?? null);
@@ -590,10 +682,10 @@ class PlanBilling
             'status'        => $row->status,
             'amount'        => round((float) $row->amount, 2),
             'currency'      => $row->currency,
-            'plan'          => $plan?->name,
+            'plan'          => WalletTopups::is($row) ? WalletTopups::NAME : $plan?->name,
             'billing_cycle' => $row->billing_cycle,
             'company'       => Tenant::find($row->tenant_id)?->name,
-            'back'          => self::url('/companies?plan=' . ($row->kind === 'card' ? 'tarjeta' : 'pago')),
+            'back'          => self::url(WalletTopups::is($row) ? MessageWallet::LINK . '?recarga=pago' : '/companies?plan=' . ($row->kind === 'card' ? 'tarjeta' : 'pago')),
         ];
     }
 
@@ -623,7 +715,7 @@ class PlanBilling
 
         self::paid($subscription, $row, 'sim_' . Str::lower(Str::random(10)));
 
-        return ['status' => 'paid', 'message' => 'Pago confirmado: tu plan quedó activo.'];
+        return ['status' => 'paid', 'message' => WalletTopups::is($row) ? 'Pago confirmado: sumamos la recarga a tu saldo.' : 'Pago confirmado: tu plan quedó activo.'];
     }
 
     private static function authorized(Subscription $subscription, object $row, ?string $brand, ?string $last4, ?array $expiry = null): void
@@ -675,6 +767,12 @@ class PlanBilling
     private static function registerPaid(Subscription $subscription, object $row, string $reference, ?string $reason = null): void
     {
         $intent = $row->intent ?? null;
+
+        if (WalletTopups::is($row)) {
+            WalletTopups::applyPaid($subscription, $row, $reference);
+
+            return;
+        }
 
         if ($intent === 'upgrade') {
             $plan = SaaSPlan::findOrFail($row->plan_id);
@@ -754,7 +852,7 @@ class PlanBilling
 
         DB::table('saas_payment_methods')->where('tenant_id', $subscription->tenant_id)->where('status', 'active')->update(['status' => 'removed', 'updated_at' => now()]);
 
-        DB::table('plan_payments')->where('subscription_id', $subscription->id)->where('status', 'pending')
+        DB::table('plan_payments')->where('subscription_id', $subscription->id)->where('status', 'pending')->whereRaw("coalesce(intent, '') <> ?", [WalletTopups::INTENT])
             ->update(['status' => 'cancelled', 'message' => 'Se canceló el cobro automático.', 'updated_at' => now()]);
 
         $subscription->update(['card_status' => $subscription->card_status ? 'cancelled' : null, 'external_subscription_id' => null]);
@@ -874,6 +972,8 @@ class PlanBilling
 
             if ($event && $event['type'] === 'payment.approved' && (float) $event['amount'] + 0.001 >= (float) $row->amount) {
                 self::paid($subscription->fresh(), $row, 'mp:' . $row->external_id);
+            } elseif ($event && $event['type'] === 'payment.rejected' && WalletTopups::is($row)) {
+                DB::table('plan_payments')->where('id', $row->id)->update(['message' => 'Mercado Pago rechazó el pago. Puedes intentarlo otra vez con el mismo enlace.', 'updated_at' => now()]);
             } elseif ($event && $event['type'] === 'payment.rejected') {
                 self::failRow($row, 'Mercado Pago rechazó el pago.');
             }
@@ -1037,9 +1137,12 @@ class PlanBilling
             self::paid($subscription, DB::table('plan_payments')->where('id', $row->id)->first(), 'culqi:' . $chargeId);
 
             if ($reconciled) {
-                $subscription->update(['last_charge_failed_at' => null]);
+                if (!WalletTopups::is($row)) {
+                    $subscription->update(['last_charge_failed_at' => null]);
+                }
+
                 Subscriptions::forget($subscription->tenant_id);
-                IntegrationLog::write(null, 'payments', 'culqi', 'webhook', true, 'Culqi avisó que un cobro del plan que había quedado sin respuesta sí pasó: se registró como pagado.');
+                IntegrationLog::write(null, 'payments', 'culqi', 'webhook', true, 'Culqi avisó que ' . (WalletTopups::is($row) ? 'una recarga' : 'un cobro del plan') . ' que había quedado sin respuesta sí pasó: se registró como pagado.');
             }
 
             return ['status' => $reconciled ? 'reconciled' : 'processed'];
@@ -1104,6 +1207,7 @@ class PlanBilling
                 'amount'    => round((float) $row->amount, 2),
                 'currency'  => $row->currency,
                 'provider'  => $row->provider,
+                'concept'   => WalletTopups::is($row) ? WalletTopups::NAME : null,
                 'message'   => $row->message,
                 'at'        => Carbon::parse($row->paid_at ?? $row->created_at)->toIso8601String(),
             ])

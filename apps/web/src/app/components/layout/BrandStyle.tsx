@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlatform } from '@/hooks/usePlatform';
-import { resolveColors, styleText, tokens, type TenantBranding } from '@/lib/brand';
+import { menuTokens, resolveColors, styleText, tokens, type TenantBranding } from '@/lib/brand';
 
 const DARK_SCOPE = ":is(html[data-theme='dark'] .theme-scope, .theme-scope.force-dark)";
 
@@ -20,7 +20,7 @@ function BrandTag({ branding, force, scope }: { branding: Partial<TenantBranding
 
   return (
     <style data-brand-scope={scope}>
-      {`html:root{${styleText(vars.light)}}html:root ${DARK_SCOPE}{${styleText(vars.dark)}}`}
+      {`html:root{${styleText(vars.light)}}html:root[data-theme='dark']{${styleText(menuTokens(vars.menuDark))}}html:root ${DARK_SCOPE}{${styleText(vars.dark)}}`}
     </style>
   );
 }
@@ -60,6 +60,17 @@ export default function BrandStyle() {
       delete document.documentElement.dataset.tenantFavicon;
     };
   }, [tenant, favicon]);
+
+  const themeColor = tenant ? resolveColors(tenant.branding).menu : null;
+
+  useEffect(() => {
+    if (!themeColor) return;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) return;
+    const before = meta.content;
+    meta.content = themeColor;
+    return () => { meta.content = before; };
+  }, [themeColor]);
 
   if (!tenant) return null;
 

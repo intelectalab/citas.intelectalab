@@ -25,7 +25,7 @@ export default function BrandPreview({ colors, dark, logo, logoDark, mark, tenan
 
   return (
     <div className="space-y-4" data-brand-preview={dark ? 'dark' : 'light'}>
-      <div className={`theme-scope ${dark ? 'force-dark' : ''} bg-[#F2F2F2] rounded-2xl border border-slate-200 overflow-hidden`} style={previewStyle(colors, dark)}>
+      <div className={`theme-scope ${dark ? 'force-dark' : 'force-light'} bg-app rounded-2xl border border-slate-200 overflow-hidden`} style={previewStyle(colors, dark)}>
         <div className="flex min-h-56">
           <div className="menu-preview bg-brand-menu text-slate-300 w-36 shrink-0 p-3 space-y-1" data-menu-tone={lightMenu ? 'light' : 'dark'} data-preview-menu>
             <div className="flex items-center gap-2 pb-3">
@@ -71,7 +71,7 @@ export default function BrandPreview({ colors, dark, logo, logoDark, mark, tenan
       </div>
 
       {!dark && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" style={previewStyle(colors, false)}>
+        <div className="theme-scope force-light grid grid-cols-1 sm:grid-cols-2 gap-3" style={{ ...previewStyle(colors, false), backgroundColor: 'transparent' }}>
           <div className="bg-white rounded-2xl border border-slate-200 p-3 space-y-2" data-preview-portal>
             <span className="block text-[10px] font-bold text-slate-500">Portal de tus clientes</span>
             <div className="flex items-center gap-2">
@@ -80,7 +80,7 @@ export default function BrandPreview({ colors, dark, logo, logoDark, mark, tenan
                 : <span className="min-w-6 h-6 px-1 rounded-md bg-brand text-white text-[9px] font-black flex items-center justify-center">{mark}</span>}
             </div>
             <span className="block text-sm font-black text-brand-ink">Hola, Juliana</span>
-            <span className="inline-block px-3 py-1 rounded-lg bg-brand text-white text-[11px] font-bold">Reservar cita</span>
+            <span className="inline-block px-3 py-1 rounded-lg bg-cta text-cta-on text-[11px] font-bold">Reservar cita</span>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden" data-preview-email>

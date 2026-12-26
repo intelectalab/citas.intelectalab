@@ -76,7 +76,8 @@ class BillingController extends Controller
         }
 
         $statuses = DB::table('statuses')->whereIn('id', $subscription->invoices()->pluck('status_id')->filter()->unique()->all())->get(['id', 'slug', 'name'])->keyBy('id');
-        $limitLabels = ['users' => ['usuario', 'usuarios'], 'branches' => ['sede', 'sedes'], 'professionals' => ['persona que atiende', 'personas que atienden'], 'appointments_month' => ['cita al mes', 'citas al mes'], 'whatsapp_month' => ['mensaje de WhatsApp al mes', 'mensajes de WhatsApp al mes'], 'campaign_emails_month' => ['correo de campañas al mes', 'correos de campañas al mes'], 'sms_month' => ['SMS al mes', 'SMS al mes']];
+        $limitLabels = ['users' => ['usuario', 'usuarios'], 'branches' => ['sede', 'sedes'], 'professionals' => ['persona que atiende', 'personas que atienden'], 'appointments_month' => ['cita al mes', 'citas al mes'], 'whatsapp_month' => ['envío por WhatsApp al mes (Meta lo cobra aparte)', 'envíos por WhatsApp al mes (Meta los cobra aparte)'], 'campaign_emails_month' => ['correo de campañas al mes', 'correos de campañas al mes'], 'sms_month' => ['SMS al mes', 'SMS al mes']];
+        $walletOn = \App\Support\MessageWallet::enabled();
 
         return response()->json([
             'billing'  => $billing,
@@ -109,7 +110,7 @@ class BillingController extends Controller
                     'price_monthly' => round((float) $plan->price_monthly, 2),
                     'price_yearly'  => round((float) $plan->price_yearly, 2),
                     'free_months'   => (float) $plan->price_monthly > 0 && (float) $plan->price_yearly > 0 ? max(0, (int) round((12 * (float) $plan->price_monthly - (float) $plan->price_yearly) / (float) $plan->price_monthly)) : 0,
-                    'limits'        => collect($limitLabels)->map(fn ($label, $key) => ['key' => $key, 'label' => is_numeric($plan->limits[$key] ?? null) && (int) $plan->limits[$key] === 1 ? $label[0] : $label[1], 'value' => is_numeric($plan->limits[$key] ?? null) ? (int) $plan->limits[$key] : null])->filter(fn ($row) => array_key_exists($row['key'], $plan->limits ?? []))->values(),
+                    'limits'        => collect($limitLabels + ($walletOn && in_array('marketing', $plan->moduleKeys(), true) ? ['campaign_emails_platform_month' => ['correo de campaña incluido al mes', 'correos de campaña incluidos al mes']] : []))->map(fn ($label, $key) => ['key' => $key, 'label' => is_numeric($plan->limits[$key] ?? null) && (int) $plan->limits[$key] === 1 ? $label[0] : $label[1], 'value' => is_numeric($plan->limits[$key] ?? null) ? (int) $plan->limits[$key] : null])->filter(fn ($row) => array_key_exists($row['key'], $plan->limits ?? []))->values(),
                     'modules'       => $plan->moduleKeys(),
                 ])->values(),
         ]);
@@ -313,6 +314,12 @@ class BillingController extends Controller
         $same = $plan->id === $subscription->plan_id && $cycle === $subscription->billing_cycle;
         $price = Subscriptions::price($plan, $cycle);
         $preview = \App\Support\PlanChanges::preview($subscription, $plan, $cycle);
+        $wanted = $request->validate(['addons' => 'nullable|array|max:10', 'addons.*' => 'uuid|distinct'])['addons'] ?? [];
+        $wanted = array_values(array_unique($wanted));
+
+        if (array_diff($wanted, array_column($preview['addon_offers'], 'id'))) {
+            throw ValidationException::withMessages(['addons' => 'Ese complemento no se puede sumar con este cambio de plan.']);
+        }
 
         if ($preview['blocked']) {
             throw new \Illuminate\Http\Exceptions\HttpResponseException(\App\Support\PlanChanges::limitResponse($preview));
@@ -346,6 +353,7 @@ class BillingController extends Controller
                 return ['message' => "Ya estás en el plan {$plan->name}."];
             }
 
+            \App\Support\Addons::schedule($subscription->tenant_id, $wanted, $user);
             $subscription->update(['plan_id' => $plan->id, 'billing_cycle' => $cycle]);
             AuditEvent::record($request, 'subscription.plan_changed', $user->tenant, $before, $subscription->only(['plan_id', 'billing_cycle', 'status']));
             Subscriptions::forget($subscription->tenant_id);
@@ -388,6 +396,7 @@ class BillingController extends Controller
         }
 
         $subscription->update(['pending_plan_id' => $plan->id, 'pending_billing_cycle' => $cycle]);
+        \App\Support\Addons::schedule($subscription->tenant_id, $wanted, $user);
         AuditEvent::record($request, 'subscription.plan_changed', $user->tenant, $before, ['pending_plan_id' => $plan->id, 'pending_billing_cycle' => $cycle]);
         Subscriptions::forget($subscription->tenant_id);
 

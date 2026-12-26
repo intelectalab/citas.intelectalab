@@ -649,6 +649,12 @@ export interface components {
             ends_at: string;
             duration_minutes: number;
             price: string;
+            price_change?: {
+                message: string | null;
+                kept?: boolean;
+            } | null;
+            list_price?: string | null;
+            off_peak_percent?: number | null;
             service: {
                 id: string;
                 name: string;
@@ -794,6 +800,11 @@ export interface components {
             older?: boolean;
             controls?: components["schemas"]["DependentControl"][];
             consents?: {
+                marketing: {
+                    granted: boolean;
+                    source: string | null;
+                    at: string | null;
+                };
                 email: {
                     granted: boolean;
                 };
@@ -916,7 +927,16 @@ export interface components {
             state: "free" | "full" | "closed" | "off" | "out";
             holiday?: string | null;
         };
+        OffPeakOffer: {
+            price: number;
+            list_price: number | null;
+            off_peak_percent: number | null;
+            deposit_amount?: number | null;
+        };
         PortalAvailability: {
+            offers?: {
+                [key: string]: components["schemas"]["OffPeakOffer"];
+            };
             date: string;
             holiday?: string | null;
             times: string[];
@@ -1280,6 +1300,11 @@ export interface components {
             district: string | null;
         };
         PortalConsents: {
+            marketing: {
+                granted: boolean;
+                source: string | null;
+                at: string | null;
+            };
             email: {
                 granted: boolean;
                 source: string | null;

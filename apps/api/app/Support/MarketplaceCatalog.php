@@ -26,7 +26,7 @@ class MarketplaceCatalog
 
     public static function searchOpen(): bool
     {
-        return !self::searchClosed() && self::hasListings();
+        return !self::searchClosed() && self::zoneListings() >= Marketplace::openListings();
     }
 
     public static function searchClosed(): bool
@@ -34,9 +34,15 @@ class MarketplaceCatalog
         return (PlatformSetting::value('marketplace')['search_open'] ?? true) === false;
     }
 
-    public static function hasListings(): bool
+    private static function inZone(): \Illuminate\Database\Query\Builder
     {
-        return MarketplaceReader::run(fn () => DB::table('marketplace_listings')->where('status', 'published')->exists());
+        return DB::table('marketplace_listings as l')->where('l.status', 'published')
+            ->whereExists(fn ($s) => $s->from('marketplace_locations as m')->whereColumn('m.listing_id', 'l.id')->whereIn('m.district_slug', Marketplace::ZONE));
+    }
+
+    public static function zoneListings(): int
+    {
+        return (int) MarketplaceReader::run(fn () => self::inZone()->count());
     }
 
     public static function image(string $id): ?string
@@ -266,8 +272,7 @@ class MarketplaceCatalog
     public static function progress(): array
     {
         return MarketplaceReader::run(function () {
-            $rows = DB::table('marketplace_listings as l')->where('l.status', 'published')
-                ->whereExists(fn ($s) => $s->from('marketplace_locations as m')->whereColumn('m.listing_id', 'l.id')->whereIn('m.district_slug', Marketplace::ZONE))
+            $rows = self::inZone()
                 ->selectRaw("coalesce(business_group, 'Otro rubro') AS name, count(*) AS total")->groupBy('business_group')->orderByDesc('total')->get();
             $listings = (int) $rows->sum('total');
             $groups = $rows->where('total', '>=', Marketplace::OPEN_PER_GROUP)->count();
@@ -276,12 +281,12 @@ class MarketplaceCatalog
                 'zone'      => Marketplace::ZONE_NAME,
                 'districts' => Marketplace::ZONE,
                 'listings'  => $listings,
-                'needed'    => Marketplace::OPEN_LISTINGS,
+                'needed'    => Marketplace::openListings(),
                 'groups'    => $rows->map(fn ($r) => ['name' => $r->name, 'total' => (int) $r->total])->values(),
                 'groups_ready' => $groups,
                 'groups_needed' => Marketplace::OPEN_GROUPS,
                 'per_group' => Marketplace::OPEN_PER_GROUP,
-                'reached'   => $listings >= Marketplace::OPEN_LISTINGS && $groups >= Marketplace::OPEN_GROUPS,
+                'reached'   => $listings >= Marketplace::openListings() && $groups >= Marketplace::OPEN_GROUPS,
             ];
         });
     }

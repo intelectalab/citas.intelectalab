@@ -833,6 +833,16 @@ components:
               slots:
                 type: array
                 items: { type: string, pattern: '^\d{2}:\d{2}$' }
+        offers:
+          type: object
+          description: Horarios con precio rebajado, por hora de inicio (HH:MM). Las horas que no aparecen cuestan el precio normal.
+          additionalProperties:
+            type: object
+            required: [price, list_price, off_peak_percent]
+            properties:
+              price: { type: number, description: Precio final a esa hora. }
+              list_price: { type: number, description: Precio normal. }
+              off_peak_percent: { type: integer, description: Porcentaje de descuento. }
     AppointmentStatus:
       type: string
       enum: [pending, confirmed, checked_in, in_progress, completed, cancelled, no_show]

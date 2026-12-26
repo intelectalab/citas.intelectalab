@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CalendarCheck, History, Mail, MailCheck, Pencil, Power } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, ChevronRight, History, Mail, MailCheck, Pencil, Power } from 'lucide-react';
 import { CustomerLink } from '@/app/components/common/PersonLink';
 import Badge from '@/app/components/common/Badge';
 import Switch from '@/app/components/common/Switch';
@@ -15,7 +15,7 @@ import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import { EMAIL_NOTICE } from '@/features/campaigns/campaigns';
 import AutomationForm from './AutomationForm';
-import { RUN_BADGES, channelLabel, repeatLabel, timingLabel, type Automation, type AutomationRun, type AutomationsPayload } from '../automations';
+import { ORIGIN_BADGES, RUN_BADGES, channelLabel, repeatLabel, timingLabel, type Automation, type AutomationItem, type AutomationRun, type AutomationsPayload } from '../automations';
 import { useVocabulary } from '@/hooks/useVocabulary';
 
 const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors disabled:opacity-50';
@@ -26,21 +26,30 @@ export default function AutomationsBoard() {
   const [editing, setEditing] = useState<Automation | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [onlyActive, setOnlyActive] = useState(false);
-  const [tab, setTab] = useState<'list' | 'history'>('list');
+  const [tab, setTab] = useState('all');
   const [historySearch, setHistorySearch] = useState('');
   const [historyFilters, setHistoryFilters] = useState<Record<string, string>>({ result: '', automation: '' });
   const [notice, setNotice] = useState('');
 
-  const { data, setData, error, setError } = useLoad<AutomationsPayload>(() => api.get<AutomationsPayload>('/automations').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar las automatizaciones.'));
+  const { data, setData, error, setError, reload } = useLoad<AutomationsPayload>(() => api.get<AutomationsPayload>('/automations').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar las automatizaciones.'));
 
-  const toggle = async (automation: Automation, active: boolean) => {
+  const automations = data?.automations ?? [];
+  const items = data?.items ?? [];
+  const ruleOf = (item: AutomationItem) => (item.origin === 'base' ? automations.find((a) => a.id === item.id) ?? null : null);
+
+  const toggle = async (item: AutomationItem, active: boolean) => {
     try {
-      setBusyId(automation.id);
+      setBusyId(item.id);
       setError('');
       setNotice('');
-      const res = await api.put<AutomationsPayload>(`/automations/${automation.id}`, { active });
-      setData(res.data);
-      setNotice(active ? `"${automation.label}" quedó encendida.` : `"${automation.label}" quedó apagada.`);
+      if (item.origin === 'base') {
+        const res = await api.put<AutomationsPayload>(`/automations/${item.id}`, { active });
+        setData(res.data);
+      } else {
+        await api.put(item.origin === 'survey' ? '/surveys/settings' : `/messaging/notices/${item.trigger_event}`, { enabled: active });
+        await reload();
+      }
+      setNotice(active ? `«${item.name}» quedó encendida.` : `«${item.name}» quedó apagada.`);
     } catch (err) {
       setError(apiError(err, 'No se pudo cambiar la automatización.'));
     } finally {
@@ -48,25 +57,29 @@ export default function AutomationsBoard() {
     }
   };
 
-  const automations = data?.automations ?? [];
-  const rows = onlyActive ? automations.filter((a) => a.active) : automations;
-  const canEdit = can('automations.edit');
-  const sentMonth = automations.reduce((sum, a) => sum + a.results.sent_month, 0);
-  const bookedMonth = automations.reduce((sum, a) => sum + a.results.booked_month, 0);
+  const rows = items.filter((i) => (tab === 'all' || i.type === tab) && (!onlyActive || i.is_active));
+  const sentMonth = items.reduce((sum, i) => sum + i.sent_30_days, 0);
+  const bookedMonth = items.reduce((sum, i) => sum + (i.booked ?? 0), 0);
+  const types = (data?.types ?? []).filter((t) => items.some((i) => i.type === t.key));
+  const tabs = [
+    { id: 'all', label: 'Todas', count: items.length },
+    ...types.map((t) => ({ id: t.key as string, label: t.label, count: items.filter((i) => i.type === t.key).length })),
+    { id: 'history', label: 'Historial', count: data?.history.length ?? 0 },
+  ];
 
   const metricCards: MetricCardItem[] = [
     {
-      title: 'Encendidas',
-      value: automations.filter((a) => a.active).length,
+      title: `Encendidas de ${items.length}`,
+      value: items.filter((i) => i.is_active).length,
       icon: <Power size={18} />,
       iconColorClass: 'text-emerald-600',
       borderColorClass: onlyActive ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'hover:border-emerald-300',
       onClick: () => setOnlyActive((current) => !current),
     },
-    { title: 'Enviados este mes', value: sentMonth, icon: <MailCheck size={18} />, iconColorClass: 'text-sky-600', borderColorClass: '' },
-    { title: 'Agendaron después', value: bookedMonth, icon: <CalendarCheck size={18} />, iconColorClass: 'text-brand-accent', borderColorClass: '' },
-    { title: 'Con error este mes', value: data?.month?.failed ?? 0, icon: <AlertTriangle size={18} />, iconColorClass: 'text-rose-600', borderColorClass: '', onClick: () => { setTab('history'); setHistoryFilters({ result: 'failed', automation: '' }); } },
-    { title: 'Ejecuciones este mes', value: data?.month?.runs ?? 0, icon: <History size={18} />, iconColorClass: 'text-violet-600', borderColorClass: tab === 'history' ? 'border-violet-500 ring-2 ring-violet-500/20' : '', onClick: () => setTab(tab === 'history' ? 'list' : 'history') },
+    { title: 'Mensajes en 30 días', value: sentMonth, icon: <MailCheck size={18} />, iconColorClass: 'text-sky-600', borderColorClass: '' },
+    { title: 'Reservas que trajeron', value: bookedMonth, icon: <CalendarCheck size={18} />, iconColorClass: 'text-brand-accent', borderColorClass: '' },
+    { title: 'Promociones con error', value: data?.month?.failed ?? 0, icon: <AlertTriangle size={18} />, iconColorClass: 'text-rose-600', borderColorClass: '', onClick: () => { setTab('history'); setHistoryFilters({ result: 'failed', automation: '' }); } },
+    { title: 'Promociones del mes', value: data?.month?.runs ?? 0, icon: <History size={18} />, iconColorClass: 'text-violet-600', borderColorClass: tab === 'history' ? 'border-violet-500 ring-2 ring-violet-500/20' : '', onClick: () => setTab(tab === 'history' ? 'all' : 'history') },
   ];
 
   const history = data?.history ?? [];
@@ -92,79 +105,82 @@ export default function AutomationsBoard() {
     },
   ];
 
-  const columns: Column<Automation>[] = [
+  const timingOf = (item: AutomationItem) => {
+    const rule = ruleOf(item);
+    return item.timing ?? (rule ? timingLabel(rule) : '');
+  };
+
+  const switchOf = (i: AutomationItem) => (
+    <Switch checked={i.is_active} disabled={busyId !== null} onChange={(next) => toggle(i, next)} label={`${i.is_active ? 'Apagar' : 'Encender'} ${i.name}`} />
+  );
+
+  const columns: Column<AutomationItem>[] = [
     {
       header: 'Automatización',
-      cell: (a) => (
-        <div key={`name-${a.id}`} className="max-w-sm" data-automation={a.key}>
-          <span className="block text-sm font-semibold text-slate-800">{a.label}</span>
-          <span className="block text-xs text-slate-500">{a.when}</span>
+      cell: (i) => (
+        <div key={`name-${i.id}`} className="max-w-md space-y-1" data-automation={i.trigger_event} data-origin={i.origin}>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-slate-800">{i.name}</span>
+            <Badge tone={ORIGIN_BADGES[i.origin]} nowrap>{i.origin_label}</Badge>
+          </span>
+          {i.can_edit && <span className="flex items-center gap-2 py-1 text-xs font-semibold text-slate-600 sm:hidden">{switchOf(i)} {i.is_active ? 'Encendida' : 'Apagada'}</span>}
+          <span className="flex flex-wrap items-center gap-1 text-xs text-slate-600">
+            {[i.when.replace(/\.$/, ''), timingOf(i), channelLabel(i.channel)].filter(Boolean).map((step, index) => (
+              <span key={index} className="inline-flex items-center gap-1">{index > 0 && <ChevronRight size={12} className="text-slate-500" />}{step}</span>
+            ))}
+          </span>
+          {i.is_active && i.blocked_reason && <span className="flex items-center gap-1 text-xs font-semibold text-amber-800" data-blocked><AlertTriangle size={12} /> {i.blocked_reason}</span>}
         </div>
       ),
     },
     {
-      header: 'Cuándo sale',
-      cell: (a) => (
-        <div key={`when-${a.id}`} className="text-sm">
-          <span className="block text-slate-700">{timingLabel(a)}</span>
-          <span className="block text-xs text-slate-500">{repeatLabel(a.repeat_days)}</span>
-        </div>
-      ),
+      header: 'Mensajes en 30 días',
+      cell: (i) => <span key={`sent-${i.id}`} className="text-sm font-bold text-brand-ink">{i.sent_30_days}</span>,
     },
     {
-      header: 'Asunto',
-      cell: (a) => (
-        <div key={`subject-${a.id}`} className="max-w-xs">
-          <span className="block text-sm text-slate-700 truncate" title={a.subject}>{a.subject}</span>
-          {a.coupon_code && <span className="block text-xs text-slate-500">Con el cupón {a.coupon_code}</span>}
-        </div>
-      ),
-    },
-    {
-      header: 'Este mes',
-      cell: (a) => (
-        <div key={`results-${a.id}`} className="text-sm whitespace-nowrap">
-          <span className="block text-slate-700">{a.results.sent_month} {a.results.sent_month === 1 ? 'enviado' : 'enviados'} · {channelLabel(a.channel)}</span>
-          {(a.results.failed_month ?? 0) > 0 && <span className="block text-xs text-rose-600">{a.results.failed_month} con error</span>}
-          <span className="block text-xs text-slate-500">{a.results.booked_month} agendaron después</span>
-          {a.results.last_sent_at && <span className="block text-xs text-slate-500">Último: {momentOf(a.results.last_sent_at)}</span>}
-        </div>
-      ),
+      header: 'Reservas',
+      cell: (i) => <span key={`booked-${i.id}`} className="text-sm font-bold text-brand-ink">{i.booked ?? '—'}</span>,
     },
     {
       header: 'Estado',
-      cell: (a) => (
-        <div key={`state-${a.id}`} className="flex items-center gap-2">
-          {canEdit ? (
-            <Switch checked={a.active} disabled={busyId === a.id} onChange={(next) => toggle(a, next)} label={`${a.active ? 'Apagar' : 'Encender'} ${a.label}`} />
-          ) : null}
-          <Badge tone={a.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'} nowrap data-state={a.active ? 'on' : 'off'}>
-            {a.active ? 'Encendida' : 'Apagada'}
+      cell: (i) => (
+        <div key={`state-${i.id}`} className="flex items-center gap-2">
+          {i.can_edit && switchOf(i)}
+          <Badge tone={i.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'} nowrap data-state={i.is_active ? 'on' : 'off'}>
+            {i.is_active ? 'Encendida' : 'Apagada'}
           </Badge>
         </div>
       ),
     },
     {
       header: 'Acciones',
-      cell: (a) => canEdit ? (
-        <button key={`actions-${a.id}`} type="button" title="Editar" data-edit-automation={a.key} onClick={() => { setNotice(''); setEditing(a); }} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
-          <Pencil size={16} />
-        </button>
-      ) : <span key={`actions-${a.id}`} className="text-sm text-slate-300">—</span>,
+      cell: (i) => {
+        const rule = ruleOf(i);
+        if (!i.can_edit) return <span key={`actions-${i.id}`} className="text-sm text-slate-500">—</span>;
+        return rule ? (
+          <button key={`actions-${i.id}`} type="button" title="Editar" aria-label={`Editar ${i.name}`} data-edit-automation={i.trigger_event} onClick={() => { setNotice(''); setEditing(rule); }} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
+            <Pencil size={16} />
+          </button>
+        ) : (
+          <Link key={`actions-${i.id}`} href={i.origin === 'survey' ? '/surveys' : '/settings#correo'} title={i.origin === 'survey' ? 'Editar en Encuestas y reseñas' : 'Editar el texto en Configuración'} aria-label={`Editar ${i.name}`} data-edit-automation={i.trigger_event} className={`${iconButton} inline-flex hover:text-brand-ink hover:bg-slate-100`}>
+            <Pencil size={16} />
+          </Link>
+        );
+      },
     },
   ];
 
-  const exportColumns: ExportColumn<Automation>[] = [
-    { header: 'Automatización', value: (a) => a.label },
-    { header: 'Cuándo', value: (a) => a.when },
-    { header: 'Envío', value: (a) => timingLabel(a) },
-    { header: 'Repetición', value: (a) => repeatLabel(a.repeat_days) },
-    { header: 'Estado', value: (a) => (a.active ? 'Encendida' : 'Apagada') },
-    { header: 'Asunto', value: (a) => a.subject },
-    { header: 'Cupón', value: (a) => a.coupon_code ?? '' },
-    { header: 'Canal', value: (a) => channelLabel(a.channel) },
-    { header: 'Enviados este mes', type: 'number', value: (a) => a.results.sent_month },
-    { header: 'Agendaron después', type: 'number', value: (a) => a.results.booked_month },
+  const exportColumns: ExportColumn<AutomationItem>[] = [
+    { header: 'Automatización', value: (i) => i.name },
+    { header: 'Origen', value: (i) => i.origin_label },
+    { header: 'Tipo', value: (i) => i.type_label },
+    { header: 'Cuándo', value: (i) => i.when },
+    { header: 'Envío', value: (i) => timingOf(i) },
+    { header: 'Repetición', value: (i) => { const rule = ruleOf(i); return rule ? repeatLabel(rule.repeat_days) : ''; } },
+    { header: 'Canal', value: (i) => channelLabel(i.channel) },
+    { header: 'Estado', value: (i) => (i.is_active ? 'Encendida' : 'Apagada') },
+    { header: 'Mensajes en 30 días', type: 'number', value: (i) => i.sent_30_days },
+    { header: 'Reservas', type: 'number', value: (i) => i.booked ?? 0 },
   ];
 
   return (
@@ -182,9 +198,9 @@ export default function AutomationsBoard() {
       {tab === 'history' ? (
         <DataTable<AutomationRun>
           title="Historial de ejecuciones"
-          tabs={[{ id: 'list', label: 'Automatizaciones', count: automations.length }, { id: 'history', label: 'Historial', count: history.length }]}
+          tabs={tabs}
           activeTab={tab}
-          onTabChange={(id) => setTab(id as 'list' | 'history')}
+          onTabChange={setTab}
           searchTerm={historySearch}
           onSearchChange={setHistorySearch}
           filterConfigs={[
@@ -211,14 +227,14 @@ export default function AutomationsBoard() {
           ]}
         />
       ) : (
-        <DataTable<Automation>
+        <DataTable<AutomationItem>
           title="Automatizaciones"
-          tabs={[{ id: 'list', label: 'Automatizaciones', count: automations.length }, { id: 'history', label: 'Historial', count: history.length }]}
+          tabs={tabs}
           activeTab={tab}
-          onTabChange={(id) => setTab(id as 'list' | 'history')}
+          onTabChange={setTab}
           columns={columns}
           data={rows}
-          getItemKey={(a) => a.id}
+          getItemKey={(i) => i.id}
           entityLabel="automatizaciones"
           metricCards={metricCards}
           exportTitle="Automatizaciones"
@@ -228,7 +244,7 @@ export default function AutomationsBoard() {
       )}
 
       <p className="text-sm text-slate-500 px-1">
-        Son avisos que salen solos, por correo o WhatsApp (lo eliges en cada una). Vienen apagadas con un texto de ejemplo: revísalo con el lápiz y enciéndelas. Les llegan solo a quienes aceptaron recibir promociones, y cada cliente recibe como máximo una por día. &quot;Agendaron después&quot; cuenta a quienes reservaron una cita en los {data?.booked_days ?? 7} días siguientes al aviso.
+        Los avisos y las encuestas acompañan cada cita. Las promociones vienen apagadas con un texto de ejemplo: les llegan solo a quienes aceptaron recibir promociones, de {data?.hours.from ?? 9}:00 a {data?.hours.until ?? 20}:00, y cada {vocab.client.toLowerCase()} recibe como máximo una por día. &quot;Reservas&quot; cuenta a quienes reservaron en los {data?.booked_days ?? 7} días siguientes al mensaje.
       </p>
 
       <AutomationForm

@@ -1,5 +1,6 @@
 'use client';
 
+import { inkOn } from '@/lib/brand';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
@@ -36,7 +37,7 @@ export default function RubroTabs({ types, groups }: { types: Pick<WebBusinessTy
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {shown.map((type) => (
             <Link key={type.slug} href={`/rubros/${type.slug}`} className="group bg-slate-50/60 hover:bg-white rounded-2xl border border-slate-200 hover:border-brand-soft p-4 flex gap-3 items-center min-w-0">
-              <span className="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center text-white font-black text-sm" style={{ background: type.color ?? undefined }} aria-hidden="true">{type.short_name.slice(0, 1)}</span>
+              <span className="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center font-black text-sm" style={{ background: type.color ?? 'var(--brand-solid)', color: type.color ? inkOn(type.color) : 'var(--brand-on)' }} aria-hidden="true">{type.short_name.slice(0, 1)}</span>
               <span className="min-w-0 font-bold text-brand-ink group-hover:text-brand-accent truncate">{type.name}</span>
             </Link>
           ))}

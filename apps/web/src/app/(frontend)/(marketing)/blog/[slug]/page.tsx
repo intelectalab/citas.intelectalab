@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Clock } from 'lucide-react';
+import SiteImage from '@/features/web/components/SiteImage';
 import { PostCards, SignupBand } from '@/features/web/components/Sections';
 import { webFind } from '@/features/web/api';
 import { jsonLd, shortDate, siteUrl, type WebPost } from '@/features/web/web';
@@ -36,11 +37,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [data, { site }] = await Promise.all([load(slug), getSite()]);
+  const [data, { site, images }] = await Promise.all([load(slug), getSite()]);
   if (!data) notFound();
 
   const { post, related } = data;
   const url = await siteUrl(site);
+  const cover = post.business_type ? images?.[`rubro:${post.business_type}`] : null;
   const signup = post.business_type ? `/register?rubro=${post.business_type}` : '/register';
   const schema = {
     '@context': 'https://schema.org',
@@ -80,6 +82,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
           <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2"><span>{post.author || site.product_name}</span> · <span>{shortDate(post.published_at)}</span> · <span className="inline-flex items-center gap-1"><Clock size={12} /> {post.reading_minutes} min de lectura</span></p>
         </header>
         {post.cover_url && <img src={post.cover_url} alt="" className="w-full rounded-2xl border border-slate-200 aspect-[1200/630] object-cover" />}
+        {!post.cover_url && cover?.url && <SiteImage image={cover} sizes="(min-width: 768px) 48rem, 100vw" className="w-full rounded-2xl border border-slate-200 aspect-[1200/630]" data-post-rubro-image />}
         <div className="rich-text text-slate-700 text-base" dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.body ?? '') }} />
         <aside className="bg-brand-soft/15 border border-brand-soft/30 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-post-signup>
           <span className="font-bold text-brand-ink">¿Quieres probarlo en tu negocio? Es gratis y sin tarjeta.</span>
@@ -90,7 +93,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
       {related.length > 0 && (
         <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-12 space-y-5">
           <h2 className="text-xl font-black text-brand-ink tracking-tight">Sigue leyendo</h2>
-          <PostCards posts={related} />
+          <PostCards posts={related} images={images} />
         </section>
       )}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-16">

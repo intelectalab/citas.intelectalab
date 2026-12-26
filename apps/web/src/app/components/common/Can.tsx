@@ -61,7 +61,7 @@ export function Locked({ reason, children, className = '' }: LockedProps) {
         onClick: stop,
         className: `${child.props.className ?? ''} opacity-55 cursor-not-allowed`,
       })}
-      <Floating anchorRef={anchor} open={open} onClose={() => setOpen(false)} align="right" role="tooltip" className="w-64 bg-[#0F172A] text-[#FFFFFF] rounded-xl shadow-xl px-3.5 py-3">
+      <Floating anchorRef={anchor} open={open} onClose={() => setOpen(false)} align="right" role="tooltip" className="w-64 bg-shade text-pure rounded-xl shadow-xl px-3.5 py-3">
         <span id={id} className="flex items-start gap-2 text-xs leading-relaxed" data-locked-reason>
           <Lock size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
           {reason}

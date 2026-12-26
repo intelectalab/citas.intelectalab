@@ -134,6 +134,8 @@ export interface components {
             duration_minutes: number;
             buffer_before_minutes: number;
             buffer_after_minutes: number;
+            rest_start_minutes?: number;
+            rest_minutes?: number;
             price: string;
             tax_mode?: string | null;
             tax_rate?: string | null;
@@ -177,6 +179,37 @@ export interface components {
             branch_prices?: components["schemas"]["BranchPrice"][];
             future_appointments?: number;
             notice?: string | null;
+        };
+        OffPeakPrice: {
+            id: string;
+            name: string;
+            branch_id: string | null;
+            weekdays: number[];
+            starts_local: string;
+            ends_local: string;
+            percent: number;
+            service_ids: string[] | null;
+            ends_on: string | null;
+            active: boolean;
+        };
+        QuietHour: {
+            weekday: number;
+            starts_local: string;
+            ends_local: string;
+            occupancy: number;
+        };
+        OffPeakPricesData: {
+            items: components["schemas"]["OffPeakPrice"][];
+            suggestions: components["schemas"]["QuietHour"][];
+            branches: {
+                id: string;
+                name: string;
+            }[];
+            services: {
+                id: string;
+                name: string;
+            }[];
+            all_branches: boolean;
         };
         ServiceDeleted: {
             message: string;

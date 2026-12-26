@@ -1041,6 +1041,8 @@ components:
             primary: {type: string, nullable: true}
             accent: {type: string, nullable: true}
             menu: {type: string, nullable: true}
+            soft: {type: string}
+            pair: {type: boolean}
             made_by: {type: string, nullable: true}
             made_by_url: {type: string, nullable: true}
             logo_url: {type: string, nullable: true}

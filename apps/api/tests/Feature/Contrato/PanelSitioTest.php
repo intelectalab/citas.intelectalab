@@ -88,8 +88,26 @@ it('los cupones de planes, el embudo y los interesados de la consola siguen el c
     $this->assertContrato($this->getJson("/api/admin/web/leads/{$id}")->assertOk()->json(), 'sitio', 'WebLeadDetail');
 
     $interesados = $this->getJson('/api/admin/web/leads')->assertOk()->json();
-    expect($interesados['items'])->toHaveCount(2);
+    expect(array_sum(array_column($interesados['columns'], 'count')))->toBe(2);
     $this->assertContrato($interesados, 'sitio', 'WebLeadsList');
+    $this->assertContrato($this->getJson('/api/admin/web/leads?view=list')->assertOk()->json(), 'sitio', 'WebLeadsPage');
+    $this->assertContrato($this->putJson("/api/admin/web/leads/{$id}/stage", ['stage' => 'demo', 'from' => 'new'])->assertStatus(409)->json(), 'sitio', 'LeadStageConflict');
+    $this->assertContrato($this->postJson("/api/admin/web/leads/{$id}/activity", ['kind' => 'call', 'answered' => true])->assertCreated()->json(), 'sitio', 'WebLeadDetail');
+    $this->assertContrato($this->getJson("/api/admin/web/leads/{$id}/activity")->assertOk()->json(), 'sitio', 'LeadActivityList');
+    $tarea = $this->postJson("/api/admin/web/leads/{$id}/tasks", ['title' => 'Llamar', 'due_at' => now()->addDay()->toIso8601String()])->assertCreated()->json();
+    $this->assertContrato($tarea, 'sitio', 'LeadTask');
+    $this->assertContrato($this->putJson("/api/admin/web/lead-tasks/{$tarea['id']}", ['done' => true])->assertOk()->json(), 'sitio', 'LeadTask');
+    $this->assertContrato($this->getJson('/api/admin/web/lead-tasks?due=done')->assertOk()->json(), 'sitio', 'LeadTasksList');
+    $this->assertContrato($this->getJson("/api/admin/web/leads/{$id}/tasks")->assertOk()->json(), 'sitio', 'LeadTaskItems');
+    $propuesta = ['plan_id' => self::PLAN_PROFESIONAL, 'cycle' => 'monthly', 'channel' => 'link'];
+    $this->assertContrato($this->postJson("/api/admin/web/leads/{$id}/proposals", $propuesta + ['preview' => true])->assertOk()->json(), 'sitio', 'LeadProposalQuote');
+    $creada = $this->postJson("/api/admin/web/leads/{$id}/proposals", $propuesta)->assertCreated()->json();
+    $this->assertContrato($creada, 'sitio', 'LeadProposalCreated');
+    $this->assertContrato($this->getJson("/api/admin/web/leads/{$id}/proposals")->assertOk()->json(), 'sitio', 'LeadProposalItems');
+    $this->assertContrato($this->getJson('/api/web/proposals/' . explode('propuesta=', $creada['url'])[1])->assertOk()->json(), 'sitio', 'WebProposal');
+    $this->assertContrato($this->getJson("/api/admin/web/leads/{$id}")->assertOk()->json(), 'sitio', 'WebLeadDetail');
+    $this->assertContrato($this->getJson('/api/admin/web/leads/results')->assertOk()->json(), 'sitio', 'LeadResults');
+    $this->assertContrato($this->getJson('/api/admin/web/leads/settings')->assertOk()->json(), 'sitio', 'LeadSettingsData');
     $this->assertContrato($this->getJson('/api/admin/web/funnel')->assertOk()->json(), 'sitio', 'WebFunnel');
     $this->assertContrato($this->getJson('/api/admin/funnel/extras')->assertOk()->json(), 'sitio', 'FunnelExtras');
 });

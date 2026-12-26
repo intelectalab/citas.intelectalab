@@ -168,8 +168,8 @@ export default function TileMap({
             style={{ left, top, zIndex: active ? 3 : 2 }}
           >
             <svg width={active ? 34 : 28} height={active ? 44 : 36} viewBox="0 0 28 36" aria-hidden="true">
-              <path d="M14 0C6.3 0 0 6.1 0 13.7 0 24 14 36 14 36s14-12 14-22.3C28 6.1 21.7 0 14 0z" fill={active ? 'var(--brand-solid, #0F766E)' : '#0F766E'} stroke="#fff" strokeWidth="2" />
-              <circle cx="14" cy="13.5" r="5" fill="#fff" />
+              <path d="M14 0C6.3 0 0 6.1 0 13.7 0 24 14 36 14 36s14-12 14-22.3C28 6.1 21.7 0 14 0z" fill={active ? 'var(--brand-solid)' : 'var(--brand-link)'} stroke="var(--color-pure)" strokeWidth="2" />
+              <circle cx="14" cy="13.5" r="5" fill="var(--color-pure)" />
             </svg>
           </button>
         );

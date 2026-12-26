@@ -40,8 +40,9 @@ export default function PlanAddons({ info, onDone }: Props) {
   }, [open, choice, quantity]);
 
   const dropped = info.dropped ?? [];
+  const pending = info.pending ?? [];
 
-  if (!info.mine.length && !info.available.length && !dropped.length) return null;
+  if (!info.mine.length && !info.available.length && !dropped.length && !pending.length) return null;
 
   const start = () => {
     const first = info.available.find((addon) => addon.owned < addon.max_quantity);
@@ -117,6 +118,12 @@ export default function PlanAddons({ info, onDone }: Props) {
           ))}
         </ul>
       )}
+
+      {pending.map((addon) => (
+        <p key={addon.id} data-addon-pending={addon.id} className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+          «{addon.name}» ({money(addon.price, addon.currency)} {cycleLabel(info.billing_cycle)}) se suma cuando empiece tu plan nuevo.
+        </p>
+      ))}
 
       {dropped.map((addon) => (
         <p key={addon.id} data-addon-dropped={addon.id} className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">

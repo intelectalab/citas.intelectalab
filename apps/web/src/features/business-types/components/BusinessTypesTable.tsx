@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_BRAND } from '@/lib/brand';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Layers, Pencil, Trash2, CheckCircle, XCircle, Eye, Building2, CircleDashed, RefreshCw, FolderX } from 'lucide-react';
@@ -179,7 +180,7 @@ export default function BusinessTypesTable() {
       header: 'Rubro',
       cell: (type) => (
         <div key={`name-${type.id}`} className={styles.customerCell}>
-          <div className={styles.avatar} style={{ backgroundColor: `${type.color ?? '#3C7DC4'}20`, color: type.color ?? '#3C7DC4' }}>
+          <div className={styles.avatar} style={{ backgroundColor: `${type.color ?? DEFAULT_BRAND.accent}20`, color: type.color ?? DEFAULT_BRAND.accent }}>
             <Layers size={16} />
           </div>
           <div>

@@ -14,6 +14,7 @@ use App\Support\Currency;
 use App\Support\Messaging;
 use App\Support\MessageQuota;
 use App\Support\Person;
+use App\Support\Promotions;
 use App\Support\WhatsApp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -574,7 +575,12 @@ class CampaignController extends Controller
         return DB::table('automation_logs as l')
             ->join('customers as c', 'c.id', '=', 'l.customer_id')
             ->where('l.id', $recipient)
-            ->first(['l.id', 'l.tenant_id', 'l.customer_id', 'c.first_name']);
+            ->first(['l.id', 'l.tenant_id', 'l.customer_id', 'c.first_name'])
+            ?? DB::table('messages as m')
+                ->join('customers as c', 'c.id', '=', 'm.customer_id')
+                ->where('m.id', $recipient)
+                ->where(fn ($q) => $q->whereIn('m.kind', Promotions::KINDS)->orWhereIn('m.entity_type', Promotions::ENTITIES))
+                ->first(['m.id', 'm.tenant_id', 'm.customer_id', 'c.first_name']);
     }
 
     public function click(Request $request, string $recipient)
@@ -597,8 +603,12 @@ class CampaignController extends Controller
         ]);
     }
 
-    public function unsubscribeShow(string $recipient)
+    public function unsubscribeShow(Request $request, string $recipient)
     {
+        if (!$request->expectsJson() && Str::isUuid($recipient)) {
+            return redirect()->away(Campaigns::unsubscribeUrl($recipient));
+        }
+
         $row = $this->recipientForUnsubscribe($recipient);
         abort_unless($row, 404, 'Este enlace no es válido o ya no existe.');
 
@@ -610,10 +620,7 @@ class CampaignController extends Controller
         $row = $this->recipientForUnsubscribe($recipient);
         abort_unless($row, 404, 'Este enlace no es válido o ya no existe.');
 
-        MessageController::saveConsents($row->tenant_id, $row->customer_id, ['email' => false], 'unsubscribe');
-        DB::table('customer_consents')->where('customer_id', $row->customer_id)->where('channel', 'email')->where('granted', false)
-            ->where(fn ($q) => $q->whereNull('source')->orWhere('source', '!=', 'unsubscribe'))
-            ->update(['source' => 'unsubscribe', 'revoked_at' => now(), 'updated_at' => now()]);
+        Promotions::withdraw($row->tenant_id, [$row->customer_id], 'unsubscribe');
 
         return response()->json(array_merge($this->unsubscribeState($row), ['unsubscribed' => true]));
     }
@@ -624,21 +631,26 @@ class CampaignController extends Controller
         abort_unless($row !== null, 404, 'Este enlace no es válido o ya no existe.');
         abort_unless($this->unsubscribeState($row)['can_undo'], 422, 'Desde este enlace ya no se puede deshacer. Pídelo en la sede o desde tu portal.');
 
-        MessageController::saveConsents($row->tenant_id, $row->customer_id, ['email' => true], 'unsubscribe');
+        MessageController::saveConsents($row->tenant_id, $row->customer_id, array_fill_keys($this->withdrawnByLink($row)->pluck('channel')->all(), true), 'unsubscribe');
 
         return response()->json(array_merge($this->unsubscribeState($row), ['unsubscribed' => false, 'can_undo' => false]));
     }
 
+    private function withdrawnByLink(object $row): \Illuminate\Support\Collection
+    {
+        return DB::table('customer_consents')->where('customer_id', $row->customer_id)->whereIn('channel', Promotions::CONSENTS)
+            ->where('granted', false)->where('source', 'unsubscribe')->whereNotNull('granted_at')->get(['channel']);
+    }
+
     private function unsubscribeState(object $row): array
     {
-        $consent = DB::table('customer_consents')->where('customer_id', $row->customer_id)->where('channel', 'email')->first();
-        $byLink = $consent && !$consent->granted && $consent->source === 'unsubscribe';
+        $accepts = DB::table('customer_consents')->where('customer_id', $row->customer_id)->whereIn('channel', Promotions::CONSENTS)->where('granted', true)->exists();
 
         return [
             'company'      => Messaging::companyName(Tenant::find($row->tenant_id)),
             'name'         => $row->first_name,
-            'unsubscribed' => ($row->channel ?? 'email') === 'whatsapp' ? $byLink : !$consent || !$consent->granted,
-            'can_undo'     => $byLink,
+            'unsubscribed' => !$accepts,
+            'can_undo'     => $this->withdrawnByLink($row)->isNotEmpty(),
         ];
     }
 }

@@ -34,6 +34,8 @@ export default function PlanCard({ onChanged }: { onChanged?: () => void } = {})
   const [busy, setBusy] = useState('');
   const [panel, setPanel] = useState<'' | 'plans' | 'history' | 'pay' | 'coupon' | 'details'>('');
   const [preview, setPreview] = useState<PlanPreview | null>(null);
+  const [extras, setExtras] = useState<string[]>([]);
+  const chosenExtras = extras.filter((id) => (preview?.addon_offers ?? []).some((offer) => offer.id === id));
   const [yearlyTransfer, setYearlyTransfer] = useState<TransferTarget | null>(null);
   const [couponCode, setCouponCode] = useState('');
   const [couponError, setCouponError] = useState('');
@@ -421,10 +423,10 @@ export default function PlanCard({ onChanged }: { onChanged?: () => void } = {})
               );
             })}
           </div>
-          {panel === 'plans' && choice.plan ? <PlanChangePreview planId={choice.plan} cycle={choice.cycle} onPreview={setPreview} /> : null}
+          {panel === 'plans' && choice.plan ? <PlanChangePreview planId={choice.plan} cycle={choice.cycle} onPreview={setPreview} addons={extras} onAddons={setExtras} /> : null}
           {!preview && <p className="text-xs text-slate-500">{plansHint}</p>}
           <ErrorAlert message={error} />
-          <button type="button" data-plan-confirm disabled={busy !== '' || !choice.plan || Boolean(preview?.blocked) || preview?.kind === 'same'} onClick={() => go('plan', '/billing/plan', { plan_id: choice.plan, billing_cycle: choice.cycle })} className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50">
+          <button type="button" data-plan-confirm disabled={busy !== '' || !choice.plan || Boolean(preview?.blocked) || preview?.kind === 'same'} onClick={() => go('plan', '/billing/plan', { plan_id: choice.plan, billing_cycle: choice.cycle, ...(chosenExtras.length ? { addons: chosenExtras } : {}) })} className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50">
             {busy === 'plan' ? <Loader2 size={15} className="animate-spin" /> : null} {(preview?.kind === 'upgrade' || preview?.kind === 'yearly_now') && preview.immediate && preview.today > 0 ? `Pagar ${money(preview.today, preview.plan.currency)} y cambiar hoy` : preview?.transfer ? 'Confirmar para el próximo periodo' : 'Confirmar plan'}
           </button>
           {preview?.transfer && !preview.blocked && !billing.review && (
@@ -481,7 +483,7 @@ export default function PlanCard({ onChanged }: { onChanged?: () => void } = {})
                   <li key={row.id} className="flex items-center gap-3 px-4 py-3">
                     <Badge tone={PAYMENT_STATUS[row.status].badge} bold className="shrink-0">{PAYMENT_STATUS[row.status].label}</Badge>
                     <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-semibold text-slate-800 truncate">{PAYMENT_KINDS[row.kind]}{row.kind !== 'transfer' ? ` · ${providerLabel(row.provider)}` : ''}</span>
+                      <span className="block text-sm font-semibold text-slate-800 truncate">{row.concept ? `${row.concept} · ` : ''}{PAYMENT_KINDS[row.kind]}{row.kind !== 'transfer' ? ` · ${providerLabel(row.provider)}` : ''}</span>
                       <span className="block text-xs text-slate-500 truncate">{row.message ?? momentOf(row.at)}</span>
                     </span>
                     {row.kind !== 'card' && <span className="text-sm font-bold text-slate-800 tabular-nums">{money(row.amount, row.currency)}</span>}

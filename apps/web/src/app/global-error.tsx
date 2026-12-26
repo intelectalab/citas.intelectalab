@@ -13,7 +13,7 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
 
   return (
     <html lang="es">
-      <body className="font-sans bg-[#F2F2F2] text-slate-900 antialiased">
+      <body className="font-sans bg-app text-slate-900 antialiased">
         <ErrorScreen kind="failure" onRetry={isChunkLoadError(error) ? () => window.location.reload() : retry} fullPage />
       </body>
     </html>

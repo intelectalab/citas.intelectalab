@@ -106,7 +106,7 @@ describe('revisión en pantalla de la séptima tanda', function () {
 
         expect($oneBranch['label'] ?? null)->toBe('sede')
             ->and($pros['label'] ?? null)->toBe('personas que atienden')
-            ->and($whatsapp['label'] ?? null)->toBe('mensajes de WhatsApp al mes');
+            ->and($whatsapp['label'] ?? null)->toBe('envíos por WhatsApp al mes (Meta los cobra aparte)');
     });
 
     it('la llamada en la que pidieron que llamen después se anota sin suponer si es hombre o mujer', function () {

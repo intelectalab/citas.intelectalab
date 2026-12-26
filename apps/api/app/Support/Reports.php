@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 class Reports
 {
     public const TABS = [
+        'build'        => ['label' => 'Arma tu reporte', 'advanced' => false],
         'sales'        => ['label' => 'Ventas', 'advanced' => false],
         'appointments' => ['label' => 'Citas y ocupación', 'advanced' => false],
         'customers'    => ['label' => 'Clientes', 'advanced' => true],

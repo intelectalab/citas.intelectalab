@@ -15,12 +15,26 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 import { addDays, apiError, formatDate, formatMinutes, todayISO } from '@/features/appointments/appointments';
 import { delta, type CashDifferenceRow, type CashRegisterRow, type CashSummary, type InventorySummary, type LowStockRow, type MovedProduct, type AppointmentsSummary, type CatalogRow, type CustomersSummary, type MineSummary, type MyCustomer, type ProRow, type ReportPayload, type ReportTab, type SalesSummary, type Serie, type TopCustomer } from '../reports';
 import { Donut, DayBars, Heatmap, Kpi, ListBars, Section, Table, cardClass, isWeekly } from './ReportParts';
+import { ReportBuilder } from './ReportBuilder';
 import { ReportDownloadButton, ReportDownloads, useReportDownloads } from './ReportDownloads';
 
+const TABS: ReportTab[] = ['build', 'sales', 'appointments', 'customers', 'pros', 'catalog', 'cash', 'inventory', 'mine'];
+
+const initialTab = (everything: boolean): ReportTab => {
+  const params = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+  const asked = TABS.find((key) => key === params.get('pestana'));
+  return asked ?? (everything || params.has('por') ? 'build' : 'mine');
+};
+
 export default function ReportsPage() {
+  const { loading } = useAuth();
+  return loading ? <p className="text-sm text-slate-500">Cargando el reporte...</p> : <ReportsBoard />;
+}
+
+function ReportsBoard() {
   const { can, hasModule } = useAuth();
   const vocab = useVocabulary();
-  const [tab, setTab] = useState<ReportTab>('sales');
+  const [tab, setTab] = useState<ReportTab>(() => initialTab(can('reports.view')));
   const [period, setPeriod] = useState('30');
   const [from, setFrom] = useState(addDays(todayISO(), -29));
   const [to, setTo] = useState(todayISO());
@@ -44,6 +58,12 @@ export default function ReportsPage() {
       .finally(() => active && setLoading(false));
     return () => { active = false; };
   }, [tab, period, from, to, branchId]);
+
+  const chooseTab = (next: ReportTab) => {
+    if (next === tab) return;
+    window.history.replaceState(window.history.state, '', next === 'build' ? window.location.pathname : `${window.location.pathname}?pestana=${next}`);
+    setTab(next);
+  };
 
   const money = (v: number | null | undefined) => (v === null || v === undefined ? '—' : formatMoney(v, data?.currency));
   const percent = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${v} %`);
@@ -500,12 +520,12 @@ export default function ReportsPage() {
         <div>
           <h1 className="text-2xl font-black text-brand-ink tracking-tight">{data?.own_only ? 'Mis números' : 'Reportes'}</h1>
           <p className="text-sm text-slate-500 font-medium">
-            {rangeText || 'Cómo va tu negocio'}
-            {(data?.advanced || tab === 'mine') && rangeText ? ` · comparado con el periodo ${prevText}` : ''}
+            {tab === 'build' ? 'Cómo va tu negocio' : rangeText || 'Cómo va tu negocio'}
+            {tab !== 'build' && (data?.advanced || tab === 'mine') && rangeText ? ` · comparado con el periodo ${prevText}` : ''}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {tab !== 'build' && <div className="flex flex-wrap items-center gap-2">
           <div className="w-44">
             <Select ariaLabel="Periodo" clearable={false} value={period} onChange={(e) => setPeriod(String(e.target.value))} options={(data?.periods ?? [{ value: '30', label: 'Últimos 30 días' }]).map((p) => ({ value: String(p.value), label: p.label }))} />
           </div>
@@ -523,10 +543,10 @@ export default function ReportsPage() {
           {canExport && data && !data.locked && content && (
             <ReportDownloadButton busy={downloads.busy} onClick={() => downloads.request({ tab: data.tab, period, ...(period === 'custom' ? { from, to } : {}), branch_id: data.branch_id })} />
           )}
-        </div>
+        </div>}
       </div>
 
-      {!data?.own_only && (
+      {(data?.tabs ?? []).length > 1 && (
       <div className="flex flex-wrap items-center gap-1 p-1 bg-white border border-slate-200 rounded-xl w-fit" role="tablist">
         {(data?.tabs ?? []).map((item) => (
           <button
@@ -535,7 +555,7 @@ export default function ReportsPage() {
             role="tab"
             data-tab={item.key}
             aria-selected={tab === item.key}
-            onClick={() => setTab(item.key)}
+            onClick={() => chooseTab(item.key)}
             className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors flex items-center gap-1.5 ${tab === item.key ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-50'}`}
           >
             {item.key === 'customers' ? vocab.clients : item.key === 'pros' ? vocab.pros : item.label}
@@ -561,6 +581,9 @@ export default function ReportsPage() {
         </div>
       ) : content && (
         <div className={`space-y-5 transition-opacity ${loading ? 'opacity-60' : ''}`}>
+          {tab === 'build' && content.builder && data && (
+            <ReportBuilder options={content.builder} branches={data.branches} branchLocked={data.branch_locked} currency={data.currency} downloading={downloads.busy} onDownload={downloads.request} />
+          )}
           {tab === 'sales' && renderSales()}
           {tab === 'appointments' && renderAppointments()}
           {tab === 'customers' && renderCustomers()}

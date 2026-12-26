@@ -43,6 +43,24 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AutomationsPayload: {
+            items: components["schemas"]["AutomationItem"][];
+            types: {
+                key: components["schemas"]["AutomationType"];
+                label: string;
+            }[];
+            hours: {
+                from: number;
+                until: number;
+            };
+            wa_templates: {
+                name: string;
+                language: string;
+                body: string;
+            }[];
+            wa_variables: {
+                key: string;
+                label: string;
+            }[];
             automations: components["schemas"]["Automation"][];
             coupons: {
                 id: string;
@@ -72,6 +90,9 @@ export interface components {
             };
         };
         Automation: {
+            wa_template: string;
+            wa_language: string;
+            wa_params: string[];
             id: string;
             key: components["schemas"]["AutomationKey"];
             label: string;
@@ -95,6 +116,26 @@ export interface components {
                 last_sent_at: string | null;
             };
         };
+        AutomationItem: {
+            id: string;
+            /** @enum {string} */
+            origin: "base" | "custom" | "message" | "survey";
+            origin_label: string;
+            type: components["schemas"]["AutomationType"];
+            type_label: string;
+            name: string;
+            when: string;
+            timing: string | null;
+            trigger_event: string;
+            channel: components["schemas"]["AutomationChannel"];
+            is_active: boolean;
+            sent_30_days: number;
+            booked: number | null;
+            blocked_reason: string | null;
+            can_edit: boolean;
+        };
+        /** @enum {string} */
+        AutomationType: "citas" | "opiniones" | "volver" | "fidelizar" | "cobros";
         AutomationRun: {
             id: string;
             automation: string;

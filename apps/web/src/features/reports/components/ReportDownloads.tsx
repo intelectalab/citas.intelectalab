@@ -18,6 +18,14 @@ export interface ReportDownloadFilters {
   branch_id?: string | null;
 }
 
+export interface BuiltDownload {
+  query: ReportesSchemas['ReportQuery'];
+  kind: 'summary' | 'detail';
+  format: ReportDownload['format'];
+}
+
+const FORMATS: Record<ReportDownload['format'], string> = { xlsx: 'Excel', csv: 'CSV', pdf: 'PDF' };
+
 const openFile = (url: string) => {
   const link = document.createElement('a');
   link.href = url;
@@ -48,7 +56,7 @@ export function useReportDownloads(enabled: boolean) {
     return () => clearInterval(timer);
   }, [waiting, load]);
 
-  const request = async (filters: ReportDownloadFilters) => {
+  const request = async (filters: ReportDownloadFilters | BuiltDownload) => {
     try {
       setBusy(true);
       setError('');
@@ -112,7 +120,7 @@ export function ReportDownloads({ items }: { items: ReportDownload[] }) {
     <section id="descargas" data-report-downloads className={`${cardClass} p-5 sm:p-6 space-y-3`}>
       <div>
         <h2 className="text-sm font-black text-brand-ink">Tus descargas</h2>
-        <p className="text-xs text-slate-500">Los reportes completos que pediste, en Excel. Los grandes se preparan por detrás y te avisamos en la campana. Cada enlace sirve 7 días.</p>
+        <p className="text-xs text-slate-500">Los reportes completos que pediste. Los grandes se preparan por detrás y te avisamos en la campana. Cada enlace sirve 7 días.</p>
       </div>
       <ul className="divide-y divide-slate-100">
         {items.map((item) => {
@@ -126,7 +134,7 @@ export function ReportDownloads({ items }: { items: ReportDownload[] }) {
                 <span className="min-w-0">
                   <span className="block font-semibold text-slate-800 truncate first-letter:uppercase">{item.title ?? 'Reporte'}</span>
                   <span className="block text-xs text-slate-500">
-                    Pedido el {momentOf(item.created_at)}
+                    {FORMATS[item.format] ?? 'Excel'} · pedido el {momentOf(item.created_at)}
                     {item.status === 'ready' && !item.expired && item.expires_at ? ` · sirve hasta el ${momentOf(item.expires_at)}` : ''}
                     {item.status === 'failed' && item.error ? ` · ${item.error}` : ''}
                   </span>

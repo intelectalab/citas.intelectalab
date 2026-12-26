@@ -533,8 +533,8 @@ export function DataTable<T extends Record<string, any>>({
               <div
                 key={idx}
                 onClick={card.onClick}
-                className={`relative overflow-hidden bg-white px-3 sm:px-4 py-3 rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] transition-all duration-300 ${
-                  card.onClick ? 'cursor-pointer hover:-translate-y-1 hover:shadow-[0_10px_25px_-5px_rgba(0,0,0,0.08)] hover:border-slate-200' : ''
+                className={`relative overflow-hidden bg-white px-3 sm:px-4 py-3 rounded-2xl border border-slate-100 transition-all duration-300 ${
+                  card.onClick ? 'cursor-pointer hover:-translate-y-1 hover:border-slate-200' : ''
                 } ${card.borderColorClass || ''}`}
               >
                 <div className="flex items-center justify-between gap-2 sm:gap-0">

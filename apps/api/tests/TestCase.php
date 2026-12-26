@@ -70,6 +70,7 @@ abstract class TestCase extends BaseTestCase
         self::forgetCaches();
         PlatformMail::$outbox = [];
         Http::preventStrayRequests();
+        config(['promotions.from' => 0, 'promotions.until' => 24]);
         self::systemContext();
     }
 

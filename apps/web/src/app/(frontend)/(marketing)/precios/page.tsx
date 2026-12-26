@@ -24,7 +24,7 @@ const LIMITS: { key: string; label: string; unit?: string }[] = [
   { key: 'users', label: 'Cuentas del equipo' },
   { key: 'branches', label: 'Sedes' },
   { key: 'appointments_month', label: 'Citas al mes' },
-  { key: 'whatsapp_month', label: 'Mensajes de WhatsApp al mes' },
+  { key: 'whatsapp_month', label: 'Envíos por WhatsApp al mes (Meta te cobra cada mensaje)' },
 ];
 
 const billingFaq = (freeMonths: number) => [

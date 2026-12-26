@@ -172,6 +172,7 @@ class AppointmentController extends Controller
 
         $assigned = DB::table('service_professionals')->where('tenant_id', $tenant->id)->get()->groupBy('service_id');
         $worksAt = ProfessionalSchedule::where('tenant_id', $tenant->id)->get()->groupBy('professional_id');
+        $prices = DB::table('service_branch_prices')->where('tenant_id', $tenant->id)->get(['service_id', 'branch_id', 'price'])->groupBy('service_id');
 
         return response()->json([
             'branches' => (function () use ($tenant, $limit) {
@@ -209,6 +210,9 @@ class AppointmentController extends Controller
                     'category'         => $s->category?->name,
                     'buffer_before'    => (int) $s->buffer_before_minutes,
                     'buffer_after'     => (int) $s->buffer_after_minutes,
+                    'rest_start'       => (int) $s->rest_start_minutes,
+                    'rest_minutes'     => (int) $s->rest_minutes,
+                    'branch_prices'    => (object) ($prices[$s->id] ?? collect())->mapWithKeys(fn ($row) => [$row->branch_id => (float) $row->price])->all(),
                     'deposit'          => $s->requires_deposit && AppointmentFlow::rule($tenant, 'booking.require_deposit')
                         ? ['label' => \App\Support\PaymentLinks::depositLabel($s), 'amount' => \App\Support\PaymentLinks::depositAmount($s)]
                         : null,
@@ -623,7 +627,7 @@ class AppointmentController extends Controller
             return (float) $sale->balance > 0 ? ['status' => 'paid', 'amount' => round((float) $sale->paid, 2), 'currency' => $sale->currency ?? $appointment->currency] : null;
         }
 
-        $amount = \App\Support\PaymentLinks::depositAmount($service, $appointment->branch_id);
+        $amount = \App\Support\PaymentLinks::depositAmount($service, $appointment->branch_id, $appointment->off_peak_percent ? (float) $appointment->price : null);
 
         return $amount > 0 ? ['status' => 'pending', 'amount' => $amount, 'currency' => $appointment->currency] : null;
     }
@@ -708,19 +712,31 @@ class AppointmentController extends Controller
     public function customerConsent(Request $request)
     {
         $tenant = $this->tenant($request);
-        $validated = $request->validate(['customer_id' => 'required|uuid']);
+        $validated = $request->validate(['customer_id' => 'required|uuid', 'marketing' => 'nullable|boolean', 'notices' => 'nullable|boolean']);
         $customer = Customer::where('tenant_id', $tenant->id)->findOrFail($validated['customer_id']);
 
         abort_if($customer->created_at && $customer->created_at->lt(now()->subHour()), 403, 'Los permisos de una ficha que ya existía se cambian desde su página.');
 
-        $after = \App\Http\Controllers\Api\MessageController::saveConsents($tenant->id, $customer->id, ['email' => true, 'whatsapp' => true], 'staff');
+        $marketing = (bool) ($validated['marketing'] ?? true);
+        $notices = (bool) ($validated['notices'] ?? false);
+        $after = $marketing
+            ? \App\Support\Promotions::accept($tenant, $customer->id, 'staff', 'Acepta recibir promociones por correo y WhatsApp. Lo marcó el equipo con autorización de la persona.')
+            : \App\Http\Controllers\Api\MessageController::consentsOf($customer->id);
+
+        if ($notices) {
+            $after = \App\Http\Controllers\Api\MessageController::saveConsents($tenant->id, $customer->id, ['whatsapp' => true], 'staff', 'Acepta recibir los avisos de sus citas por WhatsApp. Lo marcó el equipo con autorización de la persona.');
+        }
 
         Audit::log($request, 'customer.consent_changed', [
             'tenant'       => $tenant->id,
             'entity_type'  => 'customer',
             'entity_id'    => $customer->id,
             'entity_label' => \App\Support\Person::name($customer),
-            'after'        => ['Correo' => 'Aceptado', 'WhatsApp' => 'Aceptado'],
+            'after'        => array_filter([
+                'Promociones por correo'   => $marketing ? 'Aceptado' : null,
+                'Promociones por WhatsApp' => $marketing ? 'Aceptado' : null,
+                'Avisos por WhatsApp'      => $notices ? 'Aceptado' : null,
+            ]),
         ]);
 
         return response()->json(['consents' => $after]);
@@ -894,9 +910,45 @@ class AppointmentController extends Controller
             'date'             => $validated['date'],
             'duration_minutes' => $service->duration_minutes,
             'professionals'    => $groups,
+            'offers'           => \App\Support\OffPeak::offers($tenant, $service, $branch, $validated['date'], collect($groups)->flatMap(fn (array $group) => $group['slots'])->unique()->all()),
         ] + ($withBusy ? [
             'next_days' => $free === 0 ? $scheduler->nextDays($service, $branch, $date, $professional, $validated['ignore_id'] ?? null) : [],
         ] : []));
+    }
+
+    private function withNewCustomer(Request $request, callable $book)
+    {
+        if ($request->filled('customer_id') || !is_array($request->input('new_customer'))) {
+            return $book($request);
+        }
+
+        abort_unless($request->user()->allows('customers.create'), 403, 'Tu cuenta no puede registrar personas nuevas. Elige a alguien que ya esté registrado.');
+
+        $tenant = $this->tenant($request);
+        $data = $request->validate(\App\Support\CustomerFinder::newCustomerRules(), [
+            'new_customer.first_name.required_with' => 'Escribe el nombre.',
+            'new_customer.phone.required_with'      => 'Escribe el celular.',
+        ])['new_customer'];
+
+        DB::beginTransaction();
+
+        try {
+            $customer = \App\Support\CustomerFinder::register($request, $tenant, $data);
+            $request->merge(['customer_id' => $customer->id, 'customer_dependent_id' => $customer->dependents()->value('id')]);
+            $response = $book($request);
+
+            if ($response->getStatusCode() >= 400 || $request->boolean('preview')) {
+                DB::rollBack();
+            } else {
+                DB::commit();
+            }
+
+            return $response;
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            throw $e;
+        }
     }
 
     public function store(Request $request)
@@ -904,7 +956,7 @@ class AppointmentController extends Controller
         $key = $request->input('request_key');
 
         if (!is_string($key) || !\Illuminate\Support\Str::isUuid($key)) {
-            return $this->create($request);
+            return $this->withNewCustomer($request, fn (Request $request) => $this->create($request));
         }
 
         $cacheKey = \App\Support\TenantKeys::for($this->tenant($request)->id, 'appointment-store', $request->user()->id, $key);
@@ -927,7 +979,7 @@ class AppointmentController extends Controller
                 return $repeat($previous);
             }
 
-            $response = $this->create($request);
+            $response = $this->withNewCustomer($request, fn (Request $request) => $this->create($request));
 
             if ($response->getStatusCode() < 400) {
                 Cache::put($cacheKey, ['status' => $response->getStatusCode(), 'body' => $response->getData(true)], now()->addMinutes(30));
@@ -940,6 +992,11 @@ class AppointmentController extends Controller
     }
 
     public function series(Request $request)
+    {
+        return $this->withNewCustomer($request, fn (Request $request) => $this->bookSeries($request));
+    }
+
+    private function bookSeries(Request $request)
     {
         $tenant = $this->tenant($request);
         $user = $request->user();
@@ -1178,8 +1235,7 @@ class AppointmentController extends Controller
                 'ends_at'               => $end,
                 'status'                => $status,
                 'source'                => $walkin ? 'walkin' : ($request->attributes->get('appointment_source') ?: 'staff'),
-                'price'                 => $service->priceAt($branch->id),
-            ] + Currency::column($tenant) + [
+            ] + \App\Support\OffPeak::quote($tenant, $service, $branch, $start) + Currency::column($tenant) + [
                 'notes'                 => $validated['notes'] ?? null,
                 'override_reason'       => $override,
                 'confirmed_at'          => $status === AppointmentFlow::CONFIRMED ? now() : null,
@@ -1716,7 +1772,8 @@ class AppointmentController extends Controller
             $this->assertCustomerFree($tenant, $appointment->customer, $start, $end, $appointment->id);
             $auditBefore = $this->auditPlace($appointment);
             $freed = $this->freedSlot($appointment);
-            $priceChange = $branch->id !== $appointment->branch_id ? $this->branchPrice($tenant, $appointment, $service, $branch) : null;
+            $moved = \App\Support\OffPeak::moved($tenant, $appointment, $service, $branch, $start);
+            $priceChange = $moved['change'];
 
             $appointment->update([
                 'starts_at'        => $start,
@@ -1725,7 +1782,7 @@ class AppointmentController extends Controller
                 'branch_id'        => $branch->id,
                 'override_reason'  => $override,
                 'reschedule_count' => $appointment->reschedule_count + ($onlyLength ? 0 : 1),
-            ] + ($priceChange && !$priceChange['kept'] ? ['price' => $priceChange['new_price']] : []));
+            ] + $moved['columns']);
 
             $lengthNote = $duration !== $oldDuration ? "Duración cambiada de {$oldDuration} a {$duration} min" : '';
             $detail = $onlyLength
@@ -1752,42 +1809,6 @@ class AppointmentController extends Controller
 
             return response()->json($this->present($appointment->fresh(self::RELATIONS), $tenant, true) + ['price_change' => $priceChange]);
         });
-    }
-
-    protected function branchPrice(Tenant $tenant, Appointment $appointment, Service $service, Branch $branch): ?array
-    {
-        if ($appointment->customer_package_id) {
-            return null;
-        }
-
-        $currency = Currency::of($tenant);
-        $old = round((float) $appointment->price, 2);
-        $new = round((float) $service->priceAt($branch->id), 2);
-        if (abs($old - $new) < 0.005) {
-            return null;
-        }
-
-        $sale = \App\Support\Sales::ofAppointment($tenant->id, $appointment->id);
-
-        if ($sale) {
-            $why = (float) ($sale->paid ?? 0) > 0
-                ? 'ya hay un cobro'
-                : "ya tiene la venta {$sale->code} abierta con ese precio";
-
-            return [
-                'kept'      => true,
-                'old_price' => $old,
-                'new_price' => $new,
-                'message'   => 'El precio se mantuvo en ' . Currency::format($old, $currency) . " porque {$why}; en la sede nueva cuesta " . Currency::format($new, $currency) . '.',
-            ];
-        }
-
-        return [
-            'kept'      => false,
-            'old_price' => $old,
-            'new_price' => $new,
-            'message'   => 'El precio cambió de ' . Currency::format($old, $currency) . ' a ' . Currency::format($new, $currency) . ', que es lo que cuesta en la sede nueva.',
-        ];
     }
 
     protected function freedSlot(Appointment $appointment): Appointment
@@ -2289,6 +2310,11 @@ class AppointmentController extends Controller
             'ends_at'          => $local($appointment->ends_at),
             'duration_minutes' => (int) $appointment->starts_at->diffInMinutes($appointment->ends_at),
             'price'            => $appointment->price,
+            'list_price'       => $appointment->list_price,
+            'off_peak_percent' => $appointment->off_peak_percent,
+            'rest'             => $appointment->rest_starts_at && $appointment->rest_ends_at
+                ? ['starts_at' => $local(Carbon::parse($appointment->rest_starts_at)), 'ends_at' => $local(Carbon::parse($appointment->rest_ends_at))]
+                : null,
             'currency'         => $appointment->currency ?? Currency::DEFAULT,
             'source'           => $appointment->source,
             'source_label'     => self::originLabel($appointment->source, $appointment->getAttribute('channel')),

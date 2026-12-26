@@ -6,7 +6,7 @@ import DrawerFooter from '@/app/components/common/DrawerFooter';
 import { ErrorAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CalendarPlus, CalendarClock, CircleCheck, Info, Wallet } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, CalendarClock, CircleCheck, Info, RotateCcw, Wallet } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
@@ -15,7 +15,9 @@ import Select from '@/app/components/common/Select';
 import DateField from '@/app/components/common/DateField';
 import TimeField from '@/app/components/common/TimeField';
 import FormCustomer from '@/features/customers/components/FormCustomer';
-import CustomerPicker from '@/features/customers/components/CustomerPicker';
+import CustomerPicker, { type DraftCustomer } from '@/features/customers/components/CustomerPicker';
+import OfferPrice from '@/app/components/common/OfferPrice';
+import DayChips from './DayChips';
 import QuickDependent from '@/features/customers/components/QuickDependent';
 import QuickService from '@/features/services/components/QuickService';
 import RepeatFields, { REPEAT_OFF, repeatPayload, type RepeatValue, type SeriesDate } from './RepeatFields';
@@ -77,6 +79,16 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
   const [serviceFormOpen, setServiceFormOpen] = useState(false);
   const [customerQuery, setCustomerQuery] = useState('');
   const [customer, setCustomer] = useState<CustomerOption | null>(null);
+  const [draft, setDraft] = useState<DraftCustomer | null>(null);
+  const [phoneOwner, setPhoneOwner] = useState<CustomerOption | null>(null);
+  const [slotPro, setSlotPro] = useState('');
+  const [offers, setOffers] = useState<NonNullable<AgendaSchemas['Availability']['offers']>>({});
+  const [typing, setTyping] = useState(false);
+  const [repeated, setRepeated] = useState(false);
+  const skipFullDays = useRef(false);
+  const focusSlots = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  const repeatButton = useRef<HTMLButtonElement>(null);
   const [dependentId, setDependentId] = useState('');
   const [serviceId, setServiceId] = useState('');
   const [branchId, setBranchId] = useState('');
@@ -125,6 +137,14 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
     setOverrideReason('');
     setReason('');
     setCustomer(null);
+    setDraft(null);
+    setPhoneOwner(null);
+    setSlotPro('');
+    setOffers({});
+    setTyping(false);
+    setRepeated(false);
+    skipFullDays.current = false;
+    focusSlots.current = false;
     setCustomerQuery('');
     setDependentId('');
     setNotes('');
@@ -209,28 +229,120 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
         with_busy: 1,
       },
     })
-      .then((res) => { if (!active) return; setSlotGroups(res.data?.professionals ?? []); setNextDays(res.data?.next_days ?? []); setSlotsFailed(false); setBusyNote({ id: '', text: '' }); })
-      .catch(() => { if (!active) return; setSlotGroups([]); setNextDays([]); setSlotsFailed(true); })
+      .then((res) => {
+        if (!active) return;
+        const groups = res.data?.professionals ?? [];
+        const later = res.data?.next_days ?? [];
+        const free = groups.some((group) => group.slots.length > 0);
+        setSlotGroups(groups);
+        setNextDays(later);
+        setOffers(res.data?.offers ?? {});
+        setSlotsFailed(false);
+        setBusyNote({ id: '', text: '' });
+        if (skipFullDays.current) {
+          skipFullDays.current = false;
+          if (!free && later[0]) {
+            setDate(later[0].date);
+            return;
+          }
+        }
+        if (!free) focusSlots.current = false;
+      })
+      .catch(() => { if (!active) return; setSlotGroups([]); setNextDays([]); setOffers({}); setSlotsFailed(true); })
       .finally(() => { if (active) setSlotsFor(slotsKey); });
 
     return () => { active = false; };
   }, [isOpen, serviceId, branchId, date, professionalId, reschedule, slotsVersion, slotsKey]);
 
+  useEffect(() => {
+    if (!focusSlots.current || loadingSlots || slotGroups.every((group) => group.slots.length === 0)) return;
+    focusSlots.current = false;
+    form.current?.querySelector<HTMLButtonElement>('[data-slots] button[aria-pressed]')?.focus();
+  }, [loadingSlots, slotGroups]);
+
+  const lastService = !isReschedule && customer ? customer.last_service ?? null : null;
+  const lastOption = lastService ? context?.services.find((s) => s.id === lastService.service_id) ?? null : null;
+  const lastBranch = lastService && context?.branches.some((b) => b.id === lastService.branch_id) ? lastService.branch_id : branchId;
+  const lastPro = lastService && !(initial?.time && initial.professional_id)
+    ? context?.professionals.find((p) => p.id === lastService.professional_id
+      && (p.branch_ids.length === 0 || p.branch_ids.includes(lastBranch))
+      && (!lastOption?.professional_ids.length || lastOption.professional_ids.includes(p.id))) ?? null
+    : null;
+  const canRepeatLast = Boolean(lastOption && !repeated && !initial?.service_id && (!lastOption.branch_ids?.length || lastOption.branch_ids.includes(lastBranch)));
+  const customerKey = customer?.id ?? '';
+
+  useEffect(() => {
+    if (canRepeatLast && customerKey && !initial?.customer) repeatButton.current?.focus({ preventScroll: true });
+  }, [canRepeatLast, customerKey, initial]);
+
+  useEffect(() => {
+    if (!isOpen || isReschedule || !customer || customer.last_service !== undefined) return;
+    let active = true;
+    const found = customer;
+    api.get<{ data: CustomerOption[] }>('/customers', { params: { pick: 1, search: found.code } })
+      .then((res) => {
+        const row = (res.data?.data ?? []).find((item) => item.id === found.id);
+        if (active) setCustomer((current) => (current?.id === found.id ? { ...current, last_service: row?.last_service ?? null, last_visit_at: row?.last_visit_at ?? null } : current));
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [isOpen, isReschedule, customer]);
+
+  const repeatLast = () => {
+    if (!lastService || !lastOption) return;
+    if (!initial?.time) {
+      setBranchId(lastBranch);
+      setTime('');
+      skipFullDays.current = true;
+    }
+    if (lastPro) setProfessionalId(lastPro.id);
+    setServiceId(lastOption.id);
+    setSlotPro('');
+    if (lastService.dependent_id && customer?.dependents?.some((d) => d.id === lastService.dependent_id)) setDependentId(lastService.dependent_id);
+    setCanForce(false);
+    setError('');
+    setRepeated(true);
+    focusSlots.current = true;
+  };
+
+  const pickDay = (value: string) => {
+    setDate(value);
+    setTime('');
+    setSlotPro('');
+    setCanForce(false);
+  };
+
+  const proId = professionalId || slotPro;
+  const pickedGroup = slotGroups.find((group) => group.professional.id === proId && group.slots.includes(time));
+  const offer = time ? offers[time] : undefined;
+  const basePrice = service ? service.branch_prices?.[branchId] ?? service.price : null;
+  const showTime = typing || Boolean(time && !loadingSlots && !pickedGroup);
+
   const pickSlot = (slotProfessionalId: string, slot: string) => {
-    setProfessionalId(slotProfessionalId);
+    setSlotPro(slotProfessionalId);
+    setTyping(false);
     setTime(slot);
     setError('');
     setSlotTaken('');
     setCanForce(false);
   };
 
+  const who = () => (customer || !draft ? { customer_id: customer?.id, customer_dependent_id: dependentId || null } : { new_customer: draft });
+
+  const phoneTaken = (err: any): boolean => {
+    const data = err?.response?.data;
+    if (data?.code !== 'CUSTOMER_PHONE_TAKEN' || !data.customer) return false;
+    setPhoneOwner(data.customer);
+    return true;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    if (!isReschedule && !customer) return setError(`Elige ${vocab.pick('client', 'un', 'una')} ${vocab.client.toLowerCase()}.`);
+    if (!isReschedule && !customer && !draft) return setError(`Elige ${vocab.pick('client', 'un', 'una')} ${vocab.client.toLowerCase()}.`);
     if (!serviceId) return setError('Elige un servicio.');
-    if (!professionalId) return setError(`Elige ${vocab.pick('pro', 'un', 'una')} ${vocab.pro.toLowerCase()} o uno de los horarios libres.`);
+    if (!proId) return setError(`Elige ${vocab.pick('pro', 'un', 'una')} ${vocab.pro.toLowerCase()} o uno de los horarios libres.`);
     if (!time) return setError('Elige una hora.');
 
     if (repeating) {
@@ -245,6 +357,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
         }
         setSeriesResult({ created: res.data.created?.length ?? 0, skipped, label: res.data.label ?? '', first: res.data.first });
       } catch (err: any) {
+        if (phoneTaken(err)) return;
         const skipped = err?.response?.data?.skipped;
         if (Array.isArray(skipped)) setSeriesDates(skipped.map((d: { date: string; reason: string }) => ({ date: d.date, ok: false, reason: d.reason })));
         setError(apiError(err, 'No se pudieron agendar las citas.'));
@@ -262,16 +375,15 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
       const res = reschedule
         ? await api.post(`/appointments/${reschedule.id}/reschedule`, {
             starts_at: startsAt,
-            professional_id: professionalId,
+            professional_id: proId,
             branch_id: branchId,
             reason: reason.trim() || null,
             ...force,
           })
         : await api.post('/appointments', {
-            customer_id: customer!.id,
-            customer_dependent_id: dependentId || null,
+            ...who(),
             service_id: serviceId,
-            professional_id: professionalId,
+            professional_id: proId,
             branch_id: branchId,
             starts_at: startsAt,
             notes: notes.trim() || null,
@@ -288,13 +400,16 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
       onSaved(res.data);
       onClose();
     } catch (err: any) {
+      if (phoneTaken(err)) return;
       const data = err?.response?.data;
       const taken = data?.code === 'SLOT_TAKEN'
         || (data?.code === 'SLOT_UNAVAILABLE' && (data?.reasons ?? []).some((r: { code: string }) => r.code === 'DOUBLE_BOOKING'));
       if (taken) {
         setSlotTaken(`Las ${time} de ese día se acaban de ocupar. Te mostramos otra vez los horarios libres: elige otro. Lo demás que llenaste se mantiene.`);
         setTime('');
+        setSlotPro('');
         setCanForce(false);
+        focusSlots.current = true;
         setSlotsVersion((v) => v + 1);
         return;
       }
@@ -306,10 +421,9 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
   };
 
   const seriesBody = () => ({
-    customer_id: customer?.id,
-    customer_dependent_id: dependentId || null,
+    ...who(),
     service_id: serviceId,
-    professional_id: professionalId,
+    professional_id: proId,
     branch_id: branchId,
     starts_at: `${date}T${time}`,
     notes: notes.trim() || null,
@@ -318,12 +432,13 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
 
   const checkSeries = async () => {
     setError('');
-    if (!customer || !serviceId || !professionalId || !time) return setError(`Elige ${vocab.client.toLowerCase()}, servicio, ${vocab.pro.toLowerCase()} y hora para revisar las fechas.`);
+    if ((!customer && !draft) || !serviceId || !proId || !time) return setError(`Elige ${vocab.client.toLowerCase()}, servicio, ${vocab.pro.toLowerCase()} y hora para revisar las fechas.`);
     try {
       setCheckingSeries(true);
       const res = await api.post('/appointments/series', { ...seriesBody(), preview: true });
       setSeriesDates(res.data?.dates ?? []);
     } catch (err) {
+      if (phoneTaken(err)) return;
       setError(apiError(err, 'No se pudieron revisar las fechas.'));
     } finally {
       setCheckingSeries(false);
@@ -355,6 +470,9 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
 
   const chooseCustomer = (option: CustomerOption) => {
     setCustomer(option);
+    setDraft(null);
+    setPhoneOwner(null);
+    setRepeated(false);
     setDependentId(option.dependents?.length === 1 ? option.dependents[0].id : '');
     setError('');
   };
@@ -376,12 +494,15 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
       icon={reschedule ? <CalendarClock size={20} /> : <CalendarPlus size={20} />}
     >
       <div className="flex flex-col h-full justify-between">
-        <form id={formId} onSubmit={handleSubmit} className="space-y-4 overflow-y-auto flex-1 pr-1 pb-4">
+        <form ref={form} id={formId} onSubmit={handleSubmit} className="space-y-4 overflow-y-auto flex-1 pr-1 pb-4">
           {!isReschedule && (
             <div>
               <CustomerPicker
                 value={customer}
                 active={isOpen}
+                focusOnOpen
+                draft={draft}
+                onDraft={(next) => { setDraft(next); setPhoneOwner(null); setError(''); if (next) { setCustomer(null); setDependentId(''); } }}
                 onChange={(picked) => { if (picked) chooseCustomer(picked); else { setCustomer(null); setDependentId(''); } }}
                 onCreate={(text) => { setCustomerQuery(text); setQuickOpen(true); }}
                 details={customerSegments.length > 0 ? (
@@ -392,6 +513,21 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
                   </span>
                 ) : undefined}
               />
+              {phoneOwner && draft && (
+                <div role="alert" data-phone-taken className="mt-2 border border-amber-200 bg-amber-50 rounded-lg px-3 py-2.5 space-y-2">
+                  <p className="text-sm text-amber-800">Ese celular ya es de <strong>{phoneOwner.first_name} {phoneOwner.last_name}</strong>.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" data-use-known onClick={() => chooseCustomer(phoneOwner)} className="px-3 py-2 text-sm font-bold rounded-lg bg-brand text-white hover:bg-brand-hover">Usar a {phoneOwner.first_name}</button>
+                    <button type="button" onClick={() => { setDraft({ ...draft, same_phone: true }); setPhoneOwner(null); }} className="px-3 py-2 text-sm font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">Es otra persona</button>
+                  </div>
+                </div>
+              )}
+              {canRepeatLast && lastService && (
+                <button ref={repeatButton} type="button" data-repeat-last onClick={repeatLast} className="mt-2 w-full min-h-[44px] flex items-center gap-2 px-3.5 py-2.5 text-left text-sm font-semibold text-brand-ink border border-brand-accent/50 bg-brand-soft/15 rounded-lg hover:bg-brand-soft/30 transition-colors">
+                  <RotateCcw size={16} className="shrink-0" aria-hidden="true" />
+                  <span>Repetir lo último: {lastService.service_name}{lastPro ? ` con ${lastPro.display_name}` : ''}</span>
+                </button>
+              )}
               {customer && customerNotes.length > 0 && (
                 <ul className="mt-2 space-y-1.5" data-customer-notes>
                   {customerNotes.map((note) => {
@@ -438,11 +574,11 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
               label="Servicio *"
               placeholder="Seleccione..."
               value={serviceId}
-              onChange={(e) => { setServiceId(String(e.target.value)); setTime(initial?.time ?? ''); setCanForce(false); }}
+              onChange={(e) => { setServiceId(String(e.target.value)); setTime(initial?.time ?? ''); setSlotPro(''); setCanForce(false); }}
               options={(context?.services ?? [])
                 .filter((s) => !branchId || !s.branch_ids?.length || s.branch_ids.includes(branchId) || s.id === serviceId)
                 .sort((a, b) => (a.category ?? '~').localeCompare(b.category ?? '~', 'es') || a.name.localeCompare(b.name, 'es'))
-                .map((s) => ({ value: s.id, label: `${s.category ? `${s.category} › ` : ''}${s.name} · ${s.duration_minutes} min · ${formatMoney(s.price)}` }))}
+                .map((s) => ({ value: s.id, label: `${s.category ? `${s.category} › ` : ''}${s.name} · ${s.duration_minutes} min · ${formatMoney(s.branch_prices?.[branchId] ?? s.price)}` }))}
               onAdd={can('services.create') ? () => setServiceFormOpen(true) : undefined}
               addLabel="Nuevo servicio"
             />
@@ -452,7 +588,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
             <Select
               label="Sede *"
               value={branchId}
-              onChange={(e) => { setBranchId(String(e.target.value)); setProfessionalId(''); setTime(''); }}
+              onChange={(e) => { setBranchId(String(e.target.value)); setProfessionalId(''); setSlotPro(''); setTime(''); }}
               options={(context?.branches ?? []).map((b) => ({ value: b.id, label: b.name }))}
             />
           )}
@@ -461,33 +597,30 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
             label={vocab.pro}
             placeholder="Cualquiera disponible"
             value={professionalId}
-            onChange={(e) => { setProfessionalId(String(e.target.value)); setCanForce(false); }}
+            onChange={(e) => { setProfessionalId(String(e.target.value)); setSlotPro(''); setCanForce(false); }}
             options={professionals.map((p) => ({ value: p.id, label: p.display_name }))}
           />
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelClass}>Fecha *</label>
-              <DateField
-                required
-                ariaLabel="Fecha de la cita"
-                value={date}
-                onChange={(value) => { setDate(value); setTime(''); setCanForce(false); }}
-              />
-            </div>
-            <div>
-              <label className={labelClass}>Hora *</label>
-              <TimeField
-                ariaLabel="Hora de la cita"
-                value={time}
-                onChange={(value) => { setTime(value); setCanForce(false); }}
-              />
+          <div className="space-y-2">
+            <span className={labelClass}>Día *</span>
+            <DayChips value={date} onChange={pickDay} />
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-slate-600 shrink-0">Otro día</span>
+              <div className="flex-1">
+                <DateField required ariaLabel="Fecha de la cita" value={date} onChange={pickDay} />
+              </div>
             </div>
           </div>
 
           {service && ((service.buffer_before ?? 0) > 0 || (service.buffer_after ?? 0) > 0) && context?.respect_buffers && (
             <p className="text-xs text-slate-500" data-service-buffers>
               {service.name} dura {service.duration_minutes} min y reserva además {[(service.buffer_before ?? 0) > 0 ? `${service.buffer_before} min de preparación` : '', (service.buffer_after ?? 0) > 0 ? `${service.buffer_after} min de limpieza` : ''].filter(Boolean).join(' y ')}.
+            </p>
+          )}
+
+          {service && (service.rest_minutes ?? 0) > 0 && (
+            <p className="text-xs text-slate-500" data-service-rest>
+              Tiene {service.rest_minutes} min de reposo desde el minuto {service.rest_start}. En ese rato se puede atender a otra persona.
             </p>
           )}
 
@@ -499,7 +632,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
           )}
 
           <div>
-            <span className={labelClass}>Horarios libres</span>
+            <span className={labelClass}>Horas libres *</span>
             {slotTaken && (
               <p data-slot-taken className="mb-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{slotTaken}</p>
             )}
@@ -521,7 +654,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
                           key={day.date}
                           type="button"
                           data-next-day={day.date}
-                          onClick={() => { setDate(day.date); setTime(''); setCanForce(false); }}
+                          onClick={() => pickDay(day.date)}
                           className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-brand-accent hover:text-brand-ink first-letter:uppercase"
                         >
                           {formatDate(day.date, { weekday: 'short', day: 'numeric', month: 'short' })} · {day.count} {day.count === 1 ? 'libre' : 'libres'}
@@ -575,26 +708,31 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
                                 data-busy-slot={slot}
                                 title={busy[slot]}
                                 onClick={() => setBusyNote({ id: group.professional.id, text: `${slot}: ${busy[slot]}.` })}
-                                className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-500 line-through cursor-help"
+                                className="min-h-[40px] px-3 py-1.5 text-sm font-semibold rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-500 line-through cursor-help"
                               >
                                 {slot}
                               </button>
                             );
                           }
-                          const isPicked = professionalId === group.professional.id && time === slot;
+                          const isPicked = proId === group.professional.id && time === slot;
+                          const lower = offers[slot]?.off_peak_percent;
                           return (
                             <button
                               key={slot}
                               type="button"
                               aria-pressed={isPicked}
-                              onClick={() => pickSlot(group.professional.id, slot)}
-                              className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                              onClick={(event) => {
+                                pickSlot(group.professional.id, slot);
+                                if (event.detail === 0) document.querySelector<HTMLButtonElement>(`button[type="submit"][form="${formId}"]`)?.focus();
+                              }}
+                              className={`min-h-[40px] px-3 py-1.5 text-sm font-semibold rounded-lg border transition-colors ${
                                 isPicked
                                   ? 'bg-brand text-white border-brand'
                                   : 'bg-white text-slate-700 border-slate-200 hover:border-brand-accent hover:text-brand-ink'
                               }`}
                             >
                               {slot}
+                              {lower ? <span className={`block text-[11px] font-bold leading-tight ${isPicked ? 'text-white' : 'text-emerald-700'}`} data-slot-offer>−{lower}%</span> : null}
                             </button>
                           );
                         })}
@@ -605,6 +743,14 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
                 })}
                 <p className="text-xs text-slate-500">Los horarios tachados están ocupados: tócalos para ver el motivo.</p>
               </div>
+            )}
+            {showTime ? (
+              <div className="mt-3" data-typed-time>
+                <label className={labelClass}>Hora escrita</label>
+                <TimeField ariaLabel="Hora de la cita" value={time} onChange={(value) => { setTyping(true); setTime(value); setCanForce(false); }} />
+              </div>
+            ) : (
+              <button type="button" data-type-time onClick={() => setTyping(true)} className="mt-3 text-sm font-semibold text-brand-ink underline underline-offset-2">Escribir otra hora</button>
             )}
           </div>
 
@@ -640,7 +786,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
               onChange={(next) => { setRepeat(next); setSeriesDates(null); }}
               dates={seriesDates}
               checking={checkingSeries}
-              canCheck={Boolean(customer && serviceId && professionalId && time)}
+              canCheck={Boolean((customer || draft) && serviceId && proId && time)}
               onCheck={checkSeries}
             />
           )}
@@ -683,7 +829,17 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
           )}
         </form>
 
-        <DrawerFooter onCancel={!seriesResult && !priceResult ? onClose : undefined}>
+        <DrawerFooter onCancel={!seriesResult && !priceResult ? onClose : undefined} cancelLabel="Cerrar">
+          {!seriesResult && !priceResult && (
+            <span role="status" data-picked-summary className="order-first mr-auto min-w-0 text-sm text-slate-600">
+              {!time ? 'Elige una hora' : (
+                <>
+                  <span className="block font-semibold text-slate-800 first-letter:uppercase">{formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}, {time}</span>
+                  {basePrice !== null && !isReschedule && <OfferPrice price={offer?.price ?? basePrice} listPrice={offer?.list_price} percent={offer?.off_peak_percent} className="text-xs" />}
+                </>
+              )}
+            </span>
+          )}
           {priceResult ? (
             <Button type="button" variant="classic" onClick={() => { onSaved(priceResult.appointment); onClose(); }}>Entendido</Button>
           ) : seriesResult ? (
@@ -694,7 +850,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
             form={formId}
             disabled={saving || (canForce && !overrideReason.trim())} variant="classic"
           >
-            {saving ? 'Guardando...' : repeating ? 'Agendar las citas' : canForce ? 'Agendar de todos modos' : reschedule ? 'Reprogramar' : 'Agendar cita'}
+            {saving ? 'Guardando...' : repeating ? 'Agendar las citas' : canForce ? 'Agendar de todos modos' : reschedule ? 'Reprogramar' : 'Agendar'}
           </Button>
           )}
         </DrawerFooter>

@@ -39,7 +39,7 @@ export default function PersonalizationPage() {
   };
 
   return (
-    <div className="space-y-6 pb-10 font-sans text-[#1F2937]">
+    <div className="space-y-6 pb-10 font-sans text-ink">
       <div>
         <h1 className="text-2xl font-black text-brand-ink tracking-tight">Personalización</h1>
         <p className="text-sm text-slate-500 font-medium">Cómo se ve tu empresa y qué dicen sus mensajes. Cómo funciona se cambia en Configuración.</p>

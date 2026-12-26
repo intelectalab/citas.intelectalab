@@ -11,7 +11,7 @@ class CurrencySnapshots
         'sale_items'            => ['unit_price' => 'numeric', 'discount' => 'numeric', 'total' => 'numeric'],
         'sale_refunds'          => ['amount' => 'numeric'],
         'payments'              => ['currency' => 'text', 'amount' => 'numeric', 'change_amount' => 'numeric', 'fee_amount' => 'numeric', 'reconciled_amount' => 'numeric'],
-        'appointments'          => ['currency' => 'text', 'price' => 'numeric'],
+        'appointments'          => ['currency' => 'text', 'price' => 'numeric', 'list_price' => 'numeric'],
         'cash_sessions'         => ['currency' => 'text', 'opening_amount' => 'numeric', 'expected_amount' => 'numeric', 'closing_amount' => 'numeric', 'difference' => 'numeric'],
         'cash_movements'        => ['amount' => 'numeric'],
         'services'              => ['price' => 'numeric', 'deposit_value' => 'numeric'],

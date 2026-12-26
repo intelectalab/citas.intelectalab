@@ -16,6 +16,7 @@ export default function SurveyAnswerPage({ token }: { token: string }) {
   const [score, setScore] = useState<number | null>(null);
   const [comment, setComment] = useState('');
   const [consent, setConsent] = useState(false);
+  const [marketing, setMarketing] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
@@ -48,7 +49,7 @@ export default function SurveyAnswerPage({ token }: { token: string }) {
       .catch((err) => setError(portalError(err, 'No se pudo abrir la encuesta.')));
   }, [token]);
 
-  const style = useMemo(() => (data ? previewStyle(resolveColors({ primary: data.company.primary, accent: data.company.accent }), false) : undefined), [data]);
+  const style = useMemo(() => (data ? previewStyle(resolveColors(data.company), false) : undefined), [data]);
 
   const send = async () => {
     if (score === null) return;
@@ -56,12 +57,13 @@ export default function SurveyAnswerPage({ token }: { token: string }) {
       setSending(true);
       setError('');
       const withPhoto = photo && consent && comment.trim() !== '' && data?.marketplace;
-      let body: FormData | Record<string, unknown> = { score, comment: comment.trim() || null, publish_consent: consent };
+      let body: FormData | Record<string, unknown> = { score, comment: comment.trim() || null, publish_consent: consent, marketing };
       if (withPhoto) {
         body = new FormData();
         body.append('score', String(score));
         body.append('comment', comment.trim());
         body.append('publish_consent', '1');
+        body.append('marketing', marketing ? '1' : '0');
         body.append('photo', photo);
       }
       const res = await api.post<PublicSurvey>(`/public/surveys/${token}`, body, withPhoto ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined);
@@ -86,14 +88,14 @@ export default function SurveyAnswerPage({ token }: { token: string }) {
 
   if (!data) {
     return (
-      <main className="min-h-screen bg-[#F2F2F2] flex items-center justify-center px-4">
+      <main className="min-h-screen bg-app flex items-center justify-center px-4">
         {error ? <p role="alert" className="max-w-md text-center text-sm text-slate-600 bg-white border border-slate-200 rounded-2xl px-6 py-5">{error}</p> : <Loader2 size={22} className="animate-spin text-slate-500" />}
       </main>
     );
   }
 
   return (
-    <main className="theme-scope min-h-screen bg-[#F2F2F2] text-slate-800 px-4 py-8" style={style} data-survey-page={data.state}>
+    <main className="theme-scope min-h-screen bg-app text-slate-800 px-4 py-8" style={style} data-survey-page={data.state}>
       <div className="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 sm:p-8 space-y-5 text-center">
         {data.company.logo ? (
           <img src={data.company.logo} alt={data.company.name} className="w-16 h-16 mx-auto rounded-2xl object-contain border border-slate-100" />
@@ -166,6 +168,12 @@ export default function SurveyAnswerPage({ token }: { token: string }) {
                 )}
                 <p className="text-[11px] text-slate-500">Por ejemplo, cómo quedó tu corte o tu mascota. Se muestra con tu reseña. JPG, PNG o WEBP de hasta 5 MB. Evita fotos con datos personales.</p>
               </div>
+            )}
+            {data.marketing_text && (
+              <button type="button" role="checkbox" aria-checked={marketing} onClick={() => setMarketing(!marketing)} data-survey-marketing className="w-full flex items-start gap-3 text-left text-xs text-slate-600 cursor-pointer">
+                <span className={`mt-0.5 w-4 h-4 shrink-0 rounded border flex items-center justify-center ${marketing ? 'bg-brand border-brand text-white' : 'border-slate-300 bg-white'}`}>{marketing && <Check size={12} />}</span>
+                <span>{data.marketing_text} (opcional)</span>
+              </button>
             )}
             {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
             <button type="button" disabled={score === null || sending} onClick={send} data-survey-send className="w-full px-5 py-3 text-sm font-bold bg-brand text-white rounded-2xl hover:bg-brand-hover disabled:opacity-50 cursor-pointer">

@@ -42,6 +42,7 @@ class AutomationController extends Controller
     {
         $key = $rule->trigger_event;
         $definition = Automations::TRIGGERS[$key];
+        $template = Automations::template($rule);
         $coupon = $rule->coupon_id ? ($coupons[$rule->coupon_id] ?? DB::table('coupons')->where('id', $rule->coupon_id)->first(['id', 'code'])) : null;
 
         return [
@@ -60,6 +61,9 @@ class AutomationController extends Controller
             'repeat_days'  => (int) $rule->repeat_days,
             'channel'      => Automations::channelOf($rule),
             'condition'    => Automations::condition($rule, $key),
+            'wa_template'  => $template['name'] ?? '',
+            'wa_language'  => $template['language'] ?? 'es',
+            'wa_params'    => $template['params'] ?? [],
             'enabled_at'   => $rule->enabled_at ? \Illuminate\Support\Carbon::parse($rule->enabled_at)->setTimezone($tenant->zone())->format('Y-m-d\TH:i') : null,
             'results'      => $results[$rule->id] ?? ['sent_month' => 0, 'failed_month' => 0, 'booked_month' => 0, 'last_sent_at' => null],
         ];
@@ -75,17 +79,22 @@ class AutomationController extends Controller
             ->all();
     }
 
-    private function payload(Tenant $tenant): array
+    private function payload(Tenant $tenant, \App\Models\User $user): array
     {
         $results = Automations::results($tenant);
         $coupons = $this->coupons($tenant);
 
         return [
+            'items'         => \App\Support\AutomationBoard::items($tenant, $user),
+            'types'         => collect(\App\Support\AutomationBoard::TYPES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
+            'hours'         => \App\Support\Promotions::hours(),
             'automations'   => collect(Automations::rules($tenant))->map(fn ($rule) => $this->present($tenant, $rule, $results, $coupons))->values(),
             'coupons'       => array_values($coupons),
             'variables'     => collect(Automations::VARIABLES)->map(fn ($label, $key) => ['token' => "[{$key}]", 'label' => $label])->values(),
             'email'         => $this->emailState($tenant),
             'whatsapp'      => \App\Support\WhatsApp::connected($tenant->id),
+            'wa_templates'  => \App\Support\WhatsApp::connected($tenant->id) ? \App\Support\WhatsAppTemplates::approved($tenant->id) : [],
+            'wa_variables'  => collect(\App\Support\Campaigns::WA_VARIABLES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
             'retries'       => Messaging::MAX_ATTEMPTS,
             'inactive_days' => (int) AppointmentFlow::rule($tenant, 'crm.inactive_days'),
             'booked_days'   => Automations::BOOKED_DAYS,
@@ -141,7 +150,7 @@ class AutomationController extends Controller
 
     public function index(Request $request)
     {
-        return response()->json($this->payload($this->tenant($request)));
+        return response()->json($this->payload($this->tenant($request), $request->user()));
     }
 
     public function update(Request $request, string $automation)
@@ -162,7 +171,14 @@ class AutomationController extends Controller
             'repeat_days'   => 'sometimes|integer|min:0|max:3650',
             'channel'       => ['sometimes', Rule::in(Automations::CHANNELS)],
             'condition'     => 'sometimes|nullable|integer|min:1|max:60',
+            'wa_template'   => ['sometimes', 'nullable', 'string', 'max:512', 'regex:/^[a-z0-9_]+$/'],
+            'wa_language'   => ['sometimes', 'nullable', 'string', 'max:15', 'regex:/^[A-Za-z]{2,3}(_[A-Za-z]{2,4})?$/'],
+            'wa_params'     => ['sometimes', 'nullable', 'array', 'max:' . \App\Support\Campaigns::WA_MAX_PARAMS],
+            'wa_params.*'   => ['required', Rule::in(array_keys(\App\Support\Campaigns::WA_VARIABLES))],
         ], [
+            'wa_template.regex'         => 'El nombre de la plantilla va como en Meta: minúsculas, números y guion bajo (ej. vuelve_pronto).',
+            'wa_language.regex'         => 'El idioma va como en Meta (ej. es, es_PE, en_US).',
+            'wa_params.*.in'            => 'Uno de los datos de la plantilla no es válido: elígelo de la lista.',
             'subject.required'          => 'Escribe el asunto del correo.',
             'body.required'             => 'Escribe el mensaje.',
             'send_time.date_format'     => 'Elige la hora de envío.',
@@ -187,6 +203,19 @@ class AutomationController extends Controller
                 : 'Antes de encender una automatización por WhatsApp, conecta el WhatsApp de tu empresa (Configuración → Mensajes → WhatsApp) o configura su correo.']);
         }
 
+        $template = Automations::template($rule);
+        $whatsapp = array_key_exists('wa_template', $validated)
+            ? (empty($validated['wa_template']) ? null : ['template' => $validated['wa_template'], 'language' => ($validated['wa_language'] ?? null) ?: 'es', 'params' => array_values($validated['wa_params'] ?? [])])
+            : ($template ? ['template' => $template['name'], 'language' => $template['language'], 'params' => $template['params']] : null);
+
+        if ($validated['active'] && $channel !== 'email' && !$whatsapp) {
+            throw ValidationException::withMessages(['wa_template' => 'Para encenderla por WhatsApp, elige la plantilla propia de esta automatización, aprobada por Meta.']);
+        }
+
+        if ($channel !== 'email' && !$couponId && in_array('Cupón', $whatsapp['params'] ?? [], true)) {
+            throw ValidationException::withMessages(['coupon_id' => 'La plantilla usa el dato Cupón, pero no elegiste un cupón. Elige uno o quita ese dato.']);
+        }
+
         $conditions = is_string($rule->conditions ?? null) ? (json_decode($rule->conditions, true) ?: []) : (array) ($rule->conditions ?? []);
 
         if (isset(Automations::CONDITIONS[$rule->trigger_event]) && array_key_exists('condition', $validated) && $validated['condition'] !== null) {
@@ -203,6 +232,7 @@ class AutomationController extends Controller
             'delay_minutes' => $daily ? 0 : ($validated['delay_minutes'] ?? $rule->delay_minutes),
             'repeat_days'   => $validated['repeat_days'] ?? $rule->repeat_days,
             'channel'       => $channel,
+            'whatsapp'      => $whatsapp ? json_encode($whatsapp) : null,
             'conditions'    => json_encode((object) $conditions),
             'enabled_at'    => $validated['active'] ? ($rule->is_active ? $rule->enabled_at : now()) : null,
             'updated_by'    => $request->user()->id,
@@ -210,6 +240,8 @@ class AutomationController extends Controller
         ];
 
         DB::table('automation_rules')->where('id', $rule->id)->update($changes);
+
+        $silenced = $validated['active'] && Automations::turnOffNotice($tenant->id, $rule->trigger_event, $request->user()->id);
 
         $before = $this->auditable($rule);
         $after = $this->auditable((object) ($changes + ['trigger_event' => $rule->trigger_event]));
@@ -226,7 +258,8 @@ class AutomationController extends Controller
             ]);
         }
 
-        return response()->json($this->payload($tenant) + ['message' => $validated['active'] ? 'Automatización encendida.' : 'Automatización guardada.']);
+        return response()->json($this->payload($tenant, $request->user()) + ['message' => ($validated['active'] ? 'Automatización encendida.' : 'Automatización guardada.')
+            . ($silenced ? ' Apagamos el aviso «' . Messaging::KINDS[$rule->trigger_event]['label'] . '» para que nadie reciba dos mensajes por lo mismo.' : '')]);
     }
 
     private function auditable(object $rule): array
@@ -241,6 +274,7 @@ class AutomationController extends Controller
             'repeat_days'   => (string) (int) $rule->repeat_days,
             'channel'       => ['email' => 'Correo', 'whatsapp' => 'WhatsApp', 'both' => 'Correo y WhatsApp'][Automations::channelOf($rule)],
             'condition'     => (string) (Automations::condition($rule, (string) $rule->trigger_event) ?? '—'),
+            'wa_template'   => Automations::template($rule)['name'] ?? '—',
         ];
     }
 }

@@ -360,14 +360,14 @@ export default function Portal() {
   };
 
   return (
-    <div className="theme-scope min-h-screen bg-slate-100/70 font-sans text-[#1F2937]">
+    <div className="theme-scope min-h-screen bg-slate-100/70 font-sans text-ink">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
         <div className="px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4 lg:max-w-6xl lg:mx-auto" data-portal-bar>
           <div className="flex items-center gap-3 min-w-0">
             {tenant?.branding?.logo_url ? (
               <img src={tenant.branding.logo_url} alt={tenant.name} className="h-10 max-w-36 object-contain shrink-0" data-portal-logo />
             ) : (
-              <span className="min-w-10 h-10 px-1.5 rounded-2xl flex items-center justify-center text-white text-xs font-black shrink-0" style={{ backgroundColor: tenant?.color ?? '#002D5A', color: inkOn(tenant?.color ?? '#002D5A') }}>
+              <span className="min-w-10 h-10 px-1.5 rounded-2xl flex items-center justify-center text-white text-xs font-black shrink-0" style={{ backgroundColor: tenant?.color ?? 'var(--brand-solid)', color: tenant?.color ? inkOn(tenant.color) : 'var(--brand-on)' }}>
                 {tenant?.branding?.short_name ?? <Building2 className="w-5 h-5" />}
               </span>
             )}
@@ -400,7 +400,7 @@ export default function Portal() {
         <nav
           aria-label="Secciones del portal"
           data-portal-nav
-          className="fixed bottom-0 inset-x-0 z-30 flex bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] pb-[env(safe-area-inset-bottom)] lg:sticky lg:top-24 lg:inset-x-auto lg:bottom-auto lg:z-auto lg:mt-6 lg:w-56 lg:shrink-0 lg:flex-col lg:gap-1 lg:p-2 lg:pb-2 lg:rounded-3xl lg:border lg:border-slate-200/80 lg:shadow-xs"
+          className="fixed bottom-0 inset-x-0 z-30 flex bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)] lg:sticky lg:top-24 lg:inset-x-auto lg:bottom-auto lg:z-auto lg:mt-6 lg:w-56 lg:shrink-0 lg:flex-col lg:gap-1 lg:p-2 lg:pb-2 lg:rounded-3xl lg:border lg:border-slate-200/80 lg:shadow-xs"
         >
           {tabs.map((item) => {
             const active = tab === item.id;
@@ -595,7 +595,7 @@ export default function Portal() {
                 type="button"
                 data-action="book"
                 onClick={() => openTab('book')}
-                className="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold bg-brand text-white rounded-2xl hover:bg-brand-hover shadow-sm transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold bg-cta text-cta-on rounded-2xl hover:bg-cta-hover shadow-sm transition-colors"
               >
                 <CalendarPlus size={18} /> Reservar una cita
               </button>
@@ -681,16 +681,16 @@ export default function Portal() {
           <>
             {overview.consents && (
               <section className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 space-y-3" data-card="portal-consents">
-                <h2 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider">Promociones</h2>
-                <p className="text-xs text-slate-500 -mt-1.5">Los avisos de tus citas, pagos y paquetes te llegan siempre. Aquí eliges si también quieres recibir promociones de {tenant?.name}.</p>
-                {([['email', 'Recibir promociones por correo'], ['whatsapp', 'Recibir promociones por WhatsApp'], ['sms', 'Recibir mensajes por SMS']] as ['email' | 'whatsapp' | 'sms', string][]).map(([channel, label]) => (
+                <h2 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider">Promociones y avisos</h2>
+                <p className="text-xs text-slate-500 -mt-1.5">Tú eliges si quieres recibir promociones de {tenant?.name}. Puedes cambiarlo cuando quieras; los avisos de tus citas van aparte.</p>
+                {([['email', 'Recibir promociones por correo', 'promo'], ['marketing', 'Recibir promociones por WhatsApp', 'promo'], ['whatsapp', 'Recibir los avisos de mis citas por WhatsApp', 'notice'], ['sms', 'Recibir los avisos de mis citas por SMS', 'notice']] as ['email' | 'marketing' | 'whatsapp' | 'sms', string, 'promo' | 'notice'][]).map(([channel, label, kind]) => (
                   <div key={channel} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3" data-consent={channel}>
                     <span className="text-sm text-slate-700">{label}</span>
                     <Switch
                       checked={Boolean(overview.consents![channel]?.granted)}
                       label={label}
                       onChange={(on) => api.put<PortalSchemas['PortalConsentsData']>('/portal/consents', { [channel]: on })
-                        .then((res) => { setOverview({ ...overview, consents: res.data.consents }); setNotice(on ? 'Listo: te avisaremos de nuestras promociones.' : 'Listo: ya no te enviaremos promociones por ese medio.'); })
+                        .then((res) => { setOverview({ ...overview, consents: res.data.consents }); setNotice(kind === 'notice' ? (on ? 'Listo: te enviaremos los avisos de tus citas por ese medio.' : 'Listo: ya no te enviaremos avisos por ese medio.') : (on ? 'Listo: te avisaremos de nuestras promociones.' : 'Listo: ya no te enviaremos promociones por ese medio.')); })
                         .catch((err) => setError(portalError(err, 'No se pudo guardar.')))}
                     />
                   </div>

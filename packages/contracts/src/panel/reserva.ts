@@ -221,6 +221,13 @@ export interface components {
             brand: {
                 primary: string | null;
                 accent: string | null;
+                colors?: {
+                    primary: string;
+                    accent: string;
+                    menu: string;
+                    soft: string;
+                    pair: boolean;
+                };
                 logo: string | null;
             };
             page: {
@@ -250,6 +257,7 @@ export interface components {
             privacy: {
                 html: string | null;
             };
+            marketing_text: string;
             portal_signup: boolean;
             document_types: {
                 id: string;
@@ -332,6 +340,13 @@ export interface components {
             brand: {
                 primary: string | null;
                 accent: string | null;
+                colors?: {
+                    primary: string;
+                    accent: string;
+                    menu: string;
+                    soft: string;
+                    pair: boolean;
+                };
                 logo: string | null;
             };
             cover_url: string | null;
@@ -375,6 +390,13 @@ export interface components {
                 logo: string | null;
                 primary: string | null;
                 accent: string | null;
+                colors?: {
+                    primary: string;
+                    accent: string;
+                    menu: string;
+                    soft: string;
+                    pair: boolean;
+                };
                 slug: string;
             };
             contact: {
@@ -407,6 +429,12 @@ export interface components {
             ends_at: string;
             duration_minutes: number;
             price: string;
+            price_change?: {
+                message: string | null;
+                kept?: boolean;
+            } | null;
+            list_price?: string | null;
+            off_peak_percent?: number | null;
             service: {
                 id: string;
                 name: string;
@@ -536,7 +564,16 @@ export interface components {
             };
             professional_ids: string[];
         };
+        OffPeakOffer: {
+            price: number;
+            list_price: number | null;
+            off_peak_percent: number | null;
+            deposit_amount?: number | null;
+        };
         PortalAvailability: {
+            offers?: {
+                [key: string]: components["schemas"]["OffPeakOffer"];
+            };
             date: string;
             holiday?: string | null;
             times: string[];

@@ -112,6 +112,7 @@ it('las claves de caché y de bloqueo de una empresa llevan su prefijo', functio
         'Http/Controllers/Api/ApiDocsController.php'    => 'Guarda la especificación de la API, igual para todos.',
         'Http/Controllers/Api/NotificationController.php' => 'Aviso de reclamos de la plataforma (solo cuentas sin empresa).',
         'Support/PlatformLook.php'                      => 'Apariencia de la plataforma, igual para todos.',
+        'Support/Palette.php'                           => 'Colores de la plataforma y de los rubros, iguales para todas las empresas; los de cada empresa no pasan por aquí.',
         'Support/PlatformWhatsApp.php'                  => 'Plantillas del WhatsApp de la plataforma, no de una empresa.',
         'Support/Payments/NiubizClient.php'             => 'Token de la pasarela, cuya clave ya es la huella de las credenciales de cada comercio.',
         'Providers/AppServiceProvider.php'              => 'Límites por conexión o por cuenta; la reserva pública usa la dirección de la empresa.',

@@ -1,7 +1,8 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { api } from '@/lib/axios';
+import { DEFAULT_BRAND } from '@/lib/brand';
 import type { PlataformaSchemas } from '@/types/panel';
 
 export type LookCard = PlataformaSchemas['LookCard'];
@@ -11,7 +12,7 @@ export type PlatformLook = PlataformaSchemas['PlatformLook'];
 export type PlatformConfig = PlataformaSchemas['PlatformPublic'];
 
 export const LOOK_DEFAULTS: PlatformLook = {
-  brand: { short_name: null, primary: null, accent: null, menu: null, made_by: null, made_by_url: null, logo_url: null, logo_dark_url: null },
+  brand: { short_name: null, primary: DEFAULT_BRAND.primary, accent: DEFAULT_BRAND.accent, menu: DEFAULT_BRAND.menu, pair: true, made_by: null, made_by_url: null, logo_url: null, logo_dark_url: null },
   landing: {
     tag: 'Citas, clientes y cobros para negocios con cita',
     title: 'Tu agenda, tus clientes y tu caja en un solo lugar.',
@@ -67,9 +68,10 @@ const merge = (data: Partial<PlatformConfig>): PlatformConfig => ({
   look: { ...LOOK_DEFAULTS, ...(data.look ?? {}) },
 });
 
-export const PlatformProvider = ({ children }: { children: ReactNode }) => {
-  const [platform, setPlatform] = useState<PlatformConfig>(PLATFORM_DEFAULTS);
+export const PlatformProvider = ({ children, initial = null }: { children: ReactNode; initial?: PlatformConfig | null }) => {
+  const [platform, setPlatform] = useState<PlatformConfig>(() => (initial ? merge(initial) : PLATFORM_DEFAULTS));
   const [preview, setPreview] = useState(false);
+  const known = useRef(Boolean(initial));
 
   useEffect(() => {
     const isPreview = window.parent !== window && new URLSearchParams(window.location.search).get('preview') === 'platform';
@@ -86,7 +88,7 @@ export const PlatformProvider = ({ children }: { children: ReactNode }) => {
 
     api.get<PlatformConfig>('/platform')
       .then((res) => setPlatform(merge(res.data)))
-      .catch(() => setPlatform(PLATFORM_DEFAULTS));
+      .catch(() => { if (!known.current) setPlatform(PLATFORM_DEFAULTS); });
   }, []);
 
   useEffect(() => {

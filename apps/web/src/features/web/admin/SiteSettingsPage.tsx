@@ -11,6 +11,7 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
 import RubroPagesCard from './RubroPagesCard';
+import SiteTabs from './SiteTabs';
 import SeoPreview from './SeoPreview';
 import { usePlatform } from '@/hooks/usePlatform';
 import { PRODUCT_LOGO } from '@/lib/brand';
@@ -115,6 +116,8 @@ export default function SiteSettingsPage() {
         <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-slate-700 border border-slate-200 rounded-xl hover:bg-slate-50 bg-white"><ExternalLink size={15} /> Ver el sitio</a>
       </div>
 
+      <SiteTabs current="content" />
+
       <SuccessAlert message={notice} />
       <ErrorAlert message={error} />
 
@@ -130,11 +133,11 @@ export default function SiteSettingsPage() {
           <Area id="site-cta-text" label="Texto de la invitación a probar" value={values.cta_text} onChange={(v) => set('cta_text', v)} max={300} />
         </div>
         <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
-          <span className="text-sm"><span className="block font-semibold text-slate-700">Formulario «¿Prefieres que te llamemos?»</span><span className="block text-xs text-slate-500">Quien lo llena aparece en Embudo e interesados.</span></span>
+          <span className="text-sm"><span className="block font-semibold text-slate-700">Formulario «¿Prefieres que te llamemos?»</span><span className="block text-xs text-slate-500">Quien lo llena aparece en Interesados.</span></span>
           <Switch label="Formulario de contacto" checked={values.contact_form} onChange={(v) => set('contact_form', v)} />
         </div>
         <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3" data-site-chat-setting>
-          <span className="text-sm"><span className="block font-semibold text-slate-700">Chat del sitio</span><span className="block text-xs text-slate-500">Responde precios, funciones y qué plan conviene según cuántas personas atienden, usando tus preguntas frecuentes. Quien deja sus datos aparece en Embudo e interesados con la fuente «Chat del sitio».</span></span>
+          <span className="text-sm"><span className="block font-semibold text-slate-700">Chat del sitio</span><span className="block text-xs text-slate-500">Responde precios, funciones y qué plan conviene según cuántas personas atienden, usando tus preguntas frecuentes. Quien deja sus datos aparece en Interesados con la fuente «Chat del sitio».</span></span>
           <Switch label="Chat del sitio" checked={values.chat_enabled ?? true} onChange={(v) => set('chat_enabled', v)} />
         </div>
         {(values.chat_enabled ?? true) && <Field id="site-chat-greeting" label="Saludo del chat" value={values.chat_greeting ?? ''} onChange={(v) => set('chat_greeting', v)} max={300} hint="Puedes usar {producto} para el nombre del sistema." />}

@@ -76,11 +76,11 @@ describe('Elegir a quién enviar un cupón', () => {
     render(<CustomerPicker value={null} required={false} onChange={onChange} />);
 
     await userEvent.type(screen.getByLabelText('Buscar paciente'), 'Rosa');
-    const opcion = await screen.findByText('Rosa Quispe', {}, { timeout: 2000 });
+    const opcion = await screen.findByRole('option', { name: /Rosa Quispe/ }, { timeout: 2000 });
     await userEvent.click(opcion);
 
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }));
-    expect(screen.queryByText('Rosa Quispe')).toBeNull();
+    expect(screen.queryByRole('option')).toBeNull();
     expect((screen.getByLabelText('Buscar paciente') as HTMLInputElement).value).toBe('');
   });
 });

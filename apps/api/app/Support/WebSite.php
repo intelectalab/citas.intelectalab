@@ -275,6 +275,7 @@ class WebSite
                     'description' => $type->description,
                     'icon'        => $type->icon,
                     'color'       => $type->color,
+                    'tones'       => array_diff_key(RubroPalette::of($type->slug, $type->color) ?? Palette::platform(), ['custom' => true, 'menu' => true, 'legacy' => true]),
                     'vocabulary'  => $vocabulary,
                     'updated_at'  => $type->updated_at,
                     'group'       => $type->group ?? null,

@@ -503,7 +503,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             return $sms;
         }
 
-        $id = (string) Str::uuid();
+        $id = $data['id'] ?? (string) Str::uuid();
 
         DB::table('messages')->insertOrIgnore([
             'id'           => $id,
@@ -566,6 +566,13 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         $done = ['sent' => 0, 'failed' => 0, 'not_sent' => 0];
 
         foreach (self::due($tenantId)->orderBy('created_at')->limit($limit)->get() as $message) {
+            if ($opening = Promotions::holdUntil($message)) {
+                DB::table('messages')->where('id', $message->id)->where('status', $message->status)
+                    ->update(['status' => 'scheduled', 'scheduled_at' => $opening, 'updated_at' => now()]);
+
+                continue;
+            }
+
             $claimed = DB::table('messages')->where('id', $message->id)->where('status', $message->status)->where('attempts', $message->attempts)
                 ->update(['attempts' => $message->attempts + 1, 'scheduled_at' => now()->addMinutes(self::CLAIM_MINUTES), 'error' => null, 'updated_at' => now()]);
 
@@ -579,15 +586,6 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         }
 
         return $done;
-    }
-
-    public static function marketingAllowed(object $message): bool
-    {
-        if (!$message->customer_id) {
-            return true;
-        }
-
-        return (bool) DB::table('customer_consents')->where('tenant_id', $message->tenant_id)->where('customer_id', $message->customer_id)->where('channel', 'email')->value('granted');
     }
 
     private static function deliver(object $message): string
@@ -610,7 +608,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
 
         $capTenant = $message->kind === 'campaign' ? Tenant::find($message->tenant_id) : null;
 
-        if ($message->kind === 'campaign' && !self::marketingAllowed($message)) {
+        if (Promotions::is($message) && !Promotions::allowed($message->customer_id, 'email')) {
             DB::table('messages')->where('id', $message->id)->update(['status' => 'not_sent', 'error' => self::NO_MARKETING_CONSENT, 'updated_at' => now()]);
 
             return 'not_sent';
@@ -637,7 +635,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         }
 
         try {
-            $provider = self::sendWithBackup($config, $message->to_address, $message->to_name, (string) $message->subject, $message->body, $message->tenant_id, array_filter([SaleReceipts::attachment($message)]));
+            $provider = self::sendWithBackup($config, $message->to_address, $message->to_name, (string) $message->subject, $message->body, $message->tenant_id, array_filter([SaleReceipts::attachment($message)]), Promotions::unsubscribeHeaders($message));
             DB::table('messages')->where('id', $message->id)->update(['status' => 'sent', 'provider' => $provider, 'sent_at' => now(), 'error' => null, 'updated_at' => now()]);
             $capTenant && MessageQuota::warn($capTenant, 'campaign_email');
 
@@ -678,10 +676,10 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         };
     }
 
-    public static function sendWithBackup(array $config, string $to, ?string $toName, string $subject, string $body, string $tenantId, array $attachments = []): string
+    public static function sendWithBackup(array $config, string $to, ?string $toName, string $subject, string $body, string $tenantId, array $attachments = [], array $headers = []): string
     {
         try {
-            self::send($config, $to, $toName, $subject, $body, $tenantId, $attachments);
+            self::send($config, $to, $toName, $subject, $body, $tenantId, $attachments, $headers);
 
             return $config['provider'] === 'platform' ? 'platform' : 'smtp';
         } catch (\Throwable $e) {
@@ -691,14 +689,14 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
                 throw $e;
             }
 
-            self::send($backup, $to, $toName, $subject, $body, $tenantId, $attachments);
+            self::send($backup, $to, $toName, $subject, $body, $tenantId, $attachments, $headers);
             IntegrationLog::write($tenantId, 'email', 'smtp', 'send', false, 'Tu correo falló (' . mb_substr(self::explain($e), 0, 200) . '): el mensaje salió por el correo de la plataforma.');
 
             return 'platform';
         }
     }
 
-    public static function send(array $config, string $to, ?string $toName, string $subject, string $body, string $tenantId, array $attachments = []): void
+    public static function send(array $config, string $to, ?string $toName, string $subject, string $body, string $tenantId, array $attachments = [], array $headers = []): void
     {
         $mailer = Mail::build(\App\Support\Mail\ApiTransport::mailer($config, 'tls'));
 
@@ -706,12 +704,16 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         $logo = EmailDesign::logoPath($tenantId);
         $html = EmailDesign::render($tenant, $body, null, $logo ? EmailDesign::LOGO_PLACEHOLDER : '');
 
-        $mailer->html($html, function ($mail) use ($config, $to, $toName, $subject, $logo, $html, $body, $attachments, $tenantId) {
+        $mailer->html($html, function ($mail) use ($config, $to, $toName, $subject, $logo, $html, $body, $attachments, $tenantId, $headers) {
             foreach ($attachments as $file) {
                 $mail->attachData($file['data'], $file['name'], ['mime' => $file['mime']]);
             }
 
             $mail->to($to, $toName)->from($config['from_address'], $config['from_name'] ?? null)->subject($subject);
+
+            foreach ($headers as $name => $value) {
+                $mail->getHeaders()->addTextHeader($name, $value);
+            }
 
             if ($logo) {
                 $mail->html(str_replace(EmailDesign::LOGO_PLACEHOLDER, $mail->embed(\App\Support\Files::localPath($logo)), $html));

@@ -17,6 +17,7 @@ class PlanReceipts
         'manual'              => 'Registrado por la plataforma',
         'transfer'            => 'Transferencia',
         'subscription_upgrade' => 'Cambio a un plan mayor',
+        'topup'               => 'Recarga de saldo',
     ];
 
     public static function number(SubscriptionInvoice $invoice): string
@@ -43,7 +44,7 @@ class PlanReceipts
         $date = fn ($value) => $value ? Carbon::parse($value)->setTimezone($zone)->locale('es')->isoFormat('D [de] MMMM [de] YYYY') : '—';
         $product = PlatformMail::productName();
         $support = PlatformSetting::value('support_email');
-        $accent = PlatformSetting::value('accent_color') ?: '#10B981';
+        $accent = Palette::platform()['dark'];
         $logo = self::logo();
         $plan = $invoice->subscription?->plan;
         $cycle = $invoice->subscription?->billing_cycle === 'yearly' ? 'anual' : 'mensual';
@@ -51,7 +52,8 @@ class PlanReceipts
         $rows = [
             'Empresa'          => $company->legal_name ?? $company->trade_name ?? $tenant?->name,
             'RUC o documento'  => $company->tax_id ?? null,
-            'Plan'             => $plan ? "{$plan->name} ({$cycle})" : null,
+            'Concepto'         => $invoice->billing_reason === WalletTopups::INTENT ? WalletTopups::DOCUMENT : null,
+            'Plan'             => $plan && $invoice->billing_reason !== WalletTopups::INTENT ? "{$plan->name} ({$cycle})" : null,
             'Periodo pagado'   => $invoice->period_start && $invoice->period_end ? 'Del ' . $date($invoice->period_start) . ' al ' . $date($invoice->period_end) : null,
             'Fecha de pago'    => $date($invoice->paid_at ?? $invoice->invoice_date),
             'Medio'            => trim(($method = self::REASONS[$invoice->billing_reason] ?? 'Pago') . ($invoice->notes && trim($invoice->notes) !== $method ? " · {$invoice->notes}" : '')),

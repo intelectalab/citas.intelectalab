@@ -77,11 +77,13 @@ it('un rubro sin textos propios se puede escribir desde cero', function () {
 it('la imagen se sube, se ve en público y se quita', function () {
     Storage::fake(config('filesystems.default'));
     $subir = fn (int $w, int $h) => $this->as($this->admin)->post('/api/admin/web/rubros/salon/image', ['file' => UploadedFile::fake()->image('salon.png', $w, $h)], ['Accept' => 'application/json']);
-    $subir(200, 100)->assertUnprocessable();
-    $subir(1200, 630)->assertOk();
+    expect($subir(200, 100)->assertOk()->json('notice'))->toContain('200×100');
+    $subir(1200, 900)->assertOk()->assertJsonPath('notice', null);
 
-    expect(($this->pagina)()['seo']['image_url'])->toContain('/api/web/rubros/salon/image');
-    $this->get('/api/web/rubros/salon/image')->assertOk();
+    $url = ($this->pagina)()['seo']['image_url'];
+    expect($url)->toContain('/api/site/images/rubro-salon-');
+    $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/webp');
+    $this->get('/api/web/rubros/salon/image')->assertRedirect($url);
 
     ($this->guardar)(['h1' => 'Con imagen'])->assertOk();
     expect(($this->pagina)()['seo']['image_url'])->not->toBeNull();

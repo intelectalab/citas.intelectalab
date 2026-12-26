@@ -287,6 +287,7 @@ export interface components {
             };
         };
         PublicSurvey: {
+            marketing_text: string | null;
             /** @enum {string} */
             state: "open" | "answered" | "expired";
             company: {
@@ -294,6 +295,13 @@ export interface components {
                 slug: string;
                 primary: string | null;
                 accent: string | null;
+                colors?: {
+                    primary: string;
+                    accent: string;
+                    menu: string;
+                    soft: string;
+                    pair: boolean;
+                };
                 logo: string | null;
             };
             service: string | null;

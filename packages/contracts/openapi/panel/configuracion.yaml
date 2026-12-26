@@ -525,10 +525,27 @@ components:
           type: number
         is_active:
           type: boolean
+    BrandCombo:
+      type: object
+      required: [name, dark, accent]
+      properties:
+        name:
+          type: string
+        dark:
+          type: string
+        accent:
+          type: string
     BrandColors:
       type: object
       required: [primary, accent, menu]
       properties:
+        soft:
+          type: string
+        pair:
+          type: boolean
+        source:
+          type: string
+          enum: [own, rubro, platform]
         primary:
           type: string
         accent:
@@ -557,6 +574,8 @@ components:
         logo_dark_url:
           type: string
           nullable: true
+        colors:
+          $ref: '#/components/schemas/BrandColors'
     SettingsModule:
       type: object
       required: [key, name, is_core, enabled, can_toggle, locked]
@@ -1652,8 +1671,17 @@ components:
           type: boolean
     BrandData:
       type: object
-      required: [branding, defaults, tenant, can_edit]
+      required: [branding, defaults, inherited, combos, tenant, can_edit]
       properties:
+        inherited:
+          $ref: '#/components/schemas/BrandColors'
+        combos:
+          type: array
+          items:
+            $ref: '#/components/schemas/BrandCombo'
+        adjusted:
+          type: string
+          nullable: true
         branding:
           $ref: '#/components/schemas/TenantBranding'
         defaults:

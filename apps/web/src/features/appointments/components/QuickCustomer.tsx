@@ -24,7 +24,7 @@ interface QuickCustomerProps {
   onFullForm: () => void;
 }
 
-const empty = { first_name: '', last_name: '', phone: '', email: '', type_document_id: '', document_number: '', birth_date: '', marketing: false };
+const empty = { first_name: '', last_name: '', phone: '', email: '', type_document_id: '', document_number: '', birth_date: '', marketing: false, notices: false };
 
 export const splitQuery = (query: string) => {
   const text = query.trim();
@@ -108,8 +108,8 @@ export default function QuickCustomer({ isOpen, query, onClose, onChosen, onFull
       });
       const created = res.data?.customer;
       if (!created?.id) throw new Error();
-      if (form.marketing) {
-        await api.post('/appointments/customer-consent', { customer_id: created.id }).catch(() => undefined);
+      if (form.marketing || form.notices) {
+        await api.post('/appointments/customer-consent', { customer_id: created.id, marketing: form.marketing, notices: form.notices }).catch(() => undefined);
       }
       onChosen({ ...created, dependents: created.dependents ?? [] });
       onClose();
@@ -168,6 +168,14 @@ export default function QuickCustomer({ isOpen, query, onClose, onChosen, onFull
               <DateField id="qc-birth" value={form.birth_date} onChange={(value) => set({ birth_date: value })} />
             </div>
           </div>
+
+          <label className="flex items-start gap-2.5 px-3 py-2.5 border border-slate-200 rounded-lg cursor-pointer" data-notices>
+            <input type="checkbox" checked={form.notices} onChange={(e) => set({ notices: e.target.checked })} className="mt-0.5 rounded border-slate-300 text-brand focus:ring-brand" />
+            <span>
+              <span className="block text-sm font-semibold text-slate-800">Acepta los avisos de sus citas por WhatsApp</span>
+              <span className="block text-xs text-slate-500">Confirmaciones, recordatorios y cambios. No incluye promociones.</span>
+            </span>
+          </label>
 
           <label className="flex items-start gap-2.5 px-3 py-2.5 border border-slate-200 rounded-lg cursor-pointer" data-marketing>
             <input type="checkbox" checked={form.marketing} onChange={(e) => set({ marketing: e.target.checked })} className="mt-0.5 rounded border-slate-300 text-brand focus:ring-brand" />

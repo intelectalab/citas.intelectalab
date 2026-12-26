@@ -47,7 +47,7 @@ export default function CustomerMessages({ customer, consents: initial, canView,
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setConsents(initial); }, [initial]);
 
-  const toggle = (channel: 'email' | 'whatsapp', granted: boolean) => {
+  const toggle = (channel: 'email' | 'whatsapp' | 'marketing', granted: boolean) => {
     setError('');
     api.put(`/customers/${customer.id}/consents`, { [channel]: granted })
       .then((res) => { setConsents(res.data.consents); onConsentsChanged?.(); })
@@ -77,7 +77,7 @@ export default function CustomerMessages({ customer, consents: initial, canView,
 
       {consents && (
         <div className="mx-6 mb-3 rounded-xl border border-slate-200 divide-y divide-slate-100" data-consents>
-          {([['email', 'Acepta recibir promociones por correo'], ['whatsapp', 'Acepta recibir promociones por WhatsApp']] as ['email' | 'whatsapp', string][]).map(([channel, label]) => (
+          {([['email', 'Acepta recibir promociones por correo'], ['marketing', 'Acepta recibir promociones por WhatsApp'], ['whatsapp', 'Acepta los avisos de sus citas por WhatsApp']] as ['email' | 'marketing' | 'whatsapp', string][]).map(([channel, label]) => (
             <div key={channel} className="flex items-center justify-between gap-3 px-4 py-2.5">
               <div className="min-w-0">
                 <span className="block text-sm text-slate-700">{label}</span>
@@ -86,7 +86,7 @@ export default function CustomerMessages({ customer, consents: initial, canView,
               <Switch checked={consents[channel].granted} onChange={(on) => toggle(channel, on)} label={label} disabled={!canEditConsents} />
             </div>
           ))}
-          <p className="px-4 py-2 text-[11px] text-slate-500">Los avisos de sus citas, pagos y paquetes le llegan igual. Esto solo cuenta para las campañas.</p>
+          <p className="px-4 py-2 text-[11px] text-slate-500">Las promociones solo salen con su permiso. Marca uno solo si la persona lo autorizó; puede retirarlo cuando quiera.</p>
         </div>
       )}
 

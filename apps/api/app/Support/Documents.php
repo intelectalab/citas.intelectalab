@@ -200,12 +200,12 @@ class Documents
     public static function forPdf(Tenant $tenant): array
     {
         $look = self::present($tenant);
-        $color = Contrast::hex(Branding::primary($tenant) ?? $tenant->businessType?->color ?? Branding::DEFAULTS['primary'], Branding::DEFAULTS['primary']);
+        $color = Branding::colors($tenant)['primary'];
 
         return [
             'logo'      => $look['show_logo'] ? self::dataUri(Branding::logoPath($tenant->id, 'light')) : null,
             'color'     => $color,
-            'on_color'  => Contrast::on($color),
+            'on_color'  => Palette::on($color),
             'footer'    => $look['footer'],
             'terms'     => $look['quote_terms'],
             'signature' => [

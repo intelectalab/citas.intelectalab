@@ -90,15 +90,14 @@ it('la configuración de la empresa no incluye estado, plan ni borrado', functio
 
 it('detecta las tablas hijas sin tenant_id junto con su padre', function () {
     $hijas = TenantTables::children();
-    expect($hijas)->toHaveKeys(['pipeline_stages', 'web_lead_events'])
+    expect($hijas)->toHaveKey('pipeline_stages')
         ->and($hijas['pipeline_stages'])->toBe(['column' => 'pipeline_id', 'parent' => 'pipelines'])
-        ->and($hijas['web_lead_events'])->toBe(['column' => 'lead_id', 'parent' => 'web_leads'])
-        ->and($hijas)->not->toHaveKeys(['role_permissions', 'saas_referrals', 'web_visits', 'business_type_versions']);
+        ->and($hijas)->not->toHaveKeys(['web_lead_events', 'web_lead_tasks', 'web_lead_proposals', 'role_permissions', 'saas_referrals', 'web_visits', 'business_type_versions']);
 
     $orden = array_flip(TenantTables::ordered()['tables']);
     foreach ($hijas as $tabla => $datos) {
         expect($orden)->toHaveKey($tabla)
             ->and($orden[$datos['parent']])->toBeLessThan($orden[$tabla]);
     }
-    expect(TenantTables::all())->not->toContain('pipeline_stages', 'web_lead_events');
+    expect(TenantTables::all())->not->toContain('pipeline_stages', 'web_leads', 'web_lead_events');
 });

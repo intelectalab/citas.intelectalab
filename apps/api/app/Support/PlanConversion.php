@@ -24,6 +24,7 @@ class PlanConversion
             ->where('kind', '!=', 'card')
             ->where('amount', '>', 0)
             ->whereRaw("meta->>'addon_id' IS NULL")
+            ->whereRaw("coalesce(intent, '') <> ?", [WalletTopups::INTENT])
             ->orderBy('paid_at')
             ->orderBy('created_at')
             ->first();

@@ -95,15 +95,15 @@ class OnlineBooking
         ];
     }
 
-    public static function strikeDeposit(Tenant $tenant, ?string $customerId, object $service, ?string $branchId = null): float
+    public static function strikeDeposit(Tenant $tenant, ?string $customerId, object $service, ?string $branchId = null, ?float $price = null): float
     {
         if (!$customerId || !(self::state($tenant, $customerId)['deposit_required'] ?? false)) {
             return 0.0;
         }
 
-        $amount = PaymentLinks::depositAmount($service, $branchId);
+        $amount = PaymentLinks::depositAmount($service, $branchId, $price);
 
-        return $amount > 0 ? $amount : max(0, round(PaymentLinks::priceAt($service, $branchId) * self::policy($tenant)['deposit_percent'] / 100, 2));
+        return $amount > 0 ? $amount : max(0, round(($price ?? PaymentLinks::priceAt($service, $branchId)) * self::policy($tenant)['deposit_percent'] / 100, 2));
     }
 
     public static function afterMiss(Tenant $tenant, \App\Models\Appointment $appointment, ?string $from, string $to, array $skip = []): void

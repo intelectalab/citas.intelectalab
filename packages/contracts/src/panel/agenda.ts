@@ -228,7 +228,15 @@ export interface components {
             }[];
             message: string;
         };
+        OffPeakOffer: {
+            price: number;
+            list_price: number | null;
+            off_peak_percent: number | null;
+        };
         Availability: {
+            offers?: {
+                [key: string]: components["schemas"]["OffPeakOffer"];
+            };
             date: string;
             duration_minutes: number;
             professionals: components["schemas"]["SlotGroup"][];
@@ -270,6 +278,12 @@ export interface components {
             ends_at: string;
             duration_minutes: number;
             price: string;
+            list_price?: string | null;
+            off_peak_percent?: number | null;
+            rest?: {
+                starts_at: string;
+                ends_at: string;
+            } | null;
             source: string;
             source_label?: string;
             paid?: boolean | null;
@@ -461,6 +475,11 @@ export interface components {
                 category?: string | null;
                 buffer_before?: number;
                 buffer_after?: number;
+                rest_start?: number;
+                rest_minutes?: number;
+                branch_prices?: {
+                    [key: string]: number;
+                };
                 deposit?: {
                     label: string;
                     amount: number;
@@ -583,6 +602,19 @@ export interface components {
             last_name: string;
             phone?: string | null;
             document_number?: string | null;
+            last_visit_at?: string | null;
+            group?: {
+                key: string;
+                label: string;
+            } | null;
+            last_service?: {
+                service_id: string;
+                service_name: string;
+                professional_id: string;
+                professional_name: string;
+                branch_id: string;
+                dependent_id: string | null;
+            } | null;
             dependents?: {
                 id: string;
                 name: string;

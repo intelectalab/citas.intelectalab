@@ -35,7 +35,7 @@ function StaffOnly({ children }: { children: React.ReactNode }) {
   if (isCustomer) return null;
   if (signedOut) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F2F2F2] px-4" data-signed-out>
+      <div className="min-h-screen flex items-center justify-center bg-app px-4" data-signed-out>
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs px-6 py-5 text-center space-y-2 max-w-sm">
           <p className="text-base font-bold text-brand-ink">Inicia sesión para continuar</p>
           <p className="text-sm text-slate-500">Te llevamos a la página de ingreso...</p>
@@ -53,7 +53,7 @@ function ImpersonationBanner() {
   if (!user?.impersonator) return null;
 
   return (
-    <div className="bg-amber-400 text-[#0B1B2B] px-3 sm:px-6 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 text-xs font-semibold">
+    <div className="bg-amber-400 text-on-warn px-3 sm:px-6 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 text-xs font-semibold">
       <span>
         Sesión de soporte: estás dentro de <strong>{user.tenant?.name}</strong> como su administrador
         {user.impersonator.name ? ` (${user.impersonator.name})` : ''}. Lo que hagas queda registrado.
@@ -97,7 +97,7 @@ export default function DashboardLayout({
         )}
         <Sidebar isCollapsed={isCollapsed && isDesktop} setIsCollapsed={setIsCollapsed} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} />
 
-        <div className="theme-scope flex-1 flex flex-col min-w-0 bg-[#F2F2F2] lg:rounded-tl-3xl overflow-hidden shadow-inner">
+        <div className="theme-scope flex-1 flex flex-col min-w-0 bg-app lg:rounded-tl-3xl overflow-hidden shadow-inner">
           <ImpersonationBanner />
           <SupportAccessBanner />
           <BillingBanner />

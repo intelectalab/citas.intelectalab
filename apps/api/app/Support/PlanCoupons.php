@@ -77,12 +77,12 @@ class PlanCoupons
         return "{$value} de descuento por {$months} " . ($months === 1 ? 'mes' : 'meses');
     }
 
-    public static function redeem(Subscription $subscription, string $code, string $source = 'signup'): object
+    public static function redeem(Subscription $subscription, string $code, string $source = 'signup', bool $promised = false): object
     {
-        return DB::transaction(function () use ($subscription, $code, $source) {
+        return DB::transaction(function () use ($subscription, $code, $source, $promised) {
             $coupon = DB::table('saas_coupons')->where('code', self::normalize($code))->lockForUpdate()->first();
 
-            if ($message = self::problem($coupon, $subscription->plan_id)) {
+            if ((!$promised || !$coupon) && ($message = self::problem($coupon, $subscription->plan_id))) {
                 throw ValidationException::withMessages(['coupon' => $message]);
             }
 
@@ -94,7 +94,7 @@ class PlanCoupons
                 throw ValidationException::withMessages(['coupon' => 'Tu empresa ya usó este cupón.']);
             }
 
-            DB::table('saas_coupons')->where('id', $coupon->id)->update(['used' => DB::raw('used + 1'), 'updated_at' => now()]);
+            DB::table('saas_coupons')->where('id', $coupon->id)->update(['used' => DB::raw('least(used + 1, coalesce(max_uses, used + 1))'), 'updated_at' => now()]);
 
             $id = (string) \Illuminate\Support\Str::uuid();
             DB::table('saas_coupon_redemptions')->insert([

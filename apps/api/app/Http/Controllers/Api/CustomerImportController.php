@@ -62,7 +62,8 @@ class CustomerImportController extends Controller
             return response()->json(['message' => 'No hay clientes nuevos ni datos para actualizar en el archivo.'], 422);
         }
 
-        $result = DB::transaction(fn () => CustomerImport::apply($tenant, $analysis));
+        $backed = $request->boolean('promotions_backed');
+        $result = DB::transaction(fn () => CustomerImport::apply($tenant, $analysis, $backed));
         \App\Support\DataMigration::log($tenant, 'customers', $request->file('file')?->getClientOriginalName(), $result + [
             'skipped'  => $analysis['counts']['skip'],
             'rejected' => collect($analysis['rows'])->where('action', 'error')->map(fn ($r) => ['row' => $r['row'], 'label' => $r['name'], 'reason' => implode(' ', $r['errors'])])->values()->all(),
@@ -78,11 +79,14 @@ class CustomerImportController extends Controller
                 'Actualizados' => $result['updated'],
                 'Saltados'     => $analysis['counts']['skip'],
                 'Con errores'  => $analysis['counts']['error'],
-            ],
+                'Con permiso de promociones' => $result['promotions'],
+            ] + ($backed ? ['Declaración' => CustomerImport::BACKED_TEXT] : []),
         ]);
 
         return response()->json([
-            'message' => "Listo: {$result['created']} registrados y {$result['updated']} actualizados." . ($analysis['counts']['error'] ? " {$analysis['counts']['error']} filas con errores no se importaron." : ''),
+            'message' => "Listo: {$result['created']} registrados y {$result['updated']} actualizados." . ($analysis['counts']['error'] ? " {$analysis['counts']['error']} filas con errores no se importaron." : '')
+                . ($result['promotions'] ? " {$result['promotions']} quedaron con permiso para recibir promociones." : '')
+                . ($analysis['promotions'] && !$backed ? ' Nadie quedó con permiso para promociones: faltó declarar que tienes cómo demostrarlo.' : ''),
             'result'  => $result + ['skipped' => $analysis['counts']['skip'], 'errors' => $analysis['counts']['error']],
         ]);
     }

@@ -16,6 +16,7 @@ use App\Support\Audit;
 use App\Support\Backups\Restorer;
 use App\Support\BranchHours;
 use App\Support\Currency;
+use App\Support\OffPeak;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -31,6 +32,8 @@ class Tools
     public array $done = [];
 
     public ?string $handoff = null;
+
+    public ?string $deposit = null;
 
     public bool $simulate = false;
 
@@ -48,7 +51,7 @@ class Tools
         $tools = [
             ['name' => 'ver_servicios', 'description' => 'Lista los servicios que se pueden reservar, con su precio, duración e identificador.', 'schema' => ['type' => 'object', 'properties' => (object) [], 'required' => []]],
             ['name' => 'ver_sedes', 'description' => 'Lista las sedes con su dirección y su horario de atención por día.', 'schema' => ['type' => 'object', 'properties' => (object) [], 'required' => []]],
-            ['name' => 'buscar_horarios', 'description' => 'Devuelve las horas libres reales de un servicio en una sede para una fecha. Úsala siempre antes de ofrecer una hora: nunca inventes horarios.', 'schema' => [
+            ['name' => 'buscar_horarios', 'description' => 'Devuelve las horas libres reales de un servicio en una sede para una fecha, con su precio. Las horas_con_descuento tienen un precio menor: di ese precio y no calcules otro. Úsala siempre antes de ofrecer una hora: nunca inventes horarios ni precios.', 'schema' => [
                 'type' => 'object',
                 'properties' => [
                     'service_id'      => ['type' => 'string', 'description' => 'Identificador del servicio (de ver_servicios).'],
@@ -233,21 +236,31 @@ class Tools
         $from = self::clock($input['from'] ?? null);
         $exact = self::clock($input['hora'] ?? null);
         $times = collect($groups)->flatMap(fn (array $g) => $g['slots'])->map(fn ($t) => substr((string) $t, 0, 5))->unique()->sort()->values();
+        $offers = (array) OffPeak::offers($this->tenant, $service, $branch, $date->format('Y-m-d'), $times->all());
+        $prices = fn (iterable $shown) => ['precio' => Currency::format(\App\Support\PaymentLinks::priceAt($service, $branch->id), Currency::of($this->tenant))]
+            + array_filter(['horas_con_descuento' => collect($shown)->filter(fn ($t) => isset($offers[$t]))->map(fn ($t) => [
+                'hora'      => $t,
+                'precio'    => Currency::format($offers[$t]['price'], Currency::of($this->tenant)),
+                'antes'     => Currency::format($offers[$t]['list_price'], Currency::of($this->tenant)),
+                'descuento' => $offers[$t]['off_peak_percent'] . ' %',
+            ])->values()->all()]);
 
         if ($exact !== null) {
             $free = $times->contains($exact);
             $minutes = fn (string $t) => (int) substr($t, 0, 2) * 60 + (int) substr($t, 3, 2);
 
+            $near = $free ? [$exact] : $times->sortBy(fn ($t) => abs($minutes($t) - $minutes($exact)))->take(4)->sort()->values()->all();
+
             return [
                 'ok'    => true,
                 'fecha' => $date->format('Y-m-d') . ' (' . self::WEEKDAYS[(int) $date->dayOfWeek] . ')',
-                'horas' => $free ? [$exact] : $times->sortBy(fn ($t) => abs($minutes($t) - $minutes($exact)))->take(4)->sort()->values()->all(),
+                'horas' => $near,
                 'aviso' => match (true) {
                     $free               => "Las {$exact} está libre: ofrécele solo esa hora y pregúntale si la reservas.",
                     $times->isEmpty()   => 'No hay horas libres ese día.',
                     default             => "Las {$exact} no está libre: estas son las horas libres más cercanas.",
                 },
-            ];
+            ] + $prices($near);
         }
 
         $times = $times->filter(fn ($t) => $from === null || $t >= $from)->values();
@@ -258,7 +271,7 @@ class Tools
             'horas'   => $times->take(96)->all(),
             'mas'     => max(0, $times->count() - 96),
             'aviso'   => $times->isEmpty() ? 'No hay horas libres ese día.' : null,
-        ];
+        ] + $prices($times->take(96));
     }
 
     private static function clock(mixed $value): ?string
@@ -296,6 +309,10 @@ class Tools
             return ['ok' => false, 'error' => $data['message'] ?? 'No se pudo hacer.'];
         }
 
+        if (isset($data['deposit'])) {
+            return $this->held($data['deposit']);
+        }
+
         $code = (string) ($data['code'] ?? '');
         $this->done[] = ['action' => $action, 'code' => $code, 'id' => $data['id'] ?? null];
 
@@ -309,7 +326,26 @@ class Tools
             'after'        => ['assistant_action' => ['booking' => 'Reservó', 'move' => 'Reprogramó', 'cancel' => 'Canceló', 'confirm' => 'Confirmó'][$action] ?? $action, 'conversation' => $this->conversation->id],
         ]);
 
-        return ['ok' => true, 'codigo' => $code, 'cuando' => $data['starts_at'] ?? null, 'estado' => $data['status_name'] ?? null];
+        return ['ok' => true, 'codigo' => $code, 'cuando' => $data['starts_at'] ?? null, 'estado' => $data['status_name'] ?? null]
+            + (in_array($action, ['booking', 'move'], true) && isset($data['price']) ? ['precio' => Currency::format((float) $data['price'], Currency::of($this->tenant))] : [])
+            + (!empty($data['price_change']['message']) ? ['cambio_de_precio' => $data['price_change']['message']] : []);
+    }
+
+    private function held(array $deposit): array
+    {
+        $amount = Currency::format((float) $deposit['amount'], $deposit['currency']);
+        $this->deposit = \App\Support\Assistant::depositText($deposit);
+        $this->done[] = ['action' => 'hold', 'code' => $amount, 'id' => null];
+
+        return [
+            'ok'       => true,
+            'reservada' => false,
+            'apartado' => true,
+            'adelanto' => $amount,
+            'minutos'  => (int) $deposit['minutes'],
+            'enlace'   => $deposit['url'],
+            'aviso'    => 'La cita NO está reservada todavía: el horario queda apartado hasta que pague el adelanto. Dile el monto, los minutos y el enlace.',
+        ];
     }
 
     private function book(array $input): array
@@ -377,6 +413,14 @@ class Tools
 
             if (!in_array($time, $free['horas'], true)) {
                 return ['ok' => false, 'error' => 'Esa hora no está libre. Ofrece otra de buscar_horarios.'];
+            }
+
+            $service = \App\Models\Service::where('tenant_id', $this->tenant->id)->find($input['service_id']);
+            $amount = $service ? \App\Support\PaymentLinks::depositAmount($service, $input['branch_id'] ?? null) : 0;
+
+            if ($amount > 0) {
+                $note = 'Esto es el simulador: no se guardó nada. Este servicio pide un adelanto de ' . Currency::format($amount, Currency::of($this->tenant))
+                    . ': di que el horario queda apartado y que la cita se confirma al pagar con el enlace que se envía. No digas que ya está reservada.';
             }
         } else {
             $id = $this->ownId($input);

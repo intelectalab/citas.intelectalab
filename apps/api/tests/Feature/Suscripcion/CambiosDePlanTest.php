@@ -181,7 +181,8 @@ describe('editar un plan desde la consola', function () {
         $sinPresupuestos = $modules;
         $sinPresupuestos['loyalty'] = array_values(array_diff($modules['loyalty'], ['packages']));
         $admin = cdpPlatform();
-        $this->as($admin)->putJson('/api/saas-plans/' . self::PLAN_ESENCIAL, ['modules' => $sinPresupuestos, 'price_monthly' => 169])->assertOk();
+        $this->as($admin)->putJson('/api/saas-plans/' . self::PLAN_ESENCIAL, ['modules' => $sinPresupuestos, 'price_monthly' => 169])->assertStatus(409)->assertJsonPath('code', 'PLAN_MODULE_AFFECTS')->assertJsonPath('affected', 1);
+        $this->as($admin)->putJson('/api/saas-plans/' . self::PLAN_ESENCIAL, ['modules' => $sinPresupuestos, 'price_monthly' => 169, 'confirm_modules' => true])->assertOk();
         $this->app['auth']->forgetGuards();
 
         $tenant = cdpTenant($co->tenant->id);

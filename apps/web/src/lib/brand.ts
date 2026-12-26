@@ -2,6 +2,7 @@ export interface BrandColors {
   primary: string;
   accent: string;
   menu: string;
+  pair?: boolean;
 }
 
 export interface TenantBranding {
@@ -11,11 +12,19 @@ export interface TenantBranding {
   short_name: string | null;
   logo_url: string | null;
   logo_dark_url: string | null;
+  pair?: boolean;
+  colors?: BrandColors & { soft?: string; source?: string };
 }
 
-export const DEFAULT_BRAND: BrandColors = { primary: '#002D5A', accent: '#01C6BC', menu: '#001F3E' };
+export const DEFAULT_BRAND: BrandColors = { primary: '#031B4E', accent: '#00BDE0', menu: '#031B4E', pair: true };
 
 const HEX = /^#[0-9a-f]{6}$/i;
+
+export const cleanHex = (value: string): string | null => {
+  const raw = value.trim().replace(/^#?/, '#');
+  const full = /^#[0-9a-f]{3}$/i.test(raw) ? `#${[...raw.slice(1)].map((c) => c + c).join('')}` : raw;
+  return HEX.test(full) ? full.toUpperCase() : null;
+};
 
 export const isHex = (value: string | null | undefined): value is string => Boolean(value && HEX.test(value));
 
@@ -56,7 +65,7 @@ export const darkenUntil = (hex: string, against: string, ratio: number): string
 export const lightenUntil = (hex: string, against: string, ratio: number): string => {
   let color = hex;
   for (let step = 0; step < 40 && contrast(color, against) < ratio; step++) color = mix(color, '#FFFFFF', 0.06);
-  return color;
+  return contrast(color, against) >= ratio || contrast('#FFFFFF', against) < contrast(color, against) ? color : '#FFFFFF';
 };
 
 export const INK_DARK = '#0F172A';
@@ -100,62 +109,128 @@ export const checkAccent = (hex: string): ColorCheck => {
   return { ok: ratio >= ACCENT_MIN, ratio, suggestion: darkenUntil(hex, '#FFFFFF', ACCENT_MIN) };
 };
 
-export const resolveColors = (branding: Partial<TenantBranding> | null | undefined): BrandColors => ({
-  primary: isHex(branding?.primary) ? branding!.primary! : DEFAULT_BRAND.primary,
-  accent: isHex(branding?.accent) ? branding!.accent! : DEFAULT_BRAND.accent,
-  menu: isHex(branding?.menu) ? branding!.menu! : DEFAULT_BRAND.menu,
-});
+export const resolveColors = (branding: Partial<TenantBranding> | null | undefined, base: BrandColors = DEFAULT_BRAND): BrandColors => {
+  const source = branding?.colors ?? branding;
+  const pick = (key: 'primary' | 'accent' | 'menu') => (isHex(source?.[key]) ? source![key]! : null);
+  const primary = pick('primary') ?? base.primary;
+  const menu = pick('menu') ?? (pick('primary') ? primary : base.menu);
+  return { primary, accent: pick('accent') ?? base.accent, menu, pair: source?.pair ?? menu.toUpperCase() === primary.toUpperCase() };
+};
+
+export const APART_MIN = 1.6;
+
+export const tooSimilar = (colors: Pick<BrandColors, 'primary' | 'accent'>) => contrast(colors.primary, colors.accent) < APART_MIN;
+
+export const inkOver = (background: string, dark: string): string =>
+  [dark, '#FFFFFF', INK_DARK].find((ink) => contrast(background, ink) >= 4.5) ?? '#000000';
 
 export const isCustom = (branding: Partial<TenantBranding> | null | undefined) =>
   isHex(branding?.primary) || isHex(branding?.accent) || isHex(branding?.menu);
+
+const MENU_INK = '#90A1B9';
+
+export const menuTokens = (menu: string) => {
+  const active = mix(menu, '#FFFFFF', 0.1);
+  const ground = contrast(active, '#FFFFFF') >= 4.5 || contrast(menu, '#FFFFFF') < 4.5 ? active : mix(menu, '#000000', 0.2);
+
+  return { '--brand-menu': menu, '--brand-menu-ink': lightenUntil(MENU_INK, menu, 4.5), '--brand-menu-active': ground };
+};
+
+const ctaTokens = (solid: string, hover: string, on: string) => ({ '--brand-cta': solid, '--brand-cta-hover': hover, '--brand-cta-on': on });
+
+const LIGHT_BG = '#E2E8F0';
 
 const DARK_BG = '#08131F';
 
 const DARK_CARD = '#0E1C2C';
 
-const DEFAULT_DARK = {
-  '--brand-solid': '#0B6B70',
-  '--brand-solid-hover': '#0E7F85',
-  '--brand-ink': '#EAF2F9',
-  '--brand-link': '#3FD9CF',
-  '--brand-soft': '#01C6BC26',
-  '--brand-soft-tone': '#01C6BC',
-  '--brand-soft-ink': '#5EE3DA',
-  '--brand-dark-tint': '#01C6BC1F',
-  '--brand-dark-border': '#01C6BC',
+const DEFAULT_LIGHT = {
+  '--brand-solid': '#031B4E',
+  '--brand-solid-hover': '#0A2C70',
+  '--brand-ink': '#031B4E',
+  '--brand-link': '#00647A',
+  '--brand-accent-solid': '#00BDE0',
+  '--brand-accent-hover': '#00A9C9',
+  '--brand-soft': '#E3F7FC',
+  '--brand-soft-tone': '#00BDE0',
+  '--brand-soft-ink': '#005A6E',
+  '--brand-solid-soft': '#00BDE0',
+  ...menuTokens('#031B4E'),
   '--brand-on': '#FFFFFF',
-  '--brand-solid-soft': '#A8F0EA',
+  '--brand-accent-on': '#031B4E',
+  ...ctaTokens('#00BDE0', '#00A9C9', '#031B4E'),
 };
 
-export const softOn = (background: string, soft: string): string => (contrast(soft, background) >= 3 ? soft : onColor(background));
+const DEFAULT_DARK = {
+  '--brand-solid': '#2A4F9E',
+  '--brand-solid-hover': '#345DB5',
+  '--brand-ink': '#EAF2F9',
+  '--brand-link': '#6FD9F0',
+  '--brand-soft': '#00BDE026',
+  '--brand-soft-tone': '#00BDE0',
+  '--brand-soft-ink': '#A6E8F6',
+  '--brand-dark-tint': '#00BDE01F',
+  '--brand-dark-border': '#00BDE0',
+  '--brand-on': '#FFFFFF',
+  '--brand-solid-soft': '#A6E8F6',
+  ...ctaTokens('#00BDE0', '#00A9C9', '#031B4E'),
+};
+
+export const softOn = (background: string, soft: string, min = 3): string => (contrast(soft, background) >= min ? soft : onColor(background));
 
 export const sameColors = (a: BrandColors, b: BrandColors) =>
   a.primary.toUpperCase() === b.primary.toUpperCase() && a.accent.toUpperCase() === b.accent.toUpperCase() && a.menu.toUpperCase() === b.menu.toUpperCase();
+
+const pairTokens = (chosen: string, accent: string) => {
+  const primary = darkenUntil(chosen, '#FFFFFF', PRIMARY_MIN);
+  const soft = mix(accent, '#FFFFFF', 0.92);
+  const tone = lightenUntil(mix(accent, '#FFFFFF', 0.45), primary, 4.5);
+  const darkSolid = lightenUntil(primary, DARK_BG, 2.2);
+
+  return {
+    light: {
+      '--brand-solid': primary,
+      '--brand-solid-hover': mix(primary, '#FFFFFF', 0.12),
+      '--brand-ink': [LIGHT_BG, soft, tone].reduce((ink, ground) => darkenUntil(ink, ground, 4.5), primary),
+      '--brand-link': darkenUntil(primary, LIGHT_BG, 4.5),
+      '--brand-accent-solid': accent,
+      '--brand-accent-hover': mix(accent, '#000000', 0.1),
+      '--brand-soft': soft,
+      '--brand-soft-tone': tone,
+      '--brand-soft-ink': darkenUntil(primary, soft, 4.5),
+      '--brand-solid-soft': softOn(primary, tone, 4.5),
+      ...menuTokens(primary),
+      '--brand-on': inkOver(primary, INK_DARK),
+      '--brand-accent-on': inkOver(accent, primary),
+      ...ctaTokens(accent, mix(accent, '#000000', 0.1), inkOver(accent, primary)),
+    },
+    dark: {
+      '--brand-solid': darkSolid,
+      '--brand-solid-hover': mix(darkSolid, '#FFFFFF', 0.12),
+      '--brand-ink': mix(primary, '#FFFFFF', 0.88),
+      '--brand-link': lightenUntil(accent, DARK_CARD, 4.6),
+      '--brand-soft': `${mix(accent, '#FFFFFF', 0.2)}26`,
+      '--brand-soft-tone': tone,
+      '--brand-soft-ink': lightenUntil(accent, DARK_CARD, 7),
+      '--brand-dark-tint': `${tone}1F`,
+      '--brand-dark-border': lightenUntil(accent, DARK_BG, 3),
+      '--brand-on': onColor(darkSolid),
+      '--brand-solid-soft': softOn(darkSolid, tone, 4.5),
+      ...ctaTokens(accent, mix(accent, '#000000', 0.1), inkOver(accent, primary)),
+    },
+    menuDark: mix(primary, '#000000', 0.25),
+  };
+};
 
 export const tokens = (colors: BrandColors, force = false) => {
   const { primary, accent, menu } = colors;
   const darkSolid = lightenUntil(primary, DARK_BG, 2.2);
 
   if (sameColors(colors, DEFAULT_BRAND)) {
-    if (!force) return null;
-    return {
-      light: {
-        '--brand-solid': '#002D5A',
-        '--brand-solid-hover': '#00417F',
-        '--brand-ink': '#002D5A',
-        '--brand-link': '#016F6A',
-        '--brand-accent-solid': '#01C6BC',
-        '--brand-soft': '#E0F7F5',
-        '--brand-soft-tone': '#01C6BC',
-        '--brand-soft-ink': '#00615C',
-        '--brand-solid-soft': '#01C6BC',
-        '--brand-menu': '#001F3E',
-        '--brand-on': '#FFFFFF',
-        '--brand-accent-on': '#002D5A',
-      },
-      dark: DEFAULT_DARK,
-    };
+    return force ? { light: DEFAULT_LIGHT, dark: DEFAULT_DARK, menuDark: '#04143A' } : null;
   }
+
+  if (colors.pair) return pairTokens(primary, accent);
 
   const soft = mix(accent, '#FFFFFF', 0.45);
 
@@ -167,15 +242,18 @@ export const tokens = (colors: BrandColors, force = false) => {
       '--brand-ink': darkenUntil(primary, '#FFFFFF', 7),
       '--brand-link': darkenUntil(accent, '#F4F7FA', 5.2),
       '--brand-accent-solid': accent,
+      '--brand-accent-hover': mix(accent, '#000000', 0.1),
       '--brand-soft': mix(accent, '#FFFFFF', 0.86),
       '--brand-soft-tone': soft,
       '--brand-soft-ink': darkenUntil(accent, '#FFFFFF', 6.5),
-      '--brand-menu': menu,
+      ...menuTokens(menu),
       '--brand-on': onColor(primary),
       '--brand-accent-on': onColor(accent),
+      ...ctaTokens(primary, mix(primary, '#FFFFFF', 0.12), onColor(primary)),
     },
     dark: {
       '--brand-solid-soft': softOn(darkSolid, soft),
+      ...ctaTokens(darkSolid, mix(darkSolid, '#FFFFFF', 0.12), onColor(darkSolid)),
       '--brand-solid': darkSolid,
       '--brand-solid-hover': mix(darkSolid, '#FFFFFF', 0.12),
       '--brand-ink': mix(primary, '#FFFFFF', 0.86),
@@ -187,6 +265,7 @@ export const tokens = (colors: BrandColors, force = false) => {
       '--brand-dark-border': lightenUntil(primary, DARK_BG, 3),
       '--brand-on': onColor(darkSolid),
     },
+    menuDark: menu,
   };
 };
 
@@ -302,3 +381,19 @@ export const shareImages = (productName: string) => (productName === PRODUCT_NAM
 
 export const withProductLogo = <T extends { logo_url: string | null; logo_dark_url: string | null }>(brand: T, productName: string): T =>
   brand.logo_url || brand.logo_dark_url || productName !== PRODUCT_NAME ? brand : { ...brand, logo_url: PRODUCT_LOGO.light, logo_dark_url: PRODUCT_LOGO.dark };
+
+export type Hsv = [number, number, number];
+
+export const toHsv = (hex: string): Hsv => {
+  const rgb = toRgb(hex);
+  const max = Math.max(...rgb);
+  return [hue(rgb), max === 0 ? 0 : (max - Math.min(...rgb)) / max, max / 255];
+};
+
+export const fromHsv = ([h, s, v]: Hsv): string => {
+  const part = (n: number) => {
+    const k = (n + h / 60) % 6;
+    return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)));
+  };
+  return toHex([part(5), part(3), part(1)]);
+};

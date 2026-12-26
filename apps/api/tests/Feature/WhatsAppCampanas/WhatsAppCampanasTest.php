@@ -43,11 +43,11 @@ function wcLimits(object $co, array $limits): void
     $co->tenant->unsetRelations();
 }
 
-function wcClient(object $test, object $co, string $name, ?string $phone, bool $wa = true, bool $email = true): object
+function wcClient(object $test, object $co, string $name, ?string $phone, bool $wa = true, bool $email = true, bool $avisos = false): object
 {
     $customer = (fn () => $this->customer($co->tenant, $name, 'Prueba'))->call($test);
     DB::table('customers')->where('id', $customer->id)->update(['phone' => $phone]);
-    MessageController::saveConsents($co->tenant->id, $customer->id, ['email' => $email, 'whatsapp' => $wa], 'staff');
+    MessageController::saveConsents($co->tenant->id, $customer->id, ['email' => $email, 'marketing' => $wa] + ($avisos ? ['whatsapp' => true] : []), 'staff');
 
     return $customer->refresh();
 }
@@ -80,7 +80,7 @@ it('la vista previa dice cuántos reciben por cada canal y por qué se excluye a
     wcClient($this, $this->co, 'Sin celular', null);
     wcClient($this, $this->co, 'Sin permiso', '987654322', false);
     $baja = wcClient($this, $this->co, 'De baja', '987654323');
-    MessageController::saveConsents($this->co->tenant->id, $baja->id, ['email' => false], 'unsubscribe');
+    MessageController::saveConsents($this->co->tenant->id, $baja->id, ['email' => false, 'marketing' => false], 'unsubscribe');
 
     $res = wcAs($this, $this->co->owner)->postJson('/api/campaigns/audience', ['group' => 'all', 'channel' => 'both'])->assertOk();
 
@@ -110,7 +110,7 @@ it('una campaña por WhatsApp sale con la plantilla aprobada y los datos de cada
         ->and($post['template']['components'][0]['parameters'][0]['text'])->toBe('Lucía')
         ->and($post['to'])->toBe('51987654321')
         ->and($recipients->where('channel', 'whatsapp')->where('status', 'pending')->pluck('customer_id')->all())->toBe([$lucia->id])
-        ->and($recipients->where('status', 'skipped')->first()->skip_reason)->toBe('No aceptó recibir mensajes por WhatsApp.')
+        ->and($recipients->where('status', 'skipped')->first()->skip_reason)->toBe('No aceptó recibir promociones por WhatsApp.')
         ->and(DB::table('messages')->where('entity_id', $res->json('id'))->where('channel', 'whatsapp')->value('status'))->toBe('sent');
 
     $show = wcAs($this, $this->co->owner)->getJson('/api/campaigns/' . $res->json('id'))->assertOk();
@@ -166,7 +166,7 @@ it('si la campaña pasa el tope de WhatsApp del plan no sale y lo dice', functio
     wcClient($this, $this->co, 'Rosa', '987654322');
 
     wcAs($this, $this->co->owner)->postJson('/api/campaigns', wcPayload())
-        ->assertJsonValidationErrors(['send' => 'necesita 2 mensajes de WhatsApp y a tu plan le quedan 1']);
+        ->assertJsonValidationErrors(['send' => 'necesita 2 envíos por WhatsApp y a tu plan le quedan 1']);
 
     expect(DB::table('marketing_campaigns')->where('tenant_id', $this->co->tenant->id)->count())->toBe(0)
         ->and($this->sent)->toBe([]);
@@ -234,7 +234,7 @@ it('un aviso automático por WhatsApp con el tope alcanzado sale por correo y lo
     $servicio = $this->servicePriced($this->co->tenant, 80, 'Manicure');
     DB::table('services')->where('id', $servicio->id)->update(['duration_minutes' => 60]);
     $ana = $this->professional($this->co, 'Ana Torres');
-    $lucia = wcClient($this, $this->co, 'Lucía', '987654321');
+    $lucia = wcClient($this, $this->co, 'Lucía', '987654321', avisos: true);
 
     $this->book($this->co, $lucia, $servicio, $ana, $this->at($this->co->tenant))->assertCreated();
     Messaging::process($this->co->tenant->id);
@@ -243,7 +243,7 @@ it('un aviso automático por WhatsApp con el tope alcanzado sale por correo y lo
     $rows = DB::table('messages')->where('tenant_id', $this->co->tenant->id)->where('kind', 'booking_confirmation')->get()->keyBy('channel');
 
     expect($rows['whatsapp']->status)->toBe('not_sent')
-        ->and($rows['whatsapp']->error)->toContain('tope de 0 mensajes de WhatsApp')
+        ->and($rows['whatsapp']->error)->toContain('tope de 0 envíos por WhatsApp')
         ->and($rows['whatsapp']->error)->toContain('Se envió por correo')
         ->and($rows['email']->status)->toBe('simulated')
         ->and(collect($this->sent)->where('type', 'template'))->toHaveCount(0);
@@ -255,7 +255,7 @@ it('los avisos automáticos por WhatsApp cuentan en el uso del mes y Tu plan lo 
     $servicio = $this->servicePriced($this->co->tenant, 80, 'Manicure');
     DB::table('services')->where('id', $servicio->id)->update(['duration_minutes' => 60]);
     $ana = $this->professional($this->co, 'Ana Torres');
-    $lucia = wcClient($this, $this->co, 'Lucía', '987654321');
+    $lucia = wcClient($this, $this->co, 'Lucía', '987654321', avisos: true);
 
     $this->book($this->co, $lucia, $servicio, $ana, $this->at($this->co->tenant))->assertCreated();
     Messaging::process($this->co->tenant->id);

@@ -38,7 +38,7 @@ class TenantHealth
         $usage = $reports->usage();
         $customers = DB::table('customers')->groupBy('tenant_id')->selectRaw('tenant_id, count(*) as total')->pluck('total', 'tenant_id');
         $appointments = DB::table('appointments')->groupBy('tenant_id')->selectRaw('tenant_id, count(*) as total')->pluck('total', 'tenant_id');
-        $failed = DB::table('customer_messages')->where('status', 'failed')->where('created_at', '>=', $from->copy()->utc()->toIso8601String())
+        $failed = DB::table('messages')->whereIn('status', ['failed', 'not_sent'])->where('created_at', '>=', $from->copy()->utc()->toIso8601String())
             ->groupBy('tenant_id')->selectRaw('tenant_id, count(*) as total')->pluck('total', 'tenant_id');
         $leaving = DB::table('saas_cancellations')->where('status', 'scheduled')->pluck('tenant_id')->flip();
         $loginReady = $usage['login_ready'];

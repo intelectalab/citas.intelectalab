@@ -37,7 +37,7 @@ export default function ModulePage() {
   const isAvailable = Boolean(label) && hasModule(section?.module ?? moduleKey) && allowed;
 
   return (
-    <div className="max-w-2xl mx-auto pt-10 font-sans text-[#1F2937]">
+    <div className="max-w-2xl mx-auto pt-10 font-sans text-ink">
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-8 flex items-start gap-4">
         <span className="p-3 bg-brand-soft/20 text-brand-ink rounded-2xl shrink-0">
           {isAvailable ? <Construction className="w-6 h-6" /> : <Lock className="w-6 h-6" />}

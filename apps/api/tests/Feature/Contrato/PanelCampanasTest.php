@@ -30,7 +30,7 @@ beforeEach(function () {
     foreach ([['Lucía', '987654321', 'lucia@cliente.test'], ['Rosa', null, 'rosa@cliente.test'], ['Ana', '987111222', null]] as [$nombre, $celular, $correo]) {
         $cliente = $this->customer($this->co->tenant, $nombre, 'Prueba');
         DB::table('customers')->where('id', $cliente->id)->update(['phone' => $celular, 'email' => $correo]);
-        MessageController::saveConsents($this->co->tenant->id, $cliente->id, ['email' => true, 'whatsapp' => true], 'staff');
+        MessageController::saveConsents($this->co->tenant->id, $cliente->id, ['email' => true, 'whatsapp' => true, 'marketing' => true], 'staff');
     }
     $this->cupon = (string) Str::uuid();
     DB::table('coupons')->insert(['id' => $this->cupon, 'tenant_id' => $this->co->tenant->id, 'code' => 'PROMO10', 'discount_type' => 'percent', 'discount_value' => 10]);

@@ -29,7 +29,7 @@ class BookingPageController extends Controller
             'page'    => PublicBooking::page($tenant),
             'published' => PublicBooking::page($tenant)['published'],
             'widget'  => '<iframe src="' . e(PublicBooking::url($tenant)) . '?origen=web" title="Reservar en ' . e($tenant->name) . '" style="width:100%;min-height:760px;border:0;border-radius:16px" loading="lazy"></iframe>',
-            'button'  => '<a href="' . e(PublicBooking::url($tenant)) . '?origen=web" target="_blank" rel="noopener" style="display:inline-block;padding:12px 22px;border-radius:12px;background:#022340;color:#fff;font-weight:700;text-decoration:none">Reservar cita</a>',
+            'button'  => '<a href="' . e(PublicBooking::url($tenant)) . '?origen=web" target="_blank" rel="noopener" style="display:inline-block;padding:12px 22px;border-radius:8px;background:' . ($button = \App\Support\Branding::colors($tenant))['accent'] . ';color:' . \App\Support\Palette::on($button['accent'], $button['primary']) . ';font-weight:600;text-decoration:none">Reservar cita</a>',
             'policies' => $this->policies($tenant),
         ];
     }

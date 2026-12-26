@@ -210,6 +210,7 @@ class Dunning
     private static function lastFailure(Subscription $subscription): ?string
     {
         return DB::table('plan_payments')->where('subscription_id', $subscription->id)->where('kind', 'charge')->where('status', 'failed')
+            ->whereRaw("coalesce(intent, '') <> ?", [WalletTopups::INTENT])
             ->orderByDesc('created_at')->value('message');
     }
 
@@ -318,7 +319,8 @@ class Dunning
             ->groupBy('subscription_id')->selectRaw('subscription_id, min(period_end) as since')->pluck('since', 'subscription_id');
 
         if ($periods->isNotEmpty()) {
-            $invoices = DB::table('subscription_invoices')->whereIn('subscription_id', $periods->keys())->where('paid_at', '>=', $monthStart)->get(['subscription_id', 'amount', 'paid_at']);
+            $invoices = DB::table('subscription_invoices')->whereIn('subscription_id', $periods->keys())->where('paid_at', '>=', $monthStart)
+                ->whereRaw("coalesce(billing_reason, '') <> ?", [WalletTopups::INTENT])->get(['subscription_id', 'amount', 'paid_at']);
 
             foreach ($invoices as $invoice) {
                 if (Carbon::parse($invoice->paid_at)->gte(Carbon::parse($periods[$invoice->subscription_id]))) {

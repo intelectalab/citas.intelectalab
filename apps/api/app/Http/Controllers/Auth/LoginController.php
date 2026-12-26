@@ -123,7 +123,7 @@ class LoginController extends Controller
                     'tenant_name'   => $account->tenant?->name ?? 'Administración de la plataforma',
                     'person_name'   => \App\Support\Person::name($account) ?: null,
                     'business_type' => $account->tenant?->businessType?->short_name,
-                    'color'         => $account->tenant?->businessType?->color,
+                    'color'         => $account->tenant instanceof \App\Models\Tenant ? \App\Support\Branding::colors($account->tenant)['primary'] : null,
                 ]),
             ]);
         }

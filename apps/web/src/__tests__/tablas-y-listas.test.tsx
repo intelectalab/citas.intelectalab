@@ -5,7 +5,7 @@ import type { ComponentType } from 'react';
 
 const { get, replace } = vi.hoisted(() => ({ get: vi.fn(), replace: vi.fn() }));
 
-vi.mock('@/lib/axios', () => ({ api: { get, post: vi.fn(), put: vi.fn(), delete: vi.fn() }, readBranchFocus: () => '' }));
+vi.mock('@/lib/axios', () => ({ api: { get, post: vi.fn(() => new Promise(() => undefined)), put: vi.fn(), delete: vi.fn() }, readBranchFocus: () => '' }));
 vi.mock('next/navigation', () => {
   const router = { push: vi.fn(), replace };
   return { useRouter: () => router, usePathname: () => '/', useSearchParams: () => new URLSearchParams(), useParams: () => ({}) };

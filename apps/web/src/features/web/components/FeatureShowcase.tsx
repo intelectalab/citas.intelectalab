@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { CalendarDays, Check, HeartHandshake, MessageCircle, Receipt, RotateCcw, Star } from 'lucide-react';
 
-const frame = 'rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-[0_20px_40px_-28px_rgb(2_35_64_/_.45)]';
+const frame = 'rounded-3xl border border-slate-200 bg-white p-4 sm:p-5';
 const chip = 'text-[11px] font-bold rounded-lg px-2.5 py-1.5 transition-colors';
 
 const AGENDA_PROS = ['Carla', 'Jorge', 'Ana'];

@@ -68,12 +68,13 @@ interface GuestFieldsProps {
   dependents: { enabled: boolean; required: boolean };
   dependentLabel: string;
   privacyHtml: string | null;
+  marketingText?: string | null;
   matchByPhone?: boolean;
   ask?: GuestAsk;
   heardFromOptions?: string[];
 }
 
-export default function GuestFields({ value, onChange, documentTypes, dependents, dependentLabel, privacyHtml, matchByPhone = true, ask = { email: false, document: false }, heardFromOptions = [] }: GuestFieldsProps) {
+export default function GuestFields({ value, onChange, documentTypes, dependents, dependentLabel, privacyHtml, marketingText = null, matchByPhone = true, ask = { email: false, document: false }, heardFromOptions = [] }: GuestFieldsProps) {
   const [showPrivacy, setShowPrivacy] = useState(false);
   const set = (patch: Partial<GuestData>) => onChange({ ...value, ...patch });
   const term = dependentLabel.toLowerCase();
@@ -173,11 +174,11 @@ export default function GuestFields({ value, onChange, documentTypes, dependents
         <div className="max-h-56 overflow-y-auto text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 rich-text" data-privacy-text dangerouslySetInnerHTML={{ __html: sanitizeHtml(privacyHtml) }} />
       )}
 
-      {value.email.trim() !== '' && (
-      <div className="flex items-start gap-2.5 text-sm text-slate-700" data-field="marketing">
-        <Switch checked={value.marketing} onChange={(checked) => set({ marketing: checked })} label="Recibir promociones por correo" />
-        <span>Quiero recibir promociones por correo (opcional).</span>
-      </div>
+      {marketingText && (
+        <div className="flex items-start gap-2.5 text-sm text-slate-700" data-field="marketing">
+          <Switch checked={value.marketing} onChange={(checked) => set({ marketing: checked })} label="Recibir promociones por correo y WhatsApp" />
+          <span>{marketingText} <span className="text-slate-500">(opcional)</span></span>
+        </div>
       )}
     </div>
   );

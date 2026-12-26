@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { CalendarClock, Clock } from 'lucide-react';
-import { previewStyle, resolveColors } from '@/lib/brand';
+import { previewStyle, resolveColors, type BrandColors } from '@/lib/brand';
 import { webFind } from '@/features/web/api';
 import { shortDate } from '@/features/web/web';
 
 export interface BlogCompany {
   name: string;
   slug: string;
-  brand: { primary: string | null; accent: string | null; logo: string | null };
+  brand: { primary: string | null; accent: string | null; colors?: BrandColors; logo: string | null };
   initials: string | null;
   booking_open: boolean;
 }
@@ -33,10 +33,10 @@ export const companyBlogList = (slug: string) => webFind<{ company: BlogCompany;
 export const companyBlogPost = (slug: string, post: string) => webFind<{ company: BlogCompany; post: CompanyPost; related: CompanyPost[] }>(`/public/booking/${encodeURIComponent(slug)}/blog/${encodeURIComponent(post)}`);
 
 export function CompanyBlogShell({ company, children }: { company: BlogCompany; children: React.ReactNode }) {
-  const style = previewStyle(resolveColors({ primary: company.brand.primary, accent: company.brand.accent }), false);
+  const style = previewStyle(resolveColors(company.brand), false);
 
   return (
-    <main className="theme-scope min-h-screen bg-[#F2F2F2] text-slate-800" style={style} data-company-blog={company.slug}>
+    <main className="theme-scope min-h-screen bg-app text-slate-800" style={style} data-company-blog={company.slug}>
       <header className="bg-white border-b border-slate-200/80">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
           <Link href={`/reservar/${company.slug}`} className="flex items-center gap-3 min-w-0">

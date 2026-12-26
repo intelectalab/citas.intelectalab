@@ -44,7 +44,7 @@ class PlanChanges
 
     public const MONTHLY = [
         'appointments_month' => ['label' => 'Citas del mes', 'unit' => 'citas'],
-        'whatsapp_month'     => ['label' => 'Mensajes de WhatsApp del mes', 'unit' => 'mensajes de WhatsApp'],
+        'whatsapp_month'     => ['label' => 'Envíos por WhatsApp del mes', 'unit' => 'envíos por WhatsApp'],
     ];
 
     public static function monthlyExceeded(Tenant $tenant, SaaSPlan $plan): array
@@ -138,6 +138,12 @@ class PlanChanges
             $warnings[] = "El plan {$plan->name} ya incluye «{$row->name}»: al cambiar, ese complemento se quita solo y deja de cobrarse aparte.";
         }
 
+        $offers = in_array($kind, ['trial', 'scheduled'], true) && !PlanBilling::mpRecurring($subscription) && $modulesOff ? Addons::offers($subscription->tenant_id, SaaSPlan::find($subscription->plan_id), $plan, $cycle) : [];
+
+        if (array_intersect(array_column($modulesOff, 'key'), ['marketing', 'automations'])) {
+            $warnings[] = 'Al empezar ese plan se cancelan las campañas programadas y se detienen las automatizaciones. No se borra nada, y los recordatorios de cita siguen saliendo.' . ($offers ? ' Puedes conservarlas sumando el complemento.' : '');
+        }
+
         $blocked = $exceeded && !in_array($kind, ['same'], true);
         $immediate = in_array($kind, ['upgrade', 'yearly_now'], true) && PlanBilling::savedCard($subscription);
         $transfer = $kind === 'yearly_now' && !$blocked && !$immediate && $today > 0 && PlanTransfers::enabled();
@@ -154,6 +160,7 @@ class PlanChanges
             'transfer'      => $transfer ? ['amount' => $today, 'intent' => 'yearly_now'] : null,
             'next_charge'   => $price > 0 && $nextDate ? ['amount' => Cancellations::chargeFor($subscription, $plan, $cycle), 'date' => $day($nextDate)] : null,
             'modules_off'   => $modulesOff,
+            'addon_offers'  => $offers,
             'exceeded'      => $exceeded,
             'blocked'       => $blocked,
             'message'       => $kind === 'scheduled' && !$blocked && !$paidPeriod ? "El plan {$plan->name} empieza cuando pagues el próximo periodo." : self::message($kind, $plan, $immediate, $blocked, $exceeded, $transfer),

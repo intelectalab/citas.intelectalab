@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_BRAND } from '@/lib/brand';
 import { labelClass } from '@/app/components/ui/forms/styles';
 import { useState, useEffect } from 'react';
 import Select from '@/app/components/common/Select';
@@ -40,7 +41,7 @@ const EMPTY_FORM = {
   short_name: '',
   slug: '',
   description: '',
-  color: '#3C7DC4',
+  color: DEFAULT_BRAND.accent,
   sort_order: 0,
   status: 'active',
   group: '',
@@ -83,7 +84,7 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
         short_name: initialData.short_name || '',
         slug: initialData.slug || '',
         description: initialData.description || '',
-        color: initialData.color || '#3C7DC4',
+        color: initialData.color || DEFAULT_BRAND.accent,
         sort_order: initialData.sort_order ?? 0,
         status: initialData.status || 'active',
         group: initialData.group || '',

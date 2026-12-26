@@ -37,6 +37,8 @@ class Restorer
 
     public const PORTAL_COLUMNS = ['password_hash', 'portal_enabled', 'must_change_password', 'password_changed_at', 'last_login_at', 'failed_logins', 'locked_until'];
 
+    public const LIVE_COLUMNS = ['marketing_campaigns' => ['reserved_amount' => 0]];
+
     public const COUNTERS = ['invoice_series' => 'next_number', 'tenant_sequences' => 'next_value'];
 
     public const FROZEN_TABLES = ['complaints'];
@@ -400,6 +402,10 @@ class Restorer
                 $value = $userColumns[$column] ? $actorId : null;
             }
 
+            if (isset(self::LIVE_COLUMNS[$table][$column])) {
+                $value = self::LIVE_COLUMNS[$table][$column];
+            }
+
             if (is_bool($value) && $info['type'] !== 'boolean') {
                 $value = $value ? 'true' : 'false';
             }
@@ -416,7 +422,7 @@ class Restorer
         $sets = [];
 
         foreach ($columns as $column) {
-            if ($column === 'tenant_id' || in_array($column, $pk, true) || ($table === 'customers' && in_array($column, self::PORTAL_COLUMNS, true))) {
+            if ($column === 'tenant_id' || in_array($column, $pk, true) || ($table === 'customers' && in_array($column, self::PORTAL_COLUMNS, true)) || isset(self::LIVE_COLUMNS[$table][$column])) {
                 continue;
             }
 

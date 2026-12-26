@@ -81,19 +81,19 @@ test('2. Agendar una cita desde la agenda', async ({ page, request }, info) => {
   }
   await page.getByRole('button', { name: 'Nueva cita' }).click();
 
-  await page.getByRole('textbox', { name: 'Buscar cliente' }).fill(who.name);
-  await page.getByRole('button', { name: new RegExp(`^${who.name}`) }).click();
+  await page.getByRole('combobox', { name: 'Buscar cliente' }).fill(who.name);
+  await page.locator('[data-customer]', { hasText: who.name }).click();
   await page.getByRole('combobox', { name: 'Servicio *' }).click();
   await page.getByRole('option', { name: /(^|› )Corte de dama ·/ }).click();
 
   const slot = page.locator('form').last().locator('[data-slots] button[aria-pressed]').first();
   await expect(slot).toBeVisible();
-  const time = (await slot.textContent())!.trim();
+  const time = (await slot.textContent())!.trim().slice(0, 5);
   await slot.click();
-  await expect(page.getByRole('button', { name: 'Hora de la cita' })).toHaveText(time);
+  await expect(page.locator('[data-picked-summary]')).toContainText(time);
 
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/appointments') && r.request().method() === 'POST');
-  await page.getByRole('button', { name: 'Agendar cita' }).click();
+  await page.getByRole('button', { name: 'Agendar', exact: true }).click();
   expect((await saved).status()).toBe(201);
 
   await showWholeTeam(page);

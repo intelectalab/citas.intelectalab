@@ -38,7 +38,7 @@ function files(dir) {
 
 function localOnlyReads() {
   console.log('\n=== Pruebas que leen carpetas que no se suben');
-  const local = /(Correcciones|PROTOTIPO|Documentaci[oó]n|Respaldos)\//;
+  const local = /(Correcciones|Actualizaciones|PROTOTIPO|Documentaci[oó]n|Respaldos)\//;
   const found = [...files(join(api, 'tests')), ...files(join(e2e, 'tests'))]
     .filter((path) => /\.(php|ts)$/.test(path))
     .filter((path) => {

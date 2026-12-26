@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Loader2, PowerOff } from 'lucide-react';
+import { AlertTriangle, Loader2, PackagePlus, PowerOff } from 'lucide-react';
+import OptionCard from '@/app/components/common/OptionCard';
 import { api } from '@/lib/axios';
 import { apiError, formatDate } from '@/features/appointments/appointments';
 import { money } from '@/features/sales/sales';
@@ -10,7 +11,7 @@ import type { FacturacionSchemas } from '@/types/panel';
 
 const longDate = (date: string | null | undefined) => (date ? formatDate(date, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 
-export default function PlanChangePreview({ planId, cycle, onPreview }: { planId: string; cycle: 'monthly' | 'yearly'; onPreview?: (preview: PlanPreview | null) => void }) {
+export default function PlanChangePreview({ planId, cycle, onPreview, addons = [], onAddons }: { planId: string; cycle: 'monthly' | 'yearly'; onPreview?: (preview: PlanPreview | null) => void; addons?: string[]; onAddons?: (ids: string[]) => void }) {
   const [preview, setPreview] = useState<PlanPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -37,6 +38,7 @@ export default function PlanChangePreview({ planId, cycle, onPreview }: { planId
   if (!preview || preview.kind === 'same') return null;
 
   const currency = preview.plan.currency;
+  const extra = (preview.addon_offers ?? []).filter((offer) => addons.includes(offer.id)).reduce((sum, offer) => sum + Number(offer.price), 0);
 
   return (
     <div className={`rounded-xl border px-4 py-3 space-y-2 text-sm ${preview.blocked ? 'border-rose-200 bg-rose-50' : 'border-slate-200 bg-slate-50'}`} data-plan-preview={preview.kind}>
@@ -58,7 +60,8 @@ export default function PlanChangePreview({ planId, cycle, onPreview }: { planId
           {preview.next_charge && (
             <div>
               <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Próximo cobro</span>
-              <span className="block text-lg font-black text-brand-ink tabular-nums" data-preview-next>{money(preview.next_charge.amount, currency)}</span>
+              <span className="block text-lg font-black text-brand-ink tabular-nums" data-preview-next>{money(Number(preview.next_charge.amount) + extra, currency)}</span>
+              {extra > 0 && <span className="block text-xs text-slate-500">Con el complemento</span>}
               {preview.next_charge.date && <span className="block text-xs text-slate-500">El {longDate(preview.next_charge.date)}</span>}
             </div>
           )}
@@ -90,6 +93,25 @@ export default function PlanChangePreview({ planId, cycle, onPreview }: { planId
         <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-preview-modules>
           <span className="flex items-center gap-1.5 font-bold"><PowerOff size={13} /> Se apagan con este plan</span>
           <span className="block mt-1">{preview.modules_off.map((m) => m.name).join(', ')}. Lo que ya registraste ahí se guarda y vuelve a verse si subes de plan otra vez.</span>
+        </div>
+      )}
+
+      {onAddons && !preview.blocked && (preview.addon_offers ?? []).length > 0 && (
+        <div className="space-y-2" data-preview-offers>
+          <span className="flex items-center gap-1.5 text-xs font-bold text-brand-ink"><PackagePlus size={13} /> Puedes conservarlo con un complemento</span>
+          {(preview.addon_offers ?? []).map((offer) => {
+            const on = addons.includes(offer.id);
+            return (
+              <OptionCard key={offer.id} type="button" role="checkbox" aria-checked={on} selected={on} data-preview-offer={offer.id} onClick={() => onAddons(on ? addons.filter((id) => id !== offer.id) : [...addons, offer.id])} className="w-full text-left rounded-xl border px-3 py-2.5 bg-white">
+                <span className="flex items-center justify-between gap-3">
+                  <span className="text-sm font-bold text-brand-ink">{offer.name}</span>
+                  <span className="text-sm font-black text-brand-ink tabular-nums whitespace-nowrap">{money(offer.price, offer.currency)} {cycle === 'yearly' ? 'al año' : 'al mes'}</span>
+                </span>
+                {offer.description && <span className="block text-xs text-slate-500 mt-0.5">{offer.description}</span>}
+              </OptionCard>
+            );
+          })}
+          <p className="text-xs text-slate-500">Se suma a tu próximo cobro junto con el plan nuevo.</p>
         </div>
       )}
     </div>

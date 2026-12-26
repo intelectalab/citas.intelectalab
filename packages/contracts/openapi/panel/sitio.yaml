@@ -17,6 +17,127 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SiteData'
+  /admin/site/images:
+    get:
+      operationId: adminSiteImages
+      summary: Fotos del sitio por lugar
+      responses:
+        '200':
+          description: Fotos del sitio por lugar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteImagesData'
+  /admin/site/images/{slot}:
+    post:
+      operationId: adminSiteImageUpload
+      summary: Cambia la foto de un lugar
+      parameters:
+        - in: path
+          name: slot
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Cambia la foto de un lugar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteImageSaved'
+    put:
+      operationId: adminSiteImageFrame
+      summary: Guarda el encuadre y la descripción de una foto
+      parameters:
+        - in: path
+          name: slot
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                focus_x:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                focus_y:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                alt:
+                  type: string
+                  nullable: true
+                  maxLength: 160
+      responses:
+        '200':
+          description: Guarda el encuadre y la descripción de una foto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteImage'
+    delete:
+      operationId: adminSiteImageRestore
+      summary: Vuelve a la foto original
+      parameters:
+        - in: path
+          name: slot
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Vuelve a la foto original
+  /admin/site/colors:
+    get:
+      operationId: adminSiteColors
+      summary: Colores de la plataforma y de los rubros
+      responses:
+        '200':
+          description: Colores de la plataforma y de los rubros
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteColorsData'
+    put:
+      operationId: adminSiteColorsSave
+      summary: Guarda los colores; nulo vuelve a los originales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                platform:
+                  allOf:
+                    - $ref: '#/components/schemas/ColorPair'
+                  nullable: true
+                rubros:
+                  type: object
+                  additionalProperties:
+                    allOf:
+                      - $ref: '#/components/schemas/ColorPair'
+                    nullable: true
+      responses:
+        '200':
+          description: Guarda los colores; nulo vuelve a los originales
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteColorsData'
   /web/rubros/{slug}:
     get:
       operationId: webBusinessType
@@ -407,6 +528,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WebLeadDetail'
+    put:
+      operationId: adminWebLeadUpdate
+      summary: Cambia los datos del interesado
+      parameters:
+        - in: path
+          name: lead
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambia los datos del interesado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebLeadDetail'
   /admin/web/leads/{lead}/stage:
     put:
       operationId: adminWebLeadStage
@@ -424,6 +561,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WebLeadDetail'
+        '409':
+          description: Otra persona ya movió la tarjeta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadStageConflict'
   /admin/web/leads/{lead}/notes:
     post:
       operationId: adminWebLeadNote
@@ -441,6 +584,200 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WebLeadDetail'
+  /admin/web/leads/results:
+    get:
+      operationId: adminWebLeadResults
+      summary: Resultados por canal, motivo, tiempo y responsable
+      responses:
+        '200':
+          description: Resultados por canal, motivo, tiempo y responsable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadResults'
+  /admin/web/leads/settings:
+    get:
+      operationId: adminWebLeadSettings
+      summary: Ajustes de Interesados
+      responses:
+        '200':
+          description: Ajustes de Interesados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadSettingsData'
+    put:
+      operationId: adminWebLeadSettingsSave
+      summary: Guarda los ajustes de Interesados
+      responses:
+        '200':
+          description: Guarda los ajustes de Interesados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadSettingsData'
+  /admin/web/leads/{lead}/activity:
+    get:
+      operationId: adminWebLeadActivity
+      summary: Actividad del interesado
+      parameters:
+        - in: path
+          name: lead
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Actividad del interesado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadActivityList'
+    post:
+      operationId: adminWebLeadRecord
+      summary: Anota o envía un contacto
+      parameters:
+        - in: path
+          name: lead
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Anota o envía un contacto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebLeadDetail'
+  /admin/web/leads/{lead}/tasks:
+    get:
+      operationId: adminWebLeadTasks
+      summary: Tareas del interesado
+      parameters:
+        - in: path
+          name: lead
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tareas del interesado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadTaskItems'
+    post:
+      operationId: adminWebLeadTaskStore
+      summary: Agrega una tarea
+      parameters:
+        - in: path
+          name: lead
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Agrega una tarea
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadTask'
+  /admin/web/leads/{lead}/proposals:
+    get:
+      operationId: adminWebLeadProposals
+      summary: Propuestas del interesado
+      parameters:
+        - in: path
+          name: lead
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Propuestas del interesado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadProposalItems'
+    post:
+      operationId: adminWebLeadProposalStore
+      summary: Crea una propuesta o solo la calcula
+      parameters:
+        - in: path
+          name: lead
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Crea una propuesta o solo la calcula
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadProposalCreated'
+        '200':
+          description: Solo el cálculo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadProposalQuote'
+  /admin/web/lead-tasks:
+    get:
+      operationId: adminWebLeadTasksAll
+      summary: Tareas de todos los interesados
+      responses:
+        '200':
+          description: Tareas de todos los interesados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadTasksList'
+  /admin/web/lead-tasks/{task}:
+    put:
+      operationId: adminWebLeadTaskUpdate
+      summary: Cambia o termina una tarea
+      parameters:
+        - in: path
+          name: task
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cambia o termina una tarea
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadTask'
+    delete:
+      operationId: adminWebLeadTaskDestroy
+      summary: Elimina una tarea
+      parameters:
+        - in: path
+          name: task
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Elimina una tarea
+  /web/proposals/{token}:
+    get:
+      operationId: webProposal
+      summary: Una propuesta abierta desde su enlace
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Una propuesta abierta desde su enlace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebProposal'
 components:
   schemas:
     WebMessage:
@@ -448,6 +785,8 @@ components:
       required: [message]
       properties:
         message:
+          type: string
+        summary:
           type: string
     WebCouponCheck:
       type: object
@@ -549,16 +888,18 @@ components:
           $ref: '#/components/schemas/PlanCoupon'
     WebLeadsList:
       type: object
-      required: [ready, items, stages, sources, business_types]
+      required: [ready, columns, summary, stages, sources, heard_from, business_types, channels, owners, plans, lost_reasons]
       properties:
         ready:
           type: boolean
         message:
           type: string
-        items:
+        columns:
           type: array
           items:
-            $ref: '#/components/schemas/WebLead'
+            $ref: '#/components/schemas/LeadColumn'
+        summary:
+          $ref: '#/components/schemas/LeadSummary'
         stages:
           type: array
           items:
@@ -567,20 +908,616 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Option'
+        heard_from:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
         business_types:
           type: array
           items:
             $ref: '#/components/schemas/Option'
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        owners:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadTeamOption'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadPlanOption'
+        lost_reasons:
+          type: array
+          items:
+            type: string
     WebLeadDetail:
       type: object
-      required: [lead, events]
+      required: [lead, events, next_cursor, tasks, proposals, writing]
       properties:
+        message:
+          type: string
         lead:
           $ref: '#/components/schemas/WebLead'
         events:
           type: array
           items:
             $ref: '#/components/schemas/LeadEvent'
+        next_cursor:
+          type: string
+          nullable: true
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadTask'
+        proposals:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadProposal'
+        writing:
+          $ref: '#/components/schemas/LeadWriting'
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        heard_from:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        business_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        owners:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadTeamOption'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadPlanOption'
+        lost_reasons:
+          type: array
+          items:
+            type: string
+    LeadTaskShort:
+      type: object
+      required: [id, title, due_at, owner_id]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        due_at:
+          type: string
+        owner_id:
+          type: string
+          nullable: true
+    LeadTask:
+      type: object
+      required: [id, lead_id, lead_name, lead_business, lead_type, title, due_at, owner_id, owner_name, done_at, created_by]
+      properties:
+        id:
+          type: string
+        lead_id:
+          type: string
+        lead_name:
+          type: string
+        lead_business:
+          type: string
+          nullable: true
+        lead_type:
+          type: string
+          nullable: true
+        title:
+          type: string
+        due_at:
+          type: string
+        owner_id:
+          type: string
+          nullable: true
+        owner_name:
+          type: string
+          nullable: true
+        done_at:
+          type: string
+          nullable: true
+        created_by:
+          type: string
+          nullable: true
+    LeadTaskCounts:
+      type: object
+      required: [overdue, today, next]
+      properties:
+        overdue:
+          type: number
+        today:
+          type: number
+        next:
+          type: number
+    LeadTasksList:
+      type: object
+      required: [items, next_cursor, counts]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadTask'
+        next_cursor:
+          type: string
+          nullable: true
+        counts:
+          $ref: '#/components/schemas/LeadTaskCounts'
+    LeadTaskItems:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadTask'
+    LeadProposal:
+      type: object
+      required: [id, plan_id, plan_name, cycle, coupon_code, amount, currency, currency_symbol, channel, expires_at, seen_at, used_at, created_at, state]
+      properties:
+        id:
+          type: string
+        plan_id:
+          type: string
+        plan_name:
+          type: string
+        cycle:
+          type: string
+          enum: [monthly, yearly]
+        coupon_code:
+          type: string
+          nullable: true
+        amount:
+          type: string
+        currency:
+          type: string
+        currency_symbol:
+          type: string
+        channel:
+          type: string
+          enum: [whatsapp, email, link]
+        expires_at:
+          type: string
+        seen_at:
+          type: string
+          nullable: true
+        used_at:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        state:
+          type: string
+          enum: [sent, seen, used, expired]
+    LeadProposalItems:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadProposal'
+    LeadProposalQuote:
+      type: object
+      required: [plan_id, plan_name, cycle, price, discount, amount, currency, currency_symbol, coupon_text]
+      properties:
+        plan_id:
+          type: string
+        plan_name:
+          type: string
+        cycle:
+          type: string
+          enum: [monthly, yearly]
+        price:
+          type: string
+        discount:
+          type: string
+        amount:
+          type: string
+        currency:
+          type: string
+        currency_symbol:
+          type: string
+        coupon_text:
+          type: string
+          nullable: true
+    LeadProposalCreated:
+      type: object
+      required: [plan_id, plan_name, cycle, price, discount, amount, currency, currency_symbol, coupon_text, id, url, expires_at, sent, message]
+      properties:
+        plan_id:
+          type: string
+        plan_name:
+          type: string
+        cycle:
+          type: string
+          enum: [monthly, yearly]
+        price:
+          type: string
+        discount:
+          type: string
+        amount:
+          type: string
+        currency:
+          type: string
+        currency_symbol:
+          type: string
+        coupon_text:
+          type: string
+          nullable: true
+        id:
+          type: string
+        url:
+          type: string
+        expires_at:
+          type: string
+        sent:
+          type: boolean
+        message:
+          type: string
+    WebProposal:
+      type: object
+      required: [state, plan_id, plan_name, cycle, price, amount, currency_symbol, coupon_text, expires_at]
+      properties:
+        state:
+          type: string
+          enum: [valid, used, expired, changed]
+        plan_id:
+          type: string
+          nullable: true
+        plan_name:
+          type: string
+          nullable: true
+        cycle:
+          type: string
+          enum: [monthly, yearly]
+        price:
+          type: string
+          nullable: true
+        amount:
+          type: string
+          nullable: true
+        currency_symbol:
+          type: string
+        coupon_text:
+          type: string
+          nullable: true
+        expires_at:
+          type: string
+    LeadTeamOption:
+      type: object
+      required: [value, label, admin, phone]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+        admin:
+          type: boolean
+        phone:
+          type: boolean
+    LeadPlanOption:
+      type: object
+      required: [value, label, price_monthly, price_yearly, symbol]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+        price_monthly:
+          type: number
+        price_yearly:
+          type: number
+        symbol:
+          type: string
+    LeadTemplate:
+      type: object
+      required: [name, body]
+      properties:
+        name:
+          type: string
+        body:
+          type: string
+    LeadWaTemplate:
+      type: object
+      required: [name, language, body, params]
+      properties:
+        name:
+          type: string
+        language:
+          type: string
+        body:
+          type: string
+        params:
+          type: number
+    LeadWriting:
+      type: object
+      required: [whatsapp, window, email, product, templates, texts]
+      properties:
+        whatsapp:
+          type: boolean
+        window:
+          type: boolean
+        email:
+          type: boolean
+        product:
+          type: string
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadWaTemplate'
+        texts:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadTemplate'
+    LeadColumn:
+      type: object
+      required: [stage, label, count, value, items, next_cursor]
+      properties:
+        stage:
+          type: string
+          enum: [new, contacted, demo, trial, paid, lost]
+        label:
+          type: string
+        count:
+          type: number
+        value:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebLead'
+        next_cursor:
+          type: string
+          nullable: true
+    LeadSummary:
+      type: object
+      required: [open, monthly_value, currency_symbol, late_tasks, without_task, paid_rate, paid_days]
+      properties:
+        open:
+          type: number
+        monthly_value:
+          type: string
+        currency_symbol:
+          type: string
+        late_tasks:
+          type: number
+        without_task:
+          type: number
+        paid_rate:
+          type: number
+          nullable: true
+        paid_days:
+          type: number
+    WebLeadsPage:
+      type: object
+      required: [data, total, current_page, per_page, last_page]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebLead'
+        total:
+          type: number
+        current_page:
+          type: number
+        per_page:
+          type: number
+        last_page:
+          type: number
+    LeadActivityList:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadEvent'
+        next_cursor:
+          type: string
+          nullable: true
+    LeadStageConflict:
+      type: object
+      required: [message, code, lead]
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+        lead:
+          $ref: '#/components/schemas/WebLead'
+    LeadLostReason:
+      type: object
+      required: [reason, total]
+      properties:
+        reason:
+          type: string
+        total:
+          type: number
+    LeadDuration:
+      type: object
+      required: [key, label, hours, leads]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        hours:
+          type: number
+          nullable: true
+        leads:
+          type: number
+    LeadOwnerResult:
+      type: object
+      required: [owner_id, name, active, demos, sales]
+      properties:
+        owner_id:
+          type: string
+          nullable: true
+        name:
+          type: string
+        active:
+          type: number
+        demos:
+          type: number
+        sales:
+          type: number
+    LeadFunnelStep:
+      type: object
+      required: [key, label, value, rate]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        value:
+          type: number
+        rate:
+          type: number
+          nullable: true
+    LeadResults:
+      type: object
+      required: [funnel, from, to, channels, lost_reasons, durations, owners]
+      properties:
+        funnel:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadFunnelStep'
+        from:
+          type: string
+        to:
+          type: string
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/FunnelGroup'
+        lost_reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadLostReason'
+        durations:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadDuration'
+        owners:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadOwnerResult'
+    LeadPoints:
+      type: object
+      required: [demo, trial, responded, team, plan, idle]
+      properties:
+        demo:
+          type: number
+        trial:
+          type: number
+        responded:
+          type: number
+        team:
+          type: number
+        plan:
+          type: number
+        idle:
+          type: number
+    LeadAttention:
+      type: object
+      required: [days, from, to]
+      properties:
+        days:
+          type: array
+          items:
+            type: number
+        from:
+          type: string
+        to:
+          type: string
+    LeadSettings:
+      type: object
+      required: [points, team_min, plan_min, idle_days, hot_from, warm_from, lost_reasons, lost_reminder_days, proposal_days, proposal_task_days, attention, demo_wait_hours, templates]
+      properties:
+        points:
+          $ref: '#/components/schemas/LeadPoints'
+        team_min:
+          type: number
+        plan_min:
+          type: number
+          nullable: true
+        idle_days:
+          type: number
+        hot_from:
+          type: number
+        warm_from:
+          type: number
+        lost_reasons:
+          type: array
+          items:
+            type: string
+        lost_reminder_days:
+          type: number
+        proposal_days:
+          type: number
+        proposal_task_days:
+          type: number
+        attention:
+          $ref: '#/components/schemas/LeadAttention'
+        demo_wait_hours:
+          type: number
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadTemplate'
+    LeadRecipients:
+      type: object
+      required: [mode, user_id, whatsapp, email]
+      properties:
+        mode:
+          type: string
+          enum: [person, turns]
+        user_id:
+          type: string
+          nullable: true
+        whatsapp:
+          type: boolean
+        email:
+          type: boolean
+    LeadChannelsReady:
+      type: object
+      required: [whatsapp, email]
+      properties:
+        whatsapp:
+          type: boolean
+        email:
+          type: boolean
+    LeadSettingsData:
+      type: object
+      required: [settings, recipients, team, channels]
+      properties:
+        settings:
+          $ref: '#/components/schemas/LeadSettings'
+        recipients:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/LeadRecipients'
+        team:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadTeamOption'
+        channels:
+          $ref: '#/components/schemas/LeadChannelsReady'
     PublicPlan:
       type: object
       required: [id, name, price_monthly]
@@ -931,6 +1868,108 @@ components:
               type: string
             updated_at:
               type: string
+    ColorPair:
+      type: object
+      required: [dark, accent]
+      properties:
+        dark: {type: string}
+        accent: {type: string}
+    ColorTones:
+      type: object
+      required: [dark, accent, soft, on_dark, on_accent]
+      properties:
+        dark: {type: string}
+        accent: {type: string}
+        soft: {type: string}
+        on_dark: {type: string}
+        on_accent: {type: string}
+    SiteImagePublic:
+      type: object
+      required: [url, srcset, kind, custom, focus_x, focus_y, alt]
+      properties:
+        url: {type: string, nullable: true}
+        srcset: {type: string, nullable: true}
+        kind: {type: string, enum: [photo, drawing, none]}
+        custom: {type: boolean}
+        focus_x: {type: integer}
+        focus_y: {type: integer}
+        alt: {type: string, nullable: true}
+    SiteImage:
+      type: object
+      required: [slot, label, place, group, min_width, min_height, url, srcset, kind, custom, focus_x, focus_y, alt]
+      properties:
+        slot: {type: string}
+        label: {type: string}
+        place: {type: string}
+        group: {type: string}
+        min_width: {type: integer}
+        min_height: {type: integer}
+        url: {type: string, nullable: true}
+        srcset: {type: string, nullable: true}
+        kind: {type: string, enum: [photo, drawing, none]}
+        custom: {type: boolean}
+        focus_x: {type: integer}
+        focus_y: {type: integer}
+        alt: {type: string, nullable: true}
+    SiteImageSaved:
+      type: object
+      required: [slot, label, place, group, min_width, min_height, url, srcset, kind, custom, focus_x, focus_y, alt, notice]
+      properties:
+        slot: {type: string}
+        label: {type: string}
+        place: {type: string}
+        group: {type: string}
+        min_width: {type: integer}
+        min_height: {type: integer}
+        url: {type: string, nullable: true}
+        srcset: {type: string, nullable: true}
+        kind: {type: string, enum: [photo, drawing, none]}
+        custom: {type: boolean}
+        focus_x: {type: integer}
+        focus_y: {type: integer}
+        alt: {type: string, nullable: true}
+        notice: {type: string, nullable: true}
+    SiteImagesData:
+      type: object
+      required: [groups, items]
+      properties:
+        groups: {type: array, items: {type: object, required: [key, title, hint], properties: {key: {type: string}, title: {type: string}, hint: {type: string, nullable: true}}}}
+        items: {type: array, items: {$ref: '#/components/schemas/SiteImage'}}
+    SiteColorsPlatform:
+      type: object
+      required: [dark, accent, soft, on_dark, on_accent, menu, custom, legacy, original]
+      properties:
+        dark: {type: string}
+        accent: {type: string}
+        soft: {type: string}
+        on_dark: {type: string}
+        on_accent: {type: string}
+        menu: {type: string}
+        custom: {type: boolean}
+        legacy: {type: boolean}
+        original: {$ref: '#/components/schemas/ColorPair'}
+    SiteColorsRubro:
+      type: object
+      required: [dark, accent, soft, on_dark, on_accent, name, custom, original, tenants]
+      properties:
+        dark: {type: string}
+        accent: {type: string}
+        soft: {type: string}
+        on_dark: {type: string}
+        on_accent: {type: string}
+        name: {type: string}
+        custom: {type: boolean}
+        original: {type: object, nullable: true, required: [dark, accent], properties: {dark: {type: string}, accent: {type: string}}}
+        tenants: {type: integer}
+    SiteColorsData:
+      type: object
+      required: [platform, rubros, combos]
+      properties:
+        platform: {$ref: '#/components/schemas/SiteColorsPlatform'}
+        rubros: {type: object, additionalProperties: {$ref: '#/components/schemas/SiteColorsRubro'}}
+        combos: {type: array, items: {type: object, required: [name, dark, accent], properties: {name: {type: string}, dark: {type: string}, accent: {type: string}}}}
+        adjusted: {type: array, items: {type: string}}
+        similar: {type: array, items: {type: string}}
     WebBusinessType:
       type: object
       required: [slug, name, short_name, description, icon, color, vocabulary]
@@ -950,6 +1989,8 @@ components:
         color:
           type: string
           nullable: true
+        tones:
+          $ref: '#/components/schemas/ColorTones'
         vocabulary:
           type: object
           additionalProperties:
@@ -1195,6 +2236,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WebPost'
+        images:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/SiteImagePublic'
         addons:
           type: array
           items:
@@ -1223,7 +2268,7 @@ components:
                 type: string
     WebLead:
       type: object
-      required: [id, name, email, phone, business, business_type, business_type_name, professionals, source, source_label, utm, stage, stage_label, coupon, lost_reason, tenant_id, tenant_name, trial_at, paid_at, created_at]
+      required: [id, name, email, phone, business, business_type, business_type_name, professionals, source, source_label, utm, stage, stage_label, coupon, lost_reason, tenant_id, tenant_name, trial_at, paid_at, created_at, notes, channel, channel_label, owner_id, owner_name, plan_id, plan_name, monthly_value, currency_symbol, demo_at, demo_preferred_on, demo_preferred_slot, demo_preferred_text, stage_since, days_in_stage, score, interest, interest_label, score_reasons, moves, next_task]
       properties:
         id:
           type: string
@@ -1260,7 +2305,7 @@ components:
           nullable: true
         stage:
           type: string
-          enum: [new, contacted, trial, paid, lost]
+          enum: [new, contacted, demo, trial, paid, lost]
         stage_label:
           type: string
         coupon:
@@ -1285,15 +2330,74 @@ components:
           type: string
         notes:
           type: number
+        channel:
+          type: string
+          nullable: true
+        channel_label:
+          type: string
+        owner_id:
+          type: string
+          nullable: true
+        owner_name:
+          type: string
+          nullable: true
+        plan_id:
+          type: string
+          nullable: true
+        plan_name:
+          type: string
+          nullable: true
+        monthly_value:
+          type: string
+          nullable: true
+        currency_symbol:
+          type: string
+        demo_at:
+          type: string
+          nullable: true
+        demo_preferred_on:
+          type: string
+          nullable: true
+        demo_preferred_slot:
+          type: string
+          nullable: true
+        demo_preferred_text:
+          type: string
+          nullable: true
+        stage_since:
+          type: string
+        days_in_stage:
+          type: number
+        score:
+          type: number
+        interest:
+          type: string
+          enum: [hot, warm, cold]
+          nullable: true
+        interest_label:
+          type: string
+          nullable: true
+        score_reasons:
+          type: array
+          items:
+            type: string
+        moves:
+          type: array
+          items:
+            type: string
+        next_task:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/LeadTaskShort'
     LeadEvent:
       type: object
-      required: [id, kind, from, to, from_label, to_label, body, user_name, at]
+      required: [id, kind, from, to, from_label, to_label, body, user_name, at, answered, incoming]
       properties:
         id:
           type: string
         kind:
           type: string
-          enum: [stage, note, chat]
+          enum: [stage, note, chat, call, email, whatsapp, task, proposal]
         from:
           type: string
           nullable: true
@@ -1314,6 +2418,11 @@ components:
           nullable: true
         at:
           type: string
+        answered:
+          type: boolean
+          nullable: true
+        incoming:
+          type: boolean
     Option:
       type: object
       required: [value, label]
@@ -1727,6 +2836,8 @@ components:
       type: object
       required: [business_type, others, posts]
       properties:
+        image:
+          $ref: '#/components/schemas/SiteImage'
         business_type:
           $ref: '#/components/schemas/WebBusinessType'
         others:

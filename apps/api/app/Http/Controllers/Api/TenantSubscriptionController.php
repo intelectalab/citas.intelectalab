@@ -111,6 +111,7 @@ class TenantSubscriptionController extends Controller
         $invoice = SubscriptionInvoice::with('status')->where('subscription_id', $subscription->id)->findOrFail($invoice);
         $latest = SubscriptionInvoice::where('subscription_id', $subscription->id)
             ->whereHas('status', fn ($q) => $q->where('slug', 'paid'))
+            ->whereRaw("coalesce(billing_reason, '') <> ?", [\App\Support\WalletTopups::INTENT])
             ->latest('invoice_date')->latest('created_at')->first();
 
         abort_unless($invoice->status instanceof Status && $invoice->status->slug === 'paid', 422, 'Este pago ya está anulado.');

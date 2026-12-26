@@ -449,6 +449,17 @@ export interface components {
                 };
                 slots: string[];
             }[];
+            /** @description Horarios con precio rebajado, por hora de inicio (HH:MM). Las horas que no aparecen cuestan el precio normal. */
+            offers?: {
+                [key: string]: {
+                    /** @description Precio final a esa hora. */
+                    price: number;
+                    /** @description Precio normal. */
+                    list_price: number;
+                    /** @description Porcentaje de descuento. */
+                    off_peak_percent: number;
+                };
+            };
         };
         /**
          * @description pendiente, confirmada, llegó, en atención, atendida, cancelada, no asistió.

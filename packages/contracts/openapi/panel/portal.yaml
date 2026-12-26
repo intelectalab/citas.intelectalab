@@ -580,6 +580,22 @@ components:
           type: number
         price:
           type: string
+        price_change:
+          type: object
+          required: [message]
+          properties:
+            message:
+              type: string
+              nullable: true
+            kept:
+              type: boolean
+          nullable: true
+        list_price:
+          type: string
+          nullable: true
+        off_peak_percent:
+          type: number
+          nullable: true
         service:
           type: object
           required:
@@ -1001,7 +1017,20 @@ components:
           required:
             - email
             - whatsapp
+            - marketing
           properties:
+            marketing:
+              type: object
+              required: [granted, source, at]
+              properties:
+                granted:
+                  type: boolean
+                source:
+                  type: string
+                  nullable: true
+                at:
+                  type: string
+                  nullable: true
             email:
               type: object
               required:
@@ -1370,6 +1399,21 @@ components:
         holiday:
           type: string
           nullable: true
+    OffPeakOffer:
+      type: object
+      required: [price, list_price, off_peak_percent]
+      properties:
+        price:
+          type: number
+        list_price:
+          type: number
+          nullable: true
+        off_peak_percent:
+          type: number
+          nullable: true
+        deposit_amount:
+          type: number
+          nullable: true
     PortalAvailability:
       type: object
       required:
@@ -1377,6 +1421,10 @@ components:
         - times
         - professionals
       properties:
+        offers:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/OffPeakOffer'
         date:
           type: string
         holiday:
@@ -2494,7 +2542,20 @@ components:
         - email
         - whatsapp
         - sms
+        - marketing
       properties:
+        marketing:
+          type: object
+          required: [granted, source, at]
+          properties:
+            granted:
+              type: boolean
+            source:
+              type: string
+              nullable: true
+            at:
+              type: string
+              nullable: true
         email:
           type: object
           required:

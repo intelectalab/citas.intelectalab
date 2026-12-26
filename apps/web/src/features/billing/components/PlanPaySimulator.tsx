@@ -41,16 +41,17 @@ export default function PlanPaySimulator() {
 
   if (!view) {
     return (
-      <div className="min-h-screen bg-[#F2F2F2] flex items-center justify-center px-4">
+      <div className="min-h-screen bg-app flex items-center justify-center px-4">
         <p className={`text-sm ${error ? 'text-red-600' : 'text-slate-500'}`}>{error || 'Abriendo el pago...'}</p>
       </div>
     );
   }
 
   const isCard = view.kind === 'card';
+  const isTopup = view.intent === 'topup';
 
   return (
-    <div className="min-h-screen bg-[#F2F2F2] py-10 px-4 font-sans" data-plan-pay={view.status}>
+    <div className="min-h-screen bg-app py-10 px-4 font-sans" data-plan-pay={view.status}>
       <div className="max-w-md mx-auto space-y-4">
         <p className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
           <AlertTriangle size={15} className="shrink-0 mt-0.5" />
@@ -58,9 +59,9 @@ export default function PlanPaySimulator() {
         </p>
         <section className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 space-y-4">
           <div>
-            <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isCard ? (view.intent === 'activate' ? 'Guardar tarjeta y activar el plan' : 'Guardar tarjeta para el cobro automático') : 'Pago del plan'}</span>
+            <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isCard ? (view.intent === 'activate' ? 'Guardar tarjeta y activar el plan' : 'Guardar tarjeta para el cobro automático') : isTopup ? 'Recarga de saldo' : 'Pago del plan'}</span>
             <span className="block text-3xl font-black text-brand-ink tabular-nums">{money(view.amount, view.currency)}</span>
-            <span className="block text-sm text-slate-600 mt-1">Plan {view.plan} {cycleLabel(view.billing_cycle)} · {view.company}</span>
+            <span className="block text-sm text-slate-600 mt-1">{isTopup ? view.plan : `Plan ${view.plan} ${cycleLabel(view.billing_cycle)}`} · {view.company}</span>
           </div>
           {view.status === 'pending' ? (
             <div className="space-y-2">
@@ -86,7 +87,7 @@ export default function PlanPaySimulator() {
             </div>
           )}
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-          <a href={view.back} data-sim-back className="block text-center text-sm font-semibold text-brand-accent hover:underline">Volver a mi empresa</a>
+          <a href={view.back} data-sim-back className="block text-center text-sm font-semibold text-brand-accent hover:underline">{isTopup ? 'Volver a mi saldo' : 'Volver a mi empresa'}</a>
         </section>
       </div>
     </div>

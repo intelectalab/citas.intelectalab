@@ -25,7 +25,10 @@ class Marketplace
 
     public const ZONE_NAME = 'Lima Moderna';
 
-    public const OPEN_LISTINGS = 30;
+    public static function openListings(): int
+    {
+        return max(1, (int) config('marketplace.open_listings', 30));
+    }
 
     public const OPEN_GROUPS = 3;
 

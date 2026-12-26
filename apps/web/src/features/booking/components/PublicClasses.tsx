@@ -16,6 +16,7 @@ interface PublicClassesProps {
   slug: string;
   documentTypes: { id: string; name: string; value: string | null }[];
   privacyHtml: string | null;
+  marketingText?: string | null;
   dependentLabel: string;
   matchByPhone?: boolean;
   ask?: GuestAsk;
@@ -30,7 +31,7 @@ const dayLabel = (date: string) => {
 
 const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(16)}0000-0000-4000-8000-000000000000`.slice(0, 36));
 
-export default function PublicClasses({ slug, documentTypes, privacyHtml, dependentLabel, matchByPhone = true, ask = { email: false, document: false }, heardFromOptions = [], captchaSiteKey = null }: PublicClassesProps) {
+export default function PublicClasses({ slug, documentTypes, privacyHtml, marketingText = null, dependentLabel, matchByPhone = true, ask = { email: false, document: false }, heardFromOptions = [], captchaSiteKey = null }: PublicClassesProps) {
   const [classes, setClasses] = useState<PortalClass[] | null>(null);
   const [kind, setKind] = useState('');
   const [chosen, setChosen] = useState<PortalClass | null>(null);
@@ -63,7 +64,7 @@ export default function PublicClasses({ slug, documentTypes, privacyHtml, depend
     setError('');
     try {
       setBusy(true);
-      const res = await api.post<ReservaSchemas['PublicClassEnrolled']>(`/public/booking/${slug}/classes/${chosen.id}/enroll`, { ...guest, marketing: guest.email.trim() !== '' && guest.marketing, type_document_id: guest.type_document_id || null, heard_from: guest.heard_from || null, request_key: requestKey, ...(captcha ? { turnstile_token: captcha } : {}) });
+      const res = await api.post<ReservaSchemas['PublicClassEnrolled']>(`/public/booking/${slug}/classes/${chosen.id}/enroll`, { ...guest, type_document_id: guest.type_document_id || null, heard_from: guest.heard_from || null, request_key: requestKey, ...(captcha ? { turnstile_token: captcha } : {}) });
       setDone(res.data?.message ?? 'Listo.');
       setChosen(null);
       setCaptcha('');
@@ -99,7 +100,7 @@ export default function PublicClasses({ slug, documentTypes, privacyHtml, depend
             <span className="block font-bold text-brand-ink">{chosen.title}</span>
             <span className="block text-xs text-slate-600 first-letter:uppercase">{dayLabel(chosen.date)} · {chosen.time}–{chosen.end_time}{chosen.branch ? ` · ${chosen.branch.name}` : ''}</span>
           </div>
-          <GuestFields value={guest} onChange={setGuest} documentTypes={documentTypes} dependents={{ enabled: false, required: false }} dependentLabel={dependentLabel} privacyHtml={privacyHtml} matchByPhone={matchByPhone} ask={ask} heardFromOptions={heardFromOptions} />
+          <GuestFields value={guest} onChange={setGuest} documentTypes={documentTypes} dependents={{ enabled: false, required: false }} dependentLabel={dependentLabel} privacyHtml={privacyHtml} marketingText={marketingText} matchByPhone={matchByPhone} ask={ask} heardFromOptions={heardFromOptions} />
           <TurnstileBox siteKey={captchaSiteKey} onToken={setCaptcha} onUnavailable={() => setCaptchaDown(true)} resetKey={captchaRound} />
           {error && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">{error}</p>}
           <div className="flex justify-end gap-3">

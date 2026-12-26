@@ -160,7 +160,7 @@ export default function RubroPageEditor({ slug }: { slug: string }) {
 
       <section className={card} data-rubro-image>
         <SectionTitle>Imagen</SectionTitle>
-        <p className="text-xs text-slate-500">Se ve junto al título y cuando alguien comparte la página. PNG, JPG o WEBP de hasta 3 MB; ideal 1200×630 px. Se guarda al elegirla.</p>
+        <p className="text-xs text-slate-500">Se ve junto al título y cuando alguien comparte la página. PNG, JPG o WEBP de hasta 10 MB; mejor de 1200×900 px o más. Se guarda al elegirla. El encuadre se ajusta en <Link href="/admin/site/images" className="font-semibold text-brand-accent hover:text-brand-ink">Fotos del sitio</Link>.</p>
         {data.image_url && <img src={data.image_url} alt="" className="w-full max-w-md aspect-[1200/630] object-cover rounded-xl border border-slate-200" />}
         <div className="flex flex-wrap gap-2">
           <input ref={fileRef} type="file" aria-label="Imagen de la página" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />

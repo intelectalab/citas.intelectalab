@@ -29,7 +29,7 @@
 <body>
     <div class="header">
         @if ($logo)<div class="logo"><img src="{{ $logo }}" alt=""></div>@endif
-        <div class="kicker">Lista exportada</div>
+        <div class="kicker">{{ $kicker ?? 'Lista exportada' }}</div>
         <h1>{{ $title }}</h1>
         <div class="company">{{ $company }}</div>
         <div style="clear: both;"></div>

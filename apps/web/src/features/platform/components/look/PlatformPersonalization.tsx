@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ImagePlus, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronRight, ImagePlus, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
 import Button from '@/app/components/common/Button';
 import DateField from '@/app/components/common/DateField';
 import OptionCard from '@/app/components/common/OptionCard';
@@ -14,7 +15,7 @@ import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { api } from '@/lib/axios';
 import type { PlataformaSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
-import { DEFAULT_BRAND, checkAccent, checkPrimary, initials, paletteFromImage, resolveColors, textOn, type LogoPalette } from '@/lib/brand';
+import { checkPrimary, initials, paletteFromImage, type LogoPalette } from '@/lib/brand';
 import { LOOK_DEFAULTS, PLATFORM_DEFAULTS, usePlatform, type PlatformConfig, type PlatformLook } from '@/hooks/usePlatform';
 import ColorField from '@/features/personalization/components/ColorField';
 import { LOGIN_BACKGROUNDS } from '../../loginPatterns';
@@ -33,7 +34,7 @@ type MaintenanceDraft = { message: string; startDate: string; startTime: string;
 
 const SECTIONS: { id: Section; label: string; files: FileName[] }[] = [
   { id: 'brand', label: 'Marca y colores', files: ['logo', 'logo-dark'] },
-  { id: 'landing', label: 'Portada', files: ['landing'] },
+  { id: 'landing', label: 'Portada', files: [] },
   { id: 'login', label: 'Ingreso', files: ['login'] },
   { id: 'maintenance', label: 'Aviso de mantenimiento', files: [] },
 ];
@@ -46,9 +47,6 @@ const PAGES: Record<Section, PreviewPage[]> = {
 };
 
 const PROGRESS_PRESETS = ['#10B981', '#01C6BC', '#0EA5E9', '#8B5CF6', '#F59E0B', '#EC4899'];
-const PRIMARY_PRESETS = ['#002D5A', '#1D4F91', '#0F766E', '#15803D', '#9F1239', '#7C3AED', '#B45309', '#334155'];
-const ACCENT_PRESETS = ['#01C6BC', '#D97706', '#0E7490', '#16A34A', '#DB2777', '#6D28D9', '#C2410C', '#475569'];
-const MENU_PRESETS = ['#001F3E', '#111827', '#1E293B', '#0F2A24', '#2E1065', '#3B0A18', '#F8FAFC', '#FFFFFF'];
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const splitIso = (iso: string | null) => {
@@ -75,6 +73,13 @@ const toMaintenance = (data: LookData): MaintenanceDraft => {
   const end = splitIso(data.look.maintenance.ends_at);
   return { message: data.look.maintenance.message ?? '', startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time };
 };
+
+const LinkCard = ({ href, title, text }: { href: string; title: string; text: string }) => (
+  <Link href={href} data-look-link={href} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 px-4 py-3 hover:border-slate-400">
+    <span><span className="block text-sm font-semibold text-brand-ink">{title}</span><span className="block text-xs text-slate-600">{text}</span></span>
+    <ChevronRight size={18} className="shrink-0 text-slate-500" />
+  </Link>
+);
 
 const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
   const image = new Image();
@@ -240,6 +245,25 @@ export default function PlatformPersonalization() {
     }
   };
 
+  const applyPalette = async () => {
+    if (!suggestion?.colors) return;
+    try {
+      setBusy(true);
+      setError('');
+      await api.put('/admin/site/colors', { platform: { dark: suggestion.colors.primary, accent: suggestion.colors.accent } });
+      const res = await api.get<LookData>('/admin/personalization');
+      setData(res.data);
+      setBrand((c) => (c ? { ...c, primary: res.data.look.brand.primary, accent: res.data.look.brand.accent, menu: res.data.look.brand.menu, soft: res.data.look.brand.soft, pair: res.data.look.brand.pair } : c));
+      await refreshPublic();
+      setSuggestion(null);
+      setNotice('Guardado: la plataforma ya usa los colores del logo. Se cambian en Contenido del sitio, Colores.');
+    } catch (err) {
+      setError(apiError(err, 'No se pudieron guardar los colores.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const undo = () => {
     if (!data) return;
     clearFiles(SECTIONS.find((s) => s.id === current)!.files);
@@ -262,7 +286,7 @@ export default function PlatformPersonalization() {
         <span className="block text-xs text-slate-500">{hint}</span>
         <div className="flex flex-wrap items-center gap-3">
           <div className={`h-20 w-48 rounded-xl border border-dashed border-slate-300 flex items-center justify-center overflow-hidden ${dark ? 'bg-brand-menu' : 'bg-white'}`}>
-            {src ? <img src={src} alt={title} className={`max-h-full max-w-full ${name.startsWith('logo') ? 'object-contain p-1' : 'object-cover w-full h-full'}`} /> : <span className={`text-xs ${dark ? 'text-white/60' : 'text-slate-500'}`}>Sin imagen</span>}
+            {src ? <img src={src} alt={title} className={`max-h-full max-w-full ${name.startsWith('logo') ? 'object-contain p-1' : 'object-cover w-full h-full'}`} /> : <span className={`text-xs ${dark ? 'text-pure/70' : 'text-slate-500'}`}>Sin imagen</span>}
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" data-upload-file={name} disabled={busy} onClick={() => inputs.current[name]?.click()} className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold border border-brand text-brand-ink rounded-lg hover:bg-brand-soft/15 disabled:opacity-50">
@@ -300,12 +324,11 @@ export default function PlatformPersonalization() {
     );
   }
 
-  const colors = resolveColors(brand);
   const dirty = sectionDirty(current);
   const sectionInfo = SECTIONS.find((s) => s.id === current)!;
 
   return (
-    <div className="space-y-6 pb-10 font-sans text-[#1F2937]">
+    <div className="space-y-6 pb-10 font-sans text-ink">
       <div>
         <h1 className="text-2xl font-black text-brand-ink tracking-tight">Personalización de la plataforma</h1>
         <p className="text-sm text-slate-500 font-medium">Cómo se ven la portada, el ingreso y la consola. Lo de cada empresa lo personaliza cada empresa.</p>
@@ -348,8 +371,8 @@ export default function PlatformPersonalization() {
                     <span className="flex items-center gap-2 text-sm font-bold text-brand-ink"><Sparkles size={15} className="text-brand-accent" /> Colores sugeridos desde el logo</span>
                     {suggestion.colors ? (
                       <div className="flex flex-wrap items-center gap-3">
-                        {[checkPrimary(suggestion.colors.primary).suggestion, checkAccent(suggestion.colors.accent).suggestion, suggestion.colors.menu].map((c) => <span key={c} className="w-8 h-8 rounded-lg border border-black/10" style={{ backgroundColor: c }} title={c} />)}
-                        <Button type="button" variant="primary" data-use-suggestion-all onClick={() => { setBrand((c) => ({ ...c!, primary: checkPrimary(suggestion.colors!.primary).suggestion, accent: checkAccent(suggestion.colors!.accent).suggestion, menu: suggestion.colors!.menu })); setSuggestion(null); }}>Usar estos colores</Button>
+                        {[checkPrimary(suggestion.colors.primary).suggestion, suggestion.colors.accent].map((c) => <span key={c} className="w-8 h-8 rounded-lg border border-black/10" style={{ backgroundColor: c }} title={c} />)}
+                        <Button type="button" variant="primary" data-use-suggestion-all disabled={busy} onClick={applyPalette}>Usar estos colores</Button>
                         <Button type="button" variant="secondary" onClick={() => setSuggestion(null)}>Mantener los actuales</Button>
                       </div>
                     ) : <p className="text-xs text-slate-600">El logo no tiene colores: se mantienen los actuales.</p>}
@@ -357,9 +380,7 @@ export default function PlatformPersonalization() {
                 )}
 
                 <div className="space-y-5 pt-4 border-t border-slate-100">
-                  <ColorField id="primary" label="Color principal" hint="Botones principales, menú activo y el panel del ingreso." value={colors.primary} original={DEFAULT_BRAND.primary} presets={PRIMARY_PRESETS} check={checkPrimary(colors.primary)} checkText={(r) => `Con texto blanco encima se lee poco (${r.toFixed(1)}:1; lo recomendado es 4.5:1 o más). Para que se lea, el texto de los botones se pondrá oscuro solo (${textOn(colors.primary).ratio.toFixed(1)}:1).`} suggestText="Si prefieres texto blanco, usa este tono más oscuro:" onChange={(v) => setBrand((c) => ({ ...c!, primary: v }))} />
-                  <ColorField id="accent" label="Color de acento" hint="Enlaces, íconos y el título resaltado." value={colors.accent} original={DEFAULT_BRAND.accent} presets={ACCENT_PRESETS} check={checkAccent(colors.accent)} checkText={(r) => `Ni el texto blanco ni el oscuro se leen bien encima (${r.toFixed(1)}:1; lo recomendado es 4.5:1 o más).`} onChange={(v) => setBrand((c) => ({ ...c!, accent: v }))} />
-                  <ColorField id="menu" label="Color del menú de la consola" hint="El fondo del menú lateral de la consola." value={colors.menu} original={DEFAULT_BRAND.menu} presets={MENU_PRESETS} onChange={(v) => setBrand((c) => ({ ...c!, menu: v }))} />
+                  <LinkCard href="/admin/site/colors" title="Colores de la plataforma y de los rubros" text="El color principal y el de botones se eligen en Colores, con vista previa." />
                   <ColorField id="progress" label="Color de avance" hint="Interruptores encendidos y barras de avance, en la consola y en todas las empresas." value={brand.accent_color} original={PLATFORM_DEFAULTS.accent_color} presets={PROGRESS_PRESETS} onChange={(v) => setBrand((c) => ({ ...c!, accent_color: v ?? PLATFORM_DEFAULTS.accent_color }))} />
                 </div>
 
@@ -382,7 +403,7 @@ export default function PlatformPersonalization() {
                   {text('landing-primary', 'Botón principal', landing.primary_button, (v) => setLanding((c) => ({ ...c!, primary_button: v })), { max: 30 })}
                   {text('landing-secondary', 'Segundo botón', landing.secondary_button, (v) => setLanding((c) => ({ ...c!, secondary_button: v })), { max: 30 })}
                 </div>
-                {imageSlot('landing', 'Imagen al lado del título (opcional)', 'Si hay imagen, se muestra en lugar de las tarjetas. PNG, JPG o WEBP, hasta 3 MB, de al menos 600×400 px.')}
+                <LinkCard href="/admin/site/images" title="Fotos del sitio" text="La foto de la portada y las demás del sitio se cambian en Fotos, con su encuadre." />
                 <LookCards cards={landing.cards} hint="Se muestran al lado del título si no hay imagen." onChange={(cards) => setLanding((c) => ({ ...c!, cards }))} />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
                   {text('plans-title', 'Título de la sección de planes', landing.plans_title, (v) => setLanding((c) => ({ ...c!, plans_title: v })), { max: 120 })}

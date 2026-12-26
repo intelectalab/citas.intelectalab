@@ -42,11 +42,11 @@ export default function LinkPageView({ slug, initial = null }: { slug: string; i
       .catch((err) => setError(portalError(err, 'No se pudo abrir esta página.')));
   }, [slug, initial]);
 
-  const style = useMemo(() => (data ? previewStyle(resolveColors({ primary: data.brand.primary, accent: data.brand.accent }), false) : undefined), [data]);
+  const style = useMemo(() => (data ? previewStyle(resolveColors(data.brand), false) : undefined), [data]);
 
   if (!data) {
     return (
-      <main className="min-h-screen bg-[#F2F2F2] flex items-center justify-center px-4">
+      <main className="min-h-screen bg-app flex items-center justify-center px-4">
         {error ? <p role="alert" className="max-w-md text-center text-sm text-slate-600 bg-white border border-slate-200 rounded-2xl px-6 py-5">{error}</p> : <Loader2 size={22} className="animate-spin text-slate-500" />}
       </main>
     );
@@ -56,7 +56,7 @@ export default function LinkPageView({ slug, initial = null }: { slug: string; i
   const socials = (Object.entries(data.socials) as [keyof typeof SOCIAL, string | null][]).filter(([, v]) => v);
 
   return (
-    <main className="theme-scope min-h-screen bg-[#F2F2F2] text-slate-800 px-4 py-8" style={style} data-link-page={slug}>
+    <main className="theme-scope min-h-screen bg-app text-slate-800 px-4 py-8" style={style} data-link-page={slug}>
       <div className="max-w-md mx-auto space-y-4">
         <div className="text-center space-y-3">
           {data.brand.logo ? (
@@ -70,7 +70,7 @@ export default function LinkPageView({ slug, initial = null }: { slug: string; i
         </div>
 
         {data.open && (
-          <a href={data.booking_url} data-link-book className={`${big} bg-brand text-white hover:bg-brand-hover`}><CalendarClock size={18} /> Reservar cita</a>
+          <a href={data.booking_url} data-link-book className={`${big} bg-cta text-cta-on hover:bg-cta-hover`}><CalendarClock size={18} /> Reservar cita</a>
         )}
         {whatsapp && (
           <a href={whatsapp} target="_blank" rel="noopener noreferrer" data-link-whatsapp className={`${big} bg-white text-brand-ink border border-slate-200 hover:border-brand-accent`}><MessageCircle size={18} /> Escribir por WhatsApp</a>

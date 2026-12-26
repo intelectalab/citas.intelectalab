@@ -132,7 +132,7 @@ class Sms
     {
         $customer = $data['customer'] ?? null;
 
-        if (!$customer instanceof Customer || ($data['kind'] ?? '') === 'campaign' || !self::connected($tenant->id)) {
+        if (!$customer instanceof Customer || Promotions::is((object) ($data + ['kind' => ''])) || !self::connected($tenant->id)) {
             return null;
         }
 

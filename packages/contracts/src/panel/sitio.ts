@@ -21,6 +21,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/site/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fotos del sitio por lugar */
+        get: operations["adminSiteImages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/images/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Guarda el encuadre y la descripción de una foto */
+        put: operations["adminSiteImageFrame"];
+        /** Cambia la foto de un lugar */
+        post: operations["adminSiteImageUpload"];
+        /** Vuelve a la foto original */
+        delete: operations["adminSiteImageRestore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/colors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Colores de la plataforma y de los rubros */
+        get: operations["adminSiteColors"];
+        /** Guarda los colores; nulo vuelve a los originales */
+        put: operations["adminSiteColorsSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/rubros/{slug}": {
         parameters: {
             query?: never;
@@ -394,7 +448,8 @@ export interface paths {
         };
         /** Un interesado con su historial */
         get: operations["adminWebLead"];
-        put?: never;
+        /** Cambia los datos del interesado */
+        put: operations["adminWebLeadUpdate"];
         post?: never;
         delete?: never;
         options?: never;
@@ -436,12 +491,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/web/leads/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resultados por canal, motivo, tiempo y responsable */
+        get: operations["adminWebLeadResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/leads/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ajustes de Interesados */
+        get: operations["adminWebLeadSettings"];
+        /** Guarda los ajustes de Interesados */
+        put: operations["adminWebLeadSettingsSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/leads/{lead}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Actividad del interesado */
+        get: operations["adminWebLeadActivity"];
+        put?: never;
+        /** Anota o envía un contacto */
+        post: operations["adminWebLeadRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/leads/{lead}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tareas del interesado */
+        get: operations["adminWebLeadTasks"];
+        put?: never;
+        /** Agrega una tarea */
+        post: operations["adminWebLeadTaskStore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/leads/{lead}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Propuestas del interesado */
+        get: operations["adminWebLeadProposals"];
+        put?: never;
+        /** Crea una propuesta o solo la calcula */
+        post: operations["adminWebLeadProposalStore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/lead-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tareas de todos los interesados */
+        get: operations["adminWebLeadTasksAll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/lead-tasks/{task}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cambia o termina una tarea */
+        put: operations["adminWebLeadTaskUpdate"];
+        post?: never;
+        /** Elimina una tarea */
+        delete: operations["adminWebLeadTaskDestroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/proposals/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Una propuesta abierta desde su enlace */
+        get: operations["webProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         WebMessage: {
             message: string;
+            summary?: string;
         };
         WebCouponCheck: {
             code: string;
@@ -489,14 +686,271 @@ export interface components {
         WebLeadsList: {
             ready: boolean;
             message?: string;
-            items: components["schemas"]["WebLead"][];
+            columns: components["schemas"]["LeadColumn"][];
+            summary: components["schemas"]["LeadSummary"];
             stages: components["schemas"]["Option"][];
             sources: components["schemas"]["Option"][];
+            heard_from: components["schemas"]["Option"][];
             business_types: components["schemas"]["Option"][];
+            channels: components["schemas"]["Option"][];
+            owners: components["schemas"]["LeadTeamOption"][];
+            plans: components["schemas"]["LeadPlanOption"][];
+            lost_reasons: string[];
         };
         WebLeadDetail: {
+            message?: string;
             lead: components["schemas"]["WebLead"];
             events: components["schemas"]["LeadEvent"][];
+            next_cursor: string | null;
+            tasks: components["schemas"]["LeadTask"][];
+            proposals: components["schemas"]["LeadProposal"][];
+            writing: components["schemas"]["LeadWriting"];
+            stages?: components["schemas"]["Option"][];
+            sources?: components["schemas"]["Option"][];
+            heard_from?: components["schemas"]["Option"][];
+            business_types?: components["schemas"]["Option"][];
+            channels?: components["schemas"]["Option"][];
+            owners?: components["schemas"]["LeadTeamOption"][];
+            plans?: components["schemas"]["LeadPlanOption"][];
+            lost_reasons?: string[];
+        };
+        LeadTaskShort: {
+            id: string;
+            title: string;
+            due_at: string;
+            owner_id: string | null;
+        };
+        LeadTask: {
+            id: string;
+            lead_id: string;
+            lead_name: string;
+            lead_business: string | null;
+            lead_type: string | null;
+            title: string;
+            due_at: string;
+            owner_id: string | null;
+            owner_name: string | null;
+            done_at: string | null;
+            created_by: string | null;
+        };
+        LeadTaskCounts: {
+            overdue: number;
+            today: number;
+            next: number;
+        };
+        LeadTasksList: {
+            items: components["schemas"]["LeadTask"][];
+            next_cursor: string | null;
+            counts: components["schemas"]["LeadTaskCounts"];
+        };
+        LeadTaskItems: {
+            items: components["schemas"]["LeadTask"][];
+        };
+        LeadProposal: {
+            id: string;
+            plan_id: string;
+            plan_name: string;
+            /** @enum {string} */
+            cycle: "monthly" | "yearly";
+            coupon_code: string | null;
+            amount: string;
+            currency: string;
+            currency_symbol: string;
+            /** @enum {string} */
+            channel: "whatsapp" | "email" | "link";
+            expires_at: string;
+            seen_at: string | null;
+            used_at: string | null;
+            created_at: string;
+            /** @enum {string} */
+            state: "sent" | "seen" | "used" | "expired";
+        };
+        LeadProposalItems: {
+            items: components["schemas"]["LeadProposal"][];
+        };
+        LeadProposalQuote: {
+            plan_id: string;
+            plan_name: string;
+            /** @enum {string} */
+            cycle: "monthly" | "yearly";
+            price: string;
+            discount: string;
+            amount: string;
+            currency: string;
+            currency_symbol: string;
+            coupon_text: string | null;
+        };
+        LeadProposalCreated: {
+            plan_id: string;
+            plan_name: string;
+            /** @enum {string} */
+            cycle: "monthly" | "yearly";
+            price: string;
+            discount: string;
+            amount: string;
+            currency: string;
+            currency_symbol: string;
+            coupon_text: string | null;
+            id: string;
+            url: string;
+            expires_at: string;
+            sent: boolean;
+            message: string;
+        };
+        WebProposal: {
+            /** @enum {string} */
+            state: "valid" | "used" | "expired" | "changed";
+            plan_id: string | null;
+            plan_name: string | null;
+            /** @enum {string} */
+            cycle: "monthly" | "yearly";
+            price: string | null;
+            amount: string | null;
+            currency_symbol: string;
+            coupon_text: string | null;
+            expires_at: string;
+        };
+        LeadTeamOption: {
+            value: string;
+            label: string;
+            admin: boolean;
+            phone: boolean;
+        };
+        LeadPlanOption: {
+            value: string;
+            label: string;
+            price_monthly: number;
+            price_yearly: number;
+            symbol: string;
+        };
+        LeadTemplate: {
+            name: string;
+            body: string;
+        };
+        LeadWaTemplate: {
+            name: string;
+            language: string;
+            body: string;
+            params: number;
+        };
+        LeadWriting: {
+            whatsapp: boolean;
+            window: boolean;
+            email: boolean;
+            product: string;
+            templates: components["schemas"]["LeadWaTemplate"][];
+            texts: components["schemas"]["LeadTemplate"][];
+        };
+        LeadColumn: {
+            /** @enum {string} */
+            stage: "new" | "contacted" | "demo" | "trial" | "paid" | "lost";
+            label: string;
+            count: number;
+            value: string;
+            items: components["schemas"]["WebLead"][];
+            next_cursor: string | null;
+        };
+        LeadSummary: {
+            open: number;
+            monthly_value: string;
+            currency_symbol: string;
+            late_tasks: number;
+            without_task: number;
+            paid_rate: number | null;
+            paid_days: number;
+        };
+        WebLeadsPage: {
+            data: components["schemas"]["WebLead"][];
+            total: number;
+            current_page: number;
+            per_page: number;
+            last_page: number;
+        };
+        LeadActivityList: {
+            items: components["schemas"]["LeadEvent"][];
+            next_cursor: string | null;
+        };
+        LeadStageConflict: {
+            message: string;
+            code: string;
+            lead: components["schemas"]["WebLead"];
+        };
+        LeadLostReason: {
+            reason: string;
+            total: number;
+        };
+        LeadDuration: {
+            key: string;
+            label: string;
+            hours: number | null;
+            leads: number;
+        };
+        LeadOwnerResult: {
+            owner_id: string | null;
+            name: string;
+            active: number;
+            demos: number;
+            sales: number;
+        };
+        LeadFunnelStep: {
+            key: string;
+            label: string;
+            value: number;
+            rate: number | null;
+        };
+        LeadResults: {
+            funnel: components["schemas"]["LeadFunnelStep"][];
+            from: string;
+            to: string;
+            channels: components["schemas"]["FunnelGroup"][];
+            lost_reasons: components["schemas"]["LeadLostReason"][];
+            durations: components["schemas"]["LeadDuration"][];
+            owners: components["schemas"]["LeadOwnerResult"][];
+        };
+        LeadPoints: {
+            demo: number;
+            trial: number;
+            responded: number;
+            team: number;
+            plan: number;
+            idle: number;
+        };
+        LeadAttention: {
+            days: number[];
+            from: string;
+            to: string;
+        };
+        LeadSettings: {
+            points: components["schemas"]["LeadPoints"];
+            team_min: number;
+            plan_min: number | null;
+            idle_days: number;
+            hot_from: number;
+            warm_from: number;
+            lost_reasons: string[];
+            lost_reminder_days: number;
+            proposal_days: number;
+            proposal_task_days: number;
+            attention: components["schemas"]["LeadAttention"];
+            demo_wait_hours: number;
+            templates: components["schemas"]["LeadTemplate"][];
+        };
+        LeadRecipients: {
+            /** @enum {string} */
+            mode: "person" | "turns";
+            user_id: string | null;
+            whatsapp: boolean;
+            email: boolean;
+        };
+        LeadChannelsReady: {
+            whatsapp: boolean;
+            email: boolean;
+        };
+        LeadSettingsData: {
+            settings: components["schemas"]["LeadSettings"];
+            recipients: components["schemas"]["LeadRecipients"] | null;
+            team: components["schemas"]["LeadTeamOption"][];
+            channels: components["schemas"]["LeadChannelsReady"];
         };
         PublicPlan: {
             currency_symbol?: string;
@@ -643,6 +1097,106 @@ export interface components {
             currency: string;
             updated_at?: string;
         };
+        ColorPair: {
+            dark: string;
+            accent: string;
+        };
+        ColorTones: {
+            dark: string;
+            accent: string;
+            soft: string;
+            on_dark: string;
+            on_accent: string;
+        };
+        SiteImagePublic: {
+            url: string | null;
+            srcset: string | null;
+            /** @enum {string} */
+            kind: "photo" | "drawing" | "none";
+            custom: boolean;
+            focus_x: number;
+            focus_y: number;
+            alt: string | null;
+        };
+        SiteImage: {
+            slot: string;
+            label: string;
+            place: string;
+            group: string;
+            min_width: number;
+            min_height: number;
+            url: string | null;
+            srcset: string | null;
+            /** @enum {string} */
+            kind: "photo" | "drawing" | "none";
+            custom: boolean;
+            focus_x: number;
+            focus_y: number;
+            alt: string | null;
+        };
+        SiteImageSaved: {
+            slot: string;
+            label: string;
+            place: string;
+            group: string;
+            min_width: number;
+            min_height: number;
+            url: string | null;
+            srcset: string | null;
+            /** @enum {string} */
+            kind: "photo" | "drawing" | "none";
+            custom: boolean;
+            focus_x: number;
+            focus_y: number;
+            alt: string | null;
+            notice: string | null;
+        };
+        SiteImagesData: {
+            groups: {
+                key: string;
+                title: string;
+                hint: string | null;
+            }[];
+            items: components["schemas"]["SiteImage"][];
+        };
+        SiteColorsPlatform: {
+            dark: string;
+            accent: string;
+            soft: string;
+            on_dark: string;
+            on_accent: string;
+            menu: string;
+            custom: boolean;
+            legacy: boolean;
+            original: components["schemas"]["ColorPair"];
+        };
+        SiteColorsRubro: {
+            dark: string;
+            accent: string;
+            soft: string;
+            on_dark: string;
+            on_accent: string;
+            name: string;
+            custom: boolean;
+            original: {
+                dark: string;
+                accent: string;
+            } | null;
+            tenants: number;
+        };
+        SiteColorsData: {
+            platform: components["schemas"]["SiteColorsPlatform"];
+            rubros: {
+                [key: string]: components["schemas"]["SiteColorsRubro"];
+            };
+            combos: {
+                name: string;
+                dark: string;
+                accent: string;
+            }[];
+            adjusted?: string[];
+            similar?: string[];
+        };
         WebBusinessType: {
             slug: string;
             name: string;
@@ -650,6 +1204,7 @@ export interface components {
             description: string | null;
             icon: string | null;
             color: string | null;
+            tones?: components["schemas"]["ColorTones"];
             vocabulary: {
                 [key: string]: string;
             };
@@ -751,6 +1306,9 @@ export interface components {
             plans: components["schemas"]["WebPlan"][];
             business_types: components["schemas"]["WebBusinessType"][];
             posts: components["schemas"]["WebPost"][];
+            images?: {
+                [key: string]: components["schemas"]["SiteImagePublic"];
+            };
             addons?: components["schemas"]["SiteAddon"][];
             rubro_groups?: {
                 name: string;
@@ -777,7 +1335,7 @@ export interface components {
             };
             heard_from_label?: string | null;
             /** @enum {string} */
-            stage: "new" | "contacted" | "trial" | "paid" | "lost";
+            stage: "new" | "contacted" | "demo" | "trial" | "paid" | "lost";
             stage_label: string;
             coupon: string | null;
             lost_reason: string | null;
@@ -786,12 +1344,33 @@ export interface components {
             trial_at: string | null;
             paid_at: string | null;
             created_at: string;
-            notes?: number;
+            notes: number;
+            channel: string | null;
+            channel_label: string;
+            owner_id: string | null;
+            owner_name: string | null;
+            plan_id: string | null;
+            plan_name: string | null;
+            monthly_value: string | null;
+            currency_symbol: string;
+            demo_at: string | null;
+            demo_preferred_on: string | null;
+            demo_preferred_slot: string | null;
+            demo_preferred_text: string | null;
+            stage_since: string;
+            days_in_stage: number;
+            score: number;
+            /** @enum {string|null} */
+            interest: "hot" | "warm" | "cold" | null;
+            interest_label: string | null;
+            score_reasons: string[];
+            moves: string[];
+            next_task: components["schemas"]["LeadTaskShort"] | null;
         };
         LeadEvent: {
             id: string;
             /** @enum {string} */
-            kind: "stage" | "note" | "chat";
+            kind: "stage" | "note" | "chat" | "call" | "email" | "whatsapp" | "task" | "proposal";
             from: string | null;
             to: string | null;
             from_label: string | null;
@@ -799,6 +1378,8 @@ export interface components {
             body: string | null;
             user_name: string | null;
             at: string;
+            answered: boolean | null;
+            incoming: boolean;
         };
         Option: {
             value: string;
@@ -966,6 +1547,7 @@ export interface components {
             updated_at: string | null;
         };
         BusinessTypePage: {
+            image?: components["schemas"]["SiteImage"];
             business_type: components["schemas"]["WebBusinessType"];
             others: components["schemas"]["WebBusinessType"][];
             posts: components["schemas"]["WebPost"][];
@@ -1009,6 +1591,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteData"];
+                };
+            };
+        };
+    };
+    adminSiteImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fotos del sitio por lugar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteImagesData"];
+                };
+            };
+        };
+    };
+    adminSiteImageFrame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    focus_x?: number;
+                    focus_y?: number;
+                    alt?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Guarda el encuadre y la descripción de una foto */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteImage"];
+                };
+            };
+        };
+    };
+    adminSiteImageUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Cambia la foto de un lugar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteImageSaved"];
+                };
+            };
+        };
+    };
+    adminSiteImageRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vuelve a la foto original */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminSiteColors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Colores de la plataforma y de los rubros */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteColorsData"];
+                };
+            };
+        };
+    };
+    adminSiteColorsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    platform?: components["schemas"]["ColorPair"] | null;
+                    rubros?: {
+                        [key: string]: components["schemas"]["ColorPair"] | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Guarda los colores; nulo vuelve a los originales */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteColorsData"];
                 };
             };
         };
@@ -1619,6 +2349,28 @@ export interface operations {
             };
         };
     };
+    adminWebLeadUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cambia los datos del interesado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebLeadDetail"];
+                };
+            };
+        };
+    };
     adminWebLeadStage: {
         parameters: {
             query?: never;
@@ -1637,6 +2389,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebLeadDetail"];
+                };
+            };
+            /** @description Otra persona ya movió la tarjeta */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadStageConflict"];
                 };
             };
         };
@@ -1659,6 +2420,291 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebLeadDetail"];
+                };
+            };
+        };
+    };
+    adminWebLeadResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultados por canal, motivo, tiempo y responsable */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadResults"];
+                };
+            };
+        };
+    };
+    adminWebLeadSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ajustes de Interesados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadSettingsData"];
+                };
+            };
+        };
+    };
+    adminWebLeadSettingsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Guarda los ajustes de Interesados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadSettingsData"];
+                };
+            };
+        };
+    };
+    adminWebLeadActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Actividad del interesado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadActivityList"];
+                };
+            };
+        };
+    };
+    adminWebLeadRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Anota o envía un contacto */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebLeadDetail"];
+                };
+            };
+        };
+    };
+    adminWebLeadTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tareas del interesado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadTaskItems"];
+                };
+            };
+        };
+    };
+    adminWebLeadTaskStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Agrega una tarea */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadTask"];
+                };
+            };
+        };
+    };
+    adminWebLeadProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Propuestas del interesado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadProposalItems"];
+                };
+            };
+        };
+    };
+    adminWebLeadProposalStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Solo el cálculo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadProposalQuote"];
+                };
+            };
+            /** @description Crea una propuesta o solo la calcula */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadProposalCreated"];
+                };
+            };
+        };
+    };
+    adminWebLeadTasksAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tareas de todos los interesados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadTasksList"];
+                };
+            };
+        };
+    };
+    adminWebLeadTaskUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cambia o termina una tarea */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadTask"];
+                };
+            };
+        };
+    };
+    adminWebLeadTaskDestroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Elimina una tarea */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    webProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una propuesta abierta desde su enlace */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebProposal"];
                 };
             };
         };

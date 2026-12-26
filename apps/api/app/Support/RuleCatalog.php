@@ -100,7 +100,7 @@ class RuleCatalog
         'crm.inactive_days' => ['group' => 'crm', 'type' => 'number', 'def' => 60, 'label' => 'Cliente inactivo tras (días sin visita)', 'desc' => 'Dispara la automatización de recuperación.', 'min' => 15, 'max' => 365],
         'crm.vip_spend' => ['group' => 'crm', 'type' => 'number', 'def' => 1500, 'label' => 'Cliente VIP: gasto en 12 meses desde (S/)', 'desc' => '', 'min' => 0, 'max' => 100000],
         'crm.frequent_visits' => ['group' => 'crm', 'type' => 'number', 'def' => 4, 'label' => 'Cliente frecuente: visitas en 90 días', 'desc' => '', 'min' => 1, 'max' => 50],
-        'crm.marketing_consent' => ['group' => 'crm', 'type' => 'bool', 'def' => true, 'label' => 'Exigir consentimiento para marketing', 'desc' => 'Las campañas excluyen a clientes sin consentimiento del canal (Ley 29733).'],
+        'crm.marketing_consent' => ['group' => 'crm', 'type' => 'bool', 'def' => true, 'label' => 'Exigir permiso para los avisos por WhatsApp', 'desc' => 'Solo decide los avisos de citas, pagos y paquetes. Las promociones siempre exigen que la persona las haya aceptado (Ley 32323).'],
         'crm.branch_staff_all_customers' => ['group' => 'crm', 'type' => 'bool', 'def' => true, 'label' => 'Recepción ve clientes de todas las sedes', 'desc' => 'Vale para quienes trabajan en una sola sede (recepción, caja y gerente de sede). Si se apaga, ven solo los clientes de su sede, los que no tienen sede habitual y los que tienen citas en su sede. Al agendar pueden buscar a cualquiera por nombre, documento o celular.'],
         'crm.heard_from_options' => ['group' => 'crm', 'type' => 'list', 'def' => CustomerSources::FACTORY, 'label' => 'Opciones de «Cómo nos conoció»', 'desc' => 'La lista que aparece en la ficha del cliente y en la reserva en línea. Llenarla es opcional.'],
         'records.require_on_complete' => ['group' => 'records', 'type' => 'bool', 'def' => false, 'label' => 'Exigir ficha firmada para completar la atención', 'desc' => 'Solo en servicios marcados «requiere ficha». La cita no pasa a completada sin la ficha firmada.'],
@@ -213,7 +213,7 @@ class RuleCatalog
     public const TEMPLATE_OVERRIDES = [
         'loyalty.points_per_sol' => ['type' => 'number', 'label' => 'Monto pagado para ganar 1 punto', 'desc' => 'Cuánto debe pagar el cliente para ganar 1 punto.', 'min' => 0.1, 'max' => 10000, 'decimal' => true],
         'loyalty.expiry_months' => ['type' => 'number', 'label' => 'Vigencia de los puntos (días)', 'desc' => '0 = no vencen.', 'min' => 0, 'max' => 3650],
-        'crm.marketing_consent' => ['type' => 'select', 'label' => 'Consentimiento para marketing', 'desc' => 'Las campañas excluyen a clientes sin consentimiento del canal (Ley 29733).', 'options' => ['required' => 'Exigir que lo acepte', 'unless_revoked' => 'Se asume salvo que lo retire']],
+        'crm.marketing_consent' => ['type' => 'select', 'label' => 'Permiso para los avisos por WhatsApp', 'desc' => 'Solo decide los avisos de citas, pagos y paquetes. Las promociones siempre exigen que la persona las haya aceptado (Ley 32323).', 'options' => ['required' => 'Exigir que lo acepte', 'unless_revoked' => 'A todos, salvo quien lo rechazó']],
     ];
 
     public const TEMPLATE_SKIP = ['reminders.enabled', 'reminders.second', 'dependents.enabled', 'dependents.required', 'security.mfa_admin', 'security.lock_attempts', 'security.portal_link', 'crm.heard_from_options'];

@@ -206,6 +206,7 @@ class PlanInvoices
         $tenant = Tenant::find($invoice->tenant_id);
         $total = round((float) $invoice->amount, 2);
         $tax = round((float) $invoice->tax, 2);
+        $topup = $invoice->billing_reason === WalletTopups::INTENT;
         $plan = $invoice->subscription?->plan;
         $cycle = $invoice->subscription?->billing_cycle === 'yearly' ? 'anual' : 'mensual';
         $email = $tenant ? (self::billingOf($tenant)['email'] ?? DB::table('users')->where('tenant_id', $tenant->id)->where('is_owner', true)->value('email')) : null;
@@ -228,9 +229,9 @@ class PlanInvoices
             'issuer'              => ['ruc' => $config['ruc'], 'legal_name' => $config['legal_name'] ?? PlatformMail::productName(), 'address' => $config['address']],
             'lines'               => [[
                 'unit'        => 'ZZ',
-                'code'        => 'PLAN',
+                'code'        => $topup ? 'SALDO' : 'PLAN',
                 'quantity'    => 1,
-                'description' => 'Suscripción ' . PlatformMail::productName() . ($plan ? " · plan {$plan->name} ({$cycle})" : ''),
+                'description' => $topup ? WalletTopups::DOCUMENT : 'Suscripción ' . PlatformMail::productName() . ($plan ? " · plan {$plan->name} ({$cycle})" : ''),
                 'total'       => $total,
                 'tax'         => $tax,
                 'taxable'     => round($total - $tax, 2),

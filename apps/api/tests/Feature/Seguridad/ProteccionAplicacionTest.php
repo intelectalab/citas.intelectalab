@@ -3,7 +3,6 @@
 use App\Http\Middleware\SecurityHeaders;
 use App\Logging\MaskPersonalData;
 use App\Support\ErrorLogs;
-use App\Support\Messaging;
 use App\Support\PersonalData;
 use App\Support\SafeUrl;
 use App\Support\Uploads;
@@ -248,13 +247,12 @@ describe('Marketing y exportaciones', function () {
         $co = $this->company();
         $customer = $this->customer($co->tenant);
         DB::table('customer_consents')->insert(['tenant_id' => $co->tenant->id, 'customer_id' => $customer->id, 'channel' => 'email', 'granted' => true, 'source' => 'portal', 'granted_at' => now()]);
-        $message = (object) ['tenant_id' => $co->tenant->id, 'customer_id' => $customer->id, 'kind' => 'campaign'];
 
-        expect(Messaging::marketingAllowed($message))->toBeTrue();
+        expect(\App\Support\Promotions::allowed($customer->id, 'email'))->toBeTrue();
 
         DB::table('customer_consents')->where('customer_id', $customer->id)->update(['granted' => false, 'revoked_at' => now()]);
 
-        expect(Messaging::marketingAllowed($message))->toBeFalse();
+        expect(\App\Support\Promotions::allowed($customer->id, 'email'))->toBeFalse();
     });
 
     it('aceptar la política y cambiar avisos por SMS deja historial con fecha, origen e IP', function () {

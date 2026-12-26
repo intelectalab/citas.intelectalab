@@ -1497,7 +1497,7 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
 			identifier: argument.type
-			count: 9
+			count: 6
 			path: app/Http/Controllers/Api/PlatformWebController.php
 
 		-
@@ -2571,7 +2571,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$businessType\.$#'
 			identifier: property.notFound
-			count: 2
+			count: 1
 			path: app/Http/Controllers/Auth/LoginController.php
 
 		-
@@ -2631,7 +2631,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$businessType\.$#'
 			identifier: property.notFound
-			count: 6
+			count: 4
 			path: app/Http/Controllers/AuthController.php
 
 		-
@@ -2734,12 +2734,6 @@ parameters:
 			message: '#^Ternary operator condition is always true\.$#'
 			identifier: ternary.alwaysTrue
 			count: 1
-			path: app/Http/Controllers/AuthController.php
-
-		-
-			message: '#^Using nullsafe property access "\?\-\>brand_color" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 2
 			path: app/Http/Controllers/AuthController.php
 
 		-
@@ -3051,7 +3045,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$brand_color\.$#'
 			identifier: property.notFound
-			count: 3
+			count: 2
 			path: app/Support/Branding.php
 
 		-
@@ -3283,12 +3277,6 @@ parameters:
 			path: app/Support/CustomerTransfers.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$color\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/Documents.php
-
-		-
 			message: '#^Expression on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.expr
 			count: 1
@@ -3303,12 +3291,6 @@ parameters:
 		-
 			message: '#^Parameter \#4 \$font of method Dompdf\\Canvas\:\:page_text\(\) expects string, null given\.$#'
 			identifier: argument.type
-			count: 1
-			path: app/Support/Documents.php
-
-		-
-			message: '#^Using nullsafe property access "\?\-\>color" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Support/Documents.php
 
@@ -3397,12 +3379,6 @@ parameters:
 			path: app/Support/Dunning.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$color\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/EmailDesign.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$logo_url\.$#'
 			identifier: property.notFound
 			count: 1
@@ -3412,12 +3388,6 @@ parameters:
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$rules\.$#'
 			identifier: property.notFound
 			count: 2
-			path: app/Support/EmailDesign.php
-
-		-
-			message: '#^Using nullsafe property access "\?\-\>color" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
 			path: app/Support/EmailDesign.php
 
 		-
@@ -3673,12 +3643,6 @@ parameters:
 			path: app/Support/PackageSales.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$brand_color\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/PaymentLinks.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$logo_url\.$#'
 			identifier: property.notFound
 			count: 2
@@ -3705,12 +3669,6 @@ parameters:
 		-
 			message: '#^Relation ''status'' is not found in App\\Models\\Service model\.$#'
 			identifier: larastan.relationExistence
-			count: 1
-			path: app/Support/PaymentLinks.php
-
-		-
-			message: '#^Using nullsafe property access "\?\-\>brand_color" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Support/PaymentLinks.php
 
@@ -3776,12 +3734,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#3 \$plan of static method App\\Support\\PlanBilling\:\:pay\(\) expects App\\Models\\SaaSPlan, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/PlanBilling.php
-
-		-
-			message: '#^Parameter \#4 \$plan of static method App\\Support\\PlanBilling\:\:culqiCheckout\(\) expects App\\Models\\SaaSPlan, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Support/PlanBilling.php

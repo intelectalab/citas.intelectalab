@@ -224,7 +224,7 @@ class BlogController extends Controller
         return [
             'name'        => $tenant->name,
             'slug'        => $tenant->slug,
-            'brand'       => ['primary' => $brand['primary'], 'accent' => $brand['accent'], 'logo' => $brand['logo_url']],
+            'brand'       => ['primary' => $brand['colors']['primary'], 'accent' => $brand['colors']['accent'], 'colors' => \App\Support\Branding::publicColors($tenant), 'logo' => $brand['logo_url']],
             'initials'    => \App\Support\PublicHours::initials($tenant->name),
             'booking_open' => \App\Support\PublicBooking::open($tenant),
         ];

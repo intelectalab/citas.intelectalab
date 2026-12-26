@@ -120,7 +120,7 @@ class LinkPage
             'code'        => $tenant->code,
             'title'       => $config['title'] ?: $page['title'],
             'bio'         => $config['bio'] ?: $page['description'],
-            'brand'       => ['primary' => $brand['primary'], 'accent' => $brand['accent'], 'logo' => $brand['logo_url']],
+            'brand'       => ['primary' => $brand['colors']['primary'], 'accent' => $brand['colors']['accent'], 'colors' => Branding::publicColors($tenant), 'logo' => $brand['logo_url']],
             'cover_url'   => $page['cover_url'],
             'open'        => PublicBooking::open($tenant),
             'booking_url' => '/reservar/' . $tenant->slug . '?origen=link',

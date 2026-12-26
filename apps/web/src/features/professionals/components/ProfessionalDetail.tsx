@@ -316,7 +316,7 @@ export default function ProfessionalDetail() {
                 aria-pressed={CLICKABLE.includes(stat.id) ? focus === stat.id : undefined}
                 title={CLICKABLE.includes(stat.id) ? 'Ver cuáles son' : undefined}
                 onClick={() => pickStat(stat.id)}
-                className={`bg-white px-4 py-3 rounded-2xl border text-left shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] transition-all duration-300 enabled:cursor-pointer enabled:hover:-translate-y-1 enabled:hover:shadow-[0_10px_25px_-5px_rgba(0,0,0,0.08)] ${
+                className={`bg-white px-4 py-3 rounded-2xl border text-left transition-all duration-300 enabled:cursor-pointer enabled:hover:-translate-y-1 ${
                   focus === stat.id ? 'border-brand-accent ring-2 ring-brand-accent/20' : 'border-slate-100 enabled:hover:border-slate-200'
                 }`}
               >

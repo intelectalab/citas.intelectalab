@@ -78,7 +78,7 @@ class Cancellations
 
         $price = PlanCoupons::apply($subscription, $plan instanceof \App\Models\SaaSPlan ? $plan : null, $cycle, $price);
 
-        return round($price + ($price > 0 || Subscriptions::price($plan instanceof \App\Models\SaaSPlan ? $plan : null, $cycle) > 0 ? Addons::total($subscription->tenant_id, $cycle, $plan instanceof \App\Models\SaaSPlan ? $plan : null) : 0), 2);
+        return round($price + ($price > 0 || Subscriptions::price($plan instanceof \App\Models\SaaSPlan ? $plan : null, $cycle) > 0 ? Addons::total($subscription->tenant_id, $cycle, $plan instanceof \App\Models\SaaSPlan ? $plan : null, $plan && $subscription->pending_plan_id === $plan->id) : 0), 2);
     }
 
     public static function usedDiscount(Subscription $subscription, string $cycle): array
