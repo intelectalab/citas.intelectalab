@@ -214,14 +214,14 @@ export default function RoomsTable() {
           <Badge data-status={statusOf(room)} tone={room.maintenance_reason || room.block_now ? 'bg-amber-50 text-amber-700' : statusOf(room) === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'} nowrap>
             {room.maintenance_reason || room.block_now ? 'En mantenimiento' : statusOf(room) === 'active' ? 'Disponible' : 'Fuera de uso'}
           </Badge>
-          {room.maintenance_reason && <span className="block mt-1.5 text-[11px] text-amber-700">{room.maintenance_reason}</span>}
+          {room.maintenance_reason && <span className="block mt-1.5 text-xs text-amber-700">{room.maintenance_reason}</span>}
           {!room.maintenance_reason && room.block_now && (
-            <span data-block-now className="block mt-1.5 text-[11px] text-amber-700">
+            <span data-block-now className="block mt-1.5 text-xs text-amber-700">
               Hasta {untilLabel(room.block_now.ends_at)}{room.block_now.reason ? ` · ${room.block_now.reason}` : ''}
             </span>
           )}
           {(room.down_equipment?.length ?? 0) > 0 && (
-            <span data-equipment-note className={`block mt-1.5 text-[11px] font-semibold ${room.auto_down ? 'text-rose-600' : 'text-amber-700'}`}>
+            <span data-equipment-note className={`block mt-1.5 text-xs font-semibold ${room.auto_down ? 'text-rose-600' : 'text-amber-700'}`}>
               {room.auto_down ? 'Por' : 'Observación:'} {room.down_equipment!.join(', ')} fuera de uso
             </span>
           )}

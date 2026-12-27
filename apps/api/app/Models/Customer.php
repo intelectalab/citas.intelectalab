@@ -151,6 +151,7 @@ class Customer extends Authenticatable
                 $customer->code = static::nextCode($customer->tenant_id);
             }
         });
+        static::deleted(fn (Customer $customer) => \App\Support\WorkPhotos::forgetCustomer($customer->id));
     }
 
     public static function nextCode(?string $tenantId): string

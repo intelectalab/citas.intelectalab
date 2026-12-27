@@ -86,6 +86,8 @@ class AutomationController extends Controller
 
         return [
             'items'         => \App\Support\AutomationBoard::items($tenant, $user),
+            'flows'         => \App\Support\Flows\FlowEngine::enabled(),
+            'cost'          => \App\Support\AutomationBoard::cost($tenant),
             'types'         => collect(\App\Support\AutomationBoard::TYPES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
             'hours'         => \App\Support\Promotions::hours(),
             'automations'   => collect(Automations::rules($tenant))->map(fn ($rule) => $this->present($tenant, $rule, $results, $coupons))->values(),
@@ -116,13 +118,13 @@ class AutomationController extends Controller
             ->where('l.tenant_id', $tenant->id)
             ->orderByDesc('l.created_at')
             ->limit(300)
-            ->get(['l.id', 'l.result', 'l.reason', 'l.created_at', 'l.customer_id', 'r.trigger_event', 'c.first_name', 'c.last_name', 'm.status as message_status', 'm.channel as message_channel', 'm.error as message_error', 'm.attempts as message_attempts'])
+            ->get(['l.id', 'l.result', 'l.reason', 'l.created_at', 'l.customer_id', 'r.trigger_event', 'r.is_custom', 'r.name as rule_name', 'c.first_name', 'c.last_name', 'm.status as message_status', 'm.channel as message_channel', 'm.error as message_error', 'm.attempts as message_attempts'])
             ->map(function ($row) use ($labels) {
                 [$result, $reason] = Automations::outcome($row);
 
                 return [
                     'id'           => $row->id,
-                    'automation'   => $labels[$row->trigger_event] ?? $row->trigger_event,
+                    'automation'   => $row->is_custom ? $row->rule_name : ($labels[$row->trigger_event] ?? $row->rule_name),
                     'customer'     => $row->customer_id ? ['id' => $row->customer_id, 'name' => \App\Support\Person::name($row)] : null,
                     'result'       => $result,
                     'result_label' => $result === 'sent' && ($row->message_status ?? null) === 'simulated' ? 'Simulado' : (self::RESULT_LABELS[$result] ?? $result),
@@ -158,7 +160,15 @@ class AutomationController extends Controller
         $tenant = $this->tenant($request);
         Automations::rules($tenant);
         $rule = DB::table('automation_rules')->where('tenant_id', $tenant->id)->where('id', $automation)->first();
-        abort_unless($rule && isset(Automations::TRIGGERS[$rule->trigger_event]), 404);
+        abort_unless($rule && !$rule->deleted_at && ($rule->is_custom || isset(Automations::TRIGGERS[$rule->trigger_event])), 404);
+
+        if ($rule->is_custom || \App\Support\Flows\FlowEngine::handles($rule)) {
+            $request->replace($request->only(['active']));
+            $saved = app(AutomationFlowController::class)->save($request, $rule->id)->getData(true);
+
+            return response()->json($this->payload($tenant, $request->user()) + ['message' => $saved['message']]);
+        }
+
         $daily = Automations::TRIGGERS[$rule->trigger_event]['daily'];
 
         $validated = $request->validate([

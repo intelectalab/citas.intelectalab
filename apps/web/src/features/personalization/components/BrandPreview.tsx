@@ -1,7 +1,7 @@
 'use client';
 
 import { CalendarDays, Home, Receipt, Users } from 'lucide-react';
-import { isLight, onColor, previewStyle, type BrandColors } from '@/lib/brand';
+import { fontStack, isLight, onColor, previewStyle, type BrandColors } from '@/lib/brand';
 
 interface BrandPreviewProps {
   colors: BrandColors;
@@ -83,7 +83,7 @@ export default function BrandPreview({ colors, dark, logo, logoDark, mark, tenan
             <span className="inline-block px-3 py-1 rounded-lg bg-cta text-cta-on text-[11px] font-bold">Reservar cita</span>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden" data-preview-email>
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden" style={{ fontFamily: fontStack('sistema') }} data-preview-email>
             <div className="h-2" style={{ backgroundColor: colors.primary }} />
             <div className="p-3 space-y-2">
               <span className="block text-[10px] font-bold text-slate-500">Tus correos</span>

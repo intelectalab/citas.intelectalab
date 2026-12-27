@@ -27,7 +27,7 @@ const STATUS_TABS: { id: string; label: string; test: (s: Service) => boolean }[
   { id: 'inactive', label: 'Inactivos', test: (s) => s.status?.slug === 'inactive' },
 ];
 
-const pill = 'px-2 py-0.5 text-[11px] font-semibold rounded-full whitespace-nowrap';
+const pill = 'px-2 py-0.5 text-xs font-semibold rounded-full whitespace-nowrap';
 
 export default function ServicesTable() {
   const { can, hasModule } = useAuth();
@@ -252,11 +252,11 @@ export default function ServicesTable() {
             <span>{service.duration_minutes} min</span>
           </div>
           {(service.buffer_before_minutes > 0 || service.buffer_after_minutes > 0) && (
-            <span className="text-slate-500 text-[11px]">
+            <span className="text-slate-500 text-xs">
               {[service.buffer_before_minutes > 0 && `Preparación ${service.buffer_before_minutes} min`, service.buffer_after_minutes > 0 && `limpieza ${service.buffer_after_minutes} min`].filter(Boolean).join(' · ')}
             </span>
           )}
-          {(service.rest_minutes ?? 0) > 0 && <span className="text-slate-500 text-[11px]">Reposo {service.rest_minutes} min</span>}
+          {(service.rest_minutes ?? 0) > 0 && <span className="text-slate-500 text-xs">Reposo {service.rest_minutes} min</span>}
         </div>
       ),
     },
@@ -265,9 +265,9 @@ export default function ServicesTable() {
       cell: (service) => (
         <div key={`price-${service.id}`} className="inline-flex items-center gap-1 font-semibold text-slate-700">
           <span>{formatMoney(priceOf(service))}</span>
-          {focus && service.branch_prices?.some((p) => p.branch_id === focus) && <span className="text-[11px] font-medium text-slate-500" title={`Precio general: ${Number(service.price).toFixed(2)}`}>de la sede</span>}
-          {!focus && (service.branch_prices?.length ?? 0) > 0 && <span className="text-[11px] font-medium text-slate-500">varía por sede</span>}
-          {taxBadge(service) && <span className="text-[11px] font-medium text-amber-700" data-tax-badge>{taxBadge(service)}</span>}
+          {focus && service.branch_prices?.some((p) => p.branch_id === focus) && <span className="text-xs font-medium text-slate-500" title={`Precio general: ${Number(service.price).toFixed(2)}`}>de la sede</span>}
+          {!focus && (service.branch_prices?.length ?? 0) > 0 && <span className="text-xs font-medium text-slate-500">varía por sede</span>}
+          {taxBadge(service) && <span className="text-xs font-medium text-amber-700" data-tax-badge>{taxBadge(service)}</span>}
         </div>
       ),
     },
@@ -282,7 +282,7 @@ export default function ServicesTable() {
         return (
           <span key={`pros-${service.id}`} className="text-sm font-semibold text-slate-700" title={names.join(', ')} data-pros-count={names.length}>
             {names.length}
-            {!service.professional_ids?.length && names.length > 0 && <span className="block text-[11px] font-medium text-slate-500">{vocab.pick('pro', 'todos', 'todas')}</span>}
+            {!service.professional_ids?.length && names.length > 0 && <span className="block text-xs font-medium text-slate-500">{vocab.pick('pro', 'todos', 'todas')}</span>}
           </span>
         );
       },

@@ -10,7 +10,7 @@ interface TaxModeFieldProps {
   what: string;
 }
 
-const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5';
+const labelClass = 'block text-xs font-semibold text-slate-600 mb-1.5';
 const inputClass = 'w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2.5 text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none';
 
 export default function TaxModeField({ value, onChange, companyRate, what }: TaxModeFieldProps) {

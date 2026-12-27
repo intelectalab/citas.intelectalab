@@ -21,7 +21,7 @@ import type { InventarioSchemas } from '@/types/panel';
 type ProductDetailData = InventarioSchemas['ProductDetail'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+const smallLabel = 'text-xs font-bold text-slate-500';
 
 export default function ProductDetail() {
   const params = useParams();
@@ -126,7 +126,7 @@ export default function ProductDetail() {
                           <span className="text-sm text-slate-700">{w.name}</span>
                           <span className="text-right">
                             <span className={`block text-base font-black tabular-nums ${under ? 'text-red-600' : 'text-brand-ink'}`}>{formatUnits(w.quantity)} {p.unit ?? 'u.'}</span>
-                            {w.in_transit > 0 && <span className="block text-[11px] font-semibold text-amber-600">+{formatUnits(w.in_transit)} en tránsito</span>}
+                            {w.in_transit > 0 && <span className="block text-xs font-semibold text-amber-600">+{formatUnits(w.in_transit)} en tránsito</span>}
                           </span>
                         </li>
                       );
@@ -171,7 +171,7 @@ export default function ProductDetail() {
                     </span>
                     <span className="text-right">
                       <span className={`block text-sm font-black tabular-nums ${m.quantity > 0 ? 'text-emerald-600' : 'text-amber-700'}`}>{m.quantity > 0 ? `+${formatUnits(m.quantity)}` : formatUnits(m.quantity)}</span>
-                      <span className="block text-[11px] text-slate-500">quedan {formatUnits(m.balance_after)}</span>
+                      <span className="block text-xs text-slate-500">quedan {formatUnits(m.balance_after)}</span>
                     </span>
                   </li>
                 )}

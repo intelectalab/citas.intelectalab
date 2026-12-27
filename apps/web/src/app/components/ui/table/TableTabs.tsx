@@ -127,7 +127,7 @@ export default function TableTabs({ tabs, activeTab, onChoose, storageKey }: { t
         ariaLabel="Agregar una pestaña"
         className="min-w-[230px] bg-white border border-slate-200 rounded-xl shadow-xl py-1.5"
       >
-        <p className="px-3.5 pt-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Agregar a la barra</p>
+        <p className="px-3.5 pt-1 pb-1.5 text-xs font-semibold text-slate-500">Agregar a la barra</p>
         {others.map((tab) => (
           <button
             key={tab.id}

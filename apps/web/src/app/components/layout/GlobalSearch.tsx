@@ -162,7 +162,7 @@ export default function GlobalSearch() {
           const Icon = ICONS[group.key] ?? Search;
           return (
             <div key={group.key} data-search-group={group.key} className="py-1.5 border-b border-slate-100 last:border-b-0">
-              <span className="block px-4 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{labels[group.key] ?? group.key}</span>
+              <span className="block px-4 pt-1 pb-1 text-xs font-bold text-slate-500">{labels[group.key] ?? group.key}</span>
               {group.items.map((item) => {
                 position += 1;
                 const index = position;
@@ -206,7 +206,7 @@ export default function GlobalSearch() {
         onKeyDown={onInputKey}
         className="bg-transparent border-none outline-none text-sm w-full text-gray-700 placeholder-gray-400"
       />
-      <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-md border border-slate-200 bg-white text-[10px] font-semibold text-slate-500 shrink-0">Ctrl K</kbd>
+      <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-500 shrink-0">Ctrl K</kbd>
     </div>
   );
 

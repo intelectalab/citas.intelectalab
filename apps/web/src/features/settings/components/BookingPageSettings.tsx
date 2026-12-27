@@ -313,7 +313,7 @@ export default function BookingPageSettings() {
                 </button>
               )}
             </div>
-            <span className="block text-xs text-slate-500 mt-1">PNG, JPG o WEBP de hasta 3 MB. Se ve mejor ancha, por ejemplo 1600 × 500.</span>
+            <span className="block text-xs text-slate-500 mt-1">PNG, JPG o WEBP de hasta 10 MB. Se ve mejor ancha, por ejemplo 1600 × 500.</span>
           </div>
         </div>
 

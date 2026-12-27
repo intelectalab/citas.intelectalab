@@ -51,7 +51,7 @@ export function FieldPreview({ field }: { field: TemplateField }) {
       return (
         <div className="flex items-center gap-1">
           {Array.from({ length: 11 }, (_, n) => (
-            <span key={n} className="flex-1 h-7 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-500 flex items-center justify-center">
+            <span key={n} className="flex-1 h-7 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-500 flex items-center justify-center">
               {n}
             </span>
           ))}
@@ -68,7 +68,7 @@ export function FieldPreview({ field }: { field: TemplateField }) {
               ))}
             </div>
           ))}
-          <span className="block text-center text-[10px] text-slate-500 pt-1">Odontograma: se marca el estado de cada pieza</span>
+          <span className="block text-center text-xs text-slate-500 pt-1">Odontograma: se marca el estado de cada pieza</span>
         </div>
       );
 
@@ -79,7 +79,7 @@ export function FieldPreview({ field }: { field: TemplateField }) {
             <CalendarClock size={14} /> dd/mm/aaaa
           </div>
           {field.days ? (
-            <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-100 text-[11px] font-semibold text-amber-700 shrink-0">
+            <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-100 text-xs font-semibold text-amber-700 shrink-0">
               Sugerido: en {field.days} {field.days === 1 ? 'día' : 'días'}
             </span>
           ) : null}
@@ -99,9 +99,9 @@ export function FieldPreview({ field }: { field: TemplateField }) {
 
 export default function RecordPreview({ record, color, businessTypeName }: RecordPreviewProps) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
+    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
       <div className="px-6 py-5 text-white" style={{ backgroundColor: color, color: inkOn(color) }}>
-        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest opacity-80">
+        <div className="flex items-center gap-2 text-xs font-semibold opacity-80">
           <ClipboardList size={14} /> Ficha de atención
         </div>
         <h3 className="text-lg font-black tracking-tight mt-1">{record.name}</h3>
@@ -111,7 +111,7 @@ export default function RecordPreview({ record, color, businessTypeName }: Recor
       <div className="grid grid-cols-3 gap-3 px-6 py-4 bg-slate-50 border-b border-slate-200">
         {['Cliente', 'Servicio', 'Fecha'].map((label) => (
           <div key={label}>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</span>
+            <span className="block text-xs font-bold text-slate-500">{label}</span>
             <span className="block h-5 border-b border-dashed border-slate-300" />
           </div>
         ))}
@@ -125,7 +125,7 @@ export default function RecordPreview({ record, color, businessTypeName }: Recor
         {record.fields.map((field, index) => (
           <div key={field.key || index} className="space-y-1.5">
             <span className="flex items-baseline gap-1.5 text-xs font-semibold text-slate-700">
-              <span className="text-[10px] font-mono text-slate-300">{String(index + 1).padStart(2, '0')}</span>
+              <span className="text-xs font-mono text-slate-300">{String(index + 1).padStart(2, '0')}</span>
               {field.label}
               {field.required && <span className="text-red-500" title="Obligatorio">*</span>}
             </span>
@@ -137,8 +137,8 @@ export default function RecordPreview({ record, color, businessTypeName }: Recor
       {record.consent_text && (
         <div className="mx-6 mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Consentimiento informado</span>
-            <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${record.require_consent ? 'bg-rose-50 text-rose-600' : 'bg-slate-200 text-slate-600'}`}>
+            <span className="text-xs font-bold text-slate-500">Consentimiento informado</span>
+            <span className={`px-2 py-0.5 rounded-md text-xs font-semibold ${record.require_consent ? 'bg-rose-50 text-rose-600' : 'bg-slate-200 text-slate-600'}`}>
               {record.require_consent ? 'Obligatorio' : 'Opcional'}
             </span>
           </div>
@@ -146,12 +146,12 @@ export default function RecordPreview({ record, color, businessTypeName }: Recor
           <div className="flex items-end gap-2 pt-3">
             <PenLine size={14} className="text-slate-500 mb-0.5" />
             <span className="flex-1 border-b border-slate-400" />
-            <span className="text-[10px] text-slate-500">Firma del cliente</span>
+            <span className="text-xs text-slate-500">Firma del cliente</span>
           </div>
         </div>
       )}
 
-      <div className="px-6 py-3 border-t border-slate-100 text-[10px] text-slate-500 flex items-center justify-between">
+      <div className="px-6 py-3 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
         <span>{record.fields.length} campos · {record.fields.filter((field) => field.required).length} obligatorios</span>
         <span>Vista previa</span>
       </div>

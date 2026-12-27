@@ -95,7 +95,7 @@ export default function InvoicingSettings({ canSave }: { canSave: boolean }) {
   return (
     <div className="space-y-4 pt-4 border-t border-slate-100" data-invoicing>
       <div>
-        <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider"><FileText size={13} /> Facturación electrónica</span>
+        <span className="flex items-center gap-1.5 text-xs font-bold text-slate-600"><FileText size={13} /> Facturación electrónica</span>
         <p className="text-xs text-slate-500 mt-1">
           Con qué proveedor se envían a SUNAT tus boletas, facturas y notas de crédito. Si el proveedor no responde, el comprobante queda «Pendiente de envío» y el sistema lo vuelve a intentar solo.
         </p>
@@ -126,7 +126,7 @@ export default function InvoicingSettings({ canSave }: { canSave: boolean }) {
             En tu cuenta de Nubefact entra a <span className="font-semibold">API (Integración)</span> y copia la <span className="font-semibold">ruta</span> y el <span className="font-semibold">token</span>. Las series que uses aquí deben estar creadas también en Nubefact.
           </p>
           <div className="space-y-1.5">
-            <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Modo</span>
+            <span className="block text-xs font-bold text-slate-600">Modo</span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Modo de facturación">
               {([
                 ['sandbox', 'Pruebas', 'Con la cuenta de pruebas (demo) de Nubefact: no tiene valor ante SUNAT.'],
@@ -201,7 +201,7 @@ export default function InvoicingSettings({ canSave }: { canSave: boolean }) {
           )}
           {data.branch_series_ready ? data.branches.length > 0 && (
             <div className="space-y-2">
-              <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Por sede</span>
+              <span className="block text-xs font-bold text-slate-600">Por sede</span>
               <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                 {data.branches.map((branch) => (
                   <li key={branch.id} className="p-3 space-y-2" data-series-branch={branch.id}>
@@ -225,7 +225,7 @@ export default function InvoicingSettings({ canSave }: { canSave: boolean }) {
           )}
           {data.numbering.length > 0 && (
             <div className="space-y-2 pt-3 border-t border-slate-100" data-series-numbers>
-              <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Próximo número</span>
+              <span className="block text-xs font-bold text-slate-600">Próximo número</span>
               <p className="text-xs text-slate-500">Si ya emitías comprobantes en otro sistema, escribe desde qué número sigue cada serie. Si te equivocaste, corrígelo antes de emitir: nunca puede ser menor que el último emitido aquí.</p>
               <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                 {data.numbering.map((row) => {

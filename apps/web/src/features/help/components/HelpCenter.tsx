@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, ChevronRight, CircleHelp, Search } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, CircleHelp, Loader2, Search } from 'lucide-react';
 import { plain, screenText, useHelp, type HelpScreen } from '../useHelp';
 import HelpTopicView from './HelpTopicView';
 import Select from '@/app/components/common/Select';
 
 export default function HelpCenter() {
-  const { enabled, sections, isAdmin } = useHelp();
+  const { enabled, loading, sections, isAdmin } = useHelp();
   const [query, setQuery] = useState('');
   const [selectedHref, setSelectedHref] = useState<string | null>(null);
 
@@ -25,6 +25,8 @@ export default function HelpCenter() {
   const shown = filtered.flatMap((section) => section.screens);
   const selected: HelpScreen | undefined = shown.find((screen) => screen.href === selectedHref) ?? shown[0] ?? all.find((screen) => screen.href === selectedHref) ?? all[0];
   const noResults = term !== '' && filtered.length === 0;
+
+  if (loading) return <div className="flex justify-center py-20"><Loader2 size={24} aria-label="Cargando la autoayuda" className="animate-spin text-brand-accent" /></div>;
 
   if (!enabled) {
     return (

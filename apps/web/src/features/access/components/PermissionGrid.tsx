@@ -59,7 +59,7 @@ export default function PermissionGrid({ grid, mode, canEdit, busy, onToggle, em
                         <ChevronDown size={14} className={`text-slate-500 transition-transform ${expanded ? 'rotate-180' : ''}`} />
                       </button>
                       {module.building && (
-                        <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-amber-100 text-amber-800 align-middle"><Construction size={10} /> En construcción</span>
+                        <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 text-xs font-bold rounded-md bg-amber-100 text-amber-800 align-middle"><Construction size={10} /> En construcción</span>
                       )}
                       {menuText && <span className="block text-xs text-slate-500 mt-0.5">{menuText}</span>}
                       {module.note && <span className="block text-xs text-slate-500 mt-0.5">{module.note}</span>}
@@ -80,10 +80,10 @@ export default function PermissionGrid({ grid, mode, canEdit, busy, onToggle, em
                             {action.short ?? action.label}
                           </span>
                           {mode === 'user' && action.override === true && (
-                            <span data-mark="granted" className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-emerald-100 text-emerald-700 whitespace-nowrap">Agregado</span>
+                            <span data-mark="granted" className="px-1.5 py-0.5 text-xs font-bold rounded-md bg-emerald-100 text-emerald-700 whitespace-nowrap">Agregado</span>
                           )}
                           {mode === 'user' && action.override === false && (
-                            <span data-mark="revoked" className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-rose-50 text-rose-700 whitespace-nowrap">Quitado</span>
+                            <span data-mark="revoked" className="px-1.5 py-0.5 text-xs font-bold rounded-md bg-rose-50 text-rose-700 whitespace-nowrap">Quitado</span>
                           )}
                         </div>
                       ))}

@@ -9,6 +9,9 @@ import { getSite } from '@/features/web/site';
 import ListingShell from '@/features/marketplace/public/ListingShell';
 import { listingIdentity, marketListing, marketStatus } from '@/features/marketplace/public/load';
 import { RatingBadge, StarRow } from '@/features/marketplace/public/Stars';
+import { appMetadata, businessSite } from '@/features/microsite/load';
+import InstallApp from '@/features/microsite/InstallApp';
+import { orNull } from '@/features/web/api';
 import OpenNow from '@/features/marketplace/public/OpenNow';
 import LiveSlots from '@/features/marketplace/public/LiveSlots';
 import ReviewsList from '@/features/marketplace/public/ReviewsList';
@@ -53,10 +56,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!data || 'redirect' in data) return { title: 'Negocio no encontrado', robots: { index: false } };
   const title = titleOf(data);
   const description = descriptionOf(data);
-  const url = `/negocio/${data.listing.slug}`;
+  const own = await businessSite(bookingSlug(data.listing.booking_path)).catch(orNull);
+  const url = own?.active ? own.canonical_url : `/negocio/${data.listing.slug}`;
   const images = data.listing.cover ? [{ url: data.listing.cover }] : undefined;
 
-  return { title: { absolute: title }, description, alternates: { canonical: url }, openGraph: { title, description, url, type: 'website', images } };
+  return { title: { absolute: title }, description, alternates: { canonical: url }, openGraph: { title, description, url, type: 'website', images }, ...appMetadata(own?.app) };
 }
 
 function tileClass(index: number, count: number): string {
@@ -80,6 +84,7 @@ export default async function ListingPage({ params }: Params) {
   const [data, status, { site }] = await Promise.all([load(slug), marketStatus(), getSite()]);
   const card = data.listing;
   const identity = await listingIdentity(bookingSlug(card.booking_path));
+  const own = await businessSite(bookingSlug(card.booking_path)).catch(orNull);
   const url = await siteUrl(site);
   const pageUrl = `${url}/negocio/${card.slug}`;
   const main = card.locations[0] ?? null;
@@ -164,6 +169,7 @@ export default async function ListingPage({ params }: Params) {
                   <span>{[main.address, main.district].filter(Boolean).join(', ')}{districts.length > 1 ? ` · también en ${districts.slice(1).join(', ')}` : ''}</span>
                 </p>
               )}
+              {own?.active && <Link href={card.booking_path} className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-bold text-brand-ink hover:bg-slate-50 lg:hidden" data-market-own-page>Ver su página</Link>}
               {data.description && <p className="text-sm sm:text-base text-slate-700 whitespace-pre-line max-w-3xl">{data.description}</p>}
             </header>
 
@@ -252,9 +258,10 @@ export default async function ListingPage({ params }: Params) {
           <aside className="space-y-4 lg:sticky lg:top-24">
             <div className="hidden lg:block rounded-3xl border border-slate-200 bg-white p-5 space-y-3">
               {from && <p className="text-sm text-slate-600">Servicios desde <strong className="text-brand-ink">{from}</strong></p>}
-              <Link href={card.booking_path} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white hover:bg-brand-hover" data-market-book="main">
+              <Link href={card.booking_path} className="flex w-full items-center justify-center gap-2 rounded-xl bg-cta px-4 py-3 text-sm font-bold text-cta-on hover:bg-cta-hover" data-market-book="main">
                 <CalendarCheck size={17} /> Reservar cita
               </Link>
+              {own?.active && <Link href={card.booking_path} className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-brand-ink hover:bg-slate-50" data-market-own-page>Ver su página</Link>}
               <p className="text-xs text-slate-500 text-center">Sin crear cuenta. Te confirman por WhatsApp o correo.</p>
             </div>
 
@@ -342,10 +349,11 @@ export default async function ListingPage({ params }: Params) {
       </div>
 
       <div className="lg:hidden fixed inset-x-0 z-30 px-4 pb-2 pointer-events-none" style={{ bottom: 'var(--site-bar, 0px)' }} data-market-sticky>
-        <Link href={card.booking_path} className="pointer-events-auto flex w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-3.5 text-sm font-bold text-white shadow-lg hover:bg-brand-hover">
+        <Link href={card.booking_path} className="pointer-events-auto flex w-full items-center justify-center gap-2 rounded-2xl bg-cta px-4 py-3.5 text-sm font-bold text-cta-on shadow-lg hover:bg-cta-hover">
           <CalendarCheck size={17} /> Reservar{from ? ` · desde ${from}` : ''}
         </Link>
       </div>
+      <InstallApp app={own?.app} />
     </ListingShell>
   );
 }

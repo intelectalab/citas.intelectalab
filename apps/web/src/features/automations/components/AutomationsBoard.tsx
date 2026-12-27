@@ -2,9 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CalendarCheck, ChevronRight, History, Mail, MailCheck, Pencil, Power } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { AlertTriangle, CalendarCheck, ChevronRight, History, Mail, MailCheck, Pencil, Power, Sparkles, Wallet, Workflow } from 'lucide-react';
 import { CustomerLink } from '@/app/components/common/PersonLink';
 import Badge from '@/app/components/common/Badge';
+import Button from '@/app/components/common/Button';
 import Switch from '@/app/components/common/Switch';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { DataTable, type Column, type ExportColumn, type MetricCardItem } from '@/app/components/ui/table/DataTable';
@@ -14,7 +16,9 @@ import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
 import { EMAIL_NOTICE } from '@/features/campaigns/campaigns';
+import { costText } from '../flows';
 import AutomationForm from './AutomationForm';
+import AutomationRecipes from './AutomationRecipes';
 import { ORIGIN_BADGES, RUN_BADGES, channelLabel, repeatLabel, timingLabel, type Automation, type AutomationItem, type AutomationRun, type AutomationsPayload } from '../automations';
 import { useVocabulary } from '@/hooks/useVocabulary';
 
@@ -23,6 +27,7 @@ const iconButton = 'p-1.5 text-slate-500 rounded-lg transition-colors disabled:o
 export default function AutomationsBoard() {
   const vocab = useVocabulary();
   const { can } = useAuth();
+  const router = useRouter();
   const [editing, setEditing] = useState<Automation | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [onlyActive, setOnlyActive] = useState(false);
@@ -30,6 +35,8 @@ export default function AutomationsBoard() {
   const [historySearch, setHistorySearch] = useState('');
   const [historyFilters, setHistoryFilters] = useState<Record<string, string>>({ result: '', automation: '' });
   const [notice, setNotice] = useState('');
+  const [choosing, setChoosing] = useState(false);
+  const [stopping, setStopping] = useState<AutomationItem | null>(null);
 
   const { data, setData, error, setError, reload } = useLoad<AutomationsPayload>(() => api.get<AutomationsPayload>('/automations').then((res) => res.data), [], (err) => apiError(err, 'No se pudieron cargar las automatizaciones.'));
 
@@ -37,19 +44,26 @@ export default function AutomationsBoard() {
   const items = data?.items ?? [];
   const ruleOf = (item: AutomationItem) => (item.origin === 'base' ? automations.find((a) => a.id === item.id) ?? null : null);
 
-  const toggle = async (item: AutomationItem, active: boolean) => {
+  const toggle = async (item: AutomationItem, active: boolean, sure = false) => {
+    if (!active && item.inside > 0 && !sure) {
+      setStopping(item);
+      return;
+    }
+    setStopping(null);
     try {
       setBusyId(item.id);
       setError('');
       setNotice('');
-      if (item.origin === 'base') {
+      let message = '';
+      if (item.origin === 'base' || item.origin === 'custom') {
         const res = await api.put<AutomationsPayload>(`/automations/${item.id}`, { active });
         setData(res.data);
+        message = item.steps ? res.data.message ?? '' : '';
       } else {
         await api.put(item.origin === 'survey' ? '/surveys/settings' : `/messaging/notices/${item.trigger_event}`, { enabled: active });
         await reload();
       }
-      setNotice(active ? `«${item.name}» quedó encendida.` : `«${item.name}» quedó apagada.`);
+      setNotice(message ? message : active ? `«${item.name}» quedó encendida.` : `«${item.name}» quedó apagada.`);
     } catch (err) {
       setError(apiError(err, 'No se pudo cambiar la automatización.'));
     } finally {
@@ -78,6 +92,7 @@ export default function AutomationsBoard() {
     },
     { title: 'Mensajes en 30 días', value: sentMonth, icon: <MailCheck size={18} />, iconColorClass: 'text-sky-600', borderColorClass: '' },
     { title: 'Reservas que trajeron', value: bookedMonth, icon: <CalendarCheck size={18} />, iconColorClass: 'text-brand-accent', borderColorClass: '' },
+    ...(costText(data?.cost) ? [{ title: `Costo en 30 días${data?.cost.approximate ? ', aproximado' : ''}`, value: costText(data?.cost), icon: <Wallet size={18} />, iconColorClass: 'text-brand-accent', borderColorClass: '' }] : []),
     { title: 'Promociones con error', value: data?.month?.failed ?? 0, icon: <AlertTriangle size={18} />, iconColorClass: 'text-rose-600', borderColorClass: '', onClick: () => { setTab('history'); setHistoryFilters({ result: 'failed', automation: '' }); } },
     { title: 'Promociones del mes', value: data?.month?.runs ?? 0, icon: <History size={18} />, iconColorClass: 'text-violet-600', borderColorClass: tab === 'history' ? 'border-violet-500 ring-2 ring-violet-500/20' : '', onClick: () => setTab(tab === 'history' ? 'all' : 'history') },
   ];
@@ -125,7 +140,7 @@ export default function AutomationsBoard() {
           </span>
           {i.can_edit && <span className="flex items-center gap-2 py-1 text-xs font-semibold text-slate-600 sm:hidden">{switchOf(i)} {i.is_active ? 'Encendida' : 'Apagada'}</span>}
           <span className="flex flex-wrap items-center gap-1 text-xs text-slate-600">
-            {[i.when.replace(/\.$/, ''), timingOf(i), channelLabel(i.channel)].filter(Boolean).map((step, index) => (
+            {[i.when.replace(/\.$/, ''), timingOf(i), channelLabel(i.channel, i.steps !== null), i.steps ? `${i.steps} ${i.steps === 1 ? 'paso' : 'pasos'}` : ''].filter(Boolean).map((step, index) => (
               <span key={index} className="inline-flex items-center gap-1">{index > 0 && <ChevronRight size={12} className="text-slate-500" />}{step}</span>
             ))}
           </span>
@@ -137,6 +152,10 @@ export default function AutomationsBoard() {
       header: 'Mensajes en 30 días',
       cell: (i) => <span key={`sent-${i.id}`} className="text-sm font-bold text-brand-ink">{i.sent_30_days}</span>,
     },
+    ...(items.some((i) => i.cost) ? [{
+      header: 'Costo',
+      cell: (i: AutomationItem) => <span key={`cost-${i.id}`} className="text-xs text-slate-600">{costText(i.cost) || '—'}</span>,
+    }] : []),
     {
       header: 'Reservas',
       cell: (i) => <span key={`booked-${i.id}`} className="text-sm font-bold text-brand-ink">{i.booked ?? '—'}</span>,
@@ -157,14 +176,28 @@ export default function AutomationsBoard() {
       cell: (i) => {
         const rule = ruleOf(i);
         if (!i.can_edit) return <span key={`actions-${i.id}`} className="text-sm text-slate-500">—</span>;
+        if (data?.flows && (i.origin === 'base' || i.origin === 'custom')) {
+          return (
+            <Link key={`actions-${i.id}`} href={`/automations/${i.id}`} title="Ver los pasos" aria-label={`Editar ${i.name}`} data-edit-automation={i.trigger_event} className={`${iconButton} inline-flex hover:text-brand-ink hover:bg-slate-100`}>
+              <Pencil size={16} />
+            </Link>
+          );
+        }
         return rule ? (
           <button key={`actions-${i.id}`} type="button" title="Editar" aria-label={`Editar ${i.name}`} data-edit-automation={i.trigger_event} onClick={() => { setNotice(''); setEditing(rule); }} className={`${iconButton} hover:text-brand-ink hover:bg-slate-100`}>
             <Pencil size={16} />
           </button>
         ) : (
-          <Link key={`actions-${i.id}`} href={i.origin === 'survey' ? '/surveys' : '/settings#correo'} title={i.origin === 'survey' ? 'Editar en Encuestas y reseñas' : 'Editar el texto en Configuración'} aria-label={`Editar ${i.name}`} data-edit-automation={i.trigger_event} className={`${iconButton} inline-flex hover:text-brand-ink hover:bg-slate-100`}>
+          <span key={`actions-${i.id}`} className="inline-flex items-center">
+          <Link href={i.origin === 'survey' ? '/surveys' : '/settings#correo'} title={i.origin === 'survey' ? 'Editar en Encuestas y reseñas' : 'Editar el texto en Configuración'} aria-label={`Editar ${i.name}`} data-edit-automation={i.trigger_event} className={`${iconButton} inline-flex hover:text-brand-ink hover:bg-slate-100`}>
             <Pencil size={16} />
           </Link>
+          {i.from_notice && can('automations.edit') && (
+            <Link href={`/automations/new?aviso=${i.from_notice}`} title="Armar por pasos" aria-label={`Armar ${i.name} por pasos`} data-from-notice={i.from_notice} className={`${iconButton} inline-flex hover:text-brand-ink hover:bg-slate-100`}>
+              <Workflow size={16} />
+            </Link>
+          )}
+          </span>
         );
       },
     },
@@ -177,7 +210,8 @@ export default function AutomationsBoard() {
     { header: 'Cuándo', value: (i) => i.when },
     { header: 'Envío', value: (i) => timingOf(i) },
     { header: 'Repetición', value: (i) => { const rule = ruleOf(i); return rule ? repeatLabel(rule.repeat_days) : ''; } },
-    { header: 'Canal', value: (i) => channelLabel(i.channel) },
+    { header: 'Canal', value: (i) => channelLabel(i.channel, i.steps !== null) },
+    { header: 'Costo en 30 días', value: (i) => costText(i.cost) },
     { header: 'Estado', value: (i) => (i.is_active ? 'Encendida' : 'Apagada') },
     { header: 'Mensajes en 30 días', type: 'number', value: (i) => i.sent_30_days },
     { header: 'Reservas', type: 'number', value: (i) => i.booked ?? 0 },
@@ -194,6 +228,16 @@ export default function AutomationsBoard() {
 
       <ErrorAlert message={error} />
       <SuccessAlert message={notice} />
+
+      {stopping && (
+        <div role="alertdialog" aria-label="Apagar la automatización" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3" data-stopping>
+          <p className="text-sm text-amber-900">¿Apagar «{stopping.name}»? Hay {stopping.inside === 1 ? '1 persona adentro: ya no recibirá' : `${stopping.inside} personas adentro: ya no recibirán`} los pasos que faltan.</p>
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" onClick={() => setStopping(null)}>Volver</Button>
+            <Button type="button" variant="primary" autoFocus onClick={() => toggle(stopping, false, true)}>Sí, apagar</Button>
+          </div>
+        </div>
+      )}
 
       {tab === 'history' ? (
         <DataTable<AutomationRun>
@@ -229,6 +273,12 @@ export default function AutomationsBoard() {
       ) : (
         <DataTable<AutomationItem>
           title="Automatizaciones"
+          primaryActionLabel="Nueva automatización"
+          primaryPermission="automations.edit"
+          onPrimaryAction={data?.flows ? () => router.push('/automations/new') : undefined}
+          headerActions={data?.flows ? (
+            <Button type="button" variant="secondary" data-open-recipes onClick={() => setChoosing(true)} className="inline-flex items-center gap-2"><Sparkles size={16} /> Listas para usar</Button>
+          ) : undefined}
           tabs={tabs}
           activeTab={tab}
           onTabChange={setTab}
@@ -246,6 +296,8 @@ export default function AutomationsBoard() {
       <p className="text-sm text-slate-500 px-1">
         Los avisos y las encuestas acompañan cada cita. Las promociones vienen apagadas con un texto de ejemplo: les llegan solo a quienes aceptaron recibir promociones, de {data?.hours.from ?? 9}:00 a {data?.hours.until ?? 20}:00, y cada {vocab.client.toLowerCase()} recibe como máximo una por día. &quot;Reservas&quot; cuenta a quienes reservaron en los {data?.booked_days ?? 7} días siguientes al mensaje.
       </p>
+
+      {data?.flows && <AutomationRecipes isOpen={choosing} onClose={() => setChoosing(false)} onCreated={(id) => router.push(`/automations/${id}`)} canEdit={can('automations.edit')} canTemplates={can('settings.edit')} />}
 
       <AutomationForm
         automation={editing}

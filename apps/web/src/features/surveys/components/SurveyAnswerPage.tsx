@@ -125,6 +125,7 @@ export default function SurveyAnswerPage({ token }: { token: string }) {
             ) : (
               <p className="text-sm text-slate-600">{data.detractor ? 'Sentimos que no haya sido como esperabas. Tu opinión ya llegó al equipo y te contactaremos.' : 'Tu opinión ya llegó al equipo.'}</p>
             )}
+            {data.public_page && <a href={`/reservar/${data.company.slug}#reviews`} data-survey-public-page className="inline-block text-sm font-bold text-brand-accent hover:text-brand-ink">Ver los comentarios de {data.company.name}</a>}
           </div>
         )}
 
@@ -143,7 +144,7 @@ export default function SurveyAnswerPage({ token }: { token: string }) {
                 </button>
               ))}
             </div>
-            <div className="flex justify-between text-[11px] text-slate-500"><span>Nada probable</span><span>Muy probable</span></div>
+            <div className="flex justify-between text-xs text-slate-500"><span>Nada probable</span><span>Muy probable</span></div>
             <textarea rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} aria-label="Comentario" placeholder="¿Algo que quieras contarnos? (opcional)"
               className="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand bg-white text-left" />
             {data.can_publish && comment.trim() !== '' && (
@@ -152,7 +153,7 @@ export default function SurveyAnswerPage({ token }: { token: string }) {
                 Acepto que mi comentario se muestre {data.marketplace ? 'en la página de reservas y en la ficha del negocio en CitasPro360' : 'en la página de reservas'} con mi nombre abreviado (por ejemplo, «Lucía P.»).
               </button>
             )}
-            {data.marketplace && data.can_publish && consent && comment.trim() !== '' && (
+            {(data.marketplace || data.public_page) && data.can_publish && consent && comment.trim() !== '' && (
               <div className="text-left space-y-2" data-survey-photo>
                 <input ref={fileRef} type="file" accept={REVIEW_PHOTO_ACCEPT} className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0])} data-survey-photo-input />
                 {preview ? (
@@ -166,7 +167,7 @@ export default function SurveyAnswerPage({ token }: { token: string }) {
                     <ImagePlus size={16} /> Agregar una foto (opcional)
                   </button>
                 )}
-                <p className="text-[11px] text-slate-500">Por ejemplo, cómo quedó tu corte o tu mascota. Se muestra con tu reseña. JPG, PNG o WEBP de hasta 5 MB. Evita fotos con datos personales.</p>
+                <p className="text-xs text-slate-500">Por ejemplo, cómo quedó tu corte o tu mascota. Se muestra con tu reseña. JPG, PNG o WEBP de hasta 5 MB. Evita fotos con datos personales.</p>
               </div>
             )}
             {data.marketing_text && (

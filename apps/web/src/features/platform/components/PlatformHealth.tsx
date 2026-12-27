@@ -94,13 +94,13 @@ export default function PlatformHealth() {
       {data && (data.upsell ?? []).length > 0 && (
         <section className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 space-y-2" data-health-upsell>
           <p className="flex items-center gap-2 text-sm font-bold text-sky-900"><TrendingUp size={16} /> Para vender más</p>
-          <p className="text-xs text-sky-900">Empresas al día que ya usan casi todo su plan (80 % de un tope o más de {data.whatsapp_alert ?? 85} % de WhatsApp). Es buen momento para ofrecerles un plan mayor o un complemento.</p>
+          <p className="text-xs text-sky-900">Empresas al día que ya usan casi todo su plan (80 % de un tope). Es buen momento para ofrecerles un plan mayor o un complemento.</p>
           <ul className="flex flex-wrap gap-2">
             {(data.upsell ?? []).map((r) => (
               <li key={r.id}>
                 <Link href={`/admin/tenants/${r.id}`} className="inline-flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-xs font-semibold text-brand-ink hover:border-brand-accent">
                   {r.name}
-                  <span className="text-slate-500 font-normal">{[r.top?.percent ? `${r.top.label} ${r.top.percent} %` : null, r.whatsapp_percent && r.whatsapp_percent >= (data.whatsapp_alert ?? 85) ? `WhatsApp ${r.whatsapp_percent} %` : null].filter(Boolean).join(' · ')}</span>
+                  <span className="text-slate-500 font-normal">{r.top?.percent ? `${r.top.label} ${r.top.percent} %` : ''}</span>
                 </Link>
               </li>
             ))}

@@ -56,7 +56,7 @@ export default function GatewayWebhookList({ endpoint, canRetry, hint }: { endpo
 
   return (
     <div className="space-y-2" data-gateway-webhooks>
-      <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Avisos que mandan las pasarelas</span>
+      <span className="block text-xs font-bold text-slate-600">Avisos que mandan las pasarelas</span>
       <p className="text-xs text-slate-500">{hint}</p>
       <div className="rounded-xl border border-slate-200 overflow-hidden flex flex-col">
         <PagedList<GatewayWebhook>

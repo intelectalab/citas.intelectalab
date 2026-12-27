@@ -233,7 +233,7 @@ export default function TeamSchedules() {
               }`}
             >
               {item.name}
-              <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold ${item.id === branchId ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'}`}>{item.professionals.length}</span>
+              <span className={`px-1.5 py-0.5 rounded-md text-xs font-bold ${item.id === branchId ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'}`}>{item.professionals.length}</span>
             </button>
           ))}
         </div>
@@ -259,7 +259,7 @@ export default function TeamSchedules() {
             {stats.map((stat) => (
               <div key={stat.id} data-stat={stat.id} className="bg-white px-4 py-3 rounded-2xl border border-slate-100 flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{stat.title}</span>
+                  <span className="text-xs font-semibold text-slate-500">{stat.title}</span>
                   <div className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">{stat.value}</div>
                 </div>
                 <span className="text-brand-accent">{stat.icon}</span>
@@ -271,7 +271,7 @@ export default function TeamSchedules() {
             <div className="overflow-x-auto">
               <div className="min-w-[980px]">
                 <div className="grid grid-cols-[220px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50/70">
-                  <div className="px-5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-end">{vocab.pro}</div>
+                  <div className="px-5 py-3 text-xs font-bold text-slate-500 flex items-end">{vocab.pro}</div>
                   {WEEK.map((day) => {
                     const hours = branch.hours[String(day.weekday)] ?? [];
                     const limits = Object.keys(branch.hours).length > 0;
@@ -281,11 +281,11 @@ export default function TeamSchedules() {
                     return (
                       <div key={day.weekday} data-week-day={dated?.date} className={`px-2 py-3 text-center border-l border-slate-200/70 ${isToday(day.weekday) ? 'bg-brand-soft/15' : ''}`}>
                         <span className={`block text-xs font-bold ${isToday(day.weekday) ? 'text-brand-ink' : 'text-slate-700'}`}>{day.label}{dated ? ` ${Number(dated.date.slice(8, 10))}` : ''}</span>
-                        <span className="block text-[10px] text-slate-500 mt-0.5">
+                        <span className="block text-xs text-slate-500 mt-0.5">
                           {!limits ? 'Sin horario de sede' : hours.length ? hours.map((h) => `${h.opens}–${h.closes}`).join(' · ') : 'Cerrada'}
                         </span>
                         {holiday && (
-                          <span data-week-holiday className="block mt-1 text-[10px] font-semibold text-rose-700 truncate" title={holiday.name}>
+                          <span data-week-holiday className="block mt-1 text-xs font-semibold text-rose-700 truncate" title={holiday.name}>
                             {holiday.open_from ? `Feriado: solo ${holiday.open_from}–${holiday.open_until}` : 'Feriado: cerrado'}
                           </span>
                         )}
@@ -311,8 +311,8 @@ export default function TeamSchedules() {
                         <span className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${tone.soft}`}>{initials(person.display_name)}</span>
                         <div className="min-w-0 flex-1">
                           <ProfessionalLink id={person.id} className="block text-sm font-bold text-slate-800 truncate">{person.display_name}</ProfessionalLink>
-                          <span className="block text-[11px] text-slate-500">{hoursLabel(person.weekly_minutes)} a la semana</span>
-                          {person.next_change && <span className="block text-[11px] text-amber-700" data-next-change>Cambia desde el {person.next_change.split('-').reverse().join('/')}</span>}
+                          <span className="block text-xs text-slate-500">{hoursLabel(person.weekly_minutes)} a la semana</span>
+                          {person.next_change && <span className="block text-xs text-amber-700" data-next-change>Cambia desde el {person.next_change.split('-').reverse().join('/')}</span>}
                         </div>
                         {data.can_edit && (
                           <button type="button" data-action="edit-schedule" title={`Cambiar el horario de ${person.display_name}`} onClick={() => setEditing(person)} className="p-1.5 text-slate-300 group-hover:text-slate-500 hover:!text-brand-ink hover:bg-slate-100 rounded-lg transition-colors shrink-0">
@@ -330,7 +330,7 @@ export default function TeamSchedules() {
                         return (
                           <div key={day.weekday} data-day={day.weekday} className={`px-2 py-3 border-l border-slate-100 flex flex-col justify-center gap-1.5 ${isToday(day.weekday) ? 'bg-brand-soft/10' : ''} ${holiday && !holiday.open_from ? 'bg-rose-50/50' : ''}`}>
                             {weekInfo && (holiday || away.length > 0) && (
-                              <span data-week-absence className="block text-center text-[10px] font-semibold text-rose-700 leading-tight" title={away.map((a) => `${a.kind_label}${a.reason ? `: ${a.reason}` : ''}`).join(' · ')}>
+                              <span data-week-absence className="block text-center text-xs font-semibold text-rose-700 leading-tight" title={away.map((a) => `${a.kind_label}${a.reason ? `: ${a.reason}` : ''}`).join(' · ')}>
                                 {holiday && !holiday.open_from
                                   ? 'Feriado'
                                   : away.map((a) => `${a.professional_id ? a.kind_label : 'Sede cerrada'}${a.starts === '00:00' && a.ends === '24:00' ? '' : ` ${a.starts}–${a.ends}`}`).join(' · ') || `Feriado: solo ${holiday?.open_from}–${holiday?.open_until}`}
@@ -385,7 +385,7 @@ export default function TeamSchedules() {
                                     {ranges.map((r, i) => <span key={i} className={`absolute inset-y-0 rounded-full ${tone.bar}`} style={{ left: left(r.starts), width: width(r.starts, r.ends) }} />)}
                                   </div>
                                 )}
-                                <span className="block text-center text-[11px] font-semibold text-slate-600 leading-tight" data-range-label>
+                                <span className="block text-center text-xs font-semibold text-slate-600 leading-tight" data-range-label>
                                   {ranges.map((r) => (preview?.id === r.id ? `${fromMinutes(preview.starts)}–${fromMinutes(preview.ends)}` : `${r.starts}–${r.ends}`)).join(' · ')}
                                 </span>
                               </>
@@ -399,7 +399,7 @@ export default function TeamSchedules() {
               </div>
             </div>
 
-            <div className="px-5 py-3 border-t border-slate-100 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-5 py-3 border-t border-slate-100 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
               <span>Cada barra va de las {String(from / 60).padStart(2, '0')}:00 a las {String(to / 60).padStart(2, '0')}:00. El fondo gris marca cuándo abre la sede.</span>
               <span>{weekInfo ? 'En rojo, las ausencias, cierres y feriados de esta semana.' : 'Para ver ausencias y feriados de una semana, elige «Por fechas».'}</span>
             </div>

@@ -10,6 +10,7 @@ import { CONSENT_KEY, loadAnalytics, measure, readConsent, type Consent } from '
 function pageOf(path: string): { page: string; business_type?: string; post?: string } {
   if (path === '/') return { page: 'home' };
   if (path.startsWith('/precios')) return { page: 'pricing' };
+  if (path.startsWith('/demostracion')) return { page: 'demo' };
   const rubro = path.match(/^\/rubros\/([a-z0-9_-]+)/);
   if (rubro) return { page: 'business', business_type: rubro[1] };
   if (path.startsWith('/rubros')) return { page: 'business' };

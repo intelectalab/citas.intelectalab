@@ -91,7 +91,7 @@ export default function FormContact({ isOpen, onClose, onSubmit, initialData, er
         />
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Correo Electrónico *</label>
+          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Correo Electrónico *</label>
           <input 
             type="email" required
             placeholder="carlos@empresa.com"
@@ -102,7 +102,7 @@ export default function FormContact({ isOpen, onClose, onSubmit, initialData, er
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Nombres *</label>
+          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Nombres *</label>
           <input 
             type="text" required
             placeholder="Ej. Carlos"
@@ -113,7 +113,7 @@ export default function FormContact({ isOpen, onClose, onSubmit, initialData, er
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Apellidos *</label>
+          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Apellidos *</label>
           <input 
             type="text" required
             placeholder="Ej. Mendoza Ruiz"
@@ -124,7 +124,7 @@ export default function FormContact({ isOpen, onClose, onSubmit, initialData, er
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Cargo / Posición</label>
+          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Cargo / Posición</label>
           <input 
             type="text"
             placeholder="Ej. Gerente General"
@@ -135,7 +135,7 @@ export default function FormContact({ isOpen, onClose, onSubmit, initialData, er
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Teléfono</label>
+          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Teléfono</label>
           <input 
             type="text"
             placeholder="+51 999 888 777"

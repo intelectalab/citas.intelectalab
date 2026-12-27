@@ -10,6 +10,7 @@ use App\Support\MarketplaceCatalog;
 use App\Support\Notifier;
 use App\Support\PlatformLog;
 use App\Support\Rls;
+use App\Support\Surveys;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -29,8 +30,7 @@ class PlatformMarketplaceController extends Controller
     {
         $reasons = PublicMarketplaceController::REASONS + MarketplaceController::REPORT_REASONS;
         $reports = DB::table('marketplace_reports')->orderByRaw("status = 'open' DESC")->orderByDesc('created_at')->limit(100)->get();
-        $reviews = DB::table('marketplace_reviews')->whereIn('survey_ref', $reports->pluck('review_ref')->filter())->get(['id', 'survey_ref', 'author', 'stars', 'comment', 'reply', 'hidden_at', 'hidden_reason', 'photo_hidden_at'])->keyBy('survey_ref');
-        $withPhoto = Rls::bypass(fn () => DB::table('surveys')->whereIn('id', $reviews->keys())->whereNotNull('photo_path')->pluck('id'))->flip();
+        $reviews = $this->reported($reports->pluck('review_ref')->filter()->unique()->values()->all());
 
         return response()->json([
             'search_open' => MarketplaceCatalog::searchOpen(),
@@ -49,14 +49,39 @@ class PlatformMarketplaceController extends Controller
                 'id' => $r->id, 'tenant_id' => $r->listing_ref, 'listing' => $r->listing_name, 'origin' => $r->origin,
                 'reason' => $reasons[$r->reason] ?? $r->reason, 'detail' => $r->detail, 'status' => $r->status, 'resolution' => $r->resolution,
                 'created_at' => Carbon::parse($r->created_at)->toIso8601String(),
-                'review' => $r->review_ref && isset($reviews[$r->review_ref]) ? [
-                    'id' => $reviews[$r->review_ref]->id, 'author' => $reviews[$r->review_ref]->author, 'stars' => (int) $reviews[$r->review_ref]->stars,
-                    'comment' => $reviews[$r->review_ref]->comment, 'reply' => $reviews[$r->review_ref]->reply, 'hidden' => $reviews[$r->review_ref]->hidden_at !== null,
-                    'photo' => isset($withPhoto[$r->review_ref]) ? '/admin/marketplace/reviews/' . $reviews[$r->review_ref]->id . '/photo' : null,
-                    'photo_hidden' => $reviews[$r->review_ref]->photo_hidden_at !== null,
-                ] : null,
+                'review' => $r->review_ref ? ($reviews[$r->review_ref] ?? null) : null,
             ])->values(),
         ]);
+    }
+
+    private function reported(array $surveys): array
+    {
+        $listed = DB::table('marketplace_reviews')->whereIn('survey_ref', $surveys)->pluck('id', 'survey_ref');
+
+        return Rls::bypass(fn () => DB::table('surveys as s')->join('customers as c', 'c.id', '=', 's.customer_id')->whereIn('s.id', $surveys)->whereNotNull('s.comment')->whereNotNull('s.score')
+            ->get(['s.id', 's.score', 's.comment', 's.reply', 's.photo_path', 's.platform_hidden_at', 's.platform_photo_hidden_at', 'c.first_name', 'c.last_name']))
+            ->mapWithKeys(fn ($row) => [$row->id => [
+                'id' => $listed[$row->id] ?? $row->id, 'author' => Surveys::shortName($row->first_name, $row->last_name), 'stars' => max(1, min(5, (int) round((int) $row->score / 2))),
+                'comment' => $row->comment, 'reply' => $row->reply, 'hidden' => $row->platform_hidden_at !== null,
+                'photo' => $row->photo_path ? '/admin/marketplace/reviews/' . ($listed[$row->id] ?? $row->id) . '/photo' : null,
+                'photo_hidden' => $row->platform_photo_hidden_at !== null,
+            ]])->all();
+    }
+
+    private function survey(string $review): object
+    {
+        $ref = DB::table('marketplace_reviews')->where('id', $review)->value('survey_ref') ?? $review;
+        $row = Rls::bypass(fn () => DB::table('surveys as s')->join('tenants as t', 't.id', '=', 's.tenant_id')->where('s.id', $ref)->where('s.status', 'answered')->first(['s.id', 's.tenant_id', 's.photo_path', 't.name']));
+        abort_unless($row !== null, 404);
+
+        return $row;
+    }
+
+    private function mark(object $row, array $values): void
+    {
+        Rls::asTenant($row->tenant_id, fn () => DB::table('surveys')->where('id', $row->id)->update($values + ['updated_at' => now()]));
+        Marketplace::project($row->tenant_id);
+        \App\Support\Microsite::forget($row->tenant_id);
     }
 
     public function search(Request $request)
@@ -107,22 +132,18 @@ class PlatformMarketplaceController extends Controller
             'hidden' => 'required|boolean',
             'reason' => 'exclude_unless:hidden,true|required|string|max:300',
         ], ['reason.required' => 'Escribe el motivo.']);
-        $row = DB::table('marketplace_reviews as r')->join('marketplace_listings as l', 'l.id', '=', 'r.listing_id')->where('r.id', $review)->first(['r.id', 'l.tenant_ref', 'l.name']);
-        abort_unless($row !== null, 404);
-
-        DB::table('marketplace_reviews')->where('id', $row->id)->update($validated['hidden']
-            ? ['hidden_at' => now(), 'hidden_reason' => $validated['reason']]
-            : ['hidden_at' => null, 'hidden_reason' => null]);
-        \App\Support\Marketplace::project($row->tenant_ref);
-        $this->log($request, $validated['hidden'] ? 'marketplace.review_hidden' : 'marketplace.review_shown', $row->tenant_ref, 'Reseña de ' . $row->name, ['motivo' => $validated['reason'] ?? null]);
+        $row = $this->survey($review);
+        $this->mark($row, $validated['hidden']
+            ? ['platform_hidden_at' => now(), 'platform_hidden_reason' => $validated['reason']]
+            : ['platform_hidden_at' => null, 'platform_hidden_reason' => null]);
+        $this->log($request, $validated['hidden'] ? 'marketplace.review_hidden' : 'marketplace.review_shown', $row->tenant_id, 'Reseña de ' . $row->name, ['motivo' => $validated['reason'] ?? null]);
 
         return response()->json(['message' => $validated['hidden'] ? 'Reseña oculta.' : 'Reseña visible de nuevo.']);
     }
 
     public function photo(string $review)
     {
-        $ref = DB::table('marketplace_reviews')->where('id', $review)->value('survey_ref');
-        $path = $ref ? Rls::bypass(fn () => DB::table('surveys')->where('id', $ref)->value('photo_path')) : null;
+        $path = $this->survey($review)->photo_path;
         abort_unless($path && Files::disk()->exists($path), 404, 'Esta reseña no tiene foto.');
 
         return Files::serve($path, ['Cache-Control' => 'private, no-store']);
@@ -134,14 +155,11 @@ class PlatformMarketplaceController extends Controller
             'hidden' => 'required|boolean',
             'reason' => 'exclude_unless:hidden,true|required|string|max:300',
         ], ['reason.required' => 'Escribe el motivo.']);
-        $row = DB::table('marketplace_reviews as r')->join('marketplace_listings as l', 'l.id', '=', 'r.listing_id')->where('r.id', $review)->first(['r.id', 'l.tenant_ref', 'l.name']);
-        abort_unless($row !== null, 404);
-
-        DB::table('marketplace_reviews')->where('id', $row->id)->update($validated['hidden']
-            ? ['photo_hidden_at' => now(), 'photo_hidden_reason' => $validated['reason']]
-            : ['photo_hidden_at' => null, 'photo_hidden_reason' => null]);
-        Marketplace::project($row->tenant_ref);
-        $this->log($request, $validated['hidden'] ? 'marketplace.review_photo_hidden' : 'marketplace.review_photo_shown', $row->tenant_ref, 'Foto de una reseña de ' . $row->name, ['motivo' => $validated['reason'] ?? null]);
+        $row = $this->survey($review);
+        $this->mark($row, $validated['hidden']
+            ? ['platform_photo_hidden_at' => now(), 'platform_photo_hidden_reason' => $validated['reason']]
+            : ['platform_photo_hidden_at' => null, 'platform_photo_hidden_reason' => null]);
+        $this->log($request, $validated['hidden'] ? 'marketplace.review_photo_hidden' : 'marketplace.review_photo_shown', $row->tenant_id, 'Foto de una reseña de ' . $row->name, ['motivo' => $validated['reason'] ?? null]);
 
         return response()->json(['message' => $validated['hidden'] ? 'Foto oculta. El comentario sigue visible.' : 'Foto visible de nuevo.']);
     }

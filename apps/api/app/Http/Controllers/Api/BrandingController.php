@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Branding;
 use App\Support\EmailDesign;
+use App\Support\Fonts;
 use App\Support\Palette;
 use App\Support\PortalLook;
 use App\Support\Documents;
@@ -31,7 +32,7 @@ class BrandingController extends Controller
         return [
             'branding' => Branding::present($tenant),
             'defaults' => array_intersect_key(Branding::inherited($tenant), array_flip(['primary', 'accent', 'menu'])),
-            'inherited' => Branding::inherited($tenant),
+            'inherited' => Branding::inherited($tenant) + ['font' => Fonts::platform()],
             'combos'   => Palette::COMBOS,
             'tenant'   => ['name' => $tenant->name],
             'email'    => EmailDesign::of($tenant),
@@ -183,7 +184,9 @@ class BrandingController extends Controller
             'accent'     => $hex,
             'menu'       => $hex,
             'short_name' => 'nullable|string|max:6',
+            'font'       => ['sometimes', 'nullable', Rule::in(array_keys(Fonts::NAMES))],
         ], [
+            'font.in'        => Fonts::INVALID,
             'primary.regex'  => $message,
             'accent.regex'   => $message,
             'menu.regex'     => $message,

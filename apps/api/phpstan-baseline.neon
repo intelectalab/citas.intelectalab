@@ -1497,7 +1497,7 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
 			identifier: argument.type
-			count: 6
+			count: 5
 			path: app/Http/Controllers/Api/PlatformWebController.php
 
 		-
@@ -2551,12 +2551,6 @@ parameters:
 			path: app/Http/Controllers/Api/WhatsAppController.php
 
 		-
-			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, stdClass\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/WhatsAppController.php
-
-		-
 			message: '#^Parameter \#1 \$boolean of function abort_unless expects bool, App\\Models\\Tenant\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -2987,12 +2981,6 @@ parameters:
 			identifier: property.notFound
 			count: 1
 			path: app/Support/Assistant.php
-
-		-
-			message: '#^Parameter \#1 \$array \(array\{non\-falsy\-string, non\-falsy\-string, non\-falsy\-string, ''Reglas\:'', ''\- Responde solo…'', ''\- Antes de ofrecer…'', ''\- No puedes…''\|''\- Para reservar,…'', ''\- No des…'', \.\.\.\}\) to function array_filter does not contain falsy values, the array will always stay the same\.$#'
-			identifier: arrayFilter.same
-			count: 1
-			path: app/Support/Assistant/LlmProvider.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\Service\:\:\$status\.$#'

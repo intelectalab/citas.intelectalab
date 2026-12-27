@@ -11,7 +11,7 @@ import { ErrorAlert } from '@/app/components/common/Alert';
 import { apiError } from '@/features/appointments/appointments';
 import { money, type OnlineCashDay, type OnlineCashPayment } from '@/features/sales/sales';
 
-const sectionTitle = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+const sectionTitle = 'text-xs font-bold text-slate-500';
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
 

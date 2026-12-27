@@ -58,7 +58,7 @@ export default function ModulesBubble({ modulesOff }: ModulesBubbleProps) {
         className="inline-flex items-baseline gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-700 hover:bg-emerald-100 transition-colors cursor-default whitespace-nowrap"
       >
         <span className="text-sm font-bold">{enabled}</span>
-        <span className="text-[11px] font-medium text-emerald-600/80">de {total}</span>
+        <span className="text-xs font-medium text-emerald-600/80">de {total}</span>
       </button>
 
       {isOpen && (
@@ -86,7 +86,7 @@ export default function ModulesBubble({ modulesOff }: ModulesBubbleProps) {
             <div className="columns-2 gap-x-6" data-module-columns>
               {MODULE_GROUPS.map((group) => (
                 <div key={group.key} className="space-y-2 break-inside-avoid mb-4">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">{group.title}</span>
+                  <span className="block text-xs font-bold text-slate-500">{group.title}</span>
                   <ul className="space-y-2">
                     {group.items.map((item) => {
                       const isOn = !modulesOff.includes(item.key);

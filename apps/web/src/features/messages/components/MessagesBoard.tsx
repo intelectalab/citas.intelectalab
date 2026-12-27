@@ -244,7 +244,7 @@ export default function MessagesBoard() {
 
       <DataTable<Message>
         title="Mensajes"
-        headerActions={<span className="flex flex-wrap gap-2"><Link href="/messages/whatsapp" data-open-whatsapp className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50"><MessageCircle size={15} /> Conversaciones de WhatsApp</Link>{hasModule('ai_assistant') && <Link href="/messages/assistant" data-open-assistant className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50"><Bot size={15} /> Recepcionista con IA</Link>}</span>}
+        headerActions={<span className="flex flex-wrap gap-2"><Link href="/messages/whatsapp" data-open-whatsapp className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50"><MessageCircle size={15} /> Conversaciones</Link>{hasModule('ai_assistant') && <Link href="/messages/assistant" data-open-assistant className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50"><Bot size={15} /> Recepcionista con IA</Link>}</span>}
         primaryActionLabel="Nuevo mensaje"
         onPrimaryAction={data?.can.create ? () => { setEditing(null); setComposing(true); setNotice(''); } : undefined}
         searchTerm={searchTerm}

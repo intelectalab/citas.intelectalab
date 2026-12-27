@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 
 class CloudApiProvider implements Provider
 {
-    private const FINAL_CODES = ['190', '100', '131047', '131026', '131030', '131051', '132000', '132001', '132005', '132007', '132012', '133010', '368'];
+    private const FINAL_CODES = ['190', '100', '131047', '131026', '131030', '131051', '132000', '132001', '132005', '132007', '132012', '133010', '368', '131042'];
 
     public function key(): string
     {
@@ -17,7 +17,7 @@ class CloudApiProvider implements Provider
 
     public static function base(): string
     {
-        return rtrim((string) config('services.whatsapp.graph_url', 'https://graph.facebook.com'), '/') . '/' . config('services.whatsapp.graph_version', 'v21.0');
+        return rtrim((string) config('services.whatsapp.graph_url', 'https://graph.facebook.com'), '/') . '/' . config('services.whatsapp.graph_version', 'v27.0');
     }
 
     protected function client(array $config)
@@ -44,7 +44,10 @@ class CloudApiProvider implements Provider
         }
 
         if ($response->failed()) {
-            throw self::failure($response);
+            $failure = self::failure($response);
+            Account::failed($config['tenant_id'] ?? null, $failure->metaCode);
+
+            throw $failure;
         }
 
         $id = $response->json('messages.0.id');
@@ -64,6 +67,7 @@ class CloudApiProvider implements Provider
 
         $message = match ($code) {
             '190'    => 'WhatsApp no aceptó el token de acceso: venció o es incorrecto. Genera uno nuevo en Meta y guárdalo en Configuración → Mensajes → WhatsApp.',
+            '131042' => Account::NO_CARD,
             '131047' => 'Pasaron más de 24 horas desde el último mensaje del cliente: WhatsApp solo deja enviar una plantilla aprobada.',
             '131026' => 'WhatsApp no pudo entregar el mensaje a ese número (puede que no tenga WhatsApp).',
             '131030' => 'Ese número no está en la lista de números de prueba de tu cuenta de Meta.',

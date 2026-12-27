@@ -40,7 +40,7 @@ export default function ServiceView({ service, onClose }: { service: ServiceView
       <dl className="divide-y divide-slate-100 border border-slate-200 rounded-xl" data-service-view>
         {rows.map(([label, value]) => (
           <div key={label} className="grid grid-cols-1 sm:grid-cols-3 gap-1 px-4 py-3">
-            <dt className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</dt>
+            <dt className="text-xs font-semibold text-slate-500">{label}</dt>
             <dd className="sm:col-span-2 text-sm text-slate-800 whitespace-pre-line break-words">{value}</dd>
           </div>
         ))}

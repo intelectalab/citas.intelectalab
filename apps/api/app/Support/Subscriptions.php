@@ -316,7 +316,7 @@ class Subscriptions
         }
 
         $limits = Addons::extend($tenant->id, $subscription->plan?->limits);
-        $labels = ['appointments_month' => 'las citas', 'whatsapp_month' => 'los mensajes de WhatsApp'];
+        $labels = ['appointments_month' => 'las citas'];
         $used = null;
 
         foreach ($labels as $key => $label) {
@@ -333,7 +333,7 @@ class Subscriptions
                 $full = $percent >= 100;
                 $count = (int) ($used[$key] ?? 0) . ' de ' . (int) $limit;
                 $text = $full
-                    ? "Este mes tu empresa llegó al tope de {$label} que incluye su plan ({$count})." . ($key === 'whatsapp_month' ? ' Los recordatorios que falten salen por correo.' : '')
+                    ? "Este mes tu empresa llegó al tope de {$label} que incluye su plan ({$count})."
                     : "Este mes tu empresa ya usó el {$percent} % de {$label} que incluye su plan ({$count}).";
                 $notices[] = ['kind' => 'usage', 'level' => $full ? 'full' : 'warning', 'key' => $key, 'percent' => $percent, 'text' => $text . ($admin ? ' Si te quedas corto, sube de plan.' : ' Avísale al administrador de tu empresa.'), 'action' => $admin ? 'Ver planes' : null];
             }

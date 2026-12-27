@@ -352,7 +352,7 @@ export default function CustomersTable() {
               <span
                 data-online-booking={pat.online_booking.blocked ? 'blocked' : 'note'}
                 title={[missesLabel(pat.online_booking), blockLabel(pat.online_booking)].filter(Boolean).join('. ')}
-                className={`inline-block mt-1 px-2 py-0.5 text-[11px] font-semibold rounded-md ${pat.online_booking.blocked ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}
+                className={`inline-block mt-1 px-2 py-0.5 text-xs font-semibold rounded-md ${pat.online_booking.blocked ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}
               >
                 {pat.online_booking.blocked ? 'Sin reserva en línea' : `${pat.online_booking.misses} ${pat.online_booking.misses === 1 ? 'inasistencia' : 'inasistencias'} en línea`}
               </span>
@@ -417,7 +417,7 @@ export default function CustomersTable() {
       cell: (pat) => (pat.insights?.segments?.length ?? 0) > 0 ? (
         <div key={`seg-${pat.id}`} data-segments-cell className="flex flex-wrap gap-1 max-w-48">
           {pat.insights!.segments.map((k) => (
-            <span key={k} className={`px-2 py-0.5 text-[11px] font-semibold rounded-md whitespace-nowrap ${SEGMENT_TONES[k] ?? 'bg-slate-100 text-slate-600'}`}>{segmentLabel(k, vocab.pick)}</span>
+            <span key={k} className={`px-2 py-0.5 text-xs font-semibold rounded-md whitespace-nowrap ${SEGMENT_TONES[k] ?? 'bg-slate-100 text-slate-600'}`}>{segmentLabel(k, vocab.pick)}</span>
           ))}
         </div>
       ) : <span key={`seg-${pat.id}`} className="text-xs text-slate-500">—</span>,

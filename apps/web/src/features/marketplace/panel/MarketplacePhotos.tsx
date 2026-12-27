@@ -126,7 +126,7 @@ export default function MarketplacePhotos({ data, canEdit, onChange }: { data: M
           <Button variant="secondary" type="button" disabled={busy !== '' || full} onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5" data-marketplace-photo-upload>
             {busy === 'upload' ? <Loader2 size={15} className="animate-spin" /> : <ImagePlus size={15} />} Subir foto
           </Button>
-          <span className="text-xs text-slate-500">JPG, PNG o WEBP de hasta 3 MB. En el celular puedes tomarla con la cámara.</span>
+          <span className="text-xs text-slate-500">JPG, PNG o WEBP de hasta 10 MB. En el celular puedes tomarla con la cámara.</span>
         </div>
       )}
     </section>

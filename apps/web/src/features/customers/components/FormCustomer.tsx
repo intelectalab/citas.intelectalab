@@ -209,7 +209,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                   onClick={() => setActiveAccordion(isOpenSection ? 0 : sec.id)}
                   className="w-full flex items-center justify-between py-4 px-2 bg-white hover:bg-slate-50/85 transition-colors text-left"
                 >
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-800">{sec.title}</span>
+                  <span className="text-xs font-bold text-slate-800">{sec.title}</span>
                   <div className={`p-1 rounded-full bg-slate-100 text-slate-600 transition-transform duration-200 ${isOpenSection ? 'rotate-180' : ''}`}>
                     <ChevronDown size={14} />
                   </div>
@@ -224,7 +224,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                     {sec.id === 1 && (
                       <div className="space-y-4">
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Código Interno</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Código Interno</label>
                           <input
                             type="text"
                             value={form.code}
@@ -234,7 +234,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Nombres *</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Nombres *</label>
                           <input
                             type="text"
                             required
@@ -245,7 +245,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Apellidos *</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Apellidos *</label>
                           <input
                             type="text"
                             required
@@ -256,7 +256,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">F. Nacimiento</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">F. Nacimiento</label>
                           <DateField
                             ariaLabel="Fecha de nacimiento"
                             max={new Date().toLocaleDateString('en-CA')}
@@ -265,7 +265,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">{clinical ? 'Sexo Biológico' : 'Sexo'}</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">{clinical ? 'Sexo Biológico' : 'Sexo'}</label>
                           <Select
                             ariaLabel="Sexo"
                             placeholder="Sin indicar"
@@ -276,7 +276,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                         </div>
                         {clinical && seesHealth && (
                         <div data-field="blood-type">
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Tipo de Sangre</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Tipo de Sangre</label>
                           <Select
                             ariaLabel="Tipo de sangre"
                             placeholder="Seleccione tipo..."
@@ -292,7 +292,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                     {sec.id === 2 && (
                       <div className="space-y-4">
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Tipo de Documento</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Tipo de Documento</label>
                           <Select
                             ariaLabel="Tipo de documento"
                             placeholder="Seleccione documento..."
@@ -302,7 +302,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">N° de Documento</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">N° de Documento</label>
                           <input
                             type="text"
                             value={form.document_number}
@@ -317,7 +317,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                     {sec.id === 3 && (
                       <div className="space-y-4">
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Correo Electrónico</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Correo Electrónico</label>
                           <input
                             type="email"
                             value={form.email}
@@ -330,7 +330,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                           </p>
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Celular</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Celular</label>
                           <input
                             type="tel"
                             data-field="phone"
@@ -342,7 +342,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                           <p className="text-xs text-slate-500 mt-1.5">Escríbelo con o sin +51: se guarda con el código del país y se muestra ordenado.</p>
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Dirección</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Dirección</label>
                           <input
                             type="text"
                             value={form.address}
@@ -352,7 +352,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Distrito</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Distrito</label>
                           <input
                             type="text"
                             value={form.district}
@@ -362,7 +362,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Departamento</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Departamento</label>
                           <input
                             type="text"
                             value={form.department}
@@ -372,7 +372,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Nombre de Contacto de Emergencia</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Nombre de Contacto de Emergencia</label>
                           <input
                             type="text"
                             value={form.emergency_contact_name}
@@ -382,7 +382,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Teléfono de Contacto de Emergencia</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Teléfono de Contacto de Emergencia</label>
                           <input
                             type="text"
                             value={form.emergency_contact_phone}
@@ -397,7 +397,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                     {sec.id === 4 && (
                       <div className="space-y-4">
                         <div data-field="alert">
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Alerta</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Alerta</label>
                           <input
                             type="text"
                             maxLength={160}
@@ -409,7 +409,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                           <p className="text-xs text-slate-500 mt-1.5">Un aviso corto que el equipo ve en su página y al agendarle.</p>
                         </div>
                         <div data-field="home-branch">
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Sede habitual</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Sede habitual</label>
                           <Select
                             ariaLabel="Sede habitual"
                             placeholder="Sin sede habitual"
@@ -420,7 +420,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                         </div>
                         {heardFrom.ready && (
                         <div data-field="heard-from">
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Cómo nos conoció</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Cómo nos conoció</label>
                           <Select
                             ariaLabel="Cómo nos conoció"
                             placeholder="Sin dato"
@@ -432,7 +432,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                         </div>
                         )}
                         <div data-field="preferred-professional">
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">{vocab.pro} preferido</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">{vocab.pro} preferido</label>
                           <Select
                             ariaLabel={`${vocab.pro} preferido`}
                             placeholder="Sin preferencia"
@@ -443,7 +443,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                         </div>
                         {(seesHealth || !clinical) && (
                         <div data-field="medical-notes">
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">{clinical ? 'Antecedentes y observaciones' : 'Observaciones'}</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">{clinical ? 'Antecedentes y observaciones' : 'Observaciones'}</label>
                           <textarea
                             rows={3}
                             value={form.medical_notes}
@@ -455,7 +455,7 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
                         )}
                         {board && (
                         <div data-field="stage">
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Etapa en el tablero</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Etapa en el tablero</label>
                           <Select
                             ariaLabel="Etapa en el tablero"
                             clearable={false}
@@ -491,14 +491,14 @@ export default function FormCustomer({ isOpen, onClose, initialData, onSubmitSuc
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+            className="px-4 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-white bg-brand hover:bg-brand/90 rounded-lg transition-colors shadow-sm disabled:opacity-50"
+            className="px-5 py-2.5 text-xs font-semibold text-white bg-brand hover:bg-brand/90 rounded-lg transition-colors shadow-sm disabled:opacity-50"
           >
             {loading ? 'Guardando...' : isEditing ? `Actualizar ${clientLower}` : `Crear ${clientLower}`}
           </button>

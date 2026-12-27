@@ -159,7 +159,7 @@ export default function SiteContentEditor({ values, set }: { values: ContentValu
             <input id="site-popup-delay" type="number" min={5} max={120} value={values.popup_delay ?? 20} onChange={(e) => set('popup_delay', Math.max(5, Math.min(120, Number(e.target.value) || 20)))} className={inputClass} />
           </div>
         </div>
-        <Toggle title="Botón «Agendar demo» en el menú" hint="Lleva al formulario de contacto del inicio." checked={values.demo_enabled !== false} onChange={(v) => set('demo_enabled', v)} />
+        <Toggle title="Botón «Pedir demostración» en el menú" hint="Abre la página de demostración." checked={values.demo_enabled !== false} onChange={(v) => set('demo_enabled', v)} />
       </section>
     </>
   );

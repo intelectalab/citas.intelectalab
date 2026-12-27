@@ -45,6 +45,10 @@ class AppServiceProvider extends ServiceProvider
             ->by('write|' . $request->route('slug') . '|' . $request->ip())
             ->response($tooMany('Ya se hicieron varias reservas desde esta conexión. Espera una hora o comunícate con la empresa.')));
 
+        RateLimiter::for('review-link', fn (Request $request) => Limit::perHour(5)
+            ->by('review-link|' . \App\Support\VisitorIp::of($request))
+            ->response($tooMany('Ya pediste varios enlaces desde esta conexión. Espera una hora y vuelve a intentar.')));
+
         RateLimiter::for('register-tenant', fn (Request $request) => array_filter([
             Limit::perMinute(max(1, (int) config('services.signup.per_minute_ip', 5)))
                 ->by('signup-ip-minute|' . $request->ip())

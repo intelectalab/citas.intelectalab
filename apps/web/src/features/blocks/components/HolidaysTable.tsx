@@ -339,7 +339,7 @@ export default function HolidaysTable({ tabs, activeTab, onTabChange, branches, 
                       >
                         <span>
                           <span className="block text-sm font-semibold text-slate-800">
-                            <span className="font-mono text-brand-ink">{a.code}</span> · {a.customer ?? '—'}{a.package && <span data-affected-package className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-brand-soft/25 text-brand-ink">Paquete {a.package}</span>}
+                            <span className="font-mono text-brand-ink">{a.code}</span> · {a.customer ?? '—'}{a.package && <span data-affected-package className="ml-1.5 px-1.5 py-0.5 text-xs font-bold rounded bg-brand-soft/25 text-brand-ink">Paquete {a.package}</span>}
                           </span>
                           <span className="block text-xs text-slate-500">
                             {formatDateTime(a.starts_at)} · {a.service}{a.professional ? ` · ${a.professional}` : ''}

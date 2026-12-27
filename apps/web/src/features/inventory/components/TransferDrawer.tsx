@@ -185,7 +185,7 @@ export default function TransferDrawer({
                       </span>
                     </div>
                     <div className="w-28 shrink-0">
-                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">Recibido</label>
+                      <label className="block text-xs font-semibold text-slate-500 mb-1">Recibido</label>
                       <input
                         inputMode="decimal"
                         className={inputClass}
@@ -282,7 +282,7 @@ export default function TransferDrawer({
                         )}
                       </div>
                       {prod && (
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           Disponible en origen: <strong className="text-slate-700">{formatUnits(avail)} u.</strong>
                         </p>
                       )}

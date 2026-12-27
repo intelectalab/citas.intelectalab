@@ -395,7 +395,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
             >
               <Copy size={13} />
             </button>
-            {copiedCode === row.code && <span className="text-[11px] font-bold text-emerald-600">¡Copiado!</span>}
+            {copiedCode === row.code && <span className="text-xs font-bold text-emerald-600">¡Copiado!</span>}
           </div>
         </div>
       ),

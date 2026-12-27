@@ -333,7 +333,7 @@ export default function FormService({
                     onClick={() => setActiveAccordion(isOpenSection ? 0 : sec.id)}
                     className="w-full flex items-center justify-between py-4 px-2 bg-white hover:bg-slate-50/85 transition-colors text-left"
                   >
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-800">{sec.title}</span>
+                    <span className="text-xs font-bold text-slate-800">{sec.title}</span>
                     <div className={`p-1 rounded-full bg-slate-100 text-slate-600 transition-transform duration-200 ${isOpenSection ? 'rotate-180' : ''}`}>
                       <ChevronDown size={14} />
                     </div>
@@ -348,7 +348,7 @@ export default function FormService({
                       {sec.id === 1 && (
                         <div className="space-y-4">
                           <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Nombre del Servicio *</label>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Nombre del Servicio *</label>
                             <input
                               type="text"
                               required
@@ -360,7 +360,7 @@ export default function FormService({
                           </div>
 
                           <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Código interno</label>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Código interno</label>
                             <input
                               type="text"
                               maxLength={30}
@@ -373,7 +373,7 @@ export default function FormService({
                           </div>
 
                           <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Categoría</label>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Categoría</label>
                             <Select
                               ariaLabel="Categoría"
                               onAdd={() => setShowCategoryModal(true)}
@@ -386,7 +386,7 @@ export default function FormService({
                           </div>
 
                           <div>
-                            <label htmlFor="service-description" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Descripción para el cliente</label>
+                            <label htmlFor="service-description" className="block text-xs font-semibold text-slate-600 mb-1.5">Descripción para el cliente</label>
                             <textarea
                               id="service-description"
                               rows={3}
@@ -404,7 +404,7 @@ export default function FormService({
                       {sec.id === 2 && (
                         <div className="space-y-4">
                           <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Duración (minutos) *</label>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Duración (minutos) *</label>
                             <input
                               type="number"
                               min="5"
@@ -417,7 +417,7 @@ export default function FormService({
                           </div>
                           <div className="grid grid-cols-2 gap-3">
                             <div>
-                              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Preparación antes (min)</label>
+                              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Preparación antes (min)</label>
                               <input
                                 type="number"
                                 min="0"
@@ -427,7 +427,7 @@ export default function FormService({
                               />
                             </div>
                             <div>
-                              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Limpieza después (min)</label>
+                              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Limpieza después (min)</label>
                               <input
                                 type="number"
                                 min="0"
@@ -444,7 +444,7 @@ export default function FormService({
                       {sec.id === 3 && (
                         <div className="space-y-4">
                           <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Precio ({currencySymbol()}, {taxNote(user?.tenant?.rules, { tax_mode: tax.mode, tax_rate: tax.rate })}) *</label>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Precio ({currencySymbol()}, {taxNote(user?.tenant?.rules, { tax_mode: tax.mode, tax_rate: tax.rate })}) *</label>
                             <input
                               type="number"
                               step="0.01"
@@ -459,7 +459,7 @@ export default function FormService({
                           <TaxModeField value={tax} onChange={setTax} companyRate={companyTaxRate(user?.tenant?.rules)} what="este servicio" />
 
                           <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Estado *</label>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Estado *</label>
                             <Select
                               ariaLabel="Estado"
                               placeholder={initialData && !initialData.status_id ? 'Sin estado: elige uno' : 'Seleccione estado...'}
@@ -475,7 +475,7 @@ export default function FormService({
                         <div className="space-y-4">
                           {branches.length > 1 && (
                             <div className="rounded-xl border border-slate-200 p-4 space-y-3" data-service-branches>
-                              <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600">¿En qué sedes se da?</span>
+                              <span className="block text-xs font-semibold text-slate-600">¿En qué sedes se da?</span>
                               <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Sedes donde se da">
                                 {([['all', 'Todas las sedes'], ['some', 'Solo en algunas']] as const).map(([value, label]) => (
                                   <button
@@ -511,7 +511,7 @@ export default function FormService({
                           )}
                           {branches.length > 1 && (
                             <div className="rounded-xl border border-slate-200 p-4 space-y-3" data-service-branch-prices>
-                              <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600">¿Cuesta lo mismo en todas las sedes?</span>
+                              <span className="block text-xs font-semibold text-slate-600">¿Cuesta lo mismo en todas las sedes?</span>
                               <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Precio por sede">
                                 {([['same', 'Sí, el mismo precio'], ['each', 'Cambia por sede']] as const).map(([value, label]) => (
                                   <button
@@ -552,7 +552,7 @@ export default function FormService({
                           {team.length > 1 && (
                             <div className="rounded-xl border border-slate-200 p-4 space-y-3" data-service-professionals>
                               <div>
-                                <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600">{`${vocab.pros} que lo hacen`}</span>
+                                <span className="block text-xs font-semibold text-slate-600">{`${vocab.pros} que lo hacen`}</span>
                                 <span className="block text-xs text-slate-500 mt-1">Solo a quienes marques se les puede agendar este servicio, también en la reserva en línea y en la cola sin cita.</span>
                               </div>
                               <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={`${vocab.pros} que lo hacen`}>
@@ -594,7 +594,7 @@ export default function FormService({
                             return (
                               <div className="rounded-xl border border-slate-200 p-4 space-y-3" data-service-rooms>
                                 <div>
-                                  <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600">¿En qué salas se hace?</span>
+                                  <span className="block text-xs font-semibold text-slate-600">¿En qué salas se hace?</span>
                                   <span className="block text-xs text-slate-500 mt-1">Si marcas salas, solo se ofrecen las horas en que alguna de ellas está libre y la cita queda con una. Sin salas marcadas, se agenda como siempre.</span>
                                 </div>
                                 {groups.map((branchId) => (
@@ -642,7 +642,7 @@ export default function FormService({
 
                           {form.is_virtual && (
                             <div data-service-video>
-                              <label htmlFor="service-video-url" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Enlace de la videollamada (opcional)</label>
+                              <label htmlFor="service-video-url" className="block text-xs font-semibold text-slate-600 mb-1.5">Enlace de la videollamada (opcional)</label>
                               <input id="service-video-url" maxLength={500} placeholder="https://meet.google.com/..." value={form.video_url} onChange={(e) => setForm({ ...form, video_url: e.target.value })} className="w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand text-slate-800 bg-white" />
                               <span className="block text-xs text-slate-500 mt-1">Una sala fija para este servicio. Sale en el correo de la cita, en el portal y en el enlace de la cita. En cada cita se puede poner otro.</span>
                             </div>
@@ -654,7 +654,7 @@ export default function FormService({
                             const deposit = form.deposit_type === 'percent' ? Math.round(price * Math.min(value, 100)) / 100 : Math.min(value, price);
                             return (
                               <div className="rounded-xl border border-slate-200 p-4 space-y-3" data-deposit-amount>
-                                <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600">¿Cuánto es el adelanto?</span>
+                                <span className="block text-xs font-semibold text-slate-600">¿Cuánto es el adelanto?</span>
                                 <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de adelanto">
                                   {([
                                     ['percent', 'Un porcentaje', 'Ej. 30 % del precio'],
@@ -696,7 +696,7 @@ export default function FormService({
                           {(canUseClasses || form.kind === 'group') && (
                             <div className="grid grid-cols-2 gap-3">
                               <div>
-                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Modalidad</label>
+                                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Modalidad</label>
                                 <Select
                                   ariaLabel="Modalidad"
                                   clearable={false}
@@ -707,7 +707,7 @@ export default function FormService({
                               </div>
                               {form.kind === 'group' && (
                                 <div>
-                                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Cupo por clase</label>
+                                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Cupo por clase</label>
                                   <input
                                     type="number"
                                     min="1"
@@ -722,12 +722,12 @@ export default function FormService({
 
                           <div className="border-t border-slate-100 pt-4 space-y-3">
                             <div>
-                              <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600">Control de seguimiento</span>
+                              <span className="block text-xs font-semibold text-slate-600">Control de seguimiento</span>
                               <span className="block text-xs text-slate-500">Se sugiere al completar la atención. Déjalo vacío si el servicio no lo necesita.</span>
                             </div>
                             <div className="grid grid-cols-3 gap-3">
                               <div className="col-span-2">
-                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Nombre del control</label>
+                                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Nombre del control</label>
                                 <input
                                   type="text"
                                   maxLength={150}
@@ -739,7 +739,7 @@ export default function FormService({
                                 />
                               </div>
                               <div>
-                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">En (días)</label>
+                                <label className="block text-xs font-semibold text-slate-600 mb-1.5">En (días)</label>
                                 <input
                                   type="number"
                                   min="1"
@@ -752,7 +752,7 @@ export default function FormService({
                               </div>
                             </div>
                             <div>
-                              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Servicio del control</label>
+                              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Servicio del control</label>
                               <Select
                                 ariaLabel="Servicio del control"
                                 placeholder="Este mismo servicio"
@@ -786,14 +786,14 @@ export default function FormService({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+              className="px-4 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-white bg-brand hover:bg-brand/90 rounded-lg transition-colors shadow-sm disabled:opacity-50"
+              className="px-5 py-2.5 text-xs font-semibold text-white bg-brand hover:bg-brand/90 rounded-lg transition-colors shadow-sm disabled:opacity-50"
             >
               {loading ? 'Guardando...' : isEditing ? 'Actualizar servicio' : 'Crear servicio'}
             </button>

@@ -68,7 +68,7 @@ export default function TagsManager({ isOpen, onClose, onChanged, clientsWord }:
         ) : (
           <>
             <div className="rounded-xl border border-slate-200 p-4 space-y-3" data-tag-form>
-              <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600">{editing ? `Cambiar «${editing.name}»` : 'Nueva etiqueta'}</span>
+              <span className="block text-xs font-semibold text-slate-600">{editing ? `Cambiar «${editing.name}»` : 'Nueva etiqueta'}</span>
               <input
                 type="text"
                 maxLength={40}

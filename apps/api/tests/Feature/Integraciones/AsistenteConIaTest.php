@@ -20,6 +20,7 @@ beforeEach(function () {
 
     $this->as($this->co->owner)->putJson('/api/messaging/whatsapp', ['provider' => 'simulated'])->assertOk();
     $this->setRules($this->co->tenant, ['assistant.enabled' => true]);
+    config(['inbox.categories' => []]);
 
     $this->ai = function (string $provider = 'anthropic', ?string $tenantId = null) {
         DB::table('tenant_integrations')->insert([

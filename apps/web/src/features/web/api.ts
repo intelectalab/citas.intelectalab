@@ -21,7 +21,7 @@ export function orNull(error: unknown): null {
 }
 
 const TEMPORARY = new Set([401, 403, 408, 425, 429]);
-const NO_VISITOR = new Set(['/public/marketplace/sitemap', '/public/marketplace/status']);
+const NO_VISITOR = new Set(['/public/sites/sitemap', '/public/marketplace/sitemap', '/public/marketplace/status']);
 
 async function visitorIp(): Promise<string> {
   const chain = (await headers()).get('x-forwarded-for') ?? '';
@@ -52,6 +52,12 @@ export async function webFind<T>(path: string): Promise<T | null> {
 export async function webGet<T>(path: string): Promise<T | null> {
   return webFind<T>(path).catch(orNull);
 }
+
+export async function webFresh<T>(path: string): Promise<T | null> {
+  return request<T>(path, '');
+}
+
+export const webLive = cache(async (path: string): Promise<unknown> => request<unknown>(path, await visitorIp()));
 
 const PLATFORM_WAIT = 1500;
 

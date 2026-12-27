@@ -67,8 +67,8 @@ test('1. Entrar al sistema y ver el inicio de la empresa', async ({ page }) => {
 
   await login(page, 'owner');
   await expect(page).toHaveURL(/\/home/);
-  await expect(page.getByRole('heading', { level: 1, name: new RegExp(data.owner.name) })).toBeVisible();
-  await expect(page.locator('main').getByText(data.tenant.name).first()).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(data.owner.name.split(' ')[0]) })).toBeVisible();
+  await expect(page.locator('main').getByRole('group', { name: 'Vistas del inicio' })).toBeVisible();
 });
 
 test('2. Agendar una cita desde la agenda', async ({ page, request }, info) => {

@@ -8,6 +8,9 @@ use App\Models\Tenant;
 use App\Support\Assistant\FakeProvider;
 use App\Support\Assistant\NoneProvider;
 use App\Support\Assistant\Provider;
+use App\Support\Inbox\ChatDeposits;
+use App\Support\Inbox\Sources;
+use App\Support\Inbox\Visibility;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -239,6 +242,8 @@ class Assistant
         if ($tools->deposit) {
             $answer['text'] = $tools->deposit;
             $answer['action'] = ($answer['action'] ?? null) === 'handoff' ? 'handoff' : 'reply';
+        } elseif (!empty($answer['text'])) {
+            $answer['text'] = ChatDeposits::guard($tenant, $conversation, (string) $answer['text']);
         }
 
         if (!empty($answer['done'])) {
@@ -293,9 +298,11 @@ class Assistant
     public static function depositText(array $deposit): string
     {
         $minutes = (int) $deposit['minutes'];
+        $link = !empty($deposit['token']) ? DB::table('payment_links')->where('token', $deposit['token'])->first(['tenant_id', 'branch_id']) : null;
+        $wallets = $link ? ChatDeposits::walletText($link->tenant_id, $link->branch_id) : '';
 
         return 'Tu horario está apartado, pero la cita todavía no está confirmada. Para confirmarla paga el adelanto de '
-            . Currency::format((float) $deposit['amount'], $deposit['currency']) . " en los próximos {$minutes} minutos:\n{$deposit['url']}\n"
+            . Currency::format((float) $deposit['amount'], $deposit['currency']) . " en los próximos {$minutes} minutos:\n{$deposit['url']}\n" . ($wallets !== '' ? $wallets . "\n" : '')
             . 'Apenas se registre el pago te llega la confirmación. Si no se paga a tiempo, el horario se libera.';
     }
 
@@ -308,9 +315,11 @@ class Assistant
             'conversation' => $conversation->id,
             'customer'     => $customer ? ['id' => $customer->id, 'name' => Person::name($customer)] : null,
             'text'         => (string) $inbound->body,
-            'history'      => DB::table('whatsapp_messages')->where('conversation_id', $conversation->id)->orderByDesc('created_at')->orderByRaw("case when direction = 'in' then 1 else 0 end")->limit(10)->get(['direction', 'body', 'by_assistant'])
-                ->reverse()->map(fn ($m) => ['from' => $m->direction === 'in' ? 'customer' : ($m->by_assistant ? 'assistant' : 'staff'), 'text' => $m->body])->values()->all(),
+            'history'      => DB::table('whatsapp_messages')->where('conversation_id', $conversation->id)->orderByDesc('created_at')->orderByRaw("case when direction = 'in' then 1 else 0 end")->orderByDesc('id')->limit(10)->get(['direction', 'body', 'by_assistant'])
+                ->reverse()->map(fn ($m) => ['from' => $m->direction === 'in' ? 'customer' : ($m->by_assistant ? 'assistant' : 'staff'), 'text' => preg_replace('/^\[Audio\] (?=\S)/', '', (string) $m->body)])->values()->all(),
             'can_book'     => (bool) $customer,
+            'channel'      => Sources::channel($conversation->channel ?? 'whatsapp'),
+            'deposit'      => ChatDeposits::prompt($tenant, $conversation->customer_id),
         ];
     }
 
@@ -366,14 +375,16 @@ class Assistant
             'status' => 'needs_human', 'handoff_reason' => mb_substr($reason, 0, 255), 'handoff_at' => $at, 'updated_at' => $at,
         ] + (self::episodesReady() ? ['handoff_summary' => self::summary($conversation), 'assistant_started_at' => null] : []));
 
-        $name = $conversation->contact_name ?: $conversation->phone;
+        $name = $conversation->contact_name ?: ($conversation->phone ?: 'Un contacto');
+        $channel = Sources::channel($conversation->channel ?? 'whatsapp');
+        $current = DB::table('whatsapp_conversations')->where('id', $conversation->id)->first() ?? $conversation;
 
         if ($conversation->customer_id && ($customer = Customer::find($conversation->customer_id))) {
             $name = Person::name($customer);
         }
 
-        foreach (Notifier::staffWith($tenant->id, 'messages.reply', null) as $userId) {
-            Notifier::send($tenant->id, $userId, 'whatsapp_handoff', "{$name} necesita una persona en WhatsApp", $reason, "/messages/whatsapp/{$conversation->id}", 'whatsapp_conversation', $conversation->id, "wa-handoff:{$conversation->id}:{$at->timestamp}");
+        foreach (Visibility::audience($tenant, $current) as $userId) {
+            Notifier::send($tenant->id, $userId, 'whatsapp_handoff', "{$name} necesita una persona en {$channel}", $reason, "/messages/whatsapp/{$conversation->id}", 'whatsapp_conversation', $conversation->id, "wa-handoff:{$conversation->id}:{$at->timestamp}");
         }
 
         if ($tellCustomer && WhatsApp::windowOpen($conversation)) {
@@ -444,7 +455,7 @@ class Assistant
 
     public static function summary(object $conversation): string
     {
-        $messages = DB::table('whatsapp_messages')->where('conversation_id', $conversation->id)->orderByDesc('created_at')->orderByRaw("case when direction = 'in' then 1 else 0 end")->limit(8)->get(['direction', 'body', 'by_assistant'])->reverse();
+        $messages = DB::table('whatsapp_messages')->where('conversation_id', $conversation->id)->orderByDesc('created_at')->orderByRaw("case when direction = 'in' then 1 else 0 end")->orderByDesc('id')->limit(8)->get(['direction', 'body', 'by_assistant'])->reverse();
         $said = $messages->where('direction', 'in')->pluck('body')->map(fn ($b) => '«' . mb_substr(trim((string) $b), 0, 120) . '»')->filter(fn ($b) => $b !== '«»')->take(-4)->implode(' ');
         $answered = $messages->where('direction', 'out')->pluck('body')->last();
         $text = 'El cliente escribió: ' . ($said ?: '(sin texto)') . '.';
@@ -465,7 +476,7 @@ class Assistant
         $done = 0;
         $rows = Rls::bypass(fn () => DB::table('whatsapp_conversations as c')
             ->where('c.status', 'open')
-            ->when(EmailInbox::ready(), fn ($q) => $q->where('c.channel', 'whatsapp'))
+            ->whereIn('c.channel', ['whatsapp', ...\App\Support\Meta\MetaInbox::CHANNELS])
             ->whereNotNull('c.last_inbound_at')
             ->where('c.last_inbound_at', '<', now()->subMinute())
             ->where('c.last_inbound_at', '>', now()->subDay())

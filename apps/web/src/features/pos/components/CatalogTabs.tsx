@@ -136,7 +136,7 @@ export function ProductsTab({ board, can, products, productPage, term, currency,
                   <div className="flex items-start justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-sm font-bold text-brand-ink"><Package size={14} className="text-brand-accent shrink-0" /> {product.name}</span>
                     {showStock && (
-                      <span className={`shrink-0 px-2 py-0.5 text-[11px] font-bold rounded-full ${stockVal <= 0 ? 'bg-red-50 text-red-600' : stockVal <= 3 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
+                      <span className={`shrink-0 px-2 py-0.5 text-xs font-bold rounded-full ${stockVal <= 0 ? 'bg-red-50 text-red-600' : stockVal <= 3 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
                         {stockVal <= 0 ? 'Sin stock' : `${stockVal} disp.`}
                       </span>
                     )}
@@ -185,7 +185,7 @@ export function PackagesTab({ can, plans, planPage, term, cart, addPackage }: { 
                 <div className="flex items-center justify-between gap-2 mt-auto">
                   <span>
                     <span className="block text-sm font-black text-brand-ink tabular-nums">{money(plan.price, plan.currency)}</span>
-                    {plan.savings > 0 && <span className="block text-[11px] font-semibold text-emerald-700">Ahorra {money(plan.savings, plan.currency)}</span>}
+                    {plan.savings > 0 && <span className="block text-xs font-semibold text-emerald-700">Ahorra {money(plan.savings, plan.currency)}</span>}
                   </span>
                   <button type="button" data-add-plan={plan.name} disabled={!!cart.editBlocked} onClick={() => addPackage(plan.id)} className={addButton.replace('mt-auto self-start ', '')}>
                     <Plus size={13} /> Agregar

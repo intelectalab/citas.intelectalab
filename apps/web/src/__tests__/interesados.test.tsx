@@ -168,6 +168,16 @@ describe('ficha', () => {
     expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Perdido']);
     expect(screen.queryByText('Enviar propuesta')).toBeNull();
   });
+
+  it('quien ya está en Demostración puede fijar o cambiar la fecha', async () => {
+    get.mockResolvedValue({ data: detail({ stage: 'demo', stage_label: 'Demostración', demo_at: null, moves: ['new', 'contacted', 'lost'] }) });
+    const { unmount } = render(<LeadDetail id="l1" />);
+    expect(await screen.findByRole('button', { name: 'Fijar demostración' })).toBeTruthy();
+    unmount();
+    get.mockResolvedValue({ data: detail({ stage: 'demo', stage_label: 'Demostración', demo_at: '2026-12-30T15:00:00+00:00', moves: ['new', 'contacted', 'lost'] }) });
+    render(<LeadDetail id="l1" />);
+    expect(await screen.findByRole('button', { name: 'Cambiar demostración' })).toBeTruthy();
+  });
 });
 
 it('los textos se completan, el celular lleva el código del país y lo vencido se cuenta por día', () => {

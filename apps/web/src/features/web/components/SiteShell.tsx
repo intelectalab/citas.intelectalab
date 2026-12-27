@@ -2,11 +2,10 @@ import type { Metadata } from 'next';
 import SiteHeader from './SiteHeader';
 import SiteFooter from './SiteFooter';
 import SiteExtras from './SiteExtras';
-import SiteMotion from './SiteMotion';
 import SitePromoBar from './SitePromoBar';
 import SiteMobileBar from './SiteMobileBar';
 import SiteLater from './SiteLater';
-import { siteUrl } from '../web';
+import { siteUrl, type SiteData } from '../web';
 import { getSite } from '@/features/web/site';
 
 export async function baseMetadata(): Promise<Metadata> {
@@ -23,21 +22,20 @@ export async function baseMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function SiteShell({ children }: { children: React.ReactNode }) {
-  const { site, business_types, plans, rubro_groups } = await getSite();
+export default async function SiteShell({ children, preview }: { children: React.ReactNode; preview?: SiteData }) {
+  const { site, business_types, plans, rubro_groups } = preview ?? (await getSite());
   const content = site.content;
-  const chat = Boolean(site.chat?.enabled);
-  const popup = content?.popup && site.contact_form ? content.popup : null;
+  const chat = !preview && Boolean(site.chat?.enabled);
+  const popup = !preview && content?.popup && site.contact_form ? content.popup : null;
 
   return (
-    <div className="min-h-screen bg-slate-100/70 text-slate-800 font-sans flex flex-col overflow-x-hidden" data-site>
+    <div className="min-h-screen bg-white text-ink font-sans flex flex-col overflow-x-hidden" data-site>
       {content?.promo && <SitePromoBar promo={content.promo} allowSignup={site.allow_signup} />}
       <SiteHeader site={site} />
       <main className="flex-1">{children}</main>
       <SiteFooter site={site} businessTypes={business_types} groups={rubro_groups ?? []} />
       <SiteMobileBar allowSignup={site.allow_signup} whatsapp={site.whatsapp} whatsappMessage={site.whatsapp_message} />
-      <SiteExtras site={site} />
-      <SiteMotion />
+      {!preview && <SiteExtras site={site} />}
       {(chat || popup) && <SiteLater site={site} plans={chat ? plans : []} businessTypes={chat ? business_types.map(({ slug, name, short_name }) => ({ slug, name, short_name })) : []} popup={popup} />}
     </div>
   );

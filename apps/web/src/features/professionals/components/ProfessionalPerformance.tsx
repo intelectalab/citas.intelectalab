@@ -43,13 +43,13 @@ export default function ProfessionalPerformance({ professionalId, color }: { pro
             {data.days.map((d) => (
               <div key={d.date} className="flex-1 h-full flex items-end group relative min-w-0" data-day={d.date}>
                 <div className="w-full rounded-t-sm group-hover:opacity-80 transition-opacity" style={{ height: `${d.amount > 0 ? Math.max(3, (d.amount / max) * 100) : 1.5}%`, backgroundColor: d.amount > 0 ? tint : 'var(--color-slate-200)' }} />
-                <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-1 hidden group-hover:block whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white shadow z-10">
+                <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-1 hidden group-hover:block whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-semibold text-white shadow z-10">
                   {dayLabel(d.date, { day: 'numeric', month: 'short' })}: {formatMoney(d.amount)}
                 </span>
               </div>
             ))}
           </div>
-          <div className="flex justify-between mt-1.5 text-[10px] text-slate-500 tabular-nums">
+          <div className="flex justify-between mt-1.5 text-xs text-slate-500 tabular-nums">
             <span>{dayLabel(data.days[0].date, { day: 'numeric', month: 'short' })}</span>
             <span>Hoy</span>
           </div>

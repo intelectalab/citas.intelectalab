@@ -10,6 +10,7 @@ use App\Support\MessageRates;
 use App\Support\MessageWallet;
 use App\Support\Rls;
 use App\Support\WalletTopups;
+use App\Support\WhatsAppBrake;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -92,6 +93,46 @@ class PlatformWalletController extends Controller
         Audit::log($request, 'platform.wallet_settings_changed', ['before' => $b ?: null, 'after' => $a ?: null]);
 
         return response()->json($after);
+    }
+
+    public function brake()
+    {
+        return response()->json(WhatsAppBrake::present());
+    }
+
+    public function saveBrake(Request $request)
+    {
+        $limit = (int) $this->brakeLimit($request, 'required');
+        $before = WhatsAppBrake::general();
+        WhatsAppBrake::saveGeneral($limit);
+        Audit::log($request, 'platform.whatsapp_brake_changed', ['before' => ['limit_day' => $before], 'after' => ['limit_day' => $limit]]);
+
+        return $this->brake();
+    }
+
+    public function saveTenantBrake(Request $request, string $tenant)
+    {
+        $tenant = Tenant::findOrFail($tenant);
+        $limit = $this->brakeLimit($request, 'present');
+        $before = WhatsAppBrake::limit($tenant->id);
+        WhatsAppBrake::saveFor($tenant->id, $limit);
+        Audit::log($request, 'platform.whatsapp_brake_changed', ['tenant' => $tenant->id, 'entity_type' => 'tenant', 'entity_id' => $tenant->id, 'entity_label' => $tenant->name, 'before' => ['limit_day' => $before], 'after' => ['limit_day' => WhatsAppBrake::limit($tenant->id)]]);
+
+        return $this->brake();
+    }
+
+    private function brakeLimit(Request $request, string $rule): ?int
+    {
+        $value = $request->validate(['limit' => [$rule, 'nullable', 'integer', 'min:1', 'max:' . WhatsAppBrake::MAX]], [
+            'limit.required' => 'Escribe cuántos mensajes pueden salir por día.',
+            'limit.integer'  => 'Escribe un número entero.',
+            'limit.min'      => 'Escribe 1 o más.',
+            'limit.max'      => 'El número es demasiado grande.',
+        ])['limit'];
+
+        abort_if($rule === 'required' && $value === null, 422, 'Escribe cuántos mensajes pueden salir por día.');
+
+        return $value === null ? null : (int) $value;
     }
 
     public function wallets(Request $request)

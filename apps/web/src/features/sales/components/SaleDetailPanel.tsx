@@ -28,7 +28,7 @@ interface SaleDetailPanelProps {
   onChanged?: () => void;
 }
 
-const sectionTitle = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+const sectionTitle = 'text-xs font-bold text-slate-500';
 const cardHead = 'px-5 py-3 bg-slate-50/80 border-b border-slate-100';
 const ghostButton = 'flex items-center gap-1.5 px-4 py-2 text-sm font-medium border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50';
 
@@ -229,7 +229,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
                 return (
                   <li key={stage.id} className="flex-1 min-w-0">
                     <span className={`block h-1.5 rounded-full ${reached ? 'bg-[var(--brand-link)]' : 'bg-slate-200'}`} />
-                    <span className={`block mt-1 text-[11px] truncate ${current ? 'font-bold text-brand-ink' : 'text-slate-500'}`} aria-current={current ? 'step' : undefined}>{stage.label}</span>
+                    <span className={`block mt-1 text-xs truncate ${current ? 'font-bold text-brand-ink' : 'text-slate-500'}`} aria-current={current ? 'step' : undefined}>{stage.label}</span>
                   </li>
                 );
               })}
@@ -353,7 +353,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
                 La venta queda sin efecto{codes.length ? (codes.length === 1 ? ' y la cita vuelve a estar por cobrar' : ' y sus citas vuelven a estar por cobrar') : ''}{sale.coupon ? `. El cupón ${sale.coupon.code} recupera su uso` : ''}. No se borra: queda en la lista como anulada.
               </p>
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-rose-700 mb-1.5" htmlFor="void-reason">Motivo *</label>
+                <label className="block text-xs font-semibold text-rose-700 mb-1.5" htmlFor="void-reason">Motivo *</label>
                 <input id="void-reason" required maxLength={255} placeholder="Ej. Se registró por error" className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} />
               </div>
               <div className="flex justify-end gap-2">
@@ -449,7 +449,7 @@ export default function SaleDetailPanel({ saleId, onClose, onChanged }: SaleDeta
           {(sale.refund_requests ?? []).length > 0 && (
             <section className="rounded-2xl border border-slate-200 overflow-hidden" data-refund-requests>
               <div className="px-5 py-3 bg-slate-50/80 border-b border-slate-100">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Devoluciones pedidas</span>
+                <span className="text-xs font-bold text-slate-500">Devoluciones pedidas</span>
               </div>
               <ul className="divide-y divide-slate-100">
                 {(sale.refund_requests ?? []).map((request) => (

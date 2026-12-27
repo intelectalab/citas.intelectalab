@@ -277,7 +277,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
           />
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Nro. de Documento</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Nro. de Documento</label>
             <input 
               type="text"
               placeholder="Ej. 45879632"
@@ -285,12 +285,12 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
               value={form.document_number}
               onChange={e => setForm({...form, document_number: e.target.value})}
             />
-            <span className="text-[10px] text-slate-500 mt-1 block">Se usará como contraseña inicial.</span>
+            <span className="text-xs text-slate-500 mt-1 block">Se usará como contraseña inicial.</span>
           </div>
 
           {usesLicense && (
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Nro. de Colegiatura</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Nro. de Colegiatura</label>
               <input
                 type="text"
                 placeholder="Ej. CMP-12345"
@@ -303,7 +303,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
 
           {usesCommission && (
             <div>
-              <label htmlFor="pro-commission" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Comisión por defecto (%)</label>
+              <label htmlFor="pro-commission" className="block text-xs font-semibold text-slate-600 mb-1.5">Comisión por defecto (%)</label>
               <input
                 id="pro-commission"
                 inputMode="decimal"
@@ -312,13 +312,13 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
                 value={form.commission_percent}
                 onChange={e => { const v = e.target.value.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 6); setForm({...form, commission_percent: Number(v) > 100 ? '100' : v}); }}
               />
-              <span className="text-[10px] text-slate-500 mt-1 block">Lo que gana por los servicios que atiende y que no tienen una regla de comisión. Las reglas están en Comisiones → Reglas.</span>
+              <span className="text-xs text-slate-500 mt-1 block">Lo que gana por los servicios que atiende y que no tienen una regla de comisión. Las reglas están en Comisiones → Reglas.</span>
             </div>
           )}
 
           {usesCommission && (
             <div>
-              <label htmlFor="pro-goal" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Meta del mes</label>
+              <label htmlFor="pro-goal" className="block text-xs font-semibold text-slate-600 mb-1.5">Meta del mes</label>
               <input
                 id="pro-goal"
                 inputMode="decimal"
@@ -327,7 +327,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
                 value={form.goal_month}
                 onChange={e => setForm({...form, goal_month: e.target.value.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 11)})}
               />
-              <span className="text-[10px] text-slate-500 mt-1 block">Cuánto debería producir en el mes (servicios y productos que vende). Se ve con su avance en su página.</span>
+              <span className="text-xs text-slate-500 mt-1 block">Cuánto debería producir en el mes (servicios y productos que vende). Se ve con su avance en su página.</span>
             </div>
           )}
 
@@ -336,7 +336,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
               <Switch checked={form.online_booking} onChange={(checked) => setForm({ ...form, online_booking: checked })} label="Aparece en la reserva en línea" />
               <span className="text-sm text-slate-700">
                 Aparece en la reserva en línea
-                <span className="block text-[10px] text-slate-500">Si lo apagas, {vocab.pick('client', 'los', 'las')} {vocab.clients.toLowerCase()} no ven su nombre en la página de reservas ni en el portal. El personal sí puede agendarle.</span>
+                <span className="block text-xs text-slate-500">Si lo apagas, {vocab.pick('client', 'los', 'las')} {vocab.clients.toLowerCase()} no ven su nombre en la página de reservas ni en el portal. El personal sí puede agendarle.</span>
               </span>
             </div>
           )}
@@ -350,7 +350,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
           />
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Nombre Público / Visual *</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Nombre Público / Visual *</label>
             <input 
               type="text" required
               placeholder={`Ej. ${professionalExample(user?.tenant?.business_type)}`}
@@ -361,7 +361,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Nombres *</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Nombres *</label>
             <input 
               type="text" required
               placeholder="Carlos Alberto"
@@ -372,7 +372,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Apellidos *</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Apellidos *</label>
             <input 
               type="text" required
               placeholder="Pérez Gómez"
@@ -383,7 +383,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Correo Electrónico (Acceso) *</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Correo Electrónico (Acceso) *</label>
             <input 
               type="email" required
               placeholder="carlos.perez@clinica.com"
@@ -394,7 +394,7 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Teléfono / Celular</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Teléfono / Celular</label>
             <input 
               type="text"
               placeholder="+51 999888777"
@@ -405,13 +405,13 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
           </div>
 
           <div data-field="color_code">
-            <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Color en la agenda</span>
+            <span className="block text-xs font-semibold text-slate-600 mb-1.5">Color en la agenda</span>
             <ColorPicker colors={AGENDA_COLORS} value={form.color_code} onChange={(color) => setForm({ ...form, color_code: color })} />
-            <span className="text-[10px] text-slate-500 mt-1 block">Sus citas se pintan con este color en la agenda.</span>
+            <span className="text-xs text-slate-500 mt-1 block">Sus citas se pintan con este color en la agenda.</span>
           </div>
 
           <div>
-            <label htmlFor="pro-bio" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Presentación</label>
+            <label htmlFor="pro-bio" className="block text-xs font-semibold text-slate-600 mb-1.5">Presentación</label>
             <textarea
               id="pro-bio"
               rows={3}
@@ -421,12 +421,12 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
               value={form.bio}
               onChange={(e) => setForm({ ...form, bio: e.target.value })}
             />
-            <span className="text-[10px] text-slate-500 mt-1 block">Se muestra en la reserva en línea, junto a su nombre.</span>
+            <span className="text-xs text-slate-500 mt-1 block">Se muestra en la reserva en línea, junto a su nombre.</span>
           </div>
 
           {canPickServices && catalog.length > 0 && (
             <div data-field="service_ids">
-              <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Servicios que realiza</span>
+              <span className="block text-xs font-semibold text-slate-600 mb-1.5">Servicios que realiza</span>
               <div className="border border-slate-200 rounded-lg p-3 max-h-48 overflow-y-auto space-y-1 bg-white">
                 {catalog.filter((s) => !s.inactive || serviceIds.includes(s.id)).map((service) => (
                   <label key={service.id} className="flex items-center gap-2.5 cursor-pointer text-sm text-slate-700 hover:bg-slate-50 p-1.5 rounded transition-colors" data-pro-service={service.id}>
@@ -441,12 +441,12 @@ export default function FormProfessional({ isOpen, onClose, onSubmitSuccess, ini
                   </label>
                 ))}
               </div>
-              <span className="text-[10px] text-slate-500 mt-1 block">Solo se le puede agendar lo que marques. Es lo mismo que «{vocab.pros} que lo hacen» en cada servicio.</span>
+              <span className="text-xs text-slate-500 mt-1 block">Solo se le puede agendar lo que marques. Es lo mismo que «{vocab.pros} que lo hacen» en cada servicio.</span>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
               Especialidades (Puedes seleccionar varias)
             </label>
             <div className="border border-slate-200 rounded-lg p-3 max-h-48 overflow-y-auto space-y-2 bg-white">

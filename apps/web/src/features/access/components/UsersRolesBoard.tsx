@@ -234,8 +234,8 @@ export default function UsersRolesBoard() {
           <div>
             <span className="flex items-center gap-1.5 flex-wrap">
               <UserLink id={user.id} className={styles.customerName}>{user.name}</UserLink>
-              {user.is_owner && <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-brand-soft/25 text-brand-ink">Dueño</span>}
-              {user.is_self && <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-slate-100 text-slate-600">Tú</span>}
+              {user.is_owner && <span className="px-1.5 py-0.5 text-xs font-bold rounded-md bg-brand-soft/25 text-brand-ink">Dueño</span>}
+              {user.is_self && <span className="px-1.5 py-0.5 text-xs font-bold rounded-md bg-slate-100 text-slate-600">Tú</span>}
             </span>
             <span className="block text-xs text-slate-500 font-mono">{user.email}</span>
           </div>
@@ -270,12 +270,12 @@ export default function UsersRolesBoard() {
           <Badge data-status={user.status} tone={entersPanel(user) ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}>
             {entersPanel(user) ? 'Activo' : 'Desactivado'}
           </Badge>
-          {user.professional_inactive && user.status === 'active' && <span data-professional-inactive className="block mt-1 text-[11px] text-slate-500">Su registro para atender está desactivado</span>}
-          <span className="block mt-1 text-[11px] text-slate-500" data-last-login>{user.last_login_at ? `Entró ${momentOf(user.last_login_at)}` : 'Todavía no entra'}</span>
+          {user.professional_inactive && user.status === 'active' && <span data-professional-inactive className="block mt-1 text-xs text-slate-500">Su registro para atender está desactivado</span>}
+          <span className="block mt-1 text-xs text-slate-500" data-last-login>{user.last_login_at ? `Entró ${momentOf(user.last_login_at)}` : 'Todavía no entra'}</span>
           {(user.security?.mfa_active || user.security?.locked_minutes) && (
             <span className="flex flex-wrap gap-1 mt-1">
-              {user.security?.mfa_active && <span data-user-2fa className="px-1.5 py-0.5 text-[10px] rounded font-bold bg-emerald-50 text-emerald-700">Código al entrar</span>}
-              {user.security?.locked_minutes && <span data-user-locked className="px-1.5 py-0.5 text-[10px] rounded font-bold bg-rose-50 text-rose-700">Bloqueada</span>}
+              {user.security?.mfa_active && <span data-user-2fa className="px-1.5 py-0.5 text-xs rounded font-bold bg-emerald-50 text-emerald-700">Código al entrar</span>}
+              {user.security?.locked_minutes && <span data-user-locked className="px-1.5 py-0.5 text-xs rounded font-bold bg-rose-50 text-rose-700">Bloqueada</span>}
             </span>
           )}
         </div>

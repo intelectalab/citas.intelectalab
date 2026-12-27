@@ -114,7 +114,7 @@ export default function QuoteCancelDrawer({ quote, onClose, onDone }: Props) {
               {preview.refund > 0 && row('Se le devuelve', money(preview.refund, currency), true)}
               {preview.debt > 0 && row('Falta por cobrar', money(preview.debt, currency), true)}
               <p className="text-xs text-slate-600 pt-2 border-t border-slate-200/70" data-cancel-explain>{preview.explain}</p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Regla de tu empresa: {preview.policy_label}.
                 {can('settings.view') && <> <Link href="/settings#presupuestos" className="font-semibold text-brand-accent hover:underline">Cambiarla</Link></>}
               </p>
@@ -137,7 +137,7 @@ export default function QuoteCancelDrawer({ quote, onClose, onDone }: Props) {
                     <div>
                       <label className={labelClass} htmlFor="quote-cancel-refund">Monto a devolver</label>
                       <input id="quote-cancel-refund" inputMode="decimal" className={inputClass} value={refund} onChange={(e) => setRefund(cleanAmount(e.target.value))} />
-                      <span className="block text-[11px] text-slate-500 mt-1">Hasta {money(preview.refund_max, currency)}. Puedes devolver menos.</span>
+                      <span className="block text-xs text-slate-500 mt-1">Hasta {money(preview.refund_max, currency)}. Puedes devolver menos.</span>
                     </div>
                     <Select
                       label="Cómo se devuelve"

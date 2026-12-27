@@ -259,7 +259,7 @@ export default function IntegrationsSettings({ canSave, onDirtyChange }: { canSa
       </div>
 
       <div className="space-y-3">
-        <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Pasarela de pagos</span>
+        <span className="block text-xs font-bold text-slate-600">Pasarela de pagos</span>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2" role="radiogroup" aria-label="Pasarela de pagos">
           {options.map((option) => {
             const active = chosen === option.key;
@@ -319,7 +319,7 @@ export default function IntegrationsSettings({ canSave, onDirtyChange }: { canSa
               {data.payments.account && <span className="block mt-1 font-semibold text-brand-ink" data-mp-account>Cuenta conectada: {data.payments.account}{data.payments.currency ? ` · cobra en ${data.payments.currency}` : ''}</span>}
             </p>
             <div className="space-y-1.5">
-              <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Modo</span>
+              <span className="block text-xs font-bold text-slate-600">Modo</span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Modo de cobro">
                 {([
                   ['sandbox', 'Pruebas', 'Con las credenciales de prueba, para probar con tarjetas de prueba.'],
@@ -364,7 +364,7 @@ export default function IntegrationsSettings({ canSave, onDirtyChange }: { canSa
               Usa los datos que te envió Niubiz al afiliar tu comercio al botón de pago web: el código de comercio, el usuario y la contraseña de la integración. Tus clientes escriben su tarjeta en el formulario seguro de Niubiz y el pago se confirma en ese mismo momento.
             </p>
             <div className="space-y-1.5">
-              <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Modo</span>
+              <span className="block text-xs font-bold text-slate-600">Modo</span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Modo de Niubiz">
                 {([
                   ['sandbox', 'Pruebas', 'Con el comercio de pruebas de Niubiz y sus tarjetas de prueba.'],
@@ -482,7 +482,7 @@ export default function IntegrationsSettings({ canSave, onDirtyChange }: { canSa
 
       <div className="space-y-3 pt-4 border-t border-slate-100">
         <div>
-          <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">QR de tu negocio</span>
+          <span className="block text-xs font-bold text-slate-600">QR de tu negocio</span>
           <p className="text-xs text-slate-500 mt-1">Sube la imagen del QR de tu Yape o Plin: al cobrar con ese medio, el panel lo muestra para que el cliente lo escanee. Luego se anota el número de operación, como siempre.</p>
         </div>
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
@@ -514,7 +514,7 @@ export default function IntegrationsSettings({ canSave, onDirtyChange }: { canSa
       <TransferSettings canSave={canSave} hasQr={{ yape: Boolean(data.qr.yape), plin: Boolean(data.qr.plin) }} />
 
       <div className="pt-4 border-t border-slate-100 space-y-2" data-payment-events>
-        <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Pagos e intentos de pago en línea</span>
+        <span className="block text-xs font-bold text-slate-600">Pagos e intentos de pago en línea</span>
         <div className="rounded-xl border border-slate-200 overflow-hidden flex flex-col">
           <PagedList<PaymentEvent>
             items={data.events}

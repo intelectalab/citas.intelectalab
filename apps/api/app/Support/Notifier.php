@@ -26,6 +26,7 @@ class Notifier
         'customers'     => ['label' => '{Clients}', 'desc' => 'Paquetes, membresías, presupuestos, controles, encuestas, respuestas por correo y {clients} que ya no pueden reservar.', 'prefixes' => ['package.', 'membership.', 'quote.', 'recall.', 'survey.', 'customer.', 'inbox.']],
         'stock'         => ['label' => 'Stock', 'desc' => 'Productos que se acaban y reposiciones.', 'prefixes' => ['inventory.']],
         'records'       => ['label' => 'Fichas y atenciones', 'desc' => 'Fichas sin firmar, atenciones abiertas y accesos de emergencia.', 'prefixes' => ['record.', 'attention.']],
+        'summary'       => ['label' => 'Resumen de la semana', 'desc' => 'Los lunes por la mañana, si administras el negocio: lo vendido, las citas atendidas, las faltas y una idea para la semana.', 'prefixes' => ['digest.']],
     ];
 
     public static function categoryOf(string $type): ?string
@@ -642,6 +643,7 @@ class Notifier
 
         if ($inserted > 0) {
             self::mailOut($tenantId, $userId, $type, $title, $body, $link);
+            WebPush::queue($tenantId, $userId, $title, $body, $link);
         }
     }
 

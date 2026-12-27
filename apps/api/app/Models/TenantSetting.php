@@ -27,6 +27,7 @@ class TenantSetting extends Model
         'branding',
         'booking_page',
         'marketplace',
+        'monthly_goal',
     ];
 
     protected $casts = [
@@ -38,6 +39,7 @@ class TenantSetting extends Model
         'branding'              => 'array',
         'booking_page'          => 'array',
         'marketplace'           => 'array',
+        'monthly_goal'          => 'array',
     ];
 
     public function tenant(): BelongsTo

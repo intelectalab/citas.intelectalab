@@ -144,8 +144,18 @@ class Automations
 
     public static function turnOffRule(string $tenantId, string $key, ?string $userId): bool
     {
-        return in_array($key, self::TWINS, true) && DB::table('automation_rules')->where('tenant_id', $tenantId)->where('trigger_event', $key)->where('is_active', true)
-            ->update(['is_active' => false, 'enabled_at' => null, 'updated_by' => $userId, 'updated_at' => now()]) > 0;
+        $ids = DB::table('automation_rules')->where('tenant_id', $tenantId)->where('is_active', true)
+            ->where(fn ($q) => $q->where('replaces', $key)->when(in_array($key, self::TWINS, true), fn ($q) => $q->orWhere(fn ($q) => $q->where('trigger_event', $key)->where('is_custom', false))))
+            ->pluck('id')->all();
+
+        if (!$ids) {
+            return false;
+        }
+
+        DB::table('automation_rules')->whereIn('id', $ids)->update(['is_active' => false, 'enabled_at' => null, 'updated_by' => $userId, 'updated_at' => now()]);
+        array_map(fn ($id) => Flows\FlowEngine::stopRule($id, 'rule_off'), $ids);
+
+        return true;
     }
 
     public const OUTCOME_SQL = "CASE WHEN m.status IN ('failed', 'not_sent') AND coalesce(m.error, '') NOT LIKE '%Se envió por correo.' THEN 'failed' WHEN m.status = 'queued' AND m.attempts > 0 THEN 'retrying' ELSE l.result END";
@@ -196,7 +206,7 @@ class Automations
 
     public static function rules(Tenant $tenant): array
     {
-        $existing = DB::table('automation_rules')->where('tenant_id', $tenant->id)->pluck('trigger_event')->all();
+        $existing = DB::table('automation_rules')->where('tenant_id', $tenant->id)->where('is_custom', false)->pluck('trigger_event')->all();
         $missing = array_diff(array_keys(self::TRIGGERS), $existing);
 
         if ($missing) {
@@ -217,7 +227,7 @@ class Automations
             ], array_values($missing)));
         }
 
-        $rows = DB::table('automation_rules')->where('tenant_id', $tenant->id)->whereIn('trigger_event', array_keys(self::TRIGGERS))->get()->keyBy('trigger_event');
+        $rows = DB::table('automation_rules')->where('tenant_id', $tenant->id)->where('is_custom', false)->whereIn('trigger_event', array_keys(self::TRIGGERS))->get()->keyBy('trigger_event');
 
         return collect(array_keys(self::TRIGGERS))->mapWithKeys(fn ($key) => [$key => $rows[$key]])->all();
     }
@@ -251,7 +261,7 @@ class Automations
         $sent = 0;
 
         foreach (self::rules($tenant) as $key => $rule) {
-            if (!$rule->is_active || !$rule->enabled_at || self::noticeOn($tenant->id, $key)) {
+            if (!$rule->is_active || !$rule->enabled_at || self::noticeOn($tenant->id, $key) || Flows\FlowEngine::handles($rule)) {
                 continue;
             }
 
@@ -276,7 +286,7 @@ class Automations
                     ->whereNotExists(fn ($no) => $no->select(DB::raw(1))->from('customer_consents as cv')->whereColumn('cv.customer_id', 'c.id')
                         ->where('cv.channel', 'whatsapp')->where('cv.granted', false)->whereNotNull('cv.revoked_at')))))
             ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('automation_logs as l')
-                ->whereColumn('l.customer_id', 'c.id')->where('l.tenant_id', $tenant->id)->where('l.result', 'sent')
+                ->whereColumn('l.customer_id', 'c.id')->where('l.tenant_id', $tenant->id)->where('l.result', 'sent')->where('l.is_notice', false)
                 ->where('l.created_at', '>=', $dayStart->toIso8601String()))
             ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('automation_logs as l')
                 ->whereColumn('l.customer_id', 'c.id')->where('l.automation_rule_id', $rule->id)->where('l.result', 'sent')
@@ -298,10 +308,14 @@ class Automations
 
     private static function candidates(Tenant $tenant, string $key, object $rule)
     {
+        return self::matching($tenant, $key, $rule, self::eligible($tenant, $rule, now()));
+    }
+
+    public static function matching(Tenant $tenant, string $key, object $rule, Builder $query)
+    {
         $now = now();
         $local = $now->copy()->setTimezone($tenant->zone());
         $enabled = Carbon::parse($rule->enabled_at);
-        $query = self::eligible($tenant, $rule, $now);
 
         if (self::TRIGGERS[$key]['daily'] && $local->format('H:i') < substr((string) ($rule->send_time ?: self::TRIGGERS[$key]['time']), 0, 5)) {
             return collect();
@@ -497,7 +511,7 @@ class Automations
             'customer_id'        => $customer->id,
             'appointment_id'     => $appointmentId,
             'message_id'         => $message->id,
-            'result'             => $message->status === 'not_sent' ? 'failed' : 'sent',
+            'result'             => $message->error === MessageCharges::NO_BALANCE ? 'skipped' : ($message->status === 'not_sent' ? 'failed' : 'sent'),
             'reason'             => $message->status === 'not_sent' ? mb_substr((string) $message->error, 0, 255) : null,
             'created_at'         => now(),
         ]);

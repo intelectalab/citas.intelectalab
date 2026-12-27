@@ -1513,7 +1513,7 @@ class PortalController extends AppointmentController
                 ->groupBy('sale_id')->selectRaw('sale_id, sum(amount) as total')->pluck('total', 'sale_id')->map(fn ($total) => round((float) $total, 2)),
             'packages' => $packageIds === [] ? collect() : DB::table('customer_packages')->whereIn('id', $packageIds)->get()->keyBy('id'),
             'surveys'  => $surveys,
-            'hidden_photos' => $photos === [] ? [] : array_flip(DB::table('marketplace_reviews')->whereIn('survey_ref', $photos)->whereNotNull('photo_hidden_at')->pluck('survey_ref')->all()),
+            'hidden_photos' => $photos === [] ? [] : array_flip($surveys->filter(fn ($s) => $s->photo_path && $s->platform_photo_hidden_at)->pluck('id')->all()),
         ];
     }
 

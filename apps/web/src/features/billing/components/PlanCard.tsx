@@ -255,12 +255,12 @@ export default function PlanCard({ onChanged }: { onChanged?: () => void } = {})
       {billing.can_pay && overdue?.amount ? (
         <div className="grid grid-cols-2 gap-2" data-overdue-total>
           <div className="rounded-xl bg-rose-50 border border-rose-100 px-3 py-2">
-            <span className="block text-[11px] font-bold text-rose-700 uppercase tracking-wider">Total vencido</span>
+            <span className="block text-xs font-bold text-rose-700">Total vencido</span>
             <span className="block text-lg font-black text-rose-800 tabular-nums">{money(overdue.amount, billing.plan?.currency)}</span>
             {overdue.since && <span className="block text-xs text-rose-700">Desde el {shortDate(overdue.since)}</span>}
           </div>
           <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
-            <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">{billing.state === 'locked' ? 'En solo lectura' : 'Solo lectura en'}</span>
+            <span className="block text-xs font-bold text-slate-600">{billing.state === 'locked' ? 'En solo lectura' : 'Solo lectura en'}</span>
             <span className="block text-lg font-black text-brand-ink">{billing.state === 'locked' ? 'Ya' : overdue.days_to_readonly ? `${overdue.days_to_readonly} ${overdue.days_to_readonly === 1 ? 'día' : 'días'}` : 'Hoy'}</span>
             {overdue.readonly_on && billing.state !== 'locked' && <span className="block text-xs text-slate-500">El {shortDate(overdue.readonly_on)}</span>}
           </div>
@@ -399,7 +399,7 @@ export default function PlanCard({ onChanged }: { onChanged?: () => void } = {})
             {(['monthly', 'yearly'] as const).map((cycle) => (
               <OptionCard key={cycle} type="button" role="radio" aria-checked={choice.cycle === cycle} data-cycle={cycle} selected={choice.cycle === cycle} onClick={() => setChoice({ ...choice, cycle })} className="rounded-xl border px-3.5 py-2.5 text-sm font-bold text-brand-ink">
                 {cycle === 'monthly' ? 'Cada mes' : 'Cada año'}
-                {cycle === 'yearly' && freeMonths > 0 && <span className="block text-[11px] font-semibold text-emerald-700" data-free-months>{freeMonths === 1 ? '1 mes gratis' : `${freeMonths} meses gratis`}</span>}
+                {cycle === 'yearly' && freeMonths > 0 && <span className="block text-xs font-semibold text-emerald-700" data-free-months>{freeMonths === 1 ? '1 mes gratis' : `${freeMonths} meses gratis`}</span>}
               </OptionCard>
             ))}
           </div>
@@ -415,7 +415,7 @@ export default function PlanCard({ onChanged }: { onChanged?: () => void } = {})
                   </span>
                   {plan.description && <span className="block text-xs text-slate-500 mt-1">{plan.description}</span>}
                   {(plan.limits ?? []).length > 0 && (
-                    <span className="block text-[11px] text-slate-600 mt-1.5" data-plan-limits>
+                    <span className="block text-xs text-slate-600 mt-1.5" data-plan-limits>
                       {(plan.limits ?? []).map((limit) => (limit.value === null || limit.value < 0 ? `${limit.label} sin límite` : `${limit.value.toLocaleString('es-PE')} ${limit.label}`)).join(' · ')}
                     </span>
                   )}
@@ -444,7 +444,7 @@ export default function PlanCard({ onChanged }: { onChanged?: () => void } = {})
       <FormDrawer isOpen={panel === 'history'} onClose={() => setPanel('')} title="Pagos del plan" subtitle="Lo pagado y los intentos de cobro" icon={<History size={18} />}>
         <div className="space-y-5" data-history-panel>
           <div className="space-y-2">
-            <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Periodos pagados</span>
+            <span className="block text-xs font-bold text-slate-600">Periodos pagados</span>
             <div className="rounded-xl border border-slate-200 overflow-hidden flex flex-col">
               <PagedList
                 items={data.invoices}
@@ -464,7 +464,7 @@ export default function PlanCard({ onChanged }: { onChanged?: () => void } = {})
                     </span>
                     <span className="text-right shrink-0">
                       <span className="block text-sm font-bold text-slate-800 tabular-nums">{money(invoice.amount, invoice.currency)}</span>
-                      {Number(invoice.discount ?? 0) > 0 && <span className="block text-[11px] text-emerald-700 tabular-nums" data-invoice-discount>Descuento {money(invoice.discount, invoice.currency)}</span>}
+                      {Number(invoice.discount ?? 0) > 0 && <span className="block text-xs text-emerald-700 tabular-nums" data-invoice-discount>Descuento {money(invoice.discount, invoice.currency)}</span>}
                       <span className="block mt-0.5"><Badge tone={invoice.status && invoice.status !== 'paid' ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-700'} bold nowrap>{invoice.status_label ?? 'Pagado'}</Badge></span>
                     </span>
                     {billing.can_pay && <ReceiptButton path={`/billing/invoices/${invoice.id}/receipt`} />}
@@ -474,7 +474,7 @@ export default function PlanCard({ onChanged }: { onChanged?: () => void } = {})
             </div>
           </div>
           <div className="space-y-2">
-            <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Movimientos con la pasarela</span>
+            <span className="block text-xs font-bold text-slate-600">Movimientos con la pasarela</span>
             <div className="rounded-xl border border-slate-200 overflow-hidden flex flex-col">
               <PagedList
                 items={data.history}

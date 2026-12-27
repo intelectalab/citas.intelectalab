@@ -17,7 +17,7 @@ import PlanCard from '@/features/billing/components/PlanCard';
 import { type CompanyProfileData } from '../companies';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+const smallLabel = 'text-xs font-bold text-slate-500';
 
 const shortDate = (date: string) => formatDate(date, { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -117,13 +117,13 @@ export default function CompanyProfile() {
         <div className="xl:col-span-2 grid grid-cols-2 lg:grid-cols-4 gap-4">
           {data.usage.map((item) => {
             const meta = usageLabels[item.key];
-            const percent = item.limit ? Math.min(100, Math.round((item.used * 100) / item.limit)) : item.limit === 0 && (item.key === 'whatsapp_month' || item.key === 'campaign_emails_month' || item.key === 'sms_month') ? 100 : null;
+            const percent = item.limit ? Math.min(100, Math.round((item.used * 100) / item.limit)) : item.limit === 0 && (item.key === 'campaign_emails_month' || item.key === 'sms_month') ? 100 : null;
             const tone = percent === null ? 'bg-brand-accent' : percent >= 100 ? 'bg-rose-500' : percent >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
             const body = (
               <>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{meta?.title ?? item.key}</span>
+                    <span className="text-xs font-semibold text-slate-500">{meta?.title ?? item.key}</span>
                     <div className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">
                       {item.used.toLocaleString('es-PE')}
                       {item.limit !== null && <span className="text-sm font-semibold text-slate-500"> de {item.limit.toLocaleString('es-PE')}</span>}
@@ -135,7 +135,7 @@ export default function CompanyProfile() {
                   <div className={`h-full rounded-full ${tone}`} style={{ width: `${percent ?? 100}%` }} />
                 </div>
                 <span className="block mt-1.5 text-xs text-slate-500 truncate">
-                  {percent === null ? 'Sin tope en tu plan' : percent >= 100 ? 'Llegaste al tope de tu plan' : `${percent}% de tu plan`}
+                  {item.key === 'whatsapp_month' ? 'Lo cobra Meta' : percent === null ? 'Sin tope en tu plan' : percent >= 100 ? 'Llegaste al tope de tu plan' : `${percent}% de tu plan`}
                 </span>
               </>
             );

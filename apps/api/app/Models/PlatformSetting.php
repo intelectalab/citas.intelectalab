@@ -43,10 +43,16 @@ class PlatformSetting extends Model
         'site'                  => null,
         'marketplace'           => null,
         'site_rubros'           => null,
+        'site.home_draft'       => null,
+        'site.blog_ideas'       => null,
         'crm.settings'          => null,
         'crm.demo_recipients'   => null,
         'growth.wallet'         => false,
+        'growth.wallet_shadow'  => false,
+        'growth.flows'          => false,
+        'growth.microsite'      => null,
         'wallet_topups'         => null,
+        'whatsapp_brake'        => null,
     ];
 
     public const PUBLIC_KEYS = [

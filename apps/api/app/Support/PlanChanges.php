@@ -44,7 +44,6 @@ class PlanChanges
 
     public const MONTHLY = [
         'appointments_month' => ['label' => 'Citas del mes', 'unit' => 'citas'],
-        'whatsapp_month'     => ['label' => 'Envíos por WhatsApp del mes', 'unit' => 'envíos por WhatsApp'],
     ];
 
     public static function monthlyExceeded(Tenant $tenant, SaaSPlan $plan): array
@@ -171,7 +170,7 @@ class PlanChanges
     {
         return array_map(function ($row) use ($plan, $now) {
             $unit = self::MONTHLY[$row['key']]['unit'];
-            $top = $row['key'] === 'whatsapp_month' ? 'los recordatorios salen por correo' : 'no podrás agendar más citas';
+            $top = 'no podrás agendar más citas';
 
             return $now
                 ? "Este mes van {$row['used']} {$unit} y el plan {$plan->name} incluye {$row['limit']} al mes. Puedes cambiarte igual: lo que ya pasó no se pierde, pero hasta que empiece el próximo mes {$top}."

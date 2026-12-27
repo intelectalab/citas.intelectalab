@@ -38,12 +38,12 @@ class Surveys
 
     public static function available(Tenant $tenant): bool
     {
-        return $tenant->hasModule('surveys') || Marketplace::settings($tenant)['published'];
+        return $tenant->hasModule('surveys') || Marketplace::settings($tenant)['published'] || Microsite::active($tenant);
     }
 
     public static function canPublish(Tenant $tenant): bool
     {
-        return (bool) AppointmentFlow::rule($tenant, 'surveys.publish_reviews') || Marketplace::settings($tenant)['published'];
+        return (bool) AppointmentFlow::rule($tenant, 'surveys.publish_reviews') || Marketplace::settings($tenant)['published'] || Microsite::active($tenant);
     }
 
     public static function config(Tenant $tenant): array
@@ -360,6 +360,7 @@ class Surveys
             'publish_consent' => (bool) $row->publish_consent,
             'published'       => (bool) $row->published,
             'hidden'          => (bool) $row->hidden_at,
+            'always_public'   => Microsite::active($tenant),
             'reply'           => $row->reply,
             'google_invited'  => (bool) $row->google_invited,
             'google_clicked'  => (bool) $row->google_clicked_at,

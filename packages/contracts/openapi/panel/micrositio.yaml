@@ -1,0 +1,473 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Micrositio
+  version: 1.0.0
+  description: Página pública del negocio por secciones, comentarios, fotos de trabajos, app del negocio y avisos en el celular. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /public/booking/{slug}/site:
+    get:
+      operationId: publicSite
+      summary: Secciones de la página pública del negocio
+      parameters:
+        - {in: path, name: slug, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Página
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicSite'}
+        '404': {description: La página no existe o no está publicada}
+  /public/booking/{slug}/reviews:
+    get:
+      operationId: publicSiteReviews
+      summary: Comentarios visibles, de diez en diez
+      parameters:
+        - {in: path, name: slug, required: true, schema: {type: string}}
+        - {in: query, name: cursor, schema: {type: string}}
+        - {in: query, name: stars, schema: {type: integer, minimum: 1, maximum: 5}}
+      responses:
+        '200':
+          description: Comentarios
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteReviewsPage'}
+  /public/booking/{slug}/review-link:
+    post:
+      operationId: askReviewLink
+      summary: Pide el enlace para comentar; siempre responde lo mismo
+      parameters:
+        - {in: path, name: slug, required: true, schema: {type: string}}
+      responses:
+        '202': {description: Recibido}
+  /public/booking/{slug}/app:
+    get:
+      operationId: businessApp
+      summary: Nombre, color e ícono de la app del negocio
+      parameters:
+        - {in: path, name: slug, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: App
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BusinessAppIdentity'}
+  /public/sites/sitemap:
+    get:
+      operationId: sitesSitemap
+      summary: Negocios cuya página de reservas va en el mapa del sitio
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SitesSitemap'}
+  /microsite:
+    get:
+      operationId: microsite
+      summary: Datos del editor del micrositio
+      responses:
+        '200':
+          description: Editor
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MicrositeEditor'}
+    put:
+      operationId: saveMicrosite
+      summary: Guarda las secciones enviadas y conserva el resto
+      responses:
+        '200':
+          description: Editor
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MicrositeEditor'}
+  /work-photos:
+    get:
+      operationId: workPhotos
+      summary: Fotos de trabajos
+      responses:
+        '200':
+          description: Fotos
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkPhotosPage'}
+    post:
+      operationId: storeWorkPhoto
+      summary: Sube una foto de un trabajo
+      responses:
+        '201':
+          description: Foto
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkPhoto'}
+  /push:
+    get:
+      operationId: pushState
+      summary: Avisos en los dispositivos de la persona
+      responses:
+        '200':
+          description: Estado
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PushState'}
+  /admin/microsite:
+    get:
+      operationId: micrositeRollout
+      summary: Negocios con micrositio
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MicrositeRollout'}
+components:
+  schemas:
+    SiteSectionKey:
+      type: string
+      enum: [about, team, photos, works, reviews, packages, faq]
+    SiteFaq:
+      type: object
+      required: [q, a]
+      properties:
+        q: {type: string}
+        a: {type: string}
+    SiteSection:
+      type: object
+      required: [key, 'on']
+      properties:
+        key: {$ref: '#/components/schemas/SiteSectionKey'}
+        'on': {type: boolean}
+    SitePhoto:
+      type: object
+      required: [id, url, small, caption]
+      properties:
+        id: {type: string}
+        url: {type: string}
+        small: {type: string}
+        caption: {type: string, nullable: true}
+    SiteTeamMember:
+      type: object
+      required: [id, name, role, bio, photo]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        role: {type: string, nullable: true}
+        bio: {type: string, nullable: true}
+        photo: {type: string, nullable: true}
+    SiteWork:
+      type: object
+      required: [id, after, before, caption, service, professional]
+      properties:
+        id: {type: string}
+        after: {type: string}
+        before: {type: string, nullable: true}
+        caption: {type: string, nullable: true}
+        service: {type: string, nullable: true}
+        professional: {type: string}
+    SiteReview:
+      type: object
+      required: [id, author, stars, comment, service, date, reply, photo]
+      properties:
+        id: {type: string}
+        author: {type: string}
+        stars: {type: integer}
+        comment: {type: string}
+        service: {type: string, nullable: true}
+        date: {type: string}
+        reply: {type: string, nullable: true}
+        photo: {type: string, nullable: true}
+    SiteReviewsPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SiteReview'}
+        next_cursor: {type: string, nullable: true}
+    SiteReviews:
+      type: object
+      required: [average, comments, ratings, stars, items, next_cursor]
+      properties:
+        average: {type: number, nullable: true}
+        comments: {type: integer}
+        ratings: {type: integer}
+        stars:
+          type: array
+          items:
+            type: object
+            required: [stars, count]
+            properties:
+              stars: {type: integer}
+              count: {type: integer}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SiteReview'}
+        next_cursor: {type: string, nullable: true}
+    SiteOffer:
+      type: object
+      required: [title, text, until, service_id]
+      properties:
+        title: {type: string}
+        text: {type: string, nullable: true}
+        until: {type: string, nullable: true}
+        service_id: {type: string, nullable: true}
+    BusinessAppIdentity:
+      type: object
+      required: [slug, name, short_name, color, background, initials, icon, own_icon]
+      properties:
+        slug: {type: string}
+        name: {type: string}
+        short_name: {type: string}
+        color: {type: string}
+        background: {type: string}
+        initials: {type: string}
+        icon: {type: string, nullable: true}
+        own_icon: {type: boolean}
+    SiteContent:
+      type: object
+      required: [about, team, photos, works, reviews, packages, faq]
+      properties:
+        about: {type: string, nullable: true}
+        team:
+          type: array
+          items: {$ref: '#/components/schemas/SiteTeamMember'}
+        photos:
+          type: array
+          items: {$ref: '#/components/schemas/SitePhoto'}
+        works:
+          type: array
+          items: {$ref: '#/components/schemas/SiteWork'}
+        reviews:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SiteReviews'
+        packages:
+          type: array
+          items: {type: object}
+        faq:
+          type: array
+          items: {$ref: '#/components/schemas/SiteFaq'}
+    PublicSite:
+      type: object
+      required: [active, canonical_url, schema_type, app]
+      properties:
+        active: {type: boolean}
+        canonical_url: {type: string}
+        schema_type: {type: string, nullable: true}
+        app:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/BusinessAppIdentity'
+        sections:
+          type: array
+          items: {$ref: '#/components/schemas/SiteSectionKey'}
+        offer:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SiteOffer'
+        can_ask_review: {type: boolean}
+        about: {type: string, nullable: true}
+        team:
+          type: array
+          items: {$ref: '#/components/schemas/SiteTeamMember'}
+        photos:
+          type: array
+          items: {$ref: '#/components/schemas/SitePhoto'}
+        works:
+          type: array
+          items: {$ref: '#/components/schemas/SiteWork'}
+        reviews:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SiteReviews'
+        packages:
+          type: array
+          items: {type: object}
+        faq:
+          type: array
+          items: {$ref: '#/components/schemas/SiteFaq'}
+    SiteConfig:
+      type: object
+      required: [about, offer, sections, faq]
+      properties:
+        about: {type: string, nullable: true}
+        offer:
+          type: object
+          required: ['on', title, text, until, service_id]
+          properties:
+            'on': {type: boolean}
+            title: {type: string, nullable: true}
+            text: {type: string, nullable: true}
+            until: {type: string, nullable: true}
+            service_id: {type: string, nullable: true}
+        sections:
+          type: array
+          items: {$ref: '#/components/schemas/SiteSection'}
+        faq:
+          type: array
+          items: {$ref: '#/components/schemas/SiteFaq'}
+    MicrositeEditor:
+      type: object
+      required: [active, published, open, url, slug, info, site, preview, photos, photos_limit, reviews_count, works_count, services, checklist, progress, app]
+      properties:
+        message: {type: string}
+        active: {type: boolean}
+        published: {type: boolean}
+        open: {type: boolean}
+        url: {type: string}
+        slug: {type: string}
+        info: {type: object}
+        site: {$ref: '#/components/schemas/SiteConfig'}
+        preview: {$ref: '#/components/schemas/SiteContent'}
+        photos:
+          type: array
+          items:
+            type: object
+            required: [id, caption]
+            properties:
+              id: {type: string}
+              caption: {type: string, nullable: true}
+        photos_limit: {type: integer}
+        reviews_count: {type: integer}
+        works_count: {type: integer}
+        services:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: {type: string}
+              name: {type: string}
+        checklist:
+          type: array
+          items:
+            type: object
+            required: [key, done, text, href]
+            properties:
+              key: {type: string}
+              done: {type: boolean}
+              text: {type: string}
+              href: {type: string, nullable: true}
+        progress: {type: integer}
+        app:
+          type: object
+          required: [available, 'on', identity]
+          properties:
+            available: {type: boolean}
+            'on': {type: boolean}
+            identity: {$ref: '#/components/schemas/BusinessAppIdentity'}
+    NamedRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+    WorkPhoto:
+      type: object
+      required: [id, professional, service, customer, caption, consent, consent_at, consent_by, published, after, before, created_at]
+      properties:
+        message: {type: string}
+        id: {type: string}
+        professional: {$ref: '#/components/schemas/NamedRef'}
+        service:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/NamedRef'
+        customer:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/NamedRef'
+        caption: {type: string, nullable: true}
+        consent: {type: boolean}
+        consent_at: {type: string, nullable: true}
+        consent_by: {type: string, nullable: true}
+        published: {type: boolean}
+        after: {type: string}
+        before: {type: string, nullable: true}
+        created_at: {type: string}
+    WorkPhotosPage:
+      type: object
+      required: [items, meta, used, max, public_limit, sensitive, own_professional_id, site_active, professionals, services]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/WorkPhoto'}
+        meta:
+          type: object
+          required: [page, pages, total, per_page]
+          properties:
+            page: {type: integer}
+            pages: {type: integer}
+            total: {type: integer}
+            per_page: {type: integer}
+        used: {type: integer}
+        max: {type: integer}
+        public_limit: {type: integer}
+        sensitive: {type: boolean}
+        own_professional_id: {type: string, nullable: true}
+        site_active: {type: boolean}
+        professionals:
+          type: array
+          items: {$ref: '#/components/schemas/NamedRef'}
+        services:
+          type: array
+          items: {$ref: '#/components/schemas/NamedRef'}
+    PushState:
+      type: object
+      required: [public_key, support, devices, offline]
+      properties:
+        public_key: {type: string, nullable: true}
+        support: {type: boolean}
+        devices:
+          type: array
+          items:
+            type: object
+            required: [id, device, hash, created_at]
+            properties:
+              id: {type: string}
+              device: {type: string}
+              hash: {type: string}
+              created_at: {type: string}
+        offline:
+          type: object
+          required: [allowed, default, sensitive]
+          properties:
+            allowed: {type: boolean}
+            default: {type: boolean}
+            sensitive: {type: boolean}
+    MicrositeRollout:
+      type: object
+      required: [mode, tenants, businesses]
+      properties:
+        message: {type: string}
+        mode: {type: string, enum: ['off', some, all]}
+        tenants:
+          type: array
+          items: {type: string}
+        businesses:
+          type: array
+          items:
+            type: object
+            required: [id, name, slug, published, 'on']
+            properties:
+              id: {type: string}
+              name: {type: string}
+              slug: {type: string}
+              published: {type: boolean}
+              'on': {type: boolean}
+    SitesSitemap:
+      type: object
+      required: [businesses, own_pages]
+      properties:
+        own_pages:
+          type: array
+          items: {type: string}
+        businesses:
+          type: array
+          items:
+            type: object
+            required: [slug, updated_at]
+            properties:
+              slug: {type: string}
+              updated_at: {type: string}

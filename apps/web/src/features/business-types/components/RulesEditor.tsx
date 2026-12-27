@@ -95,7 +95,7 @@ export default function RulesEditor({ value, onChange }: RulesEditorProps) {
       </p>
 
       <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 space-y-2">
-        <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <span className="block text-xs font-bold text-slate-500">
           {activeRules.length === 0 ? 'Este rubro no tiene reglas activas' : `Activas en este rubro (${activeRules.length})`}
         </span>
         {activeRules.length === 0 ? (
@@ -129,7 +129,7 @@ export default function RulesEditor({ value, onChange }: RulesEditorProps) {
 
       {shown.map((group) => (
         <div key={group.key} className="space-y-1">
-          <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 pb-1">{group.title}</span>
+          <span className="block text-xs font-bold text-slate-500 pb-1">{group.title}</span>
           <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white">
             {group.rules.map((rule) => (
               <div key={rule.key} className="flex items-center justify-between gap-4 px-3.5 py-3">

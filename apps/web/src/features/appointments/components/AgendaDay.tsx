@@ -752,7 +752,7 @@ export default function AgendaDay() {
             >
               <div className="flex items-center justify-between">
                 <div className="min-w-0">
-                  <span className="block sm:inline text-[9px] sm:text-[10px] leading-tight font-semibold tracking-wider text-slate-500 uppercase">{item.title}</span>
+                  <span className="block sm:inline text-[9px] sm:text-xs leading-tight font-semibold text-slate-500">{item.title}</span>
                   <div className="mt-0.5 text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">{count}</div>
                 </div>
                 <div className={`hidden sm:block p-2 rounded-xl bg-slate-50 border border-slate-100 ${item.color}`}>{item.icon}</div>
@@ -857,7 +857,7 @@ export default function AgendaDay() {
                         className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap ${selected ? 'border-brand bg-brand-soft/20 text-brand-ink' : 'border-slate-200 bg-white text-slate-600'}`}
                       >
                         {professional.name}{professional.branchName ? ` · ${professional.branchName}` : ''}
-                        <span className={`px-1.5 rounded-full text-[11px] ${selected ? 'bg-brand text-white' : 'bg-slate-100 text-slate-600'}`}>{countFor(professional.key)}</span>
+                        <span className={`px-1.5 rounded-full text-xs ${selected ? 'bg-brand text-white' : 'bg-slate-100 text-slate-600'}`}>{countFor(professional.key)}</span>
                       </button>
                     );
                   })}
@@ -877,10 +877,10 @@ export default function AgendaDay() {
                       <span className="w-12 shrink-0 text-sm font-bold text-brand-ink tabular-nums">{timeOf(appointment.starts_at)}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold text-slate-800 truncate">{appointment.dependent?.name ?? appointment.customer?.name}</span>
-                        {appointment.confirmation_overdue && <span className="block text-[11px] font-semibold text-rose-700" data-overdue>Sin confirmar a tiempo</span>}
+                        {appointment.confirmation_overdue && <span className="block text-xs font-semibold text-rose-700" data-overdue>Sin confirmar a tiempo</span>}
                         <span className="block text-xs text-slate-500 truncate">{appointment.service?.name}{appointment.professional ? ` · ${appointment.professional.display_name}` : ''}{appointment.room ? ` · ${appointment.room.name}` : ''}</span>
                       </span>
-                      <span className={`shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${style.block}`}>
+                      <span className={`shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs font-semibold ${style.block}`}>
                         <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />{appointment.status_name}
                       </span>
                     </button>
@@ -895,7 +895,7 @@ export default function AgendaDay() {
                 <div className="w-11 sm:w-16 shrink-0" />
                 {columns.map((professional) => (
                   <div key={professional.key} className="flex-1 min-w-[200px] px-3 py-3 border-l border-slate-200">
-                    {professional.branchName && <span className="block text-[11px] font-bold uppercase tracking-wider text-brand-accent truncate" data-column-branch>{professional.branchName}</span>}
+                    {professional.branchName && <span className="block text-xs font-bold text-brand-accent truncate" data-column-branch>{professional.branchName}</span>}
                     {professional.kind === 'pro'
                       ? <ProfessionalLink id={professional.id} className="block text-sm font-bold text-slate-800 truncate">{professional.name}</ProfessionalLink>
                       : <span className="block text-sm font-bold text-slate-800 truncate" data-room-column={professional.id}>{professional.name}</span>}
@@ -907,7 +907,7 @@ export default function AgendaDay() {
                         <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
                           <div className="h-full rounded-full bg-brand" style={{ width: `${professional.occupancy.percent}%` }} />
                         </div>
-                        <span className="text-[11px] font-semibold text-slate-500 shrink-0">{professional.occupancy.percent} % ocupado</span>
+                        <span className="text-xs font-semibold text-slate-500 shrink-0">{professional.occupancy.percent} % ocupado</span>
                       </div>
                     )}
                   </div>
@@ -917,7 +917,7 @@ export default function AgendaDay() {
               <div className="flex">
                 <div className="w-11 sm:w-16 shrink-0 relative" style={{ height }}>
                   {hours.map((minutes) => (
-                    <span key={minutes} className="absolute right-1.5 sm:right-2 -translate-y-1/2 text-[11px] font-medium text-slate-500" style={{ top: top(minutes) || 8 }}>
+                    <span key={minutes} className="absolute right-1.5 sm:right-2 -translate-y-1/2 text-xs font-medium text-slate-500" style={{ top: top(minutes) || 8 }}>
                       {fromMinutes(minutes)}
                     </span>
                   ))}
@@ -974,8 +974,8 @@ export default function AgendaDay() {
                           style={{ top: from, height: to - from, ...(block.kind === 'held' || block.overridable ? {} : { backgroundImage: HATCH }) }}
                         >
                           {block.kind === 'held'
-                            ? <span className="text-[11px] font-semibold text-amber-700">Reserva por confirmar{block.reason ? ` · ${block.reason}` : ''}</span>
-                            : <span className={`text-[11px] font-semibold ${block.overridable ? 'text-sky-800' : 'text-slate-500'}`}>{professional.kind === 'room' ? 'Sala bloqueada' : 'No atiende'}{block.reason ? ` · ${block.reason}` : ''}{block.overridable ? ' · se puede forzar' : ''}</span>}
+                            ? <span className="text-xs font-semibold text-amber-700">Reserva por confirmar{block.reason ? ` · ${block.reason}` : ''}</span>
+                            : <span className={`text-xs font-semibold ${block.overridable ? 'text-sky-800' : 'text-slate-500'}`}>{professional.kind === 'room' ? 'Sala bloqueada' : 'No atiende'}{block.reason ? ` · ${block.reason}` : ''}{block.overridable ? ' · se puede forzar' : ''}</span>}
                         </div>
                       );
                     })}
@@ -1044,7 +1044,7 @@ export default function AgendaDay() {
                               className="absolute inset-x-0 flex items-end justify-end px-1.5 pb-0.5 border-y border-dashed border-current/30 pointer-events-none"
                               style={{ top: (toMinutes(timeOf(appointment.rest.starts_at)) - toMinutes(timeOf(appointment.starts_at))) * PX, height: Math.max(12, (toMinutes(timeOf(appointment.rest.ends_at)) - toMinutes(timeOf(appointment.rest.starts_at))) * PX), backgroundImage: REST_HATCH }}
                             >
-                              <span className="px-1 rounded bg-white/70 text-[11px] font-semibold leading-tight">Reposo</span>
+                              <span className="px-1 rounded bg-white/70 text-xs font-semibold leading-tight">Reposo</span>
                             </span>
                           )}
                           <span className="relative flex items-center gap-1.5 text-xs font-bold leading-tight">
@@ -1055,27 +1055,27 @@ export default function AgendaDay() {
                                 seconds={(timing.running === 'service' ? timing.service_seconds : timing.wait_seconds) ?? 0}
                                 running
                                 limitSeconds={timing.running === 'service' ? timing.planned_seconds : null}
-                                className="ml-auto shrink-0 px-1.5 rounded bg-white/70 text-[11px] font-bold"
+                                className="ml-auto shrink-0 px-1.5 rounded bg-white/70 text-xs font-bold"
                               />
                             )}
                           </span>
                           {blockHeight >= 36 && (
-                            <span className="block text-[11px] leading-tight truncate opacity-90">
+                            <span className="block text-xs leading-tight truncate opacity-90">
                               {appointment.service?.name}{appointment.dependent ? ` · ${appointment.customer?.name}` : ''}{professional.kind === 'room' ? (appointment.professional ? ` · ${appointment.professional.display_name}` : '') : appointment.room ? ` · ${appointment.room.name}` : ''}
                             </span>
                           )}
                           {blockHeight >= 56 && (
-                            <span className="block text-[11px] leading-tight truncate opacity-90">{appointment.status_name}</span>
+                            <span className="block text-xs leading-tight truncate opacity-90">{appointment.status_name}</span>
                           )}
                           {blockHeight >= 36 && MARKS.some((mark) => mark.test(appointment)) && (
                             <span className="flex flex-wrap gap-1 mt-0.5" data-marks>
                               {MARKS.filter((mark) => mark.test(appointment)).map((mark) => (
-                                <span key={mark.label} data-mark={mark.label} className={`px-1 rounded bg-white/70 text-[10px] font-bold leading-tight ${mark.tone ?? ''}`}>{mark.label}</span>
+                                <span key={mark.label} data-mark={mark.label} className={`px-1 rounded bg-white/70 text-xs font-bold leading-tight ${mark.tone ?? ''}`}>{mark.label}</span>
                               ))}
                             </span>
                           )}
                           {stretched !== null && (
-                            <span data-stretch-label className="absolute right-1 bottom-2 px-1.5 rounded bg-white/90 text-[11px] font-bold text-brand-ink">
+                            <span data-stretch-label className="absolute right-1 bottom-2 px-1.5 rounded bg-white/90 text-xs font-bold text-brand-ink">
                               Hasta {fromMinutes(toMinutes(timeOf(appointment.starts_at)) + stretched)} · {stretched} min
                             </span>
                           )}
@@ -1171,7 +1171,7 @@ export default function AgendaDay() {
             <ErrorAlert message={moveError} />
             {moveForceable && (
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2" data-move-force>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-amber-700">Mover de todos modos</label>
+                <label className="block text-xs font-semibold text-amber-700">Mover de todos modos</label>
                 <p className="text-xs text-amber-700">Ese horario no está libre, pero puedes forzarlo indicando el motivo. Queda registrado en la cita.</p>
                 <input
                   type="text"

@@ -194,7 +194,7 @@ export default function DataMigration() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {(Object.keys(ACTIONS) as Action[]).map((action) => (
                     <button key={action} type="button" data-count={action} aria-pressed={filter === action} onClick={() => setFilter((f) => (f === action ? '' : action))} className={`px-3 py-2 rounded-xl border text-left transition-colors ${filter === action ? 'border-brand-accent ring-2 ring-brand-accent/20' : 'border-slate-200 hover:border-slate-300'}`}>
-                      <span className="block text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{ACTIONS[action].label}</span>
+                      <span className="block text-xs font-semibold text-slate-500">{ACTIONS[action].label}</span>
                       <span className="block text-xl font-extrabold text-slate-900">{preview.counts[action]}</span>
                     </button>
                   ))}

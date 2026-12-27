@@ -266,7 +266,7 @@ export default function WaitlistTable() {
             {e.status_name}
           </Badge>
           {e.offer_until && (
-            <span data-offer-until className="text-[11px] text-slate-500 whitespace-nowrap">Tiene hasta el {e.offer_until.slice(8, 10)}/{e.offer_until.slice(5, 7)} {e.offer_until.slice(11, 16)}</span>
+            <span data-offer-until className="text-xs text-slate-500 whitespace-nowrap">Tiene hasta el {e.offer_until.slice(8, 10)}/{e.offer_until.slice(5, 7)} {e.offer_until.slice(11, 16)}</span>
           )}
         </span>
       ),

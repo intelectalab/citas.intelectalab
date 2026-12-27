@@ -1,5 +1,5 @@
-import BlogAdminPage from '@/features/web/admin/BlogAdminPage';
+import BlogListPage from '@/features/web/admin/BlogListPage';
 
 export default function Page() {
-  return <BlogAdminPage />;
+  return <BlogListPage />;
 }

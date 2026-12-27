@@ -43,7 +43,7 @@ const WEEK: { weekday: number; label: string }[] = [
 const WINDOWS = [7, 30, 90, 180];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+const smallLabel = 'text-xs font-bold text-slate-500';
 
 const CLICKABLE = ['today', 'upcoming', 'completed', 'missed', 'time'];
 const FOCUS_TITLES: Record<string, string> = { today: 'Citas de hoy', upcoming: 'Citas próximas', completed: 'Atenciones', missed: 'Canceladas y ausencias', time: 'Atenciones con tiempo medido' };
@@ -322,7 +322,7 @@ export default function ProfessionalDetail() {
               >
                 <span className="flex items-start justify-between gap-2">
                   <span className="block min-w-0">
-                    <span className="block text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{stat.title}</span>
+                    <span className="block text-xs font-semibold text-slate-500">{stat.title}</span>
                     <span className="block mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">{stat.value}</span>
                     <span className="block text-xs text-slate-500 mt-0.5 first-letter:uppercase">{stat.note}</span>
                   </span>
@@ -394,7 +394,7 @@ export default function ProfessionalDetail() {
                     return (
                     <li key={block.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm" data-block-phase={phase}>
                       <span className="text-slate-700">
-                        <span className={`mr-1.5 px-2 py-0.5 text-[11px] font-semibold rounded-full ${tag[1]}`}>{tag[0]}</span>
+                        <span className={`mr-1.5 px-2 py-0.5 text-xs font-semibold rounded-full ${tag[1]}`}>{tag[0]}</span>
                         <span className="font-semibold">{block.kind_label}</span>
                         {block.reason ? ` · ${block.reason}` : ''}
                       </span>

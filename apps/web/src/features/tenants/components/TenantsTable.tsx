@@ -242,7 +242,7 @@ export default function TenantsTable() {
             <>
               <span className="font-semibold text-slate-700">{tenant.subscription.plan.name}</span>
               {tenant.subscription.plan.is_public_catalog === false && <span className="text-slate-500"> · a medida</span>}
-              <span className={`block text-[11px] ${tenant.billing_state === 'locked' ? 'text-rose-600 font-semibold' : tenant.billing_state === 'grace' ? 'text-amber-700 font-semibold' : 'text-slate-500'}`} data-tenant-billing={tenant.billing_state}>
+              <span className={`block text-xs ${tenant.billing_state === 'locked' ? 'text-rose-600 font-semibold' : tenant.billing_state === 'grace' ? 'text-amber-700 font-semibold' : 'text-slate-500'}`} data-tenant-billing={tenant.billing_state}>
                 {tenant.billing_state && BILLING_STATES[tenant.billing_state] ? BILLING_STATES[tenant.billing_state].label : SUBSCRIPTION_STATUS[tenant.subscription.status ?? ''] ?? tenant.subscription.status}
               </span>
             </>
@@ -257,7 +257,7 @@ export default function TenantsTable() {
       cell: (tenant) => (
         <div key={`mrr-${tenant.id}`} className="text-xs" data-tenant-mrr>
           <span className="font-semibold text-slate-700 tabular-nums">{money(tenant.mrr ?? 0)}</span>
-          {tenant.trial_ends_on && <span className="block text-[11px] text-sky-700">Prueba hasta el {new Date(`${tenant.trial_ends_on}T12:00:00`).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' })}</span>}
+          {tenant.trial_ends_on && <span className="block text-xs text-sky-700">Prueba hasta el {new Date(`${tenant.trial_ends_on}T12:00:00`).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' })}</span>}
         </div>
       ),
     },
@@ -266,7 +266,7 @@ export default function TenantsTable() {
       cell: (tenant) => (
         <div key={`use-${tenant.id}`} className="text-xs text-slate-600" data-tenant-use>
           <span className="block">{tenant.active_users ?? 0} {(tenant.active_users ?? 0) === 1 ? 'usuario' : 'usuarios'}</span>
-          <span className="block text-[11px] text-slate-500">{tenant.appointments_30d ?? 0} citas en 30 días</span>
+          <span className="block text-xs text-slate-500">{tenant.appointments_30d ?? 0} citas en 30 días</span>
         </div>
       ),
     },

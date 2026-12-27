@@ -24,7 +24,7 @@ interface Props {
   onChanged: () => void;
 }
 
-const sectionTitle = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+const sectionTitle = 'text-xs font-bold text-slate-500';
 
 export default function CouponDetail({ couponId, onClose, onChanged }: Props) {
   const { can } = useAuth();

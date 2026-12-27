@@ -135,8 +135,8 @@ export default function SurveyDetail({ id }: { id: string }) {
                 <p className="text-sm text-slate-500">No aceptó que su comentario se muestre: no se puede publicar.</p>
               ) : (
                 <>
-                  <p className="text-sm text-slate-600">{item.published ? 'Se muestra en tu página de reservas con su nombre abreviado.' : item.hidden ? 'La ocultaste: no se muestra.' : 'Aceptó que se muestre. Revisa que no tenga datos de salud antes de publicarla.'} El comentario no se puede editar.</p>
-                  {canEdit && (
+                  <p className="text-sm text-slate-600">{item.always_public ? 'Aceptó publicarlo y se muestra en tu página con su nombre abreviado. Puedes responderlo; si falta el respeto o no corresponde, repórtalo desde Marketplace.' : item.published ? 'Se muestra en tu página de reservas con su nombre abreviado.' : item.hidden ? 'La ocultaste: no se muestra.' : 'Aceptó que se muestre. Revisa que no tenga datos de salud antes de publicarla.'} El comentario no se puede editar.</p>
+                  {canEdit && !item.always_public && (
                     <Button variant={item.published ? 'secondary' : 'primary'} type="button" disabled={busy !== ''} onClick={() => run('publish', 'publish', { published: !item.published }, item.published ? 'Reseña oculta.' : 'Reseña publicada en tu página de reservas.')} data-action="toggle-publish" className="inline-flex items-center gap-1.5">
                       {item.published ? <EyeOff size={15} /> : <Eye size={15} />} {item.published ? 'Ocultar' : 'Publicar'}
                     </Button>

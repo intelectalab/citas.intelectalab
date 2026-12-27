@@ -43,6 +43,8 @@ class PlatformRubroPageController extends Controller
             'slug'       => $type['slug'],
             'name'       => $type['name'],
             'group'      => $type['group'],
+            'tagline'    => $type['tagline'],
+            'own_name'   => $type['own_name'],
             'edited'     => WebRubros::edited($type['slug']),
             'has_seo'    => isset($stored['seo_title']) || isset($stored['seo_description']),
             'noindex'    => (bool) ($stored['noindex'] ?? false),
@@ -73,6 +75,20 @@ class PlatformRubroPageController extends Controller
             'image_url'    => WebRubros::imageUrl($slug),
             'plans'        => collect(WebSite::plans())->map(fn ($plan) => ['value' => $plan['slug'], 'label' => $plan['name']])->values(),
         ]);
+    }
+
+    public function sign(Request $request, string $slug)
+    {
+        $type = $this->type($slug);
+        $values = $request->validate([
+            'tagline'  => 'nullable|string|max:45',
+            'own_name' => 'nullable|string|max:80',
+        ], ['tagline.max' => 'La frase del letrero lleva hasta 45 letras.']);
+        $values = ['tagline' => trim((string) ($values['tagline'] ?? '')) ?: null, 'own_name' => trim((string) ($values['own_name'] ?? '')) ?: null];
+        DB::table('business_types')->where('slug', $slug)->update($values + ['updated_at' => now()]);
+        Audit::log($request, 'web.rubro_updated', ['entity_type' => 'business_type', 'entity_label' => $type['name'], 'before' => ['letrero' => $type['tagline'], 'nombre' => $type['own_name']], 'after' => ['letrero' => $values['tagline'], 'nombre' => $values['own_name']]]);
+
+        return response()->json(['rubro' => $this->row($this->type($slug))]);
     }
 
     public function update(Request $request, string $slug)

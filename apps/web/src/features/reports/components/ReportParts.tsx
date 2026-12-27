@@ -24,8 +24,8 @@ export function Kpi({ id, title, value, note, change, lowerIsBetter = false, ico
     <div data-kpi={id} className="bg-white px-4 py-3 rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)]">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{title}</span>
-          <div className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900 truncate">{value}</div>
+          <span className="text-xs font-semibold text-slate-500">{title}</span>
+          <div className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900 truncate max-sm:text-lg max-sm:leading-snug max-sm:whitespace-normal max-sm:overflow-visible">{value}</div>
           {change !== undefined && (
             <span data-change={change ?? ''} className={`block text-xs font-semibold mt-0.5 ${good ? 'text-emerald-700' : bad ? 'text-rose-700' : 'text-slate-500'}`}>
               {change === null ? 'Sin comparación' : change === 0 ? 'Igual que el periodo anterior' : `${change > 0 ? '▲' : '▼'} ${Math.abs(change)} % frente al anterior`}
@@ -44,7 +44,7 @@ export function Section({ title, hint, children, actions, dataKey }: { title: st
     <section className={`${cardClass} overflow-hidden`} data-section={dataKey}>
       <div className="px-6 pt-5 pb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider">{title}</h2>
+          <h2 className="text-sm font-extrabold text-brand-ink">{title}</h2>
           {hint && <p className="text-xs text-slate-500 font-medium mt-1">{hint}</p>}
         </div>
         {actions}
@@ -103,7 +103,7 @@ export function DayBars({ points, format, empty, labelOf, titleOf, aggregate = '
   return (
     <div className="px-6 pb-5" data-chart="days" data-weekly={weekly ? 'true' : 'false'}>
       <div className="flex">
-        <div className="relative w-16 shrink-0 h-44 text-[10px] text-slate-500 tabular-nums">
+        <div className="relative w-16 shrink-0 h-44 text-xs text-slate-500 tabular-nums">
           {[1, 0.5, 0].map((f) => (
             <span key={f} className="absolute right-2 -translate-y-1/2 whitespace-nowrap" style={{ top: `${(1 - f) * 100}%` }}>{tick(max * f)}</span>
           ))}
@@ -118,7 +118,7 @@ export function DayBars({ points, format, empty, labelOf, titleOf, aggregate = '
                 {p.value !== null && p.value > 0 && (
                   <div className="w-full max-w-10 rounded-t-md bg-[var(--brand-link)] group-hover:opacity-80 transition-opacity" style={{ height: `${Math.max(1.5, (p.value / max) * 100)}%` }} />
                 )}
-                <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 hidden group-hover:block whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white shadow z-10" style={{ bottom: `calc(${p.value ? (p.value / max) * 100 : 0}% + 6px)` }}>
+                <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 hidden group-hover:block whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-semibold text-white shadow z-10" style={{ bottom: `calc(${p.value ? (p.value / max) * 100 : 0}% + 6px)` }}>
                   {title(p.day)}: {p.value === null ? 'sin horario' : format(p.value)}
                 </span>
               </div>
@@ -128,7 +128,7 @@ export function DayBars({ points, format, empty, labelOf, titleOf, aggregate = '
       </div>
       <div className={`flex ${gap} mt-1.5 ml-16`}>
         {bars.map((p, i) => (
-          <span key={p.day} className="flex-1 min-w-0 text-[10px] text-slate-500 text-center whitespace-nowrap overflow-visible">{i % labelEvery === 0 ? label(p.day) : ''}</span>
+          <span key={p.day} className="flex-1 min-w-0 text-xs text-slate-500 text-center whitespace-nowrap overflow-visible">{i % labelEvery === 0 ? label(p.day) : ''}</span>
         ))}
       </div>
     </div>
@@ -211,7 +211,7 @@ export function Heatmap({ cells }: { cells: { weekday: number; hour: number; val
 
   return (
     <div className="px-6 pb-5 overflow-x-auto" data-chart="heatmap">
-      <table className="text-[11px]">
+      <table className="text-xs">
         <thead>
           <tr>
             <th />
@@ -251,7 +251,7 @@ export function Table<T>({ columns, rows, empty, rowKey }: { columns: { header: 
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider border-y border-slate-100 bg-slate-50">
+          <tr className="text-left text-xs font-bold text-slate-500 border-y border-slate-100 bg-slate-50">
             {columns.map((c, i) => <th key={c.header} className={`${i === 0 ? 'px-6' : 'px-4'} py-2.5 ${c.align === 'right' ? 'text-right' : ''}`}>{c.header}</th>)}
           </tr>
         </thead>

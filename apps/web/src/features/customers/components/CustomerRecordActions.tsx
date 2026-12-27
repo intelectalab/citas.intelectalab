@@ -101,7 +101,7 @@ export default function CustomerRecordActions({ customer, onChanged }: Props) {
 
   return (
     <section className={`${card} p-5 space-y-3`} data-card="customer-record-actions">
-      <h2 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider">Ficha</h2>
+      <h2 className="text-sm font-extrabold text-brand-ink">Ficha</h2>
       <SuccessAlert message={notice} />
       {customer.anonymized_at ? (
         <p className="text-sm text-slate-600">Los datos personales de esta ficha se borraron. Sus citas, ventas y fichas de atención se conservan sin su nombre.</p>
@@ -168,7 +168,7 @@ export default function CustomerRecordActions({ customer, onChanged }: Props) {
           <p className="text-sm text-slate-600">Se conservan sus citas, ventas, comprobantes y fichas de atención, sin su nombre, porque la empresa debe guardarlos por ley.</p>
           <p className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 flex gap-2"><ShieldAlert size={15} className="shrink-0 mt-0.5" /> No se puede deshacer.</p>
           <label className="block">
-            <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Escribe BORRAR para confirmar</span>
+            <span className="block text-xs font-semibold text-slate-600 mb-1.5">Escribe BORRAR para confirmar</span>
             <input value={confirm} onChange={(e) => setConfirm(e.target.value.toUpperCase())} aria-label="Confirmación" className={inputClass} />
           </label>
           <ErrorAlert message={error} />

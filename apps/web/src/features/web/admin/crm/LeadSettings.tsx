@@ -18,7 +18,7 @@ type SettingsData = SitioSchemas['LeadSettingsData'];
 type Settings = SitioSchemas['LeadSettings'];
 type Recipients = SitioSchemas['LeadRecipients'];
 
-const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const POINTS: [keyof Settings['points'], string][] = [['demo', 'Pidió una demostración'], ['trial', 'Está en prueba'], ['responded', 'Ya respondió'], ['team', 'Tiene equipo'], ['plan', 'Le interesa un plan alto'], ['idle', 'Lleva días sin moverse']];
 
 function Numeric({ label, value, onChange, id }: { label: string; value: number | null; onChange: (value: number) => void; id: string }) {
@@ -125,17 +125,26 @@ export default function LeadSettings({ mode, onSaved }: { mode: 'recipients' | '
       </section>
       <section className="space-y-3">
         <SectionTitle>Horario de atención</SectionTitle>
-        <div className="flex flex-wrap gap-2">
+        <p className="text-xs text-slate-500">La página de demostración ofrece solo estos días y horas, sin feriados. El plazo para responder también corre dentro de este horario.</p>
+        <ul className="divide-y divide-slate-100" data-attention-days>
           {DAYS.map((label, index) => {
             const day = index + 1;
-            const on = settings.attention.days.includes(day);
-            return <button key={label} type="button" aria-pressed={on} onClick={() => set({ attention: { ...settings.attention, days: on ? settings.attention.days.filter((d) => d !== day) : [...settings.attention.days, day].sort() } })} className={`px-3 py-1.5 text-xs font-bold rounded-lg border cursor-pointer ${on ? 'bg-brand text-white border-brand' : 'bg-white text-slate-600 border-slate-200'}`}>{label}</button>;
+            const row = settings.attention.find((item) => item.day === day);
+            const change = (values: Partial<Settings['attention'][number]>) => set({ attention: settings.attention.map((item) => (item.day === day ? { ...item, ...values } : item)) });
+            const toggle = (on: boolean) => set({ attention: on ? [...settings.attention, { day, from: settings.attention[0]?.from ?? '09:00', to: settings.attention[0]?.to ?? '18:00' }].sort((a, b) => a.day - b.day) : settings.attention.filter((item) => item.day !== day) });
+            return (
+              <li key={label} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5" data-attention-day={day}>
+                <Switch label={`Atienden el ${label.toLowerCase()}`} checked={Boolean(row)} disabled={Boolean(row) && settings.attention.length === 1} onChange={toggle} />
+                <span className="w-24 text-sm font-semibold text-slate-700">{label}</span>
+                {row ? (
+                  <span className="flex items-center gap-2 text-sm text-slate-600">
+                    <TimeField size="compact" ariaLabel={`${label}, desde`} value={row.from} onChange={(from) => change({ from })} /> a <TimeField size="compact" ariaLabel={`${label}, hasta`} value={row.to} onChange={(to) => change({ to })} />
+                  </span>
+                ) : <span className="text-sm text-slate-500">Cerrado</span>}
+              </li>
+            );
           })}
-        </div>
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
-          <Labeled label="Desde"><TimeField ariaLabel="Atención desde" value={settings.attention.from} onChange={(from) => set({ attention: { ...settings.attention, from } })} /></Labeled>
-          <Labeled label="Hasta"><TimeField ariaLabel="Atención hasta" value={settings.attention.to} onChange={(to) => set({ attention: { ...settings.attention, to } })} /></Labeled>
-        </div>
+        </ul>
       </section>
       <section className="space-y-3">
         <SectionTitle>Textos para escribirles</SectionTitle>

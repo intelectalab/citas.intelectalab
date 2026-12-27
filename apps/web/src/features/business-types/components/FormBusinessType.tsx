@@ -187,7 +187,7 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
                   onClick={() => setActiveAccordion(isOpenSection ? 0 : sec.id)}
                   className="w-full flex items-center justify-between py-4 px-2 bg-white hover:bg-slate-50/85 transition-colors text-left"
                 >
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-800">{sec.title}</span>
+                  <span className="text-xs font-bold text-slate-800">{sec.title}</span>
                   <div className={`p-1 rounded-full bg-slate-100 text-slate-600 transition-transform duration-200 ${isOpenSection ? 'rotate-180' : ''}`}>
                     <ChevronDown size={14} />
                   </div>
@@ -228,7 +228,7 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
                             onChange={(e) => setForm({ ...form, group: String(e.target.value) })}
                             options={RUBRO_GROUPS.map((group) => ({ value: group, label: group }))}
                           />
-                          <p className="mt-1 text-[11px] text-slate-500">En el registro y en el sitio los rubros se muestran juntos por grupo.</p>
+                          <p className="mt-1 text-xs text-slate-500">En el registro y en el sitio los rubros se muestran juntos por grupo.</p>
                         </div>
                         <div className="grid grid-cols-3 gap-3">
                           <div>
@@ -293,7 +293,7 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
 
                         {MODULE_GROUPS.map((group) => (
                           <div key={group.key} className="space-y-2">
-                            <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">{group.title}</span>
+                            <span className="block text-xs font-bold text-slate-500">{group.title}</span>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               {group.items.map((item) => {
                                 const isOn = !form.modules_off.includes(item.key);
@@ -393,14 +393,14 @@ export default function FormBusinessType({ isOpen, onClose, initialData, onSubmi
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+            className="px-4 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-white bg-brand hover:bg-brand/90 rounded-lg transition-colors shadow-sm disabled:opacity-50"
+            className="px-5 py-2.5 text-xs font-semibold text-white bg-brand hover:bg-brand/90 rounded-lg transition-colors shadow-sm disabled:opacity-50"
           >
             {loading ? 'Guardando...' : isEditing ? 'Actualizar rubro' : 'Crear rubro'}
           </button>

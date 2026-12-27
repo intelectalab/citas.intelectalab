@@ -5,7 +5,7 @@ import Select from '@/app/components/common/Select';
 import type { BusinessTemplate, TemplateBundle, TemplateRoom } from './TemplateEditor';
 
 const inputClass = 'w-full text-sm border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none bg-white';
-const labelClass = 'block text-[11px] font-semibold uppercase tracking-wider text-slate-600 mb-1';
+const labelClass = 'block text-xs font-semibold text-slate-600 mb-1';
 const addLink = 'inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700 transition-colors';
 const removeButton = 'p-1.5 text-slate-500 rounded-lg hover:text-rose-600 hover:bg-rose-50 transition-colors';
 
@@ -17,7 +17,7 @@ function Bundles({ title, hint, icon, rows, codes, membership, onChange }: { tit
   return (
     <div className="space-y-2" data-template-bundles={membership ? 'memberships' : 'packages'}>
       <div>
-        <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800">{icon} {title}</span>
+        <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">{icon} {title}</span>
         <span className="block text-xs text-slate-500">{hint}</span>
       </div>
       {rows.map((row, index) => (
@@ -68,7 +68,7 @@ export default function TemplateExtras({ value, onChange }: { value: BusinessTem
     <div className="space-y-5 pt-5 border-t border-slate-200" data-template-extras>
       <div className="space-y-2" data-template-rooms>
         <div>
-          <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-800"><DoorOpen size={14} className="text-brand-accent" /> Salas y equipos</span>
+          <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800"><DoorOpen size={14} className="text-brand-accent" /> Salas y equipos</span>
           <span className="block text-xs text-slate-500">Se crean en la primera sede de cada empresa nueva. Las salas del mismo tipo sirven para los mismos servicios (márcalo en cada servicio).</span>
         </div>
         {rooms.map((room, index) => (

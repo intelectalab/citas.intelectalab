@@ -17,7 +17,7 @@ type PlatformMailData = PlataformaSchemas['PlatformMail'];
 type ProfileKey = PlataformaSchemas['PlatformMailProfileKey'];
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 space-y-4';
-const labelClass = 'block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5';
+const labelClass = 'block text-xs font-bold text-slate-600 mb-1.5';
 const inputClass = 'w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none';
 
 export default function PlatformMailCard() {
@@ -152,7 +152,7 @@ export default function PlatformMailCard() {
             Desde este correo salen los enlaces para recuperar la contraseña, los códigos para entrar y los avisos de bloqueo.{!elastic && ' Los datos están en el panel de tu hosting (en cPanel: Cuentas de correo → Conectar dispositivos).'}
           </p>
         </div>
-        <span className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold ${state[1]}`} data-mail-state>{state[0]}</span>
+        <span className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold ${state[1]}`} data-mail-state>{state[0]}</span>
       </div>
 
       {data.configured && data.failed_at && (
@@ -168,7 +168,7 @@ export default function PlatformMailCard() {
             <button key={p.key} type="button" role="radio" aria-checked={tab === p.key} data-mail-profile={p.key} disabled={busy !== ''} onClick={() => { setNotice(''); setError(''); fill(data, p.key); }}
               className={`flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-bold rounded-xl transition-colors ${tab === p.key ? 'bg-brand text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'}`}>
               {p.label}
-              {data.configured && data.profile === p.key && <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-md ${tab === p.key ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'}`} data-mail-in-use>En uso</span>}
+              {data.configured && data.profile === p.key && <span className={`px-1.5 py-0.5 text-xs font-bold rounded-md ${tab === p.key ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'}`} data-mail-in-use>En uso</span>}
             </button>
           ))}
         </div>

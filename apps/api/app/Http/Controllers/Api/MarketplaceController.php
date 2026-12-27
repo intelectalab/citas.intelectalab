@@ -55,7 +55,7 @@ class MarketplaceController extends Controller
             'title'        => $page['title'],
             'cover_url'    => $page['cover_url'],
             'show_phone'   => $settings['show_phone'],
-            'photos'       => array_map(fn ($p) => ['id' => $p['id'], 'url' => '/marketplace/photos/' . $p['id'], 'shown' => true], $settings['photos']),
+            'photos'       => array_map(fn ($p, $i) => ['id' => $p['id'], 'url' => '/marketplace/photos/' . $p['id'], 'shown' => $i < $limits['photos']], $settings['photos'], array_keys($settings['photos'])),
             'limits'       => $limits,
             'business_type' => Marketplace::businessType($tenant)?->name,
             'business_group' => Marketplace::businessType($tenant)?->group,
@@ -117,10 +117,7 @@ class MarketplaceController extends Controller
     public function uploadPhoto(Request $request)
     {
         $tenant = $this->tenant($request, 'marketplace.edit');
-        $validated = $request->validate(['photo' => 'required|file|mimes:png,jpg,jpeg,webp|max:3072'], [
-            'photo.max'   => 'La foto pesa más de 3 MB. Usa una más liviana.',
-            'photo.mimes' => 'Sube la foto en JPG, PNG o WEBP.',
-        ]);
+        $validated = $request->validate(['photo' => 'required|' . \App\Support\PhotoFiles::RULE], \App\Support\PhotoFiles::messages('photo'));
         $limit = Marketplace::limits($tenant)['photos'];
 
         if (count(Marketplace::settings($tenant)['photos']) >= $limit) {
@@ -190,18 +187,20 @@ class MarketplaceController extends Controller
     {
         $tenant = $this->tenant($request, 'marketplace.view');
         $listing = DB::table('marketplace_listings')->where('tenant_ref', $tenant->id)->first(['id', 'rating_avg', 'rating_count']);
-        $shown = $listing ? DB::table('marketplace_reviews')->where('listing_id', $listing->id)->get(['survey_ref', 'hidden_at', 'hidden_reason', 'photo_hidden_at'])->keyBy('survey_ref') : collect();
+        $live = \App\Support\Microsite::live($tenant);
+        $summary = $live ? \App\Support\PublicReviews::summary($tenant) : null;
+        $public = $live || $listing ? \App\Support\PublicReviews::visible($tenant)->pluck('s.id')->flip() : collect();
         $reported = DB::table('marketplace_reports')->where('listing_ref', $tenant->id)->where('origin', 'business')->where('status', 'open')->whereNotNull('review_ref')->pluck('review_ref')->flip();
 
         $rows = DB::table('surveys as s')->join('customers as c', 'c.id', '=', 's.customer_id')->leftJoin('services as v', 'v.id', '=', 's.service_id')
             ->where('s.tenant_id', $tenant->id)->where('s.status', 'answered')->where('s.publish_consent', true)->whereNotNull('s.comment')
             ->when($this->ownProfessional($request), fn ($q, $own) => $q->where('s.professional_id', $own))
             ->orderByDesc('s.answered_at')->limit(100)
-            ->get(['s.id', 's.score', 's.comment', 's.reply', 's.replied_at', 's.answered_at', 's.photo_path', 'c.first_name', 'c.last_name', 'v.name as service']);
+            ->get(['s.id', 's.score', 's.comment', 's.reply', 's.replied_at', 's.answered_at', 's.photo_path', 's.platform_hidden_at', 's.platform_hidden_reason', 's.platform_photo_hidden_at', 'c.first_name', 'c.last_name', 'v.name as service']);
 
         return response()->json([
-            'rating'  => $listing?->rating_avg !== null ? round((float) $listing->rating_avg, 1) : null,
-            'count'   => (int) ($listing->rating_count ?? 0),
+            'rating'  => $summary ? $summary['average'] : ($listing?->rating_avg !== null ? round((float) $listing->rating_avg, 1) : null),
+            'count'   => $summary ? $summary['comments'] : (int) ($listing->rating_count ?? 0),
             'reasons' => collect(self::REPORT_REASONS)->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values(),
             'items'   => $rows->map(fn ($r) => [
                 'id'          => $r->id,
@@ -212,11 +211,11 @@ class MarketplaceController extends Controller
                 'reviewed_at' => Carbon::parse($r->answered_at)->toIso8601String(),
                 'reply'       => $r->reply,
                 'replied_at'  => $r->replied_at ? Carbon::parse($r->replied_at)->toIso8601String() : null,
-                'shown'       => isset($shown[$r->id]) && $shown[$r->id]->hidden_at === null,
-                'hidden'      => isset($shown[$r->id]) && $shown[$r->id]->hidden_at !== null ? ['reason' => $shown[$r->id]->hidden_reason] : null,
+                'shown'       => isset($public[$r->id]),
+                'hidden'      => $r->platform_hidden_at !== null ? ['reason' => $r->platform_hidden_reason] : null,
                 'reported'    => isset($reported[$r->id]),
                 'photo'       => $r->photo_path ? "/marketplace/reviews/{$r->id}/photo" : null,
-                'photo_hidden' => $r->photo_path && isset($shown[$r->id]) && $shown[$r->id]->photo_hidden_at !== null,
+                'photo_hidden' => $r->photo_path && $r->platform_photo_hidden_at !== null,
             ])->values(),
         ]);
     }

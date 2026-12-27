@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { PagedList } from '@/app/components/common/Pager';
 import { useAppointmentPanels } from '@/features/appointments/components/useAppointmentPanels';
 import { useAutoRefresh } from '@/features/appointments/components/useAutoRefresh';
+import DeviceNotices from '@/features/device/DeviceNotices';
 import NotificationItem from './NotificationItem';
 import NoticeSettingsDrawer from './NoticeSettingsDrawer';
 import { useNotifications, type AppNotification } from '../notifications';
@@ -63,6 +64,8 @@ export default function NotificationsPage() {
           )}
         </div>
       </div>
+
+      {user?.tenant && <DeviceNotices />}
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden" data-card="notifications">
         <div className="flex items-center gap-2 px-6 py-3 border-b border-slate-100">

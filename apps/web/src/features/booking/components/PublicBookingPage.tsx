@@ -8,18 +8,21 @@ import { setCurrencies } from '@/lib/currency';
 import BookingFlow from '@/features/portal/components/BookingFlow';
 import PublicClasses from './PublicClasses';
 import { guestAsk } from '@/features/portal/components/GuestFields';
+import SiteView from '@/features/microsite/SiteView';
+import InstallApp from '@/features/microsite/InstallApp';
+import type { PublicSite } from '@/features/microsite/types';
 import { ReviewsSection, TrackingConsent } from './BookingExtras';
 import { channelFromUrl, trackBooking } from '../tracking';
 import { portalError, type PortalCatalog, type PortalOverview } from '@/features/portal/portal';
 
 import type { ReservaSchemas } from '@/types/panel';
-type PublicInfo = ReservaSchemas['PublicBookingInfo'];
+export type PublicInfo = ReservaSchemas['PublicBookingInfo'];
 
 export type PublicBranch = ReservaSchemas['PublicBranch'];
 
 const urlParam = (key: string) => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get(key));
 
-const ENTRY_PARAMS = ['origen', 'servicio', 'fecha'];
+const ENTRY_PARAMS = ['origen', 'servicio', 'fecha', 'reservar'];
 
 function cleanEntryParams() {
   const url = new URL(window.location.href);
@@ -28,9 +31,9 @@ function cleanEntryParams() {
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
 }
 
-const telOf = (value: string) => `tel:${value.replace(/[^\d+]/g, '')}`;
+export const telOf = (value: string) => `tel:${value.replace(/[^\d+]/g, '')}`;
 
-const socialLink = (key: string, value: string) => {
+export const socialLink = (key: string, value: string) => {
   if (/^https?:\/\//i.test(value)) return value;
   const handle = value.replace(/^@/, '').trim();
   switch (key) {
@@ -41,14 +44,15 @@ const socialLink = (key: string, value: string) => {
   }
 };
 
-const SOCIAL_ICONS = { instagram: AtSign, facebook: Globe, tiktok: Music2, whatsapp: MessageCircle };
-const SOCIAL_NAMES = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', whatsapp: 'WhatsApp' };
+export const SOCIAL_ICONS = { instagram: AtSign, facebook: Globe, tiktok: Music2, whatsapp: MessageCircle };
+export const SOCIAL_NAMES = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', whatsapp: 'WhatsApp' };
 
-export default function PublicBookingPage({ slug }: { slug: string }) {
-  const [info, setInfo] = useState<PublicInfo | null>(null);
+export default function PublicBookingPage({ slug, site = null, initial = null }: { slug: string; site?: PublicSite | null; initial?: PublicInfo | null }) {
+  const [info, setInfo] = useState<PublicInfo | null>(initial);
   const [catalog, setCatalog] = useState<PortalCatalog | null>(null);
   const [error, setError] = useState('');
   const [round, setRound] = useState(0);
+  const [offerKey, setOfferKey] = useState(0);
   const [booked, setBooked] = useState(false);
   const [channel, setChannel] = useState<string | null>(null);
   const [entry, setEntry] = useState<{ service: string | null; date: string | null } | null>(null);
@@ -59,8 +63,9 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
     entryRead.current = true;
     setChannel(channelFromUrl());
     setEntry({ service: urlParam('servicio'), date: urlParam('fecha') });
+    if (site?.active && (urlParam('reservar') || urlParam('servicio') || urlParam('fecha'))) window.setTimeout(() => document.getElementById('reservar')?.scrollIntoView(), 0);
     cleanEntryParams();
-  }, []);
+  }, [site?.active]);
 
   useEffect(() => {
     let alive = true;
@@ -125,6 +130,99 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
     'Tus datos protegidos (Ley 29733)',
   ].filter(Boolean) as string[];
   const actionClass = 'inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-brand-ink bg-white border border-slate-200 rounded-xl hover:border-brand-accent transition-colors';
+
+  const booking = !info.open ? (
+    <section className="bg-white rounded-3xl border border-slate-200/80 p-6 text-center text-sm text-slate-600" data-booking-closed>
+      {info.message}
+    </section>
+  ) : !catalog || !entry ? (
+    <p className="flex items-center justify-center gap-2 text-sm text-slate-600 py-8"><Loader2 size={16} className="animate-spin" /> Cargando servicios...</p>
+  ) : (
+    <BookingFlow
+      key={`${round}-${offerKey}`}
+      overview={overview}
+      catalog={catalog}
+      guest={{
+        slug,
+        vocabulary: info.vocabulary,
+        documentTypes: info.document_types,
+        privacyHtml: info.privacy?.html ?? null,
+        marketingText: info.marketing_text,
+        portalSignup: info.portal_signup,
+        channel,
+        captchaSiteKey: info.captcha_site_key ?? null,
+        onStart: () => trackBooking('start', { currency: info.currency?.code ?? null }),
+        onBooked: (detail) => {
+          setBooked(true);
+          trackBooking('complete', { ...detail, currency: info.currency?.code ?? null });
+          if (channel === 'link') api.post(`/public/link/${slug}/visit`, { kind: 'booking' }).catch(() => undefined);
+        },
+        branches: info.branches ?? [],
+        serviceId: round === 0 ? entry.service : null,
+        date: round === 0 ? entry.date : null,
+      }}
+      onDone={() => { setBooked(false); setRound((value) => value + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+      onExit={() => setRound((value) => value + 1)}
+      onDependentAdded={() => undefined}
+      onWaitlisted={() => undefined}
+    />
+  );
+
+  const classes = info.open && info.classes && (
+    <PublicClasses slug={slug} captchaSiteKey={info.captcha_site_key ?? null} documentTypes={info.document_types} privacyHtml={info.privacy?.html ?? null} marketingText={info.marketing_text} dependentLabel={info.vocabulary.dependent ?? 'Dependiente'} matchByPhone={info.policies.dedupe_clients !== false} ask={guestAsk(info.policies)} heardFromOptions={info.policies.heard_from_options ?? []} />
+  );
+
+  const rules = info.open && info.page.show_policies && (
+    <section className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 space-y-2" data-policies>
+      <h2 className="flex items-center gap-2 text-sm font-black text-brand-ink"><ShieldCheck size={16} className="text-brand-accent" /> Antes de reservar</h2>
+      <ul className="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
+        <li>Puedes reservar desde {policies.min_lead_minutes >= 60 ? `${Math.round(policies.min_lead_minutes / 60)} ${Math.round(policies.min_lead_minutes / 60) === 1 ? 'hora' : 'horas'}` : `${policies.min_lead_minutes} ${policies.min_lead_minutes === 1 ? 'minuto' : 'minutos'}`} antes y hasta {policies.max_days_ahead} {policies.max_days_ahead === 1 ? 'día' : 'días'} adelante.</li>
+        {policies.cancel_allowed
+          ? <li>Puedes cambiar o cancelar tu cita desde el portal hasta {policies.cancel_window_hours} {policies.cancel_window_hours === 1 ? 'hora' : 'horas'} antes.</li>
+          : <li>Para cambiar o cancelar tu cita, comunícate con la sede.</li>}
+        {!policies.auto_confirm && <li>Tu cita queda pendiente hasta que se confirme.</li>}
+        {policies.miss && policies.miss.action === 'block' && (
+          <li>Si no asistes a {policies.miss.limit === 1 ? 'una cita reservada en línea' : `${policies.miss.limit} citas reservadas en línea`}, no podrás volver a reservar por aquí {policies.miss.block_days > 0 ? `durante ${policies.miss.block_days} ${policies.miss.block_days === 1 ? 'día' : 'días'}` : 'hasta que la sede lo permita'}.</li>
+        )}
+      </ul>
+    </section>
+  );
+
+  const signup = info.portal_signup && !booked && (
+    <section className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" data-portal-signup>
+      <div className="space-y-1">
+        <h2 className="text-sm font-black text-brand-ink">¿Primera vez aquí?</h2>
+        <p className="text-xs text-slate-600">Crea tu cuenta para ver tus citas, cambiarlas y reservar más rápido. No necesitas ningún código.</p>
+      </div>
+      <a href={`/login?registro=${encodeURIComponent(slug)}`} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-brand-ink hover:bg-slate-50" data-action="signup">
+        <UserPlus size={15} className="text-brand-accent" /> Crear mi cuenta
+      </a>
+    </section>
+  );
+
+  const links = (
+    <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-600 pb-6">
+      <a href="/login" className="font-semibold hover:text-brand-ink">¿Ya tienes cuenta? Entra al portal</a>
+      <a href={`/reclamaciones/${info.code}`} className="font-semibold hover:text-brand-ink">Libro de Reclamaciones</a>
+    </footer>
+  );
+
+  if (site?.active) {
+    return (
+      <div style={style} className="theme-scope min-h-screen bg-app text-slate-800" data-public-booking={slug} data-microsite>
+        <SiteView
+          info={info}
+          site={site}
+          slug={slug}
+          booking={<div className="space-y-4">{booking}{classes}{rules}{signup}</div>}
+          app={<InstallApp app={site.app} />}
+          footer={links}
+          onOffer={(service) => { setEntry({ service, date: null }); setRound(0); setOfferKey((value) => value + 1); }}
+        />
+        <TrackingConsent tracking={info.tracking} />
+      </div>
+    );
+  }
 
   return (
     <main className="theme-scope min-h-screen bg-app text-slate-800" style={style} data-public-booking={slug}>
@@ -215,76 +313,17 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
       </header>
 
       <div id="reservar" className="max-w-2xl mx-auto px-4 sm:px-6 py-5 space-y-4 scroll-mt-4">
-        {!info.open ? (
-          <section className="bg-white rounded-3xl border border-slate-200/80 p-6 text-center text-sm text-slate-600" data-booking-closed>
-            {info.message}
-          </section>
-        ) : !catalog || !entry ? (
-          <p className="flex items-center justify-center gap-2 text-sm text-slate-600 py-8"><Loader2 size={16} className="animate-spin" /> Cargando servicios...</p>
-        ) : (
-          <BookingFlow
-            key={round}
-            overview={overview}
-            catalog={catalog}
-            guest={{
-              slug,
-              vocabulary: info.vocabulary,
-              documentTypes: info.document_types,
-              privacyHtml: info.privacy?.html ?? null,
-              marketingText: info.marketing_text,
-              portalSignup: info.portal_signup,
-              channel,
-              captchaSiteKey: info.captcha_site_key ?? null,
-              onStart: () => trackBooking('start', { currency: info.currency?.code ?? null }),
-              onBooked: (detail) => {
-                setBooked(true);
-                trackBooking('complete', { ...detail, currency: info.currency?.code ?? null });
-                if (channel === 'link') api.post(`/public/link/${slug}/visit`, { kind: 'booking' }).catch(() => undefined);
-              },
-              branches: info.branches ?? [],
-              serviceId: round === 0 ? entry.service : null,
-              date: round === 0 ? entry.date : null,
-            }}
-            onDone={() => { setBooked(false); setRound((value) => value + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-            onExit={() => setRound((value) => value + 1)}
-            onDependentAdded={() => undefined}
-            onWaitlisted={() => undefined}
-          />
-        )}
+        {booking}
 
-        {info.open && info.classes && (
-          <PublicClasses slug={slug} captchaSiteKey={info.captcha_site_key ?? null} documentTypes={info.document_types} privacyHtml={info.privacy?.html ?? null} marketingText={info.marketing_text} dependentLabel={info.vocabulary.dependent ?? 'Dependiente'} matchByPhone={info.policies.dedupe_clients !== false} ask={guestAsk(info.policies)} heardFromOptions={info.policies.heard_from_options ?? []} />
-        )}
+        {classes}
 
-        {info.open && info.page.show_policies && (
-          <section className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 space-y-2" data-policies>
-            <h2 className="flex items-center gap-2 text-sm font-black text-brand-ink"><ShieldCheck size={16} className="text-brand-accent" /> Antes de reservar</h2>
-            <ul className="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
-              <li>Puedes reservar desde {policies.min_lead_minutes >= 60 ? `${Math.round(policies.min_lead_minutes / 60)} ${Math.round(policies.min_lead_minutes / 60) === 1 ? 'hora' : 'horas'}` : `${policies.min_lead_minutes} ${policies.min_lead_minutes === 1 ? 'minuto' : 'minutos'}`} antes y hasta {policies.max_days_ahead} {policies.max_days_ahead === 1 ? 'día' : 'días'} adelante.</li>
-              {policies.cancel_allowed
-                ? <li>Puedes cambiar o cancelar tu cita desde el portal hasta {policies.cancel_window_hours} {policies.cancel_window_hours === 1 ? 'hora' : 'horas'} antes.</li>
-                : <li>Para cambiar o cancelar tu cita, comunícate con la sede.</li>}
-              {!policies.auto_confirm && <li>Tu cita queda pendiente hasta que se confirme.</li>}
-              {policies.miss && policies.miss.action === 'block' && (
-                <li>Si no asistes a {policies.miss.limit === 1 ? 'una cita reservada en línea' : `${policies.miss.limit} citas reservadas en línea`}, no podrás volver a reservar por aquí {policies.miss.block_days > 0 ? `durante ${policies.miss.block_days} ${policies.miss.block_days === 1 ? 'día' : 'días'}` : 'hasta que la sede lo permita'}.</li>
-              )}
-            </ul>
-          </section>
-        )}
+        {rules}
 
         <ReviewsSection reviews={info.reviews} company={info.name} />
 
-        {info.portal_signup && !booked && (
-          <section className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" data-portal-signup>
-            <div className="space-y-1">
-              <h2 className="text-sm font-black text-brand-ink">¿Primera vez aquí?</h2>
-              <p className="text-xs text-slate-600">Crea tu cuenta para ver tus citas, cambiarlas y reservar más rápido. No necesitas ningún código.</p>
-            </div>
-            <a href={`/login?registro=${encodeURIComponent(slug)}`} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-brand-ink hover:bg-slate-50" data-action="signup">
-              <UserPlus size={15} className="text-brand-accent" /> Crear mi cuenta
-            </a>
-          </section>
-        )}
+        <InstallApp app={site?.app ?? null} card />
+
+        {signup}
 
         {info.contact && (
           <section className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 space-y-3" data-contact>
@@ -300,10 +339,7 @@ export default function PublicBookingPage({ slug }: { slug: string }) {
           </section>
         )}
 
-        <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-600 pb-6">
-          <a href="/login" className="font-semibold hover:text-brand-ink">¿Ya tienes cuenta? Entra al portal</a>
-          <a href={`/reclamaciones/${info.code}`} className="font-semibold hover:text-brand-ink">Libro de Reclamaciones</a>
-        </footer>
+        {links}
       </div>
       <TrackingConsent tracking={info.tracking} />
     </main>

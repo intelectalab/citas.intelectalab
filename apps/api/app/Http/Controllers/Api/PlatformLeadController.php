@@ -496,11 +496,11 @@ class PlatformLeadController extends Controller
             'settings.lost_reminder_days' => 'sometimes|integer|min:1|max:365',
             'settings.proposal_days'      => 'sometimes|integer|min:1|max:90',
             'settings.proposal_task_days' => 'sometimes|integer|min:1|max:90',
-            'settings.attention'          => 'sometimes|array',
-            'settings.attention.days'     => 'required_with:settings.attention|array|min:1',
-            'settings.attention.days.*'   => 'integer|between:1,7|distinct',
-            'settings.attention.from'     => 'required_with:settings.attention|date_format:H:i',
-            'settings.attention.to'       => 'required_with:settings.attention|date_format:H:i|after:settings.attention.from',
+            'settings.attention'          => 'sometimes|list|min:1|max:7',
+            'settings.attention.*'        => 'array:day,from,to',
+            'settings.attention.*.day'    => 'required|integer|between:1,7|distinct',
+            'settings.attention.*.from'   => 'required|date_format:H:i',
+            'settings.attention.*.to'     => 'required|date_format:H:i|after:settings.attention.*.from',
             'settings.demo_wait_hours'    => 'sometimes|integer|min:1|max:48',
             'settings.templates'          => 'sometimes|array|max:15',
             'settings.templates.*.name'   => 'required|string|max:60',
@@ -511,7 +511,10 @@ class PlatformLeadController extends Controller
             'settings.hot_from.gt'           => 'El puntaje de «Caliente» debe ser mayor que el de «Tibio».',
             'settings.lost_reasons.min'      => 'Deja al menos un motivo.',
             'settings.lost_reasons.*.distinct' => 'Hay un motivo repetido.',
-            'settings.attention.to.after'    => 'La hora de cierre debe ser después de la de apertura.',
+            'settings.attention.min'         => 'Deja al menos un día de atención.',
+            'settings.attention.*.from.required' => 'Escribe la hora de apertura de cada día que atienden.',
+            'settings.attention.*.to.required'   => 'Escribe la hora de cierre de cada día que atienden.',
+            'settings.attention.*.to.after'      => 'La hora de cierre debe ser después de la de apertura.',
         ]);
         $before = ['recipients' => DemoRequests::recipients(), 'settings' => LeadCrm::settings()];
         $put = [];

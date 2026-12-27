@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlatform } from '@/hooks/usePlatform';
-import { menuTokens, resolveColors, styleText, tokens, type TenantBranding } from '@/lib/brand';
+import { cleanFont, fontStack, menuTokens, resolveColors, styleText, tokens, type TenantBranding } from '@/lib/brand';
 
 const DARK_SCOPE = ":is(html[data-theme='dark'] .theme-scope, .theme-scope.force-dark)";
 
@@ -15,12 +15,14 @@ const setFavicon = (href: string | null) => {
 };
 
 function BrandTag({ branding, force, scope }: { branding: Partial<TenantBranding> | null; force: boolean; scope: string }) {
-  const vars = tokens(resolveColors(branding), force);
-  if (!vars) return null;
+  const colors = resolveColors(branding);
+  const vars = tokens(colors, force);
+  const font = cleanFont(colors.font);
+  if (!vars && !font) return null;
 
   return (
     <style data-brand-scope={scope}>
-      {`html:root{${styleText(vars.light)}}html:root[data-theme='dark']{${styleText(menuTokens(vars.menuDark))}}html:root ${DARK_SCOPE}{${styleText(vars.dark)}}`}
+      {(font ? `html:root{--font-sans:${fontStack(font)}}` : '') + (vars ? `html:root{${styleText(vars.light)}}html:root[data-theme='dark']{${styleText(menuTokens(vars.menuDark))}}html:root ${DARK_SCOPE}{${styleText(vars.dark)}}` : '')}
     </style>
   );
 }

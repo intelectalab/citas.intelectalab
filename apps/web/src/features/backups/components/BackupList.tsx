@@ -225,7 +225,7 @@ export default function BackupList({ base, expectedName, nameLabel, title = 'Res
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs font-semibold uppercase tracking-wider text-slate-600 bg-slate-50/80">
+                <tr className="text-left text-xs font-semibold text-slate-600 bg-slate-50/80">
                   <th className="px-5 py-3">Fecha</th>
                   <th className="px-3 py-3">Tipo</th>
                   <th className="px-3 py-3">Hecho por</th>

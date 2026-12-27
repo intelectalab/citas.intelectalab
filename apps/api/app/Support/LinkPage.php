@@ -17,12 +17,7 @@ class LinkPage
 
     private static function put(Tenant $tenant, string $key, array $value): void
     {
-        $settings = $tenant->settings ?? new TenantSetting(['tenant_id' => $tenant->id]);
-        $stored = $settings->booking_page ?? [];
-        $stored[$key] = $value;
-        $settings->setAttribute('booking_page', $stored);
-        $settings->save();
-        $tenant->setRelation('settings', $settings);
+        Microsite::writePage($tenant, fn (array $page) => array_merge($page, [$key => $value]));
     }
 
     public static function url(Tenant $tenant): string

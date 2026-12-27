@@ -13,7 +13,7 @@ import { apiError } from '@/features/appointments/appointments';
 import type { TransferAccount } from '@/features/billing/billing';
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 space-y-4';
-const labelClass = 'block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5';
+const labelClass = 'block text-xs font-bold text-slate-600 mb-1.5';
 const inputClass = 'w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none';
 const QR_MAX = 700 * 1024;
 
@@ -60,7 +60,7 @@ function AccountEditor({ account, onChange, onRemove }: { account: TransferAccou
             <input aria-label="A nombre de" maxLength={120} value={account.holder ?? ''} onChange={(e) => set('holder', e.target.value)} placeholder="A nombre de (opcional)" className={inputClass} />
           </div>
           <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { pickQr(e.target.files?.[0]); e.target.value = ''; }} />
-          <button type="button" onClick={() => fileRef.current?.click()} className="w-28 h-28 shrink-0 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-slate-500 overflow-hidden">
+          <button type="button" onClick={() => fileRef.current?.click()} className="w-28 h-28 shrink-0 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center gap-1 text-xs font-semibold text-slate-500 overflow-hidden">
             {account.qr ? <img src={account.qr} alt="QR" className="w-full h-full object-contain bg-white" /> : <><ImagePlus size={20} /> Subir QR</>}
           </button>
         </div>

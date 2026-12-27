@@ -178,7 +178,7 @@ export default function TileMap({
         <button type="button" aria-label="Acercar" className="p-1.5 text-slate-700 hover:bg-slate-50" onClick={() => setZoom((z) => Math.min(18, z + 1))}><Plus size={16} /></button>
         <button type="button" aria-label="Alejar" className="border-t border-slate-200 p-1.5 text-slate-700 hover:bg-slate-50" onClick={() => setZoom((z) => Math.max(10, z - 1))}><Minus size={16} /></button>
       </div>
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="absolute bottom-0 right-0 z-10 bg-white/85 px-1.5 py-0.5 text-[10px] text-slate-600">© OpenStreetMap</a>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="absolute bottom-0 right-0 z-10 bg-white/85 px-1.5 py-0.5 text-xs text-slate-600">© OpenStreetMap</a>
     </div>
   );
 }

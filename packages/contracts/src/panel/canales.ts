@@ -57,6 +57,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/whatsapp/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Empezar la conexión con la ventana de Meta */
+        get: operations["openWhatsappSignup"];
+        put?: never;
+        /** Terminar la conexión con la ventana de Meta */
+        post: operations["finishWhatsappSignup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/whatsapp/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enviar el PIN que ya tenía el número */
+        post: operations["sendWhatsappPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/whatsapp/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estado de la conexión de WhatsApp y pasos que faltan */
+        get: operations["getWhatsappState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Automatizaciones listas para usar, según el rubro */
+        get: operations["getAutomationRecipes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messaging/whatsapp/templates/starters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plantillas listas para revisar */
+        get: operations["getWhatsappStarters"];
+        put?: never;
+        /** Enviar una plantilla revisada */
+        post: operations["submitWhatsappStarter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messaging/whatsapp/templates": {
         parameters: {
             query?: never;
@@ -953,6 +1040,8 @@ export interface components {
             webhook_url: string;
             config: {
                 /** @enum {string} */
+                connection: "embedded" | "manual";
+                /** @enum {string} */
                 provider: "simulated" | "cloud" | "360dialog";
                 phone_number_id: string;
                 business_account_id: string;
@@ -995,6 +1084,90 @@ export interface components {
             name: string;
             language: string;
         };
+        WhatsAppSignup: {
+            app_id: string;
+            config_id: string;
+            state: string;
+            graph_version: string;
+            version: string;
+            coexistence: boolean;
+        };
+        WhatsAppConnectionState: {
+            available: boolean;
+            /** @enum {string} */
+            state: "disconnected" | "connected" | "needs_card" | "ready" | "error";
+            label: string;
+            display_phone: string;
+            /** @enum {string} */
+            connection: "embedded" | "manual";
+            message: string;
+            needs_pin: boolean;
+            pin_phone: string | null;
+            test_waiting: boolean;
+            card_url: string;
+            steps: {
+                /** @enum {string} */
+                key: "connect" | "card" | "test";
+                label: string;
+                hint: string;
+                done: boolean;
+            }[];
+        };
+        WhatsAppStarterTemplate: {
+            key: string;
+            label: string;
+            when: string;
+            /** @enum {string} */
+            category: "UTILITY" | "MARKETING";
+            category_label: string;
+            name: string;
+            body: string;
+            tokens: {
+                token: string;
+                label: string;
+                example: string;
+            }[];
+            template: components["schemas"]["CatalogTemplate"] | null;
+        };
+        WhatsAppStarterTemplates: {
+            items: components["schemas"]["WhatsAppStarterTemplate"][];
+        };
+        AutomationRecipe: {
+            key: string;
+            /** @enum {string} */
+            group: "citas" | "volver" | "fidelizar" | "cobros" | "opiniones";
+            name: string;
+            about: string;
+            trigger: string;
+            needs_coupon: boolean;
+            notes: string | null;
+            created: {
+                id: string;
+                active: boolean;
+            } | null;
+            /** @enum {string} */
+            template_state: "email" | "missing" | "pending" | "ready";
+            templates: components["schemas"]["WhatsAppStarterTemplate"][];
+            steps: {
+                /** @enum {string} */
+                type: "wait" | "send" | "stop_if" | "only_if" | "task" | "tag" | "next";
+                text: string;
+            }[];
+        };
+        AutomationRecipes: {
+            items: components["schemas"]["AutomationRecipe"][];
+            whatsapp: boolean;
+            coupons: {
+                id: string;
+                code: string;
+            }[];
+        };
+        WhatsAppStarterResult: {
+            message: string;
+            item: components["schemas"]["WhatsAppStarterTemplate"];
+            items: components["schemas"]["WhatsAppStarterTemplate"][];
+            catalog: components["schemas"]["CatalogTemplate"][];
+        };
         CatalogTemplate: {
             id: string;
             name: string;
@@ -1006,6 +1179,7 @@ export interface components {
             body: string;
             params: number;
             reason: string | null;
+            reason_label: string | null;
             submitted_at: string | null;
             synced_at: string | null;
         };
@@ -1174,6 +1348,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhatsAppResult"];
+                };
+            };
+        };
+    };
+    openWhatsappSignup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Empezar la conexión con la ventana de Meta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppSignup"];
+                };
+            };
+        };
+    };
+    finishWhatsappSignup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Terminar la conexión con la ventana de Meta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppConnectionState"];
+                };
+            };
+        };
+    };
+    sendWhatsappPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enviar el PIN que ya tenía el número */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppConnectionState"];
+                };
+            };
+        };
+    };
+    getWhatsappState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado de la conexión de WhatsApp y pasos que faltan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppConnectionState"];
+                };
+            };
+        };
+    };
+    getAutomationRecipes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listas para usar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRecipes"];
+                };
+            };
+        };
+    };
+    getWhatsappStarters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plantillas listas para revisar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppStarterTemplates"];
+                };
+            };
+        };
+    };
+    submitWhatsappStarter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enviar una plantilla revisada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppStarterResult"];
                 };
             };
         };

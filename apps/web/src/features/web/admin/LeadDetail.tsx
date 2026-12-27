@@ -123,7 +123,7 @@ export default function LeadDetail({ id }: { id: string }) {
           <p className="text-sm text-slate-500">{lead.business ?? 'Sin negocio anotado'}{lead.business_type_name ? ` · ${lead.business_type_name}` : ''}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {lead.moves.includes('demo') && <button type="button" data-set-demo onClick={startDemo} className={ghost}><CalendarClock size={14} /> Fijar demostración</button>}
+          {(lead.stage === 'demo' || lead.moves.includes('demo')) && <button type="button" data-set-demo onClick={startDemo} className={ghost}><CalendarClock size={14} /> {lead.demo_at ? 'Cambiar demostración' : 'Fijar demostración'}</button>}
           {!lead.tenant_id && <button type="button" data-new-proposal onClick={() => open('proposal')} className={ghost}><FileText size={14} /> Enviar propuesta</button>}
           <button type="button" data-new-task onClick={() => { setEditing(null); open('task'); }} className={ghost}><CalendarPlus size={14} /> Nueva tarea</button>
         </div>

@@ -184,8 +184,113 @@ export interface paths {
         };
         /** Conversación de WhatsApp con sus mensajes */
         get: operations["whatsappConversation"];
+        /** Cambia la categoría, el responsable, el estado o la ficha unida de la conversación */
+        put: operations["inboxUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/whatsapp/conversations/{conversation}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deja una nota interna que el cliente nunca ve */
+        post: operations["inboxNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/whatsapp/conversations/{conversation}/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Devuelve la conversación a la recepcionista con IA */
+        post: operations["inboxAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Categorías, respuestas rápidas y reparto de la bandeja */
+        get: operations["inboxSettings"];
+        /** Guarda las categorías, las respuestas rápidas y el reparto */
+        put: operations["inboxSaveSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De dónde llegan las conversaciones y qué resultado da cada origen */
+        get: operations["inboxSources"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messaging/meta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conexión de Instagram y Messenger */
+        get: operations["metaInbox"];
+        /** Guarda la conexión de Instagram y Messenger */
+        put: operations["metaInboxSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messaging/meta/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prueba la conexión con Meta */
+        post: operations["metaInboxTest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -322,6 +427,15 @@ export interface components {
             }[];
         };
         WhatsAppInbox: {
+            counts: {
+                all: number;
+                mine: number;
+                unassigned: number;
+                unanswered: number;
+                closed: number;
+            };
+            next_cursor: string | null;
+            meta: boolean;
             email?: {
                 ready: boolean;
                 outbound: boolean;
@@ -332,6 +446,9 @@ export interface components {
             can: {
                 reply: boolean;
                 settings: boolean;
+                edit: boolean;
+                all: boolean;
+                sources: boolean;
             };
         };
         AssistantSimulation: {
@@ -511,7 +628,20 @@ export interface components {
         WhatsAppMessageStatus: "received" | "queued" | "sent" | "simulated" | "delivered" | "read" | "failed";
         WhatsAppConversation: {
             /** @enum {string} */
-            channel?: "whatsapp" | "email";
+            channel: "whatsapp" | "instagram" | "messenger" | "email";
+            channel_label: string;
+            /** @enum {string} */
+            source: "ad" | "microsite" | "qr" | "campaign" | "web" | "direct";
+            source_label: string;
+            source_detail: components["schemas"]["SourceDetail"];
+            category_id: string | null;
+            category_suggested: boolean;
+            category: components["schemas"]["ConversationCategory"] | null;
+            assigned_to: string | null;
+            assignee: {
+                id: string;
+                name: string;
+            } | null;
             email?: string | null;
             subject?: string | null;
             id: string;
@@ -561,6 +691,18 @@ export interface components {
             } | null;
         };
         WhatsAppThread: {
+            notes: components["schemas"]["ConversationNote"][];
+            profile: {
+                id: string;
+                code: string;
+                phone: string | null;
+                visits: number;
+                last_visit: string | null;
+                next_visit: string | null;
+                spent: number | null;
+                currency: string;
+            } | null;
+            team: components["schemas"]["InboxPerson"][];
             conversation: components["schemas"]["WhatsAppConversation"];
             messages: components["schemas"]["WhatsAppMessage"][];
             assistant: {
@@ -575,7 +717,129 @@ export interface components {
             status: components["schemas"]["WhatsAppStatus"];
             can: {
                 reply: boolean;
+                assign: boolean;
+                note: boolean;
+                assistant: boolean;
             };
+        };
+        InboxPerson: {
+            id: string;
+            name: string;
+        };
+        SourceDetail: {
+            source_id?: string;
+            headline?: string;
+            body?: string;
+            source_url?: string;
+            name?: string;
+        } | null;
+        ConversationCategory: {
+            id: string;
+            name: string;
+            color: string;
+            is_complaint: boolean;
+        };
+        ConversationNote: {
+            id: string;
+            /** @enum {string} */
+            kind: "note" | "event";
+            body: string;
+            user: string | null;
+            created_at: string;
+        };
+        QuickReply: {
+            shortcut: string;
+            body: string;
+        };
+        ConversationRule: {
+            /** @enum {string} */
+            match_field: "source" | "category" | "channel";
+            match_value: string;
+            assign_to: string | null;
+        };
+        InboxChoice: {
+            value: string;
+            label: string;
+        };
+        InboxSettings: {
+            categories: components["schemas"]["ConversationCategory"][];
+            quick_replies: components["schemas"]["QuickReply"][];
+            rules: components["schemas"]["ConversationRule"][];
+            /** @enum {string} */
+            share: "turns" | "least" | "none";
+            shares: components["schemas"]["InboxChoice"][];
+            sources: components["schemas"]["InboxChoice"][];
+            channels: components["schemas"]["InboxChoice"][];
+            team: components["schemas"]["InboxPerson"][];
+            colors: string[];
+            limits: {
+                categories: number;
+                quick_replies: number;
+                rules: number;
+            };
+            links: {
+                microsite: string | null;
+                qr: string | null;
+            };
+            can_edit: boolean;
+        };
+        InboxResult: {
+            conversations: number;
+            bookings: number;
+            booked_rate: number;
+            attended: number;
+            sales: number | null;
+        };
+        InboxSources: {
+            period: string;
+            periods: components["schemas"]["InboxChoice"][];
+            months: string[];
+            from: string;
+            to: string;
+            currency: string;
+            money: boolean;
+            branch: string | null;
+            can: {
+                spend: boolean;
+            };
+            totals: components["schemas"]["InboxResult"];
+            sources: (components["schemas"]["InboxResult"] & {
+                source: string;
+                label: string;
+                invested: number | null;
+                cost_per_visit: number | null;
+            })[];
+            ads: (components["schemas"]["InboxResult"] & {
+                id: string;
+                title: string;
+                url: string | null;
+            })[];
+            spend: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            team: {
+                id: string;
+                name: string;
+                open: number;
+                replies: number;
+                minutes: number | null;
+            }[];
+        };
+        MetaInboxStatus: {
+            connected: boolean;
+            page_id: string;
+            instagram_id: string | null;
+            page_name: string | null;
+            token_saved: string | null;
+            app_secret_saved: string | null;
+            verify_token: string | null;
+            tested_at: string | null;
+            test_ok: boolean | null;
+            test_message: string | null;
+            webhook_url: string;
+            can_edit: boolean;
         };
         /** @enum {string} */
         AssistantOutcome: "booked" | "confirmed" | "rescheduled" | "cancelled" | "faq" | "handoff" | "open";
@@ -877,6 +1141,229 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhatsAppThread"];
+                };
+            };
+        };
+    };
+    inboxUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    category_id?: string | null;
+                    assigned_to?: string | null;
+                    /** @enum {string} */
+                    status?: "open" | "closed";
+                    customer_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Cambia la categoría, el responsable, el estado o la ficha unida de la conversación */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppThread"];
+                };
+            };
+        };
+    };
+    inboxNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deja una nota interna que el cliente nunca ve */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationNote"];
+                };
+            };
+        };
+    };
+    inboxAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Devuelve la conversación a la recepcionista con IA */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppThread"];
+                };
+            };
+        };
+    };
+    inboxSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Categorías, respuestas rápidas y reparto de la bandeja */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxSettings"];
+                };
+            };
+        };
+    };
+    inboxSaveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    categories: Record<string, never>[];
+                    quick_replies: components["schemas"]["QuickReply"][];
+                    rules: components["schemas"]["ConversationRule"][];
+                    /** @enum {string} */
+                    share: "turns" | "least" | "none";
+                };
+            };
+        };
+        responses: {
+            /** @description Guarda las categorías, las respuestas rápidas y el reparto */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxSettings"];
+                };
+            };
+        };
+    };
+    inboxSources: {
+        parameters: {
+            query?: {
+                period?: "month" | "prev" | "quarter";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description De dónde llegan las conversaciones y qué resultado da cada origen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxSources"];
+                };
+            };
+        };
+    };
+    metaInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conexión de Instagram y Messenger */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetaInboxStatus"];
+                };
+            };
+        };
+    };
+    metaInboxSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    page_id: string;
+                    instagram_id?: string | null;
+                    token?: string | null;
+                    app_secret?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Guarda la conexión de Instagram y Messenger */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetaInboxStatus"];
+                };
+            };
+        };
+    };
+    metaInboxTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Prueba la conexión con Meta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetaInboxStatus"];
                 };
             };
         };

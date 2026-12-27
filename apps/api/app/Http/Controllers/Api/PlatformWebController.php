@@ -5,12 +5,16 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\PlatformSetting;
 use App\Support\Audit;
+use App\Support\BlogStudio;
 use App\Support\PlanCoupons;
 use App\Support\RichText;
+use App\Support\SitePreview;
 use App\Support\WebLeads;
 use App\Support\WebPosts;
 use App\Support\WebSite;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -275,7 +279,7 @@ class PlatformWebController extends Controller
 
     private function postRow(object $post): array
     {
-        return WebPosts::present($post, true) + ['seo_warnings' => WebPosts::seoWarnings($post)];
+        return WebPosts::present($post, true) + ['seo_warnings' => WebPosts::seoWarnings($post), 'revision' => is_string($post->revision ?? null) ? json_decode($post->revision, true) : null];
     }
 
     public function posts()
@@ -283,8 +287,129 @@ class PlatformWebController extends Controller
         return response()->json([
             'ready'          => true,
             'items'          => (function () { $stats = WebPosts::stats(); return DB::table('web_posts')->orderByDesc('updated_at')->get()->map(fn ($post) => $this->postRow($post) + ($stats[$post->slug] ?? ['leads' => 0, 'signups' => 0]))->values(); })(),
-            'business_types' => DB::table('business_types')->orderBy('sort_order')->get(['slug', 'name'])->map(fn ($b) => ['value' => $b->slug, 'label' => $b->name]),
+            'business_types' => $this->postTypes(),
+            'ai'             => BlogStudio::writer() !== null,
         ]);
+    }
+
+    private function postTypes(): Collection
+    {
+        return DB::table('business_types')->orderBy('sort_order')->get(['slug', 'name'])->map(fn ($b) => ['value' => $b->slug, 'label' => $b->name]);
+    }
+
+    private function findPost(string $id): object
+    {
+        $post = DB::table('web_posts')->where('id', $id)->first();
+        abort_unless($post !== null, 404, 'No encontramos ese artículo.');
+
+        return $post;
+    }
+
+    public function showPost(string $post)
+    {
+        $row = $this->findPost($post);
+
+        return response()->json([
+            'item'           => $this->postRow($row) + (WebPosts::stats()[$row->slug] ?? ['leads' => 0, 'signups' => 0]),
+            'business_types' => $this->postTypes(),
+            'ai'             => BlogStudio::writer() !== null,
+            'token'          => SitePreview::token('post', $row->id),
+        ]);
+    }
+
+    public function autosavePost(Request $request, ?string $post = null)
+    {
+        $before = $post ? $this->findPost($post) : null;
+        $values = $request->validate([
+            'title'           => 'nullable|string|max:160',
+            'slug'            => 'nullable|string|max:90',
+            'excerpt'         => 'nullable|string|max:300',
+            'body'            => 'nullable|string|max:200000',
+            'business_type'   => 'nullable|string|exists:business_types,slug',
+            'seo_title'       => 'nullable|string|max:120',
+            'seo_description' => 'nullable|string|max:300',
+            'author'          => 'nullable|string|max:150',
+            'keyword'         => 'nullable|string|max:80',
+        ]);
+        $values = array_merge(array_fill_keys(['title', 'slug', 'excerpt', 'body', 'business_type', 'seo_title', 'seo_description', 'author', 'keyword'], null), $values);
+        $values['body'] = RichText::cleanForSite((string) $values['body']);
+        $values['keyword'] = trim((string) $values['keyword']) !== '' ? mb_strtolower(trim((string) $values['keyword'])) : null;
+
+        if ($before && $before->status === 'published') {
+            DB::table('web_posts')->where('id', $post)->update(['revision' => json_encode($values + ['saved_at' => now()->toIso8601String()], JSON_UNESCAPED_UNICODE)]);
+
+            return $this->showPost($post);
+        }
+
+        $values['title'] = trim((string) $values['title']) ?: 'Artículo sin título';
+        $values['slug'] = BlogStudio::freeSlug($values['slug'] ?: $values['title'], $post);
+
+        if ($before) {
+            DB::table('web_posts')->where('id', $post)->update($values + ['updated_at' => now()]);
+
+            return $this->showPost($post);
+        }
+
+        $id = (string) Str::uuid();
+        DB::table('web_posts')->insert($values + ['id' => $id, 'status' => 'draft', 'created_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
+        Audit::log($request, 'web.post_created', ['entity_type' => 'web_post', 'entity_id' => $id, 'entity_label' => $values['title']]);
+
+        return $this->showPost($id)->setStatusCode(201);
+    }
+
+    public function dropRevision(string $post)
+    {
+        $this->findPost($post);
+        DB::table('web_posts')->where('id', $post)->update(['revision' => null]);
+
+        return $this->showPost($post);
+    }
+
+    public function ideas()
+    {
+        return response()->json(['items' => BlogStudio::ideas(), 'business_types' => $this->postTypes(), 'ai' => BlogStudio::writer() !== null]);
+    }
+
+    public function saveIdeas(Request $request)
+    {
+        $values = $request->validate([
+            'items'                 => 'present|array|max:' . BlogStudio::MAX_IDEAS,
+            'items.*.id'            => 'nullable|string|max:20|alpha_num',
+            'items.*.business_type' => 'nullable|string|exists:business_types,slug',
+            'items.*.topic'         => 'required|string|max:160',
+            'items.*.keyword'       => 'nullable|string|max:80',
+        ], ['items.*.topic.required' => 'Escribe el tema de cada idea.', 'items.max' => 'Puedes guardar hasta ' . BlogStudio::MAX_IDEAS . ' ideas.']);
+        BlogStudio::saveIdeas($values['items']);
+
+        return $this->ideas();
+    }
+
+    public function writePost(Request $request)
+    {
+        $values = $request->validate([
+            'topic'         => 'required|string|min:5|max:300',
+            'business_type' => 'nullable|string|exists:business_types,slug',
+            'keyword'       => 'nullable|string|max:80',
+        ], ['topic.required' => 'Escribe de qué quieres que trate.', 'topic.min' => 'Cuenta un poco más de qué quieres que trate.']);
+        $writer = BlogStudio::writer();
+        abort_unless($writer !== null, 422, 'Aún no hay un proveedor de inteligencia artificial conectado. Conéctalo en Configuración para usar esta ayuda.');
+
+        try {
+            $answer = $writer->write(BlogStudio::instructions($values['business_type'] ?? null), "Tema: {$values['topic']}" . (!empty($values['keyword']) ? "\nPalabra clave: {$values['keyword']}" : ''));
+        } catch (\RuntimeException $e) {
+            abort(422, $e->getMessage());
+        }
+
+        $draft = BlogStudio::parse($answer);
+        abort_unless($draft !== null, 422, 'La inteligencia artificial no devolvió un artículo completo. Prueba otra vez o cambia el tema.');
+        $id = (string) Str::uuid();
+        DB::table('web_posts')->insert($draft + [
+            'id' => $id, 'slug' => BlogStudio::freeSlug($draft['title']), 'business_type' => $values['business_type'] ?? null, 'status' => 'draft',
+            'created_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        Audit::log($request, 'web.post_created', ['entity_type' => 'web_post', 'entity_id' => $id, 'entity_label' => $draft['title'], 'after' => ['origen' => 'Borrador con IA']]);
+
+        return response()->json(['item' => $this->postRow($this->findPost($id)), 'doubts' => BlogStudio::doubts($draft['body'])], 201);
     }
 
     private function postValues(Request $request, ?string $id = null): array
@@ -306,14 +431,21 @@ class PlatformWebController extends Controller
             'author'          => 'nullable|string|max:150',
             'keyword'         => 'nullable|string|max:80',
             'status'          => 'required|in:draft,published',
+            'published_at'    => ['nullable', 'date', function ($attribute, $value, $fail) use ($request) {
+                if ($request->input('status') === 'published' && strtotime((string) $value) <= now()->timestamp) {
+                    $fail('Elige una fecha y una hora que todavía no pasaron.');
+                }
+            }],
         ], [
             'title.required' => 'Escribe el título del artículo.',
             'body.required'  => 'Escribe el contenido del artículo.',
+            'published_at.date' => 'Elige la fecha y la hora en que debe salir.',
             'slug.unique'    => 'Ya hay un artículo con esa dirección. Cámbiala un poco.',
             'slug.regex'     => 'La dirección lleva solo letras sin tildes, números y guiones.',
         ]);
 
         $values['body'] = RichText::cleanForSite($values['body']);
+        $values['published_at'] = $values['status'] === 'published' && !empty($values['published_at']) ? Carbon::parse($values['published_at'])->utc() : null;
 
         $values['keyword'] = trim((string) ($values['keyword'] ?? '')) !== '' ? mb_strtolower(trim($values['keyword'])) : null;
 
@@ -324,11 +456,13 @@ class PlatformWebController extends Controller
     {
         $values = $this->postValues($request);
         $id = (string) Str::uuid();
+        $scheduled = $values['published_at'] !== null;
+        $values['published_at'] ??= $values['status'] === 'published' ? now() : null;
         DB::table('web_posts')->insert($values + [
-            'id' => $id, 'published_at' => $values['status'] === 'published' ? now() : null,
+            'id' => $id,
             'created_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
-        Audit::log($request, $values['status'] === 'published' ? 'web.post_published' : 'web.post_created', ['entity_type' => 'web_post', 'entity_id' => $id, 'entity_label' => $values['title']]);
+        Audit::log($request, $scheduled ? 'web.post_scheduled' : ($values['status'] === 'published' ? 'web.post_published' : 'web.post_created'), ['entity_type' => 'web_post', 'entity_id' => $id, 'entity_label' => $values['title']]);
 
         return response()->json(['item' => $this->postRow(DB::table('web_posts')->where('id', $id)->first())], 201);
     }
@@ -338,10 +472,22 @@ class PlatformWebController extends Controller
         $before = DB::table('web_posts')->where('id', $post)->first();
         abort_unless($before, 404);
         $values = $this->postValues($request, $post);
-        $values['published_at'] = $values['status'] === 'published' ? ($before->published_at ?? now()) : $before->published_at;
-        DB::table('web_posts')->where('id', $post)->update($values + ['updated_at' => now()]);
+        $state = WebPosts::state($before);
+        $scheduled = $values['published_at'] !== null;
+        $values['published_at'] ??= match (true) {
+            $values['status'] === 'published' && $state === 'published' => $before->published_at,
+            $values['status'] === 'published'                          => now(),
+            $state === 'scheduled'                                     => null,
+            default                                                    => $before->published_at,
+        };
+        DB::table('web_posts')->where('id', $post)->update($values + ['revision' => null, 'updated_at' => now()]);
 
-        $action = $before->status !== $values['status'] ? ($values['status'] === 'published' ? 'web.post_published' : 'web.post_unpublished') : 'web.post_updated';
+        $action = match (true) {
+            $scheduled                                                 => 'web.post_scheduled',
+            $values['status'] === 'published' && $state !== 'published' => 'web.post_published',
+            $values['status'] === 'draft' && $state !== 'draft'         => 'web.post_unpublished',
+            default                                                    => 'web.post_updated',
+        };
         Audit::log($request, $action, ['entity_type' => 'web_post', 'entity_id' => $post, 'entity_label' => $values['title']]);
 
         return response()->json(['item' => $this->postRow(DB::table('web_posts')->where('id', $post)->first())]);
@@ -389,7 +535,7 @@ class PlatformWebController extends Controller
     public function removeCover(Request $request, string $post)
     {
         $row = DB::table('web_posts')->where('id', $post)->first();
-        abort_unless($row, 404);
+        abort_unless($row !== null, 404);
 
         if ($row->cover_path) {
             \App\Support\Files::disk()->delete($row->cover_path);

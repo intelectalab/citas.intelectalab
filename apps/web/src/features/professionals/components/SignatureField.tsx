@@ -65,7 +65,7 @@ export default function SignatureField({ professionalId, hasSignature, change, o
 
   return (
     <div data-professional-signature>
-      <span className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Firma</span>
+      <span className="block text-xs font-semibold text-slate-600 mb-1.5">Firma</span>
       <div className="flex flex-wrap items-center gap-3">
         <div className="h-16 w-44 rounded-lg border border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden">
           {shown ? <img src={shown} alt="Firma" className="max-h-14 max-w-40 object-contain" data-signature-image /> : <span className="text-xs text-slate-500">Sin firma</span>}
@@ -82,7 +82,7 @@ export default function SignatureField({ professionalId, hasSignature, change, o
           <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" data-signature-input onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
         </div>
       </div>
-      <span className="text-[10px] text-slate-500 mt-1 block">Sale en sus fichas de atención firmadas, sobre su nombre y su colegiatura. PNG con fondo transparente, hasta 1 MB.</span>
+      <span className="text-xs text-slate-500 mt-1 block">Sale en sus fichas de atención firmadas, sobre su nombre y su colegiatura. PNG con fondo transparente, hasta 1 MB.</span>
     </div>
   );
 }

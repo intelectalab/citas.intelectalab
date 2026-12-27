@@ -118,8 +118,7 @@ describe('complementos del plan', function () {
         expect(Addons::active($co->tenant->id)->first()->quantity)->toBe(1);
 
         $tenant = comFresh($co->tenant->id);
-        expect($tenant->planLimits()['whatsapp_month'])->toBe(800)
-            ->and(\App\Support\MessageQuota::limit($tenant, 'whatsapp'))->toBe(800)
+        expect($tenant->planLimits())->not->toHaveKey('whatsapp_month')
             ->and(\App\Support\Cancellations::chargeFor(comSub($co->tenant->id), comSub($co->tenant->id)->plan, 'monthly'))->toBe(178.0)
             ->and(comSub($co->tenant->id)->ends_at->isFuture())->toBeTrue();
     });

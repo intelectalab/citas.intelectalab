@@ -58,6 +58,19 @@ class User extends Authenticatable
         return \App\Support\Access::allows($this, $permission);
     }
 
+    protected static function booted(): void
+    {
+        static::updated(function (User $user) {
+            if ($user->tenant_id && $user->wasChanged('status') && $user->status !== 'active') {
+                try {
+                    \App\Support\Inbox\Share::release($user->tenant_id, $user->id);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
+        });
+    }
+
     public function getAuthPassword()
     {
         return $this->password_hash;

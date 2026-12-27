@@ -208,7 +208,7 @@ it('la consola elige varios módulos y no deja activar el paquete de WhatsApp', 
     $this->as($admin)->postJson('/api/admin/addons', $datos + ['module_keys' => ['marketing', 'loyalty']])->assertCreated()->assertJsonPath('module_keys', ['marketing', 'loyalty'])->assertJsonPath('module_key', null);
     $this->as($admin)->postJson('/api/admin/addons', $datos + ['name' => 'Uno', 'module_keys' => ['loyalty']])->assertCreated()->assertJsonPath('module_key', 'loyalty');
     $wa = DB::table('saas_addons')->where('code', 'whatsapp-500')->first();
-    $this->as($admin)->putJson("/api/admin/addons/{$wa->id}", ['name' => $wa->name, 'code' => $wa->code, 'monthly_price' => 29, 'max_quantity' => 10, 'status' => 'active', 'limit_key' => 'whatsapp_month', 'limit_amount' => 500])->assertStatus(422)->assertJsonValidationErrors('status');
+    $this->as($admin)->putJson("/api/admin/addons/{$wa->id}", ['name' => $wa->name, 'code' => $wa->code, 'monthly_price' => 29, 'max_quantity' => 10, 'status' => 'active', 'limit_key' => 'users', 'limit_amount' => 500])->assertStatus(422)->assertJsonValidationErrors('status');
 });
 
 it('quien tenía el paquete de WhatsApp lo conserva hasta el fin de su periodo y recibe un aviso', function () {

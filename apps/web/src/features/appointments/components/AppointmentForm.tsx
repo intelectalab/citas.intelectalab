@@ -508,7 +508,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
                 details={customerSegments.length > 0 ? (
                   <span className="flex flex-wrap gap-1 mt-1" data-customer-segments>
                     {customerSegments.map((segment) => (
-                      <span key={segment.key} className="px-1.5 py-0.5 rounded-full bg-brand-soft/25 text-brand-ink text-[10px] font-bold">{segment.label}</span>
+                      <span key={segment.key} className="px-1.5 py-0.5 rounded-full bg-brand-soft/25 text-brand-ink text-xs font-bold">{segment.label}</span>
                     ))}
                   </span>
                 ) : undefined}
@@ -732,7 +732,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
                               }`}
                             >
                               {slot}
-                              {lower ? <span className={`block text-[11px] font-bold leading-tight ${isPicked ? 'text-white' : 'text-emerald-700'}`} data-slot-offer>−{lower}%</span> : null}
+                              {lower ? <span className={`block text-xs font-bold leading-tight ${isPicked ? 'text-white' : 'text-emerald-700'}`} data-slot-offer>−{lower}%</span> : null}
                             </button>
                           );
                         })}
@@ -814,7 +814,7 @@ export default function AppointmentForm({ isOpen, onClose, onSaved, initial, res
 
           {canForce && (
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-amber-700">Agendar de todos modos</label>
+              <label className="block text-xs font-semibold text-amber-700">Agendar de todos modos</label>
               <p className="text-xs text-amber-700">Ese horario no está libre, pero puedes forzarlo indicando el motivo. Queda registrado en la cita.</p>
               <input
                 type="text"

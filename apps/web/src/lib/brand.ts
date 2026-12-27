@@ -1,8 +1,23 @@
+export const FONTS = [
+  { id: 'jakarta', name: 'Plus Jakarta Sans', hint: 'Moderna y clara', stack: 'var(--font-jakarta)' },
+  { id: 'franklin', name: 'Libre Franklin', hint: 'Sobria', stack: 'var(--font-franklin)' },
+  { id: 'nunito', name: 'Nunito', hint: 'Redondeada y amable', stack: 'var(--font-nunito)' },
+  { id: 'lora', name: 'Lora', hint: 'Clásica, con remates', stack: 'var(--font-lora), Georgia, serif' },
+  { id: 'sistema', name: 'La de cada dispositivo', hint: 'La que ya trae la computadora o el celular', stack: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto" },
+] as const;
+
+export type FontId = (typeof FONTS)[number]['id'];
+
+export const cleanFont = (value: string | null | undefined): FontId | null => FONTS.find((font) => font.id === value)?.id ?? null;
+
+export const fontStack = (id: FontId): string => `${FONTS.find((font) => font.id === id)!.stack}, system-ui, sans-serif`;
+
 export interface BrandColors {
   primary: string;
   accent: string;
   menu: string;
   pair?: boolean;
+  font?: string | null;
 }
 
 export interface TenantBranding {
@@ -13,6 +28,7 @@ export interface TenantBranding {
   logo_url: string | null;
   logo_dark_url: string | null;
   pair?: boolean;
+  font?: string | null;
   colors?: BrandColors & { soft?: string; source?: string };
 }
 
@@ -114,7 +130,8 @@ export const resolveColors = (branding: Partial<TenantBranding> | null | undefin
   const pick = (key: 'primary' | 'accent' | 'menu') => (isHex(source?.[key]) ? source![key]! : null);
   const primary = pick('primary') ?? base.primary;
   const menu = pick('menu') ?? (pick('primary') ? primary : base.menu);
-  return { primary, accent: pick('accent') ?? base.accent, menu, pair: source?.pair ?? menu.toUpperCase() === primary.toUpperCase() };
+  const font = cleanFont(source?.font);
+  return { primary, accent: pick('accent') ?? base.accent, menu, pair: source?.pair ?? menu.toUpperCase() === primary.toUpperCase(), ...(font && { font }) };
 };
 
 export const APART_MIN = 1.6;
@@ -271,7 +288,8 @@ export const tokens = (colors: BrandColors, force = false) => {
 
 export const previewStyle = (colors: BrandColors, dark: boolean): Record<string, string> => {
   const vars = tokens(colors, true)!;
-  return dark ? { ...vars.light, ...vars.dark } : vars.light;
+  const font = cleanFont(colors.font);
+  return { ...vars.light, ...(dark && vars.dark), ...(font && { '--font-sans': fontStack(font), fontFamily: 'var(--font-sans)' }) };
 };
 
 export const styleText = (vars: Record<string, string>) =>

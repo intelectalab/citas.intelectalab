@@ -78,17 +78,17 @@ export default function PlatformOverdue({ onChanged }: { onChanged?: () => void 
       {summary && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-overdue-summary>
           <button type="button" onClick={() => setFilter(filter === 'grace' ? '' : 'grace')} className={`${card} text-left px-5 py-4 ${filter === 'grace' ? 'border-amber-500 ring-2 ring-amber-100' : 'hover:border-amber-300'}`} data-overdue-card="to-collect">
-            <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Por cobrar</span>
+            <span className="block text-xs font-bold text-slate-500">Por cobrar</span>
             <span className="block text-2xl font-black text-brand-ink tabular-nums">{money(summary.to_collect)}</span>
             <span className="block text-xs text-slate-500">{summary.to_collect_count} {summary.to_collect_count === 1 ? 'empresa' : 'empresas'} con el plan vencido · {summary.grace} en días de gracia</span>
           </button>
           <button type="button" onClick={() => setFilter(filter === 'locked' ? '' : 'locked')} className={`${card} text-left px-5 py-4 ${filter === 'locked' ? 'border-rose-500 ring-2 ring-rose-100' : 'hover:border-rose-300'}`} data-overdue-card="readonly">
-            <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">En solo lectura</span>
+            <span className="block text-xs font-bold text-slate-500">En solo lectura</span>
             <span className="block text-2xl font-black text-rose-700 tabular-nums">{summary.readonly}</span>
             <span className="block text-xs text-slate-500">Pueden ver y exportar, pero no trabajar</span>
           </button>
           <div className={`${card} px-5 py-4`} data-overdue-card="recovered">
-            <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Recuperado este mes</span>
+            <span className="block text-xs font-bold text-slate-500">Recuperado este mes</span>
             <span className="block text-2xl font-black text-emerald-700 tabular-nums">{money(summary.recovered)}</span>
             <span className="block text-xs text-slate-500">{summary.recovered_count} {summary.recovered_count === 1 ? 'pago' : 'pagos'} de empresas que estuvieron vencidas</span>
           </div>
@@ -156,7 +156,7 @@ export default function PlatformOverdue({ onChanged }: { onChanged?: () => void 
             <ErrorAlert message={error} />
 
             <div className="space-y-2">
-              <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Lo que se hizo</span>
+              <span className="block text-xs font-bold text-slate-600">Lo que se hizo</span>
               <div className="rounded-xl border border-slate-200 overflow-hidden flex flex-col">
                 <PagedList
                   items={open.attempts}

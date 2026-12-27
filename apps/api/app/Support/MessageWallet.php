@@ -78,7 +78,7 @@ class MessageWallet
     public static function includedUsed(Tenant $tenant): int
     {
         return Rls::asTenant($tenant->id, fn () => DB::table('message_charges')->where('tenant_id', $tenant->id)
-            ->where('channel', 'email')->where('status', 'included')
+            ->where('channel', 'email')->where('status', 'included')->where('shadow', !self::enabled())
             ->where('created_at', '>=', MessageQuota::monthStart($tenant)->toIso8601String())
             ->count());
     }
@@ -233,6 +233,37 @@ class MessageWallet
         }));
     }
 
+    public static function note(Tenant $tenant, string $channel, string $category, array $links = [], bool $shadow = false): string
+    {
+        return Rls::asTenant($tenant->id, function () use ($tenant, $channel, $category, $links, $shadow) {
+            $billing = self::billing($tenant, $channel, $category);
+            $rate = in_array($billing, ['meta', 'wallet'], true) ? MessageRates::current($channel, $category) : null;
+            $status = match (true) {
+                $billing === 'free'   => 'free',
+                $billing !== 'wallet' => 'external',
+                default               => self::includedUsed($tenant) < self::includedLimit($tenant) ? 'included' : 'reserved',
+            };
+            $id = (string) Str::uuid();
+
+            abort_if($status === 'reserved' && !$shadow, 500, 'Este mensaje necesita apartar saldo.');
+
+            DB::transaction(fn () => DB::table('message_charges')->insert($links + [
+                'id'         => $id,
+                'tenant_id'  => $tenant->id,
+                'channel'    => $channel,
+                'category'   => $category,
+                'status'     => $status,
+                'rate_id'    => $rate->id ?? null,
+                'unit_price' => $status === 'reserved' ? ($rate->price ?? self::ZERO) : self::ZERO,
+                'unit_cost'  => $rate->cost ?? '0',
+                'shadow'     => $shadow,
+                'created_at' => now(),
+            ]));
+
+            return $id;
+        });
+    }
+
     public static function claim(string $tenantId, string $campaignId, string $channel, string $messageId): ?object
     {
         return Rls::asTenant($tenantId, fn () => DB::selectOne(
@@ -257,6 +288,10 @@ class MessageWallet
             if (!$done) {
                 return DB::table('message_charges')->where('id', $charge->id)->whereIn('status', ['included', 'external', 'free'])->whereNull('settled_at')
                     ->update($provider + ['settled_at' => now()]) > 0;
+            }
+
+            if ($done->shadow) {
+                return true;
             }
 
             $price = (string) $done->unit_price;
@@ -301,7 +336,7 @@ class MessageWallet
                 return false;
             }
 
-            if ($current->status === 'reserved') {
+            if ($current->status === 'reserved' && !$current->shadow) {
                 self::write($wallet, $wallet->balance, bcsub((string) $wallet->reserved, (string) $current->unit_price, self::SCALE));
             }
 
@@ -317,7 +352,9 @@ class MessageWallet
             return false;
         }
 
-        return Rls::asTenant($charge->tenant_id, fn () => DB::transaction(fn () => $work($charge, self::lock($charge->tenant_id))));
+        return Rls::asTenant($charge->tenant_id, fn () => DB::transaction(
+            fn () => $work($charge, $charge->status === 'reserved' && !$charge->shadow ? self::lock($charge->tenant_id) : (object) [])
+        ));
     }
 
     public static function topup(string $tenantId, string $credit, string $paymentId, string $bonus = '0', ?string $userId = null): bool
@@ -498,7 +535,7 @@ class MessageWallet
             FROM message_wallets w
             JOIN tenants t ON t.id = w.tenant_id
             LEFT JOIN (SELECT tenant_id, sum(amount) AS total FROM message_wallet_moves GROUP BY tenant_id) m ON m.tenant_id = w.tenant_id
-            LEFT JOIN (SELECT tenant_id, sum(unit_price) AS total FROM message_charges WHERE status = 'reserved' GROUP BY tenant_id) c ON c.tenant_id = w.tenant_id
+            LEFT JOIN (SELECT tenant_id, sum(unit_price) AS total FROM message_charges WHERE status = 'reserved' AND NOT shadow GROUP BY tenant_id) c ON c.tenant_id = w.tenant_id
             WHERE w.balance <> coalesce(m.total, 0) OR w.reserved <> coalesce(c.total, 0)
             ORDER BY t.name
         SQL)));

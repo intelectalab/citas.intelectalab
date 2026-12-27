@@ -110,6 +110,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Campaign'
+  /campaigns/test:
+    post:
+      operationId: testCampaign
+      summary: Envía una prueba solo a quien la pide
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CampaignTest'}
+  /campaigns/images:
+    post:
+      operationId: uploadCampaignImage
+      summary: Sube la imagen del correo
+      responses:
+        '201':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CampaignImage'}
+  /campaigns/{campaign}/recipients:
+    get:
+      operationId: campaignRecipients
+      summary: Resultado de cada persona
+      parameters:
+        - {in: path, name: campaign, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecipientPage'}
+  /campaigns/{campaign}/duplicate:
+    post:
+      operationId: duplicateCampaign
+      summary: Crea un borrador igual
+      parameters:
+        - {in: path, name: campaign, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CampaignCreated'}
+  /campaigns/{campaign}/resend:
+    post:
+      operationId: resendCampaign
+      summary: Reenvía una sola vez a quienes no leyeron
+      parameters:
+        - {in: path, name: campaign, required: true, schema: {type: string}}
+      responses:
+        '201':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CampaignCreated'}
   /promotions/unsubscribe/{recipient}:
     get:
       operationId: unsubscribeShow
@@ -160,12 +216,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnsubscribeState'
+  /growth/offer:
+    get:
+      operationId: showGrowthOffer
+      summary: Lo que ve quien no tiene campañas o automatizaciones en su plan
+      responses:
+        '200':
+          description: Precio y dato real para ofrecer el complemento
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GrowthOffer'}
 components:
   schemas:
+    GrowthOffer:
+      type: object
+      required: [missing, manages, count, days, addon]
+      properties:
+        missing: {type: array, items: {type: string}}
+        manages: {type: boolean}
+        count: {type: integer}
+        days: {type: integer}
+        addon:
+          nullable: true
+          type: object
+          required: [name, price, currency, yearly]
+          properties:
+            name: {type: string}
+            price: {type: string}
+            currency: {type: string}
+            yearly: {type: boolean}
     CampaignList:
       type: object
-      required: [campaigns, email, whatsapp, quota]
+      required: [campaigns, email, whatsapp, quota, goals, wallet]
       properties:
+        goals: {type: array, items: {$ref: '#/components/schemas/CampaignGoal'}}
+        wallet:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/WalletState'
         campaigns:
           type: array
           items:
@@ -249,8 +337,11 @@ components:
           type: number
     CampaignResults:
       type: object
-      required: [delivered, read, reached, opened, clicked, buyers, revenue, sent, pending, failed, skipped, simulated, by_channel, booked]
+      required: [delivered, read, reached, opened, clicked, buyers, revenue, sent, pending, failed, skipped, simulated, by_channel, booked, unsubscribed, cost, breakeven_appointments]
       properties:
+        unsubscribed: {type: integer}
+        cost: {$ref: '#/components/schemas/CampaignCost'}
+        breakeven_appointments: {type: integer, nullable: true}
         delivered:
           type: number
         read:
@@ -341,8 +432,48 @@ components:
           type: string
     Campaign:
       type: object
-      required: [id, name, status, status_label, segment, channel, channel_label, whatsapp, blocked, audience, subject, body, coupon, scheduled_at, sent_at, created_at, by, stats, results, editable]
+      required: [id, name, status, status_label, segment, channel, channel_label, whatsapp, blocked, audience, subject, body, coupon, scheduled_at, sent_at, created_at, by, stats, results, editable, goal, conditions, exclusions, image, button, variant_b, ab, resent_from]
       properties:
+        goal: {type: string, nullable: true}
+        conditions: {type: array, items: {$ref: './automatizaciones.yaml#/components/schemas/CustomerCondition'}}
+        exclusions: {$ref: '#/components/schemas/Exclusions'}
+        image:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/CampaignImage'
+        button:
+          type: object
+          nullable: true
+          required: [text, url]
+          properties:
+            text: {type: string}
+            url: {type: string}
+        variant_b:
+          type: object
+          nullable: true
+          properties:
+            subject: {type: string}
+            body: {type: string}
+            whatsapp: {$ref: '#/components/schemas/WhatsAppTemplate'}
+        ab:
+          type: object
+          nullable: true
+          required: [metric, variants, winner, decide_at, waiting]
+          properties:
+            metric: {type: string, enum: [clicks, reads]}
+            variants:
+              type: array
+              items:
+                type: object
+                required: [key, sent, hits]
+                properties:
+                  key: {type: string, enum: [a, b]}
+                  sent: {type: integer}
+                  hits: {type: integer}
+            winner: {type: string, enum: [a, b], nullable: true}
+            decide_at: {type: string, nullable: true}
+            waiting: {type: integer}
+        resent_from: {type: string, nullable: true}
         id:
           type: string
         name:
@@ -475,8 +606,20 @@ components:
           $ref: '#/components/schemas/Campaign'
         -
           type: object
-          required: [recipients, booked_list, booked_days, email, whatsapp_state]
+          required: [recipients, booked_list, booked_days, email, whatsapp_state, resend, resent_as, quotes]
           properties:
+            resent_as: {type: string, nullable: true}
+            quotes:
+              nullable: true
+              allOf:
+                - $ref: '#/components/schemas/QuotePair'
+            resend:
+              type: object
+              required: [can, unread, reason]
+              properties:
+                can: {type: boolean}
+                unread: {type: integer}
+                reason: {type: string, nullable: true}
             recipients:
               type: array
               items:
@@ -515,8 +658,41 @@ components:
           type: string
     CampaignOptions:
       type: object
-      required: [groups, services, branches, tags, coupons, variables, volume_warning, email, whatsapp, channels, wa_variables, wa_max_params, quota, branch_scope]
+      required: [groups, services, branches, tags, coupons, variables, volume_warning, email, whatsapp, channels, wa_variables, wa_max_params, wa_templates, quota, branch_scope, goals, conditions, max_conditions, exclusions, hours, best_hour, button_url, ab_full, wallet]
       properties:
+        goals: {type: array, items: {$ref: '#/components/schemas/CampaignGoal'}}
+        conditions: {type: array, items: {$ref: './automatizaciones.yaml#/components/schemas/ConditionField'}}
+        max_conditions: {type: integer}
+        wa_templates:
+          type: array
+          items:
+            type: object
+            required: [name, language, body]
+            properties:
+              name: {type: string}
+              language: {type: string}
+              body: {type: string}
+        exclusions: {$ref: '#/components/schemas/Exclusions'}
+        hours:
+          type: object
+          required: [from, until]
+          properties:
+            from: {type: integer}
+            until: {type: integer}
+        best_hour:
+          type: object
+          nullable: true
+          required: [hour, campaigns, sent]
+          properties:
+            hour: {type: string}
+            campaigns: {type: integer}
+            sent: {type: integer}
+        button_url: {type: string, nullable: true}
+        ab_full: {type: integer}
+        wallet:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/WalletState'
         groups:
           type: array
           items:
@@ -619,8 +795,18 @@ components:
           nullable: true
     Audience:
       type: object
-      required: [total, eligible, no_consent, no_email, channel, channels, quota, sample]
+      required: [total, eligible, no_consent, no_email, channel, channels, quota, sample, excluded, quotes]
       properties:
+        excluded:
+          type: object
+          required: [no_consent, no_contact, recent, has_next]
+          properties:
+            no_consent: {type: integer}
+            no_contact: {type: integer}
+            recent: {type: integer}
+            has_next: {type: integer}
+        quotes: {$ref: '#/components/schemas/QuotePair'}
+        whatsapp_note: {type: string, nullable: true}
         total:
           type: number
         eligible:
@@ -682,3 +868,91 @@ components:
           type: boolean
         can_undo:
           type: boolean
+    CampaignGoal:
+      type: object
+      required: [key, label, hint, group, count]
+      properties:
+        key: {type: string, enum: [win_back, fill_hours, promote, birthday, at_risk, custom]}
+        label: {type: string}
+        hint: {type: string}
+        group: {type: string}
+        count: {type: integer}
+    WalletState:
+      type: object
+      required: [available, currency]
+      properties:
+        available: {type: string}
+        currency: {type: string}
+    Exclusions:
+      type: object
+      required: [recent_days, has_next]
+      properties:
+        recent_days: {type: integer}
+        has_next: {type: boolean}
+    CampaignCost:
+      type: object
+      required: [currency, whatsapp, email, email_included]
+      properties:
+        currency: {type: string}
+        whatsapp: {type: string, nullable: true}
+        email: {type: string, nullable: true}
+        email_included: {type: integer}
+    CampaignImage:
+      type: object
+      required: [path, url]
+      properties:
+        path: {type: string}
+        url: {type: string}
+    CampaignTest:
+      type: object
+      required: [sent, channel, to, cost, message]
+      properties:
+        sent: {type: integer}
+        channel: {type: string, enum: [email, whatsapp]}
+        to: {type: string, nullable: true}
+        cost: {type: string}
+        message: {type: string}
+    CampaignCreated:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string}
+        recipients: {type: integer}
+    PersonResult:
+      type: object
+      required: [id, customer, variant, channel, status, status_label, reason, sent_at, opened_at, clicked_at, booked]
+      properties:
+        id: {type: string}
+        customer:
+          type: object
+          required: [id, name]
+          properties:
+            id: {type: string}
+            name: {type: string}
+        variant: {type: string, enum: [a, b], nullable: true}
+        channel: {type: string, enum: [email, whatsapp], nullable: true}
+        status: {type: string, enum: [skipped, pending, sent, simulated, delivered, read, failed]}
+        status_label: {type: string}
+        reason: {type: string, nullable: true}
+        sent_at: {type: string, nullable: true}
+        opened_at: {type: string, nullable: true}
+        clicked_at: {type: string, nullable: true}
+        booked: {type: boolean}
+    RecipientPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PersonResult'}}
+        next_cursor: {type: string, nullable: true}
+    QuotePair:
+      type: object
+      required: [whatsapp, email]
+      properties:
+        whatsapp:
+          nullable: true
+          allOf:
+            - $ref: './saldo.yaml#/components/schemas/MessageQuote'
+        email:
+          nullable: true
+          allOf:
+            - $ref: './saldo.yaml#/components/schemas/MessageQuote'

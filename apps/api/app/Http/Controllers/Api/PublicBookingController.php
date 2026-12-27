@@ -36,12 +36,17 @@ class PublicBookingController extends PortalController
         $tenant = PublicBooking::tenant($slug);
         abort_unless($tenant, 404, 'No encontramos esta página de reservas. Revisa el enlace.');
 
+        return response()->json($this->info($tenant));
+    }
+
+    public function info(Tenant $tenant): array
+    {
         $brand = Branding::present($tenant);
         $open = PublicBooking::open($tenant);
         $dependents = $tenant->dependents();
         $policies = $this->policies($tenant);
 
-        return response()->json([
+        return [
             'captcha_site_key' => \App\Support\Captcha::siteKey('booking'),
             'name'       => $tenant->name,
             'code'       => $tenant->code,
@@ -69,7 +74,7 @@ class PublicBookingController extends PortalController
             'branches'   => \App\Support\PublicHours::branches($tenant),
             'services_online' => $open ? \App\Models\Service::where('tenant_id', $tenant->id)->where('online_booking', true)->where('kind', \App\Models\Service::KIND_INDIVIDUAL)
                 ->with('status')->get()->reject(Inactive::is(...))->count() : 0,
-        ]);
+        ];
     }
 
     public function publicDays(Request $request)
@@ -83,9 +88,9 @@ class PublicBookingController extends PortalController
     public function cover(string $slug)
     {
         $tenant = PublicBooking::tenant($slug);
-        abort_unless($tenant && ($path = PublicBooking::coverPath($tenant->id)), 404);
+        abort_unless($tenant && ($path = PublicBooking::cleanCover($tenant)), 404);
 
-        return \App\Support\Files::serve($path, ['Cache-Control' => 'public, max-age=86400']);
+        return \App\Support\Files::serve(\App\Support\PhotoFiles::sized($path, (string) request()->query('size')), ['Cache-Control' => 'public, max-age=86400']);
     }
 
     public function publicCatalog(Request $request)

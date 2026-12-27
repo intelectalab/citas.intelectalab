@@ -8,52 +8,79 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { CustomerLink } from '@/app/components/common/PersonLink';
 import { PagedList } from '@/app/components/common/Pager';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { AlertTriangle, Ban, CalendarCheck, CalendarClock, Clock, Copy, Loader2, Mail, MailCheck, Megaphone, MessageCircle, Pencil, Send, Ticket, User, Users } from 'lucide-react';
+import { Ban, CalendarCheck, CalendarClock, Clock, Copy, FlaskConical, Loader2, Mail, MailCheck, Megaphone, MessageCircle, Pencil, Send, Ticket, User, Users, Wallet } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { useLoad } from '@/hooks/useLoad';
 import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
-import CampaignForm from './CampaignForm';
-import { CAMPAIGN_BADGES, EMAIL_NOTICE, RECIPIENT_BADGES, type Campaign, type CampaignDetail as Detail, type CampaignOptions, type Recipient } from '../campaigns';
+import { newKey, unitMoney } from '@/features/wallet/wallet';
+import DrawerFooter from '@/app/components/common/DrawerFooter';
+import FormDrawer from '@/app/components/ui/forms/FormDrawer';
+import { DataTable, type Column } from '@/app/components/ui/table/DataTable';
+import CostSummary from './CostSummary';
+import { CAMPAIGN_BADGES, EMAIL_NOTICE, RECIPIENT_BADGES, type Campaign, type CampaignDetail as Detail, type PersonResult, type RecipientPage } from '../campaigns';
 import Can from '@/app/components/common/Can';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
 const actionButton = 'flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold rounded-xl transition-colors disabled:opacity-50';
 
-type Filter = 'all' | 'sent' | 'pending' | 'failed' | 'skipped';
+const REACHED = ['sent', 'simulated', 'delivered', 'read'];
 
-const FILTERS: { id: Filter; label: string; match: (r: Recipient) => boolean }[] = [
+const FILTERS: { id: string; label: string; match: (r: PersonResult) => boolean }[] = [
   { id: 'all', label: 'Todos', match: () => true },
-  { id: 'sent', label: 'Enviados', match: (r) => ['sent', 'simulated', 'delivered', 'read'].includes(r.state) },
-  { id: 'pending', label: 'Por enviar', match: (r) => r.state === 'pending' },
-  { id: 'failed', label: 'Con error', match: (r) => r.state === 'failed' },
-  { id: 'skipped', label: 'No se enviaron', match: (r) => r.state === 'skipped' },
+  { id: 'read', label: 'Leyeron', match: (r) => r.status === 'read' },
+  { id: 'unread', label: 'No leyeron', match: (r) => REACHED.includes(r.status) && r.status !== 'read' },
+  { id: 'clicked', label: 'Tocaron el botón', match: (r) => r.clicked_at !== null },
+  { id: 'booked', label: 'Reservaron', match: (r) => r.booked },
+  { id: 'pending', label: 'Por enviar', match: (r) => r.status === 'pending' },
+  { id: 'failed', label: 'Con error', match: (r) => r.status === 'failed' },
+  { id: 'skipped', label: 'No se enviaron', match: (r) => r.status === 'skipped' },
 ];
+
+const PAGE = 500;
+const MAX_PAGES = 40;
+
+const loadPeople = async (id: string) => {
+  const people: PersonResult[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const { data }: { data: RecipientPage } = await api.get<RecipientPage>(`/campaigns/${id}/recipients`, { params: { limit: PAGE, ...(cursor ? { cursor } : {}) } });
+    people.push(...data.items);
+    cursor = data.next_cursor;
+    if (!cursor) break;
+  }
+  return people;
+};
 
 export default function CampaignDetail() {
   const { id } = useParams<{ id: string }>();
   const { can } = useAuth();
-  const [options, setOptions] = useState<CampaignOptions | null>(null);
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const [resending, setResending] = useState(false);
+  const resendKey = useRef(newKey());
   const router = useRouter();
-  const [form, setForm] = useState<'edit' | 'duplicate' | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
 
   const { data, error, setError, reload: load } = useLoad<Detail>(() => api.get<Detail>(`/campaigns/${id}`).then((res) => res.data), [id], (err) => apiError(err, 'No se pudo cargar la campaña.'));
 
+  const { data: people, reload: reloadPeople } = useLoad<PersonResult[]>(() => loadPeople(id), [id], () => '');
+
   const cancel = async () => {
     setConfirmCancel(false);
     try {
       setBusy(true);
       await api.post<Campaign>(`/campaigns/${id}/cancel`);
-      setNotice('Campaña cancelada: ya no saldrá.');
+      setNotice(data?.status === 'sending' ? 'Los mensajes que faltaban ya no saldrán.' : 'Campaña cancelada: ya no saldrá.');
       load();
+      reloadPeople();
     } catch (err) {
       setError(apiError(err, 'No se pudo cancelar la campaña.'));
     } finally {
@@ -61,11 +88,33 @@ export default function CampaignDetail() {
     }
   };
 
-  const openForm = (mode: 'edit' | 'duplicate') => {
-    setNotice('');
-    setOptions(null);
-    api.get<CampaignOptions>('/campaigns/options').then((res) => setOptions(res.data)).catch(() => setOptions(null));
-    setForm(mode);
+  const duplicate = async () => {
+    try {
+      setBusy(true);
+      const res = await api.post<{ id: string }>(`/campaigns/${id}/duplicate`);
+      router.push(`/campaigns/${res.data.id}/edit`);
+    } catch (err) {
+      setError(apiError(err, 'No se pudo duplicar la campaña.'));
+      setBusy(false);
+    }
+  };
+
+  const resend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setBusy(true);
+      setError('');
+      const quote = data?.quotes?.email;
+      const res = await api.post<{ id: string }>(`/campaigns/${id}/resend`, quote?.billing === 'wallet' ? { expected_total: quote.total } : {}, { headers: { 'Idempotency-Key': resendKey.current } });
+      router.push(`/campaigns/${res.data.id}`);
+    } catch (err) {
+      setError(apiError(err, 'No se pudo reenviar la campaña.'));
+      resendKey.current = newKey();
+      load();
+    } finally {
+      setResending(false);
+      setBusy(false);
+    }
   };
 
   const backLink = <BackLink href="/campaigns">Campañas</BackLink>;
@@ -80,7 +129,12 @@ export default function CampaignDetail() {
   }
 
   const r = data.results;
-  const shown = data.recipients.filter(FILTERS.find((f) => f.id === filter)!.match);
+  const all = people ?? [];
+  const term = search.trim().toLowerCase();
+  const shown = all.filter(FILTERS.find((f) => f.id === filter)!.match).filter((p) => !term || p.customer.name.toLowerCase().includes(term));
+  const ab = data.ab;
+  const tested = ab !== null && ab.variants.some((v) => v.sent > 0);
+  const waiting = data.status === 'sending' && (ab?.waiting ?? 0) > 0;
   const simulated = (r?.simulated ?? 0) > 0;
   const withEmail = (data.channel ?? 'email') !== 'whatsapp';
   const withWhatsApp = (data.channel ?? 'email') !== 'email';
@@ -94,13 +148,15 @@ export default function CampaignDetail() {
     [<User key="b" size={15} />, 'La creó', data.by ?? '—'],
   ];
 
+  const cost = r?.cost;
+  const costNote = [cost?.whatsapp ? `${unitMoney(cost.whatsapp, cost.currency)} lo cobra Meta` : '', cost?.email ? `${unitMoney(cost.email, cost.currency)} de tu saldo` : ''].filter(Boolean).join(' · ');
+  const days = `${data.booked_days} ${data.booked_days === 1 ? 'día' : 'días'}`;
   const stats = [
-    { id: 'sent', title: simulated ? 'Simulados' : 'Enviados', value: r?.sent ?? 0, note: simulated ? 'no salen: Probar sin enviar' : byChannel ? `${byChannel.email?.sent ?? 0} correos y ${byChannel.whatsapp?.sent ?? 0} WhatsApp` : withWhatsApp ? `WhatsApp que salieron${r?.by_channel?.whatsapp?.read ? ` · ${r.by_channel.whatsapp.read} leídos` : ''}` : 'correos que salieron', icon: <MailCheck size={18} />, color: 'text-emerald-600' },
-    { id: 'pending', title: 'Por enviar', value: r?.pending ?? 0, note: 'saliendo ahora', icon: <Send size={18} />, color: 'text-sky-600' },
-    { id: 'failed', title: 'Con error', value: r?.failed ?? 0, note: 'reintentar en Mensajes', icon: <AlertTriangle size={18} />, color: 'text-rose-600' },
-    { id: 'skipped', title: 'No se enviaron', value: r?.skipped ?? 0, note: 'sin permiso o sin correo', icon: <Ban size={18} />, color: 'text-slate-500' },
-    { id: 'booked', title: 'Agendaron después', value: r?.booked.customers ?? 0, note: `${r?.booked.appointments ?? 0} citas en ${data.booked_days} ${data.booked_days === 1 ? 'día' : 'días'}`, icon: <CalendarCheck size={18} />, color: 'text-brand-accent' },
-    { id: 'revenue', title: 'Ingresos', value: money(r?.revenue ?? 0), note: `lo que pagaron en ${data.booked_days} ${data.booked_days === 1 ? 'día' : 'días'}`, icon: <Ticket size={18} />, color: 'text-brand-accent' },
+    { id: 'sent', title: simulated ? 'Simulados' : 'Enviados', value: r?.sent ?? 0, note: simulated ? 'no salen: Probar sin enviar' : r?.pending ? `${r.pending} por salir` : r?.failed ? `${r.failed} con error` : byChannel ? `${byChannel.whatsapp?.sent ?? 0} WhatsApp y ${byChannel.email?.sent ?? 0} correos` : 'mensajes que salieron', icon: <MailCheck size={18} />, color: 'text-emerald-600' },
+    { id: 'revenue', title: 'Ventas', value: money(r?.revenue ?? 0), note: `ventas de quienes recibieron el mensaje, en ${days}`, icon: <Ticket size={18} />, color: 'text-brand-accent' },
+    { id: 'cost', title: 'Costó', value: costNote ? unitMoney(Number(cost?.whatsapp ?? 0) + Number(cost?.email ?? 0), cost?.currency) : '—', note: costNote || (cost?.email_included ? 'correos incluidos en tu plan' : 'sin costo registrado'), icon: <Wallet size={18} />, color: 'text-amber-600' },
+    { id: 'booked', title: 'Reservaron', value: r?.booked.customers ?? 0, note: r?.breakeven_appointments ? `se pagaba con ${r.breakeven_appointments} ${r.breakeven_appointments === 1 ? 'cita' : 'citas'}` : `${r?.booked.appointments ?? 0} citas en ${days}`, icon: <CalendarCheck size={18} />, color: 'text-brand-accent' },
+    { id: 'unsubscribed', title: 'Bajas', value: r?.unsubscribed ?? 0, note: 'pidieron no recibir más promociones', icon: <Ban size={18} />, color: 'text-slate-500' },
   ];
 
   const funnel = r ? [
@@ -108,11 +164,20 @@ export default function CampaignDetail() {
     { label: simulated ? 'Simulados' : 'Enviados', value: r.sent },
     { label: 'Entregados', value: r.reached ?? r.delivered ?? 0 },
     { label: withEmail ? 'Abrieron' : 'Leyeron', value: r.opened ?? r.read ?? 0 },
-    ...(withEmail ? [{ label: 'Tocaron un enlace', value: r.clicked ?? 0 }] : []),
+    ...(withEmail ? [{ label: 'Tocaron el botón', value: r.clicked ?? 0 }] : []),
     { label: 'Agendaron', value: r.booked.customers },
     { label: 'Compraron', value: r.buyers ?? 0 },
   ] : [];
   const funnelTop = Math.max(1, ...funnel.map((f) => f.value));
+
+  const columns: Column<PersonResult>[] = [
+    { header: 'Nombre', cell: (p) => <span key={`n-${p.id}`} className="text-sm font-semibold"><CustomerLink id={p.customer.id}>{p.customer.name}</CustomerLink></span> },
+    ...(tested ? [{ header: 'Versión', cell: (p: PersonResult) => <span key={`v-${p.id}`} className="text-sm text-slate-700">{p.variant?.toUpperCase() ?? '—'}</span> }] : []),
+    { header: 'Canal', cell: (p) => <span key={`c-${p.id}`} className="text-sm text-slate-700">{p.channel === 'whatsapp' ? 'WhatsApp' : 'Correo'}</span> },
+    { header: 'Resultado', cell: (p) => <div key={`s-${p.id}`}><Badge tone={RECIPIENT_BADGES[p.status]} nowrap data-recipient={p.status}>{p.status_label}</Badge>{p.reason && <span className="mt-0.5 block text-xs text-slate-500">{p.reason}</span>}</div> },
+    { header: 'Tocó el botón', cell: (p) => <span key={`b-${p.id}`} className="text-xs text-slate-600">{p.clicked_at ? momentOf(p.clicked_at) : '—'}</span> },
+    { header: 'Reservó', cell: (p) => <span key={`r-${p.id}`} className="text-sm font-semibold text-slate-700">{p.booked ? 'Sí' : '—'}</span> },
+  ];
 
   return (
     <div className="space-y-5 pb-8 font-sans" data-campaign-detail={data.id}>
@@ -147,21 +212,36 @@ export default function CampaignDetail() {
             <p className="text-xs text-slate-500">El grupo se calcula al salir: los números aparecen cuando se envíe.</p>
           )}
 
+          {data.resent_from && <p className="text-xs text-slate-600">Es el reenvío de <Link href={`/campaigns/${data.resent_from}`} className="font-bold text-brand-accent hover:text-brand-ink">otra campaña</Link> a quienes no la leyeron.</p>}
+
+          {data.status === 'sent' && !data.resent_from && (
+            <div className="space-y-2 border-t border-slate-100 pt-4" data-resend>
+              {data.resent_as ? <Link href={`/campaigns/${data.resent_as}`} className="text-sm font-bold text-brand-accent hover:text-brand-ink">Ver el reenvío</Link> : (
+                <Can permission="campaigns.create" what="reenviar campañas">
+                  <button type="button" data-action="resend" disabled={busy || !data.resend.can} onClick={() => setResending(true)} className={`${actionButton} w-full border border-slate-200 text-brand-ink hover:bg-slate-50`}>
+                    <Send size={16} /> Reenviar a {data.resend.unread === 1 ? 'quien no leyó' : `los ${data.resend.unread} que no leyeron`}
+                  </button>
+                </Can>
+              )}
+              {data.resend.reason && <p className="text-xs text-slate-500">{data.resend.reason}</p>}
+            </div>
+          )}
+
           {((data.editable && can('campaigns.edit')) || can('campaigns.create')) && (
             <div className="flex flex-col gap-2 pt-4 border-t border-slate-100" data-actions>
               {data.editable && can('campaigns.edit') && (
-                <button type="button" data-action="edit" onClick={() => openForm('edit')} className={`${actionButton} bg-brand text-white hover:bg-brand-hover`}>
-                  <Pencil size={16} /> Cambiar campaña
-                </button>
+                <Link data-action="edit" href={`/campaigns/${data.id}/edit`} className={`${actionButton} bg-brand text-white hover:bg-brand-hover`}>
+                  <Pencil size={16} /> {data.status === 'draft' ? 'Seguir con el borrador' : 'Cambiar campaña'}
+                </Link>
               )}
               <Can permission="campaigns.create" what="crear campañas">
-                <button type="button" data-action="duplicate" onClick={() => openForm('duplicate')} className={`${actionButton} ${data.editable && can('campaigns.edit') ? 'text-brand-ink border border-slate-200 hover:bg-slate-50' : 'bg-brand text-white hover:bg-brand-hover'}`}>
+                <button type="button" data-action="duplicate" disabled={busy} onClick={duplicate} className={`${actionButton} ${data.editable && can('campaigns.edit') ? 'text-brand-ink border border-slate-200 hover:bg-slate-50' : 'bg-brand text-white hover:bg-brand-hover'}`}>
                   <Copy size={16} /> Duplicar
                 </button>
               </Can>
-              {data.editable && can('campaigns.edit') && (
+              {((data.editable && data.status === 'scheduled') || waiting) && can('campaigns.edit') && (
                 <button type="button" data-action="cancel" disabled={busy} onClick={() => setConfirmCancel(true)} className={`${actionButton} text-rose-700 hover:bg-rose-50`}>
-                  <Ban size={16} /> Cancelar envío
+                  <Ban size={16} /> {waiting ? 'No enviar lo que falta' : 'Cancelar envío'}
                 </button>
               )}
               {can('campaigns.create') && <p className="text-xs text-slate-500">Duplicar crea una campaña nueva con el mismo grupo, mensaje y cupón, para enviarla otra vez.</p>}
@@ -197,9 +277,30 @@ export default function CampaignDetail() {
             </div>
           )}
 
+          {ab && tested && (
+            <section className={`${card} p-6 space-y-3`} data-card="ab">
+              <SectionTitle><FlaskConical className="w-4 h-4 text-brand-accent" /> Dos versiones</SectionTitle>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {ab.variants.map((v) => {
+                  const text = v.key === 'b' ? data.variant_b?.subject || data.variant_b?.whatsapp?.template || data.subject || data.whatsapp?.template : data.subject || data.whatsapp?.template;
+                  return (
+                    <div key={v.key} data-variant={v.key} className={`rounded-2xl border p-4 ${ab.winner === v.key ? 'border-brand bg-brand-soft/15' : 'border-slate-200'}`}>
+                      <span className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-800">Versión {v.key.toUpperCase()} {ab.winner === v.key && <Badge tone="bg-emerald-50 text-emerald-700" bold>Funcionó mejor</Badge>}</span>
+                      {text && <span className="mt-1 block text-xs text-slate-600">{text}</span>}
+                      <span className="mt-2 block text-2xl font-extrabold text-brand-ink">{v.sent > 0 ? Math.round((v.hits / v.sent) * 100) : 0} %</span>
+                      <span className="block text-xs text-slate-600">{v.hits} de {v.sent} {ab.metric === 'clicks' ? 'tocaron el botón' : 'la leyeron'}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              {ab.waiting > 0 && ab.decide_at && <p className="text-sm text-slate-600">El {momentOf(ab.decide_at)} vemos cuál funcionó mejor y {ab.waiting === 1 ? 'la persona que falta la recibe' : `las otras ${ab.waiting} personas la reciben`}.</p>}
+              {ab.waiting === 0 && !ab.winner && ab.decide_at && <p className="text-sm text-slate-600">El {momentOf(ab.decide_at)} vemos cuál funcionó mejor.</p>}
+            </section>
+          )}
+
           {r && funnel.length > 0 && (
             <section className={`${card} p-6 space-y-3`} data-card="funnel">
-              <SectionTitle><Users className="w-4 h-4 text-brand-accent" /> Embudo de resultados</SectionTitle>
+              <SectionTitle><Users className="w-4 h-4 text-brand-accent" /> Recorrido</SectionTitle>
               <ul className="space-y-2">
                 {funnel.map((step) => (
                   <li key={step.label} className="grid grid-cols-[6.5rem_minmax(0,1fr)_3rem] sm:grid-cols-[8rem_minmax(0,1fr)_4rem] items-center gap-3 text-sm" data-funnel-step={step.label}>
@@ -246,7 +347,35 @@ export default function CampaignDetail() {
             </section>
           )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+          {data.sent_at && (
+            <DataTable<PersonResult>
+              title="Quiénes"
+              tabs={FILTERS.map((f) => ({ id: f.id, label: f.label, count: all.filter(f.match).length })).filter((t) => t.id === 'all' || t.count > 0)}
+              activeTab={filter}
+              onTabChange={setFilter}
+              searchTerm={search}
+              onSearchChange={setSearch}
+              columns={columns}
+              data={shown}
+              getItemKey={(p) => p.id}
+              entityLabel={shown.length === 1 ? 'persona' : 'personas'}
+              exportTitle={`Resultados_${data.name}`}
+              exportScreen="campaign_recipients"
+              exportColumns={[
+                { header: 'Nombre', value: (p) => p.customer.name },
+                ...(tested ? [{ header: 'Versión', value: (p: PersonResult) => p.variant?.toUpperCase() ?? '' }] : []),
+                { header: 'Canal', value: (p) => (p.channel === 'whatsapp' ? 'WhatsApp' : 'Correo') },
+                { header: 'Resultado', value: (p) => p.status_label },
+                { header: 'Motivo', value: (p) => p.reason ?? '' },
+                { header: 'Enviado', type: 'datetime', value: (p) => p.sent_at },
+                { header: 'Leído', type: 'datetime', value: (p) => p.opened_at },
+                { header: 'Tocó el botón', type: 'datetime', value: (p) => p.clicked_at },
+                { header: 'Reservó', value: (p) => (p.booked ? 'Sí' : 'No') },
+              ]}
+            />
+          )}
+
+          <div>
             <section className={`${card} overflow-hidden flex flex-col`} data-card="booked">
               <div className="px-5 pt-5 pb-3">
                 <SectionTitle><CalendarCheck className="w-4 h-4 text-brand-accent" /> Agendaron después</SectionTitle>
@@ -264,38 +393,6 @@ export default function CampaignDetail() {
               />
             </section>
 
-            <section className={`${card} overflow-hidden flex flex-col`} data-card="recipients">
-              <div className="px-5 pt-5 pb-3 space-y-2">
-                <SectionTitle><Users className="w-4 h-4 text-brand-accent" /> Destinatarios</SectionTitle>
-                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Filtrar destinatarios">
-                  {FILTERS.map((f) => {
-                    const count = data.recipients.filter(f.match).length;
-                    return (
-                      <button key={f.id} type="button" role="radio" aria-checked={filter === f.id} data-filter={f.id} onClick={() => setFilter(f.id)}
-                        className={`px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors ${filter === f.id ? 'bg-brand text-white border-brand' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
-                        {f.label} {count}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <PagedList
-                items={shown}
-                empty={data.sent_at ? 'Nadie en este grupo.' : 'Aparecen cuando la campaña salga.'}
-                renderRow={(rec) => (
-                  <li key={rec.id} className="flex items-center gap-3 px-5 py-2.5" data-recipient={rec.state}>
-                    <div className="flex-1 min-w-0">
-                      <span className="block text-sm font-semibold text-slate-800 truncate"><CustomerLink id={rec.customer.id}>{rec.customer.name}</CustomerLink></span>
-                      <span className="block text-xs text-slate-500 truncate">
-                        {withEmail && withWhatsApp && <span className="font-semibold">{rec.channel === 'whatsapp' ? 'WhatsApp' : 'Correo'} · </span>}
-                        {rec.reason ?? rec.to ?? rec.email ?? (rec.channel === 'whatsapp' ? 'Sin celular' : 'Sin correo')}
-                      </span>
-                    </div>
-                    <Badge tone={RECIPIENT_BADGES[rec.state]} nowrap>{rec.label}</Badge>
-                  </li>
-                )}
-              />
-            </section>
           </div>
 
           {data.status === 'scheduled' && (
@@ -304,27 +401,19 @@ export default function CampaignDetail() {
         </div>
       </div>
 
-      <CampaignForm
-        isOpen={form !== null}
-        onClose={() => setForm(null)}
-        options={options}
-        editing={form === 'edit' ? data : null}
-        duplicateFrom={form === 'duplicate' ? data : null}
-        onSaved={(campaign, text) => {
-          if (form === 'duplicate') {
-            router.push(`/campaigns/${campaign.id}`);
-            return;
-          }
-          setNotice(text);
-          load();
-        }}
-      />
+      <FormDrawer isOpen={resending} onClose={() => setResending(false)} title="Reenviar a quienes no leyeron" subtitle="Se puede hacer una sola vez" icon={<Send size={20} />}>
+        <form className="space-y-4" onSubmit={resend}>
+          <p className="text-sm text-slate-600">{ab?.winner ? `Sale la versión ${ab.winner.toUpperCase()}, que funcionó mejor. ` : 'Sale el mismo mensaje. '}No les llega a quienes ya tienen una cita, si dejaste activada esa opción, ni a quienes retiraron su permiso.</p>
+          <CostSummary quotes={data.quotes} />
+          <DrawerFooter look="modern" onCancel={() => setResending(false)} saving={busy} savingLabel="Enviando..." disabled={Boolean(data.quotes?.email && !data.quotes.email.enough)} submitLabel="Reenviar" submitData={{ 'data-confirm-resend': true }} />
+        </form>
+      </FormDrawer>
 
       <AppModal
         isOpen={confirmCancel}
         variant="danger"
-        title="¿Cancelar el envío?"
-        message="La campaña no saldrá. Si después quieres enviarla, usa Duplicar para crearla de nuevo con lo mismo."
+        title={waiting ? '¿No enviar lo que falta?' : '¿Cancelar el envío?'}
+        message={waiting ? 'Quienes todavía no la recibieron ya no la recibirán, y se devuelve el saldo apartado para ellos.' : 'La campaña no saldrá. Si después quieres enviarla, usa Duplicar para crearla de nuevo con lo mismo.'}
         confirmText="Sí, cancelar"
         cancelText="No"
         onConfirm={cancel}

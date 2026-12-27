@@ -4,10 +4,7 @@
   height: 100%;
   background-color: var(--color-white);
   border: 1px solid var(--color-slate-200);
-  border-top-left-radius: 0.5rem;
-  border-top-right-radius: 0.625rem;
-  border-bottom-left-radius: 0.625rem;
-  border-bottom-right-radius: 0.5rem;
+  border-radius: 0.875rem;
   overflow: hidden;
   font-family: inherit;
 }
@@ -75,10 +72,7 @@
   transition: all 0.2s;
   cursor: pointer;
   border: none;
-  border-top-left-radius: 0.5rem;
-  border-bottom-right-radius: 0.5rem;
-  border-top-right-radius: 0.5rem;
-  border-bottom-left-radius: 0.5rem;
+  border-radius: 0.5rem;
 }
 
 .btnPrimary:hover {
@@ -169,10 +163,7 @@
   position: absolute;
   inset: 0;
   background-color: var(--color-white);
-  border-top-left-radius: 0.5rem;
-  border-bottom-right-radius: 0.5rem;
-  border-top-right-radius: 0.5rem;
-  border-bottom-left-radius: 0.5rem;
+  border-radius: 0.5rem;
   border: 1px solid var(--color-slate-200);
   z-index: 1;
 }
@@ -238,15 +229,15 @@
   gap: 0.625rem;
   background-color: var(--color-white);
   padding: 0.4375rem 0.875rem;
-  border-radius: 9999px;
+  border-radius: 0.5rem;
   border: 1px solid var(--color-slate-300);
   width: 16rem;
   transition: all 0.2s ease;
 }
 
 .searchInputWrapper:focus-within {
-  border-color: var(--brand-link);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-link) 15%, transparent);
+  border-color: var(--field-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--field-focus) 10%, transparent);
 }
 
 .searchInput {
@@ -277,7 +268,7 @@
   gap: 0.5rem;
   background-color: var(--color-white);
   padding: 0.4375rem 0.875rem;
-  border-radius: 9999px;
+  border-radius: 0.5rem;
   border: 1px solid var(--color-slate-300);
   color: var(--brand-ink);
   font-size: 0.8125rem;
@@ -391,8 +382,6 @@
 .drawerLabel {
   font-size: 0.8125rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.025em;
   color: var(--color-slate-500);
   margin-right: 0.25rem;
 }
@@ -414,7 +403,6 @@
 
 .filterChip:hover {
   border-color: var(--brand-link);
-  box-shadow: 0 2px 4px color-mix(in srgb, var(--brand-solid) 6%, transparent);
   color: var(--brand-link);
 }
 
@@ -530,11 +518,9 @@
 .thead {
   background-color: var(--color-slate-50);
   border-bottom: 1px solid var(--color-slate-200);
-  color: var(--brand-link);
+  color: var(--color-slate-600);
   font-weight: 600;
   font-size: 0.8125rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .th {
@@ -851,7 +837,7 @@
 .boardColumn {
   width: 17.5rem;
   background-color: var(--color-slate-100);
-  border-radius: 0.5rem;
+  border-radius: 0.625rem;
   border: 1px solid var(--color-slate-200);
   padding: 0.75rem;
   display: flex;
@@ -902,7 +888,6 @@
 
 .boardCard:hover {
   border-color: var(--brand-link);
-  box-shadow: 0 4px 6px -1px color-mix(in srgb, var(--brand-solid) 10%, transparent);
 }
 
 .cardTitle {

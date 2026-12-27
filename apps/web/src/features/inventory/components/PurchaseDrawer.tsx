@@ -223,12 +223,12 @@ export default function PurchaseDrawer({
                         Pedido: {formatUnits(item.quantity)} · Ya recibido: {formatUnits(item.received_quantity)} ·{' '}
                         <strong>Pendiente: {formatUnits(item.pending_quantity)}</strong>
                       </span>
-                      <span className="block text-[11px] text-slate-500">
+                      <span className="block text-xs text-slate-500">
                         Costo pactado: {money(item.unit_cost, currency)} c/u
                       </span>
                     </div>
                     <div className="w-28 shrink-0">
-                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">Ingresar ahora</label>
+                      <label className="block text-xs font-semibold text-slate-500 mb-1">Ingresar ahora</label>
                       <input
                         inputMode="decimal"
                         disabled={item.pending_quantity <= 0}

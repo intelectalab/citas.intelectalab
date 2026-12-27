@@ -20,7 +20,7 @@ import { ProfessionalLink } from '@/app/components/common/PersonLink';
 import type { SedesSchemas } from '@/types/panel';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+const smallLabel = 'text-xs font-bold text-slate-500';
 
 export default function BranchDetail() {
   const params = useParams<{ id: string }>();
@@ -130,10 +130,10 @@ export default function BranchDetail() {
 
         <div className={`xl:col-span-2 grid grid-cols-2 gap-4 ${stats.length > 3 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
           {stats.map((stat) => (
-            <div key={stat.id} data-stat={stat.id} className="bg-white px-4 py-3 rounded-2xl border border-slate-100 ">
+            <div key={stat.id} data-stat={stat.id} className="bg-white px-4 py-3 rounded-2xl border border-slate-100">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{stat.title}</span>
+                  <span className="text-xs font-semibold text-slate-500">{stat.title}</span>
                   <div className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">{stat.value}</div>
                 </div>
                 <span className={stat.color}>{stat.icon}</span>
@@ -204,7 +204,7 @@ export default function BranchDetail() {
                         <span
                           key={day.weekday}
                           title={ranges.map((r) => `${r.starts} a ${r.ends}`).join(' y ') + (outside ? ' · fuera del horario de la sede' : '')}
-                          className={`px-2 py-0.5 text-[11px] font-medium rounded-lg border ${outside ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-50 text-slate-600 border-slate-200'}`}
+                          className={`px-2 py-0.5 text-xs font-medium rounded-lg border ${outside ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-50 text-slate-600 border-slate-200'}`}
                         >
                           {day.short} {ranges.map((r) => `${r.starts}–${r.ends}`).join(', ')}
                         </span>
@@ -244,7 +244,7 @@ export default function BranchDetail() {
                           {ROOM_KINDS[room.kind]}{room.parent_name ? ` · en ${room.parent_name}` : ''}{room.description ? ` · ${room.description}` : ''}{statusOf(room) !== 'active' ? ' · fuera de uso' : ''}
                         </span>
                         {(room.down_equipment?.length ?? 0) > 0 && (
-                          <span data-equipment-note className={`block text-[11px] font-semibold truncate ${room.auto_down ? 'text-rose-600' : 'text-amber-700'}`}>
+                          <span data-equipment-note className={`block text-xs font-semibold truncate ${room.auto_down ? 'text-rose-600' : 'text-amber-700'}`}>
                             {room.auto_down ? 'Por' : 'Observación:'} {room.down_equipment!.join(', ')} fuera de uso
                           </span>
                         )}

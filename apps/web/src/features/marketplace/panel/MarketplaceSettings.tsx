@@ -43,7 +43,7 @@ function StatsBlock({ title, stats }: { title: string; stats: MarketplaceStats }
         {([['Reservas', stats.total, 'total'], ['Nuevos', stats.new, 'new'], ['De siempre', stats.known, 'known']] as const).map(([label, value, key]) => (
           <div key={key} data-stat={key}>
             <span className="block text-2xl font-extrabold text-brand-ink">{value}</span>
-            <span className="block text-[11px] font-semibold text-slate-600">{label}</span>
+            <span className="block text-xs font-semibold text-slate-600">{label}</span>
           </div>
         ))}
       </div>
@@ -203,7 +203,7 @@ export default function MarketplaceSettings() {
                 </span>
                 <span className={`text-sm ${item.done ? 'text-slate-600' : 'text-slate-800 font-semibold'}`}>
                   {item.text}
-                  {item.required && <span className="ml-2 text-[11px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded-md">Obligatorio</span>}
+                  {item.required && <span className="ml-2 text-xs font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded-md">Obligatorio</span>}
                 </span>
               </span>
               {!item.done && fixLink(item.key)}

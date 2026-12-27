@@ -77,7 +77,7 @@ export default function TurnstileBox({ siteKey, onToken, onUnavailable, resetKey
   return (
     <div className="space-y-1" data-turnstile>
       <div ref={box} />
-      {error && <p className="text-[11px] font-semibold text-rose-600">{error}</p>}
+      {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
     </div>
   );
 }

@@ -132,7 +132,7 @@ function CompanyTable({ companies }: { companies: Company[] }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs font-semibold uppercase tracking-wider text-slate-600 bg-slate-50/80">
+              <tr className="text-left text-xs font-semibold text-slate-600 bg-slate-50/80">
                 <th className="px-5 py-3">Empresa</th>
                 <th className="px-3 py-3">Último respaldo</th>
                 <th className="px-3 py-3">Estado</th>

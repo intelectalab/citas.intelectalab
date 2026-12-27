@@ -306,7 +306,7 @@ export default function ProfessionalsTable() {
               {prof.user?.email ? prof.user.email : 'Sin usuario vinculado'}
             </span>
             {overview[prof.id]?.vacation && (
-              <span data-vacation className="inline-block mt-1 px-2 py-0.5 text-[11px] font-semibold rounded-full bg-sky-50 text-sky-700">
+              <span data-vacation className="inline-block mt-1 px-2 py-0.5 text-xs font-semibold rounded-full bg-sky-50 text-sky-700">
                 {overview[prof.id]!.vacation!.now ? 'De vacaciones hasta el ' : `Vacaciones ${shortDay(overview[prof.id]!.vacation!.starts)} – `}{shortDay(overview[prof.id]!.vacation!.ends)}
               </span>
             )}

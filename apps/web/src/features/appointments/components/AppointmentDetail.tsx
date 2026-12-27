@@ -40,7 +40,7 @@ const OTHER = '__other__';
 
 const waiveReasons = (client: string) => ['Primera vez', 'Causa justificada (salud, emergencia)', `${client} frecuente`, 'Error de la empresa'];
 
-const sectionTitle = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+const sectionTitle = 'text-xs font-bold text-slate-500';
 
 export default function AppointmentDetail({ appointmentId, onClose, onChanged, onReschedule, onOpenRecord, reloadKey = 0 }: AppointmentDetailProps) {
   const { user, hasModule, can } = useAuth();
@@ -427,7 +427,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                       <Badge key={segment.key} tone="bg-brand-soft/25 text-brand-ink" nowrap>{segment.label}</Badge>
                     ))}
                     {p.tags.map((tag) => (
-                      <span key={tag.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200 bg-white text-[11px] font-semibold text-slate-600">
+                      <span key={tag.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-600">
                         <span className="w-2 h-2 rounded-full" style={{ background: tag.color ?? '#94a3b8' }} />{tag.name}
                       </span>
                     ))}
@@ -435,18 +435,18 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                 )}
                 <dl className="grid grid-cols-3 gap-2" data-customer-stats>
                   <div className="rounded-lg bg-slate-50 border border-slate-100 px-2.5 py-2">
-                    <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Visitas</dt>
+                    <dt className="text-xs font-bold text-slate-500">Visitas</dt>
                     <dd className="text-sm font-extrabold text-slate-800">{p.visits}</dd>
                   </div>
                   {p.spend_12m !== null && (
                     <div className="rounded-lg bg-slate-50 border border-slate-100 px-2.5 py-2">
-                      <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Gastó en 12 meses</dt>
+                      <dt className="text-xs font-bold text-slate-500">Gastó en 12 meses</dt>
                       <dd className="text-sm font-extrabold text-slate-800">{money(p.spend_12m, appointment.currency)}</dd>
                     </div>
                   )}
                   {p.points !== null && (
                     <div className="rounded-lg bg-slate-50 border border-slate-100 px-2.5 py-2">
-                      <dt className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Puntos</dt>
+                      <dt className="text-xs font-bold text-slate-500">Puntos</dt>
                       <dd className="text-sm font-extrabold text-slate-800">{p.points}</dd>
                     </div>
                   )}
@@ -494,13 +494,13 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
                         <span className={`absolute top-3 right-1/2 w-full h-0.5 ${index <= flowIndex ? 'bg-[var(--accent)]' : 'bg-slate-200'}`} />
                       )}
                       <span
-                        className={`relative z-10 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${
+                        className={`relative z-10 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
                           done || current ? 'bg-[var(--accent)] text-[#fff]' : 'bg-slate-200 text-slate-600'
                         } ${current ? 'ring-4 ring-slate-100' : ''}`}
                       >
                         {done ? <Check size={13} /> : index + 1}
                       </span>
-                      <span className={`mt-1.5 text-[11px] leading-tight ${current ? 'font-bold text-slate-800' : 'text-slate-500'}`}>
+                      <span className={`mt-1.5 text-xs leading-tight ${current ? 'font-bold text-slate-800' : 'text-slate-500'}`}>
                         {statusNames[key] ?? key}
                       </span>
                     </li>
@@ -575,7 +575,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
             {cancelling && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg space-y-2">
                 {appointment.release_notice && <p className="text-xs font-semibold text-amber-800 bg-white border border-amber-200 rounded-lg px-3 py-2" data-release-notice="cancel">{appointment.release_notice.cancel}</p>}
-                <label className="block text-xs font-semibold uppercase tracking-wider text-rose-700">Motivo de la cancelación</label>
+                <label className="block text-xs font-semibold text-rose-700">Motivo de la cancelación</label>
                 {(appointment.cancel_reasons?.length ?? 0) > 0 && (
                   <div data-cancel-reasons>
                     <Select
@@ -884,7 +884,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
 
               {timing.running === 'service' && (
                 <div className="p-4 bg-teal-50 border border-teal-100 rounded-xl">
-                  <span className="block text-[11px] font-bold text-teal-600 uppercase tracking-wider">En atención hace</span>
+                  <span className="block text-xs font-bold text-teal-600">En atención hace</span>
                   <Stopwatch
                     seconds={timing.service_seconds ?? 0}
                     running
@@ -904,7 +904,7 @@ export default function AppointmentDetail({ appointmentId, onClose, onChanged, o
 
               {timing.running === 'wait' && (
                 <div className="p-4 bg-violet-50 border border-violet-100 rounded-xl">
-                  <span className="block text-[11px] font-bold text-violet-600 uppercase tracking-wider">Esperando hace</span>
+                  <span className="block text-xs font-bold text-violet-600">Esperando hace</span>
                   <Stopwatch seconds={timing.wait_seconds ?? 0} running className="block text-3xl font-black text-slate-900" />
                 </div>
               )}

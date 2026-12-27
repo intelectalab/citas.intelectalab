@@ -55,7 +55,8 @@ describe('fallas vistas en pantalla, octava tanda', function () {
 
     it('la portada de fábrica habla de negocios con cita y respeta lo que la plataforma ya guardó', function () {
         DB::table('platform_settings')->where('key', 'look.landing')->delete();
-        expect(PlatformLook::section('landing')['tag'])->not->toBe('Plataforma Empresarial SaaS')->toContain('cita')
+        expect(PlatformLook::section('landing')['tag'])->toBeNull()
+            ->and(PlatformLook::section('landing')['description'])->toContain('salones', 'consultorios')
             ->and(PlatformLook::section('login')['tag'])->not->toBe('ERP Multi-Tenant');
 
         DB::table('platform_settings')->updateOrInsert(['key' => 'look.landing'], ['value' => json_encode(['tag' => 'Mi lema propio'])]);

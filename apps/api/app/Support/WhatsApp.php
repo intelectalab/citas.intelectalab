@@ -5,6 +5,11 @@ namespace App\Support;
 use App\Models\Customer;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Inbox\Inbound;
+use App\Support\Inbox\Share;
+use App\Support\Inbox\Sources;
+use App\Support\Meta\MetaInbox;
+use App\Support\WhatsApp\Account;
 use App\Support\WhatsApp\CloudApiProvider;
 use App\Support\WhatsApp\Provider;
 use App\Support\WhatsApp\SendFailed;
@@ -76,6 +81,7 @@ class WhatsApp
         }
 
         return $settings + [
+            'tenant_id'    => $tenantId,
             'provider'     => $row->provider,
             'token'        => $secret['token'] ?? null,
             'app_secret'   => $secret['app_secret'] ?? null,
@@ -88,7 +94,7 @@ class WhatsApp
     {
         $config = self::config($tenantId);
 
-        return $config && ($config['provider'] === 'simulated' || (!empty($config['token']) && ($config['provider'] === '360dialog' || !empty($config['phone_number_id']))));
+        return $config && !Account::off($config) && ($config['provider'] === 'simulated' || (!empty($config['token']) && ($config['provider'] === '360dialog' || !empty($config['phone_number_id']))));
     }
 
     public static function simulated(array $config): bool
@@ -211,6 +217,10 @@ class WhatsApp
             return 'Este aviso solo sale por correo.';
         }
 
+        if ($blocked = Account::blocked(self::config($tenant->id))) {
+            return $blocked;
+        }
+
         if (!self::connected($tenant->id)) {
             return 'Tu empresa aún no conecta WhatsApp.';
         }
@@ -253,7 +263,7 @@ class WhatsApp
     public static function store(Tenant $tenant, array $data): ?object
     {
         $customer = $data['customer'];
-        $phone = self::phone($customer?->phone);
+        $phone = self::phone($customer !== null ? $customer->phone : ($data['to'] ?? null));
         $scheduled = $data['scheduled_at'] ?? null;
         $dedupe = $data['dedupe_key'] ? 'wa:' . $data['dedupe_key'] : null;
 
@@ -286,11 +296,14 @@ class WhatsApp
             'updated_at'   => now(),
         ]);
 
-        if ($status === 'queued') {
+        $message = DB::table('messages')->where('id', $id)->first();
+        $message = $message ? MessageCharges::attach($tenant, $message) : null;
+
+        if ($message?->status === 'queued') {
             Messaging::kick($tenant->id);
         }
 
-        return DB::table('messages')->where('id', $id)->first();
+        return $message;
     }
 
     private static function meta(object $message): array
@@ -307,17 +320,18 @@ class WhatsApp
 
         $promotion = Promotions::is($message);
         $stop = match (true) {
+            ($blocked = Account::blocked($config)) !== null              => 'No enviado: ' . $blocked,
             !$tenant || !$config || !self::connected($message->tenant_id) => 'No enviado: tu empresa aún no conecta WhatsApp (Configuración → Mensajes → WhatsApp).',
             $phone === ''                                                => 'No enviado: el cliente no tiene un celular registrado.',
             $promotion && !Promotions::allowed($customer?->id, 'whatsapp') => 'No enviado: el cliente no aceptó recibir promociones por WhatsApp.',
             !$promotion && $customer && !self::consentAllows($tenant, $customer->id) => 'No enviado: el cliente no aceptó recibir mensajes por WhatsApp.',
-            ($capped = MessageQuota::reached($tenant, 'whatsapp'))      => MessageQuota::stopReason($tenant, 'whatsapp'),
+            !$promotion && ($capped = WhatsAppBrake::reached($tenant))   => WhatsAppBrake::stopReason($tenant),
             default                                                      => null,
         };
 
         if ($stop) {
             if (!empty($capped)) {
-                MessageQuota::warn($tenant, 'whatsapp');
+                WhatsAppBrake::warn($tenant);
             }
 
             DB::table('messages')->where('id', $message->id)->update(['status' => 'not_sent', 'error' => $stop, 'updated_at' => now()]);
@@ -350,11 +364,17 @@ class WhatsApp
             return 'not_sent';
         }
 
+        if ($why = MessageCharges::gate($tenant, $message)) {
+            DB::table('messages')->where('id', $message->id)->update(['status' => 'not_sent', 'error' => mb_substr($why, 0, 500), 'updated_at' => now()]);
+
+            return 'not_sent';
+        }
+
         $text = RichText::toText($message->body);
 
         try {
             $result = $template
-                ? $provider->sendTemplate($config, $phone, $template['name'], $template['language'], self::templateParams($message))
+                ? $provider->sendTemplate($config, $phone, $template['name'], $template['language'], self::templateParams($message, $template))
                 : $provider->sendText($config, $phone, $text);
         } catch (\Throwable $e) {
             $attempts = (int) $message->attempts + 1;
@@ -381,6 +401,7 @@ class WhatsApp
             'status' => $status, 'provider' => $provider->key(), 'provider_message_id' => $result['id'], 'to_address' => $phone,
             'sent_at' => now(), 'error' => null, 'updated_at' => now(),
         ]);
+        MessageCharges::sent($message->id, 'whatsapp', $result['id']);
 
         self::record($conversation, [
             'direction'           => 'out',
@@ -394,15 +415,15 @@ class WhatsApp
             'sent_at'             => now(),
         ]);
 
-        MessageQuota::warn($tenant, 'whatsapp');
-
         return 'sent';
     }
 
-    public static function templateParams(object $message): array
+    public static function templateParams(object $message, ?array $template = null): array
     {
-        $vars = self::meta($message)['vars'] ?? [];
-        $order = Messaging::KINDS[$message->kind]['vars'] ?? array_keys($vars);
+        $meta = self::meta($message);
+        $vars = $meta['vars'] ?? [];
+        $own = $template && empty($meta['template']) ? WhatsAppTemplates::vars($message->tenant_id, (string) $template['name'], (string) ($template['language'] ?? 'es')) : null;
+        $order = $own ?? Messaging::KINDS[$message->kind]['vars'] ?? array_keys($vars);
 
         return array_map(fn ($key) => (string) ($vars[$key] ?? ''), $order);
     }
@@ -439,7 +460,7 @@ class WhatsApp
 
     public static function record(object $conversation, array $data): object
     {
-        $id = (string) Str::uuid();
+        $id = (string) Str::orderedUuid();
 
         DB::table('whatsapp_messages')->insert($data + [
             'id'              => $id,
@@ -451,11 +472,19 @@ class WhatsApp
 
         DB::table('whatsapp_conversations')->where('id', $conversation->id)->update(['last_message_at' => now(), 'updated_at' => now()]);
 
+        if (($data['direction'] ?? null) === 'out' && !empty($data['sent_by']) && empty($data['by_assistant']) && empty($data['message_id']) && ($data['status'] ?? null) !== 'failed' && ($user = User::find($data['sent_by']))) {
+            Share::answered($conversation, $user);
+        }
+
         return DB::table('whatsapp_messages')->where('id', $id)->first();
     }
 
     public static function reply(Tenant $tenant, object $conversation, string $text, ?User $user, bool $assistant = false): object
     {
+        if (in_array($conversation->channel ?? 'whatsapp', MetaInbox::CHANNELS, true)) {
+            return MetaInbox::reply($tenant, $conversation, $text, $user, $assistant);
+        }
+
         $text = trim($text);
         $config = self::config($tenant->id);
 
@@ -491,7 +520,7 @@ class WhatsApp
             DB::table('whatsapp_conversations')->where('id', $conversation->id)->update(['unread' => 0, 'assistant_started_at' => null]);
         }
 
-        return self::record($conversation, [
+        $row = self::record($conversation, [
             'direction'           => 'out',
             'type'                => 'text',
             'body'                => $text,
@@ -502,6 +531,9 @@ class WhatsApp
             'error'               => $error,
             'sent_at'             => $status === 'failed' ? null : now(),
         ]);
+        MessageCharges::service($tenant, $row);
+
+        return $row;
     }
 
     public static function signatureValid(array $config, string $raw, ?string $header, ?string $token = null): bool
@@ -510,6 +542,10 @@ class WhatsApp
             $expected = (string) ($config['verify_token'] ?? '');
 
             return $expected !== '' && is_string($token) && hash_equals($expected, $token);
+        }
+
+        if (Account::embedded($config)) {
+            return MetaApp::signed($raw, $header);
         }
 
         $secret = (string) ($config['app_secret'] ?? '');
@@ -551,7 +587,7 @@ class WhatsApp
                 }
 
                 foreach ((array) ($value['statuses'] ?? []) as $status) {
-                    if (!empty($status['id']) && self::updateStatus($tenant, (string) $status['id'], (string) ($status['status'] ?? ''), $status['errors'][0] ?? null, $status['timestamp'] ?? null)) {
+                    if (!empty($status['id']) && self::updateStatus($tenant, (string) $status['id'], (string) ($status['status'] ?? ''), $status['errors'][0] ?? null, $status['timestamp'] ?? null, is_array($status['pricing'] ?? null) ? $status['pricing'] : null)) {
                         $done['statuses']++;
                     }
                 }
@@ -563,10 +599,6 @@ class WhatsApp
 
     public static function inbound(Tenant $tenant, string $phone, ?string $name, string $providerId, array $message): ?object
     {
-        if (DB::table('whatsapp_messages')->where('tenant_id', $tenant->id)->where('provider_message_id', $providerId)->exists()) {
-            return null;
-        }
-
         $type = (string) ($message['type'] ?? 'text');
         $body = match ($type) {
             'text'        => (string) ($message['text']['body'] ?? ''),
@@ -582,41 +614,20 @@ class WhatsApp
         };
 
         $at = isset($message['timestamp']) && is_numeric($message['timestamp']) ? Carbon::createFromTimestamp((int) $message['timestamp']) : now();
-        $conversation = self::conversationFor($tenant, $phone, null, $name);
-        $row = self::record($conversation, [
-            'direction'           => 'in',
-            'type'                => in_array($type, ['text', 'button', 'interactive'], true) ? 'text' : 'other',
-            'body'                => trim($body),
-            'status'              => 'received',
-            'provider_message_id' => $providerId,
-            'sent_at'             => $at,
-        ]);
+        $row = Inbound::store($tenant, $providerId, fn () => self::conversationFor($tenant, $phone, null, $name), [
+            'type' => in_array($type, ['text', 'button', 'interactive'], true) ? 'text' : 'other',
+            'body' => trim($body),
+        ], $at);
+
+        if (!$row) {
+            return null;
+        }
 
         if (in_array($type, self::MEDIA_TYPES, true) && !empty($message[$type]['id'])) {
             self::storeInboundMedia($tenant, $row, (string) $message[$type]['id'], $message[$type]['filename'] ?? null);
         }
 
-        DB::table('whatsapp_conversations')->where('id', $conversation->id)->update([
-            'last_inbound_at' => $at,
-            'unread'          => DB::raw('unread + 1'),
-            'status'          => $conversation->status === 'closed' ? 'open' : $conversation->status,
-        ]);
-
-        if (in_array($type, ['text', 'button', 'interactive'], true) && Promotions::asksToStop($body)) {
-            try {
-                Promotions::stopFromWhatsApp($tenant, DB::table('whatsapp_conversations')->where('id', $conversation->id)->first());
-            } catch (\Throwable $e) {
-                report($e);
-            }
-
-            return $row;
-        }
-
-        try {
-            Assistant::handle($tenant, DB::table('whatsapp_conversations')->where('id', $conversation->id)->first(), $row);
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        Inbound::process($tenant, $row, $body, $message, $at, $type);
 
         return $row;
     }
@@ -647,8 +658,13 @@ class WhatsApp
             $file = null;
         }
 
+        self::keepMedia($tenant, $row, $file, $filename, 'whatsapp', (string) $config['provider']);
+    }
+
+    public static function keepMedia(Tenant $tenant, object $row, ?array $file, ?string $filename, string $kind, string $provider): void
+    {
         if (!$file || strlen($file['body']) > self::MEDIA_MAX_BYTES) {
-            IntegrationLog::write($tenant->id, 'whatsapp', (string) $config['provider'], 'media', false, $file ? 'El archivo del cliente pesa más de 16 MB: no se guardó.' : 'No se pudo descargar el archivo que mandó el cliente.');
+            IntegrationLog::write($tenant->id, $kind, $provider, 'media', false, $file ? 'El archivo del cliente pesa más de 16 MB: no se guardó.' : 'No se pudo descargar el archivo que mandó el cliente.');
 
             return;
         }
@@ -660,6 +676,9 @@ class WhatsApp
             str_contains($file['mime'], 'pdf')  => 'pdf',
             str_contains($file['mime'], 'ogg')  => 'ogg',
             str_contains($file['mime'], 'mp4')  => 'mp4',
+            str_contains($file['mime'], 'mpeg') => 'mp3',
+            str_contains($file['mime'], 'aac')  => 'aac',
+            str_contains($file['mime'], 'amr')  => 'amr',
             default                             => 'bin',
         };
         $path = "whatsapp/{$tenant->id}/{$row->id}.{$extension}";
@@ -724,14 +743,18 @@ class WhatsApp
             throw ValidationException::withMessages(['file' => $error]);
         }
 
+        MessageCharges::service($tenant, $row);
+
         return $row;
     }
 
-    public static function updateStatus(Tenant $tenant, string $providerId, string $status, ?array $error = null, $timestamp = null): bool
+    public static function updateStatus(Tenant $tenant, string $providerId, string $status, ?array $error = null, $timestamp = null, ?array $pricing = null): bool
     {
         if (!in_array($status, ['sent', 'delivered', 'read', 'failed'], true)) {
             return false;
         }
+
+        MessageCharges::status($tenant, $providerId, $status, $pricing);
 
         $at = is_numeric($timestamp) ? Carbon::createFromTimestamp((int) $timestamp) : now();
         $reason = $status === 'failed' ? mb_substr('WhatsApp no pudo entregar el mensaje' . (!empty($error['title']) ? ': ' . $error['title'] : '.'), 0, 500) : null;
@@ -776,6 +799,7 @@ class WhatsApp
         return [
             'id'              => $row->id,
             'channel'         => $row->channel ?? 'whatsapp',
+            'channel_label'   => Sources::channel($row->channel ?? 'whatsapp'),
             'email'           => $row->email ?? null,
             'subject'         => $row->subject ?? null,
             'phone'           => (string) $row->phone,
@@ -790,6 +814,12 @@ class WhatsApp
             'window_ends_at'  => $row->last_inbound_at ? Carbon::parse($row->last_inbound_at)->addHours(self::WINDOW_HOURS)->toIso8601String() : null,
             'last_inbound_at' => $iso($row->last_inbound_at),
             'last_message_at' => $iso($row->last_message_at ?? $row->created_at),
+            'source'          => $row->source ?? 'direct',
+            'source_label'    => Sources::label($row->source ?? 'direct'),
+            'source_detail'   => Sources::detail($row),
+            'category_id'     => $row->category_id ?? null,
+            'category_suggested' => (bool) ($row->category_suggested ?? false),
+            'assigned_to'     => $row->assigned_to ?? null,
             'last'            => $last ? ['body' => mb_substr((string) $last->body, 0, 140), 'direction' => $last->direction, 'status' => $last->status] : null,
         ];
     }

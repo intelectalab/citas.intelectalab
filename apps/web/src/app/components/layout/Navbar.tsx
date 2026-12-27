@@ -92,7 +92,7 @@ export default function Navbar({ onOpenMenu }: { onOpenMenu?: () => void }) {
             </div>
             <span className="hidden sm:block text-left leading-tight min-w-0 max-w-[200px]">
               <span className="block text-sm font-semibold text-gray-700 whitespace-nowrap truncate" title={userName}>{userName}</span>
-              {context && <span className="block text-[11px] text-slate-500 whitespace-nowrap truncate" title={context}>{context}</span>}
+              {context && <span className="block text-xs text-slate-500 whitespace-nowrap truncate" title={context}>{context}</span>}
             </span>
             <ChevronDown size={14} className={`text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
           </button>
@@ -120,7 +120,7 @@ export default function Navbar({ onOpenMenu }: { onOpenMenu?: () => void }) {
                 <button type="button" role="menuitem" onClick={toggleTheme} className={itemClass}>
                   {theme === 'dark' ? <Moon size={16} className="text-slate-500" /> : <Sun size={16} className="text-slate-500" />}
                   <span className="flex-1">Tema: {theme === 'dark' ? 'oscuro' : 'claro'}</span>
-                  <span className="text-[11px] font-semibold text-slate-500">Cambiar</span>
+                  <span className="text-xs font-semibold text-slate-500">Cambiar</span>
                 </button>
               </div>
 

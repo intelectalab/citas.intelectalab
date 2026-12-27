@@ -27,7 +27,7 @@ type Detail = AccesosSchemas['UserAccessDetail'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
 const cardTitle = 'flex items-center gap-2 text-sm font-extrabold text-brand-ink';
-const smallLabel = 'text-[11px] font-bold text-slate-500';
+const smallLabel = 'text-xs font-bold text-slate-500';
 
 const FOCUS_TITLES: Record<string, string> = {
   enters: 'Las pantallas a las que entra',
@@ -285,7 +285,7 @@ export default function UserAccessDetail() {
               >
                 <span className="flex items-start justify-between gap-2">
                   <span className="block min-w-0">
-                    <span className="block text-[11px] font-semibold text-slate-500">{stat.title}</span>
+                    <span className="block text-xs font-semibold text-slate-500">{stat.title}</span>
                     <span className="block mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900" data-stat-value>{stat.value}</span>
                     <span className="block text-xs text-slate-500 mt-0.5">{stat.note}</span>
                   </span>

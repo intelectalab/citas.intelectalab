@@ -539,13 +539,13 @@ export function DataTable<T extends Record<string, any>>({
               >
                 <div className="flex items-center justify-between gap-2 sm:gap-0">
                   <div>
-                    <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
+                    <span className="text-xs font-semibold text-slate-500">
                       {card.title}
                     </span>
                     <div className="mt-0.5 text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900">
                       {unknown ? '—' : card.value}
                     </div>
-                    {card.hint && <span className="block text-[11px] text-slate-500 leading-snug">{card.hint}</span>}
+                    {card.hint && <span className="block text-xs text-slate-500 leading-snug">{card.hint}</span>}
                   </div>
                   {card.icon && (
                     <div className={`hidden sm:block p-2 rounded-xl bg-slate-50 border border-slate-100 ${card.iconColorClass || 'text-slate-500'}`}>
@@ -847,7 +847,7 @@ export function DataTable<T extends Record<string, any>>({
                       data-sort-column={option.id}
                       title={isActive ? `Orden: ${SORT_DIRECTIONS[option.type ?? 'text'][sortDir]}. Toca para cambiar` : `Ordenar por ${option.label}`}
                       onClick={() => sortByColumn(option)}
-                      className="inline-flex items-center gap-1 uppercase cursor-pointer hover:text-brand-ink"
+                      className="inline-flex items-center gap-1 cursor-pointer hover:text-brand-ink"
                     >
                       {col.header}
                       {isActive

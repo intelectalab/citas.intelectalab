@@ -56,9 +56,9 @@ class LeadTasks
     public static function soon(): Carbon
     {
         $now = Carbon::now(LeadCrm::ZONE);
-        $close = $now->copy()->setTimeFromTimeString((string) LeadCrm::settings()['attention']['to']);
+        $close = LeadCrm::hoursOn($now)[1] ?? null;
 
-        return $now->lt($close) ? $close : self::dayAt(1);
+        return $close && $now->lt($close) ? $close : self::dayAt(1);
     }
 
     public static function closeSystem(string $leadId, array $titles, ?object $user = null): void

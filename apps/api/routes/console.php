@@ -113,10 +113,19 @@ Artisan::command('messages:send', function () {
     $automations = \App\Support\Automations::runDue();
     $surveys = \App\Support\Surveys::sendDue();
     $done = \App\Support\Messaging::process(null, 200);
+    \App\Support\MessageCharges::sweep();
     $this->info("Campañas que salieron: {$campaigns}. Automatizaciones: {$automations}. Encuestas: {$surveys}. Enviados: {$done['sent']}. Con error: {$done['failed']}. No enviados: {$done['not_sent']}.");
 })->purpose('Arma los recordatorios y envía los mensajes pendientes o programados');
 
 Schedule::command('messages:send')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('automations:steps', function () {
+    $done = \App\Support\Flows\FlowEngine::runDue();
+    $winners = \App\Support\Campaigns::decideWinners();
+    $this->info("Personas que entraron: {$done['entered']}. Pasos hechos: {$done['steps']}. Pruebas A/B decididas: {$winners}.");
+})->purpose('Avanza las automatizaciones por pasos y termina las pruebas A/B de campañas');
+
+Schedule::command('automations:steps')->everyMinute()->withoutOverlapping(10);
 
 Artisan::command('webhooks:send', function () {
     $done = \App\Support\Webhooks::process(null, 300);
@@ -646,6 +655,27 @@ Artisan::command('wallet:topup', function () {
 
 Schedule::command('wallet:topup')->everyFiveMinutes()->withoutOverlapping();
 
+Artisan::command('wallet:shadow {--desde=} {--hasta=} {--proveedor=}', function () {
+    $zone = 'America/Lima';
+    $to = $this->option('hasta') ? \Illuminate\Support\Carbon::parse($this->option('hasta'), $zone)->addDay()->startOfDay() : now($zone);
+    $from = $this->option('desde') ? \Illuminate\Support\Carbon::parse($this->option('desde'), $zone)->startOfDay() : $to->copy()->subDays(14)->startOfDay();
+    $report = \App\Support\MessageCharges::shadowReport($from->copy()->utc(), $to->copy()->utc());
+
+    $this->line("Del {$from->format('d/m/Y')} al {$to->format('d/m/Y H:i')}");
+    $this->line("Correos con cargo: {$report['charges']} (por cobrar {$report['paid']}, incluidos {$report['included']}, avisos sin costo {$report['free']}).");
+    $this->line("Correos que salieron por la plataforma: {$report['sent']}.");
+    $this->line("Costo de los correos con tarifa: {$report['cost']}. Se habría cobrado: {$report['price']}.");
+
+    if (is_numeric($provider = $this->option('proveedor')) && (float) $provider > 0) {
+        $gap = abs($report['charges'] - (float) $provider) / (float) $provider * 100;
+        $this->line('Diferencia con el proveedor: ' . number_format($gap, 2) . ' %. ' . ($gap < 1 ? 'Está dentro del 1 %.' : 'Pasa del 1 %: revísala antes de encender el saldo.'));
+
+        return $gap < 1 ? 0 : 1;
+    }
+
+    return 0;
+})->purpose('Resume los cargos de correo del modo sombra para compararlos con el proveedor; --proveedor es la cantidad que informa Elastic Email');
+
 Artisan::command('wallet:reconcile', function () {
     $result = \App\Support\WalletTopups::reconcile();
     $this->line("Mes {$result['month']}: {$result['emails']} correos de campaña con un costo de " . \App\Support\MessageWallet::money($result['cost']) . '. Compáralo con la factura de tu proveedor de correo.');
@@ -663,3 +693,9 @@ Artisan::command('wallet:reconcile', function () {
 })->purpose('Resume el costo de los correos del mes anterior y revisa que cada recarga pagada esté en el saldo');
 
 Schedule::command('wallet:reconcile')->monthlyOn(2, '05:10')->withoutOverlapping();
+
+Artisan::command('digest:weekly', function () {
+    $this->info('Resúmenes de la semana enviados: ' . \App\Support\WeeklyDigest::run());
+})->purpose('Los lunes por la mañana envía el resumen de la semana a quien lo encendió');
+
+Schedule::command('digest:weekly')->hourlyAt(5)->withoutOverlapping();

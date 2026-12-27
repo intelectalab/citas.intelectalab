@@ -66,7 +66,7 @@ export default function FormDrawer({ isOpen, onClose, title, subtitle, icon, chi
           <div className="flex items-center justify-between gap-3 sm:gap-0 px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-100 bg-slate-50/85">
             <div className="flex items-center gap-3">
               {icon && (
-                <div className="p-2 bg-blue-50 text-brand-ink rounded-lg">
+                <div className="text-brand-accent">
                   {icon}
                 </div>
               )}

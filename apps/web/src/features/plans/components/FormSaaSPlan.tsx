@@ -46,7 +46,6 @@ const defaultFormState = {
     branches: 0,
     professionals: 0,
     appointments_month: 0,
-    whatsapp_month: 0,
     campaign_emails_month: '' as number | '',
     campaign_emails_platform_month: 0,
     sms_month: 0 as number | '',
@@ -172,7 +171,6 @@ export default function FormSaaSPlan({
           branches: initialData.limits?.branches ?? 0,
           professionals: initialData.limits?.professionals ?? 0,
           appointments_month: initialData.limits?.appointments_month ?? 0,
-          whatsapp_month: initialData.limits?.whatsapp_month ?? 0,
           campaign_emails_month: typeof initialData.limits?.campaign_emails_month === 'number' ? initialData.limits.campaign_emails_month : ('' as number | ''),
           campaign_emails_platform_month: initialData.limits?.campaign_emails_platform_month ?? 0,
           sms_month: typeof initialData.limits?.sms_month === 'number' ? initialData.limits.sms_month : initialData.limits?.sms_month === null ? ('' as number | '') : 0,
@@ -246,7 +244,6 @@ export default function FormSaaSPlan({
           branches: Number(formData.limits.branches),
           professionals: Number(formData.limits.professionals),
           appointments_month: Number(formData.limits.appointments_month),
-          whatsapp_month: Number(formData.limits.whatsapp_month),
           campaign_emails_month: formData.limits.campaign_emails_month === '' ? null : Number(formData.limits.campaign_emails_month),
           campaign_emails_platform_month: Number(formData.limits.campaign_emails_platform_month),
           sms_month: formData.limits.sms_month === '' ? null : Number(formData.limits.sms_month),
@@ -328,7 +325,7 @@ export default function FormSaaSPlan({
                   onClick={() => setActiveAccordion(isOpenSection ? 0 : sec.id)}
                   className="w-full flex items-center justify-between py-4 px-2 bg-white hover:bg-slate-50/85 transition-colors text-left"
                 >
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-800">{sec.title}</span>
+                  <span className="text-xs font-bold text-slate-800">{sec.title}</span>
                   <div className={`p-1 rounded-full bg-slate-100 text-slate-600 transition-transform duration-200 ${isOpenSection ? 'rotate-180' : ''}`}>
                     <ChevronDown size={14} />
                   </div>
@@ -343,7 +340,7 @@ export default function FormSaaSPlan({
                     {sec.id === 1 && (
                       <div className="space-y-4">
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Nombre del plan *</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Nombre del plan *</label>
                           <input
                             type="text"
                             required
@@ -354,7 +351,7 @@ export default function FormSaaSPlan({
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Código interno *</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Código interno *</label>
                           <input
                             type="text"
                             required
@@ -365,7 +362,7 @@ export default function FormSaaSPlan({
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Descripción</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Descripción</label>
                           <textarea
                             rows={3}
                             value={formData.description}
@@ -375,7 +372,7 @@ export default function FormSaaSPlan({
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Estado</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Estado</label>
                           <Select
                             ariaLabel="Estado"
                             clearable={false}
@@ -385,7 +382,7 @@ export default function FormSaaSPlan({
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Orden de presentación</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Orden de presentación</label>
                           <input
                             type="number"
                             value={formData.presentation_order}
@@ -394,7 +391,7 @@ export default function FormSaaSPlan({
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Catálogo público</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Catálogo público</label>
                           <Select
                             ariaLabel="Visible en el catálogo"
                             clearable={false}
@@ -404,7 +401,7 @@ export default function FormSaaSPlan({
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Destacado en la página de precios</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Destacado en la página de precios</label>
                           <Select
                             ariaLabel="Destacado en la web"
                             clearable={false}
@@ -415,7 +412,7 @@ export default function FormSaaSPlan({
                           <p className="text-xs text-slate-500 mt-1">Solo un plan puede estar destacado: al marcar este, se quita del otro.</p>
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Frase comercial (opcional)</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Frase comercial (opcional)</label>
                           <input
                             maxLength={160}
                             value={formData.tagline ?? ''}
@@ -430,7 +427,7 @@ export default function FormSaaSPlan({
                     {sec.id === 2 && (
                       <div className="space-y-4">
                         <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-3">
-                          <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700">Precios</h5>
+                          <h5 className="text-xs font-bold text-slate-700">Precios</h5>
                           <div className="grid grid-cols-2 gap-3">
                             <div>
                               <label className="block text-xs text-slate-600 mb-1">Mensual</label>
@@ -466,7 +463,7 @@ export default function FormSaaSPlan({
                         </div>
 
                         <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-3">
-                          <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700">Prueba gratuita</h5>
+                          <h5 className="text-xs font-bold text-slate-700">Prueba gratuita</h5>
                           <div>
                             <label className="block text-xs text-slate-600 mb-1">¿Tiene prueba?</label>
                             <Select
@@ -500,7 +497,7 @@ export default function FormSaaSPlan({
                         </div>
 
                         <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-3">
-                          <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700">Suscripción</h5>
+                          <h5 className="text-xs font-bold text-slate-700">Suscripción</h5>
                           <div>
                             <label className="block text-xs text-slate-600 mb-1">Renovación automática</label>
                             <Select
@@ -533,7 +530,7 @@ export default function FormSaaSPlan({
                             <button
                               type="button"
                               onClick={() => toggleModuleAccordion(group.key)}
-                              className="w-full flex items-center justify-between p-3.5 text-xs font-bold uppercase tracking-wider text-slate-700 hover:bg-slate-100/80 transition-colors"
+                              className="w-full flex items-center justify-between p-3.5 text-xs font-bold text-slate-700 hover:bg-slate-100/80 transition-colors"
                             >
                               <span>{group.title}</span>
                               <div className={`p-1 rounded-full bg-white text-slate-600 transition-transform duration-200 ${openModules[group.key] ? 'rotate-180' : ''}`}>
@@ -578,18 +575,17 @@ export default function FormSaaSPlan({
                     {sec.id === 4 && (
                       <div className="space-y-4">
                         <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-3">
-                          <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700">Límites de la empresa</h5>
-                          <p className="text-[11px] text-slate-500">Usa -1 para indicar valores ilimitados.</p>
+                          <h5 className="text-xs font-bold text-slate-700">Límites de la empresa</h5>
+                          <p className="text-xs text-slate-500">Usa -1 para indicar valores ilimitados.</p>
                           {[
                             { key: 'users', label: 'Usuarios', hint: 'Todas las cuentas del personal, incluidos los profesionales. El dueño no cuenta.' },
                             { key: 'branches', label: 'Sedes' },
                             { key: 'professionals', label: 'Profesionales', hint: 'Los que atienden citas. Cada uno gasta un usuario.' },
                             { key: 'appointments_month', label: 'Citas al mes' },
-                            { key: 'whatsapp_month', label: 'Envíos por WhatsApp al mes', hint: 'Es un tope de uso, no mensajes pagados: Meta le cobra cada mensaje al negocio. Al llegar al tope, los avisos salen por correo y las campañas por WhatsApp no salen.' },
                           ].map((limit) => (
                             <div key={limit.key}>
                               <label className="block text-xs text-slate-600 mb-1">{limit.label}</label>
-                              {limit.hint && <p className="text-[11px] text-slate-500 -mt-0.5 mb-1">{limit.hint}</p>}
+                              {limit.hint && <p className="text-xs text-slate-500 -mt-0.5 mb-1">{limit.hint}</p>}
                               <input
                                 type="number"
                                 value={formData.limits[limit.key as keyof typeof formData.limits]}
@@ -605,7 +601,7 @@ export default function FormSaaSPlan({
                           ))}
                           <div data-limit-field="campaign_emails_month">
                             <label className="block text-xs text-slate-600 mb-1" htmlFor="plan-campaign-emails">Correos de campañas al mes</label>
-                            <p className="text-[11px] text-slate-500 -mt-0.5 mb-1">Solo las campañas de marketing; los avisos automáticos por correo no cuentan. Déjalo vacío para no poner tope.</p>
+                            <p className="text-xs text-slate-500 -mt-0.5 mb-1">Solo las campañas de marketing; los avisos automáticos por correo no cuentan. Déjalo vacío para no poner tope.</p>
                             <input
                               id="plan-campaign-emails"
                               type="number"
@@ -623,7 +619,7 @@ export default function FormSaaSPlan({
                           </div>
                           <div data-limit-field="campaign_emails_platform_month">
                             <label className="block text-xs text-slate-600 mb-1" htmlFor="plan-platform-emails">Correos de campaña incluidos al mes</label>
-                            <p className="text-[11px] text-slate-500 -mt-0.5 mb-1">Los que salen con el correo de la plataforma sin gastar saldo. Los demás se pagan con el saldo de la empresa. Con 0 no se incluye ninguno.</p>
+                            <p className="text-xs text-slate-500 -mt-0.5 mb-1">Los que salen con el correo de la plataforma sin gastar saldo. Los demás se pagan con el saldo de la empresa. Con 0 no se incluye ninguno.</p>
                             <input
                               id="plan-platform-emails"
                               type="number"
@@ -640,7 +636,7 @@ export default function FormSaaSPlan({
                           </div>
                           <div data-limit-field="sms_month">
                             <label className="block text-xs text-slate-600 mb-1" htmlFor="plan-sms-month">SMS del mes</label>
-                            <p className="text-[11px] text-slate-500 -mt-0.5 mb-1">SMS de respaldo para avisar a clientes sin correo, si la empresa conectó su SMS. Con 0 no sale ninguno; al llegar al tope dejan de salir y se avisa a la empresa. Déjalo vacío para no poner tope.</p>
+                            <p className="text-xs text-slate-500 -mt-0.5 mb-1">SMS de respaldo para avisar a clientes sin correo, si la empresa conectó su SMS. Con 0 no sale ninguno; al llegar al tope dejan de salir y se avisa a la empresa. Déjalo vacío para no poner tope.</p>
                             <input
                               id="plan-sms-month"
                               type="number"
@@ -663,7 +659,7 @@ export default function FormSaaSPlan({
                     {sec.id === 5 && (
                       <div className="space-y-4">
                         <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-3">
-                          <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700">Consumo y almacenamiento</h5>
+                          <h5 className="text-xs font-bold text-slate-700">Consumo y almacenamiento</h5>
                           <div>
                             <label className="block text-xs text-slate-600 mb-1">Almacenamiento GB</label>
                             <input
@@ -699,7 +695,7 @@ export default function FormSaaSPlan({
                     {sec.id === 6 && (
                       <div className="space-y-4">
                         <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-3">
-                          <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700">Configuración de soporte</h5>
+                          <h5 className="text-xs font-bold text-slate-700">Configuración de soporte</h5>
                           <div>
                             <label className="block text-xs text-slate-600 mb-1">Nivel de soporte</label>
                             <input
@@ -736,7 +732,7 @@ export default function FormSaaSPlan({
                     {sec.id === 7 && (
                       <div className="space-y-4">
                         <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-3">
-                          <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700">Características</h5>
+                          <h5 className="text-xs font-bold text-slate-700">Características</h5>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {Object.keys(formData.features).map((featureKey) => {
                               const isChecked = formData.features[featureKey as keyof typeof formData.features];
@@ -758,7 +754,7 @@ export default function FormSaaSPlan({
                                       : 'border-slate-200 bg-white hover:border-slate-300 text-slate-700'
                                   }`}
                                 >
-                                  <span className="text-xs font-semibold uppercase">{featureKey.replace(/_/g, ' ')}</span>
+                                  <span className="text-xs font-semibold">{featureKey.replace(/_/g, ' ')}</span>
                                   <div className={`w-5 h-5 rounded-lg flex items-center justify-center transition-all ${
                                     isChecked ? 'bg-brand text-white' : 'border border-slate-300 bg-white'
                                   }`}>
@@ -782,14 +778,14 @@ export default function FormSaaSPlan({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+            className="px-4 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-white bg-brand hover:bg-brand/90 rounded-lg transition-colors shadow-sm disabled:opacity-50"
+            className="px-5 py-2.5 text-xs font-semibold text-white bg-brand hover:bg-brand/90 rounded-lg transition-colors shadow-sm disabled:opacity-50"
           >
             {loading ? 'Guardando...' : isEditing ? 'Actualizar plan' : 'Crear plan'}
           </button>

@@ -1,33 +1,38 @@
 'use client';
 
 import Badge from '@/app/components/common/Badge';
-import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
+import { ErrorAlert } from '@/app/components/common/Alert';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CalendarCheck, CalendarClock, Copy, Eye, FilePen, Mail, MailCheck, Pencil, Users, XCircle } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { CalendarCheck, CalendarClock, Copy, Eye, FilePen, Mail, MailCheck, Pencil, Users, Wallet, XCircle } from 'lucide-react';
 import { DataTable, type Column, type ExportColumn, type MetricCardItem } from '@/app/components/ui/table/DataTable';
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
-import { momentOf } from '@/features/sales/sales';
-import CampaignForm from './CampaignForm';
-import { CAMPAIGN_BADGES, EMAIL_NOTICE, type Campaign, type CampaignChannel, type CampaignOptions, type CampaignStatus, type SegmentsList, type CampaignList } from '../campaigns';
+import { money, momentOf } from '@/features/sales/sales';
+import { unitMoney } from '@/features/wallet/wallet';
+import { CAMPAIGN_BADGES, EMAIL_NOTICE, type Campaign, type CampaignCost, type CampaignOptions, type CampaignStatus, type SegmentsList, type CampaignList } from '../campaigns';
 import Can from '@/app/components/common/Can';
+import SectionTitle from '@/app/components/common/SectionTitle';
+
+const costOf = (cost: CampaignCost | undefined) => [
+  cost?.whatsapp ? `${unitMoney(cost.whatsapp, cost.currency)} de WhatsApp` : '',
+  cost?.email && Number(cost.email) > 0 ? `${unitMoney(cost.email, cost.currency)} de correo` : '',
+].filter(Boolean);
 
 export default function CampaignsBoard() {
+  const router = useRouter();
   const { can } = useAuth();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [email, setEmail] = useState<CampaignOptions['email'] | null>(null);
-  const [options, setOptions] = useState<CampaignOptions | null>(null);
   const [status, setStatus] = useState<CampaignStatus | ''>('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [creating, setCreating] = useState(false);
-  const [preset, setPreset] = useState<{ group: string; channel: CampaignChannel } | null>(null);
-  const [editing, setEditing] = useState<Campaign | null>(null);
-  const [duplicating, setDuplicating] = useState<Campaign | null>(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [goals, setGoals] = useState<CampaignList['goals']>([]);
+  const [wallet, setWallet] = useState<CampaignList['wallet']>(null);
+  const [busy, setBusy] = useState(false);
   const [section, setSection] = useState<'campaigns' | 'segments'>('campaigns');
   const [segments, setSegments] = useState<SegmentsList | null>(null);
 
@@ -40,37 +45,29 @@ export default function CampaignsBoard() {
 
   const load = useCallback(() => {
     api.get<CampaignList>('/campaigns')
-      .then((res) => { setCampaigns(res.data.campaigns); setEmail(res.data.email); setError(''); })
+      .then((res) => { setCampaigns(res.data.campaigns); setEmail(res.data.email); setGoals(res.data.goals); setWallet(res.data.wallet); setError(''); })
       .catch((err) => setError(apiError(err, 'No se pudieron cargar las campañas.')));
-  }, []);
-
-  const loadOptions = useCallback(() => {
-    api.get<CampaignOptions>('/campaigns/options').then((res) => setOptions(res.data)).catch(() => setOptions(null));
   }, []);
 
   useEffect(() => { load(); }, [load]);
 
-  const openCampaign = (campaign: Campaign | null, duplicate: Campaign | null = null) => {
-    setNotice('');
-    setPreset(null);
-    setEditing(campaign);
-    setDuplicating(duplicate);
-    loadOptions();
-    setCreating(true);
+  const duplicate = async (campaign: Campaign) => {
+    try {
+      setBusy(true);
+      setError('');
+      const res = await api.post<{ id: string }>(`/campaigns/${campaign.id}/duplicate`);
+      router.push(`/campaigns/${res.data.id}/edit`);
+    } catch (err) {
+      setError(apiError(err, 'No se pudo duplicar la campaña.'));
+      setBusy(false);
+    }
   };
 
   const canCreate = can('campaigns.create');
 
   useEffect(() => {
-    const query = new URLSearchParams(window.location.search);
-    const group = query.get('grupo');
-    if (!group || !canCreate) return;
-    const channel = query.get('canal');
-    setPreset({ group, channel: channel === 'whatsapp' || channel === 'both' ? channel : 'email' });
-    loadOptions();
-    setCreating(true);
-    window.history.replaceState(null, '', window.location.pathname);
-  }, [canCreate, loadOptions]);
+    if (canCreate && new URLSearchParams(window.location.search).get('grupo')) router.replace(`/campaigns/new${window.location.search}`);
+  }, [canCreate, router]);
 
   const term = searchTerm.trim().toLowerCase();
   const rows = campaigns.filter((c) => (!status || c.status === status || (status === 'sent' && c.status === 'sending')) && (!term || `${c.name} ${c.subject} ${c.audience}`.toLowerCase().includes(term)));
@@ -126,12 +123,24 @@ export default function CampaignsBoard() {
       ),
     },
     {
-      header: 'Entregados',
-      cell: (c) => <span key={`del-${c.id}`} className="text-sm text-slate-700 tabular-nums">{c.results && (c.channel ?? 'email') !== 'email' ? c.results.delivered ?? 0 : '—'}</span>,
+      header: 'Leídos',
+      cell: (c) => <span key={`read-${c.id}`} className="text-sm text-slate-700 tabular-nums">{c.results ? c.results.opened : '—'}</span>,
     },
     {
-      header: 'Agendaron después',
+      header: 'Botón',
+      cell: (c) => <span key={`click-${c.id}`} className="text-sm text-slate-700 tabular-nums">{c.results && c.channel !== 'whatsapp' ? c.results.clicked : '—'}</span>,
+    },
+    {
+      header: 'Reservas',
       cell: (c) => <span key={`booked-${c.id}`} className="text-sm font-semibold text-brand-ink">{c.results ? c.results.booked.customers : '—'}</span>,
+    },
+    {
+      header: 'Costo',
+      cell: (c) => <span key={`cost-${c.id}`} className="text-xs text-slate-600">{costOf(c.results?.cost).map((line) => <span key={line} className="block whitespace-nowrap">{line}</span>)}{costOf(c.results?.cost).length === 0 && '—'}</span>,
+    },
+    {
+      header: 'Ventas',
+      cell: (c) => <span key={`sales-${c.id}`} className="text-sm font-semibold text-slate-800 whitespace-nowrap">{c.results ? money(c.results.revenue) : '—'}</span>,
     },
     {
       header: 'Estado',
@@ -143,10 +152,10 @@ export default function CampaignsBoard() {
         <div key={`actions-${c.id}`} className="flex items-center gap-1">
           <Link href={`/campaigns/${c.id}`} title="Ver resultados" className="p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors"><Eye size={16} /></Link>
           {c.editable && can('campaigns.edit') && (
-            <button type="button" title="Cambiar campaña" onClick={() => openCampaign(c)} className="p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors"><Pencil size={16} /></button>
+            <Link href={`/campaigns/${c.id}/edit`} title={c.status === 'draft' ? 'Seguir con el borrador' : 'Cambiar campaña'} aria-label={`Cambiar ${c.name}`} className="p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors"><Pencil size={16} /></Link>
           )}
           <Can permission="campaigns.create" what="crear campañas">
-            <button type="button" title="Duplicar: crear una campaña nueva con lo mismo" data-action="duplicate" data-duplicate={c.name} onClick={() => openCampaign(null, c)} className="p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors"><Copy size={16} /></button>
+            <button type="button" title="Duplicar: crear una campaña nueva con lo mismo" data-action="duplicate" data-duplicate={c.name} disabled={busy} onClick={() => duplicate(c)} className="p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors"><Copy size={16} /></button>
           </Can>
         </div>
       ),
@@ -166,6 +175,9 @@ export default function CampaignsBoard() {
     { header: 'Enviados', type: 'number', value: (c) => c.results?.sent },
     { header: 'Por salir', type: 'number', value: (c) => c.results?.pending },
     { header: 'Con error', type: 'number', value: (c) => c.results?.failed },
+    { header: 'Leídos', type: 'number', value: (c) => c.results?.opened },
+    { header: 'Botón', type: 'number', value: (c) => c.results?.clicked },
+    { header: 'Costo', value: (c) => costOf(c.results?.cost).join(' · ') },
     { header: 'Agendaron después', type: 'number', value: (c) => c.results?.booked.customers },
     { header: 'Canal', value: (c) => c.channel_label ?? 'Correo' },
     { header: 'Destinatarios', type: 'number', value: (c) => c.stats.eligible },
@@ -183,7 +195,6 @@ export default function CampaignsBoard() {
       )}
 
       <ErrorAlert message={error} />
-      <SuccessAlert message={notice} />
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Campañas o grupos">
         {([['campaigns', 'Campañas'], ['segments', 'Grupos de clientes']] as const).map(([id, label]) => (
@@ -215,13 +226,31 @@ export default function CampaignsBoard() {
         </section>
       )}
 
+      {section === 'campaigns' && canCreate && goals.length > 0 && (
+        <section className="space-y-3" data-goals>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <SectionTitle>Empieza con una idea</SectionTitle>
+            {wallet && <Link href="/wallet" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" data-wallet><Wallet size={16} className="text-brand-accent" /> Saldo para correos: {unitMoney(wallet.available, wallet.currency)}</Link>}
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {goals.filter((g) => g.key !== 'custom').map((goal) => (
+              <Link key={goal.key} href={`/campaigns/new?objetivo=${goal.key}`} data-goal={goal.key} className="rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-brand hover:bg-slate-50">
+                <span className="block text-sm font-bold text-slate-800">{goal.label}</span>
+                <span className="mt-1 block text-xs text-slate-600">{goal.hint}</span>
+                <span className="mt-2 block text-xs font-bold text-brand-accent">{goal.count} {goal.count === 1 ? 'persona' : 'personas'}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {section === 'campaigns' && (
       <DataTable<Campaign>
           title="Campañas"
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
           primaryActionLabel="Nueva campaña"
-          onPrimaryAction={() => openCampaign(null)} primaryPermission="campaigns.create"
+          onPrimaryAction={() => router.push('/campaigns/new')} primaryPermission="campaigns.create"
           dateFilters={[{ id: 'created_at', label: 'Fecha', value: (c) => c.sent_at ?? c.scheduled_at ?? c.created_at }]}
           sortOptions={[
             { id: 'created_at', label: 'Más recientes', type: 'date', value: (c) => c.created_at },
@@ -240,18 +269,8 @@ export default function CampaignsBoard() {
       )}
 
       {section === 'campaigns' && campaigns.length === 0 && !error && (
-        <p className="text-sm text-slate-500 px-1">Aún no hay campañas. Con &quot;Nueva campaña&quot; eliges un grupo de clientes, escribes el correo y lo envías ahora o lo programas. Para repetir una campaña, usa &quot;Duplicar&quot; junto a ella.</p>
+        <p className="text-sm text-slate-500 px-1">Aún no hay campañas. Con &quot;Nueva campaña&quot; eliges para qué es, a quién le escribes y qué le dices, y ves cuánto cuesta antes de enviarla. Para repetir una campaña, usa &quot;Duplicar&quot; junto a ella.</p>
       )}
-
-      <CampaignForm
-        isOpen={creating}
-        onClose={() => { setCreating(false); setEditing(null); setDuplicating(null); setPreset(null); }}
-        options={options}
-        editing={editing}
-        duplicateFrom={duplicating}
-        preset={preset}
-        onSaved={(_, text) => { setNotice(text); load(); }}
-      />
     </div>
   );
 }

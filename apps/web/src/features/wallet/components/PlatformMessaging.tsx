@@ -17,6 +17,7 @@ import { money } from '@/features/sales/sales';
 import type { SaldoSchemas } from '@/types/panel';
 import { cleanDecimal, losesMoney, unitMoney, type MessageRate } from '../wallet';
 import TenantWalletDrawer from './TenantWalletDrawer';
+import WhatsAppBrake from './WhatsAppBrake';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4';
 
@@ -86,7 +87,7 @@ export default function PlatformMessaging() {
         ...(editing.channel === 'email' ? { price: rate.price, accept_loss: rate.accept_loss } : {}),
       });
       setEditing(null);
-      setNotice(res.data.scheduled ? `Listo: la tarifa nueva empieza el ${formatDate(res.data.valid_from, { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Listo: la tarifa nueva ya está vigente.');
+      setNotice(res.data.scheduled ? `Listo: la tarifa nueva empieza el ${formatDate(toISO(new Date(res.data.valid_from)), { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Listo: la tarifa nueva ya está vigente.');
       load();
     } catch (err) {
       setRateError(apiError(err, 'No se pudo guardar la tarifa.'));
@@ -102,7 +103,7 @@ export default function PlatformMessaging() {
     { header: 'Costo', cell: (row) => <span key={`c-${row.id}`} className="text-sm text-slate-700 tabular-nums whitespace-nowrap">{unitMoney(row.cost, row.currency)}</span> },
     { header: 'Precio', cell: (row) => <span key={`p-${row.id}`} className="text-sm font-bold text-slate-800 tabular-nums whitespace-nowrap">{row.channel === 'email' ? unitMoney(row.price, row.currency) : '—'}</span> },
     { header: 'Ganas sin IGV', cell: (row) => <span key={`g-${row.id}`} className={`text-sm tabular-nums whitespace-nowrap ${Number(row.margin_net ?? 0) < 0 ? 'text-rose-700 font-bold' : 'text-slate-700'}`}>{row.margin_net === null ? '—' : unitMoney(Number(row.margin_net).toFixed(4), row.currency)}</span> },
-    { header: 'Vigencia', cell: (row) => <span key={`v-${row.id}`} className="text-sm text-slate-600 whitespace-nowrap">{row.scheduled && <Badge tone="bg-sky-50 text-sky-700" nowrap>Programada</Badge>} Desde el {formatDate(row.valid_from, { day: 'numeric', month: 'short', year: 'numeric' })}</span> },
+    { header: 'Vigencia', cell: (row) => <span key={`v-${row.id}`} className="text-sm text-slate-600 whitespace-nowrap">{row.scheduled && <Badge tone="bg-sky-50 text-sky-700" nowrap>Programada</Badge>} Desde el {formatDate(toISO(new Date(row.valid_from)), { day: 'numeric', month: 'short', year: 'numeric' })}</span> },
   ];
 
   const walletColumns: Column<PlatformWallet>[] = [
@@ -152,6 +153,8 @@ export default function PlatformMessaging() {
         <p className="text-xs text-slate-500">Confirma los costos de WhatsApp con el tarifario oficial de Meta. Son solo una referencia: nunca se descuentan del saldo.</p>
       </section>
 
+      <WhatsAppBrake />
+
       <DataTable<MessageRate>
         title="Historial de tarifas"
         columns={rateColumns}
@@ -165,7 +168,7 @@ export default function PlatformMessaging() {
           { header: 'Costo', value: (row) => Number(row.cost), type: 'number' },
           { header: 'Precio', value: (row) => (row.channel === 'email' ? Number(row.price) : null), type: 'number' },
           { header: 'Ganancia sin IGV', value: (row) => (row.margin_net === null ? null : Number(row.margin_net)), type: 'number' },
-          { header: 'Desde', value: (row) => formatDate(row.valid_from, { day: '2-digit', month: '2-digit', year: 'numeric' }) },
+          { header: 'Desde', value: (row) => formatDate(toISO(new Date(row.valid_from)), { day: '2-digit', month: '2-digit', year: 'numeric' }) },
           { header: 'Nota', value: (row) => row.note },
         ]}
       />

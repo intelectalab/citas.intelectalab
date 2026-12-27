@@ -131,6 +131,7 @@ class RuleCatalog
         'notices.customers' => ['group' => 'notices', 'type' => 'bool', 'def' => true, 'label' => 'Avisos de clientes: paquetes, membresías, presupuestos, controles y encuestas', 'desc' => 'Valor con el que empieza cada persona. Cada una puede cambiarlo para sí misma.'],
         'notices.stock' => ['group' => 'notices', 'type' => 'bool', 'def' => true, 'label' => 'Avisos de stock', 'desc' => 'Valor con el que empieza cada persona. Cada una puede cambiarlo para sí misma.'],
         'notices.records' => ['group' => 'notices', 'type' => 'bool', 'def' => true, 'label' => 'Avisos de fichas y atenciones', 'desc' => 'Valor con el que empieza cada persona. Cada una puede cambiarlo para sí misma.'],
+        'notices.summary' => ['group' => 'notices', 'type' => 'bool', 'def' => false, 'label' => 'Resumen de la semana', 'desc' => 'Los lunes por la mañana, quien administra recibe lo vendido, las citas atendidas, las faltas y los clientes nuevos, con una idea para la semana. Valor con el que empieza cada persona. Cada una puede cambiarlo para sí misma.'],
         'notices.email' => ['group' => 'notices', 'type' => 'bool', 'def' => false, 'label' => 'Mandar también por correo los avisos de la campana', 'desc' => 'Valor con el que empieza cada persona: cada aviso que recibe en la campana le llega además a su correo, aunque no tenga el sistema abierto. Cada una puede cambiarlo por tipo de aviso en Notificaciones.'],
         'security.mfa_admin' => ['group' => 'security', 'type' => 'bool', 'def' => true, 'label' => 'Doble factor para administradores', 'desc' => 'Al entrar, quien administra la empresa escribe además un código que le llega a su correo.'],
         'security.lock_attempts' => ['group' => 'security', 'type' => 'number', 'def' => 5, 'label' => 'Bloqueo tras intentos fallidos', 'desc' => 'Cuántas contraseñas equivocadas seguidas se aceptan antes de bloquear la cuenta por un rato.', 'min' => 3, 'max' => 10],
@@ -172,7 +173,7 @@ class RuleCatalog
         'dependents.required' => 'required',
     ];
 
-    public const OWN = ['notices.front_desk', 'notices.absence_days', 'notices.appointments', 'notices.confirmations', 'notices.team', 'notices.walkin', 'notices.money', 'notices.customers', 'notices.stock', 'notices.records', 'notices.email', 'booking.ask_email', 'booking.ask_document', 'crm.branch_staff_all_customers', 'crm.heard_from_options', 'loyalty.tier_gold_from', 'loyalty.tier_silver_from', 'loyalty.referral_bonus', 'booking.hold_minutes', 'cancel.late_online', 'noshow.undo_hours', 'membership.max_pause_days', 'pos.refund_same_method', 'security.portal_link'];
+    public const OWN = ['notices.front_desk', 'notices.absence_days', 'notices.appointments', 'notices.confirmations', 'notices.team', 'notices.walkin', 'notices.money', 'notices.customers', 'notices.stock', 'notices.records', 'notices.summary', 'notices.email', 'booking.ask_email', 'booking.ask_document', 'crm.branch_staff_all_customers', 'crm.heard_from_options', 'loyalty.tier_gold_from', 'loyalty.tier_silver_from', 'loyalty.referral_bonus', 'booking.hold_minutes', 'cancel.late_online', 'noshow.undo_hours', 'membership.max_pause_days', 'pos.refund_same_method', 'security.portal_link'];
 
     public const LIST_LIMITS = ['items' => 20, 'length' => 40];
 

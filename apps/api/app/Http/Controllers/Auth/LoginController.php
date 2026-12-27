@@ -242,6 +242,10 @@ class LoginController extends Controller
             'entity_id'   => $account->id,
         ]);
 
+        if ($account instanceof \App\Models\User && is_string($request->input('push_endpoint'))) {
+            \App\Support\WebPush::forget($account->id, $request->input('push_endpoint'));
+        }
+
         $request->user()->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Sesión cerrada correctamente']);

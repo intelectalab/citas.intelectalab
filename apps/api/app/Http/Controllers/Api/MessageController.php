@@ -321,6 +321,8 @@ class MessageController extends Controller
             throw ValidationException::withMessages(['message' => 'Este mensaje ya no se puede cancelar: se está enviando.']);
         }
 
+        \App\Support\MessageCharges::dropped($row->id, 'Se canceló el envío.');
+
         $customer = $row->customer_id ? DB::table('customers')->where('id', $row->customer_id)->first(['first_name', 'last_name']) : null;
         Audit::log($request, 'message.cancelled', [
             'tenant'       => $tenant->id,

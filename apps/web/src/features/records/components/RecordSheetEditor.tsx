@@ -92,13 +92,13 @@ export default function RecordSheetEditor({ template, color, companyName, onSave
   const hasConsent = draft.consent_text !== '' || draft.require_consent;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-lg" data-sheet-editor data-dirty={dirty}>
+    <div className="bg-white rounded-2xl border border-slate-200" data-sheet-editor data-dirty={dirty}>
       <div className="px-6 py-5 text-white rounded-t-2xl" style={{ backgroundColor: color, color: inkOn(color) }}>
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest opacity-80">
+          <div className="flex items-center gap-2 text-xs font-semibold opacity-80">
             <ClipboardList size={14} /> Ficha de atención
           </div>
-          <span className="px-2 py-0.5 rounded-md bg-white/15 text-[10px] font-semibold">Edítala aquí mismo</span>
+          <span className="px-2 py-0.5 rounded-md bg-white/15 text-xs font-semibold">Edítala aquí mismo</span>
         </div>
         <input
           type="text"
@@ -116,7 +116,7 @@ export default function RecordSheetEditor({ template, color, companyName, onSave
       <div className="grid grid-cols-3 gap-3 px-6 py-4 bg-slate-50 border-b border-slate-200">
         {[vocab.client, 'Servicio', 'Fecha'].map((label) => (
           <div key={label}>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</span>
+            <span className="block text-xs font-bold text-slate-500">{label}</span>
             <span className="block h-5 border-b border-dashed border-slate-300" />
           </div>
         ))}
@@ -129,14 +129,14 @@ export default function RecordSheetEditor({ template, color, companyName, onSave
       {hasConsent ? (
         <div className="mx-6 mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3" data-consent>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Consentimiento informado</span>
+            <span className="text-xs font-bold text-slate-500">Consentimiento informado</span>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 data-consent-required
                 aria-pressed={draft.require_consent}
                 onClick={() => setDraft((current) => ({ ...current, require_consent: !current.require_consent }))}
-                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors ${draft.require_consent ? 'bg-rose-50 text-rose-600' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'}`}
+                className={`px-2 py-0.5 rounded-md text-xs font-semibold transition-colors ${draft.require_consent ? 'bg-rose-50 text-rose-600' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'}`}
               >
                 {draft.require_consent ? 'Obligatorio' : 'Opcional'}
               </button>
@@ -158,7 +158,7 @@ export default function RecordSheetEditor({ template, color, companyName, onSave
           <div className="flex items-end gap-2 pt-1">
             <PenLine size={14} className="text-slate-500 mb-0.5" />
             <span className="flex-1 border-b border-slate-400" />
-            <span className="text-[10px] text-slate-500">Firma del cliente</span>
+            <span className="text-xs text-slate-500">Firma del cliente</span>
           </div>
         </div>
       ) : (

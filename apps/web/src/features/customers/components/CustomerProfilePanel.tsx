@@ -44,7 +44,7 @@ type ConsentEvent = ClientesSchemas['ConsentEvent'];
 type Profile = ClientesSchemas['CustomerProfile'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+const smallLabel = 'text-xs font-bold text-slate-500';
 const CHANNELS: Record<string, string> = { email: 'Promociones por correo', whatsapp: 'Avisos por WhatsApp', sms: 'Avisos por SMS', marketing: 'Promociones por WhatsApp', data_processing: 'Uso de sus datos' };
 const when = (local: string) => `${formatDate(dateOf(local), { day: 'numeric', month: 'short', year: 'numeric' })}, ${timeOf(local)}`;
 
@@ -187,7 +187,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
             {metrics.map((m) => (
               <div key={m.id} data-metric={m.id} className="px-4 py-3 rounded-xl border border-slate-100 bg-slate-50/50 flex items-start justify-between gap-2">
                 <span className="min-w-0">
-                  <span className="block text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{m.title}</span>
+                  <span className="block text-xs font-semibold text-slate-500">{m.title}</span>
                   <span className="block mt-0.5 text-xl font-extrabold tracking-tight text-slate-900">{m.value}</span>
                   <span className="block text-xs text-slate-500 mt-0.5">{m.note}</span>
                 </span>
@@ -270,7 +270,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
                 ['Origen', profile.preferences.origin],
               ] as [string, string | null][]).map(([label, value]) => (
                 <div key={label} className="min-w-0">
-                  <dt className="text-[11px] font-semibold text-slate-500">{label}</dt>
+                  <dt className="text-xs font-semibold text-slate-500">{label}</dt>
                   <dd className="font-semibold text-slate-800 truncate" title={value ?? undefined}>{value ?? '—'}</dd>
                 </div>
               ))}
@@ -403,7 +403,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
                     </div>
                     <div className="text-right shrink-0">
                       <span className="block text-sm font-bold text-slate-800">{money(q.total)}</span>
-                      {q.balance > 0 && <span className="block text-[11px] font-semibold text-rose-700">Debe {money(q.balance)}</span>}
+                      {q.balance > 0 && <span className="block text-xs font-semibold text-rose-700">Debe {money(q.balance)}</span>}
                     </div>
                     <Badge tone={QUOTE_STATUS_BADGES[q.status] ?? ''} nowrap className="hidden sm:inline-flex">{q.status_label}</Badge>
                   </Link>
@@ -475,7 +475,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
                       </div>
                       <span className="text-right shrink-0">
                         <span className="block text-sm font-bold text-slate-800">{money(g.balance)}</span>
-                        <span className="block text-[11px] text-slate-500">de {money(g.initial_amount)}</span>
+                        <span className="block text-xs text-slate-500">de {money(g.initial_amount)}</span>
                       </span>
                       <Badge tone={g.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'} nowrap>{g.status_label}</Badge>
                     </li>
@@ -504,7 +504,7 @@ export default function CustomerProfilePanel({ customerId, customerName = '', re
                     </div>
                     <div className="text-right shrink-0">
                       <span className="block text-sm font-bold text-slate-800">{money(p.total)}</span>
-                      {p.balance > 0 && <span className="block text-[11px] font-semibold text-rose-700">Debe {money(p.balance)}</span>}
+                      {p.balance > 0 && <span className="block text-xs font-semibold text-rose-700">Debe {money(p.balance)}</span>}
                     </div>
                     <Badge tone={SALE_BADGES[p.status] ?? ''} nowrap className="hidden sm:inline-flex">{p.status_label}</Badge>
                   </button>

@@ -23,6 +23,7 @@ const NOT_A_RECORD = [
 const JUSTIFIED_ROUTES = [
     'GET api/marketplace/photos/{photo}'    => 'La foto se busca dentro de la configuración de la propia empresa (tenant_settings.marketplace): no hay forma de nombrar la de otra.',
     'DELETE api/marketplace/photos/{photo}' => 'La foto se busca dentro de la configuración de la propia empresa (tenant_settings.marketplace): no hay forma de nombrar la de otra.',
+    'PUT api/microsite/photos/{photo}'      => 'La foto se busca dentro de la configuración de la propia empresa (tenant_settings.marketplace): no hay forma de nombrar la de otra.',
     'POST api/announcements/{announcement}/dismiss' => 'Los anuncios son de la plataforma y los ven todas las empresas; ocultarlo solo cambia la vista de quien lo cierra.',
     'GET api/ruc/{ruc}'                     => 'Consulta los datos públicos de un RUC en SUNAT mediante la integración de la plataforma; no lee ni expone registros de ninguna empresa.',
 ];

@@ -17,7 +17,7 @@ type ProviderData = PlataformaSchemas['BillingProvider'];
 type PlatformBillingData = PlataformaSchemas['PlatformBilling'];
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 space-y-4';
-const labelClass = 'block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5';
+const labelClass = 'block text-xs font-bold text-slate-600 mb-1.5';
 const inputClass = 'w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none';
 
 const KEY_TEXT: Record<ProviderKey, { public: string; secret: string; placeholderPublic: string; placeholderSecret: string; where: string }> = {

@@ -29,27 +29,28 @@ class PlatformLook
             'short_name'  => null,
             'made_by'     => null,
             'made_by_url' => null,
+            'font'        => Fonts::DEFAULT,
         ],
         'landing' => [
-            'tag'              => 'Citas, clientes y cobros para negocios con cita',
-            'title'            => 'Tu agenda, tus clientes y tu caja en un solo lugar.',
+            'tag'              => null,
+            'title'            => 'Tú atiendes. Tu agenda se llena sola.',
             'highlight'        => null,
-            'description'      => 'Para consultorios, clínicas, salones, barberías, spas y todo negocio que trabaja con cita. Elige tu plan, registra tu negocio y empieza a agendar hoy mismo.',
-            'primary_button'   => 'Ver planes',
-            'secondary_button' => 'Ya tengo una cuenta',
+            'description'      => 'Reservas en línea, recordatorios por WhatsApp, caja y boletas electrónicas para salones, consultorios, barberías y veterinarias del Perú.',
+            'primary_button'   => 'Empieza gratis',
+            'secondary_button' => 'Pedir una demostración',
             'plans_title'      => 'Elige el plan para tu empresa',
             'plans_text'       => 'Los módulos disponibles dependen del plan contratado.',
             'cards'            => [],
         ],
         'login' => [
-            'tag'         => 'Para negocios con cita',
+            'tag'         => null,
             'title'       => 'Tu negocio con cita, en orden.',
             'highlight'   => null,
             'description' => 'Entra para ver tu agenda del día, atender a tus clientes y cobrar sin papeles.',
             'cards'       => [
                 ['icon' => 'shield', 'title' => 'Todo tu negocio conectado', 'text' => 'Mantén el control de tus ventas, sedes y citas en una sola plataforma.'],
             ],
-            'background'  => 'brand',
+            'background'  => 'image',
             'panel_side'  => 'left',
         ],
         'maintenance' => [
@@ -154,7 +155,7 @@ class PlatformLook
         return [
             'brand'       => self::section('brand') + ['primary' => $colors['dark'], 'accent' => $colors['accent'], 'menu' => $colors['menu'], 'soft' => $colors['soft'], 'pair' => !$colors['legacy'], 'logo_url' => $files['logo'], 'logo_dark_url' => $files['logo-dark']],
             'landing'     => self::section('landing') + ['image_url' => SiteImages::customUrl('portada') ?? $files['landing']],
-            'login'       => self::section('login') + ['image_url' => $files['login']],
+            'login'       => self::section('login') + ['image_url' => $files['login'], 'photo_url' => SiteImages::one('ingreso')['url'] ?? null],
             'maintenance' => $admin ? self::section('maintenance') : self::maintenance(),
         ];
     }
@@ -165,6 +166,11 @@ class PlatformLook
         $payload['look']['maintenance'] = self::maintenance();
 
         return $payload;
+    }
+
+    public static function font(): ?string
+    {
+        return Cache::get(self::CACHE_KEY)['look']['brand']['font'] ?? self::section('brand')['font'];
     }
 
     public static function forget(): void
@@ -188,6 +194,7 @@ class PlatformLook
                 'accent_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
                 'made_by'      => 'nullable|string|max:80',
                 'made_by_url'  => 'nullable|url|max:190',
+                'font'         => ['sometimes', Rule::in(array_keys(Fonts::NAMES))],
             ],
             'landing' => [
                 'tag'              => 'nullable|string|max:60',
@@ -216,6 +223,7 @@ class PlatformLook
     }
 
     public const MESSAGES = [
+        'font.in'                   => Fonts::INVALID,
         'product_name.required'     => 'Escribe el nombre del producto.',
         'title.required'            => 'Escribe el título.',
         'primary_button.required'   => 'Escribe el texto del botón principal.',
@@ -241,6 +249,7 @@ class PlatformLook
             $productBefore = PlatformSetting::values();
             PlatformSetting::put(['product_name' => trim($values['product_name']), 'accent_color' => strtoupper($values['accent_color'])]);
             $before += ['product_name' => $productBefore['product_name'], 'accent_color' => $productBefore['accent_color']];
+            $data += ['font' => $before['font']];
             $data['short_name'] = isset($data['short_name']) && trim((string) $data['short_name']) !== '' ? mb_strtoupper(trim($data['short_name'])) : null;
         }
 
@@ -257,6 +266,11 @@ class PlatformLook
 
         $after = self::section($section) + ($section === 'brand' ? ['product_name' => trim($values['product_name']), 'accent_color' => strtoupper($values['accent_color'])] : []);
         $changed = array_keys(array_filter($after, fn ($value, $key) => ($before[$key] ?? null) !== $value, ARRAY_FILTER_USE_BOTH));
+
+        if ($section === 'brand') {
+            $before['font'] = Fonts::name($before['font']);
+            $after['font'] = Fonts::name($after['font']);
+        }
 
         if ($changed) {
             AuditEvent::record($request, "platform.look_{$section}_changed", null, array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)));

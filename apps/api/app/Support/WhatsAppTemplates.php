@@ -28,6 +28,15 @@ class WhatsAppTemplates
         'MARKETING' => 'Promoción (campañas y ofertas)',
     ];
 
+    public const REASONS = [
+        'ABUSIVE_CONTENT'      => 'Meta considera que el texto puede molestar u ofender.',
+        'INCORRECT_CATEGORY'   => 'La categoría no corresponde: puede ser una promoción enviada como aviso.',
+        'INVALID_FORMAT'       => 'El formato no es válido: revisa los datos y los signos.',
+        'PROMOTIONAL'          => 'El texto parece una promoción y se envió como aviso.',
+        'SCAM'                 => 'Meta considera que el texto puede parecer un engaño.',
+        'TAG_CONTENT_MISMATCH' => 'El idioma o la categoría no coinciden con el texto.',
+    ];
+
     public const STALE_MINUTES = 360;
 
     public const RETRY_MINUTES = 15;
@@ -49,7 +58,8 @@ class WhatsAppTemplates
             $status === '' => 'UNKNOWN',
             in_array($status, ['APPROVED', 'PENDING', 'REJECTED', 'PAUSED', 'DISABLED', 'DELETED'], true) => $status,
             in_array($status, ['IN_APPEAL', 'PENDING_DELETION', 'SUBMITTED'], true) => 'PENDING',
-            in_array($status, ['FLAGGED', 'LIMIT_EXCEEDED', 'ARCHIVED'], true) => 'PAUSED',
+            in_array($status, ['REINSTATED', 'UNARCHIVED'], true) => 'APPROVED',
+            in_array($status, ['FLAGGED', 'LIMIT_EXCEEDED', 'ARCHIVED', 'LOCKED'], true) => 'PAUSED',
             default => 'UNKNOWN',
         };
     }
@@ -82,6 +92,7 @@ class WhatsAppTemplates
             return ['ok' => false, 'message' => 'WhatsApp respondió, pero sin la lista de plantillas. Vuelve a intentarlo en unos minutos.', 'count' => 0];
         }
 
+        Cache::put(self::readKey($tenant->id), true, now()->addMinutes(self::STALE_MINUTES));
         $now = now();
         $seen = [];
 
@@ -116,6 +127,11 @@ class WhatsAppTemplates
         IntegrationLog::write($tenant->id, 'whatsapp', $provider->key(), 'templates', true, count($result['templates']) . ' plantillas leídas y guardadas.');
 
         return ['ok' => true, 'message' => null, 'count' => count($result['templates'])];
+    }
+
+    private static function readKey(string $tenantId): string
+    {
+        return TenantKeys::for($tenantId, 'wa-templates-read');
     }
 
     private static function syncKey(string $tenantId): string
@@ -156,7 +172,7 @@ class WhatsAppTemplates
             $last = self::lastSync($tenant->id);
         }
 
-        if (!$last) {
+        if (!$last && !(WhatsApp\Account::embedded($config) && Cache::has(self::readKey($tenant->id)))) {
             return null;
         }
 
@@ -202,6 +218,31 @@ class WhatsAppTemplates
         IntegrationLog::write($tenant->id, 'whatsapp', WhatsApp::config($tenant->id)['provider'] ?? 'cloud', 'templates', $status === 'APPROVED', "Meta avisó que la plantilla «{$name}» quedó: " . mb_strtolower(self::STATUS_LABELS[$status] ?? $status) . ($values['reason'] ? " ({$values['reason']})" : '') . '.');
 
         return true;
+    }
+
+    public static function forTest(string $tenantId): array
+    {
+        $ready = DB::table('whatsapp_templates')->where('tenant_id', $tenantId)->where('status', 'APPROVED')->where('params', 0)
+            ->orderByRaw("case when name = 'hello_world' then 0 else 1 end")->orderBy('name')->first(['name', 'language']);
+
+        return $ready ? [$ready->name, $ready->language] : ['hello_world', 'en_US'];
+    }
+
+    public static function categoryUpdate(Tenant $tenant, array $value): bool
+    {
+        $name = (string) ($value['message_template_name'] ?? '');
+        $language = (string) ($value['message_template_language'] ?? '');
+        $category = strtoupper((string) ($value['new_category'] ?? ''));
+
+        return $name !== '' && $category !== '' && DB::table('whatsapp_templates')->where('tenant_id', $tenant->id)->where('name', $name)
+            ->when($language !== '', fn ($q) => $q->where('language', $language))->update(['category' => mb_substr($category, 0, 30), 'updated_at' => now()]) > 0;
+    }
+
+    public static function vars(string $tenantId, string $name, string $language): ?array
+    {
+        $vars = json_decode((string) (self::find($tenantId, $name, $language)->vars ?? ''), true);
+
+        return is_array($vars) ? array_values($vars) : null;
     }
 
     public static function placeholders(string $body): int
@@ -318,6 +359,8 @@ class WhatsAppTemplates
             'submitted_by' => $user?->id,
             'submitted_at' => now(),
             'updated_at'   => now(),
+            'vars'         => isset($data['vars']) ? json_encode(array_values($data['vars'])) : null,
+            'starter'      => $data['starter'] ?? null,
         ];
 
         $existing
@@ -350,6 +393,7 @@ class WhatsAppTemplates
             'body'         => (string) $row->body,
             'params'       => (int) $row->params,
             'reason'       => $row->reason,
+            'reason_label' => $row->reason ? (self::REASONS[strtoupper((string) $row->reason)] ?? $row->reason) : null,
             'submitted_at' => $row->submitted_at ? Carbon::parse($row->submitted_at)->toIso8601String() : null,
             'synced_at'    => $row->synced_at ? Carbon::parse($row->synced_at)->toIso8601String() : null,
         ];

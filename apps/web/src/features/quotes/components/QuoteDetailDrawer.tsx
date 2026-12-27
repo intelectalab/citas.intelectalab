@@ -61,7 +61,7 @@ interface Props {
   dentalChart?: boolean;
 }
 
-const sectionTitle = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+const sectionTitle = 'text-xs font-bold text-slate-500';
 
 export default function QuoteDetailDrawer({
   quote,
@@ -206,10 +206,10 @@ export default function QuoteDetailDrawer({
             {STEPS.map((label, index) => (
               <li key={label} className="flex-1 flex flex-col items-center gap-1 relative" aria-current={index === step ? 'step' : undefined}>
                 {index > 0 && <span className={`absolute top-3 right-1/2 w-full h-0.5 ${index <= step ? 'bg-brand-accent' : 'bg-slate-200'}`} />}
-                <span className={`relative z-10 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold border-2 ${index < step ? 'bg-brand-accent border-brand-accent text-white' : index === step ? 'bg-white border-brand-accent text-brand-ink' : 'bg-white border-slate-200 text-slate-500'}`}>
+                <span className={`relative z-10 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold border-2 ${index < step ? 'bg-brand-accent border-brand-accent text-white' : index === step ? 'bg-white border-brand-accent text-brand-ink' : 'bg-white border-slate-200 text-slate-500'}`}>
                   {index < step ? <Check size={12} /> : index + 1}
                 </span>
-                <span className={`text-[10px] sm:text-[11px] text-center leading-tight ${index === step ? 'font-bold text-brand-ink' : 'text-slate-500'}`}>{label}</span>
+                <span className={`text-xs sm:text-xs text-center leading-tight ${index === step ? 'font-bold text-brand-ink' : 'text-slate-500'}`}>{label}</span>
               </li>
             ))}
           </ol>
@@ -513,7 +513,7 @@ export default function QuoteDetailDrawer({
                           aria-pressed={pickedTooth === tooth}
                           aria-label={`Pieza ${tooth}`}
                           onClick={() => setPickedTooth(pickedTooth === tooth ? null : tooth)}
-                          className={`flex-1 min-w-0 h-9 sm:h-8 rounded-md border text-[11px] sm:text-[10px] font-bold flex items-center justify-center ${index === 8 ? 'sm:ml-1.5' : ''} ${lines ? 'bg-brand text-white border-brand' : 'bg-white border-slate-200 text-slate-500'} ${pickedTooth === tooth ? 'ring-2 ring-offset-1 ring-slate-800' : ''}`}
+                          className={`flex-1 min-w-0 h-9 sm:h-8 rounded-md border text-xs sm:text-xs font-bold flex items-center justify-center ${index === 8 ? 'sm:ml-1.5' : ''} ${lines ? 'bg-brand text-white border-brand' : 'bg-white border-slate-200 text-slate-500'} ${pickedTooth === tooth ? 'ring-2 ring-offset-1 ring-slate-800' : ''}`}
                         >
                           {tooth}
                         </button>

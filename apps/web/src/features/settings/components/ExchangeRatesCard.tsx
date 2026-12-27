@@ -147,7 +147,7 @@ export default function ExchangeRatesCard({ canEdit, baseCode, onDirtyChange }: 
               </>
             )}
             {canEdit && !row.is_today && (
-              <button type="button" onClick={() => openForm(row.currency.code)} className="mt-1 text-[11px] font-semibold text-brand-accent hover:text-brand-ink">Anotar el de hoy</button>
+              <button type="button" onClick={() => openForm(row.currency.code)} className="mt-1 text-xs font-semibold text-brand-accent hover:text-brand-ink">Anotar el de hoy</button>
             )}
           </li>
         ))}
@@ -155,7 +155,7 @@ export default function ExchangeRatesCard({ canEdit, baseCode, onDirtyChange }: 
 
       {data.recent.length > 0 && (
         <div className="border border-slate-100 rounded-xl overflow-hidden flex flex-col" data-rates-recent>
-          <span className="px-4 pt-3 text-[11px] font-bold text-slate-500">Últimos anotados</span>
+          <span className="px-4 pt-3 text-xs font-bold text-slate-500">Últimos anotados</span>
           <PagedList
             items={data.recent}
             empty="Sin tipos de cambio."

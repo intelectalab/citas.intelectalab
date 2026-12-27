@@ -440,7 +440,7 @@ export default function FormBlock({ isOpen, onClose, initialData, options, onSav
                 {affected.slice(0, 8).map((a) => (
                   <li key={a.id} className="py-2 text-xs text-amber-800 flex items-center justify-between gap-3">
                     <span>
-                      <span className="font-mono font-bold">{a.code}</span> · {a.customer ?? '—'}{a.package && <span data-affected-package className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-brand-soft/25 text-brand-ink">Paquete {a.package}</span>}
+                      <span className="font-mono font-bold">{a.code}</span> · {a.customer ?? '—'}{a.package && <span data-affected-package className="ml-1.5 px-1.5 py-0.5 text-xs font-bold rounded bg-brand-soft/25 text-brand-ink">Paquete {a.package}</span>}
                       <span className="block opacity-80">{a.service}{a.professional ? ` · ${a.professional}` : ''}</span>
                     </span>
                     <span className="whitespace-nowrap">{formatDateTime(a.starts_at)}</span>

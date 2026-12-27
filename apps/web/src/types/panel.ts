@@ -14,3 +14,5 @@ export type { PlanesSchemas } from '../../../../packages/contracts/src';
 export type { EmpresasConsolaSchemas } from '../../../../packages/contracts/src';
 export type { PlataformaSchemas } from '../../../../packages/contracts/src';
 export type { UsuariosPlataformaSchemas } from '../../../../packages/contracts/src';
+export type { InicioSchemas } from '../../../../packages/contracts/src';
+export type { MicrositioSchemas } from '../../../../packages/contracts/src';

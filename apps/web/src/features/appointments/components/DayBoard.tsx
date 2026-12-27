@@ -92,7 +92,7 @@ export default function DayBoard({ onOpen, paused, version }: DayBoardProps) {
           <span className="min-w-0">
             <span className="block text-sm font-bold text-slate-800 truncate">{timeOf(appointment.starts_at)} · {appointment.dependent?.name ?? appointment.customer?.name ?? '—'}</span>
             <span className="block text-xs text-slate-500 truncate">{appointment.service?.name}{appointment.professional ? ` · ${appointment.professional.display_name}` : ''}</span>
-            {appointment.source_label && appointment.source !== 'staff' && <span className="block text-[11px] text-slate-500 truncate">{appointment.source_label}</span>}
+            {appointment.source_label && appointment.source !== 'staff' && <span className="block text-xs text-slate-500 truncate">{appointment.source_label}</span>}
           </span>
           <button type="button" data-board-open={appointment.id} onClick={() => onOpen(appointment.id)} title="Ver la cita" className="shrink-0 flex items-center gap-1 px-2 py-1 text-xs font-semibold text-slate-500 hover:text-brand-ink hover:bg-slate-50 rounded-lg">
             <Eye size={13} /> Ver
@@ -121,7 +121,7 @@ export default function DayBoard({ onOpen, paused, version }: DayBoardProps) {
           </button>
         )}
         {appointment.status === 'completed' && appointment.paid === true && (
-          <span className={`mt-2 inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${style.badge}`}>Cobrada</span>
+          <span className={`mt-2 inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${style.badge}`}>Cobrada</span>
         )}
       </div>
     );
@@ -174,7 +174,7 @@ export default function DayBoard({ onOpen, paused, version }: DayBoardProps) {
                   <span className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
                     <span className={`w-2 h-2 rounded-full ${statusStyle(status).dot}`} />{statusNames[status] ?? status}
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-500">{list.length}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-500">{list.length}</span>
                 </header>
                 {list.length === 0 ? <p className="px-1 text-xs text-slate-500">Ninguna.</p> : list.map(card)}
               </section>

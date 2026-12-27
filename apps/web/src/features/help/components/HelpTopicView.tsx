@@ -55,7 +55,7 @@ export default function HelpTopicView({ screen, wide = false }: { screen: HelpSc
                 <ol className="mt-2 space-y-1.5">
                   {task.steps.map((step, index) => (
                     <li key={index} className="flex items-start gap-2.5 text-sm text-slate-600 leading-relaxed">
-                      <span className="mt-0.5 w-5 h-5 rounded-full bg-brand-ink text-white text-[11px] font-bold flex items-center justify-center shrink-0">{index + 1}</span>
+                      <span className="mt-0.5 w-5 h-5 rounded-full bg-brand-ink text-white text-xs font-bold flex items-center justify-center shrink-0">{index + 1}</span>
                       <span>{step}</span>
                     </li>
                   ))}

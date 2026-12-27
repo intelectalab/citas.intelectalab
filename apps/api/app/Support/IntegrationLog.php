@@ -13,6 +13,7 @@ class IntegrationLog
     public const KINDS = [
         'payments'  => 'Pagos',
         'whatsapp'  => 'WhatsApp',
+        'meta'      => 'Instagram y Messenger',
         'ai'        => 'Asistente',
         'invoicing' => 'Facturación',
         'email'     => 'Correo',
@@ -21,6 +22,7 @@ class IntegrationLog
         'storage'   => 'Archivos en la nube',
         'ruc'       => 'Consulta de RUC',
         'backup_storage' => 'Copia de los respaldos',
+        'meta_app'  => 'Aplicación de Meta',
     ];
 
     public const ACTIONS = [
@@ -36,6 +38,8 @@ class IntegrationLog
         'bounce'    => 'Rebote de correo',
         'recurring' => 'Cobro automático',
         'lookup'    => 'Consulta',
+        'connect'   => 'Conexión',
+        'account'   => 'Estado de la cuenta',
     ];
 
     public static function write(?string $tenantId, string $kind, string $provider, string $action, bool $ok, ?string $message = null): void

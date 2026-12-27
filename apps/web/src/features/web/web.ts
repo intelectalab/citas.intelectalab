@@ -6,6 +6,8 @@ export type SiteFaq = SitioSchemas['SiteFaq'];
 
 export type SitePayload = SitioSchemas['SitePayload'];
 
+export type SiteHomeText = SitioSchemas['SiteHomeText'];
+
 export type SiteTestimonial = SitioSchemas['SiteTestimonial'];
 
 export type SiteContent = SitioSchemas['SiteContent'];
@@ -14,6 +16,20 @@ export type SiteAddon = SitioSchemas['SiteAddon'];
 
 export const EMPTY_CONTENT: SiteContent = {
   promo: null, hero_video: null, video: null, trust_badges: [], results: [], testimonials: [], partners: null, popup: null, demo: true,
+};
+
+export const DEFAULT_HOME: SitioSchemas['SiteHomePublic'] = {
+  sections: ['rubros', 'agenda', 'funciones', 'propia', 'clientes', 'results', 'testimonials', 'planes', 'badges', 'blog', 'preguntas', 'partners', 'demo'].map((id) => ({ id, on: true })),
+  texts: {
+    agenda: { title: 'Todo tu equipo en una sola agenda', text: null },
+    funciones: { title: 'Lo que hoy haces a mano, resuelto', text: null },
+    propia: { title: 'Tu negocio con su propia página y su propia app', text: null },
+    clientes: { title: 'Conoces a cada cliente antes de que llegue', text: null },
+    blog: { title: 'Ideas para llenar tu agenda', text: null },
+    preguntas: { title: 'Preguntas frecuentes', text: null },
+    demo: { title: 'Te llamamos', text: null },
+  },
+  big_rubros: [],
 };
 
 export function videoEmbed(url: string): string | null {

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { clearAgendaCopy } from '@/features/device/agendaCopy';
 import { reportFieldErrors } from './formErrorFocus';
 
 export const api = axios.create({
@@ -76,6 +77,7 @@ api.interceptors.response.use((response) => response, (error) => {
   }
   if (axios.isAxiosError(error) && error.response?.status === 401 && error.response.data?.code === 'SESSION_EXPIRED' && typeof window !== 'undefined' && !localStorage.getItem('platform_auth_token')) {
     const { reason, minutes } = error.response.data;
+    clearAgendaCopy();
     localStorage.setItem('logout_reason', reason === 'idle' && minutes ? `idle:${minutes}` : 'expired');
     localStorage.removeItem('auth_token');
     localStorage.removeItem('user');

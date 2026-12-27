@@ -13,6 +13,8 @@ class QuietHours
     public const BELOW = 40;
     public const MIN_HOURS = 2;
     public const LIMIT = 5;
+    public const HEAT_MIN = 20;
+    public const HEAT_SLOT = 2;
 
     public static function suggestions(Tenant $tenant, ?string $branchId = null): array
     {
@@ -63,6 +65,51 @@ class QuietHours
         usort($found, fn (array $a, array $b) => [$a['ratio'], -$a['hours'], $a['weekday']] <=> [$b['ratio'], -$b['hours'], $b['weekday']]);
 
         return array_map(fn (array $row) => array_diff_key($row, ['hours' => 1, 'ratio' => 1]), array_slice($found, 0, self::LIMIT));
+    }
+
+    public static function heat(Tenant $tenant, ?string $branchId = null): array
+    {
+        $since = now($tenant->zone())->startOfDay();
+        $count = DB::table('appointments')->where('tenant_id', $tenant->id)
+            ->when($branchId, fn ($q, $id) => $q->where('branch_id', $id))
+            ->whereNotIn('status', AppointmentFlow::RELEASED)
+            ->where('starts_at', '>=', $since->copy()->subDays(self::DAYS)->toIso8601String())->where('starts_at', '<', $since->toIso8601String())
+            ->count();
+
+        if ($count < self::HEAT_MIN) {
+            return [];
+        }
+
+        [$open, $busy] = self::minutes($tenant, $branchId);
+        $open = array_filter(array_map('array_filter', $open));
+
+        if (!$open) {
+            return [];
+        }
+
+        $first = min(array_map(fn (array $hours) => min(array_keys($hours)), $open));
+        $last = max(array_map(fn (array $hours) => max(array_keys($hours)), $open));
+        $cells = [];
+
+        foreach ([1, 2, 3, 4, 5, 6, 0] as $weekday) {
+            if (!isset($open[$weekday])) {
+                continue;
+            }
+
+            for ($hour = $first; $hour <= $last; $hour += self::HEAT_SLOT) {
+                $total = $used = 0;
+
+                for ($h = $hour; $h < $hour + self::HEAT_SLOT; $h++) {
+                    $minutes = $open[$weekday][$h] ?? 0;
+                    $total += $minutes;
+                    $used += min($minutes, $busy[$weekday][$h] ?? 0);
+                }
+
+                $cells[] = ['weekday' => $weekday, 'slot' => $hour . ' a ' . min(24, $hour + self::HEAT_SLOT), 'percent' => $total > 0 ? (int) round($used * 100 / $total) : null];
+            }
+        }
+
+        return $cells;
     }
 
     private static function minutes(Tenant $tenant, ?string $branchId): array

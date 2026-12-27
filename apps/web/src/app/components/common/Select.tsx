@@ -196,7 +196,7 @@ export default function Select({
         return (
           <React.Fragment key={opt.value}>
           {heading && (
-            <div role="presentation" data-option-group className="px-3.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 select-none">
+            <div role="presentation" data-option-group className="px-3.5 pt-2.5 pb-1 text-xs font-bold text-slate-500 select-none">
               {heading}
             </div>
           )}
@@ -248,7 +248,7 @@ export default function Select({
   return (
     <div className="w-full relative">
       {label && (
-        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+        <label className="block text-xs font-semibold text-slate-600 mb-1.5">
           {label}
         </label>
       )}

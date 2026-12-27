@@ -31,13 +31,13 @@ export default function PlanCard({ plan, onSelect, cycle = 'monthly', actionLabe
   return (
     <div
       data-plan-card={plan.name}
-      className={`bg-slate-50/50 border rounded-2xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative ${
+      className={`bg-slate-50/50 border rounded-2xl p-6 shadow-sm transition-all flex flex-col justify-between relative ${
         plan.is_popular ? 'border-brand-accent ring-2 ring-brand-accent/10 bg-white' : 'border-slate-200'
       }`}
     >
       <div className="space-y-4">
         {plan.is_popular && (
-          <span data-plan-popular className="absolute -top-3 left-6 px-3 py-1 rounded-full bg-brand text-white text-[11px] font-bold shadow-sm">El más elegido</span>
+          <span data-plan-popular className="absolute -top-3 left-6 px-3 py-1 rounded-full bg-brand text-white text-xs font-bold shadow-sm">El más elegido</span>
         )}
         <div className="flex items-center justify-between">
           <h3 className="text-xl font-bold text-brand-ink">{plan.name}</h3>
@@ -61,13 +61,13 @@ export default function PlanCard({ plan, onSelect, cycle = 'monthly', actionLabe
         )}
 
         {plan.trial_config?.has_trial && plan.trial_config.trial_days ? (
-          <span className="inline-block px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
+          <span className="inline-block px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
             {plan.trial_config.trial_days} {plan.trial_config.trial_days === 1 ? 'día' : 'días'} de prueba gratis
           </span>
         ) : null}
 
         <div className="border-t border-slate-200/60 pt-4 space-y-2">
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+          <span className="text-xs font-bold text-slate-500 block">
             Incluye
           </span>
           <ul className="text-xs text-slate-600 space-y-2 font-medium" data-plan-includes>

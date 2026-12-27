@@ -44,7 +44,7 @@ export default function QuickDependent({ customerId, onCreated, onCancel }: Quic
 
   return (
     <div className="mt-2 p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2" data-quick-dependent>
-      <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Agregar {vocab.dependent.toLowerCase()}</span>
+      <span className="block text-xs font-bold text-slate-500">Agregar {vocab.dependent.toLowerCase()}</span>
       <div className={`grid gap-2 ${isPet ? 'grid-cols-2' : 'grid-cols-1'}`}>
         <input
           type="text"

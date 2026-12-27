@@ -143,7 +143,7 @@ export default function BranchesTable() {
           <span className="p-2 rounded-lg shrink-0 bg-brand-soft/20 text-brand-ink"><Store size={16} /></span>
           <div>
             <Link href={`/branches/${b.id}`} data-open={b.id} className={`${styles.customerName} hover:text-brand-accent transition-colors`}>{b.name}</Link>
-            {b.is_main && <span data-main-branch className="ml-2 inline-block px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-50 text-amber-700 align-middle">Principal</span>}
+            {b.is_main && <span data-main-branch className="ml-2 inline-block px-1.5 py-0.5 text-xs font-bold rounded bg-amber-50 text-amber-700 align-middle">Principal</span>}
             <span className="block text-xs text-slate-500">{b.phone ?? 'Sin teléfono'}</span>
           </div>
         </div>

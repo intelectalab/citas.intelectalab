@@ -24,7 +24,7 @@ function CopyRow({ label, value }: { label: string; value?: string }) {
     <div className="flex items-center justify-between gap-2 text-sm">
       <span className="text-slate-500">{label}</span>
       <button type="button" onClick={() => { navigator.clipboard?.writeText(value).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }} className="inline-flex items-center gap-1.5 font-semibold text-slate-800 tabular-nums hover:text-brand-accent">
-        {value} <Copy size={13} className="text-slate-500" /> {copied && <span className="text-[11px] text-emerald-600">Copiado</span>}
+        {value} <Copy size={13} className="text-slate-500" /> {copied && <span className="text-xs text-emerald-600">Copiado</span>}
       </button>
     </div>
   );
@@ -104,11 +104,11 @@ export default function TransferPanel({ token, options, accent, amountLabel, onS
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <label htmlFor="transfer-operation" className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">N.º de operación</label>
+          <label htmlFor="transfer-operation" className="block text-xs font-bold text-slate-500">N.º de operación</label>
           <input id="transfer-operation" maxLength={60} value={operation} onChange={(e) => setOperation(e.target.value)} className="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand" />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="transfer-date" className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Día del pago</label>
+          <label htmlFor="transfer-date" className="block text-xs font-bold text-slate-500">Día del pago</label>
           <DateField id="transfer-date" value={paidOn} onChange={setPaidOn} min={addDays(todayISO(), -15)} max={todayISO()} required rounded="xl" />
         </div>
       </div>

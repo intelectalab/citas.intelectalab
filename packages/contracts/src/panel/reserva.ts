@@ -227,6 +227,7 @@ export interface components {
                     menu: string;
                     soft: string;
                     pair: boolean;
+                    font?: string;
                 };
                 logo: string | null;
             };
@@ -346,6 +347,7 @@ export interface components {
                     menu: string;
                     soft: string;
                     pair: boolean;
+                    font?: string;
                 };
                 logo: string | null;
             };
@@ -396,6 +398,7 @@ export interface components {
                     menu: string;
                     soft: string;
                     pair: boolean;
+                    font?: string;
                 };
                 slug: string;
             };

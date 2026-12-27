@@ -13,20 +13,46 @@ class DemoRequests
 
     public const DAYS = 4;
 
-    public static function days(): array
+    public const LOOK_AHEAD = 30;
+
+    public static function openings(): array
     {
+        $settings = LeadCrm::settings();
+        $page = DemoPage::values();
         $day = Carbon::now(LeadCrm::ZONE)->startOfDay();
         $days = [];
 
-        while (count($days) < self::DAYS) {
-            $day->addDay();
+        for ($step = 0; $step < self::LOOK_AHEAD && count($days) < self::DAYS; $step++) {
+            $hours = LeadCrm::hoursOn($day->addDay(), $settings);
+            $slots = [];
 
-            if (!$day->isSunday() && !array_key_exists($day->format('m-d'), Holidays::national($day->year))) {
-                $days[] = $day->toDateString();
+            foreach ($hours ? array_keys(self::SLOTS) : [] as $slot) {
+                $from = $hours[0]->max($day->copy()->setTimeFromTimeString($page['slots'][$slot]['from']));
+                $to = $hours[1]->min($day->copy()->setTimeFromTimeString($page['slots'][$slot]['to']));
+
+                if ($from->copy()->addMinutes((int) $page['minutes'])->lte($to)) {
+                    $slots[$slot] = [$from->format('H:i'), $to->format('H:i')];
+                }
+            }
+
+            if ($slots) {
+                $days[$day->toDateString()] = $slots;
             }
         }
 
         return $days;
+    }
+
+    public static function days(): array
+    {
+        return array_keys(self::openings());
+    }
+
+    public static function hourLabel(array $range): string
+    {
+        $hour = fn (string $time) => Carbon::parse($time)->format(str_ends_with($time, ':00') ? 'g' : 'g:i');
+
+        return $hour($range[0]) . ' a ' . $hour($range[1]);
     }
 
     public static function describe(?string $day, ?string $slot): string
@@ -156,16 +182,13 @@ class DemoRequests
     public static function deadline(Carbon $from, array $settings): Carbon
     {
         $left = (int) $settings['demo_wait_hours'] * 60;
-        $attention = $settings['attention'];
         $at = $from->copy()->setTimezone(LeadCrm::ZONE)->startOfMinute();
 
         for ($day = 0; $day < 30; $day++) {
-            $open = $at->copy()->setTimeFromTimeString($attention['from']);
-            $close = $at->copy()->setTimeFromTimeString($attention['to']);
-            $works = in_array($at->dayOfWeekIso, array_map('intval', $attention['days']), true) && !array_key_exists($at->format('m-d'), Holidays::national($at->year));
-            $start = $at->max($open);
+            [$open, $close] = LeadCrm::hoursOn($at, $settings) ?? [null, null];
+            $start = $open ? $at->max($open) : $at;
 
-            if ($works && $start->lt($close)) {
+            if ($close && $start->lt($close)) {
                 $minutes = (int) $start->diffInMinutes($close, true);
 
                 if ($minutes >= $left) {

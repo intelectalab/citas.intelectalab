@@ -82,6 +82,18 @@ export const equipoTopics: HelpTopics = (vocab) => {
       ],
     },
 
+    '/works': {
+      summary: 'Son las fotos de antes y después de lo que hace tu equipo. Quedan privadas hasta que la persona da su permiso y tú las publicas en tu página.',
+      points: [
+        { title: 'El permiso', text: 'Sin permiso no se puede publicar. Queda anotado quién lo registró y cuándo. Si lo quitas, la foto deja de verse en tu página.' },
+        { title: 'Negocios de salud', text: `Para publicar, además debes indicar de quién es la foto. ${vocab.pick('client', 'Ese', 'Esa')} ${vocab.client.toLowerCase()} no se muestra en tu página.` },
+        { title: 'Si se borran sus datos', text: `Al borrar los datos de ${vocab.pick('client', 'un', 'una')} ${vocab.client.toLowerCase()}, sus fotos también se borran.` },
+      ],
+      tasks: [
+        { title: 'Publicar un trabajo', steps: ['Pulsa "Subir foto" y elige el después; el antes es opcional.', 'Indica quién hizo el trabajo.', 'Enciende "La persona dio su permiso" y luego "Mostrar en tu página".', 'Guarda.'] },
+      ],
+    },
+
     '/schedules': {
       summary: `Muestra, por sede, quién atiende cada día de la semana y en qué horas. ${vocab.pick('pro', 'Un', 'Una')} ${p} atiende en una sede cuando tiene horario ahí.`,
       points: [
@@ -155,7 +167,7 @@ export const equipoTopics: HelpTopics = (vocab) => {
         { title: 'RUC', text: 'Tiene 11 dígitos y empieza con 10 (persona) o 20 (empresa). Cada cambio de los datos queda en Auditoría.', perm: 'company.edit' },
         { title: 'Pago vencido', text: 'Si tu plan venció, arriba de cada pantalla y en "Tu plan" ves cuánto debes y cuántos días faltan para quedar en solo lectura.', admin: true },
         { title: 'Avisos de uso', text: 'Al llegar al 80 % de las citas o los WhatsApp del mes sale un aviso amarillo; al llegar al 100 %, uno rojo. Pueden salir varios a la vez.' },
-        { title: 'Planes y límites', text: 'En "Cambiar plan" cada plan muestra sus límites (usuarios, sedes, citas y envíos por WhatsApp al mes). El tope de WhatsApp es de uso: cada mensaje te lo cobra Meta en tu propia cuenta. "Cada año" dice cuántos meses te regala pagar por año.', admin: true },
+        { title: 'Planes y límites', text: 'En "Cambiar plan" cada plan muestra sus límites (usuarios, sedes y citas al mes). WhatsApp no tiene tope: cada mensaje te lo cobra Meta en tu propia cuenta. "Cada año" dice cuántos meses te regala pagar por año.', admin: true },
         { title: 'Pasar a pago anual hoy', text: 'Si pagas cada mes y eliges "Cada año", con tarjeta guardada pasas hoy: se descuenta lo que te queda del mes ya pagado y tu nuevo año empieza hoy.', admin: true },
         { title: 'Bajar de plan', text: 'Si este mes ya pasaste las citas o los envíos por WhatsApp que permite el plan menor, en la prueba no te deja cambiar; si el cambio es para el próximo periodo, te avisa.', admin: true },
         { title: 'Pagos con descuento', text: 'En "Ver pagos", cada periodo pagado dice su estado y cuánto se descontó frente al precio del plan.', admin: true },
@@ -276,6 +288,7 @@ export const equipoTopics: HelpTopics = (vocab) => {
     '/personalization': {
       summary: 'Aquí se cambia cómo se ve tu empresa y qué dicen sus textos: logo, colores, documentos, códigos, palabras, portal y correos. Cómo funciona se cambia en Configuración.',
       points: [
+        { title: 'Mi micrositio', text: 'Ordena y apaga las secciones de tu página, cambia la portada, la oferta y las preguntas, y mira cómo queda antes de guardar. Ahí también cambias el ícono de tu app.' },
         { title: 'Marca y colores', text: 'Sube tu logo; el sistema sugiere colores a partir de él. Elige el color principal, el de acento y el del menú.' },
         { title: 'Documentos', text: 'Logo, pie, firma y sello, y condiciones de los presupuestos, fichas y comprobantes.' },
         { title: 'Códigos', text: 'Las letras de los códigos nuevos, por ejemplo PAC en vez de CLI. Lo ya creado no cambia.' },

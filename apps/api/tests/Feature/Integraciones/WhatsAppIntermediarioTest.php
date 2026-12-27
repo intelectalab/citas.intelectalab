@@ -67,7 +67,7 @@ it('sin el identificador de la cuenta lo dice en vez de fallar', function () {
 
 it('guarda la foto que manda el cliente y el personal la puede ver', function () {
     Http::fake([
-        'https://graph.facebook.com/v21.0/media-77' => Http::response(['url' => 'https://lookaside.fbsbx.com/whatsapp/abc', 'mime_type' => 'image/jpeg']),
+        'https://graph.facebook.com/v27.0/media-77' => Http::response(['url' => 'https://lookaside.fbsbx.com/whatsapp/abc', 'mime_type' => 'image/jpeg']),
         'https://lookaside.fbsbx.com/*' => Http::response('JPEGDATA', 200, ['Content-Type' => 'image/jpeg']),
     ]);
     DB::table('tenant_integrations')->insert(['id' => (string) Str::uuid(), 'tenant_id' => $this->co->tenant->id, 'kind' => 'whatsapp', 'provider' => 'cloud', 'mode' => 'production', 'status' => 'active',
@@ -85,8 +85,8 @@ it('guarda la foto que manda el cliente y el personal la puede ver', function ()
 
 it('el personal manda un PDF: se sube a WhatsApp y se envía con su identificador', function () {
     Http::fake([
-        'https://graph.facebook.com/v21.0/123/media' => Http::response(['id' => 'up-1']),
-        'https://graph.facebook.com/v21.0/123/messages' => Http::response(['messages' => [['id' => 'wamid.pdf']]]),
+        'https://graph.facebook.com/v27.0/123/media' => Http::response(['id' => 'up-1']),
+        'https://graph.facebook.com/v27.0/123/messages' => Http::response(['messages' => [['id' => 'wamid.pdf']]]),
     ]);
     DB::table('tenant_integrations')->insert(['id' => (string) Str::uuid(), 'tenant_id' => $this->co->tenant->id, 'kind' => 'whatsapp', 'provider' => 'cloud', 'mode' => 'production', 'status' => 'active',
         'settings' => json_encode(['phone_number_id' => '123']), 'credentials' => \Illuminate\Support\Facades\Crypt::encryptString(json_encode(['token' => 'EAA', 'app_secret' => 'app-secreto', 'verify_token' => 'v12345678']))]);

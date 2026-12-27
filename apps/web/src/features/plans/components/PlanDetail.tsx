@@ -101,12 +101,12 @@ export default function PlanDetail() {
         </span>
         <span className="min-w-0 space-y-1">
           <span className={`block text-sm ${on ? 'font-semibold text-slate-800' : 'text-slate-500'}`} title={hint}>
-            {label}{!on && <span className="ml-1.5 text-[11px] font-medium">· no incluido</span>}
+            {label}{!on && <span className="ml-1.5 text-xs font-medium">· no incluido</span>}
           </span>
           {list.length > 0 && (
             <span className="flex flex-wrap gap-1" data-module-screens>
               {list.map((screen) => (
-                <span key={screen.name} className={`px-2 py-0.5 text-[11px] rounded-md border ${on ? 'bg-white border-slate-200 text-slate-600' : 'bg-slate-50 border-slate-100 text-slate-500'}`}>
+                <span key={screen.name} className={`px-2 py-0.5 text-xs rounded-md border ${on ? 'bg-white border-slate-200 text-slate-600' : 'bg-slate-50 border-slate-100 text-slate-500'}`}>
                   {screen.name}{screen.needs ? ` (con ${MODULE_LABELS[screen.needs] ?? screen.needs})` : ''}
                 </span>
               ))}
@@ -150,7 +150,7 @@ export default function PlanDetail() {
                   <span className={`px-2.5 py-0.5 text-xs rounded-full font-semibold ${active ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-600'}`}>
                     {active ? 'Activo' : 'Inactivo'}
                   </span>
-                  {plan.code_internal && <span className="px-2 py-0.5 text-[11px] font-mono font-semibold bg-slate-100 text-slate-600 rounded">{plan.code_internal}</span>}
+                  {plan.code_internal && <span className="px-2 py-0.5 text-xs font-mono font-semibold bg-slate-100 text-slate-600 rounded">{plan.code_internal}</span>}
                 </div>
                 <p className="text-xs text-slate-500 font-mono">slug: {plan.slug}</p>
                 {plan.description && <p className="text-sm text-slate-600 max-w-2xl">{plan.description}</p>}
@@ -169,7 +169,7 @@ export default function PlanDetail() {
               ['Orden en la portada', plan.presentation_order ? `#${plan.presentation_order}` : '—'],
             ].map(([label, value]) => (
               <div key={label} className="px-5 py-3.5">
-                <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</span>
+                <span className="block text-xs font-bold text-slate-500">{label}</span>
                 <span className="block text-base font-black text-brand-ink">{value}</span>
               </div>
             ))}
@@ -188,8 +188,8 @@ export default function PlanDetail() {
                   <li key={tenant.id} className="py-2 flex items-center justify-between gap-3">
                     <Link href={`/admin/tenants/${tenant.id}`} className="text-sm font-semibold text-slate-800 hover:text-brand-accent hover:underline truncate">{tenant.name}</Link>
                     <span className="flex items-center gap-1.5 shrink-0">
-                      {tenant.subscription_status === 'trialing' && <span className="px-2 py-0.5 text-[11px] rounded-full font-semibold bg-sky-50 text-sky-700">{SUBSCRIPTION_LABELS.trialing}</span>}
-                      <span className={`px-2 py-0.5 text-[11px] rounded-full font-semibold ${status.className}`}>{status.label}</span>
+                      {tenant.subscription_status === 'trialing' && <span className="px-2 py-0.5 text-xs rounded-full font-semibold bg-sky-50 text-sky-700">{SUBSCRIPTION_LABELS.trialing}</span>}
+                      <span className={`px-2 py-0.5 text-xs rounded-full font-semibold ${status.className}`}>{status.label}</span>
                     </span>
                   </li>
                 );
@@ -205,7 +205,7 @@ export default function PlanDetail() {
             return (
               <div key={limit.key} className={`rounded-3xl border p-5 space-y-2 ${limit.tint}`}>
                 <span className={`inline-flex p-2 rounded-xl ${limit.iconColor}`}>{limit.icon}</span>
-                <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">{limit.label}</span>
+                <span className="block text-xs font-bold text-slate-500">{limit.label}</span>
                 <span className="flex items-center gap-1.5 text-2xl font-black text-brand-ink leading-tight">
                   {text === null ? <><InfinityIcon size={22} /> <span className="text-sm font-semibold text-slate-500">Sin límite</span></> : text}
                 </span>

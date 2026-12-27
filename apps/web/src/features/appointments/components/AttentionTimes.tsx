@@ -44,7 +44,7 @@ function DetailTable({ title, rows, period }: { title: string; rows: DetailRow[]
     <section className={`${cardClass} overflow-hidden`} data-table="detail">
       <div className="px-6 pt-5 pb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider">{title}</h2>
+          <h2 className="text-sm font-extrabold text-brand-ink">{title}</h2>
           <p className="text-xs text-slate-500 font-medium mt-1">Cada atención del periodo, de la más reciente a la más antigua.</p>
         </div>
         {rows.length > 0 && (
@@ -57,7 +57,7 @@ function DetailTable({ title, rows, period }: { title: string; rows: DetailRow[]
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider border-y border-slate-100 bg-slate-50">
+              <tr className="text-left text-xs font-bold text-slate-500 border-y border-slate-100 bg-slate-50">
                 <th className="px-6 py-2.5">Fecha</th>
                 <th className="px-4 py-2.5">{vocab.client}</th>
                 <th className="px-4 py-2.5">{vocab.pro}</th>
@@ -74,7 +74,7 @@ function DetailTable({ title, rows, period }: { title: string; rows: DetailRow[]
                   <td className="px-6 py-3 text-slate-700 whitespace-nowrap">{formatDate(row.starts_at.slice(0, 10), { day: 'numeric', month: 'short' })} · {timeOf(row.starts_at)}</td>
                   <td className="px-4 py-3 font-semibold text-slate-800">{row.customer ? <CustomerLink id={row.customer.id}>{row.customer.name}</CustomerLink> : '—'}</td>
                   <td className="px-4 py-3 text-slate-700">{row.professional ? <ProfessionalLink id={row.professional.id}>{row.professional.name}</ProfessionalLink> : '—'}</td>
-                  <td className="px-4 py-3 text-slate-700">{row.service ?? '—'}{row.branch && <span className="block text-[11px] text-slate-500">{row.branch}</span>}</td>
+                  <td className="px-4 py-3 text-slate-700">{row.service ?? '—'}{row.branch && <span className="block text-xs text-slate-500">{row.branch}</span>}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-slate-800">{row.measured ? formatMinutes(row.actual_minutes) : <span className="text-slate-500">Sin medir</span>}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-slate-600">{formatMinutes(row.planned_minutes)}</td>
                   <td className="px-4 py-3"><Diff minutes={row.diff_minutes} /></td>
@@ -131,7 +131,7 @@ function TimingTable({ title, hint, firstColumn, rows, tableKey, showTotal = fal
     <section className={`${cardClass} overflow-hidden`} data-table={tableKey}>
       <div className="px-6 pt-5 pb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider">{title}</h2>
+          <h2 className="text-sm font-extrabold text-brand-ink">{title}</h2>
           <p className="text-xs text-slate-500 font-medium mt-1">{hint}</p>
         </div>
         {rows.length > 0 && (
@@ -145,7 +145,7 @@ function TimingTable({ title, hint, firstColumn, rows, tableKey, showTotal = fal
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider border-y border-slate-100 bg-slate-50">
+              <tr className="text-left text-xs font-bold text-slate-500 border-y border-slate-100 bg-slate-50">
                 <th className="px-6 py-2.5">{firstColumn}</th>
                 <th className="px-4 py-2.5 text-right">Atenciones</th>
                 <th className="px-4 py-2.5">Tiempo promedio</th>
@@ -164,13 +164,13 @@ function TimingTable({ title, hint, firstColumn, rows, tableKey, showTotal = fal
                         ? <CustomerLink id={row.id}>{row.name}</CustomerLink>
                         : row.name}
                     {best?.id === row.id && tableKey === 'professional' && (
-                      <span className="ml-2 px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 rounded-full" title="Compara cada atención con lo que dura ese mismo servicio con todo el equipo. Solo cuenta a quien tiene al menos 5 atenciones medidas.">Más ágil</span>
+                      <span className="ml-2 px-2 py-0.5 text-xs font-semibold bg-emerald-50 text-emerald-700 rounded-full" title="Compara cada atención con lo que dura ese mismo servicio con todo el equipo. Solo cuenta a quien tiene al menos 5 atenciones medidas.">Más ágil</span>
                     )}
                   </td>
                   <td className="px-4 py-3 text-right text-slate-700 tabular-nums">
                     {row.completed}
                     {row.measured < row.completed && (
-                      <span className="block text-[11px] text-slate-500">{row.measured} {row.measured === 1 ? 'medida' : 'medidas'}</span>
+                      <span className="block text-xs text-slate-500">{row.measured} {row.measured === 1 ? 'medida' : 'medidas'}</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
@@ -316,7 +316,7 @@ export default function AttentionTimes() {
               <div key={card.id} data-metric={card.id} className="bg-white px-4 py-3 rounded-2xl border border-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)]">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{card.title}</span>
+                    <span className="text-xs font-semibold text-slate-500">{card.title}</span>
                     <div className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">{card.value}</div>
                     <span className="block text-xs text-slate-500 mt-0.5">{card.note}</span>
                   </div>

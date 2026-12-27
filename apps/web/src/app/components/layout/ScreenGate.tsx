@@ -7,6 +7,7 @@ import { Lock, MapPinOff, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { MODULE_LABELS } from '@/lib/modules';
 import { useModuleCatalog } from '@/lib/useModuleCatalog';
+import GrowthOffer from '@/features/campaigns/components/GrowthOffer';
 import { screenFor } from './menu';
 
 export default function ScreenGate({ children }: { children: React.ReactNode }) {
@@ -41,6 +42,10 @@ export default function ScreenGate({ children }: { children: React.ReactNode }) 
         </div>
       </div>
     );
+  }
+
+  if (moduleOff && (screen!.module === 'marketing' || screen!.module === 'automations') && can(screen!.perm)) {
+    return <GrowthOffer module={screen!.module} />;
   }
 
   if (moduleOff) {

@@ -609,10 +609,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/integrations/meta-app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aplicación de Meta para conectar WhatsApp, sin mostrar claves */
+        get: operations["getPlatformMetaApp"];
+        /** Guardar la aplicación de Meta */
+        put: operations["savePlatformMetaApp"];
+        post?: never;
+        /** Quitar la aplicación de Meta */
+        delete: operations["deletePlatformMetaApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/meta-app/verify-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crear otra clave de verificación y mostrarla una sola vez */
+        post: operations["newPlatformMetaVerifyToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/whatsapp-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Negocios con WhatsApp conectado y cupo semanal de Meta */
+        get: operations["getWhatsappConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PlatformMetaApp: {
+            message?: string;
+            configured: boolean;
+            active: boolean;
+            app_id: string | null;
+            config_id: string | null;
+            secret_saved: boolean;
+            coexistence: boolean;
+            weekly_limit: number;
+            limits: number[];
+            webhook_url: string;
+            verify_token: string | null;
+            saved_at: string | null;
+        };
+        WhatsAppConnections: {
+            items: {
+                tenant_id: string;
+                company: string;
+                display_phone: string;
+                /** @enum {string} */
+                connection: "embedded" | "manual";
+                /** @enum {string} */
+                state: "disconnected" | "connected" | "needs_card" | "ready" | "error";
+                label: string;
+                reason: string | null;
+            }[];
+            week_used: number;
+            week_limit: number;
+        };
         PlatformIntegrations: {
             ai: {
                 own: {
@@ -962,7 +1044,6 @@ export interface components {
             appointments: number;
             customers: number;
             failed: number;
-            whatsapp_percent?: number | null;
             upsell?: boolean;
             top?: components["schemas"]["LimitUse"] | null;
         };
@@ -975,7 +1056,6 @@ export interface components {
             };
             alerts: components["schemas"]["HealthRow"][];
             upsell?: components["schemas"]["HealthRow"][];
-            whatsapp_alert?: number;
             rows: components["schemas"]["HealthRow"][];
             signals: components["schemas"]["KeyLabel"][];
             idle_days: number;
@@ -1303,6 +1383,7 @@ export interface components {
                 menu: string | null;
                 soft?: string;
                 pair?: boolean;
+                font?: string;
                 made_by: string | null;
                 made_by_url: string | null;
                 logo_url: string | null;
@@ -1330,6 +1411,7 @@ export interface components {
                 background: "brand" | "pattern-dots" | "pattern-grid" | "pattern-waves" | "image";
                 /** @enum {string} */
                 panel_side: "left" | "right";
+                photo_url?: string | null;
                 image_url: string | null;
             };
             maintenance: components["schemas"]["LookMaintenance"] | null;
@@ -1424,6 +1506,7 @@ export interface components {
             body: string;
             params: number;
             reason: string | null;
+            reason_label: string | null;
             submitted_at: string | null;
             synced_at: string | null;
         };
@@ -2498,6 +2581,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformIntegrationStatus"];
+                };
+            };
+        };
+    };
+    getPlatformMetaApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aplicación de Meta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformMetaApp"];
+                };
+            };
+        };
+    };
+    savePlatformMetaApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Guardar la aplicación de Meta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformMetaApp"];
+                };
+            };
+        };
+    };
+    deletePlatformMetaApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quitar la aplicación de Meta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformMetaApp"];
+                };
+            };
+        };
+    };
+    newPlatformMetaVerifyToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Crear otra clave de verificación y mostrarla una sola vez */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformMetaApp"];
+                };
+            };
+        };
+    };
+    getWhatsappConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Negocios con WhatsApp conectado y cupo semanal de Meta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppConnections"];
                 };
             };
         };

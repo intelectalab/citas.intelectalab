@@ -46,7 +46,7 @@ export function BuilderChart({ points, group, time, metric, currency }: BuilderC
     <div className="px-5 sm:px-6 pb-5" data-chart="builder-bars">
       <p className="mb-4 text-xs text-slate-500" data-chart-help>{chartHelp(group, metric.label)}</p>
       <div className="flex">
-        <div className="relative w-16 shrink-0 h-44 text-[11px] text-slate-500 tabular-nums" aria-hidden="true">
+        <div className="relative w-16 shrink-0 h-44 text-xs text-slate-500 tabular-nums" aria-hidden="true">
           {[...new Set(ticks)].map((tick) => (
             <span key={tick} data-chart-tick className="absolute right-2 -translate-y-1/2 whitespace-nowrap" style={{ top: `${((high - tick) / span) * 100}%` }}>{formatMetric(metric, String(tick), currency, tick === 0 || Math.abs(tick) >= 10)}</span>
           ))}
@@ -73,7 +73,7 @@ export function BuilderChart({ points, group, time, metric, currency }: BuilderC
       </div>
       <div className={`flex ${gap} mt-1.5 ml-16`} aria-hidden="true">
         {points.map((point, index) => (
-          <span key={point.key} className="flex-1 min-w-0 flex justify-center text-[11px] text-slate-500 whitespace-nowrap overflow-visible">{index % labelEvery === 0 ? axisLabel(group, point.key) : ''}</span>
+          <span key={point.key} className="flex-1 min-w-0 flex justify-center text-xs text-slate-500 whitespace-nowrap overflow-visible">{index % labelEvery === 0 ? axisLabel(group, point.key) : ''}</span>
         ))}
       </div>
       <p className="mt-3 text-sm font-semibold text-slate-700" data-chart-top aria-live="polite">

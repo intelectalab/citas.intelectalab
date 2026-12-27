@@ -34,7 +34,7 @@ const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4';
 function Kpi({ title, value, hint, alert = false }: { title: string; value: string; hint: string; alert?: boolean }) {
   return (
     <div className={`${card} ${alert ? 'border-rose-200 bg-rose-50/40' : ''}`}>
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</p>
+      <p className="text-xs font-semibold text-slate-500">{title}</p>
       <p className="text-2xl font-black text-brand-ink mt-1">{value}</p>
       <p className="text-xs text-slate-500">{hint}</p>
     </div>

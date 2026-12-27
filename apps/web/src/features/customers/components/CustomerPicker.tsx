@@ -155,7 +155,7 @@ export default function CustomerPicker({ value, onChange, active = true, require
 
   return (
     <div ref={box}>
-      <label htmlFor={chosen || registering !== null ? undefined : `${id}-input`} className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">{vocab.client}{required ? ' *' : ''}</label>
+      <label htmlFor={chosen || registering !== null ? undefined : `${id}-input`} className="block text-xs font-semibold text-slate-600 mb-1.5">{vocab.client}{required ? ' *' : ''}</label>
       {value || draft ? (
         <div className="flex items-center justify-between gap-3 border border-slate-200 rounded-lg px-3.5 py-2.5 bg-slate-50" data-chosen-customer>
           <div className="flex items-start gap-3 min-w-0">
@@ -229,7 +229,7 @@ export default function CustomerPicker({ value, onChange, active = true, require
           </div>
           {listOpen && (
             <div className="mt-1.5 border border-slate-200 rounded-lg max-h-80 overflow-y-auto bg-white" data-customer-list={term ? 'search' : 'recent'}>
-              {!term && rows.length > 0 && !waiting && <p className="px-3.5 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">Últimos atendidos</p>}
+              {!term && rows.length > 0 && !waiting && <p className="px-3.5 pt-2.5 pb-1 text-xs font-bold text-slate-500">Últimos atendidos</p>}
               <div id={`${id}-list`} role="listbox" aria-label={term ? vocab.clients : 'Últimos atendidos'} className={`divide-y divide-slate-100 ${refining ? 'opacity-60' : ''}`}>
                 {rows.map((option, index) => {
                   const pets = (option.dependents ?? []).map((d) => d.name).join(', ');
@@ -253,7 +253,7 @@ export default function CustomerPicker({ value, onChange, active = true, require
                           {!option.phone && !option.last_visit_at && option.code}
                         </span>
                       </span>
-                      {option.group && <span className="shrink-0 max-w-[35%] truncate px-2 py-0.5 rounded-full bg-brand-soft/25 text-brand-ink text-[11px] font-bold">{option.group.label}</span>}
+                      {option.group && <span className="shrink-0 max-w-[35%] truncate px-2 py-0.5 rounded-full bg-brand-soft/25 text-brand-ink text-xs font-bold">{option.group.label}</span>}
                     </div>
                   );
                 })}

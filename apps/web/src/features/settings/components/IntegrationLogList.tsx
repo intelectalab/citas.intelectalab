@@ -31,7 +31,7 @@ export default function IntegrationLogList({ entries, title = 'Registro de conex
 
   return (
     <div className="space-y-2" data-integration-log>
-      <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">{title}</span>
+      <span className="block text-xs font-bold text-slate-600">{title}</span>
       <div className="rounded-xl border border-slate-200 overflow-hidden flex flex-col">
         <PagedList<IntegrationLogEntry>
           items={entries}

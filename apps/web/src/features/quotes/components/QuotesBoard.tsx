@@ -203,7 +203,7 @@ export default function QuotesBoard() {
             <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
               <div className="h-full bg-brand-accent" style={{ width: `${row.progress_percent}%` }} />
             </div>
-            {row.plan && <span className="block text-[11px] text-slate-500">{row.plan.code} · {row.plan.status_label}</span>}
+            {row.plan && <span className="block text-xs text-slate-500">{row.plan.code} · {row.plan.status_label}</span>}
           </div>
         );
       },
@@ -234,7 +234,7 @@ export default function QuotesBoard() {
       cell: (row) => (
         <div className="space-y-1">
           <Badge tone={QUOTE_STATUS_BADGES[row.status]} bold>{row.status_label}</Badge>
-          {row.valid_until && isPending(row) && <span className="block text-[11px] text-slate-500">Vence {formatDate(row.valid_until.slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' })}</span>}
+          {row.valid_until && isPending(row) && <span className="block text-xs text-slate-500">Vence {formatDate(row.valid_until.slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' })}</span>}
         </div>
       ),
     },

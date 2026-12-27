@@ -18,6 +18,7 @@ import { useVocabulary } from '@/hooks/useVocabulary';
 import FormCustomer from './FormCustomer';
 import CustomerPortalAccess, { type PortalAccess } from './CustomerPortalAccess';
 import CustomerStage from './CustomerStage';
+import CustomerTasks from './CustomerTasks';
 import { blockLabel, missesLabel, type OnlineBookingState } from '../onlineBooking';
 import RecordPanel from '@/features/records/components/RecordPanel';
 import CustomerPackages from '@/features/packages/components/CustomerPackages';
@@ -37,7 +38,7 @@ import type { ClientesSchemas } from '@/types/panel';
 type CustomerData = ClientesSchemas['CustomerDetail'];
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
-const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+const smallLabel = 'text-xs font-bold text-slate-500';
 
 const CLICKABLE = ['completed', 'upcoming', 'missed', 'records', 'time'];
 const FOCUS_TITLES: Record<string, string> = { completed: 'Atenciones', upcoming: 'Citas próximas', missed: 'Canceladas y ausencias', time: 'Atenciones con tiempo medido' };
@@ -306,7 +307,7 @@ export default function CustomerDetail() {
             <div data-customer-alert className="flex items-start gap-2.5 p-3 bg-rose-50 border border-rose-200 rounded-xl">
               <AlertTriangle size={16} className="text-rose-600 shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <span className="block text-[11px] font-bold text-rose-700 uppercase tracking-wider">Alerta</span>
+                <span className="block text-xs font-bold text-rose-700">Alerta</span>
                 <p className="text-sm font-semibold text-rose-800 break-words">{customer.alert}</p>
               </div>
             </div>
@@ -326,7 +327,7 @@ export default function CustomerDetail() {
 
           {customer.medical_notes && (
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl">
-              <span className="block text-[11px] font-bold text-amber-700 uppercase tracking-wider">
+              <span className="block text-xs font-bold text-amber-700">
                 {user?.tenant?.rules?.['customers.clinical_fields'] ? 'Antecedentes y observaciones' : 'Observaciones'}
               </span>
               <p className="text-sm text-amber-800 mt-0.5 whitespace-pre-line">{customer.medical_notes}</p>
@@ -353,9 +354,9 @@ export default function CustomerDetail() {
                       <div key={card.id} data-dependent-card={card.id} className="rounded-xl border border-amber-100 bg-amber-50/60 px-3 py-2.5 space-y-1">
                         <span className="block text-sm font-bold text-amber-900">{card.name}</span>
                         {details.filter(Boolean).length > 0 && <span className="block text-xs text-amber-800">{details.filter(Boolean).join(' · ')}</span>}
-                        {card.microchip && <span className="block text-[11px] text-amber-700">Microchip {card.microchip}</span>}
+                        {card.microchip && <span className="block text-xs text-amber-700">Microchip {card.microchip}</span>}
                         {stats && (
-                          <span className="block text-[11px] text-slate-600" data-dependent-stats>
+                          <span className="block text-xs text-slate-600" data-dependent-stats>
                             {stats.appointments} {stats.appointments === 1 ? 'cita' : 'citas'}
                             {stats.last_visit ? ` · Última atención: ${formatDate(dateOf(stats.last_visit), { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
                             {stats.next_appointment ? ` · Próxima cita: ${formatDate(dateOf(stats.next_appointment), { day: 'numeric', month: 'short' })}` : ''}
@@ -424,7 +425,7 @@ export default function CustomerDetail() {
             >
               <span className="flex items-start justify-between gap-2">
                 <span className="block min-w-0">
-                  <span className="block text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{stat.title}</span>
+                  <span className="block text-xs font-semibold text-slate-500">{stat.title}</span>
                   <span className="block mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">{stat.value}</span>
                   <span className="block text-xs text-slate-500 mt-0.5 first-letter:uppercase">{stat.note}</span>
                 </span>
@@ -447,6 +448,8 @@ export default function CustomerDetail() {
         />
 
         {hasModule('packages') && can('packages.view') && <CustomerPackages customerId={customer.id} />}
+
+        <CustomerTasks customerId={customer.id} />
 
         {(can('messages.view') || can('customers.edit')) && (
           <CustomerMessages customer={customer} consents={consents} canView={can('messages.view')} canEditConsents={can('customers.edit')} onConsentsChanged={() => setConsentKey((key) => key + 1)} />

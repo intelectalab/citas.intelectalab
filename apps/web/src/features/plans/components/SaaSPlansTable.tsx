@@ -200,7 +200,7 @@ export default function SaaSPlansTable() {
               {plan.name}
             </Link>
             {!plan.is_public_catalog && (
-              <span data-plan-private className="ml-1.5 px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700 text-[11px] font-semibold align-middle">A medida</span>
+              <span data-plan-private className="ml-1.5 px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700 text-xs font-semibold align-middle">A medida</span>
             )}
             <span className="block text-xs text-slate-500 font-mono">slug: {plan.slug}</span>
             <span className="block text-xs text-slate-600">

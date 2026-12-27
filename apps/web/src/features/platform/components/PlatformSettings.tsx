@@ -13,6 +13,7 @@ import PlatformCurrencies from './PlatformCurrencies';
 import PlatformBilling from './PlatformBilling';
 import PlatformMailCard from './PlatformMailCard';
 import PlatformIntegrationsCard from './PlatformIntegrationsCard';
+import PlatformMetaAppCard from './PlatformMetaAppCard';
 import PlatformIntegrationStatus from './PlatformIntegrationStatus';
 import PlatformPayMethods from './PlatformPayMethods';
 
@@ -300,7 +301,7 @@ export default function PlatformSettings() {
 
       <div hidden={active !== 'estado'} data-platform-section="estado"><PlatformIntegrationStatus /></div>
       <div hidden={active !== 'correo'} data-platform-section="correo"><PlatformMailCard /></div>
-      <div hidden={active !== 'integraciones'} data-platform-section="integraciones"><PlatformIntegrationsCard /></div>
+      <div hidden={active !== 'integraciones'} data-platform-section="integraciones"><PlatformMetaAppCard /><PlatformIntegrationsCard /></div>
       <div hidden={active !== 'medios'} data-platform-section="medios"><PlatformPayMethods /></div>
       <div hidden={active !== 'cobro'} data-platform-section="cobro"><PlatformBilling /></div>
       <div hidden={active !== 'monedas'} data-platform-section="monedas"><PlatformCurrencies /></div>

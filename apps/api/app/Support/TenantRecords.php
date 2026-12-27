@@ -12,6 +12,7 @@ final class TenantRecords
     public const TABLE_BY_PARAM = [
         'appointment'        => 'appointments',
         'automation'         => 'automation_rules',
+        'task'               => 'team_tasks',
         'backup'             => 'backups',
         'survey'             => 'surveys',
         'availability_block' => 'availability_blocks',
@@ -85,6 +86,7 @@ final class TenantRecords
         'api/currency/rates/{rate}'                    => ['rate' => 'exchange_rates'],
         'api/blog-posts/{post}'                        => ['post' => 'blog_posts'],
         'api/blog-posts/{post}/cover'                  => ['post' => 'blog_posts'],
+        'api/work-photos/{photo}'                      => ['photo' => 'work_photos'],
     ];
 
     private static array $tenanted = [];

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Ban, CalendarDays, CalendarRange, ChevronRight, ClipboardList, Loader2, Target, Users } from 'lucide-react';
 import { api } from '@/lib/axios';
@@ -16,9 +16,9 @@ import type { SedesSchemas } from '@/types/panel';
 import type { ConfiguracionSchemas } from '@/types/panel';
 export type MyDayData = ConfiguracionSchemas['MyDayData'];
 
-const cardClass = 'bg-white rounded-tr-[2rem] rounded-bl-[2rem] rounded-tl-md rounded-br-md border border-slate-200/80 shadow-xs p-6';
+const cardClass = 'bg-white rounded-3xl border border-slate-200 p-4 sm:p-5';
 
-export function BlockMyTimeButton({ onSaved }: { onSaved: () => void }) {
+export function BlockMyTimeButton({ onSaved, className }: { onSaved: () => void; className?: string }) {
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<BlockOptions | null>(null);
   const [loading, setLoading] = useState(false);
@@ -40,9 +40,9 @@ export function BlockMyTimeButton({ onSaved }: { onSaved: () => void }) {
         type="button"
         onClick={start}
         data-action="block-my-time"
-        className="bg-white hover:bg-slate-50 text-brand-ink font-semibold px-4 py-2.5 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm text-sm transition-all border border-slate-200 flex items-center gap-2 shadow-2xs cursor-pointer"
+        className={className ?? 'bg-white hover:bg-slate-50 text-brand-ink font-semibold px-4 py-2.5 rounded-lg text-sm transition-colors border border-slate-200 flex items-center gap-2 cursor-pointer'}
       >
-        {loading ? <Loader2 className="w-4 h-4 animate-spin text-brand-accent" /> : <Ban className="w-4 h-4 text-brand-accent" />}
+        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Ban className="w-4 h-4" />}
         Bloquear mi horario
       </button>
       {error && <span className="text-xs text-red-600 font-semibold">{error}</span>}
@@ -51,7 +51,7 @@ export function BlockMyTimeButton({ onSaved }: { onSaved: () => void }) {
   );
 }
 
-export default function MyDay({ data, onOpen, onOpenRecord, onChanged }: { data: MyDayData; onOpen: (id: string) => void; onOpenRecord: (id: string) => void; onChanged: () => void }) {
+export default function MyDay({ data, aside, onOpen, onOpenRecord, onChanged }: { data: MyDayData; aside?: ReactNode; onOpen: (id: string) => void; onOpenRecord: (id: string) => void; onChanged: () => void }) {
   const vocab = useVocabulary();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -84,13 +84,13 @@ export default function MyDay({ data, onOpen, onOpenRecord, onChanged }: { data:
   const { value, goal, progress, commissions } = data.production;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6" data-card="my-day">
-      <div className={`lg:col-span-8 ${cardClass}`}>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start" data-card="my-day">
+      <div className={`lg:col-span-8 order-2 lg:order-1 ${cardClass}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100 mb-5">
-          <h2 className="text-xs font-bold text-brand-ink uppercase tracking-wider flex items-center gap-2">
-            <CalendarDays className="w-4 h-4 text-brand-accent" /> Mis citas de hoy
+          <h2 className="text-base font-bold text-brand-ink flex items-center gap-2">
+            <CalendarDays className="w-4 h-4 text-brand-accent" /> Tu día
           </h2>
-          <span className="text-[11px] text-slate-500 font-medium">
+          <span className="text-xs text-slate-500 font-medium">
             {data.appointments.length} {data.appointments.length === 1 ? 'cita' : 'citas'} · {done} {done === 1 ? 'atendida' : 'atendidas'}
             {data.classes.length > 0 ? ` · ${data.classes.length} ${data.classes.length === 1 ? 'clase' : 'clases'}` : ''}
           </span>
@@ -113,9 +113,9 @@ export default function MyDay({ data, onOpen, onOpenRecord, onChanged }: { data:
                   <div className="w-1 h-8 rounded-full bg-violet-400 shrink-0" />
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-bold text-brand-ink truncate">{g.title}</p>
-                    <p className="text-[11px] text-slate-500 flex items-center gap-1"><Users className="w-3 h-3" /> {g.enrolled} de {g.capacity} inscritos</p>
+                    <p className="text-xs text-slate-500 flex items-center gap-1"><Users className="w-3 h-3" /> {g.enrolled} de {g.capacity} inscritos</p>
                   </div>
-                  <Link href="/classes" className="text-[11px] font-bold text-brand-accent hover:text-brand-ink shrink-0">Ver clase</Link>
+                  <Link href="/classes" className="text-xs font-bold text-brand-accent hover:text-brand-ink shrink-0">Ver clase</Link>
                 </li>
               );
             }
@@ -128,11 +128,11 @@ export default function MyDay({ data, onOpen, onOpenRecord, onChanged }: { data:
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-bold text-brand-ink truncate">
                       <CustomerLink id={a.customer_id}>{a.who ?? vocab.client}</CustomerLink>
-                      <span className={`ml-2 px-2 py-0.5 text-[10px] rounded-md font-semibold ${statusStyle(a.status).badge}`}>{a.status_name}</span>
+                      <span className={`ml-2 px-2 py-0.5 text-xs rounded-md font-semibold ${statusStyle(a.status).badge}`}>{a.status_name}</span>
                     </p>
-                    <p className="text-[11px] text-slate-500 truncate">{[a.service, a.source, a.branch].filter(Boolean).join(' • ')}</p>
+                    <p className="text-xs text-slate-500 truncate">{[a.service, a.source, a.branch].filter(Boolean).join(' • ')}</p>
                     {(a.alert || a.notes) && (
-                      <p className="text-[11px] text-amber-700 font-medium mt-0.5 line-clamp-2" data-note>{[a.alert, a.notes].filter(Boolean).join(' · ')}</p>
+                      <p className="text-xs text-amber-700 font-medium mt-0.5 line-clamp-2" data-note>{[a.alert, a.notes].filter(Boolean).join(' · ')}</p>
                     )}
                   </div>
                 </div>
@@ -143,7 +143,7 @@ export default function MyDay({ data, onOpen, onOpenRecord, onChanged }: { data:
                       disabled={busy !== null}
                       onClick={() => advance(a.id, a.advance!.to)}
                       data-advance={a.advance.to}
-                      className="px-3 py-1.5 bg-brand hover:bg-brand-hover text-white text-[11px] font-bold rounded-lg transition-all disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5"
+                      className="px-3 py-1.5 bg-brand hover:bg-brand-hover text-white text-xs font-bold rounded-lg transition-all disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5"
                     >
                       {busy === a.id && <Loader2 className="w-3 h-3 animate-spin" />}
                       {a.advance.label}
@@ -154,7 +154,7 @@ export default function MyDay({ data, onOpen, onOpenRecord, onChanged }: { data:
                       type="button"
                       onClick={() => { setError(''); onOpenRecord(a.id); }}
                       data-open-record={a.id}
-                      className="px-3 py-1.5 bg-white hover:bg-slate-50 text-brand-ink text-[11px] font-bold rounded-lg border border-slate-200 transition-all cursor-pointer inline-flex items-center gap-1.5"
+                      className="px-3 py-1.5 bg-white hover:bg-slate-50 text-brand-ink text-xs font-bold rounded-lg border border-slate-200 transition-all cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <ClipboardList className="w-3 h-3 text-brand-accent" /> {a.record_done ? 'Ficha' : 'Llenar ficha'}
                     </button>
@@ -175,7 +175,8 @@ export default function MyDay({ data, onOpen, onOpenRecord, onChanged }: { data:
         </ul>
       </div>
 
-      <div className="lg:col-span-4 space-y-6">
+      <div className="lg:col-span-4 space-y-5 order-1 lg:order-2">
+        {aside}
         <div className={cardClass} data-card="my-production">
           <h3 className="font-bold text-brand-ink text-sm flex items-center gap-2 pb-4 border-b border-slate-100 mb-4">
             <Target className="w-4 h-4 text-brand-accent" /> Mi producción del mes
@@ -183,15 +184,15 @@ export default function MyDay({ data, onOpen, onOpenRecord, onChanged }: { data:
           <span className="block text-3xl font-extrabold text-brand-ink tracking-tight">{formatMoney(value, null, 0)}</span>
           {goal ? (
             <>
-              <p className="text-[11px] text-slate-500 mt-1">Meta {formatMoney(goal, null, 0)} · {progress}%</p>
+              <p className="text-xs text-slate-500 mt-1">Meta {formatMoney(goal, null, 0)} · {progress}%</p>
               <div className="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress ?? 0}>
                 <div className={`h-full rounded-full ${(progress ?? 0) < 50 ? 'bg-amber-400' : 'bg-emerald-500'}`} style={{ width: `${progress ?? 0}%` }} />
               </div>
             </>
           ) : (
-            <p className="text-[11px] text-slate-500 mt-1">Aún no tienes una meta del mes.</p>
+            <p className="text-xs text-slate-500 mt-1">Aún no tienes una meta del mes.</p>
           )}
-          <p className="text-[11px] text-slate-500 mt-3">Suma lo atendido y los productos que vendiste este mes.</p>
+          <p className="text-xs text-slate-500 mt-3">Suma lo atendido y los productos que vendiste este mes.</p>
           {commissions !== null && commissions !== undefined && (
             <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between gap-3" data-my-commissions>
               <span className="text-sm text-slate-600">Mis comisiones del mes</span>
@@ -208,9 +209,9 @@ export default function MyDay({ data, onOpen, onOpenRecord, onChanged }: { data:
             {data.next_days.map((d) => (
               <li key={d.day} data-next-day={d.day}>
                 <Link href={`/agenda?fecha=${d.day.slice(0, 10)}`} className="block bg-slate-50 hover:bg-brand-soft/10 rounded-xl border border-slate-200/60 px-2 py-2.5 text-center transition-colors">
-                  <span className="block text-[10px] text-slate-500 font-semibold uppercase">{formatDate(d.day, { weekday: 'short', day: 'numeric' })}</span>
+                  <span className="block text-xs text-slate-500 font-semibold">{formatDate(d.day, { weekday: 'short', day: 'numeric' })}</span>
                   <span className="block text-xl font-extrabold text-brand-ink">{d.count}</span>
-                  <span className="block text-[10px] text-slate-500">{d.count === 1 ? 'cita' : 'citas'}</span>
+                  <span className="block text-xs text-slate-500">{d.count === 1 ? 'cita' : 'citas'}</span>
                 </Link>
               </li>
             ))}

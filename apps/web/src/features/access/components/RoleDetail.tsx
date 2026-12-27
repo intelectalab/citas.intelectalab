@@ -182,7 +182,7 @@ export default function RoleDetail() {
             )}
 
             <div className="space-y-2 pt-1" data-card="scope">
-              <span className="block text-[11px] font-bold text-slate-500">Qué ve quien tiene este rol</span>
+              <span className="block text-xs font-bold text-slate-500">Qué ve quien tiene este rol</span>
               <div className="grid gap-2" role="radiogroup" aria-label="Qué ve">
                 {SCOPE_OPTIONS
                   .filter((option) => (role.slug === 'professional' ? option.id === 'own' : role.locked ? option.id === 'tenant' : option.id !== 'own'))
@@ -265,7 +265,7 @@ export default function RoleDetail() {
           </div>
 
           <div className="border-t border-slate-100 flex flex-col scroll-mt-4" data-card="people">
-            <span className="block px-5 pt-3 text-[11px] font-bold text-slate-500">Quiénes lo tienen ({users.length})</span>
+            <span className="block px-5 pt-3 text-xs font-bold text-slate-500">Quiénes lo tienen ({users.length})</span>
             <PagedList
               items={users}
               empty="Nadie tiene este rol todavía."
@@ -276,8 +276,8 @@ export default function RoleDetail() {
                     <UserLink id={person.id} className="block text-sm font-semibold text-slate-800 truncate">{person.name}</UserLink>
                     <span className="block text-xs text-slate-500 truncate">{person.email}</span>
                   </div>
-                  {person.is_owner && <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-brand-soft/25 text-brand-ink">Dueño</span>}
-                  {person.status !== 'active' && <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-rose-50 text-rose-600">Desactivado</span>}
+                  {person.is_owner && <span className="px-1.5 py-0.5 text-xs font-bold rounded-md bg-brand-soft/25 text-brand-ink">Dueño</span>}
+                  {person.status !== 'active' && <span className="px-1.5 py-0.5 text-xs font-bold rounded-md bg-rose-50 text-rose-600">Desactivado</span>}
                 </li>
               )}
             />
@@ -300,7 +300,7 @@ export default function RoleDetail() {
               >
                 <span className="flex items-start justify-between gap-2">
                   <span className="block min-w-0">
-                    <span className="block text-[11px] font-semibold text-slate-500">{stat.title}</span>
+                    <span className="block text-xs font-semibold text-slate-500">{stat.title}</span>
                     <span className="block mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900" data-stat-value>{stat.value}</span>
                     <span className="block text-xs text-slate-500 mt-0.5">{stat.note}</span>
                   </span>

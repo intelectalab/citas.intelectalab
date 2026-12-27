@@ -174,7 +174,7 @@ const TYPE_SCHEMA: Record<string, string> = {
   fitness: 'ExerciseGym',
 };
 
-export function schemaType(card: MarketCard): string {
+export function schemaType(card: Pick<MarketCard, 'business_type_slug' | 'business_group_slug'>): string {
   if (card.business_type_slug && TYPE_SCHEMA[card.business_type_slug]) return TYPE_SCHEMA[card.business_type_slug];
   const group = card.business_group_slug ?? '';
   if (group.includes('salud')) return 'MedicalClinic';

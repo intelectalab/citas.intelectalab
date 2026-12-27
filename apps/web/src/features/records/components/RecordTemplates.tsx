@@ -170,7 +170,7 @@ export default function RecordTemplates() {
                     ].map(([value, label]) => (
                       <div key={String(label)} className="bg-slate-50 border border-slate-100 rounded-xl py-2">
                         <span className="block text-lg font-extrabold text-slate-900">{value}</span>
-                        <span className="block text-[11px] font-medium text-slate-500">{label}</span>
+                        <span className="block text-xs font-medium text-slate-500">{label}</span>
                       </div>
                     ))}
                   </div>

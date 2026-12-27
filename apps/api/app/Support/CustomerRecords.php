@@ -155,11 +155,19 @@ class CustomerRecords
             ReviewPhoto::remove((string) $customer->tenant_id, $survey);
         }
 
+        WorkPhotos::forgetCustomer($id);
+
         $conversations = DB::table('whatsapp_conversations')->where('customer_id', $id)->pluck('id');
 
         if ($conversations->isNotEmpty()) {
-            DB::table('whatsapp_conversations')->whereIn('id', $conversations)->update(['phone' => null, 'contact_name' => null, 'email' => null, 'subject' => null]);
-            DB::table('whatsapp_messages')->whereIn('conversation_id', $conversations)->update(['body' => self::ERASED]);
+            DB::table('whatsapp_conversations')->whereIn('id', $conversations)->update(['phone' => null, 'contact_name' => null, 'email' => null, 'subject' => null, 'external_id' => null, 'source_detail' => null, 'handoff_reason' => null, 'handoff_summary' => null]);
+            DB::table('conversation_notes')->whereIn('conversation_id', $conversations)->where('kind', 'note')->update(['body' => self::ERASED]);
+
+            foreach (DB::table('whatsapp_messages')->whereIn('conversation_id', $conversations)->whereNotNull('media_path')->pluck('media_path') as $path) {
+                Files::disk()->delete($path);
+            }
+
+            DB::table('whatsapp_messages')->whereIn('conversation_id', $conversations)->update(['body' => self::ERASED, 'media_path' => null, 'media_mime' => null, 'media_name' => null]);
             DB::table('assistant_logs')->whereIn('conversation_id', $conversations)->update(['question' => null, 'reply' => null]);
         }
     }

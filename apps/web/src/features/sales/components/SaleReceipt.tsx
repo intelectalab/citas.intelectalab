@@ -70,7 +70,7 @@ export default function SaleReceipt({ source = 'staff' }: { source?: 'staff' | '
               <div className={`${row} text-base font-extrabold pt-1`}><dt>Total devuelto</dt><dd className="tabular-nums">{money(Number(note.total), sale?.currency)}</dd></div>
               <div className={row}><dt>Devuelto por</dt><dd>{refund.method_label}</dd></div>
             </dl>
-            <footer className="mt-5 text-center text-[11px] text-slate-600 space-y-1">
+            <footer className="mt-5 text-center text-xs text-slate-600 space-y-1">
               <p>{note.simulated ? 'Documento de prueba: no se envió a SUNAT y no tiene validez tributaria.' : note.sunat_status === 'not_applicable' ? 'Documento interno. No es un comprobante de pago electrónico.' : SUNAT_LABELS[note.sunat_status]}</p>
             </footer>
           </div>
@@ -128,7 +128,7 @@ export default function SaleReceipt({ source = 'staff' }: { source?: 'staff' | '
           {(sale.refunded ?? 0) > 0 && <div className={`${row} font-bold`}><span>Devuelto</span><span className="tabular-nums">− {money(sale.refunded, sale?.currency)}</span></div>}
         </div>
 
-        <footer className="mt-5 text-center text-[11px] text-slate-600 space-y-1">
+        <footer className="mt-5 text-center text-xs text-slate-600 space-y-1">
           {invoice && (
             <p data-sunat>
               {invoice.simulated

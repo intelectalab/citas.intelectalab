@@ -13,6 +13,7 @@ import { Pager, usePaged } from '@/app/components/common/Pager';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { apiError } from '@/features/appointments/appointments';
+import PlatformMicrositeCard from '@/features/microsite/panel/PlatformMicrositeCard';
 import Stars from './Stars';
 import ReviewPhotoThumb from './ReviewPhotoThumb';
 import { shortDate, type PlatformListing, type PlatformMarketplaceData, type PlatformReport } from './types';
@@ -170,6 +171,8 @@ export default function PlatformMarketplace() {
           {progress.reached && <p className="text-xs font-semibold text-emerald-700" data-progress-reached>Meta alcanzada.</p>}
         </div>
       </section>
+
+      <PlatformMicrositeCard canEdit={isAdmin} />
 
       <section className={cardClass} data-marketplace-reports>
         <div className="flex items-center justify-between gap-3">

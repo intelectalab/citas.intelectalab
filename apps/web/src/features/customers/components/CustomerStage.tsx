@@ -14,7 +14,7 @@ import { AUTO_STAGE, STAGE_SOURCE, stageOf, type BoardInfo, type StageChange } f
 import type { ClientesSchemas } from '@/types/panel';
 type StageData = ClientesSchemas['StageData'];
 
-const smallLabel = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+const smallLabel = 'text-xs font-bold text-slate-500';
 
 const readableOnWhite = (color: string) => (/^#[0-9a-f]{6}$/i.test(color) ? darkenUntil(color, '#FFFFFF', 4.6) : color);
 

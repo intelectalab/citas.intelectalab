@@ -22,7 +22,7 @@ interface Props {
 }
 
 const box = 'rounded-2xl border border-slate-200 p-4 space-y-2';
-const title = 'text-xs font-bold uppercase tracking-wider text-slate-500';
+const title = 'text-xs font-bold text-slate-500';
 
 export default function BusinessTypeChangePreview({ tenantId, businessTypeId, installTemplate, open, busy, onClose, onConfirm }: Props) {
   const [preview, setPreview] = useState<Preview | null>(null);

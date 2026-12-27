@@ -18,13 +18,13 @@ import type { ComisionesSchemas } from '@/types/panel';
 import FormCommissionRule from './FormCommissionRule';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden';
-const th = 'text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider border-y border-slate-100 bg-slate-50';
+const th = 'text-left text-xs font-bold text-slate-500 border-y border-slate-100 bg-slate-50';
 
 function SectionHead({ number, title, hint, action }: { number?: number; title: string; hint: string; action?: React.ReactNode }) {
   return (
     <div className="px-6 pt-5 pb-3 flex flex-wrap items-start justify-between gap-3">
       <div className="max-w-3xl">
-        <h2 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider flex items-center gap-2">
+        <h2 className="text-sm font-extrabold text-brand-ink flex items-center gap-2">
           {number !== undefined && <span className="w-6 h-6 rounded-full bg-brand text-white text-xs flex items-center justify-center">{number}</span>}
           {title}
         </h2>

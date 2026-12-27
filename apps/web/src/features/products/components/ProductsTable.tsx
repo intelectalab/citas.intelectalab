@@ -246,13 +246,13 @@ export default function ProductsTable() {
     return (
       <div key={`stock-${product.id}`} className="space-y-1">
         <Badge tone={tone} nowrap>{info.out ? `Agotado (${formatUnits(info.quantity)})` : `${formatUnits(info.quantity)} u.`}</Badge>
-        {info.inTransit > 0 && <span className="block text-[11px] font-semibold text-amber-600">+{formatUnits(info.inTransit)} en tránsito</span>}
+        {info.inTransit > 0 && <span className="block text-xs font-semibold text-amber-600">+{formatUnits(info.inTransit)} en tránsito</span>}
         {perBranch && (
           <span className="flex flex-wrap gap-1">
             {warehouses.map((w) => {
               const qty = info.source.stocks[w.id]?.quantity ?? 0;
               return (
-                <span key={w.id} className="inline-flex gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-600 tabular-nums">
+                <span key={w.id} className="inline-flex gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs text-slate-600 tabular-nums">
                   {w.branch_name}: <strong className={qty <= 0 ? 'text-red-600' : 'text-brand-ink'}>{formatUnits(qty)}</strong>
                 </span>
               );
@@ -287,7 +287,7 @@ export default function ProductsTable() {
       cell: (product) => (
         <span key={`price-${product.id}`} className="text-sm font-semibold text-slate-800 tabular-nums">
           {money(product.price, product.currency)}
-          {taxBadge(product) && <span className="ml-1 text-[11px] font-medium text-amber-700" data-tax-badge>{taxBadge(product)}</span>}
+          {taxBadge(product) && <span className="ml-1 text-xs font-medium text-amber-700" data-tax-badge>{taxBadge(product)}</span>}
           {withStock && (product.cost ?? 0) > 0 && <span className="block text-xs font-normal text-slate-500">Costo {money(product.cost ?? 0, product.currency)}</span>}
         </span>
       ),

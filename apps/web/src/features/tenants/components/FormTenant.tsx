@@ -97,7 +97,7 @@ export const rucCheck = (ruc: string) => {
 
 const inputClass =
   'w-full text-sm border border-slate-200 rounded-lg px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand text-slate-800';
-const sectionClass = 'text-[11px] font-bold uppercase tracking-wider text-slate-500 pt-5 mt-2 border-t border-slate-100';
+const sectionClass = 'text-xs font-bold text-slate-500 pt-5 mt-2 border-t border-slate-100';
 
 export default function FormTenant({
   isOpen,
@@ -242,7 +242,7 @@ export default function FormTenant({
                 options={rubroOptions(businessTypes)}
               />
               {selectedType && (
-                <p className="text-[11px] text-slate-500 mt-1.5">
+                <p className="text-xs text-slate-500 mt-1.5">
                   Empieza con {(selectedType.template?.categories ?? []).reduce((total: number, category: any) => total + (category.services?.length ?? 0), 0)} servicios
                   {selectedType.template?.record_template?.name ? ` y la ficha "${selectedType.template.record_template.name}"` : ''}
                   {(selectedType.template?.rooms ?? []).length ? `, ${(selectedType.template.rooms ?? []).length} salas o equipos` : ''}
@@ -361,7 +361,7 @@ export default function FormTenant({
                   <input type="time" aria-label="Hora de cierre" value={formData.hours?.closes ?? '19:00'} onChange={(e) => set('hours', { ...(formData.hours ?? EMPTY_FORM.hours!), closes: e.target.value })} className={inputClass} />
                 </div>
               </div>
-              <span className="text-[10px] text-slate-500 mt-1 block">La empresa lo puede cambiar después en Sedes.</span>
+              <span className="text-xs text-slate-500 mt-1 block">La empresa lo puede cambiar después en Sedes.</span>
               {error && errorKey?.startsWith('hours') && <p className="mt-1 text-xs font-medium text-rose-600" data-field-error={errorKey}>{error}</p>}
             </div>
 
@@ -393,7 +393,7 @@ export default function FormTenant({
             <div>
               <label className={labelClass}>Correo del administrador *</label>
               <input type="email" required maxLength={190} value={formData.admin_email} onChange={(e) => set('admin_email', e.target.value)} className={inputClass} placeholder="admin@empresa.com" />
-              <span className="text-[10px] text-slate-500 mt-1 block">Será el dueño de la cuenta. Le llegará un correo para crear su contraseña (si el correo de la plataforma no funciona, verás una contraseña temporal al crear).</span>
+              <span className="text-xs text-slate-500 mt-1 block">Será el dueño de la cuenta. Le llegará un correo para crear su contraseña (si el correo de la plataforma no funciona, verás una contraseña temporal al crear).</span>
             </div>
 
             <label className="flex items-start gap-2.5 cursor-pointer pt-2">
@@ -469,7 +469,7 @@ export default function FormTenant({
 
         {preview && !isEditing && (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-sm" data-tenant-preview>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Así quedará la empresa</p>
+            <p className="text-xs font-bold text-slate-500">Así quedará la empresa</p>
             <div>
               <p className="font-semibold text-slate-800">{preview.company.name}</p>
               <p className="text-xs text-slate-500">{preview.company.legal_name} · RUC {preview.company.tax_id}</p>

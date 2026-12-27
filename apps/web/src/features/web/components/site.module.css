@@ -1,0 +1,59 @@
+.wall { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 190px; grid-auto-flow: dense; gap: 12px; }
+.wall > li { position: relative; }
+.wall > .big { grid-column: span 2; grid-row: span 2; }
+.wall > .call { grid-column: span var(--wide); }
+.wall a.cell { position: relative; display: block; height: 100%; overflow: hidden; border-radius: 10px; background: var(--d); }
+.cell img { width: 100%; height: 100%; }
+.cell .strip { position: absolute; left: 0; bottom: 0; right: 0; padding: 9px 14px 10px; background: var(--a); color: var(--at); font-size: 15px; line-height: 1.25; font-weight: 600; }
+.big .strip { right: auto; max-width: calc(100% - 22px); padding: 14px 20px 16px; border-top-right-radius: 10px; font-size: 26px; letter-spacing: -.02em; }
+.strip small { display: block; margin-top: 3px; font-size: 15px; font-weight: 400; letter-spacing: 0; }
+
+.mosaic { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 270px; grid-auto-flow: dense; gap: 12px; }
+.mosaic > li:first-child { grid-column: span 2; grid-row: span 2; }
+.mosaic > li:last-child:not(:first-child) { grid-column: span var(--last, 1); }
+.mosaic.even > li:not(:first-child) { grid-column: span 2; }
+.mosaic.four > li { grid-column: auto; grid-row: auto; }
+.tile { position: relative; display: block; height: 100%; overflow: hidden; border-radius: 10px; background: var(--d); }
+.tile img { width: 100%; height: 100%; transition: transform .5s cubic-bezier(.2, .7, .2, 1); }
+.sign { position: absolute; left: 0; bottom: 0; max-width: calc(100% - 22px); padding: 12px 18px 13px; border-top-right-radius: 10px; background: var(--a); color: var(--at); }
+.sign b { display: block; font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+.sign > span { display: block; margin-top: 2px; font-size: 15px; line-height: 1.35; }
+.mosaic:not(.four) > li:first-child .sign { padding: 20px 26px 22px; }
+.mosaic:not(.four) > li:first-child .sign b { font-size: clamp(28px, 3.4vw, 42px); line-height: 1.05; letter-spacing: -.025em; }
+.sign > .more { display: grid; grid-template-rows: 0fr; margin: 0; transition: grid-template-rows .28s ease; }
+.more > span { overflow: hidden; font-weight: 600; }
+.more i { display: block; padding-top: 6px; font-style: normal; }
+.tile:focus-visible .more { grid-template-rows: 1fr; }
+@media (hover: hover) {
+  .tile:hover .more { grid-template-rows: 1fr; }
+  .tile:hover img { transform: scale(1.045); }
+}
+
+.board { display: grid; grid-template-columns: 6.5rem repeat(18, minmax(2.5rem, 1fr)); gap: 8px 4px; min-width: 56rem; align-items: stretch; }
+.board .slot { grid-column: var(--from) / var(--to); min-width: 0; min-height: 56px; padding: 7px 10px; border-radius: 8px; font-size: 13px; line-height: 1.35; }
+.slot b, .slot span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 1023px) {
+  .wall { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wall > .call { grid-column: span var(--medium); }
+  .mosaic, .mosaic.four { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 230px; }
+  .mosaic > li:first-child { grid-row: span 1; }
+  .mosaic > li:last-child:not(:first-child) { grid-column: span var(--last-small, 1); }
+  .mosaic.even > li:not(:first-child) { grid-column: span 1; }
+}
+@media (max-width: 640px) {
+  .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 170px; gap: 8px; }
+  .wall > .big { grid-row: span 1; }
+  .wall > .call { grid-column: span var(--small); }
+  .big .strip { padding: 10px 14px 11px; font-size: 20px; }
+  .strip small { display: none; }
+  .cell .strip { padding-inline: 11px; }
+  .mosaic, .mosaic.four { grid-auto-rows: 212px; gap: 8px; }
+  .sign { padding: 9px 11px 10px; }
+  .sign b { font-size: 17px; }
+  .sign > span { font-size: 14px; line-height: 1.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile img, .more { transition: none !important; }
+  .tile:hover img { transform: none; }
+}

@@ -22,6 +22,7 @@ class PlatformWhatsApp
         'purge'    => 'Aviso de borrado de datos',
         'demo'     => 'Pedido de demostración (al equipo)',
         'proposal' => 'Propuesta para un interesado',
+        'weekly'   => 'Resumen de la semana (al dueño)',
     ];
 
     private static ?array $loaded = null;

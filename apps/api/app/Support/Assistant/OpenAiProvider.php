@@ -5,7 +5,7 @@ namespace App\Support\Assistant;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
-class OpenAiProvider extends LlmProvider
+class OpenAiProvider extends LlmProvider implements Classifier
 {
     public function key(): string
     {
@@ -79,6 +79,21 @@ class OpenAiProvider extends LlmProvider
         }
 
         return ['text' => '', 'reason' => 'El asistente dio demasiadas vueltas sin responder.'];
+    }
+
+    public function classify(string $instructions, string $text): string
+    {
+        $data = $this->request(['messages' => [['role' => 'system', 'content' => $instructions], ['role' => 'user', 'content' => $text]], 'max_completion_tokens' => 2000]);
+
+        return (string) ($data['choices'][0]['message']['content'] ?? '');
+    }
+
+    public function write(string $system, string $prompt): string
+    {
+        self::takeTime();
+        $data = $this->request(['messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $prompt]], 'max_completion_tokens' => 8000]);
+
+        return (string) ($data['choices'][0]['message']['content'] ?? '');
     }
 
     public function ping(): array

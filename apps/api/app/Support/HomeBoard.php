@@ -4,9 +4,13 @@ namespace App\Support;
 
 use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
+use App\Models\CareRecord;
 use App\Models\Professional;
+use App\Models\Recall;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Models\WaitlistEntry;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -22,6 +26,8 @@ class HomeBoard
         'chatbot' => 'Asistente',
         'whatsapp' => 'WhatsApp',
     ];
+
+    private const OPEN_STEPS = [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED, AppointmentFlow::CHECKED_IN, AppointmentFlow::IN_PROGRESS];
 
     public const ADVANCE = [
         AppointmentFlow::PENDING     => AppointmentFlow::CONFIRMED,
@@ -52,6 +58,102 @@ class HomeBoard
     {
         return DB::table('sale_items as i')->join('sales as s', 's.id', '=', 'i.sale_id')
             ->where('s.tenant_id', $tenant->id)->where('s.status', '!=', 'void')->whereNotNull('i.appointment_id')->select('i.appointment_id');
+    }
+
+    public static function pending(Tenant $tenant, User $user, ?string $own, ?string $limit, Carbon $now, int $days = 30): array
+    {
+        $timezone = $tenant->zone();
+        $dayStart = $now->copy()->startOfDay();
+        $dayEnd = $dayStart->copy()->addDay();
+        $monthAgo = $dayStart->copy()->subDays($days - 1);
+        $appointments = fn (): Builder => Appointment::where('appointments.tenant_id', $tenant->id)
+            ->when($own, fn ($q) => $q->where('appointments.professional_id', $own))
+            ->when($limit, fn ($q, $id) => $q->where('appointments.branch_id', $id));
+        $between = fn (Builder $q, Carbon $from, Carbon $to): Builder => $q->where('appointments.starts_at', '>=', $from->toIso8601String())->where('appointments.starts_at', '<', $to->toIso8601String());
+
+        $toConfirm = $between($appointments(), $now, $dayEnd->copy()->addDay())->where('status', AppointmentFlow::PENDING)->count();
+        $unclosed = $between($appointments(), $monthAgo, $now)->whereIn('status', self::OPEN_STEPS)->where('ends_at', '<', $now->copy()->subHour()->toIso8601String())->count();
+
+        $pending = [
+            ['key' => 'to_confirm', 'count' => $toConfirm, 'href' => '/appointments'],
+            ['key' => 'unclosed', 'count' => $unclosed, 'href' => '/appointments'],
+            ['key' => 'blocked', 'count' => self::blockedAppointments($appointments(), $now, $timezone), 'href' => '/blocks'],
+            ['key' => 'recalls', 'count' => Recall::where('tenant_id', $tenant->id)->whereIn('status', ['pending', 'notified'])
+                ->where('due_date', '<', $dayStart->toDateString())->when($own, fn ($q) => $q->where('professional_id', $own))->count(), 'href' => '/recalls'],
+            ['key' => 'waitlist', 'count' => WaitlistEntry::where('tenant_id', $tenant->id)->where('status', 'waiting')
+                ->when($own, fn ($q) => $q->where('professional_id', $own))->count(), 'href' => '/waitlist'],
+        ];
+
+        if ($tenant->hasModule('records')) {
+            $pending[] = ['key' => 'draft_records', 'count' => CareRecord::where('tenant_id', $tenant->id)->where('status', CareRecord::DRAFT)
+                ->when($own, fn ($q) => $q->where('professional_id', $own))->count(), 'href' => '/records'];
+        }
+
+        if ($tenant->hasModule('walkin') && $user->allows('walkin.view')) {
+            $pending[] = [
+                'key'   => 'walkin',
+                'count' => \App\Models\WalkinEntry::where('tenant_id', $tenant->id)
+                    ->where('status', \App\Models\WalkinEntry::WAITING)
+                    ->whereBetween('arrived_at', [$dayStart->copy()->utc(), $dayEnd->copy()->utc()])
+                    ->when($limit, fn ($q, $id) => $q->where('branch_id', $id))
+                    ->when($own, fn ($q) => $q->where(fn ($sub) => $sub->whereNull('professional_id')->orWhere('professional_id', $own)))
+                    ->count(),
+                'href'  => '/walkin',
+            ];
+        }
+
+        if ($tenant->hasModule('inventory') && ($user->allows('products.view') || $user->allows('inventory.view')) && AppointmentFlow::rule($tenant, 'inventory.alert_min_stock')) {
+            $pending[] = [
+                'key'   => 'low_stock',
+                'count' => DB::table('stock_balances as sb')
+                    ->join('products as p', 'p.id', '=', 'sb.product_id')
+                    ->join('warehouses as w', 'w.id', '=', 'sb.warehouse_id')
+                    ->where('sb.tenant_id', $tenant->id)
+                    ->where('p.track_stock', true)->where('p.status', 'active')->whereNull('p.deleted_at')
+                    ->where('p.min_stock', '>', 0)->whereColumn('sb.quantity', '<=', 'p.min_stock')
+                    ->when($limit, fn ($q, $id) => $q->where('w.branch_id', $id))
+                    ->count(),
+                'href'  => '/products',
+            ];
+        }
+
+        $needs = ['to_confirm' => 'agenda.view', 'unclosed' => 'agenda.view', 'blocked' => 'agenda.view', 'recalls' => 'recalls.view', 'waitlist' => 'waitlist.view', 'draft_records' => 'records.view'];
+        $pending = array_values(array_filter($pending, fn (array $item) => !isset($needs[$item['key']]) || $user->allows($needs[$item['key']])));
+
+        return array_merge($pending, self::attention($tenant, $user, $own, $limit, $now));
+    }
+
+    private static function blockedAppointments(Builder $query, Carbon $now, string $timezone): int
+    {
+        return $query->where('appointments.starts_at', '>=', $now->toIso8601String())
+            ->whereIn('appointments.status', [AppointmentFlow::PENDING, AppointmentFlow::CONFIRMED])
+            ->where(function ($q) use ($timezone) {
+                $q->whereExists(fn ($sub) => $sub->from('availability_blocks as b')
+                    ->whereColumn('b.tenant_id', 'appointments.tenant_id')
+                    ->where(fn ($w) => $w->whereNull('b.professional_id')->orWhereColumn('b.professional_id', 'appointments.professional_id'))
+                    ->where(fn ($w) => $w->whereNull('b.branch_id')->orWhereColumn('b.branch_id', 'appointments.branch_id'))
+                    ->whereColumn('b.starts_at', '<', 'appointments.ends_at')
+                    ->whereColumn('b.ends_at', '>', 'appointments.starts_at'));
+
+                $q->orWhereExists(fn ($sub) => $sub->from('holidays as h')
+                    ->whereColumn('h.tenant_id', 'appointments.tenant_id')
+                    ->where('h.closed', true)
+                    ->where(fn ($w) => $w->whereNull('h.branch_id')->orWhereColumn('h.branch_id', 'appointments.branch_id'))
+                    ->whereRaw('h.date = (appointments.starts_at AT TIME ZONE ?)::date', [$timezone]));
+            })
+            ->count();
+    }
+
+    public static function collected(string $tenantId, string $currency, ?string $branchId, Carbon $from, Carbon $to): float
+    {
+        return round((float) DB::table('payments')
+            ->where('tenant_id', $tenantId)
+            ->whereIn('status', ['confirmed', 'refunded'])
+            ->where('currency', $currency)
+            ->when($branchId, fn ($q, $id) => $q->where('branch_id', $id))
+            ->whereRaw('coalesce(confirmed_at, created_at) >= ?', [$from->copy()->utc()->toIso8601String()])
+            ->whereRaw('coalesce(confirmed_at, created_at) < ?', [$to->copy()->utc()->toIso8601String()])
+            ->sum('amount'), 2);
     }
 
     public static function attention(Tenant $tenant, User $user, ?string $own, ?string $limit, Carbon $now): array

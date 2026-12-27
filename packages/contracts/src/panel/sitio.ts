@@ -324,7 +324,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Un artículo para editarlo */
+        get: operations["adminWebPostShow"];
         /** Cambia un artículo */
         put: operations["adminWebPostUpdate"];
         post?: never;
@@ -632,10 +633,368 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Página de demostración con sus días y horarios */
+        get: operations["webDemo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/preview/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vista previa de la portada o de un artículo */
+        get: operations["webPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Página de inicio con su borrador y sus versiones */
+        get: operations["adminSiteHome"];
+        /** Guarda el borrador de la página de inicio */
+        put: operations["adminSiteHomeSave"];
+        post?: never;
+        /** Descarta el borrador */
+        delete: operations["adminSiteHomeDiscard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/home/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publica el borrador */
+        post: operations["adminSiteHomePublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/home/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Vuelve a una versión anterior */
+        post: operations["adminSiteHomeRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Textos de la página de demostración */
+        get: operations["adminSiteDemo"];
+        /** Guarda los textos de la demostración */
+        put: operations["adminSiteDemoSave"];
+        post?: never;
+        /** Vuelve a los textos originales */
+        delete: operations["adminSiteDemoRestore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/rubros/{slug}/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Guarda la frase del letrero y el nombre propio */
+        put: operations["adminWebRubroSign"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/blog-ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ideas de temas por rubro */
+        get: operations["adminBlogIdeas"];
+        /** Guarda las ideas de temas */
+        put: operations["adminBlogIdeasSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/posts/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Escribe un borrador con inteligencia artificial */
+        post: operations["adminWebPostWrite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/posts/autosave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crea el borrador al escribir */
+        post: operations["adminWebPostStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/posts/{post}/autosave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Guarda solo lo escrito */
+        put: operations["adminWebPostAutosave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/web/posts/{post}/revision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Descarta los cambios sin publicar */
+        delete: operations["adminWebPostDropRevision"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SiteHomeText: {
+            title: string;
+            text: string | null;
+        };
+        SiteSectionState: {
+            id: string;
+            on: boolean;
+        };
+        SiteHomePublic: {
+            sections: components["schemas"]["SiteSectionState"][];
+            texts: {
+                [key: string]: components["schemas"]["SiteHomeText"];
+            };
+            big_rubros: string[];
+        };
+        SiteHomeLanding: {
+            title: string;
+            highlight: string | null;
+            description: string | null;
+            primary_button: string;
+            secondary_button: string;
+        };
+        SiteHomeValues: {
+            landing: components["schemas"]["SiteHomeLanding"];
+            promo_enabled: boolean;
+            promo_text: string | null;
+            promo_coupon: string | null;
+            sections: components["schemas"]["SiteSectionState"][];
+            big_rubros: string[];
+            rubros_title: string;
+            rubros_text: string | null;
+            pricing_title: string;
+            pricing_text: string | null;
+            home_texts: {
+                [key: string]: components["schemas"]["SiteHomeText"];
+            };
+        };
+        SiteHomeSection: {
+            id: string;
+            label: string;
+            hint: string;
+            filled: boolean;
+            texts: boolean;
+        };
+        SiteHomeVersion: {
+            id: string;
+            note: string | null;
+            at: string;
+            by: string | null;
+            title: string | null;
+            current: boolean;
+        };
+        SiteHomeData: {
+            values: components["schemas"]["SiteHomeValues"];
+            has_draft: boolean;
+            draft_at: string | null;
+            sections: components["schemas"]["SiteHomeSection"][];
+            versions: components["schemas"]["SiteHomeVersion"][];
+            rubros: components["schemas"]["Option"][];
+            token: string;
+        };
+        DemoPageStep: {
+            title: string;
+            text: string;
+        };
+        DemoPageTexts: {
+            title: string;
+            text: string;
+            points: string[];
+            minutes: number;
+            steps: components["schemas"]["DemoPageStep"][];
+            prepare: string[];
+            faq: components["schemas"]["SiteFaq"][];
+            closing_title: string;
+            closing_text: string | null;
+        };
+        DemoPageValues: components["schemas"]["DemoPageTexts"] & {
+            slots: {
+                morning: components["schemas"]["DemoHours"];
+                noon: components["schemas"]["DemoHours"];
+                afternoon: components["schemas"]["DemoHours"];
+            };
+        };
+        DemoHours: {
+            from: string;
+            to: string;
+        };
+        DemoPageForm: {
+            values: components["schemas"]["DemoPageValues"];
+        };
+        DemoPageData: {
+            page: components["schemas"]["DemoPageTexts"];
+            open: boolean;
+            days: components["schemas"]["DemoDay"][];
+        };
+        DemoDay: {
+            date: string;
+            slots: {
+                value: string;
+                label: string;
+                spoken: string;
+            }[];
+        };
+        SitePreviewData: {
+            /** @enum {string} */
+            kind: "home";
+            data: components["schemas"]["SiteData"];
+        } | {
+            /** @enum {string} */
+            kind: "post";
+            data: components["schemas"]["BlogPostPage"];
+        };
+        RubroSignSaved: {
+            rubro: components["schemas"]["RubroPageRow"];
+        };
+        BlogIdea: {
+            id: string;
+            business_type: string | null;
+            topic: string;
+            keyword: string | null;
+            used: boolean;
+        };
+        BlogIdeasData: {
+            items: components["schemas"]["BlogIdea"][];
+            business_types: components["schemas"]["Option"][];
+            ai: boolean;
+        };
+        WrittenPost: {
+            item: components["schemas"]["AdminPost"];
+            doubts: string[];
+        };
+        PostRevision: {
+            title: string | null;
+            slug: string | null;
+            excerpt: string | null;
+            body: string | null;
+            business_type: string | null;
+            seo_title: string | null;
+            seo_description: string | null;
+            author: string | null;
+            keyword: string | null;
+            saved_at: string;
+        };
+        PostEditorData: {
+            item: components["schemas"]["AdminPost"];
+            business_types: components["schemas"]["Option"][];
+            ai: boolean;
+            token: string;
+        };
         WebMessage: {
             message: string;
             summary?: string;
@@ -660,6 +1019,7 @@ export interface components {
         AdminPostsList: {
             ready: boolean;
             message?: string;
+            ai?: boolean;
             items: components["schemas"]["AdminPost"][];
             business_types: components["schemas"]["Option"][];
         };
@@ -916,7 +1276,7 @@ export interface components {
             idle: number;
         };
         LeadAttention: {
-            days: number[];
+            day: number;
             from: string;
             to: string;
         };
@@ -931,7 +1291,7 @@ export interface components {
             lost_reminder_days: number;
             proposal_days: number;
             proposal_task_days: number;
-            attention: components["schemas"]["LeadAttention"];
+            attention: components["schemas"]["LeadAttention"][];
             demo_wait_hours: number;
             templates: components["schemas"]["LeadTemplate"][];
         };
@@ -1033,12 +1393,14 @@ export interface components {
                 }[];
             } | null;
             brand: {
+                logo_dark_url?: string | null;
                 logo_url?: string | null;
                 short_name?: string | null;
                 made_by?: string | null;
                 made_by_url?: string | null;
             } | null;
             content?: components["schemas"]["SiteContent"];
+            home?: components["schemas"]["SiteHomePublic"];
         };
         SiteTestimonial: {
             text: string;
@@ -1205,6 +1567,9 @@ export interface components {
             icon: string | null;
             color: string | null;
             tones?: components["schemas"]["ColorTones"];
+            tagline?: string | null;
+            own_name?: string;
+            examples?: string[];
             vocabulary: {
                 [key: string]: string;
             };
@@ -1232,6 +1597,8 @@ export interface components {
             seo?: components["schemas"]["RubroSeo"];
         };
         RubroPageRow: {
+            tagline?: string | null;
+            own_name?: string;
             slug: string;
             name: string;
             group: string | null;
@@ -1293,6 +1660,8 @@ export interface components {
             cover_url: string | null;
             /** @enum {string} */
             status: "draft" | "published";
+            /** @enum {string} */
+            state?: "draft" | "scheduled" | "published";
             published_at: string | null;
             updated_at: string;
             author: string | null;
@@ -1452,6 +1821,7 @@ export interface components {
         };
         AdminPost: components["schemas"]["WebPost"] & {
             seo_warnings: string[];
+            revision?: components["schemas"]["PostRevision"] | null;
             leads?: number;
             signups?: number;
         };
@@ -1534,10 +1904,13 @@ export interface components {
             legal_updated_at: string | null;
         };
         BlogPostsPage: {
+            with_posts?: string[];
             items: components["schemas"]["WebPost"][];
             business_types: components["schemas"]["WebBusinessType"][];
         };
         BlogPostPage: {
+            business_type?: components["schemas"]["WebBusinessType"] | null;
+            image?: components["schemas"]["SiteImagePublic"] | null;
             post: components["schemas"]["WebPost"];
             related: components["schemas"]["WebPost"][];
         };
@@ -2115,6 +2488,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminPostItem"];
+                };
+            };
+        };
+    };
+    adminWebPostShow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Un artículo para editarlo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostEditorData"];
                 };
             };
         };
@@ -2705,6 +3100,356 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebProposal"];
+                };
+            };
+        };
+    };
+    webDemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de demostración con sus días y horarios */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoPageData"];
+                };
+            };
+        };
+    };
+    webPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vista previa de la portada o de un artículo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitePreviewData"];
+                };
+            };
+        };
+    };
+    adminSiteHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de inicio con su borrador y sus versiones */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHomeData"];
+                };
+            };
+        };
+    };
+    adminSiteHomeSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Guarda el borrador de la página de inicio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHomeData"];
+                };
+            };
+        };
+    };
+    adminSiteHomeDiscard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Descarta el borrador */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHomeData"];
+                };
+            };
+        };
+    };
+    adminSiteHomePublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Publica el borrador */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHomeData"];
+                };
+            };
+        };
+    };
+    adminSiteHomeRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vuelve a una versión anterior */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHomeData"];
+                };
+            };
+        };
+    };
+    adminSiteDemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Textos de la página de demostración */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoPageForm"];
+                };
+            };
+        };
+    };
+    adminSiteDemoSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Guarda los textos de la demostración */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoPageForm"];
+                };
+            };
+        };
+    };
+    adminSiteDemoRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vuelve a los textos originales */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoPageForm"];
+                };
+            };
+        };
+    };
+    adminWebRubroSign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Guarda la frase del letrero y el nombre propio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubroSignSaved"];
+                };
+            };
+        };
+    };
+    adminBlogIdeas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ideas de temas por rubro */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogIdeasData"];
+                };
+            };
+        };
+    };
+    adminBlogIdeasSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Guarda las ideas de temas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogIdeasData"];
+                };
+            };
+        };
+    };
+    adminWebPostWrite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Escribe un borrador con inteligencia artificial */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenPost"];
+                };
+            };
+        };
+    };
+    adminWebPostStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Crea el borrador al escribir */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostEditorData"];
+                };
+            };
+        };
+    };
+    adminWebPostAutosave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Guarda solo lo escrito */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostEditorData"];
+                };
+            };
+        };
+    };
+    adminWebPostDropRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Descarta los cambios sin publicar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostEditorData"];
                 };
             };
         };

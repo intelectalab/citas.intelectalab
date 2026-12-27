@@ -13,7 +13,7 @@ type Account = CanalesSchemas['TransferAccount'];
 type Config = CanalesSchemas['TransferConfig'];
 
 const input = 'w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand text-slate-800 disabled:bg-slate-50';
-const label = 'block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1';
+const label = 'block text-xs font-bold text-slate-500 mb-1';
 
 export default function TransferSettings({ canSave, hasQr }: { canSave: boolean; hasQr: { yape: boolean; plin: boolean } }) {
   const [config, setConfig] = useState<Config | null>(null);
@@ -53,7 +53,7 @@ export default function TransferSettings({ canSave, hasQr }: { canSave: boolean;
     <div className="space-y-3 pt-4 border-t border-slate-100" data-card="transfer-settings">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider"><Landmark size={13} /> Pagos en línea con transferencia y comprobante</span>
+          <span className="flex items-center gap-1.5 text-xs font-bold text-slate-600"><Landmark size={13} /> Pagos en línea con transferencia y comprobante</span>
           <p className="text-xs text-slate-500 mt-1">
             En los links de pago, adelantos y paquetes en línea, el cliente puede transferir o yapear y subir la foto del comprobante. Tu equipo lo aprueba en <Link href="/payments/vouchers" className="font-semibold text-brand-accent hover:underline">Ventas → Comprobantes</Link>. Hoy: <b>{way}</b>.
           </p>
@@ -94,12 +94,12 @@ export default function TransferSettings({ canSave, hasQr }: { canSave: boolean;
             <div>
               <label className={label} htmlFor="transfer-hold">Horas que se aparta el horario</label>
               <input id="transfer-hold" type="number" min={1} max={168} className={input} disabled={!canSave} value={config.hold_hours} onChange={(e) => set({ hold_hours: Number(e.target.value) })} />
-              <span className="text-[10px] text-slate-500 mt-1 block">En un adelanto, el horario queda apartado mientras revisan el comprobante, como mucho estas horas.</span>
+              <span className="text-xs text-slate-500 mt-1 block">En un adelanto, el horario queda apartado mientras revisan el comprobante, como mucho estas horas.</span>
             </div>
             <div>
               <label className={label} htmlFor="transfer-review">Cuánto demoran en revisar</label>
               <input id="transfer-review" className={input} disabled={!canSave} maxLength={60} value={config.review_text} onChange={(e) => set({ review_text: e.target.value })} placeholder="en unas horas" />
-              <span className="text-[10px] text-slate-500 mt-1 block">Así lo lee el cliente: &quot;La empresa lo revisa {config.review_text || 'en unas horas'}&quot;.</span>
+              <span className="text-xs text-slate-500 mt-1 block">Así lo lee el cliente: &quot;La empresa lo revisa {config.review_text || 'en unas horas'}&quot;.</span>
             </div>
           </div>
           <p className="text-xs text-slate-500">Yape y Plin usan el QR que subiste arriba{hasQr.yape || hasQr.plin ? '' : ' (aún no subes ninguno)'}; el celular es opcional si ya tienes QR.</p>

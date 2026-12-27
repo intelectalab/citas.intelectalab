@@ -132,7 +132,7 @@ export default function BusinessTypeTenants({ businessTypeId, businessTypeName, 
                 <span className="p-1.5 rounded-lg bg-slate-100 text-slate-600"><Building2 size={14} /></span>
                 <div className="min-w-0">
                   <span className="block text-sm font-semibold text-slate-800 truncate">{tenant.name}</span>
-                  <span className="block text-[11px] text-slate-500">
+                  <span className="block text-xs text-slate-500">
                     {tenant.synced_at ? `Recibió el rubro el ${new Date(tenant.synced_at).toLocaleDateString()}` : 'Sin copia propia: lee el rubro directamente'}
                     {tenant.status !== 'active' ? ' · suspendida' : ''}
                   </span>
@@ -142,7 +142,7 @@ export default function BusinessTypeTenants({ businessTypeId, businessTypeName, 
               {isOutdated ? (
                 <div className="flex flex-wrap items-center gap-1.5">
                   {tenant.outdated.map((part) => (
-                    <span key={part} className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-700">
+                    <span key={part} className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-700">
                       {PART_LABELS[part] ?? part}
                     </span>
                   ))}

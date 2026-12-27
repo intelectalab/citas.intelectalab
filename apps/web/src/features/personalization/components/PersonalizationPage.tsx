@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Select from '@/app/components/common/Select';
 import { useAuth } from '@/hooks/useAuth';
 import MessagingSettings from '@/features/settings/components/MessagingSettings';
+import MicrositeEditor from '@/features/microsite/panel/MicrositeEditor';
 import BrandEditor from './BrandEditor';
 import PortalTextsEditor from './PortalTextsEditor';
 import PrivacyEditor from './PrivacyEditor';
@@ -11,10 +12,11 @@ import DocumentsEditor from './DocumentsEditor';
 import CodesEditor from './CodesEditor';
 import VocabularyEditor from './VocabularyEditor';
 
-type SectionId = 'marca' | 'documentos' | 'codigos' | 'vocabulario' | 'portal' | 'privacidad' | 'diseno-correo' | 'mensajes-al-cliente';
+type SectionId = 'marca' | 'micrositio' | 'documentos' | 'codigos' | 'vocabulario' | 'portal' | 'privacidad' | 'diseno-correo' | 'mensajes-al-cliente';
 
 const GROUPS: { title: string; sections: { id: SectionId; label: string }[] }[] = [
   { title: 'Tu marca', sections: [{ id: 'marca', label: 'Marca y colores' }, { id: 'documentos', label: 'Documentos' }, { id: 'codigos', label: 'Códigos' }] },
+  { title: 'Tu página', sections: [{ id: 'micrositio', label: 'Mi micrositio' }] },
   { title: 'Palabras', sections: [{ id: 'vocabulario', label: 'Vocabulario' }] },
   { title: 'Portal de tus clientes', sections: [{ id: 'portal', label: 'Textos del portal' }, { id: 'privacidad', label: 'Política de privacidad' }] },
   { title: 'Mensajes', sections: [{ id: 'diseno-correo', label: 'Diseño del correo' }, { id: 'mensajes-al-cliente', label: 'Mensajes al cliente' }] },
@@ -83,6 +85,7 @@ export default function PersonalizationPage() {
 
         <div className="min-w-0 space-y-6" data-personalization-section={current}>
           {current === 'marca' && <BrandEditor />}
+          {current === 'micrositio' && <MicrositeEditor />}
           {current === 'documentos' && <DocumentsEditor onOpenBrand={() => open('marca')} />}
           {current === 'codigos' && <CodesEditor />}
           {current === 'vocabulario' && <VocabularyEditor />}

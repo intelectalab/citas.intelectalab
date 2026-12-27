@@ -91,7 +91,7 @@ export default function RunningLate({ appointmentId, overdue, onDone }: { appoin
                     <span className="text-slate-800 font-semibold">{timeOf(item.starts_at)} · {item.customer}</span>
                     <span className="text-slate-600">
                       pasaría a las <strong className="text-slate-900">{timeOf(item.new_starts_at)}</strong> (+{item.delay_minutes} min)
-                      {item.here && <span className="ml-1.5 px-1.5 rounded bg-violet-50 text-violet-700 text-[11px] font-bold">Ya llegó</span>}
+                      {item.here && <span className="ml-1.5 px-1.5 rounded bg-violet-50 text-violet-700 text-xs font-bold">Ya llegó</span>}
                     </span>
                   </li>
                 ))}

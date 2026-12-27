@@ -198,7 +198,7 @@ export default function BusinessTypesTable() {
         <div key={`vocab-${type.id}`} className="text-xs text-slate-600">
           <span>{type.vocabulary?.clients ?? 'Clientes'} · {type.vocabulary?.pros ?? 'Profesionales'}</span>
           {type.dependents?.enabled && (
-            <span className="block text-[11px] text-slate-500">con {(type.vocabulary?.dependents ?? 'dependientes').toLowerCase()}</span>
+            <span className="block text-xs text-slate-500">con {(type.vocabulary?.dependents ?? 'dependientes').toLowerCase()}</span>
           )}
         </div>
       ),
@@ -220,7 +220,7 @@ export default function BusinessTypesTable() {
           <div key={`tpl-${type.id}`} className="text-xs text-slate-600">
             {services > 0 ? `${categories.length} categorías · ${services} ${services === 1 ? 'servicio' : 'servicios'}` : <span className="text-slate-500 italic">Sin catálogo</span>}
             {type.template?.record_template?.name && (
-              <span className="block text-[11px] text-slate-500">{type.template.record_template.name}</span>
+              <span className="block text-xs text-slate-500">{type.template.record_template.name}</span>
             )}
           </div>
         );
@@ -235,7 +235,7 @@ export default function BusinessTypesTable() {
             <Link
               href={`/admin/business-types/${type.id}`}
               title="Empresas que aún no reciben los últimos cambios del rubro"
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-700 hover:bg-amber-100 whitespace-nowrap"
             >
               <RefreshCw size={11} /> {type.outdated_tenants_count} sin aplicar
             </Link>

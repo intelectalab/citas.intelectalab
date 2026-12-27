@@ -7,9 +7,15 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Assistant;
 use App\Support\Audit;
+use App\Support\Inbox\ConversationList;
+use App\Support\Inbox\Notes;
+use App\Support\Inbox\Sources;
+use App\Support\Inbox\Visibility;
 use App\Support\Messaging;
 use App\Support\Person;
 use App\Support\WhatsApp;
+use App\Support\WhatsApp\Account;
+use App\Support\WhatsApp\EmbeddedSignup;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -66,6 +72,10 @@ class WhatsAppController extends Controller
             return ['state' => 'simulated', 'label' => 'Probar sin enviar: los mensajes de WhatsApp se arman y se guardan, pero no salen', 'channel' => $channel];
         }
 
+        if ($blocked = Account::blocked($config)) {
+            return ['state' => 'error', 'label' => $blocked, 'channel' => $channel];
+        }
+
         $state = match (true) {
             !empty($config['test_ok']) => 'ok',
             isset($config['test_ok']) && $config['test_ok'] === false => 'error',
@@ -97,12 +107,13 @@ class WhatsAppController extends Controller
             'webhook_url'     => rtrim((string) config('app.url'), '/') . '/api/webhooks/whatsapp/' . $tenant->id,
             'config'          => $config ? [
                 'provider'            => in_array($config['provider'], ['cloud', '360dialog'], true) ? $config['provider'] : 'simulated',
+                'connection'          => Account::embedded($config) ? 'embedded' : 'manual',
                 'phone_number_id'     => $config['phone_number_id'] ?? '',
                 'business_account_id' => $config['business_account_id'] ?? '',
                 'display_phone'       => $config['display_phone'] ?? '',
-                'token_saved'         => self::mask($config['token'] ?? null),
+                'token_saved'         => Account::embedded($config) ? null : self::mask($config['token'] ?? null),
                 'app_secret_saved'    => self::mask($config['app_secret'] ?? null),
-                'verify_token'        => $edit ? ($config['verify_token'] ?? null) : self::mask($config['verify_token'] ?? null),
+                'verify_token'        => Account::embedded($config) ? null : ($edit ? ($config['verify_token'] ?? null) : self::mask($config['verify_token'] ?? null)),
                 'templates'           => (object) ($config['templates'] ?? []),
                 'tested_at'           => $iso($config['tested_at'] ?? null),
                 'test_message'        => $config['test_message'] ?? null,
@@ -155,6 +166,11 @@ class WhatsAppController extends Controller
         $tenant = $this->tenant($request);
         $old = WhatsApp::config($tenant->id) ?? [];
         $kinds = array_keys(array_diff_key(Messaging::KINDS, array_flip(WhatsApp::EMAIL_ONLY_KINDS)));
+        $keep = Account::embedded($old) && $request->input('provider') === 'cloud' && blank($request->input('token'));
+
+        if ($keep) {
+            $request->merge(['phone_number_id' => $old['phone_number_id'] ?? null, 'business_account_id' => $old['business_account_id'] ?? null, 'display_phone' => $old['display_phone'] ?? null, 'app_secret' => null, 'verify_token' => null]);
+        }
 
         $validated = $request->validate([
             'provider'                => ['required', Rule::in(['simulated', 'cloud', '360dialog'])],
@@ -176,6 +192,9 @@ class WhatsAppController extends Controller
             'templates.*.name.regex'      => 'El nombre de la plantilla va como en Meta: minúsculas, números y guion bajo.',
         ]);
 
+        $number = (string) ($validated['phone_number_id'] ?? '');
+        abort_if(!$keep && $validated['provider'] === 'cloud' && $number !== ($old['phone_number_id'] ?? null) && EmbeddedSignup::takenElsewhere($tenant->id, 'phone_number_id', $number, true), 409, EmbeddedSignup::TAKEN);
+
         $real = in_array($validated['provider'], ['cloud', '360dialog'], true);
         $sameCloud = ($old['provider'] ?? null) === $validated['provider'];
         $token = trim((string) ($validated['token'] ?? '')) ?: ($sameCloud ? ($old['token'] ?? null) : null);
@@ -191,7 +210,7 @@ class WhatsAppController extends Controller
                 throw ValidationException::withMessages(['token' => 'Pega el token de acceso que te da Meta.']);
             }
 
-            if (!$appSecret) {
+            if (!$appSecret && !$keep) {
                 throw ValidationException::withMessages(['app_secret' => 'Pega la clave secreta de la aplicación (App Secret): con ella se comprueba que los avisos vienen de Meta.']);
             }
         }
@@ -209,6 +228,11 @@ class WhatsAppController extends Controller
             ]
             : ['templates' => $templates];
 
+        if ($keep) {
+            $current = json_decode((string) WhatsApp::integration($tenant->id)->settings, true) ?: [];
+            $settings = ['templates' => $templates] + $current;
+        }
+
         $values = [
             'provider'    => $validated['provider'],
             'mode'        => $real ? 'production' : 'simulated',
@@ -220,6 +244,10 @@ class WhatsAppController extends Controller
                 'verify_token' => $verify,
             ]))),
         ];
+
+        if ($keep) {
+            unset($values['credentials']);
+        }
 
         $current = WhatsApp::integration($tenant->id);
 
@@ -269,6 +297,7 @@ class WhatsAppController extends Controller
         $tenant = $this->tenant($request);
         $old = WhatsApp::config($tenant->id);
         DB::table('tenant_integrations')->where('tenant_id', $tenant->id)->where('kind', 'whatsapp')->delete();
+        EmbeddedSignup::unsubscribe($old ?? []);
 
         if ($old) {
             Audit::log($request, 'settings.changed', [
@@ -307,8 +336,10 @@ class WhatsAppController extends Controller
             }
 
             try {
-                $provider->sendTemplate($config, $phone, 'hello_world', 'en_US', []);
-                $result['message'] .= " Se envió la plantilla de prueba de Meta (hello_world) a {$phone}.";
+                [$name, $language] = \App\Support\WhatsAppTemplates::forTest($tenant->id);
+                $sent = $provider->sendTemplate($config, $phone, $name, $language, []);
+                empty($sent['simulated']) && Account::testSent($tenant->id, $sent['id']);
+                $result['message'] .= " Se envió la plantilla de prueba de Meta ({$name}) a {$phone}.";
             } catch (\Throwable $e) {
                 $result = ['ok' => false, 'message' => $e instanceof \App\Support\WhatsApp\SendFailed ? $e->getMessage() : 'WhatsApp respondió con un error al enviar la prueba.'];
             }
@@ -319,15 +350,13 @@ class WhatsAppController extends Controller
         if (!WhatsApp::simulated($config)) {
             $row = WhatsApp::integration($tenant->id);
             $settings = is_string($row->settings) ? (json_decode($row->settings, true) ?: []) : (array) $row->settings;
-            $settings['test_ok'] = $result['ok'];
-            $settings['tested_at'] = now()->toIso8601String();
-            $settings['test_message'] = $result['message'];
+            $tested = ['test_ok' => (bool) $result['ok'], 'tested_at' => now()->toIso8601String(), 'test_message' => $result['message']];
 
             if (!empty($result['display']) && empty($settings['display_phone'])) {
-                $settings['display_phone'] = $result['display'];
+                $tested['display_phone'] = $result['display'];
             }
 
-            DB::table('tenant_integrations')->where('id', $row->id)->update(['settings' => json_encode($settings)]);
+            Account::change($tenant->id, $tested);
         }
 
         return response()->json(['ok' => $result['ok'], 'message' => $result['message']] + $this->payload($request, $tenant));
@@ -381,41 +410,43 @@ class WhatsAppController extends Controller
         return response()->json($this->payload($request, $fresh));
     }
 
-    private function find(Tenant $tenant, string $id): object
+    private function find(Request $request, Tenant $tenant, string $id): object
     {
-        $row = DB::table('whatsapp_conversations')->where('tenant_id', $tenant->id)->where('id', $id)->first();
-        abort_unless($row, 404);
-
-        return $row;
+        return Visibility::find($tenant, $request->user(), $id);
     }
 
     public function conversations(Request $request)
     {
         $tenant = $this->tenant($request);
-        $rows = DB::table('whatsapp_conversations')->where('tenant_id', $tenant->id)->orderByDesc('last_message_at')->limit(500)->get();
-        $customers = DB::table('customers')->where('tenant_id', $tenant->id)->whereIn('id', $rows->pluck('customer_id')->filter()->unique()->all())->get(['id', 'first_name', 'last_name'])->keyBy('id');
-        $last = DB::table('whatsapp_messages')->whereIn('id', function ($q) use ($rows) {
-            $q->selectRaw('distinct on (conversation_id) id')->from('whatsapp_messages')->whereIn('conversation_id', $rows->pluck('id')->all())->orderBy('conversation_id')->orderByDesc('created_at');
-        })->get()->keyBy('conversation_id');
+        $user = $request->user();
+        $filters = $request->validate([
+            'view'        => ['nullable', Rule::in(ConversationList::VIEWS)],
+            'category_id' => 'nullable|uuid',
+            'source'      => ['nullable', Rule::in(array_keys(Sources::LABELS))],
+            'assigned_to' => 'nullable|uuid',
+            'channel'     => ['nullable', Rule::in(array_keys(Sources::CHANNELS))],
+            'q'           => 'nullable|string|max:80',
+            'cursor'      => 'nullable|string|max:200',
+        ]);
 
-        return response()->json([
-            'conversations' => $rows->map(fn ($c) => WhatsApp::presentConversation($c, $customers[$c->customer_id] ?? null, $last[$c->id] ?? null))->values(),
-            'status'        => self::status($tenant),
-            'can'           => ['reply' => $request->user()->allows('messages.reply'), 'settings' => $request->user()->allows('settings.edit')],
-            'email'         => \App\Support\EmailInbox::status($tenant->id),
+        return response()->json(ConversationList::page($tenant, $user, $filters) + [
+            'status' => self::status($tenant),
+            'meta'   => \App\Support\Meta\MetaInbox::connected($tenant->id),
+            'can'    => ['reply' => $user->allows('messages.reply'), 'settings' => $user->allows('settings.edit'), 'edit' => $user->allows('messages.edit'), 'all' => $user->allows('messages.view'), 'sources' => $user->allows('reports.view')],
+            'email'  => \App\Support\EmailInbox::status($tenant->id),
         ]);
     }
 
-    private function thread(Request $request, Tenant $tenant, object $conversation): array
+    public function thread(Request $request, Tenant $tenant, object $conversation): array
     {
         $customer = $conversation->customer_id ? DB::table('customers')->where('tenant_id', $tenant->id)->where('id', $conversation->customer_id)->first(['id', 'first_name', 'last_name', 'phone']) : null;
         $messages = DB::table('whatsapp_messages as w')->leftJoin('users as u', 'u.id', '=', 'w.sent_by')
             ->where('w.tenant_id', $tenant->id)->where('w.conversation_id', $conversation->id)
-            ->orderBy('w.created_at')->orderByRaw("case when w.direction = 'in' then 0 else 1 end")->limit(500)->get(['w.*', 'u.first_name as by_first', 'u.last_name as by_last']);
+            ->orderByDesc('w.created_at')->orderByRaw("case when w.direction = 'in' then 1 else 0 end")->orderByDesc('w.id')->limit(500)->get(['w.*', 'u.first_name as by_first', 'u.last_name as by_last'])->reverse();
         $logs = DB::table('assistant_logs')->where('tenant_id', $tenant->id)->where('conversation_id', $conversation->id)->orderByDesc('created_at')->limit(50)->get();
 
         return [
-            'conversation' => WhatsApp::presentConversation($conversation, $customer),
+            'conversation' => ConversationList::extras($tenant, collect([$conversation]))($conversation) + WhatsApp::presentConversation($conversation, $customer),
             'messages'     => $messages->map(fn ($m) => WhatsApp::presentMessage($m, trim("{$m->by_first} {$m->by_last}") ?: null))->values(),
             'assistant'    => $logs->map(fn ($l) => [
                 'id'     => $l->id,
@@ -424,16 +455,49 @@ class WhatsAppController extends Controller
                 'reason' => $l->reason,
                 'at'     => Carbon::parse($l->created_at)->toIso8601String(),
             ])->values(),
+            'notes'        => Notes::of($conversation, $request->user()),
+            'profile'      => $this->profile($request, $tenant, $conversation),
+            'team'         => $request->user()->allows('messages.reply') ? Visibility::team($tenant, Visibility::branchOf($conversation))->map(fn ($u) => ['id' => $u->id, 'name' => Person::name($u)])->values() : [],
             'consent'      => $conversation->customer_id ? (WhatsApp::revoked($conversation->customer_id) ? 'revoked' : (WhatsApp::consentAllows($tenant, $conversation->customer_id) ? 'ok' : 'missing')) : 'unknown',
             'status'       => self::status($tenant),
-            'can'          => ['reply' => $request->user()->allows('messages.reply')],
+            'can'          => [
+                'reply'     => $request->user()->allows('messages.reply'),
+                'assign'    => $request->user()->allows('messages.edit'),
+                'note'      => $request->user()->allows('messages.reply') && Visibility::inBranch($request->user(), Visibility::branchOf($conversation)),
+                'assistant' => Assistant::enabled($tenant),
+            ],
+        ];
+    }
+
+    private function profile(Request $request, Tenant $tenant, object $conversation): ?array
+    {
+        $user = $request->user();
+
+        if (!$conversation->customer_id || !$user->allows('customers.view')) {
+            return null;
+        }
+
+        $customer = DB::table('customers')->where('tenant_id', $tenant->id)->where('id', $conversation->customer_id)->first(['code', 'phone']);
+        $visits = fn () => DB::table('appointments')->where('tenant_id', $tenant->id)->where('customer_id', $conversation->customer_id);
+        $last = $visits()->where('status', \App\Support\AppointmentFlow::COMPLETED)->max('starts_at');
+        $next = $visits()->where('starts_at', '>=', now()->toIso8601String())->whereNotIn('status', [\App\Support\AppointmentFlow::CANCELLED, \App\Support\AppointmentFlow::COMPLETED])->min('starts_at');
+
+        return [
+            'id'         => $conversation->customer_id,
+            'code'       => $customer->code ?? '',
+            'phone'      => $customer->phone ?? null,
+            'visits'     => $visits()->where('status', \App\Support\AppointmentFlow::COMPLETED)->count(),
+            'last_visit' => $last ? Carbon::parse($last)->toIso8601String() : null,
+            'next_visit' => $next ? Carbon::parse($next)->toIso8601String() : null,
+            'spent'      => $user->allows('sales.view') ? \App\Support\CustomerProfile::money($tenant, $conversation->customer_id)['spent'] : null,
+            'currency'   => \App\Support\Currency::of($tenant),
         ];
     }
 
     public function conversation(Request $request, string $conversation)
     {
         $tenant = $this->tenant($request);
-        $row = $this->find($tenant, $conversation);
+        $row = $this->find($request, $tenant, $conversation);
 
         if ($row->unread > 0) {
             DB::table('whatsapp_conversations')->where('id', $row->id)->update(['unread' => 0]);
@@ -446,7 +510,7 @@ class WhatsAppController extends Controller
     public function reply(Request $request, string $conversation)
     {
         $tenant = $this->tenant($request);
-        $row = $this->find($tenant, $conversation);
+        $row = $this->find($request, $tenant, $conversation);
         $body = $request->validate(['body' => 'required|string|max:4000'], ['body.required' => 'Escribe el mensaje.'])['body'];
         $sent = ($row->channel ?? 'whatsapp') === 'email'
             ? \App\Support\EmailInbox::reply($tenant, $row, $body, $request->user())
@@ -499,7 +563,8 @@ class WhatsAppController extends Controller
     public function sendFile(Request $request, string $conversation)
     {
         $tenant = $this->tenant($request);
-        $row = $this->find($tenant, $conversation);
+        $row = $this->find($request, $tenant, $conversation);
+        abort_if(in_array($row->channel, \App\Support\Meta\MetaInbox::CHANNELS, true), 422, 'Por Instagram y Messenger solo se responde con texto.');
         abort_if(($row->channel ?? 'whatsapp') === 'email', 422, 'Por correo todavía no se mandan archivos desde la bandeja: escribe el mensaje y adjunta el archivo desde tu correo.');
         $data = $request->validate([
             'file'    => 'required|file|max:5120|mimetypes:image/jpeg,image/png,application/pdf',
@@ -533,7 +598,7 @@ class WhatsAppController extends Controller
         $tenant = $this->tenant($request);
         $row = DB::table('whatsapp_messages')->where('tenant_id', $tenant->id)->where('id', $message)->first();
         abort_unless($row && $row->media_path && \App\Support\Files::disk()->exists($row->media_path), 404, 'Este archivo ya no está disponible.');
-        $conversation = $this->find($tenant, $row->conversation_id);
+        $conversation = $this->find($request, $tenant, $row->conversation_id);
 
         $mime = strtolower(trim(explode(';', (string) $row->media_mime)[0]));
         $safe = in_array($mime, self::INLINE_MEDIA, true);
@@ -607,7 +672,7 @@ class WhatsAppController extends Controller
     public function resolve(Request $request, string $conversation)
     {
         $tenant = $this->tenant($request);
-        $row = $this->find($tenant, $conversation);
+        $row = $this->find($request, $tenant, $conversation);
 
         if ($row->status !== 'needs_human') {
             throw ValidationException::withMessages(['conversation' => 'Esta conversación no estaba esperando a una persona.']);

@@ -29,7 +29,7 @@ export default function MonthDays({ year, month, today, tone, onPick, roving, da
   return (
     <div ref={innerRef} role={groupLabel ? 'group' : undefined} aria-label={groupLabel} onKeyDown={onKeyDown} className="mt-2 grid grid-cols-7 gap-y-0.5 text-center">
       {WEEKDAYS.map((day) => (
-        <span key={day} aria-hidden="true" className="py-1 text-[11px] font-medium text-slate-500">{day}</span>
+        <span key={day} aria-hidden="true" className="py-1 text-xs font-medium text-slate-500">{day}</span>
       ))}
 
       {monthGrid(year, month).map((iso) => {

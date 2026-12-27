@@ -254,12 +254,12 @@ export default function AppointmentsTable() {
             {a.status_name}
           </Badge>
           {a.confirmation_overdue && (
-            <span data-overdue className="block mt-1.5 text-[11px] font-semibold text-rose-600 whitespace-nowrap" title="Venció el plazo para confirmar y sigue pendiente">
+            <span data-overdue className="block mt-1.5 text-xs font-semibold text-rose-600 whitespace-nowrap" title="Venció el plazo para confirmar y sigue pendiente">
               Sin confirmar a tiempo
             </span>
           )}
-          {charges && a.paid && <span data-paid className="block mt-1.5 text-[11px] font-semibold text-emerald-700 whitespace-nowrap">{a.with_package ? 'Con paquete' : 'Pagada'}</span>}
-          {charges && toCharge(a) && <span data-to-charge className="block mt-1.5 text-[11px] font-semibold text-amber-700 whitespace-nowrap">Por cobrar</span>}
+          {charges && a.paid && <span data-paid className="block mt-1.5 text-xs font-semibold text-emerald-700 whitespace-nowrap">{a.with_package ? 'Con paquete' : 'Pagada'}</span>}
+          {charges && toCharge(a) && <span data-to-charge className="block mt-1.5 text-xs font-semibold text-amber-700 whitespace-nowrap">Por cobrar</span>}
         </div>
       ),
     },
@@ -449,7 +449,7 @@ export default function AppointmentsTable() {
         message={(
           <div className="space-y-3 text-left" data-bulk-cancel-form>
             <p className="text-sm text-slate-600">Se cancelan solo las citas elegidas, igual que si las cancelaras una por una. No cuenta como cancelación tardía {vocab.pick('client', 'del', 'de la')} {vocab.client.toLowerCase()}.</p>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-rose-700">Motivo de la cancelación{requireReason ? '' : ' (opcional)'}</label>
+            <label className="block text-xs font-semibold text-rose-700">Motivo de la cancelación{requireReason ? '' : ' (opcional)'}</label>
             <input type="text" maxLength={255} aria-label="Motivo de la cancelación" placeholder="Ej. Cierre del local por feriado" value={bulkReason} onChange={(e) => setBulkReason(e.target.value)} className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 text-slate-800 focus:ring-2 focus:ring-rose-200 focus:border-rose-400 outline-none" />
             {requireReason && !bulkReason.trim() && <p className="text-xs text-slate-500">Escribe el motivo para poder cancelar.</p>}
           </div>

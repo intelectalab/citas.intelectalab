@@ -77,10 +77,16 @@ class Promotions
 
     public static function cancelQueued(string $tenantId, array $customerIds, array $channels): int
     {
-        return DB::table('messages')->where('tenant_id', $tenantId)->whereIn('customer_id', $customerIds)
+        $cancelled = DB::table('messages')->where('tenant_id', $tenantId)->whereIn('customer_id', $customerIds)
             ->whereIn('channel', $channels)->whereIn('status', ['queued', 'scheduled'])
             ->where(fn ($q) => $q->whereIn('kind', self::KINDS)->orWhereIn('entity_type', self::ENTITIES))
             ->update(['status' => 'cancelled', 'error' => self::CANCELLED, 'updated_at' => now()]);
+
+        if ($cancelled) {
+            MessageCharges::sweep($tenantId);
+        }
+
+        return $cancelled;
     }
 
     public static function asksToStop(string $text): bool

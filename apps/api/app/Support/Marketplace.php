@@ -125,9 +125,7 @@ class Marketplace
     {
         $photos = self::settings($tenant)['photos'];
         $id = (string) Str::uuid();
-        $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'jpg');
-        $path = "branding/{$tenant->id}/marketplace/{$id}." . (in_array($extension, ['png', 'webp'], true) ? $extension : 'jpg');
-        Files::disk()->put($path, (string) file_get_contents($file->getRealPath()));
+        $path = PhotoFiles::store($file, 'photo', "branding/{$tenant->id}/marketplace/{$id}");
         $photos[] = ['id' => $id, 'path' => $path];
         self::store($tenant, ['photos' => $photos]);
         self::queue($tenant->id);
@@ -144,8 +142,13 @@ class Marketplace
             return false;
         }
 
-        Files::disk()->delete($found['path']);
+        PhotoFiles::delete($found['path']);
         self::store($tenant, ['photos' => array_values(array_filter($photos, fn ($p) => $p['id'] !== $id))]);
+
+        if (isset(Microsite::captions($tenant)[$id])) {
+            Microsite::saveCaption($tenant, $id, null);
+        }
+
         self::queue($tenant->id);
 
         return true;
@@ -163,6 +166,30 @@ class Marketplace
     public static function photoPath(Tenant $tenant, string $id): ?string
     {
         return collect(self::settings($tenant)['photos'])->firstWhere('id', $id)['path'] ?? null;
+    }
+
+    public static function shownPhotos(Tenant $tenant): array
+    {
+        return array_slice(self::settings($tenant)['photos'], 0, self::limits($tenant)['photos']);
+    }
+
+    public static function cleanPhotos(Tenant $tenant): void
+    {
+        $changed = false;
+        $photos = array_map(function (array $photo) use ($tenant, &$changed) {
+            if (str_ends_with($photo['path'], '.webp') && Files::disk()->exists(PhotoFiles::smallPath($photo['path']))) {
+                return $photo;
+            }
+
+            $clean = PhotoFiles::rewrite($photo['path'], "branding/{$tenant->id}/marketplace/{$photo['id']}");
+            $changed = $changed || $clean !== $photo['path'];
+
+            return ['path' => $clean] + $photo;
+        }, self::settings($tenant)['photos']);
+
+        if ($changed) {
+            self::store($tenant, ['photos' => $photos]);
+        }
     }
 
     public static function checklist(Tenant $tenant): array
@@ -235,6 +262,8 @@ class Marketplace
 
     public static function touch(?string $tenantId): void
     {
+        Microsite::forget($tenantId);
+
         if ($tenantId && self::tracked($tenantId)) {
             self::queue($tenantId);
         }
@@ -242,6 +271,7 @@ class Marketplace
 
     public static function queue(string $tenantId): void
     {
+        Microsite::forget($tenantId);
         ProjectMarketplaceJob::dispatch($tenantId)->afterCommit();
     }
 
@@ -272,6 +302,8 @@ class Marketplace
 
     private static function write(Tenant $tenant, ?object $current): void
     {
+        self::cleanPhotos($tenant);
+        PublicBooking::cleanCover($tenant);
         $settings = self::settings($tenant);
         $page = PublicBooking::page($tenant);
         $limits = self::limits($tenant);
@@ -291,9 +323,7 @@ class Marketplace
         $group = $type?->group;
         $main = $branches->first();
         $phone = $settings['show_phone'] && $main instanceof Branch ? (trim((string) $main->phone) ?: null) : null;
-        $hiddenReviews = $current ? DB::table('marketplace_reviews')->where('listing_id', $current->id)->whereNotNull('hidden_at')->pluck('survey_ref') : collect();
-        $rating = DB::table('surveys')->where('tenant_id', $tenant->id)->where('status', 'answered')->whereNotNull('score')->whereNotIn('id', $hiddenReviews)
-            ->selectRaw('count(*) AS total, avg(score) AS average')->first();
+        [$ratingAverage, $ratingCount] = self::rating($tenant);
 
         if ($current && $current->slug !== $tenant->slug) {
             DB::table('marketplace_redirects')->upsert([['old_slug' => $current->slug, 'tenant_ref' => $tenant->id, 'created_at' => $now]], ['old_slug'], ['tenant_ref', 'created_at']);
@@ -318,8 +348,8 @@ class Marketplace
             ])->values()->all()),
             'price_from'          => $prices->filter()->min(),
             'currency'            => Currency::of($tenant),
-            'rating_avg'          => (int) $rating->total > 0 ? round((float) $rating->average / 2, 2) : null,
-            'rating_count'        => (int) $rating->total,
+            'rating_avg'          => $ratingAverage,
+            'rating_count'        => $ratingCount,
             'featured'            => $limits['featured'],
             'photos_limit'        => $limits['photos'],
             'search_text'         => self::searchable([$page['title'], $type?->name, $group, ...$services->map(fn (Service $s) => $s->name . ' ' . $category($s))->all(), ...$branches->pluck('district')->all()]),
@@ -402,19 +432,26 @@ class Marketplace
         self::writeReviews($tenant, $listingId);
     }
 
+    private static function rating(Tenant $tenant): array
+    {
+        if (Microsite::live($tenant)) {
+            $summary = PublicReviews::summary($tenant);
+
+            return [$summary['average'], $summary['comments']];
+        }
+
+        $row = DB::table('surveys')->where('tenant_id', $tenant->id)->where('status', 'answered')->whereNotNull('score')->whereNull('platform_hidden_at')
+            ->selectRaw('count(*) AS total, avg(score) AS average')->first();
+
+        return [(int) $row->total > 0 ? round((float) $row->average / 2, 2) : null, (int) $row->total];
+    }
+
     private static function writeReviews(Tenant $tenant, string $listingId): void
     {
-        $rows = DB::table('surveys as s')->join('customers as c', 'c.id', '=', 's.customer_id')
-            ->leftJoin('services as v', 'v.id', '=', 's.service_id')
-            ->join('appointments as a', 'a.id', '=', 's.appointment_id')
-            ->where('s.tenant_id', $tenant->id)->where('s.status', 'answered')->where('s.publish_consent', true)
-            ->whereNotNull('s.comment')->whereNotNull('s.score')
-            ->where('a.tenant_id', $tenant->id)->where('a.customer_id', DB::raw('s.customer_id'))->where('a.status', AppointmentFlow::COMPLETED)
+        $health = Microsite::live($tenant) && HealthData::sensitive($tenant);
+        $rows = PublicReviews::visible($tenant, true)
             ->orderByDesc('s.answered_at')->limit(200)
-            ->get(['s.id', 's.score', 's.comment', 's.reply', 's.replied_at', 's.answered_at', 's.photo_path', 'c.first_name', 'c.last_name', 'v.name as service']);
-
-        $hidden = DB::table('marketplace_reviews')->where('listing_id', $listingId)->where(fn ($q) => $q->whereNotNull('hidden_at')->orWhereNotNull('photo_hidden_at'))
-            ->get(['survey_ref', 'hidden_at', 'hidden_reason', 'photo_hidden_at', 'photo_hidden_reason'])->keyBy('survey_ref');
+            ->get(['s.id', 's.score', 's.comment', 's.reply', 's.replied_at', 's.answered_at', 's.photo_path', 's.platform_hidden_at', 's.platform_hidden_reason', 's.platform_photo_hidden_at', 's.platform_photo_hidden_reason', 'c.first_name', 'c.last_name', 'v.name as service']);
         DB::table('marketplace_reviews')->where('listing_id', $listingId)->whereNotIn('survey_ref', $rows->pluck('id'))->delete();
 
         if ($rows->isEmpty()) {
@@ -428,17 +465,17 @@ class Marketplace
             'author'        => mb_substr(Surveys::shortName($r->first_name, $r->last_name), 0, 60),
             'stars'         => max(1, min(5, (int) round((int) $r->score / 2))),
             'comment'       => mb_substr((string) $r->comment, 0, 1000),
-            'service'       => $r->service,
+            'service'       => $health ? null : $r->service,
             'reviewed_at'   => $r->answered_at,
             'reply'         => $r->reply ? mb_substr((string) $r->reply, 0, 600) : null,
             'replied_at'    => $r->reply ? $r->replied_at : null,
-            'hidden_at'     => $hidden[$r->id]->hidden_at ?? null,
-            'hidden_reason' => $hidden[$r->id]->hidden_reason ?? null,
-            'photo_hidden_at'     => $hidden[$r->id]->photo_hidden_at ?? null,
-            'photo_hidden_reason' => $hidden[$r->id]->photo_hidden_reason ?? null,
-        ])->all(), ['survey_ref'], ['listing_id', 'author', 'stars', 'comment', 'service', 'reviewed_at', 'reply', 'replied_at']);
+            'hidden_at'     => $r->platform_hidden_at,
+            'hidden_reason' => $r->platform_hidden_reason,
+            'photo_hidden_at'     => $r->platform_photo_hidden_at,
+            'photo_hidden_reason' => $r->platform_photo_hidden_reason,
+        ])->all(), ['survey_ref'], ['listing_id', 'author', 'stars', 'comment', 'service', 'reviewed_at', 'reply', 'replied_at', 'hidden_at', 'hidden_reason', 'photo_hidden_at', 'photo_hidden_reason']);
 
-        $photos = $rows->filter(fn ($r) => $r->photo_path && !($hidden[$r->id]->hidden_at ?? null) && !($hidden[$r->id]->photo_hidden_at ?? null))->values();
+        $photos = $rows->filter(fn ($r) => $r->photo_path && !$r->platform_hidden_at && !$r->platform_photo_hidden_at)->values();
 
         if ($photos->isNotEmpty()) {
             DB::table('marketplace_photos')->insert($photos->map(fn ($r, int $i) => [

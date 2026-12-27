@@ -8,7 +8,6 @@ import { enterPanel } from '@/features/web/measure';
 import { withProductLogo } from '@/lib/brand';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlatform } from '@/hooks/usePlatform';
-import { LookIcon } from '@/features/platform/lookIcons';
 import { LOGIN_PATTERNS } from '@/features/platform/loginPatterns';
 import Switch from '@/app/components/common/Switch';
 import TurnstileBox from '@/app/components/common/TurnstileBox';
@@ -23,7 +22,6 @@ import {
   Eye, 
   EyeOff, 
   ArrowRight, 
-  Sparkles,
   UserPlus,
   User,
   LogIn,
@@ -37,8 +35,9 @@ export default function AuthPage() {
   const { platform } = usePlatform();
   const look = platform.look.login;
   const brand = withProductLogo(platform.look.brand, platform.product_name);
-  const panelBackground = look.background === 'image' && look.image_url
-    ? { backgroundImage: `url("${look.image_url}")`, backgroundSize: 'cover', backgroundPosition: 'center' }
+  const photo = look.background === 'image' ? look.image_url ?? look.photo_url ?? null : null;
+  const panelBackground = photo
+    ? { backgroundImage: `url("${photo}")`, backgroundSize: 'cover', backgroundPosition: 'center' }
     : LOGIN_PATTERNS[look.background];
   
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -337,83 +336,36 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-slate-100/70 flex items-center justify-center p-4 md:p-8 font-sans text-ink">
-      <div className="w-full max-w-5xl bg-white rounded-3xl border border-slate-200/80 shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[620px]">
-        
+    <div className="min-h-screen w-full bg-white font-sans text-ink">
+      <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2">
+
         <div
-          className={`hidden lg:flex lg:col-span-5 ${look.background === 'image' && look.image_url ? 'bg-brand' : 'bg-gradient-to-br from-brand via-brand-hover to-brand-menu'} text-white p-10 flex-col justify-between relative overflow-hidden ${look.panel_side === 'right' ? 'lg:order-last' : ''}`}
+          className={`hidden lg:flex min-h-screen bg-brand text-white flex-col justify-end relative overflow-hidden ${look.panel_side === 'right' ? 'lg:order-last' : ''}`}
           style={panelBackground}
           data-login-panel={look.background}
         >
-          {look.background === 'image' && look.image_url && <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/40 to-black/20 pointer-events-none" />}
-          {look.background !== 'image' && (
-            <>
-              <div className="absolute top-0 right-0 w-64 h-64 bg-brand-soft/10 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute bottom-0 left-0 w-48 h-48 bg-brand-accent/20 rounded-full blur-2xl pointer-events-none" />
-            </>
-          )}
-
-          <div className="relative z-10 space-y-6">
-            <div className="flex items-center gap-3">
-              {(brand.logo_dark_url ?? brand.logo_url) ? (
-                <img src={(brand.logo_dark_url ?? brand.logo_url)!} alt={platform.product_name} className="h-10 max-w-48 object-contain" data-login-logo />
-              ) : (
-                <>
-                  <div className="min-w-10 h-10 px-1.5 rounded-2xl bg-brand-soft/20 border border-brand-soft/30 flex items-center justify-center text-brand-soft text-xs font-black">
-                    {brand.short_name ?? <Building2 className="w-5 h-5 stroke-[2.5]" />}
-                  </div>
-                  <span className="text-xl font-black tracking-tight text-white" data-product-name>
-                    {platform.product_name}
-                  </span>
-                </>
-              )}
-            </div>
-
-            <div className="space-y-2 pt-4">
-              {authMode === 'login' ? (
-                <>
-                  {look.tag && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-soft/15 border border-brand-soft/30 text-brand-soft text-[11px] font-bold tracking-wider uppercase">
-                      <Sparkles className="w-3.5 h-3.5" /> {look.tag}
-                    </span>
-                  )}
-                  <h2 className="text-2xl font-extrabold tracking-tight text-white leading-snug" data-login-title>
-                    {look.title}{look.highlight && <> <span className="text-brand-soft">{look.highlight}</span></>}
-                  </h2>
-                  {look.description && <p className="text-slate-300 text-xs leading-relaxed font-medium">{look.description}</p>}
-                </>
-              ) : (
-                <>
-                  <h2 className="text-2xl font-extrabold tracking-tight text-white leading-snug">Crea tu cuenta con el código de tu empresa.</h2>
-                  <p className="text-slate-300 text-xs leading-relaxed font-medium">La empresa que te atiende te entrega un código de 8 dígitos para registrarte.</p>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="relative z-10 space-y-3" data-login-cards>
-            {(authMode === 'login' ? look.cards : [{ icon: 'shield', title: 'Una cuenta por empresa', text: 'Puedes usar el mismo correo en varias empresas. Tus datos de cada una se mantienen separados.' }]).map((card, index) => (
-              <div key={index} className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-xs space-y-2">
-                <div className="flex items-center gap-2.5 text-xs font-semibold text-brand-soft">
-                  <LookIcon name={card.icon} className="w-4 h-4" />
-                  <span>{card.title}</span>
-                </div>
-                {card.text && <p className="text-[11px] text-slate-300 leading-normal">{card.text}</p>}
+          <div className={`relative space-y-5 p-10 xl:p-14 ${photo ? 'bg-brand' : ''}`}>
+            {(brand.logo_dark_url ?? brand.logo_url) ? (
+              <img src={(brand.logo_dark_url ?? brand.logo_url)!} alt={platform.product_name} className="h-10 max-w-48 object-contain" data-login-logo />
+            ) : <span className="block text-xl font-semibold" data-product-name>{platform.product_name}</span>}
+            {authMode === 'login' ? (
+              <div className="space-y-2">
+                {look.tag && <p className="font-semibold">{look.tag}</p>}
+                <h2 className="text-3xl xl:text-4xl font-semibold tracking-tight leading-tight text-balance" data-login-title>{look.title}{look.highlight && <> {look.highlight}</>}</h2>
+                {look.description && <p className="max-w-[48ch] text-lg">{look.description}</p>}
               </div>
-            ))}
-          </div>
-
-          <div className="relative z-10 text-[11px] text-slate-400 font-medium flex items-center justify-between gap-2 border-t border-white/10 pt-4">
-            <span>© {new Date().getFullYear()} {platform.product_name}</span>
-            {brand.made_by && (
-              brand.made_by_url
-                ? <a href={brand.made_by_url} target="_blank" rel="noreferrer" className="text-slate-300 hover:text-white underline">{brand.made_by}</a>
-                : <span className="text-slate-300">{brand.made_by}</span>
+            ) : (
+              <div className="space-y-2">
+                <h2 className="text-3xl xl:text-4xl font-semibold tracking-tight leading-tight text-balance">Crea tu cuenta con el código de tu empresa.</h2>
+                <p className="max-w-[48ch] text-lg">La empresa que te atiende te entrega un código de 8 dígitos para registrarte.</p>
+              </div>
             )}
+            {authMode === 'login' && look.cards.length > 0 && <ul className="space-y-1.5" data-login-cards>{look.cards.map((card, index) => <li key={index}><b className="font-semibold">{card.title}</b>{card.text && <>. {card.text}</>}</li>)}</ul>}
+            <p className="text-sm">© {new Date().getFullYear()} {platform.product_name}{brand.made_by && <> · {brand.made_by_url ? <a href={brand.made_by_url} target="_blank" rel="noreferrer" className="underline underline-offset-2">{brand.made_by}</a> : brand.made_by}</>}</p>
           </div>
         </div>
 
-        <div className="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-between bg-white relative overflow-hidden">
+        <div className="w-full max-w-xl mx-auto px-5 py-8 sm:p-12 flex flex-col justify-center bg-white relative">
           
           <AnimatePresence mode="wait">
             {authMode === 'login' ? (
@@ -423,7 +375,7 @@ export default function AuthPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -20 }}
                 transition={{ duration: 0.25 }}
-                className="flex flex-col justify-between h-full space-y-6"
+                className="flex flex-col space-y-6"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
@@ -432,43 +384,42 @@ export default function AuthPage() {
                         <img src={brand.logo_url} alt={platform.product_name} className="h-8 max-w-40 object-contain" />
                       ) : (
                         <>
-                          <div className="min-w-8 h-8 px-1 rounded-xl bg-brand text-brand-soft flex items-center justify-center font-bold text-[10px]">
+                          <div className="min-w-8 h-8 px-1 rounded-xl bg-brand text-brand-soft flex items-center justify-center font-bold text-[13px]">
                             {brand.short_name ?? <Building2 className="w-4 h-4" />}
                           </div>
-                          <span className="font-extrabold text-brand-ink text-lg">{platform.product_name}</span>
+                          <span className="font-semibold text-brand-ink text-lg">{platform.product_name}</span>
                         </>
                       )}
                     </div>
-                    <span className="text-xs font-semibold text-slate-500">Acceso seguro</span>
                   </div>
 
-                  <h1 className="text-2xl sm:text-3xl font-black text-brand-ink tracking-tight pt-2">
+                  <h1 className="text-3xl sm:text-4xl font-semibold text-brand-ink tracking-tight pt-2">
                     {challenge ? 'Revisa tu correo' : 'Iniciar sesión'}
                   </h1>
-                  <p className="text-xs sm:text-sm text-slate-500 font-medium">
+                  <p className="text-base text-slate-500 font-medium">
                     {challenge ? 'Escribe el código para terminar de entrar.' : 'Ingresa con tu correo y contraseña.'}
                   </p>
                 </div>
 
                 {idleNotice && !errorMessage && !challenge && (
-                  <div data-notice="idle" className="p-3 rounded-xl bg-brand-soft/15 border border-brand-soft/50 text-brand-ink text-xs font-medium">
+                  <div data-notice="idle" className="p-3 rounded-xl bg-brand-soft/15 border border-brand-soft/50 text-brand-ink text-sm font-medium">
                     {idleNotice}
                   </div>
                 )}
 
                 {errorMessage && (
-                  <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs font-medium">
+                  <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm font-medium">
                     {errorMessage}
                   </div>
                 )}
 
                 {challenge ? (
                   <form onSubmit={handleVerifyCode} className="space-y-4" data-code-step>
-                    <div className="p-3 rounded-xl bg-brand-soft/15 border border-brand-soft/50 text-brand-ink text-xs font-medium">
+                    <div className="p-3 rounded-xl bg-brand-soft/15 border border-brand-soft/50 text-brand-ink text-sm font-medium">
                       Te enviamos un código de 6 dígitos a <span className="font-bold">{challenge.email_hint}</span>. Vence en {challenge.minutes} {challenge.minutes === 1 ? 'minuto' : 'minutos'}.
                     </div>
                     <div className="space-y-1.5">
-                      <label htmlFor="login-code" className="block text-xs font-bold text-brand-ink uppercase tracking-wider">
+                      <label htmlFor="login-code" className="block text-[15px] font-semibold text-brand-ink">
                         Código de ingreso
                       </label>
                       <input
@@ -487,18 +438,18 @@ export default function AuthPage() {
                       />
                     </div>
                     <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-                      <span className="text-xs text-slate-700 font-medium">Confiar en este equipo {challenge.trust_days} {challenge.trust_days === 1 ? 'día' : 'días'} (no volver a pedir el código aquí)</span>
+                      <span className="text-sm text-slate-700 font-medium">Confiar en este equipo {challenge.trust_days} {challenge.trust_days === 1 ? 'día' : 'días'} (no volver a pedir el código aquí)</span>
                       <Switch checked={trust} onChange={setTrust} label="Confiar en este equipo" />
                     </div>
-                    {codeNotice && <p data-code-notice className="text-xs text-emerald-700 font-medium">{codeNotice}</p>}
+                    {codeNotice && <p data-code-notice className="text-sm text-emerald-700 font-medium">{codeNotice}</p>}
                     <button
                       type="submit"
                       disabled={isLoading || code.length !== 6}
-                      className="w-full bg-brand hover:bg-brand-hover text-white font-bold py-3 px-6 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm flex items-center justify-center gap-2 text-xs sm:text-sm shadow-md transition-all hover:shadow-lg active:scale-[0.99] disabled:opacity-70 cursor-pointer"
+                      className="w-full bg-brand hover:bg-brand-hover text-white font-bold py-3 px-6 rounded-lg flex items-center justify-center gap-2 text-base transition-colors disabled:opacity-70 cursor-pointer"
                     >
                       {isLoading ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <><span>Entrar</span><ArrowRight className="w-4 h-4 text-brand-soft" /></>}
                     </button>
-                    <div className="flex items-center justify-between text-xs font-semibold">
+                    <div className="flex items-center justify-between text-sm font-semibold">
                       <button type="button" data-code-back onClick={() => { setChallenge(null); setCode(''); setErrorMessage(null); setCodeNotice(''); }} className="text-slate-500 hover:text-brand-ink cursor-pointer">Volver</button>
                       <button type="button" data-code-resend disabled={isLoading} onClick={handleResendCode} className="text-brand-accent hover:text-brand-ink cursor-pointer disabled:opacity-50">¿No te llegó? Enviar otro código</button>
                     </div>
@@ -506,7 +457,7 @@ export default function AuthPage() {
                 ) : (
                 <form onSubmit={handleLoginSubmit} className="space-y-4">
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-brand-ink uppercase tracking-wider">
+                    <label className="block text-[15px] font-semibold text-brand-ink">
                       Correo electrónico
                     </label>
                     <div className="relative">
@@ -519,19 +470,19 @@ export default function AuthPage() {
                         value={loginEmail}
                         onChange={(e) => setLoginEmail(e.target.value)}
                         placeholder="usuario@empresa.com"
-                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 font-medium placeholder-slate-400 focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
+                        className="w-full pl-10 pr-4 py-2.5 min-h-12 bg-white border border-slate-500 rounded-lg text-base text-ink font-medium placeholder-slate-400 focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <label className="block text-xs font-bold text-brand-ink uppercase tracking-wider">
+                      <label className="block text-[15px] font-semibold text-brand-ink">
                         Contraseña
                       </label>
                       <Link
                         href="/recuperar"
-                        className="text-xs font-semibold text-brand-accent hover:text-brand-ink transition-colors"
+                        className="text-sm font-semibold text-brand-accent hover:text-brand-ink transition-colors"
                       >
                         ¿Olvidaste tu contraseña?
                       </Link>
@@ -547,7 +498,7 @@ export default function AuthPage() {
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 font-medium placeholder-slate-400 focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
+                        className="w-full pl-10 pr-10 py-2.5 min-h-12 bg-white border border-slate-500 rounded-lg text-base text-ink font-medium placeholder-slate-400 focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
                       />
                       <button
                         type="button"
@@ -566,7 +517,7 @@ export default function AuthPage() {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full bg-brand hover:bg-brand-hover text-white font-bold py-3 px-6 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm flex items-center justify-center gap-2 text-xs sm:text-sm shadow-md transition-all hover:shadow-lg active:scale-[0.99] disabled:opacity-70 cursor-pointer"
+                    className="w-full bg-brand hover:bg-brand-hover text-white font-bold py-3 px-6 rounded-lg flex items-center justify-center gap-2 text-base transition-colors disabled:opacity-70 cursor-pointer"
                   >
                     {isLoading ? (
                       <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -581,7 +532,7 @@ export default function AuthPage() {
                 )}
 
                 <div className="border-t border-slate-100 pt-4 space-y-2">
-                  <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+                  <div className="flex items-center justify-between text-sm text-slate-500 font-medium">
                     <span>¿Tienes un código de empresa?</span>
                     <button
                       type="button"
@@ -592,7 +543,7 @@ export default function AuthPage() {
                       Crear cuenta de cliente
                     </button>
                   </div>
-                  <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+                  <div className="flex items-center justify-between text-sm text-slate-500 font-medium">
                     <span>¿No tienes una cuenta de empresa?</span>
                     <button 
                       type="button"
@@ -603,7 +554,7 @@ export default function AuthPage() {
                       Registrar mi empresa
                     </button>
                   </div>
-                  <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+                  <div className="flex items-center justify-between text-sm text-slate-500 font-medium">
                     <span>¿Algo no salió bien?</span>
                     <Link href="/reclamaciones" data-login-complaints className="text-brand-accent hover:text-brand-ink font-bold transition-colors">
                       Libro de Reclamaciones
@@ -618,11 +569,11 @@ export default function AuthPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 20 }}
                 transition={{ duration: 0.25 }}
-                className="flex flex-col justify-between h-full space-y-4"
+                className="flex flex-col space-y-4"
               >
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-brand-accent uppercase tracking-wider">
+                    <span className="text-sm font-semibold text-brand-accent ">
                       Registro de Cliente
                     </span>
                   </div>
@@ -630,13 +581,13 @@ export default function AuthPage() {
                   <h1 className="text-2xl font-black text-brand-ink tracking-tight">
                     Crea tu cuenta
                   </h1>
-                  <p className="text-xs text-slate-500 font-medium">
+                  <p className="text-sm text-slate-500 font-medium">
                     {regSlug ? 'Ingresa tus datos para entrar a su portal.' : 'Ingresa tus datos y el código que te entregó la empresa.'}
                   </p>
                 </div>
 
                 {errorMessage && (
-                  <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs font-medium">
+                  <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm font-medium">
                     {errorMessage}
                   </div>
                 )}
@@ -646,17 +597,17 @@ export default function AuthPage() {
                   <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl" data-signup-site={regSlug}>
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Building2 className="w-4 h-4 shrink-0 text-slate-500" />
-                      <p className="text-xs text-slate-600 font-medium truncate">
+                      <p className="text-sm text-slate-600 font-medium truncate">
                         {regSite ? <>Te registras en <span className="font-bold text-brand-ink">{regSite.name}</span></> : regSiteError ?? 'Buscando la empresa…'}
                       </p>
                     </div>
-                    <button type="button" onClick={useCode} className="shrink-0 text-[11px] font-bold text-brand-accent hover:underline">
+                    <button type="button" onClick={useCode} className="shrink-0 text-[13px] font-bold text-brand-accent hover:underline">
                       Tengo un código
                     </button>
                   </div>
                   ) : (
                   <div className="space-y-1">
-                    <label htmlFor="reg-tenant-code" className="block text-[11px] font-bold text-brand-ink uppercase tracking-wider">
+                    <label htmlFor="reg-tenant-code" className="block text-[15px] font-semibold text-brand-ink">
                       Código de Empresa
                     </label>
                     <div className="relative">
@@ -674,16 +625,16 @@ export default function AuthPage() {
                         value={regTenantCode}
                         onChange={(e) => { setRegTenantCode(e.target.value.replace(/[^0-9]/g, '')); setRegPrivacy(false); setRegPrivacyOpen(false); }}
                         placeholder="8 dígitos"
-                        className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 font-medium focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
+                        className="w-full pl-10 pr-4 py-2 min-h-12 bg-white border border-slate-500 rounded-lg text-base text-ink font-medium focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
                       />
                     </div>
-                    {regInfo && <p className="text-[11px] text-slate-500 font-medium" data-signup-company>Te registras en <span className="font-bold text-brand-ink">{regInfo.name}</span></p>}
+                    {regInfo && <p className="text-[13px] text-slate-500 font-medium" data-signup-company>Te registras en <span className="font-bold text-brand-ink">{regInfo.name}</span></p>}
                   </div>
                   )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label htmlFor="reg-first-name" className="block text-[11px] font-bold text-brand-ink uppercase tracking-wider">
+                      <label htmlFor="reg-first-name" className="block text-[15px] font-semibold text-brand-ink">
                         Nombres
                       </label>
                       <div className="relative">
@@ -697,13 +648,13 @@ export default function AuthPage() {
                           value={regFirstName}
                           onChange={(e) => setRegFirstName(e.target.value)}
                           placeholder="Juan"
-                          className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 font-medium focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
+                          className="w-full pl-10 pr-4 py-2 min-h-12 bg-white border border-slate-500 rounded-lg text-base text-ink font-medium focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
                         />
                       </div>
                     </div>
 
                     <div className="space-y-1">
-                      <label htmlFor="reg-last-name" className="block text-[11px] font-bold text-brand-ink uppercase tracking-wider">
+                      <label htmlFor="reg-last-name" className="block text-[15px] font-semibold text-brand-ink">
                         Apellidos
                       </label>
                       <div className="relative">
@@ -717,14 +668,14 @@ export default function AuthPage() {
                           value={regLastName}
                           onChange={(e) => setRegLastName(e.target.value)}
                           placeholder="Pérez"
-                          className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 font-medium focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
+                          className="w-full pl-10 pr-4 py-2 min-h-12 bg-white border border-slate-500 rounded-lg text-base text-ink font-medium focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
                         />
                       </div>
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-bold text-brand-ink uppercase tracking-wider">
+                    <label className="block text-[15px] font-semibold text-brand-ink">
                       Correo Electrónico
                     </label>
                     <div className="relative">
@@ -737,13 +688,13 @@ export default function AuthPage() {
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
                         placeholder="tucorreo@gmail.com"
-                        className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 font-medium focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
+                        className="w-full pl-10 pr-4 py-2 min-h-12 bg-white border border-slate-500 rounded-lg text-base text-ink font-medium focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-bold text-brand-ink uppercase tracking-wider">
+                    <label className="block text-[15px] font-semibold text-brand-ink">
                       Contraseña
                     </label>
                     <div className="relative">
@@ -757,7 +708,7 @@ export default function AuthPage() {
                         value={regPassword}
                         onChange={(e) => setRegPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full pl-10 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 font-medium focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
+                        className="w-full pl-10 pr-10 py-2 min-h-12 bg-white border border-slate-500 rounded-lg text-base text-ink font-medium focus:outline-hidden focus:border-brand-accent focus:bg-white focus:ring-2 focus:ring-brand-accent/20 transition-all"
                       />
                       <button
                         type="button"
@@ -769,13 +720,13 @@ export default function AuthPage() {
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
-                    {regPassword ? <PasswordRules value={regPassword} /> : <p className="text-[11px] text-slate-500" data-password-hint>{PASSWORD_HINT}</p>}
+                    {regPassword ? <PasswordRules value={regPassword} /> : <p className="text-[13px] text-slate-500" data-password-hint>{PASSWORD_HINT}</p>}
                   </div>
 
                   {regInfo && (
                     <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 space-y-2" data-signup-privacy>
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-xs text-slate-700 font-medium">
+                        <span className="text-sm text-slate-700 font-medium">
                           Acepto la política de privacidad de {regInfo.name}.{' '}
                           <button type="button" data-action="read-signup-privacy" onClick={() => setRegPrivacyOpen((open) => !open)} className="font-bold text-brand-accent hover:text-brand-ink">
                             {regPrivacyOpen ? 'Ocultarla' : 'Leerla'}
@@ -784,7 +735,7 @@ export default function AuthPage() {
                         <Switch checked={regPrivacy} onChange={setRegPrivacy} label={`Acepto la política de privacidad de ${regInfo.name}`} />
                       </div>
                       {regPrivacyOpen && (
-                        <div className="max-h-56 overflow-y-auto rounded-lg bg-white border border-slate-200 p-3 text-xs text-slate-700">
+                        <div className="max-h-56 overflow-y-auto rounded-lg bg-white border border-slate-200 p-3 text-sm text-slate-700">
                           <RichTextView body={regInfo.privacy} className="[&_h2]:text-brand-ink [&_h3]:text-brand-ink" />
                         </div>
                       )}
@@ -794,7 +745,7 @@ export default function AuthPage() {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full bg-brand hover:bg-brand-hover text-white font-bold py-3 px-6 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm flex items-center justify-center gap-2 text-xs sm:text-sm shadow-md transition-all hover:shadow-lg active:scale-[0.99] disabled:opacity-70 cursor-pointer mt-2"
+                    className="w-full bg-brand hover:bg-brand-hover text-white font-bold py-3 px-6 rounded-lg flex items-center justify-center gap-2 text-base transition-colors disabled:opacity-70 cursor-pointer mt-2"
                   >
                     {isLoading ? (
                       <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -808,7 +759,7 @@ export default function AuthPage() {
                 </form>
 
                 <div className="border-t border-slate-100 pt-3">
-                  <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+                  <div className="flex items-center justify-between text-sm text-slate-500 font-medium">
                     <span>¿Ya tienes una cuenta?</span>
                     <button 
                       type="button"

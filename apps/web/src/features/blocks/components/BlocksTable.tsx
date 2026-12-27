@@ -217,9 +217,9 @@ export default function BlocksTable() {
       cell: (b) => (
         <div key={`reason-${b.id}`}>
           <span className="block text-sm text-slate-700">{b.reason || '—'}</span>
-          {b.repeat_label && <span data-repeat-label className="block text-[11px] text-slate-500">{b.repeat_label}</span>}
-          <span className={`inline-block mt-1 px-2 py-0.5 text-[11px] rounded-full font-medium ${KIND_STYLES[b.kind] ?? KIND_STYLES.other}`}>{b.kind_label}</span>
-          {b.created_by_name && <span className="block mt-1 text-[11px] text-slate-500" data-created-by>Registrado por {b.created_by_name}</span>}
+          {b.repeat_label && <span data-repeat-label className="block text-xs text-slate-500">{b.repeat_label}</span>}
+          <span className={`inline-block mt-1 px-2 py-0.5 text-xs rounded-full font-medium ${KIND_STYLES[b.kind] ?? KIND_STYLES.other}`}>{b.kind_label}</span>
+          {b.created_by_name && <span className="block mt-1 text-xs text-slate-500" data-created-by>Registrado por {b.created_by_name}</span>}
         </div>
       ),
     },
@@ -391,7 +391,7 @@ export default function BlocksTable() {
                       >
                         <span>
                           <span className="block text-sm font-semibold text-slate-800">
-                            <span className="font-mono text-brand-ink">{a.code}</span> · {a.customer ?? '—'}{a.package && <span data-affected-package className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-brand-soft/25 text-brand-ink">Paquete {a.package}</span>}
+                            <span className="font-mono text-brand-ink">{a.code}</span> · {a.customer ?? '—'}{a.package && <span data-affected-package className="ml-1.5 px-1.5 py-0.5 text-xs font-bold rounded bg-brand-soft/25 text-brand-ink">Paquete {a.package}</span>}
                           </span>
                           <span className="block text-xs text-slate-500">
                             {formatDateTime(a.starts_at)} · {a.service}{a.professional ? ` · ${a.professional}` : ''}

@@ -20,7 +20,7 @@ interface FormRecordTemplateProps {
   onSaved: (template: RecordTemplate) => void;
 }
 
-const blockTitle = 'text-xs font-bold uppercase tracking-wider text-slate-800';
+const blockTitle = 'text-xs font-bold text-slate-800';
 
 export default function FormRecordTemplate({ isOpen, onClose, initialData, services, templates, onSaved }: FormRecordTemplateProps) {
   const [name, setName] = useState('');

@@ -182,6 +182,7 @@ export interface components {
             publish_consent: boolean;
             published: boolean;
             hidden: boolean;
+            always_public: boolean;
             reply: string | null;
             google_invited: boolean;
             google_clicked: boolean;
@@ -301,6 +302,7 @@ export interface components {
                     menu: string;
                     soft: string;
                     pair: boolean;
+                    font?: string;
                 };
                 logo: string | null;
             };
@@ -312,6 +314,7 @@ export interface components {
             detractor: boolean;
             can_publish: boolean;
             marketplace: boolean;
+            public_page: boolean;
             photo: boolean;
         };
         PortalPendingSurvey: {

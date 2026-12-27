@@ -74,7 +74,7 @@ export default function BusinessTypeVersions({ typeId, refreshKey, onRestored }:
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-slate-800">
                   Versión {v.number}
-                  {v.current && <span className="ml-2 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-bold">La que usa ahora</span>}
+                  {v.current && <span className="ml-2 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-xs font-bold">La que usa ahora</span>}
                 </p>
                 <p className="text-xs text-slate-500">{v.reason_label}{v.restored_from ? ` (la ${v.restored_from})` : ''} · {momentOf(v.at)}{v.by ? ` · ${v.by}` : ''}</p>
                 <p className="text-xs text-slate-500">{v.summary}{v.changes ? ` · ${v.changes}` : ''}</p>

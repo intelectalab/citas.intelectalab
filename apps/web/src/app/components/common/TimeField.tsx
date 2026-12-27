@@ -208,7 +208,7 @@ export default function TimeField({
         ariaLabel={ariaLabel ? `Elegir hora: ${ariaLabel}` : 'Elegir hora'}
         className="w-44 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden animate-in fade-in duration-150 flex flex-col"
       >
-        <div className="grid grid-cols-2 px-2 pt-2 text-center text-[11px] font-medium text-slate-500" aria-hidden="true">
+        <div className="grid grid-cols-2 px-2 pt-2 text-center text-xs font-medium text-slate-500" aria-hidden="true">
           <span>Hora</span>
           <span>Minutos</span>
         </div>

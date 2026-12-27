@@ -23,7 +23,7 @@ class SiteImages
     public const MAX_PIXELS = 40_000_000;
 
     public const GROUPS = [
-        'sitio'  => ['title' => 'Página de inicio y demostración', 'hint' => null],
+        'sitio'  => ['title' => 'Página de inicio, demostración e ingreso', 'hint' => null],
         'rubros' => ['title' => 'Rubros', 'hint' => 'Se usan en la portada, el mosaico, su página y el blog'],
     ];
 
@@ -32,6 +32,13 @@ class SiteImages
         'contacto' => ['label' => 'Fondo de «Te llamamos»', 'place' => 'Detrás del formulario de contacto', 'group' => 'sitio', 'min' => [1600, 900], 'original' => 'salon'],
         'clientes' => ['label' => 'Conoces a cada cliente', 'place' => 'Al lado de los tres puntos de la ficha', 'group' => 'sitio', 'min' => [1200, 900], 'original' => 'terapia'],
         'demo'     => ['label' => 'Página de demostración', 'place' => 'Arriba de la página para pedir una demostración', 'group' => 'sitio', 'min' => [1600, 900], 'original' => 'salon'],
+        'ingreso'  => ['label' => 'Inicio de sesión', 'place' => 'Al lado del formulario para entrar', 'group' => 'sitio', 'min' => [1200, 1600], 'original' => 'terapia'],
+        'registro' => ['label' => 'Crear una cuenta', 'place' => 'Al lado de los planes al registrarse', 'group' => 'sitio', 'min' => [1200, 1600], 'original' => 'barberia'],
+    ];
+
+    public const ORIGINAL_FOCUS = [
+        'barberia' => [72, 40], 'salon' => [62, 30], 'manos' => [45, 50], 'facial' => [70, 40], 'tatuaje' => [55, 50], 'terapia' => [50, 30], 'dental' => [60, 35],
+        'medico' => [45, 35], 'psicologia' => [45, 40], 'pilates' => [60, 50], 'veterinaria' => [45, 35], 'peluqueria-canina' => [35, 40],
     ];
 
     public const RUBRO_MIN = [1200, 900];
@@ -133,8 +140,8 @@ class SiteImages
             'srcset'     => $srcset,
             'kind'       => $kind,
             'custom'     => $row !== null,
-            'focus_x'    => $row ? (int) $row->focus_x : 50,
-            'focus_y'    => $row ? (int) $row->focus_y : 50,
+            'focus_x'    => $row ? (int) $row->focus_x : (self::ORIGINAL_FOCUS[$info['original']][0] ?? 50),
+            'focus_y'    => $row ? (int) $row->focus_y : (self::ORIGINAL_FOCUS[$info['original']][1] ?? 50),
             'alt'        => $row?->alt,
         ];
     }
@@ -257,6 +264,8 @@ class SiteImages
         if ($slot === 'portada') {
             PlatformLook::dropLanding();
         }
+
+        PlatformLook::forget();
     }
 
     public static function current(string $file): ?string
@@ -285,7 +294,7 @@ class SiteImages
         throw ValidationException::withMessages(['file' => $message]);
     }
 
-    private static function read(string $bytes): \GdImage
+    public static function read(string $bytes): \GdImage
     {
         $size = @getimagesizefromstring($bytes);
 
@@ -321,7 +330,7 @@ class SiteImages
         }
     }
 
-    private static function webp(\GdImage $image, int $width): string
+    public static function webp(\GdImage $image, int $width): string
     {
         $copy = imagesx($image) === $width ? $image : imagescale($image, $width);
 

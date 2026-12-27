@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -89,9 +90,24 @@ class WebPosts
         return $warnings;
     }
 
+    public static function visible(): Builder
+    {
+        return DB::table('web_posts')->where('status', 'published')->where('published_at', '<=', now());
+    }
+
+    public static function state(object $post): string
+    {
+        return $post->status !== 'published' ? 'draft' : ($post->published_at && strtotime((string) $post->published_at) > now()->timestamp ? 'scheduled' : 'published');
+    }
+
     public static function countView(string $slug): void
     {
-        DB::table('web_posts')->where('slug', $slug)->where('status', 'published')->increment('views');
+        self::visible()->where('slug', $slug)->increment('views');
+    }
+
+    public static function businessTypes(): array
+    {
+        return self::visible()->whereNotNull('business_type')->distinct()->pluck('business_type')->all();
     }
 
     public static function stats(): array
@@ -123,6 +139,7 @@ class WebPosts
             'seo_description'    => $post->seo_description,
             'cover_url'          => self::coverUrl($post),
             'status'             => $post->status,
+            'state'              => self::state($post),
             'published_at'       => $post->published_at,
             'updated_at'         => $post->updated_at,
             'author'             => $post->author,
@@ -135,7 +152,7 @@ class WebPosts
 
     public static function published(int $limit = 20, ?string $businessType = null): array
     {
-        return DB::table('web_posts')->where('status', 'published')->where('published_at', '<=', now())
+        return self::visible()
             ->when($businessType, fn ($q) => $q->where('business_type', $businessType))
             ->orderByDesc('published_at')->limit($limit)->get()
             ->map(fn ($post) => self::present($post))->values()->all();

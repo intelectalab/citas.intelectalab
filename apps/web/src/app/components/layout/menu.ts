@@ -1,9 +1,11 @@
 'use client';
 
+import { useMemo, useSyncExternalStore } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { makeVocabulary, useVocabulary, type Vocabulary } from '@/hooks/useVocabulary';
 import {
   CircleHelp,
+  Images,
   MessageSquareHeart,
   Home,
   ChartColumn,
@@ -78,7 +80,7 @@ export interface MenuItem {
   saasAdminOnly?: boolean;
   tenantOnly?: boolean;
   walletOnly?: boolean;
-  badge?: 'platform_transfers' | 'payment_vouchers';
+  badge?: 'platform_transfers' | 'payment_vouchers' | 'messages' | 'comments';
   exact?: boolean;
   gateModule?: boolean;
 }
@@ -251,10 +253,11 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
       { name: 'Campañas', href: '/campaigns', icon: Megaphone, module: 'marketing', perm: 'campaigns.view' },
       { name: 'Automatizaciones', href: '/automations', icon: Workflow, module: 'automations', perm: 'automations.view' },
       { name: 'Saldo para correos', href: '/wallet', icon: Wallet, perm: 'wallet.view', tenantOnly: true, walletOnly: true },
-      { name: 'Encuestas y reseñas', href: '/surveys', icon: MessageSquareHeart, module: 'surveys', perm: 'surveys.view', gateModule: true },
+      { name: 'Encuestas y reseñas', href: '/surveys', icon: MessageSquareHeart, module: 'surveys', perm: 'surveys.view', gateModule: true, badge: 'comments' },
+      { name: 'Fotos de trabajos', href: '/works', icon: Images, perm: 'professionals.view|agenda.view', tenantOnly: true },
       { name: 'Marketplace', href: '/marketplace', icon: Store, perm: 'marketplace.view', tenantOnly: true },
       { name: 'Blog', href: '/posts', icon: Newspaper, module: 'blog', perm: 'blog.view', tenantOnly: true, gateModule: true },
-      { name: 'Mensajes', href: '/messages', icon: Mail, perm: 'messages.view' },
+      { name: 'Mensajes', href: '/messages', icon: Mail, perm: 'messages.view|messages.own', badge: 'messages' },
       { name: 'Cupones', href: '/coupons', icon: TicketPercent, module: 'pos', perm: 'coupons.view' },
     ]
   },
@@ -290,6 +293,7 @@ export interface ScreenRule {
 
 const SCREENS_OUTSIDE_MENU: ScreenRule[] = [
   { path: '/messages/assistant', perm: 'messages.view', module: 'ai_assistant' },
+  { path: '/messages/origen', perm: 'reports.view' },
   { path: '/settings/webhooks', perm: 'integrations.view' },
   { path: '/inventory', perm: 'inventory.view', module: 'inventory' },
   { path: '/loyalty', perm: 'loyalty.view', module: 'loyalty' },
@@ -352,6 +356,96 @@ export const recordRecent = (userId: string | number | null | undefined, href: s
 
 export const matchesPath = (href: string, pathname: string) => pathname === href || pathname.startsWith(`${href}/`);
 
+export const QUICK_MAX = 9;
+
+const SUGGESTED: Record<string, string[]> = {
+  admin: ['/home', '/agenda', '/customers', '/messages', '/pos', '/cash', '/professionals', '/products', '/reports'],
+  professional: ['/home', '/agenda', '/customers', '/records', '/recalls', '/reports'],
+  reception: ['/home', '/agenda', '/pos', '/customers', '/messages', '/waitlist', '/cash'],
+  cashier: ['/home', '/pos', '/cash', '/sales', '/payments', '/invoices', '/customers'],
+};
+
+const QUICK_EVENT = 'menu:quick';
+
+export const CHOOSE_MENU_EVENT = 'menu:choose';
+
+const quickKey = (userId?: string | number | null) => `menu.quick.${userId ?? 'anon'}`;
+
+const quickRaw = (userId?: string | number | null) => {
+  try {
+    return window.localStorage.getItem(quickKey(userId));
+  } catch {
+    return null;
+  }
+};
+
+export const saveQuick = (userId: string | number | null | undefined, hrefs: string[] | null) => {
+  try {
+    if (hrefs) window.localStorage.setItem(quickKey(userId), JSON.stringify(hrefs.slice(0, QUICK_MAX)));
+    else window.localStorage.removeItem(quickKey(userId));
+  } catch {}
+  window.dispatchEvent(new Event(QUICK_EVENT));
+};
+
+const parseQuick = (raw: string | null): string[] | null => {
+  try {
+    const value = JSON.parse(raw ?? 'null');
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : null;
+  } catch {
+    return null;
+  }
+};
+
+const watchQuick = (notify: () => void) => {
+  window.addEventListener(QUICK_EVENT, notify);
+  window.addEventListener('storage', notify);
+  return () => {
+    window.removeEventListener(QUICK_EVENT, notify);
+    window.removeEventListener('storage', notify);
+  };
+};
+
+export interface MenuSection {
+  id: string;
+  name: string;
+  items: MenuItem[];
+}
+
+export interface DailyMenu {
+  quick: MenuItem[];
+  sections: MenuSection[];
+  chosen: boolean;
+}
+
+export const currentItem = (items: MenuItem[], pathname: string): MenuItem | null =>
+  items.filter((item) => matchesPath(item.href, pathname)).sort((a, b) => b.href.length - a.href.length)[0] ?? null;
+
+export const suggestedFor = (roles: string[], isAdmin: boolean): string[] =>
+  isAdmin ? SUGGESTED.admin : SUGGESTED[['professional', 'reception', 'cashier'].find((role) => roles.includes(role)) ?? 'admin'];
+
+const LEFTOVER_GROUP = 'clinic-admin';
+const SETTINGS_GROUP = 'settings';
+
+export const SETTINGS_NAME = 'Ajustes y ayuda';
+
+export const dailyMenu = (groups: VisibleGroup[], footer: MenuItem[], suggested: string[], choice: string[] | null): DailyMenu => {
+  const all = [...groups.flatMap((entry) => entry.items), ...footer];
+  const pick = (hrefs: string[]) => hrefs.map((href) => all.find((item) => item.href === href)).filter((item): item is MenuItem => Boolean(item));
+  const own = choice ? pick(['/home', ...choice.filter((href) => href !== '/home')]) : [];
+  const chosen = own.length > 1;
+  const quick = (chosen ? own : pick(suggested)).slice(0, QUICK_MAX);
+  const rest = (items: MenuItem[]) => items.filter((item) => !quick.includes(item));
+  const loose = rest(groups.filter(({ group }) => !group.groupName).flatMap((entry) => entry.items));
+  const sections: MenuSection[] = groups.flatMap(({ group, items }) => (group.groupName ? [{ id: group.id, name: group.groupName, items: rest(items) }] : []));
+  if (loose.length > 0) {
+    const company = sections.find((section) => section.id === LEFTOVER_GROUP);
+    if (company) company.items = [...loose, ...company.items];
+    else sections.push({ id: LEFTOVER_GROUP, name: 'Tu empresa', items: loose });
+  }
+  sections.push({ id: SETTINGS_GROUP, name: SETTINGS_NAME, items: rest(footer) });
+  return { quick, sections: sections.filter((section) => section.items.length > 0), chosen };
+};
+
 export function useMenu() {
   const { user, hasFeature, hasModule, can, loading } = useAuth();
   const vocab = useVocabulary();
@@ -391,5 +485,11 @@ export function useMenu() {
       ]
     : [];
 
-  return { groups, footer: [...footer, ...help], hasNoPlan, loading, userId: user?.id ?? null };
+  const userId = user?.id ?? null;
+  const raw = useSyncExternalStore(watchQuick, () => quickRaw(userId), () => null);
+  const choice = useMemo(() => parseQuick(raw), [raw]);
+  const foot = [...footer, ...help];
+  const daily = isSuperAdmin || loading || hasNoPlan ? null : dailyMenu(groups, foot, suggestedFor([...(user?.roles ?? [])], Boolean(user?.is_tenant_admin)), choice);
+
+  return { groups, footer: foot, hasNoPlan, loading, userId, daily };
 }

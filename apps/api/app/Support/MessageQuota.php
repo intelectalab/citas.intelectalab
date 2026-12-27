@@ -13,14 +13,15 @@ class MessageQuota
     public const LEVELS = [80, 100];
 
     public const KINDS = [
-        'whatsapp'       => ['limit' => 'whatsapp_month', 'label' => 'envíos por WhatsApp', 'short' => 'WhatsApp'],
+        'whatsapp'       => ['limit' => null, 'label' => 'envíos por WhatsApp', 'short' => 'WhatsApp'],
         'campaign_email' => ['limit' => 'campaign_emails_month', 'label' => 'correos de campañas', 'short' => 'correos de campañas'],
         'sms'            => ['limit' => 'sms_month', 'label' => 'SMS', 'short' => 'SMS'],
     ];
 
     public static function limit(Tenant $tenant, string $kind): ?int
     {
-        $value = $tenant->planLimits()[self::KINDS[$kind]['limit']] ?? null;
+        $key = self::KINDS[$kind]['limit'];
+        $value = $key === null ? null : ($tenant->planLimits()[$key] ?? null);
 
         return is_numeric($value) && (int) $value >= 0 ? (int) $value : null;
     }
@@ -112,9 +113,8 @@ class MessageQuota
 
         $label = self::KINDS[$kind]['label'];
         $title = $level >= 100 ? "Llegaste al tope de {$label} de tu plan" : "Ya usas el {$percent} % de los {$label} de tu plan";
-        $body = "Usas {$used} de {$limit} este mes." . ($kind === 'whatsapp' ? ' Es el límite de envíos desde el sistema; Meta cobra los mensajes aparte.' : '') . ($level >= 100
+        $body = "Usas {$used} de {$limit} este mes." . ($level >= 100
             ? match ($kind) {
-                'whatsapp' => ' Los avisos que iban por WhatsApp saldrán por correo y las campañas por WhatsApp no saldrán hasta el próximo mes o hasta que cambies de plan.',
                 'sms'      => ' Los avisos a clientes sin correo ya no saldrán por SMS hasta el próximo mes o hasta que cambies de plan.',
                 default    => ' Las campañas por correo no saldrán hasta el próximo mes o hasta que cambies de plan.',
             }

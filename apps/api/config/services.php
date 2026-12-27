@@ -25,7 +25,9 @@ return [
 
     'whatsapp' => [
         'graph_url' => env('WHATSAPP_GRAPH_URL', 'https://graph.facebook.com'),
-        'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v21.0'),
+        'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v27.0'),
+        'signup_version' => env('WHATSAPP_SIGNUP_VERSION', 'v5'),
+        'billing_url' => env('WHATSAPP_BILLING_URL', 'https://business.facebook.com/latest/billing_hub/'),
         'simulate' => (bool) env('WHATSAPP_SIMULATE', env('APP_ENV') === 'local'),
         'dialog_url' => env('WHATSAPP_360DIALOG_URL', 'https://waba-v2.360dialog.io'),
     ],
@@ -36,6 +38,8 @@ return [
         'anthropic_model' => env('ASSISTANT_ANTHROPIC_MODEL', 'claude-sonnet-5-5'),
         'openai_url' => env('OPENAI_API_URL', 'https://api.openai.com'),
         'openai_model' => env('ASSISTANT_OPENAI_MODEL', 'gpt-5-mini'),
+        'transcribe_key' => env('ASSISTANT_TRANSCRIBE_KEY'),
+        'transcribe_model' => env('ASSISTANT_TRANSCRIBE_MODEL', 'gpt-4o-mini-transcribe'),
         'openai_reasoning' => env('ASSISTANT_OPENAI_REASONING', 'minimal'),
         'max_turns' => (int) env('ASSISTANT_MAX_TURNS', 6),
     ],

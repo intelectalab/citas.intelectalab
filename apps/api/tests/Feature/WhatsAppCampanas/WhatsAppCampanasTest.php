@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\MessageController;
 use App\Support\Messaging;
 use App\Support\MessageQuota;
+use App\Support\WhatsAppBrake;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -24,6 +25,14 @@ function wcConnect(object $test, object $co): void
         'token' => 'EAA-token-de-prueba', 'app_secret' => 'secreto', 'verify_token' => 'verificar-123',
         'templates' => ['booking_confirmation' => ['name' => 'cita_agendada', 'language' => 'es']],
     ])->assertOk();
+}
+
+function wcAdmin(): \App\Models\User
+{
+    return \App\Models\User::forceCreate([
+        'id' => (string) Str::uuid(), 'first_name' => 'Ana', 'last_name' => 'Plataforma', 'email' => 'freno.' . Str::lower(Str::random(6)) . '@plataforma.test',
+        'password_hash' => bcrypt('clave-de-prueba-123'), 'status' => 'active', 'tenant_id' => null,
+    ]);
 }
 
 function wcEmail(string $tenantId): void
@@ -85,11 +94,11 @@ it('la vista previa dice cuántos reciben por cada canal y por qué se excluye a
     $res = wcAs($this, $this->co->owner)->postJson('/api/campaigns/audience', ['group' => 'all', 'channel' => 'both'])->assertOk();
 
     expect($res->json('channels.whatsapp'))->toMatchArray(['eligible' => 1, 'no_phone' => 1, 'no_consent' => 1, 'unsubscribed' => 1, 'not_connected' => 0])
-        ->and($res->json('channels.email.eligible'))->toBe(3)
+        ->and($res->json('channels.email.eligible'))->toBe(2)
         ->and($res->json('channels.email.no_consent'))->toBe(1)
         ->and($res->json('eligible'))->toBe(3)
         ->and($res->json('quota.whatsapp.needed'))->toBe(1)
-        ->and($res->json('quota.whatsapp.limit'))->toBe(10000);
+        ->and($res->json('quota.whatsapp.limit'))->toBeNull();
 });
 
 it('una campaña por WhatsApp sale con la plantilla aprobada y los datos de cada cliente', function () {
@@ -119,10 +128,11 @@ it('una campaña por WhatsApp sale con la plantilla aprobada y los datos de cada
         ->and(collect($show->json('recipients'))->firstWhere('state', 'sent')['channel'])->toBe('whatsapp');
 });
 
-it('con los dos canales cada cliente recibe un correo y un WhatsApp', function () {
+it('con los dos canales cada cliente recibe un solo mensaje: WhatsApp, y correo si no tiene', function () {
     wcConnect($this, $this->co);
     wcEmail($this->co->tenant->id);
     wcClient($this, $this->co, 'Lucía', '987654321');
+    wcClient($this, $this->co, 'Sin celular', null);
 
     $res = wcAs($this, $this->co->owner)->postJson('/api/campaigns', wcPayload(['channel' => 'both', 'subject' => 'Hola [Nombre]', 'body' => 'Te esperamos']))->assertCreated();
     Messaging::process($this->co->tenant->id);
@@ -159,38 +169,76 @@ it('el enlace de baja también saca al cliente de las campañas por WhatsApp', f
         ->and($audience->json('channels.whatsapp.eligible'))->toBe(1);
 });
 
-it('si la campaña pasa el tope de WhatsApp del plan no sale y lo dice', function () {
+it('los números de WhatsApp que guarda el plan ya no frenan una campaña', function () {
     wcConnect($this, $this->co);
     wcLimits($this->co, ['whatsapp_month' => 1]);
     wcClient($this, $this->co, 'Lucía', '987654321');
     wcClient($this, $this->co, 'Rosa', '987654322');
 
-    wcAs($this, $this->co->owner)->postJson('/api/campaigns', wcPayload())
-        ->assertJsonValidationErrors(['send' => 'necesita 2 envíos por WhatsApp y a tu plan le quedan 1']);
+    wcAs($this, $this->co->owner)->postJson('/api/campaigns', wcPayload())->assertCreated();
+    Messaging::process($this->co->tenant->id);
 
-    expect(DB::table('marketing_campaigns')->where('tenant_id', $this->co->tenant->id)->count())->toBe(0)
-        ->and($this->sent)->toBe([]);
+    expect(WhatsAppBrake::usedToday($this->co->tenant))->toBe(2);
 });
 
-it('una campaña programada que al salir no cabe en el tope queda como "No salió" y avisa', function () {
+it('con el freno del día alcanzado, el resto de la promoción sale mañana y se avisa una sola vez al negocio y a la plataforma', function () {
+    $platform = wcAdmin();
     wcConnect($this, $this->co);
+    WhatsAppBrake::saveFor($this->co->tenant->id, 1);
+
+    foreach (['Ana', 'Bea', 'Cata'] as $i => $name) {
+        wcClient($this, $this->co, $name, '98765432' . $i);
+    }
+
+    $id = wcAs($this, $this->co->owner)->postJson('/api/campaigns', wcPayload())->assertCreated()->json('id');
+    Messaging::process($this->co->tenant->id);
+    Messaging::process($this->co->tenant->id);
+
+    $rows = DB::table('messages')->where('entity_id', $id)->get();
+    $waiting = $rows->where('status', 'scheduled');
+    $tomorrow = now($this->co->tenant->zone())->addDay()->format('Y-m-d');
+
+    expect(WhatsAppBrake::usedToday($this->co->tenant))->toBe(1)
+        ->and($waiting)->toHaveCount(2)
+        ->and($waiting->map(fn ($m) => \Illuminate\Support\Carbon::parse($m->scheduled_at)->setTimezone($this->co->tenant->zone())->format('Y-m-d'))->unique()->values()->all())->toBe([$tomorrow])
+        ->and(DB::table('user_notifications')->where('user_id', $this->co->owner->id)->where('type', 'whatsapp.brake')->count())->toBe(1)
+        ->and(DB::table('user_notifications')->where('user_id', $platform->id)->where('type', 'whatsapp.brake')->count())->toBe(1);
+
+    $this->travelTo(now($this->co->tenant->zone())->addDay()->setTime(12, 0));
+    Messaging::process($this->co->tenant->id);
+
+    expect(DB::table('messages')->where('entity_id', $id)->whereIn('status', MessageQuota::SENT)->count())->toBe(2);
+});
+
+it('al revisar la campaña dice si no cabe toda en un día', function () {
+    wcConnect($this, $this->co);
+    WhatsAppBrake::saveFor($this->co->tenant->id, 1);
     wcClient($this, $this->co, 'Lucía', '987654321');
     wcClient($this, $this->co, 'Rosa', '987654322');
-    $at = now($this->co->tenant->zone())->addHour();
 
-    $res = wcAs($this, $this->co->owner)->postJson('/api/campaigns', wcPayload(['send' => 'scheduled', 'scheduled_at' => $at->format('Y-m-d\TH:i')]))->assertCreated();
-    wcLimits($this->co, ['whatsapp_month' => 1]);
-    $this->travelTo($at->copy()->addMinutes(5));
+    expect(wcAs($this, $this->co->owner)->postJson('/api/campaigns/audience', ['group' => 'all', 'channel' => 'whatsapp'])->assertOk()->json('whatsapp_note'))->toContain('el resto sale desde mañana');
+    WhatsAppBrake::saveFor($this->co->tenant->id, null);
+    expect(wcAs($this, $this->co->owner)->postJson('/api/campaigns/audience', ['group' => 'all', 'channel' => 'whatsapp'])->assertOk()->json('whatsapp_note'))->toBeNull();
+});
 
-    $list = wcAs($this, $this->co->owner)->getJson('/api/campaigns')->assertOk();
-    $row = collect($list->json('campaigns'))->firstWhere('id', $res->json('id'));
+it('la consola cambia el freno para todos o para un solo negocio', function () {
+    $admin = wcAdmin();
+    $id = $this->co->tenant->id;
+    expect(WhatsAppBrake::limit($id))->toBe(5000);
 
-    expect($row['status'])->toBe('blocked')
-        ->and($row['status_label'])->toBe('No salió')
-        ->and($row['blocked'])->toContain('le quedan 1')
-        ->and(DB::table('messages')->where('entity_id', $res->json('id'))->count())->toBe(0)
-        ->and(DB::table('user_notifications')->where('user_id', $this->co->owner->id)->where('entity_id', $res->json('id'))->exists())->toBeTrue();
-})->skip(fn () => now()->addHours(2)->month !== now()->month, 'Cambio de mes');
+    wcAs($this, $admin)->putJson('/api/admin/whatsapp-brake', ['limit' => 3000])->assertOk()->assertJsonPath('limit', 3000);
+    wcAs($this, $admin)->putJson("/api/admin/tenants/{$id}/whatsapp-brake", ['limit' => 9000])->assertOk()->assertJsonPath('exceptions.0.limit', 9000)->assertJsonPath('exceptions.0.used_today', 0);
+    expect(WhatsAppBrake::limit($id))->toBe(9000)->and(WhatsAppBrake::limit((string) Str::uuid()))->toBe(3000);
+
+    $this->assertContrato(wcAs($this, $admin)->getJson('/api/admin/whatsapp-brake')->assertOk()->json(), 'saldo', 'WhatsAppBrake');
+    wcAs($this, $admin)->putJson("/api/admin/tenants/{$id}/whatsapp-brake", ['limit' => null])->assertOk()->assertJsonCount(0, 'exceptions');
+    wcAs($this, $admin)->putJson('/api/admin/whatsapp-brake', ['limit' => 0])->assertUnprocessable();
+    wcAs($this, $admin)->putJson('/api/admin/whatsapp-brake', ['limit' => null])->assertUnprocessable();
+    wcAs($this, $this->co->owner)->putJson('/api/admin/whatsapp-brake', ['limit' => 1])->assertForbidden();
+
+    expect(WhatsAppBrake::limit($id))->toBe(3000)
+        ->and(DB::table('audit_events')->where('action', 'platform.whatsapp_brake_changed')->count())->toBe(3);
+});
 
 it('el tope de correos de campañas vacío no limita y con número sí', function () {
     wcEmail($this->co->tenant->id);
@@ -208,28 +256,11 @@ it('el tope de correos de campañas vacío no limita y con número sí', functio
     expect(MessageQuota::used($this->co->tenant, 'campaign_email'))->toBe(2);
 });
 
-it('al 80 % del tope avisa a la administración una sola vez', function () {
-    wcConnect($this, $this->co);
-    wcLimits($this->co, ['whatsapp_month' => 5]);
-
-    foreach (['Ana', 'Bea', 'Cata', 'Dora'] as $i => $name) {
-        wcClient($this, $this->co, $name, '98765432' . $i);
-    }
-
-    wcAs($this, $this->co->owner)->postJson('/api/campaigns', wcPayload())->assertCreated();
-    Messaging::process($this->co->tenant->id);
-
-    $notices = DB::table('user_notifications')->where('user_id', $this->co->owner->id)->where('type', 'plan.limit')->get();
-
-    expect(MessageQuota::used($this->co->tenant, 'whatsapp'))->toBe(4)
-        ->and($notices)->toHaveCount(1)
-        ->and($notices[0]->title)->toContain('80 %');
-});
-
-it('un aviso automático por WhatsApp con el tope alcanzado sale por correo y lo dice', function () {
+it('un aviso automático por WhatsApp con el freno del día alcanzado sale por correo y lo dice', function () {
     wcConnect($this, $this->co);
     wcEmail($this->co->tenant->id);
-    wcLimits($this->co, ['whatsapp_month' => 0]);
+    WhatsAppBrake::saveFor($this->co->tenant->id, 1);
+    DB::table('messages')->insert(['id' => (string) Str::uuid(), 'tenant_id' => $this->co->tenant->id, 'channel' => 'whatsapp', 'kind' => 'booking_confirmation', 'to_address' => '51987654321', 'body' => 'x', 'status' => 'sent', 'sent_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
     $this->setRules($this->co->tenant, ['whatsapp.channel' => 'whatsapp']);
     $servicio = $this->servicePriced($this->co->tenant, 80, 'Manicure');
     DB::table('services')->where('id', $servicio->id)->update(['duration_minutes' => 60]);
@@ -240,16 +271,16 @@ it('un aviso automático por WhatsApp con el tope alcanzado sale por correo y lo
     Messaging::process($this->co->tenant->id);
     Messaging::process($this->co->tenant->id);
 
-    $rows = DB::table('messages')->where('tenant_id', $this->co->tenant->id)->where('kind', 'booking_confirmation')->get()->keyBy('channel');
+    $rows = DB::table('messages')->where('tenant_id', $this->co->tenant->id)->where('kind', 'booking_confirmation')->where('customer_id', $lucia->id)->get()->keyBy('channel');
 
     expect($rows['whatsapp']->status)->toBe('not_sent')
-        ->and($rows['whatsapp']->error)->toContain('tope de 0 envíos por WhatsApp')
+        ->and($rows['whatsapp']->error)->toContain('hoy ya salieron 1 mensajes')
         ->and($rows['whatsapp']->error)->toContain('Se envió por correo')
         ->and($rows['email']->status)->toBe('simulated')
         ->and(collect($this->sent)->where('type', 'template'))->toHaveCount(0);
 });
 
-it('los avisos automáticos por WhatsApp cuentan en el uso del mes y Tu plan lo muestra frente al límite', function () {
+it('los avisos automáticos por WhatsApp cuentan en el uso del mes y Tu plan lo muestra sin límite', function () {
     wcConnect($this, $this->co);
     $this->setRules($this->co->tenant, ['whatsapp.channel' => 'whatsapp']);
     $servicio = $this->servicePriced($this->co->tenant, 80, 'Manicure');
@@ -262,7 +293,7 @@ it('los avisos automáticos por WhatsApp cuentan en el uso del mes y Tu plan lo 
 
     $usage = collect(wcAs($this, $this->co->owner)->getJson('/api/company')->assertOk()->json('usage'))->keyBy('key');
 
-    expect($usage['whatsapp_month'])->toMatchArray(['used' => 1, 'limit' => 10000])
+    expect($usage['whatsapp_month'])->toMatchArray(['used' => 1, 'limit' => null])
         ->and($usage['campaign_emails_month'])->toMatchArray(['used' => 0, 'limit' => null]);
 });
 
@@ -272,7 +303,7 @@ it('las opciones de campañas traen los canales, los datos de la plantilla y el 
     expect(collect($res->json('channels'))->pluck('key')->all())->toBe(['email', 'whatsapp', 'both'])
         ->and(collect($res->json('wa_variables'))->pluck('key')->all())->toContain('Nombre', 'Baja')
         ->and($res->json('whatsapp.state'))->toBe('none')
-        ->and($res->json('quota.whatsapp.limit'))->toBe(10000);
+        ->and($res->json('quota.whatsapp.limit'))->toBeNull();
 });
 
 it('otra empresa no ve ni usa el tope de la primera', function () {

@@ -12,6 +12,7 @@ class IntegrationStatus
         'payments'  => 'Pagos en línea',
         'invoicing' => 'Facturación electrónica',
         'whatsapp'  => 'WhatsApp',
+        'meta'      => 'Instagram y Messenger',
         'email'     => 'Correo de la empresa',
         'sms'       => 'SMS',
         'ai'        => 'Recepcionista con IA (clave propia)',
@@ -19,7 +20,7 @@ class IntegrationStatus
 
     private const PROVIDER_LABELS = [
         'culqi' => 'Culqi', 'mercadopago' => 'Mercado Pago', 'niubiz' => 'Niubiz', 'izipay' => 'Izipay',
-        'nubefact' => 'Nubefact', 'cloud' => 'WhatsApp Cloud API (Meta)', '360dialog' => '360dialog',
+        'nubefact' => 'Nubefact', 'cloud' => 'WhatsApp Cloud API (Meta)', 'meta' => 'Meta', '360dialog' => '360dialog',
         'smtp' => 'SMTP', 'api' => 'Servicio de correo por API', 'twilio' => 'Twilio', 'sns' => 'Amazon SNS',
         'anthropic' => 'Claude (Anthropic)', 'openai' => 'OpenAI', 'simulated' => 'Simulación', 'turnstile' => 'Cloudflare Turnstile', 's3' => 'Amazon S3 (o compatible)',
     ];
@@ -79,6 +80,7 @@ class IntegrationStatus
         $antivirus = (string) config('security.antivirus.driver', 'off');
         $offsite = Backups\OffsiteCopy::config();
         $ruc = RucLookup::config();
+        $meta = MetaApp::config();
         $partner = GoogleReserve::partner();
         $site = WebSite::settings();
         $payments = collect(PlanBilling::PROVIDERS)->map(fn ($label, $key) => PlanBilling::connected($key) ? $label : null)->filter()->values();
@@ -96,6 +98,8 @@ class IntegrationStatus
                 $ruc ? 'on' : 'off', $ruc ? RucLookup::PROVIDERS[$ruc['provider']] : null, $ruc ? null : 'Mientras tanto solo se revisa que el número esté bien escrito.'),
             self::item('whatsapp', 'WhatsApp de la plataforma', 'Avisos de cobro y mora a los administradores de cada empresa.', 'Consola → Cobros → Avisos del plan por WhatsApp',
                 PlatformWhatsApp::enabled() ? (($wa['provider'] ?? null) === 'simulated' ? 'simulated' : 'on') : 'off', $wa ? self::label($wa['provider']) : null),
+            self::item('meta_app', 'Conectar WhatsApp con Meta', 'Los negocios conectan su número sin copiar claves.', 'Consola → Configuración → Integraciones de la plataforma',
+                MetaApp::ready() ? 'on' : 'off', $meta ? 'Meta' : null, MetaApp::complete($meta) && !$meta['active'] ? 'Las claves están guardadas, pero la conexión está apagada.' : null),
             self::item('ai', 'Inteligencia artificial', 'Recepcionista con IA de las empresas que no ponen clave propia y chat de ventas del sitio.', 'Consola → Configuración → Integraciones de la plataforma',
                 $ai ? 'on' : 'off', $ai ? self::label($ai['provider']) : null),
             self::item('captcha', 'Verificación anti-robots', 'Evita registros y reservas automáticas de robots.', 'Consola → Configuración → Integraciones de la plataforma',

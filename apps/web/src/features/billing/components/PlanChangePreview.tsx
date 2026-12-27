@@ -45,7 +45,7 @@ export default function PlanChangePreview({ planId, cycle, onPreview, addons = [
       {!preview.blocked && (
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Pagas hoy</span>
+            <span className="block text-xs font-bold text-slate-500">Pagas hoy</span>
             <span className="block text-lg font-black text-brand-ink tabular-nums" data-preview-today>{money(preview.today, currency)}</span>
             {preview.prorated && preview.immediate && <span className="block text-xs text-slate-500">Por {preview.prorated.days_left} de {preview.prorated.days_period} {preview.prorated.days_period === 1 ? 'día' : 'días'}</span>}
             {preview.prorated && !preview.immediate && preview.prorated.amount > 0 && <span className="block text-xs text-slate-500" data-preview-prorated>Con tarjeta guardada pasas hoy por {money(preview.prorated.amount, currency)} ({preview.prorated.days_left} de {preview.prorated.days_period} {preview.prorated.days_period === 1 ? 'día' : 'días'})</span>}
@@ -59,7 +59,7 @@ export default function PlanChangePreview({ planId, cycle, onPreview, addons = [
           </div>
           {preview.next_charge && (
             <div>
-              <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Próximo cobro</span>
+              <span className="block text-xs font-bold text-slate-500">Próximo cobro</span>
               <span className="block text-lg font-black text-brand-ink tabular-nums" data-preview-next>{money(Number(preview.next_charge.amount) + extra, currency)}</span>
               {extra > 0 && <span className="block text-xs text-slate-500">Con el complemento</span>}
               {preview.next_charge.date && <span className="block text-xs text-slate-500">El {longDate(preview.next_charge.date)}</span>}

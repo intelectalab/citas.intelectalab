@@ -234,7 +234,7 @@ export default function ExportMenu<T>({ title, screen, columns, filtered, select
                 </label>
               ))}
             </div>
-            <span className="block text-[11px] text-slate-500">Se recuerdan para la próxima vez en este equipo.</span>
+            <span className="block text-xs text-slate-500">Se recuerdan para la próxima vez en este equipo.</span>
           </div>
 
           {notice && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" data-export-notice>{notice}</p>}
@@ -257,7 +257,7 @@ export default function ExportMenu<T>({ title, screen, columns, filtered, select
 
           {progress && <p className="text-xs text-slate-600" data-export-progress>{progress}</p>}
           {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
-          <p className="text-[11px] text-slate-500">{plural(rowCount, 'fila', 'filas')} · La descarga queda registrada con tu nombre.</p>
+          <p className="text-xs text-slate-500">{plural(rowCount, 'fila', 'filas')} · La descarga queda registrada con tu nombre.</p>
         </div>
       </Floating>
     </>

@@ -149,7 +149,7 @@ export function AgendaWeek({ data, days, appointments, professionalId, colors, i
                       <span className="block text-sm font-semibold text-slate-800 truncate">{appointment.dependent?.name ?? appointment.customer?.name}</span>
                       <span className="block text-xs text-slate-500 truncate">{appointment.service?.name}{appointment.professional ? ` · ${appointment.professional.display_name}` : ''}{appointment.room ? ` · ${appointment.room.name}` : ''}</span>
                     </span>
-                    <span className={`shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${style.block}`}>
+                    <span className={`shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs font-semibold ${style.block}`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />{appointment.status_name}
                     </span>
                   </button>
@@ -174,10 +174,10 @@ export function AgendaWeek({ data, days, appointments, professionalId, colors, i
             const occ = occupancyOn(data, day, professionalId, appointments);
             return (
               <button key={day} type="button" data-week-head={day} onClick={() => onDay(day)} title="Ver este día" className={`flex-1 px-2 py-2 border-l border-slate-200 text-left hover:bg-white ${day === today ? 'bg-brand-soft/20' : ''}`}>
-                <span className="block text-[11px] font-bold uppercase text-slate-500">{WEEKDAY_NAMES[index]}</span>
+                <span className="block text-xs font-bold text-slate-500">{WEEKDAY_NAMES[index]}</span>
                 <span className={`block text-lg font-extrabold leading-tight ${day === today ? 'text-brand-accent' : 'text-slate-800'}`}>{Number(day.slice(8, 10))}</span>
                 {!closed && (
-                  <span className="block text-[10px] font-semibold text-slate-500 truncate" data-week-summary={day}>
+                  <span className="block text-xs font-semibold text-slate-500 truncate" data-week-summary={day}>
                     {count} {count === 1 ? 'cita' : 'citas'}{occ !== null ? ` · ${occ} %` : ''}
                   </span>
                 )}
@@ -186,7 +186,7 @@ export function AgendaWeek({ data, days, appointments, professionalId, colors, i
                     <span className={`block h-full rounded-full ${occ >= 80 ? 'bg-rose-500' : occ >= 55 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${occ}%` }} />
                   </span>
                 )}
-                {holiday && <span className={`block text-[10px] font-semibold truncate ${closed ? 'text-rose-700' : 'text-sky-700'}`}>{closed ? 'Cerrado' : 'Feriado'} · {holiday.name}</span>}
+                {holiday && <span className={`block text-xs font-semibold truncate ${closed ? 'text-rose-700' : 'text-sky-700'}`}>{closed ? 'Cerrado' : 'Feriado'} · {holiday.name}</span>}
               </button>
             );
           })}
@@ -195,7 +195,7 @@ export function AgendaWeek({ data, days, appointments, professionalId, colors, i
         <div className="flex">
           <div className="w-14 shrink-0 relative" style={{ height }}>
             {hours.map((minutes) => (
-              <span key={minutes} className="absolute right-2 -translate-y-1/2 text-[11px] font-medium text-slate-500" style={{ top: top(minutes) || 8 }}>{fromMinutes(minutes)}</span>
+              <span key={minutes} className="absolute right-2 -translate-y-1/2 text-xs font-medium text-slate-500" style={{ top: top(minutes) || 8 }}>{fromMinutes(minutes)}</span>
             ))}
           </div>
 
@@ -245,14 +245,14 @@ export function AgendaWeek({ data, days, appointments, professionalId, colors, i
                   return (
                     <div key={index} onClick={(event) => event.stopPropagation()} title={block.kind === 'held' ? 'Horario apartado mientras revisan el comprobante del adelanto' : undefined} className={`absolute inset-x-0 border-y px-1.5 py-0.5 overflow-hidden cursor-not-allowed ${block.kind === 'held' ? 'bg-amber-50 border-amber-300 border-dashed' : 'bg-slate-200 border-slate-300'}`} style={{ top: from, height: to - from }}>
                       {block.kind === 'held'
-                        ? <span className="text-[10px] font-semibold text-amber-700">Reserva por confirmar{block.reason ? ` · ${block.reason}` : ''}</span>
-                        : <span className="text-[10px] font-semibold text-slate-500">No atiende{block.reason ? ` · ${block.reason}` : ''}</span>}
+                        ? <span className="text-xs font-semibold text-amber-700">Reserva por confirmar{block.reason ? ` · ${block.reason}` : ''}</span>
+                        : <span className="text-xs font-semibold text-slate-500">No atiende{block.reason ? ` · ${block.reason}` : ''}</span>}
                     </div>
                   );
                 })}
                 {dropTarget?.date === day && dragging.current && (
                   <div data-drop-target className="absolute inset-x-1 rounded-lg border-2 border-dashed border-brand-accent bg-sky-50/70 px-1.5 pointer-events-none z-20" style={{ top: top(dropTarget.minutes), height: dragging.current.appointment.duration_minutes * PX }}>
-                    <span className="text-[11px] font-bold text-brand-ink">{fromMinutes(dropTarget.minutes)}</span>
+                    <span className="text-xs font-bold text-brand-ink">{fromMinutes(dropTarget.minutes)}</span>
                   </div>
                 )}
                 {withLanes(items).map(({ appointment, lane, lanes }) => {
@@ -283,14 +283,14 @@ export function AgendaWeek({ data, days, appointments, professionalId, colors, i
                         borderLeft: `4px solid ${colors[appointment.professional?.id ?? ''] ?? 'currentColor'}`,
                       }}
                     >
-                      <span className="flex items-center gap-1 text-[11px] font-bold leading-tight">
+                      <span className="flex items-center gap-1 text-xs font-bold leading-tight">
                         <span className="truncate">{timeOf(appointment.starts_at)} {appointment.dependent?.name ?? appointment.customer?.name}</span>
                         {timing.running && (
-                          <Stopwatch seconds={(timing.running === 'service' ? timing.service_seconds : timing.wait_seconds) ?? 0} running limitSeconds={timing.running === 'service' ? timing.planned_seconds : null} className="ml-auto shrink-0 px-1 rounded bg-white/70 text-[10px] font-bold" />
+                          <Stopwatch seconds={(timing.running === 'service' ? timing.service_seconds : timing.wait_seconds) ?? 0} running limitSeconds={timing.running === 'service' ? timing.planned_seconds : null} className="ml-auto shrink-0 px-1 rounded bg-white/70 text-xs font-bold" />
                         )}
                       </span>
-                      {blockHeight >= 34 && <span className="block text-[10px] leading-tight truncate opacity-90">{appointment.service?.name}</span>}
-                      {blockHeight >= 48 && !professionalId && <span className="block text-[10px] leading-tight truncate opacity-90">{appointment.professional?.display_name}</span>}
+                      {blockHeight >= 34 && <span className="block text-xs leading-tight truncate opacity-90">{appointment.service?.name}</span>}
+                      {blockHeight >= 48 && !professionalId && <span className="block text-xs leading-tight truncate opacity-90">{appointment.professional?.display_name}</span>}
                     </button>
                   );
                 })}
@@ -331,7 +331,7 @@ export function AgendaMonth({ data, days, appointments, professionalId, colors, 
   return (
     <div data-month>
       <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
-        {WEEKDAY_NAMES.map((name) => <span key={name} className="px-2 py-2 text-[11px] font-bold uppercase text-slate-500 text-center sm:text-left">{name}</span>)}
+        {WEEKDAY_NAMES.map((name) => <span key={name} className="px-2 py-2 text-xs font-bold text-slate-500 text-center sm:text-left">{name}</span>)}
       </div>
       <div className="grid grid-cols-7">
         {days.map((day) => {
@@ -344,7 +344,7 @@ export function AgendaMonth({ data, days, appointments, professionalId, colors, 
             return (
               <button key={day} type="button" data-month-day={day} onClick={() => onDay(day)} className={`h-14 border-b border-l border-slate-100 flex flex-col items-center justify-center gap-1 ${inMonth ? '' : 'opacity-40'} ${day === today ? 'bg-brand-soft/20' : ''}`}>
                 <span className={`text-sm font-bold ${day === today ? 'text-brand-accent' : holiday?.closed ? 'text-rose-600' : 'text-slate-700'}`}>{Number(day.slice(8, 10))}</span>
-                {items.length > 0 && <span className="flex items-center gap-0.5 text-[10px] font-semibold text-slate-500"><span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />{items.length}</span>}
+                {items.length > 0 && <span className="flex items-center gap-0.5 text-xs font-semibold text-slate-500"><span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />{items.length}</span>}
               </button>
             );
           }
@@ -362,9 +362,9 @@ export function AgendaMonth({ data, days, appointments, professionalId, colors, 
             >
               <div className="flex items-center justify-between gap-1">
                 <span className={`text-sm font-bold ${day === today ? 'px-1.5 rounded-full bg-brand text-white' : 'text-slate-700'}`}>{Number(day.slice(8, 10))}</span>
-                {items.length > 0 && <span className="text-[11px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'cita' : 'citas'}</span>}
+                {items.length > 0 && <span className="text-xs font-semibold text-slate-500">{items.length} {items.length === 1 ? 'cita' : 'citas'}</span>}
               </div>
-              {holiday && <span className={`block text-[10px] font-semibold truncate ${holiday.closed ? 'text-rose-700' : 'text-sky-700'}`}>{!holiday.closed ? 'Feriado' : holiday.open_from ? `Hasta ${holiday.open_until}` : 'Cerrado'} · {holiday.name}</span>}
+              {holiday && <span className={`block text-xs font-semibold truncate ${holiday.closed ? 'text-rose-700' : 'text-sky-700'}`}>{!holiday.closed ? 'Feriado' : holiday.open_from ? `Hasta ${holiday.open_until}` : 'Cerrado'} · {holiday.name}</span>}
               {occ !== null && (
                 <span className="mt-1 block h-1 rounded-full bg-slate-100 overflow-hidden" title={`Ocupación ${occ} %`} data-occupancy={occ}>
                   <span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: `${Math.max(occ ? 4 : 0, occ)}%` }} />
@@ -377,14 +377,14 @@ export function AgendaMonth({ data, days, appointments, professionalId, colors, 
                     type="button"
                     data-month-appointment={appointment.id}
                     onClick={(event) => { event.stopPropagation(); onOpen(appointment.id); }}
-                    className="w-full flex items-center gap-1 rounded px-1 text-[11px] text-slate-700 hover:bg-slate-100 truncate"
+                    className="w-full flex items-center gap-1 rounded px-1 text-xs text-slate-700 hover:bg-slate-100 truncate"
                   >
                     <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: colors[appointment.professional?.id ?? ''] ?? '#94a3b8' }} />
                     <span className="font-semibold tabular-nums">{timeOf(appointment.starts_at)}</span>
                     <span className="truncate">{appointment.dependent?.name ?? appointment.customer?.name}</span>
                   </button>
                 ))}
-                {items.length > 3 && <span className="block px-1 text-[11px] font-semibold text-brand-accent">+{items.length - 3} más</span>}
+                {items.length > 3 && <span className="block px-1 text-xs font-semibold text-brand-accent">+{items.length - 3} más</span>}
               </div>
             </div>
           );

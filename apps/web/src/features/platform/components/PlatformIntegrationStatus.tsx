@@ -38,7 +38,7 @@ export default function PlatformIntegrationStatus() {
       {data && (
         <>
           <div className="space-y-2">
-            <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">De la plataforma</span>
+            <span className="block text-xs font-bold text-slate-600">De la plataforma</span>
             <ul className="rounded-xl border border-slate-200 divide-y divide-slate-100">
               {data.platform.map((item) => (
                 <li key={item.key} data-status-item={item.key} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 px-4 py-3">
@@ -54,7 +54,7 @@ export default function PlatformIntegrationStatus() {
             </ul>
           </div>
           <div className="space-y-2">
-            <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">De las empresas (resumen)</span>
+            <span className="block text-xs font-bold text-slate-600">De las empresas (resumen)</span>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
               {data.tenants.map((kind) => (
                 <div key={kind.kind} data-tenant-kind={kind.kind} className="rounded-xl border border-slate-200 px-4 py-3 space-y-1.5">

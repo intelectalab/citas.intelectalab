@@ -5,7 +5,7 @@ namespace App\Support\Assistant;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
-class AnthropicProvider extends LlmProvider
+class AnthropicProvider extends LlmProvider implements Classifier
 {
     public const VERSION = '2023-06-01';
 
@@ -81,6 +81,21 @@ class AnthropicProvider extends LlmProvider
         }
 
         return ['text' => '', 'reason' => 'El asistente dio demasiadas vueltas sin responder.'];
+    }
+
+    public function classify(string $instructions, string $text): string
+    {
+        $data = $this->request(['max_tokens' => 1024, 'system' => $instructions, 'messages' => [['role' => 'user', 'content' => $text]], 'output_config' => ['effort' => 'low']]);
+
+        return implode('', array_map(fn ($block) => (string) ($block['text'] ?? ''), array_filter((array) ($data['content'] ?? []), fn ($block) => ($block['type'] ?? '') === 'text')));
+    }
+
+    public function write(string $system, string $prompt): string
+    {
+        self::takeTime();
+        $data = $this->request(['max_tokens' => 8000, 'system' => $system, 'messages' => [['role' => 'user', 'content' => $prompt]], 'output_config' => ['effort' => 'low']]);
+
+        return ($data['stop_reason'] ?? '') === 'refusal' ? '' : collect((array) ($data['content'] ?? []))->where('type', 'text')->pluck('text')->implode("\n");
     }
 
     public function ping(): array

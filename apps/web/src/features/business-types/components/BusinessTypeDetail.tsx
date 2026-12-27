@@ -37,7 +37,7 @@ const cardClass = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6
 function SectionTitle({ icon, title, aside }: { icon: React.ReactNode; title: string; aside?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-ink uppercase tracking-wider">
+      <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-ink">
         <span className="text-brand-accent">{icon}</span> {title}
       </h2>
       {aside}
@@ -57,7 +57,7 @@ function ServiceFlags({ service }: { service: TemplateService }) {
   return (
     <div className="flex flex-wrap gap-1">
       {flags.map((flag) => (
-        <span key={flag.label} title={flag.label} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-medium">
+        <span key={flag.label} title={flag.label} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-medium">
           {flag.icon} {flag.label}
         </span>
       ))}
@@ -252,7 +252,7 @@ export default function BusinessTypeDetail() {
               ['Membresías', (template.memberships ?? []).map((row) => `${row.name} · ${Number(row.price).toFixed(2)} al mes`)],
             ] as [string, string[]][]).map(([label, items]) => (
               <div key={label}>
-                <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">{label}</span>
+                <span className="block text-xs font-bold text-slate-500 mb-1">{label}</span>
                 {items.length ? <ul className="space-y-0.5 text-slate-700">{items.map((item, i) => <li key={`${item}-${i}`}>{item}</li>)}</ul> : <span className="text-slate-500">Ninguno</span>}
               </div>
             ))}
@@ -275,7 +275,7 @@ export default function BusinessTypeDetail() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {VOCABULARY.map((word) => (
                 <div key={word.key} className="rounded-xl border border-slate-200 px-3.5 py-3">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">{word.label}</span>
+                  <span className="block text-xs font-bold text-slate-500">{word.label}</span>
                   <span className="block text-sm font-bold text-slate-800">{type.vocabulary?.[word.key] || word.fallback}</span>
                 </div>
               ))}
@@ -305,7 +305,7 @@ export default function BusinessTypeDetail() {
             <div className="columns-1 md:columns-2 gap-x-8" data-module-columns>
               {MODULE_GROUPS.map((group) => (
                 <div key={group.key} className="space-y-2 break-inside-avoid mb-5">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">{group.title}</span>
+                  <span className="block text-xs font-bold text-slate-500">{group.title}</span>
                   <ul className="space-y-1.5">
                     {group.items.map((item) => {
                       const isOn = !modulesOff.includes(item.key);
@@ -330,7 +330,7 @@ export default function BusinessTypeDetail() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
                 {definedRules.map((group) => (
                   <div key={group.key} className="space-y-2">
-                    <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">{group.title}</span>
+                    <span className="block text-xs font-bold text-slate-500">{group.title}</span>
                     <ul className="space-y-2">
                       {group.rules.map((rule) => {
                         const current = rules[rule.key];
@@ -370,7 +370,7 @@ export default function BusinessTypeDetail() {
               <div key={category.name} className="rounded-xl border border-slate-200 overflow-hidden">
                 <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50/85 border-b border-slate-200">
                   <span className="text-sm font-bold text-slate-800">{category.name}</span>
-                  <span className="text-[11px] font-medium text-slate-500">{category.services.length} {category.services.length === 1 ? 'servicio' : 'servicios'}</span>
+                  <span className="text-xs font-medium text-slate-500">{category.services.length} {category.services.length === 1 ? 'servicio' : 'servicios'}</span>
                 </div>
                 <ul className="divide-y divide-slate-100">
                   {category.services.map((service) => (
@@ -378,18 +378,18 @@ export default function BusinessTypeDetail() {
                       <div className="min-w-0 space-y-1.5">
                         <div className="flex items-baseline gap-2">
                           <span className="text-sm font-semibold text-slate-800">{service.name}</span>
-                          {service.code && <span className="text-[11px] font-mono text-slate-500">{service.code}</span>}
+                          {service.code && <span className="text-xs font-mono text-slate-500">{service.code}</span>}
                         </div>
                         <ServiceFlags service={service} />
                         {service.recall?.label && (
-                          <span className="flex items-center gap-1.5 text-[11px] text-amber-700">
+                          <span className="flex items-center gap-1.5 text-xs text-amber-700">
                             <CalendarClock size={12} /> Control: {service.recall.label} en {service.recall.days} {service.recall.days === 1 ? 'día' : 'días'}
                           </span>
                         )}
                       </div>
                       <div className="text-right shrink-0">
                         <span className="block text-sm font-bold text-slate-800">{Number(service.price || 0).toFixed(2)}</span>
-                        <span className="flex items-center justify-end gap-1 text-[11px] text-slate-500">
+                        <span className="flex items-center justify-end gap-1 text-xs text-slate-500">
                           <Clock size={11} /> {service.duration_minutes} min
                           {service.buffer_after_minutes ? ` + ${service.buffer_after_minutes}` : ''}
                         </span>

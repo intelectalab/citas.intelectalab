@@ -123,7 +123,7 @@ export default function SiteSettingsPage() {
 
       <section className={card}>
         <SectionTitle>Textos de la portada</SectionTitle>
-        <p className="text-xs text-slate-500">El título grande, la descripción, los botones y el logo se cambian en <Link href="/admin/personalization" className="font-semibold text-brand-accent hover:text-brand-ink">Personalización → Portada</Link>. Aquí van los demás bloques del sitio.</p>
+        <p className="text-xs text-slate-500">El título grande, los botones, el orden de las secciones y sus textos se cambian con vista previa en <Link href="/admin/site/home" className="font-semibold text-brand-accent hover:text-brand-ink">Página de inicio</Link>.</p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field id="site-rubros-title" label="Título de rubros" value={values.rubros_title} onChange={(v) => set('rubros_title', v)} max={120} />
           <Area id="site-rubros-text" label="Texto de rubros" value={values.rubros_text} onChange={(v) => set('rubros_text', v)} max={300} />

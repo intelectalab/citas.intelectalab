@@ -242,13 +242,13 @@ export default function CommissionsPage() {
       {data && !own && data.by_professional.length > 0 && (
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden" data-section="by-professional">
           <div className="px-6 pt-5 pb-3">
-            <h2 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider">Resumen por {vocab.pro.toLowerCase()}</h2>
+            <h2 className="text-sm font-extrabold text-brand-ink">Resumen por {vocab.pro.toLowerCase()}</h2>
             <p className="text-xs text-slate-500 font-medium mt-1">Lo de {periodLabel.toLowerCase()}. Las devoluciones ya están restadas.</p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider border-y border-slate-100 bg-slate-50">
+                <tr className="text-left text-xs font-bold text-slate-500 border-y border-slate-100 bg-slate-50">
                   <th className="px-6 py-2.5">{vocab.pro}</th>
                   <th className="px-4 py-2.5 text-right">Por aprobar</th>
                   <th className="px-4 py-2.5 text-right">Aprobada</th>

@@ -291,6 +291,8 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             'manual'   => self::MANUAL_LABEL,
             'campaign'   => 'Campaña',
             'automation' => 'Automatización',
+            'automation_notice' => 'Aviso automático',
+            'test'       => 'Prueba',
             default      => self::KINDS[$kind]['label'] ?? $kind,
         };
     }
@@ -527,11 +529,14 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             'updated_at'   => now(),
         ]);
 
-        if ($status === 'queued') {
+        $message = DB::table('messages')->where('id', $id)->first();
+        $message = $message ? MessageCharges::attach($tenant, $message) : null;
+
+        if ($message?->status === 'queued') {
             self::kick($tenant->id);
         }
 
-        return DB::table('messages')->where('id', $id)->first();
+        return $message;
     }
 
     public static function kick(string $tenantId): void
@@ -566,7 +571,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         $done = ['sent' => 0, 'failed' => 0, 'not_sent' => 0];
 
         foreach (self::due($tenantId)->orderBy('created_at')->limit($limit)->get() as $message) {
-            if ($opening = Promotions::holdUntil($message)) {
+            if ($opening = Promotions::holdUntil($message) ?? WhatsAppBrake::holdUntil($message)) {
                 DB::table('messages')->where('id', $message->id)->where('status', $message->status)
                     ->update(['status' => 'scheduled', 'scheduled_at' => $opening, 'updated_at' => now()]);
 
@@ -582,6 +587,11 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
 
             $result = Rls::asTenant($message->tenant_id, fn () => self::deliver($message));
             DB::table('messages')->where('id', $message->id)->whereNotIn('status', ['queued', 'scheduled'])->update(['scheduled_at' => $message->scheduled_at]);
+
+            if ($result !== 'sent' && MessageCharges::active() && DB::table('messages')->where('id', $message->id)->whereIn('status', ['failed', 'not_sent'])->exists()) {
+                Rls::asTenant($message->tenant_id, fn () => MessageCharges::dropped($message->id, 'No se envió.'));
+            }
+
             $done[$result]++;
         }
 
@@ -621,8 +631,15 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             return 'not_sent';
         }
 
+        if (($tenant = $capTenant ?? Tenant::find($message->tenant_id)) && ($why = MessageCharges::gate($tenant, $message))) {
+            DB::table('messages')->where('id', $message->id)->update(['status' => 'not_sent', 'error' => mb_substr($why, 0, 500), 'updated_at' => now()]);
+
+            return 'not_sent';
+        }
+
         if ($config['provider'] === 'simulated') {
             DB::table('messages')->where('id', $message->id)->update(['status' => 'simulated', 'provider' => 'simulated', 'sent_at' => now(), 'error' => null, 'updated_at' => now()]);
+            MessageCharges::sent($message->id, 'email');
             $capTenant && MessageQuota::warn($capTenant, 'campaign_email');
 
             return 'sent';
@@ -635,8 +652,9 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         }
 
         try {
-            $provider = self::sendWithBackup($config, $message->to_address, $message->to_name, (string) $message->subject, $message->body, $message->tenant_id, array_filter([SaleReceipts::attachment($message)]), Promotions::unsubscribeHeaders($message));
+            $provider = self::sendWithBackup($config, $message->to_address, $message->to_name, (string) $message->subject, $message->body, $message->tenant_id, array_filter([SaleReceipts::attachment($message)]), Promotions::unsubscribeHeaders($message), !(MessageWallet::enabled() && Promotions::is($message)));
             DB::table('messages')->where('id', $message->id)->update(['status' => 'sent', 'provider' => $provider, 'sent_at' => now(), 'error' => null, 'updated_at' => now()]);
+            MessageCharges::sent($message->id, 'email');
             $capTenant && MessageQuota::warn($capTenant, 'campaign_email');
 
             return 'sent';
@@ -676,14 +694,14 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
         };
     }
 
-    public static function sendWithBackup(array $config, string $to, ?string $toName, string $subject, string $body, string $tenantId, array $attachments = [], array $headers = []): string
+    public static function sendWithBackup(array $config, string $to, ?string $toName, string $subject, string $body, string $tenantId, array $attachments = [], array $headers = [], bool $useBackup = true): string
     {
         try {
             self::send($config, $to, $toName, $subject, $body, $tenantId, $attachments, $headers);
 
             return $config['provider'] === 'platform' ? 'platform' : 'smtp';
         } catch (\Throwable $e) {
-            $backup = $config['provider'] === 'platform' ? null : self::platformEmailConfig($tenantId);
+            $backup = $config['provider'] === 'platform' || !$useBackup ? null : self::platformEmailConfig($tenantId);
 
             if (!$backup || EmailBounces::suppressed(null, $to)) {
                 throw $e;

@@ -34,8 +34,8 @@
 }
 
 .searchInputWrapper:focus-within {
-  border-color: var(--brand-link);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-link) 15%, transparent);
+  border-color: var(--field-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--field-focus) 10%, transparent);
 }
 
 .searchInput {

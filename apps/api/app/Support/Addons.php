@@ -21,7 +21,6 @@ class Addons
         'branches'       => 'Sedes',
         'users'          => 'Usuarios',
         'professionals'  => 'Profesionales',
-        'whatsapp_month' => 'Envíos por WhatsApp al mes',
         'appointments_month' => 'Citas al mes',
         'campaign_emails_month' => 'Correos de campañas al mes',
         'sms_month' => 'SMS al mes',
@@ -66,7 +65,7 @@ class Addons
 
     public static function extend(string $tenantId, ?array $limits): array
     {
-        $limits ??= [];
+        $limits = array_diff_key($limits ?? [], ['whatsapp_month' => true]);
 
         foreach (self::active($tenantId) as $row) {
             $key = $row->limit_key;
@@ -256,6 +255,7 @@ class Addons
         if (!in_array('automations', $modules, true)) {
             Rls::bypass(fn () => DB::table('automation_rules')->where('tenant_id', $tenantId)->where('is_active', true)
                 ->update(['is_active' => false, 'enabled_at' => null, 'updated_at' => now()]));
+            Flows\FlowEngine::stopTenant($tenantId);
         }
     }
 
@@ -551,7 +551,7 @@ class Addons
                 'price'     => self::unitPrice((float) $row->monthly_price, $cycle),
                 'currency'  => $row->currency ?: 'PEN',
                 'ends_at'   => $row->ends_at ? Carbon::parse($row->ends_at)->setTimezone($zone)->format('Y-m-d') : null,
-                'extra'     => $row->limit_key ? ['label' => self::LIMITS[$row->limit_key] ?? $row->limit_key, 'amount' => (int) $row->limit_amount * (int) $row->quantity] : null,
+                'extra'     => isset(self::LIMITS[$row->limit_key]) ? ['label' => self::LIMITS[$row->limit_key], 'amount' => (int) $row->limit_amount * (int) $row->quantity] : null,
             ])->values()->all(),
             'available' => self::catalog()->reject(fn ($addon) => self::included($addon, $subscription?->plan instanceof SaaSPlan ? $subscription->plan : null) && !$mine->firstWhere('addon_id', $addon->id))->map(fn ($addon) => [
                 'id'           => $addon->id,

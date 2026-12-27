@@ -2,20 +2,28 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\WalletException;
 use App\Http\Controllers\Concerns\ResolvesTenant;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Support\Access;
 use App\Support\AppointmentFlow;
 use App\Support\Audit;
+use App\Support\BlogPosts;
+use App\Support\CampaignInsights;
 use App\Support\Campaigns;
+use App\Support\CampaignSender;
 use App\Support\Coupons;
 use App\Support\Currency;
+use App\Support\CustomerConditions;
 use App\Support\Messaging;
 use App\Support\MessageQuota;
+use App\Support\MessageWallet;
 use App\Support\Person;
 use App\Support\Promotions;
 use App\Support\WhatsApp;
+use App\Support\WhatsAppBrake;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -107,7 +115,27 @@ class CampaignController extends Controller
             'branch_id'  => ['required_if:group,branch', 'nullable', 'uuid', Rule::exists('branches', 'id')->where('tenant_id', $tenant->id)],
             'only_branch' => 'nullable|boolean',
             'tag_id'      => ['required_if:group,tag', 'nullable', 'uuid', Rule::exists('customer_tags', 'id')->where('tenant_id', $tenant->id)],
+            'conditions'             => 'nullable|array|max:' . CustomerConditions::MAX,
+            'exclusions'             => 'nullable|array',
+            'exclusions.recent_days' => 'nullable|integer|min:0|max:90',
+            'exclusions.has_next'    => 'nullable|boolean',
         ];
+    }
+
+    private function filters(Tenant $tenant, array $validated): array
+    {
+        return [
+            'conditions' => CustomerConditions::clean($tenant, $validated['conditions'] ?? []),
+            'exclusions' => array_filter([
+                'recent_days' => (int) ($validated['exclusions']['recent_days'] ?? 0),
+                'has_next'    => (bool) ($validated['exclusions']['has_next'] ?? false),
+            ]),
+        ];
+    }
+
+    private function own(Request $request): void
+    {
+        abort_if(Audit::impersonatorId($request) !== null, 403, 'Desde soporte no se envían campañas.');
     }
 
     private const SEGMENT_MESSAGES = [
@@ -115,6 +143,7 @@ class CampaignController extends Controller
         'service_id.required_if' => 'Elige el servicio.',
         'branch_id.required_if'  => 'Elige la sede.',
         'tag_id.required_if'     => 'Elige la etiqueta.',
+        'conditions.max'         => 'Puedes poner hasta ' . CustomerConditions::MAX . ' condiciones.',
     ];
 
     private function present(Tenant $tenant, object $campaign, bool $withResults = true): array
@@ -122,6 +151,8 @@ class CampaignController extends Controller
         $stats = is_string($campaign->stats) ? json_decode($campaign->stats, true) : (array) $campaign->stats;
         $segment = is_string($campaign->segment) ? json_decode($campaign->segment, true) : (array) $campaign->segment;
         $coupon = $campaign->coupon_id ? DB::table('coupons')->where('id', $campaign->coupon_id)->first(['id', 'code', 'description']) : null;
+        $target = Campaigns::target($campaign);
+        $results = $withResults && in_array($campaign->status, ['sending', 'sent'], true) ? $this->results($tenant, $campaign) : null;
 
         return [
             'id'           => $campaign->id,
@@ -142,8 +173,41 @@ class CampaignController extends Controller
             'created_at'   => $this->iso($campaign->created_at),
             'by'           => ($author = $campaign->created_by ? DB::table('users')->where('id', $campaign->created_by)->first() : null) ? Person::name($author) : null,
             'stats'        => $stats,
-            'results'      => $withResults && in_array($campaign->status, ['sending', 'sent'], true) ? Campaigns::results($campaign) : null,
-            'editable'     => in_array($campaign->status, ['scheduled', 'draft'], true),
+            'results'      => $results,
+            'editable'     => in_array($campaign->status, ['scheduled', 'draft'], true) && !$campaign->resent_from,
+            'goal'         => $campaign->goal,
+            'conditions'   => $target['conditions'],
+            'exclusions'   => ['recent_days' => (int) ($target['exclusions']['recent_days'] ?? 0), 'has_next' => (bool) ($target['exclusions']['has_next'] ?? false)],
+            'image'        => $campaign->image_path ? ['path' => $campaign->image_path, 'url' => CampaignSender::imageUrl($campaign->image_path)] : null,
+            'button'       => $campaign->button_text && $campaign->button_url ? ['text' => $campaign->button_text, 'url' => $campaign->button_url] : null,
+            'variant_b'    => $campaign->variant_b ? (json_decode($campaign->variant_b, true) ?: (object) []) : null,
+            'ab'           => $this->ab($campaign),
+            'resent_from'  => $campaign->resent_from,
+        ];
+    }
+
+    private function results(Tenant $tenant, object $campaign): array
+    {
+        $results = Campaigns::results($campaign);
+        $cost = CampaignInsights::cost($tenant, $campaign, $results);
+
+        return $results + ['unsubscribed' => CampaignInsights::unsubscribed($campaign), 'cost' => $cost, 'breakeven_appointments' => CampaignInsights::breakeven($tenant, $cost)];
+    }
+
+    private function ab(object $campaign): ?array
+    {
+        if (!$campaign->variant_b || !in_array($campaign->status, ['sending', 'sent'], true)) {
+            return null;
+        }
+
+        $comparison = CampaignSender::comparison($campaign);
+
+        return [
+            'metric'    => $comparison['metric'],
+            'variants'  => $comparison['variants'],
+            'winner'    => $campaign->ab_winner,
+            'decide_at' => $campaign->ab_winner ? null : $this->iso($campaign->ab_decide_at),
+            'waiting'   => DB::table('marketing_campaign_recipients')->where('marketing_campaign_id', $campaign->id)->where('status', 'waiting')->whereNull('variant')->count(),
         ];
     }
 
@@ -159,7 +223,14 @@ class CampaignController extends Controller
             'email'     => $this->emailState($tenant),
             'whatsapp'  => $this->whatsappState($tenant),
             'quota'     => $this->quotaStates($tenant),
+            'goals'     => CampaignInsights::goals($tenant, Access::branchLimit($request->user())),
+            'wallet'    => $this->walletState($tenant),
         ]);
+    }
+
+    private function walletState(Tenant $tenant): ?array
+    {
+        return MessageWallet::enabled() ? ['available' => MessageWallet::available($tenant->id), 'currency' => \App\Support\MessageRates::CURRENCY] : null;
     }
 
     public function options(Request $request)
@@ -185,9 +256,27 @@ class CampaignController extends Controller
             'channels'  => collect(Campaigns::CHANNELS)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
             'wa_variables' => collect(Campaigns::WA_VARIABLES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
             'wa_max_params' => Campaigns::WA_MAX_PARAMS,
+            'wa_templates' => WhatsApp::connected($tenant->id) ? \App\Support\WhatsAppTemplates::approved($tenant->id) : [],
             'quota'     => $this->quotaStates($tenant),
             'branch_scope' => $this->branchScope($tenant, $request->user()),
+            'goals'        => CampaignInsights::goals($tenant, Access::branchLimit($request->user())),
+            'conditions'   => CustomerConditions::catalog($tenant),
+            'max_conditions' => CustomerConditions::MAX,
+            'exclusions'   => ['recent_days' => Campaigns::RECENT_DAYS, 'has_next' => true],
+            'hours'        => Promotions::hours(),
+            'best_hour'    => CampaignInsights::bestHour($tenant),
+            'button_url'   => \App\Support\PublicBooking::open($tenant) ? \App\Support\PublicBooking::url($tenant) : Messaging::portalUrl(),
+            'ab_full'      => CampaignSender::AB_FULL,
+            'wallet'       => $this->walletState($tenant),
         ]);
+    }
+
+    public function uploadImage(Request $request)
+    {
+        [$rules, $messages] = BlogPosts::imageRules();
+        $url = BlogPosts::storeImage($request->validate($rules, $messages)['file']);
+
+        return response()->json(['path' => 'blog-images/' . basename($url), 'url' => $url], 201);
     }
 
     private function channelRule(): array
@@ -200,13 +289,15 @@ class CampaignController extends Controller
         $tenant = $this->tenant($request);
         $validated = $request->validate($this->segmentRules($tenant) + $this->channelRule(), self::SEGMENT_MESSAGES + self::CHANNEL_MESSAGES);
         $channel = $validated['channel'] ?? 'email';
-        $audience = Campaigns::audience($tenant, $this->segment($tenant, $validated, $request->user()), true, $channel);
-        $firstId = collect($audience['ids'] ?? [])->flatMap(fn ($byReason) => $byReason['eligible'] ?? [])->first();
+        $audience = Campaigns::audience($tenant, $this->segment($tenant, $validated, $request->user()) + $this->filters($tenant, $validated), true, $channel);
+        $firstId = array_key_first($audience['people']);
         $sample = $firstId ? DB::table('customers')->where('tenant_id', $tenant->id)->where('id', $firstId)->first(['first_name', 'last_name']) : null;
-        unset($audience['ids']);
+        unset($audience['ids'], $audience['people'], $audience['skipped']);
 
         return response()->json($audience + [
             'quota'  => Campaigns::quotas($tenant, $audience, $audience['channel']),
+            'quotes' => CampaignInsights::quotes($tenant, $audience),
+            'whatsapp_note' => WhatsAppBrake::campaignNote($tenant, (int) ($audience['channels']['whatsapp']['eligible'] ?? 0)),
             'sample' => $sample ? ['first_name' => $sample->first_name, 'name' => Person::name($sample)] : null,
         ]);
     }
@@ -249,7 +340,8 @@ class CampaignController extends Controller
             'coupon_id'    => ['nullable', 'uuid', Rule::exists('coupons', 'id')->where('tenant_id', $tenant->id)],
             'send'         => ['required', Rule::in(['now', 'scheduled', 'draft'])],
             'scheduled_at' => 'required_if:send,scheduled|nullable|date_format:' . self::LOCAL_FORMAT,
-        ] + ($withWhatsApp ? [
+            'expected_total' => 'nullable|numeric|min:0',
+        ] + $this->extraRules($withEmail, $withWhatsApp) + ($withWhatsApp ? [
             'wa_template' => [$draft ? 'nullable' : 'required', 'string', 'max:512', 'regex:/^[a-z0-9_]+$/'],
             'wa_language' => ['nullable', 'string', 'max:15', 'regex:/^[A-Za-z]{2,3}(_[A-Za-z]{2,4})?$/'],
             'wa_params'   => ['nullable', 'array', 'max:' . Campaigns::WA_MAX_PARAMS],
@@ -259,7 +351,9 @@ class CampaignController extends Controller
             'subject.required'         => 'Escribe el asunto del correo.',
             'body.required'            => 'Escribe el mensaje.',
             'scheduled_at.required_if' => 'Elige el día y la hora del envío.',
-        ]);
+        ] + self::EXTRA_MESSAGES);
+        $filters = $this->filters($tenant, $validated);
+        $extra = $this->extra($validated, $filters, $withEmail, $withWhatsApp, $draft);
 
         $params = $withWhatsApp ? array_values($validated['wa_params'] ?? []) : [];
         $subject = (string) ($validated['subject'] ?? '');
@@ -289,7 +383,7 @@ class CampaignController extends Controller
                     'language' => $validated['wa_language'] ?? null ?: 'es',
                     'params'   => $params,
                 ]) : null,
-            ];
+            ] + $extra;
         }
 
         if ($validated['send'] === 'scheduled') {
@@ -302,6 +396,12 @@ class CampaignController extends Controller
             if ($at->gt(now()->addYear())) {
                 throw ValidationException::withMessages(['scheduled_at' => 'Se puede programar hasta con un año de anticipación.']);
             }
+
+            if (Promotions::nextOpening($tenant, $at)) {
+                $hours = Promotions::hours();
+
+                throw ValidationException::withMessages(['scheduled_at' => "Las promociones salen de {$hours['from']}:00 a {$hours['until']}:00. Elige una hora dentro de ese horario."]);
+            }
         }
 
         if ($withEmail && !Messaging::emailReady($tenant->id)) {
@@ -313,16 +413,16 @@ class CampaignController extends Controller
         }
 
         $segment = $this->segment($tenant, $validated, $request->user());
-        $audience = Campaigns::audience($tenant, $segment, false, $channel);
+        $audience = Campaigns::audience($tenant, $segment + $filters, false, $channel);
 
         if ($audience['eligible'] === 0) {
             throw ValidationException::withMessages(['group' => $audience['total'] === 0
                 ? 'Este grupo no tiene clientes por ahora. Elige otro grupo.'
-                : match ($channel) {
+                : (($audience['excluded']['recent'] + $audience['excluded']['has_next']) > 0 ? 'Quienes podían recibirla ya recibieron otra promoción hace poco o ya tienen una cita. Cambia el grupo o quita una exclusión.' : match ($channel) {
                     'whatsapp' => 'Ningún cliente de este grupo puede recibir la campaña por WhatsApp (falta el celular o su permiso, o pidió no recibir promociones), así que no hay a quién enviarla.',
                     'both'     => 'Ningún cliente de este grupo puede recibir la campaña ni por correo ni por WhatsApp, así que no hay a quién enviarla.',
                     default    => 'Ningún cliente de este grupo aceptó recibir promociones por correo, así que no hay a quién enviarla.',
-                }]);
+                })]);
         }
 
         $sameMonth = !$at || $at->copy()->setTimezone($tenant->zone())->format('Y-m') === now($tenant->zone())->format('Y-m');
@@ -346,12 +446,208 @@ class CampaignController extends Controller
                 'language' => $validated['wa_language'] ?? null ?: 'es',
                 'params'   => $params,
             ]) : null,
+        ] + $extra;
+    }
+
+    private const EXTRA_MESSAGES = [
+        'button_text.max'           => 'El botón admite hasta 25 letras.',
+        'button_text.required_with' => 'Escribe el texto del botón.',
+        'button_url.required_with'  => 'Escribe la dirección que abre el botón.',
+        'button_url.regex'          => 'La dirección del botón debe empezar con http:// o https://.',
+        'variant_b.wa_template.regex' => 'El nombre de la plantilla va como en Meta: minúsculas, números y guion bajo (ej. promo_noviembre).',
+    ];
+
+    private function extraRules(bool $withEmail, bool $withWhatsApp): array
+    {
+        return [
+            'goal'        => ['nullable', Rule::in(array_keys(CampaignInsights::GOALS))],
+            'image_path'  => ['nullable', 'string', 'regex:#^blog-images/[a-f0-9-]{36}\.(jpg|png|webp)$#'],
+            'button_text' => 'nullable|required_with:button_url|string|max:25',
+            'button_url'  => ['nullable', 'required_with:button_text', 'string', 'max:500', 'regex:#^https?://\S+$#i'],
+            'variant_b'   => 'nullable|array',
+        ] + ($withEmail ? ['variant_b.subject' => 'nullable|string|max:200', 'variant_b.body' => 'nullable|string|max:20000'] : [])
+          + ($withWhatsApp ? [
+              'variant_b.wa_template' => ['nullable', 'string', 'max:512', 'regex:/^[a-z0-9_]+$/'],
+              'variant_b.wa_language' => ['nullable', 'string', 'max:15', 'regex:/^[A-Za-z]{2,3}(_[A-Za-z]{2,4})?$/'],
+              'variant_b.wa_params'   => ['nullable', 'array', 'max:' . Campaigns::WA_MAX_PARAMS],
+              'variant_b.wa_params.*' => ['required', Rule::in(array_keys(Campaigns::WA_VARIABLES))],
+          ] : []);
+    }
+
+    private function extra(array $validated, array $filters, bool $withEmail, bool $withWhatsApp, bool $draft): array
+    {
+        $other = $validated['variant_b'] ?? null;
+        $b = $other === null ? null : array_filter([
+            'subject'  => $withEmail ? trim((string) ($other['subject'] ?? '')) : '',
+            'body'     => $withEmail && trim(strip_tags((string) ($other['body'] ?? ''))) !== '' ? \App\Support\RichText::normalize($other['body']) : '',
+            'whatsapp' => $withWhatsApp && !empty($other['wa_template']) ? ['template' => $other['wa_template'], 'language' => ($other['wa_language'] ?? null) ?: 'es', 'params' => array_values($other['wa_params'] ?? [])] : null,
+        ]);
+
+        if ($other !== null && !$draft) {
+            $same = (!isset($b['subject']) || $b['subject'] === trim((string) ($validated['subject'] ?? '')))
+                && (!isset($b['body']) || \App\Support\RichText::same($b['body'], $validated['body'] ?? null))
+                && (!isset($b['whatsapp']) || ($b['whatsapp']['template'] === ($validated['wa_template'] ?? null) && $b['whatsapp']['params'] === array_values($validated['wa_params'] ?? [])));
+
+            if ($same) {
+                throw ValidationException::withMessages(['variant_b' => 'La versión B es igual a la A. Cambia algo o apaga la prueba.']);
+            }
+
+            if (empty($validated['coupon_id']) && str_contains(json_encode($b, JSON_UNESCAPED_UNICODE), 'Cupón')) {
+                throw ValidationException::withMessages(['coupon_id' => 'La versión B usa el dato [Cupón], pero no elegiste un cupón.']);
+            }
+        }
+
+        return [
+            'goal'        => $validated['goal'] ?? null,
+            'conditions'  => json_encode($filters['conditions']),
+            'exclusions'  => json_encode((object) $filters['exclusions']),
+            'image_path'  => $withEmail ? ($validated['image_path'] ?? null) : null,
+            'button_text' => $withEmail ? ($validated['button_text'] ?? null) : null,
+            'button_url'  => $withEmail ? ($validated['button_url'] ?? null) : null,
+            'variant_b'   => $b === null ? null : json_encode((object) $b),
         ];
+    }
+
+    private function expected(Request $request): ?string
+    {
+        $value = $request->input('expected_total');
+
+        return $request->input('send', 'now') === 'now' && is_numeric($value) ? (string) $value : null;
+    }
+
+    public function test(Request $request)
+    {
+        $this->own($request);
+        $tenant = $this->tenant($request);
+        $request->merge(['send' => 'draft', 'name' => $request->input('name') ?: 'Prueba', 'group' => $request->input('group') ?: 'all']);
+        $data = $this->input($request, $tenant);
+        $variant = $request->input('variant') === 'b' ? 'b' : 'a';
+        $campaign = (object) ($data + ['id' => null, 'created_by' => null]);
+        $text = CampaignSender::variant($campaign, $variant) ?? CampaignSender::variant($campaign, 'a');
+        abort_if(!$text['whatsapp'] && (trim($text['subject']) === '' || trim(strip_tags($text['body'])) === ''), 422, 'Completa el mensaje para enviarte la prueba.');
+
+        $result = CampaignSender::test($tenant, $campaign, $request->user(), $variant);
+        $message = $result['message'];
+        abort_if(!$message, 422, $result['why'] ?? 'No se pudo preparar la prueba.');
+        abort_if(in_array($message->status, ['failed', 'not_sent'], true), 422, $message->error ?: 'No se pudo enviar la prueba.');
+        $quote = $result['channel'] === 'whatsapp' ? (CampaignInsights::quotes($tenant, ['channel' => 'whatsapp', 'channels' => ['whatsapp' => ['eligible' => 1]]])['whatsapp'] ?? null) : null;
+
+        return response()->json([
+            'sent'    => 1,
+            'channel' => $result['channel'],
+            'to'      => $message->to_address,
+            'cost'    => $quote['total'] ?? '0.0000',
+            'message' => $message->status === 'simulated' ? 'La prueba se armó, pero tu canal está en «Probar sin enviar».' : "Te enviamos la prueba a {$message->to_address}.",
+        ]);
+    }
+
+    public function duplicate(Request $request, string $campaign)
+    {
+        $tenant = $this->tenant($request);
+        $row = $this->find($tenant, $campaign);
+        $id = (string) Str::uuid();
+        $coupon = $row->coupon_id ? DB::table('coupons')->where('id', $row->coupon_id)->first() : null;
+        $base = preg_replace('/ \((copia|reenvío)( \d+)?\)$/u', '', $row->name);
+        $copy = array_intersect_key((array) $row, array_flip(['channel', 'subject', 'body', 'segment', 'audience_label', 'whatsapp', 'goal', 'conditions', 'exclusions', 'variant_b', 'image_path', 'button_text', 'button_url']));
+
+        if ($row->resent_from) {
+            $copy['audience_label'] = mb_substr(Campaigns::label($tenant, Campaigns::target($row)), 0, 200);
+        }
+
+        DB::table('marketing_campaigns')->insert($copy + [
+            'id'         => $id,
+            'tenant_id'  => $tenant->id,
+            'name'       => mb_substr($base, 0, 142) . ' (copia)',
+            'coupon_id'  => $coupon && in_array(Coupons::state($coupon), ['valid', 'scheduled'], true) ? $coupon->id : null,
+            'status'     => 'draft',
+            'stats'      => '{}',
+            'created_by' => $request->user()->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $created = $this->find($tenant, $id);
+        $this->audit($request, 'campaign.created', $created, [], array_filter($this->auditable($created), fn ($value) => $value !== null));
+
+        return response()->json(['id' => $id], 201);
+    }
+
+    public function resend(Request $request, string $campaign)
+    {
+        $this->own($request);
+        $tenant = $this->tenant($request);
+        $row = $this->find($tenant, $campaign);
+        $request->validate(['expected_total' => 'nullable|numeric|min:0']);
+        abort_if(CampaignInsights::resentAs($row->id) !== null, 409, 'Ya se reenvió una vez a quienes no la leyeron.');
+        $state = CampaignInsights::resend($tenant, $row);
+        abort_unless($state['can'], 422, $state['reason'] ?? 'Esta campaña no se puede reenviar.');
+
+        $best = CampaignSender::variant($row, $row->ab_winner ?: 'a') ?? CampaignSender::variant($row, 'a');
+        $id = (string) Str::uuid();
+        $new = array_intersect_key((array) $row, array_flip(['channel', 'segment', 'coupon_id', 'goal', 'conditions', 'exclusions', 'image_path', 'button_text', 'button_url'])) + [
+            'id'             => $id,
+            'tenant_id'      => $tenant->id,
+            'name'           => mb_substr($row->name, 0, 138) . ' (reenvío)',
+            'subject'        => $best['subject'] ?: null,
+            'body'           => $best['body'] ?: null,
+            'whatsapp'       => $best['whatsapp'] ? json_encode($best['whatsapp']) : null,
+            'audience_label' => 'Quienes no la leyeron',
+            'status'         => 'scheduled',
+            'scheduled_at'   => now(),
+            'stats'          => '{}',
+            'resent_from'    => $row->id,
+            'created_by'     => $request->user()->id,
+            'created_at'     => now(),
+            'updated_at'     => now(),
+        ];
+        $audience = Campaigns::audience($tenant, Campaigns::target((object) $new), false, $row->channel);
+        abort_if($audience['eligible'] === 0, 422, 'Quienes no la leyeron ya no pueden recibirla: retiraron su permiso, recibieron otra promoción o ya tienen una cita.');
+
+        try {
+            DB::transaction(fn () => DB::table('marketing_campaigns')->insert($new));
+        } catch (UniqueConstraintViolationException) {
+            abort(409, 'Ya se reenvió una vez a quienes no la leyeron.');
+        }
+
+        $this->send($tenant, $this->find($tenant, $id), $this->expected($request), fn () => DB::table('marketing_campaigns')->where('id', $id)->delete());
+        $created = $this->find($tenant, $id);
+        $this->audit($request, 'campaign.created', $created, [], array_filter($this->auditable($created), fn ($value) => $value !== null));
+        $this->auditDelivery($request->merge(['send' => 'now']), $created);
+
+        return response()->json(['id' => $id, 'recipients' => $audience['eligible']], 201);
+    }
+
+    private function send(Tenant $tenant, object $campaign, ?string $expected, callable $undo): void
+    {
+        try {
+            Campaigns::dispatch($tenant, $campaign, $expected, true);
+        } catch (WalletException $e) {
+            $undo();
+
+            throw $e;
+        }
+    }
+
+    public function recipients(Request $request, string $campaign)
+    {
+        $tenant = $this->tenant($request);
+        $row = $this->find($tenant, $campaign);
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::in(['sent', 'delivered', 'read', 'unread', 'clicked', 'booked', 'pending', 'failed', 'skipped'])],
+            'cursor' => 'nullable|uuid',
+            'limit'  => 'nullable|integer|min:1|max:500',
+        ]);
+
+        return response()->json(CampaignInsights::recipients($tenant, $row, $filters, (int) ($filters['limit'] ?? 50)));
     }
 
     public function store(Request $request)
     {
         $tenant = $this->tenant($request);
+
+        if ($request->input('send') !== 'draft') {
+            $this->own($request);
+        }
+
         $data = $this->input($request, $tenant);
         $id = (string) Str::uuid();
 
@@ -366,11 +662,12 @@ class CampaignController extends Controller
         ]);
 
         $created = DB::table('marketing_campaigns')->where('id', $id)->first();
-        $this->audit($request, 'campaign.created', $created, [], array_filter($this->auditable($created), fn ($value) => $value !== null));
 
         if ($request->input('send') === 'now') {
-            Campaigns::dispatch($tenant, $created);
+            $this->send($tenant, $created, $this->expected($request), fn () => DB::table('marketing_campaigns')->where('id', $id)->delete());
         }
+
+        $this->audit($request, 'campaign.created', $created, [], array_filter($this->auditable($created), fn ($value) => $value !== null));
 
         if ($created->status !== 'draft') {
             $this->auditDelivery($request, $created);
@@ -487,7 +784,7 @@ class CampaignController extends Controller
                 $state = match (true) {
                     $r->r_status === 'skipped' => 'skipped',
                     in_array($r->m_status, ['sent', 'simulated', 'delivered', 'read'], true) => $r->m_status,
-                    in_array($r->m_status, ['queued', 'scheduled'], true) => 'pending',
+                    $r->r_status === 'waiting', in_array($r->m_status, ['queued', 'scheduled'], true) => 'pending',
                     default => 'failed',
                 };
                 $channel = $r->channel ?? 'email';
@@ -508,13 +805,31 @@ class CampaignController extends Controller
             'booked_days' => Campaigns::BOOKED_DAYS,
             'email'       => $this->emailState($tenant),
             'whatsapp_state' => $this->whatsappState($tenant),
+            'resend'      => CampaignInsights::resend($tenant, $row),
+            'resent_as'   => CampaignInsights::resentAs($row->id),
+            'quotes'      => $this->resendQuotes($tenant, $row),
         ]);
+    }
+
+    private function resendQuotes(Tenant $tenant, object $row): ?array
+    {
+        if (!CampaignInsights::resend($tenant, $row)['can']) {
+            return null;
+        }
+
+        return CampaignInsights::quotes($tenant, Campaigns::audience($tenant, ['unread_of' => $row->id] + Campaigns::target($row), false, $row->channel));
     }
 
     public function update(Request $request, string $campaign)
     {
         $tenant = $this->tenant($request);
         $row = $this->find($tenant, $campaign);
+
+        if ($request->input('send') !== 'draft') {
+            $this->own($request);
+        }
+
+        abort_if($row->resent_from !== null, 422, 'Un reenvío no se puede cambiar.');
         abort_unless(in_array($row->status, ['scheduled', 'draft'], true), 422, 'Solo se puede cambiar una campaña programada o en borrador que aún no sale.');
 
         $data = $this->input($request, $tenant);
@@ -528,7 +843,7 @@ class CampaignController extends Controller
         }
 
         if ($request->input('send') === 'now') {
-            Campaigns::dispatch($tenant, $fresh);
+            $this->send($tenant, $fresh, $this->expected($request), fn () => DB::table('marketing_campaigns')->where('id', $row->id)->update(['status' => $row->status, 'scheduled_at' => $row->scheduled_at]));
         }
 
         if ($status !== 'draft') {
@@ -542,6 +857,14 @@ class CampaignController extends Controller
     {
         $tenant = $this->tenant($request);
         $row = $this->find($tenant, $campaign);
+
+        if ($row->status === 'sending' && $row->ab_decide_at) {
+            CampaignSender::stopRest($tenant, $row);
+            $this->audit($request, 'campaign.cancelled', $row, [], ['reason' => 'Se detuvo la prueba A/B: el resto no la recibe.']);
+
+            return response()->json($this->present($tenant, $this->find($tenant, $row->id)));
+        }
+
         abort_unless(in_array($row->status, ['scheduled', 'draft'], true), 422, 'Solo se puede cancelar una campaña programada o en borrador que aún no sale.');
 
         DB::table('marketing_campaigns')->where('id', $row->id)->where('status', $row->status)->update(['status' => 'cancelled', 'updated_at' => now()]);

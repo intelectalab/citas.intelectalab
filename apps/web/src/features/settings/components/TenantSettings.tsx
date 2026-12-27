@@ -21,6 +21,7 @@ import IntegrationsSettings from './IntegrationsSettings';
 import ApiSettings from '@/features/integrations/components/ApiSettings';
 import MessagingSettings from './MessagingSettings';
 import WhatsAppSettings from './WhatsAppSettings';
+import MetaInboxSettings from './MetaInboxSettings';
 import DataExportsLog from './DataExportsLog';
 import MarketplaceSettings from '@/features/marketplace/panel/MarketplaceSettings';
 import { currencySymbol } from '@/lib/currency';
@@ -570,7 +571,7 @@ export default function TenantSettings() {
             </li>
           ))}
         </ul>
-        <p className="text-[11px] text-slate-500">Al restablecer se pone el valor de fábrica; recuerda guardar.</p>
+        <p className="text-xs text-slate-500">Al restablecer se pone el valor de fábrica; recuerda guardar.</p>
       </div>
     );
   };
@@ -662,7 +663,7 @@ export default function TenantSettings() {
             ['Código de empresa', data.tenant.code],
           ].map(([label, value]) => (
             <div key={label}>
-              <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{label}</dt>
+              <dt className="text-xs font-bold text-slate-500">{label}</dt>
               <dd className="font-semibold text-slate-800">{value}</dd>
             </div>
           ))}
@@ -730,7 +731,7 @@ export default function TenantSettings() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t border-slate-100">
             {core.length > 0 && (
               <div className="space-y-2" data-core-modules>
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Siempre activos</span>
+                <span className="text-xs font-bold text-slate-500">Siempre activos</span>
                 <p className="text-xs text-slate-500">Son la base del sistema y vienen en todos los planes: no se apagan.</p>
                 <ul className="flex flex-wrap gap-1.5">
                   {core.map((module) => (
@@ -743,14 +744,14 @@ export default function TenantSettings() {
             )}
             {unavailable.length > 0 && (
             <div className="space-y-2">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">No disponibles para tu empresa</span>
+              <span className="text-xs font-bold text-slate-500">No disponibles para tu empresa</span>
               <ul className="space-y-1.5">
                 {unavailable.map((module) => (
                   <li key={module.key} className="flex items-center justify-between gap-2 text-sm text-slate-500">
                     <span className="flex items-center gap-2">
                       <Lock className="w-3.5 h-3.5 shrink-0" /> {module.name}
                     </span>
-                    <span className="text-[11px] font-medium shrink-0">{module.locked ? LOCK_REASONS[module.locked] : ''}</span>
+                    <span className="text-xs font-medium shrink-0">{module.locked ? LOCK_REASONS[module.locked] : ''}</span>
                   </li>
                 ))}
               </ul>
@@ -781,7 +782,7 @@ export default function TenantSettings() {
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             {data.appointment_statuses!.map((status, index) => (
               <div key={status.key}>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">
                   {index + 1}. {status.default_name}
                 </label>
                 <input
@@ -888,6 +889,7 @@ export default function TenantSettings() {
       {show('correo') && <MessagingSettings part="email" canSave={canSave} company={user?.tenant?.name ?? ''} onDirtyChange={markExternal('correo')} />}
 
       {show('whatsapp') && <WhatsAppSettings canSave={canSave} onDirtyChange={markExternal('whatsapp')} />}
+      {show('whatsapp') && <MetaInboxSettings />}
 
       {show('inasistencias') && misses && (
         <BookingMissesCard vocab={vocab} misses={misses} setMessage={setMessage} setMisses={setMisses} Number={Number} saveBar={saveBar} />

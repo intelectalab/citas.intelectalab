@@ -4,9 +4,11 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Sidebar from '@/app/components/layout/Sidebar';
 import Navbar from '@/app/components/layout/Navbar';
+import MenuChooser from '@/app/components/layout/MenuChooser';
 import ScreenGate from '@/app/components/layout/ScreenGate';
 import ChangePasswordGate from '@/features/auth/components/ChangePasswordGate';
 import IdleLogout from '@/app/components/layout/IdleLogout';
+import PanelApp from '@/features/device/PanelApp';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import BrandStyle from '@/app/components/layout/BrandStyle';
 import BillingBanner from '@/features/billing/components/BillingBanner';
@@ -89,6 +91,7 @@ export default function DashboardLayout({
     <AuthProvider>
       <StaffOnly>
       <IdleLogout />
+      <PanelApp />
       <BrandStyle />
       <PlanPurchaseFrame />
       <div className={`flex h-screen overflow-hidden ${mounted ? 'bg-brand-menu' : 'bg-brand-menu'}`}>
@@ -105,6 +108,7 @@ export default function DashboardLayout({
           <main className="flex-1 overflow-y-auto p-3 sm:p-6">
             <ChangePasswordGate><ScreenGate>{children}</ScreenGate></ChangePasswordGate>
           </main>
+          <MenuChooser />
         </div>
       </div>
       </StaffOnly>

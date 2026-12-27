@@ -17,7 +17,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AutomationsPayload'
+    post:
+      operationId: createAutomation
+      summary: Crea una automatización propia, apagada
+      responses:
+        '201':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlow'}
   /automations/{automation}:
+    get:
+      operationId: showAutomation
+      summary: Automatización con sus pasos
+      parameters:
+        - {in: path, name: automation, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlow'}
     put:
       operationId: updateAutomation
       summary: Enciende, apaga o cambia una automatización y devuelve el tablero con un mensaje
@@ -34,12 +54,102 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AutomationsPayload'
+    delete:
+      operationId: deleteAutomation
+      summary: Borra una automatización propia
+      parameters:
+        - {in: path, name: automation, required: true, schema: {type: string}}
+      responses:
+        '204':
+          description: Listo
+  /automations/options:
+    get:
+      operationId: automationFlowOptions
+      summary: Con qué puede empezar, pasos, condiciones, plantillas y equipo
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FlowOptions'}
+  /automations/estimate:
+    post:
+      operationId: estimateAutomation
+      summary: Personas y costo aproximado del mes
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FlowEstimate'}
+  /automations/{automation}/steps:
+    put:
+      operationId: saveAutomation
+      summary: Guarda los pasos, la enciende o la apaga
+      parameters:
+        - {in: path, name: automation, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlow'}
+  /automations/{automation}/stats:
+    get:
+      operationId: automationStats
+      summary: Resultados del mes y personas en cada paso
+      parameters:
+        - {in: path, name: automation, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FlowStats'}
+  /automations/{automation}/test:
+    post:
+      operationId: testAutomation
+      summary: Recorre la automatización solo con quien la prueba
+      parameters:
+        - {in: path, name: automation, required: true, schema: {type: string}}
+      responses:
+        '202':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FlowTestStarted'}
+  /tasks:
+    get:
+      operationId: teamTasks
+      summary: Tareas del equipo
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TeamTasks'}
+  /tasks/{task}:
+    put:
+      operationId: updateTeamTask
+      summary: Marca una tarea como hecha o la pasa a otra persona
+      parameters:
+        - {in: path, name: task, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TeamTaskSaved'}
 components:
   schemas:
     AutomationsPayload:
       type: object
-      required: [items, types, hours, automations, wa_templates, wa_variables, coupons, variables, email, whatsapp, retries, inactive_days, booked_days, history, month]
+      required: [items, types, hours, automations, wa_templates, wa_variables, coupons, variables, email, whatsapp, retries, inactive_days, booked_days, history, month, flows, cost]
       properties:
+        flows:
+          type: boolean
+        cost:
+          $ref: '#/components/schemas/AutomationsCost'
         items:
           type: array
           items:
@@ -210,8 +320,15 @@ components:
               nullable: true
     AutomationItem:
       type: object
-      required: [id, origin, origin_label, type, type_label, name, when, timing, trigger_event, channel, is_active, sent_30_days, booked, blocked_reason, can_edit]
+      required: [id, origin, origin_label, type, type_label, name, when, timing, trigger_event, channel, is_active, sent_30_days, booked, blocked_reason, can_edit, steps, cost, from_notice, inside]
       properties:
+        inside: {type: integer}
+        steps: {type: integer, nullable: true}
+        cost:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/CostPair'
+        from_notice: {type: string, nullable: true}
         id:
           type: string
         origin:
@@ -284,3 +401,288 @@ components:
     AutomationChannel:
       type: string
       enum: [email, whatsapp, both]
+    CostPair:
+      type: object
+      required: [whatsapp, email]
+      properties:
+        whatsapp: {type: string, nullable: true}
+        email: {type: string, nullable: true}
+    AutomationsCost:
+      type: object
+      required: [whatsapp, email, approximate, days]
+      properties:
+        whatsapp: {type: string, nullable: true}
+        email: {type: string, nullable: true}
+        approximate: {type: boolean}
+        days: {type: integer}
+    Named:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+    Choice:
+      type: object
+      required: [key, label]
+      properties:
+        key: {type: string}
+        label: {type: string}
+    FlowStep:
+      type: object
+      required: [type]
+      properties:
+        id: {type: string}
+        type: {type: string, enum: [wait, send, stop_if, only_if, task, tag, next]}
+        mode: {type: string, enum: [for, appointment]}
+        minutes: {type: integer}
+        direction: {type: string, enum: [before, after]}
+        channel: {$ref: '#/components/schemas/AutomationChannel'}
+        purpose: {type: string, enum: [promo, notice]}
+        subject: {type: string}
+        body: {type: string}
+        coupon_id: {type: string, nullable: true}
+        template:
+          type: object
+          nullable: true
+          required: [name, language, params]
+          properties:
+            name: {type: string}
+            language: {type: string}
+            params: {type: array, items: {type: string}}
+        what: {type: string}
+        value: {type: integer}
+        condition: {$ref: '#/components/schemas/CustomerCondition'}
+        title: {type: string}
+        assigned_to: {type: string, nullable: true}
+        due_hours: {type: integer}
+        action: {type: string, enum: [add, remove]}
+        tag_id: {type: string}
+    CustomerCondition:
+      type: object
+      required: [field, op, value]
+      properties:
+        field: {type: string}
+        op: {type: string}
+        value:
+          oneOf:
+            - {type: string}
+            - {type: number}
+            - {type: boolean}
+    ConditionField:
+      type: object
+      required: [key, label, kind, ops, options]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        kind: {type: string, enum: [number, money, service, professional, source, boolean]}
+        ops: {type: array, items: {$ref: '#/components/schemas/Choice'}}
+        options: {type: array, items: {$ref: '#/components/schemas/Choice'}}
+    FlowConfig:
+      type: object
+      properties:
+        days: {type: integer}
+        amount: {type: integer}
+        unit: {type: string, enum: [hours, days]}
+        visits: {type: integer}
+        service_ids: {type: array, items: {type: string}}
+        tag_id: {type: string}
+    FlowTrigger:
+      type: object
+      required: [key, label, when, type, about, notice, repeat, needs, field]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        when: {type: string}
+        type: {$ref: '#/components/schemas/AutomationType'}
+        about: {type: string, nullable: true}
+        notice: {type: boolean}
+        repeat: {type: integer}
+        needs: {type: string, enum: [services, tag], nullable: true}
+        field:
+          type: object
+          nullable: true
+          required: [key, label, default, min, max, unit]
+          properties:
+            key: {type: string, enum: [days, amount, visits]}
+            label: {type: string}
+            default: {type: integer}
+            min: {type: integer}
+            max: {type: integer}
+            unit: {type: boolean}
+    FlowOptions:
+      type: object
+      required: [triggers, step_types, stops, conditions, variables, services, tags, staff, coupons, templates, whatsapp, email, hours, max_steps, max_custom, inactive_days]
+      properties:
+        triggers: {type: array, items: {$ref: '#/components/schemas/FlowTrigger'}}
+        step_types: {type: array, items: {$ref: '#/components/schemas/Choice'}}
+        stops:
+          type: array
+          items:
+            type: object
+            required: [key, label, about]
+            properties:
+              key: {type: string}
+              label: {type: string}
+              about: {type: string, nullable: true}
+        conditions: {type: array, items: {$ref: '#/components/schemas/ConditionField'}}
+        variables:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              required: [key, token, label]
+              properties:
+                key: {type: string}
+                token: {type: string}
+                label: {type: string}
+        services: {type: array, items: {$ref: '#/components/schemas/Named'}}
+        tags: {type: array, items: {$ref: '#/components/schemas/Named'}}
+        staff: {type: array, items: {$ref: '#/components/schemas/Named'}}
+        coupons:
+          type: array
+          items:
+            type: object
+            required: [id, code, description]
+            properties:
+              id: {type: string}
+              code: {type: string}
+              description: {type: string, nullable: true}
+        templates:
+          type: array
+          items:
+            type: object
+            required: [name, language, body]
+            properties:
+              name: {type: string}
+              language: {type: string}
+              body: {type: string}
+        whatsapp: {type: boolean}
+        email: {type: boolean}
+        hours:
+          type: object
+          required: [from, until]
+          properties:
+            from: {type: integer}
+            until: {type: integer}
+        max_steps: {type: integer}
+        max_custom: {type: integer}
+        inactive_days: {type: integer}
+    FlowProblem:
+      type: object
+      required: [index, message]
+      properties:
+        index: {type: integer, nullable: true}
+        message: {type: string}
+    AutomationFlow:
+      type: object
+      required: [id, name, custom, by_steps, trigger_event, trigger_label, when, about, conditions, condition, steps, active, repeat_days, version, inside, replaces, problem, enabled_at]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        custom: {type: boolean}
+        by_steps: {type: boolean}
+        trigger_event: {type: string}
+        trigger_label: {type: string}
+        when: {type: string}
+        about: {type: string, nullable: true}
+        conditions: {$ref: '#/components/schemas/FlowConfig'}
+        condition: {type: integer, nullable: true}
+        steps: {type: array, items: {$ref: '#/components/schemas/FlowStep'}}
+        active: {type: boolean}
+        repeat_days: {type: integer}
+        version: {type: integer}
+        inside: {type: integer}
+        replaces: {type: string, nullable: true}
+        problem:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/FlowProblem'
+        enabled_at: {type: string, nullable: true}
+        message: {type: string}
+    FlowEstimate:
+      type: object
+      required: [people, approximate, steps, whatsapp, email]
+      properties:
+        people: {type: integer}
+        approximate: {type: boolean}
+        steps:
+          type: array
+          items:
+            type: object
+            required: [step, people, unit, channel]
+            properties:
+              step: {type: integer}
+              people: {type: integer}
+              unit: {type: string, nullable: true}
+              channel: {type: string, enum: [email, whatsapp], nullable: true}
+        whatsapp: {type: string, nullable: true}
+        email: {type: string, nullable: true}
+    FlowStats:
+      type: object
+      required: [entered, read, booked, sales, cost, inside, booked_days, steps, stopped]
+      properties:
+        entered: {type: integer}
+        read: {type: integer}
+        booked: {type: integer}
+        sales: {type: string}
+        cost: {$ref: '#/components/schemas/CostPair'}
+        inside: {type: integer}
+        booked_days: {type: integer}
+        steps:
+          type: array
+          items:
+            type: object
+            required: [step, reached, waiting]
+            properties:
+              step: {type: integer}
+              reached: {type: integer}
+              waiting: {type: integer}
+        stopped:
+          type: array
+          items:
+            type: object
+            required: [reason, label, total]
+            properties:
+              reason: {type: string}
+              label: {type: string}
+              total: {type: integer}
+    FlowTestStarted:
+      type: object
+      required: [started, email, phone]
+      properties:
+        started: {type: boolean}
+        email: {type: string, nullable: true}
+        phone: {type: string, nullable: true}
+    TeamTask:
+      type: object
+      required: [id, title, customer, assigned_to, automation, due_at, done_at, done_by, overdue, can_edit]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        customer:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Named'
+        assigned_to:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Named'
+        automation: {type: string, nullable: true}
+        due_at: {type: string, nullable: true}
+        done_at: {type: string, nullable: true}
+        done_by: {type: string, nullable: true}
+        overdue: {type: boolean}
+        can_edit: {type: boolean}
+    TeamTasks:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/TeamTask'}}
+    TeamTaskSaved:
+      type: object
+      required: [id, done_at, assigned_to]
+      properties:
+        id: {type: string}
+        done_at: {type: string, nullable: true}
+        assigned_to: {type: string, nullable: true}

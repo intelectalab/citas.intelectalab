@@ -130,6 +130,7 @@ class Queues
 
         return [
             \App\Jobs\ProcessMessagesJob::class => 'Enviar mensajes pendientes',
+            \App\Jobs\TestAutomationJob::class => 'Enviar la prueba de una automatización',
             \App\Jobs\ProcessWebhooksJob::class => 'Enviar avisos a otros sistemas',
             \App\Jobs\RunDataExportJob::class   => 'Preparar una exportación',
             \App\Jobs\DeliverInvoiceJob::class  => 'Enviar un comprobante al proveedor de facturación',

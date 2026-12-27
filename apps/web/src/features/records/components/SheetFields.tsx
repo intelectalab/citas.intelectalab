@@ -92,7 +92,7 @@ export default function SheetFields({ fields, onChange }: SheetFieldsProps) {
               >
                 <GripVertical size={13} />
               </span>
-              <span className="text-[10px] font-mono text-slate-500 shrink-0">{String(index + 1).padStart(2, '0')}</span>
+              <span className="text-xs font-mono text-slate-500 shrink-0">{String(index + 1).padStart(2, '0')}</span>
               <input
                 type="text"
                 data-field-label
@@ -109,7 +109,7 @@ export default function SheetFields({ fields, onChange }: SheetFieldsProps) {
                 aria-pressed={Boolean(field.required)}
                 title={field.required ? 'Obligatorio: clic para hacerlo opcional' : 'Opcional: clic para hacerlo obligatorio'}
                 onClick={() => setField(index, { required: !field.required })}
-                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors shrink-0 ${
+                className={`px-2 py-0.5 rounded-md text-xs font-semibold border transition-colors shrink-0 ${
                   field.required ? 'bg-rose-50 border-rose-100 text-rose-600' : 'bg-white border-slate-200 text-slate-500 hover:text-slate-600'
                 }`}
               >
@@ -121,7 +121,7 @@ export default function SheetFields({ fields, onChange }: SheetFieldsProps) {
                 aria-pressed={Boolean(field.for_customer)}
                 title={field.for_customer ? 'El cliente lo ve en su portal cuando se firma la ficha: clic para que no lo vea' : 'Solo lo ve el equipo: clic para que el cliente lo vea en su portal, como unas indicaciones'}
                 onClick={() => setField(index, { for_customer: !field.for_customer })}
-                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors shrink-0 ${
+                className={`px-2 py-0.5 rounded-md text-xs font-semibold border transition-colors shrink-0 ${
                   field.for_customer ? 'bg-emerald-50 border-emerald-100 text-emerald-700' : 'bg-white border-slate-200 text-slate-500 hover:text-slate-600'
                 }`}
               >
@@ -166,7 +166,7 @@ export default function SheetFields({ fields, onChange }: SheetFieldsProps) {
                     </button>
                   </span>
                 ))}
-                <button type="button" data-option-add onClick={() => setField(index, { options: [...(field.options ?? []), `Opción ${(field.options ?? []).length + 1}`] })} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-dashed border-slate-300 text-[11px] font-semibold text-brand-accent hover:border-brand-accent transition-colors">
+                <button type="button" data-option-add onClick={() => setField(index, { options: [...(field.options ?? []), `Opción ${(field.options ?? []).length + 1}`] })} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-dashed border-slate-300 text-xs font-semibold text-brand-accent hover:border-brand-accent transition-colors">
                   <Plus size={11} /> opción
                 </button>
               </div>
@@ -175,7 +175,7 @@ export default function SheetFields({ fields, onChange }: SheetFieldsProps) {
             )}
 
             {['text', 'textarea'].includes(field.type) && (
-              <label className="flex items-center gap-2 pl-5 text-[11px] text-slate-500">
+              <label className="flex items-center gap-2 pl-5 text-xs text-slate-500">
                 Texto de ayuda
                 <input
                   type="text"
@@ -190,7 +190,7 @@ export default function SheetFields({ fields, onChange }: SheetFieldsProps) {
             )}
 
             {field.type === 'number' && (
-              <div className="flex items-center gap-2 pl-5 text-[11px] text-slate-500" data-field-decimals={field.step ?? ''}>
+              <div className="flex items-center gap-2 pl-5 text-xs text-slate-500" data-field-decimals={field.step ?? ''}>
                 Decimales
                 <div className="bg-slate-100 rounded-md">
                   <Select
@@ -206,7 +206,7 @@ export default function SheetFields({ fields, onChange }: SheetFieldsProps) {
             )}
 
             {field.type === 'next_control' && (
-              <label className="flex items-center gap-2 pl-5 text-[11px] text-slate-500">
+              <label className="flex items-center gap-2 pl-5 text-xs text-slate-500">
                 Sugerir el control en
                 <input
                   type="number"
@@ -227,7 +227,7 @@ export default function SheetFields({ fields, onChange }: SheetFieldsProps) {
       {adding ? (
         <div className="rounded-xl border border-dashed border-brand-accent/50 bg-slate-50/60 p-3 space-y-2" data-add-types>
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">¿Qué tipo de campo?</span>
+            <span className="text-xs font-bold text-slate-500">¿Qué tipo de campo?</span>
             <button type="button" onClick={() => setAdding(false)} className={tool} title="Cancelar"><X size={13} /></button>
           </div>
           <div className="flex flex-wrap gap-1.5">

@@ -182,25 +182,37 @@ class Tenant extends Model
         return static::withGenders($words, $genders);
     }
 
+    public function forgetModules(): void
+    {
+        $this->resolvedModules = null;
+    }
+
+    private function planInUse(): ?SaaSPlan
+    {
+        $plan = $this->activeSubscription?->plan ?? \App\Support\Subscriptions::latest($this->id)?->plan;
+
+        return $plan instanceof SaaSPlan ? $plan : null;
+    }
+
+    public function granted(): array
+    {
+        $plan = $this->planInUse();
+
+        return $plan ? array_values(array_diff(array_merge($plan->moduleKeys(), \App\Support\Addons::moduleKeys($this->id)), $this->modules_off ?? [])) : [];
+    }
+
     public function modules(): array
     {
         if ($this->resolvedModules !== null) {
             return $this->resolvedModules;
         }
 
-        $plan = $this->activeSubscription?->plan ?? \App\Support\Subscriptions::latest($this->id)?->plan;
-
-        if (!$plan) {
+        if (!$this->planInUse()) {
             return $this->resolvedModules = [];
         }
 
-        $off = array_merge(
-            $this->modules_off ?? [],
-            $this->settings?->modules_off ?? [],
-        );
-
         $core = SaasModule::coreKeys();
-        $optional = array_diff(array_merge($plan->moduleKeys(), \App\Support\Addons::moduleKeys($this->id)), $off);
+        $optional = array_diff($this->granted(), $this->settings?->modules_off ?? []);
 
         return $this->resolvedModules = array_values(array_unique(array_merge($core, $optional)));
     }

@@ -16,7 +16,7 @@ interface RubroRolesEditorProps {
 
 const inputClass =
   'w-full text-sm border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none bg-white';
-const labelClass = 'block text-[11px] font-semibold uppercase tracking-wider text-slate-600 mb-1';
+const labelClass = 'block text-xs font-semibold text-slate-600 mb-1';
 
 export default function RubroRolesEditor({ value, onChange }: RubroRolesEditorProps) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -61,8 +61,8 @@ export default function RubroRolesEditor({ value, onChange }: RubroRolesEditorPr
           <div key={base.slug} className={`border rounded-lg bg-white ${isOpen ? 'border-brand-accent/50 shadow-sm' : 'border-slate-200'}`} data-rubro-role={base.slug}>
             <button type="button" onClick={() => setOpen(isOpen ? null : base.slug)} className="w-full flex items-center gap-2 px-3 py-2 text-left">
               <span className="flex-1 min-w-0 text-sm font-semibold text-slate-800 truncate">{own?.name || base.name}</span>
-              {changed && <span className="px-2 py-0.5 text-[11px] font-medium bg-amber-50 text-amber-700 rounded-md shrink-0">Cambiado en este rubro</span>}
-              <span className="text-[11px] text-slate-500 shrink-0">{permissions.length} permisos</span>
+              {changed && <span className="px-2 py-0.5 text-xs font-medium bg-amber-50 text-amber-700 rounded-md shrink-0">Cambiado en este rubro</span>}
+              <span className="text-xs text-slate-500 shrink-0">{permissions.length} permisos</span>
               <ChevronDown size={14} className={`text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
             </button>
 
@@ -88,7 +88,7 @@ export default function RubroRolesEditor({ value, onChange }: RubroRolesEditorPr
                 <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
                   {catalog.modules.map((module) => (
                     <div key={module.key}>
-                      <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">{module.label}</span>
+                      <span className="block text-xs font-bold text-slate-500 mb-1">{module.label}</span>
                       <div className="space-y-1">
                         {module.actions.map((action) => (
                           <label key={action.name} className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer">

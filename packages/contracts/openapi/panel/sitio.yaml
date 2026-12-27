@@ -381,6 +381,22 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminPostItem'
   /admin/web/posts/{post}:
+    get:
+      operationId: adminWebPostShow
+      summary: Un artículo para editarlo
+      parameters:
+        - in: path
+          name: post
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Un artículo para editarlo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostEditorData'
     put:
       operationId: adminWebPostUpdate
       summary: Cambia un artículo
@@ -778,8 +794,410 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WebProposal'
+  /web/demo:
+    get:
+      operationId: webDemo
+      summary: Página de demostración con sus días y horarios
+      responses:
+        '200':
+          description: Página de demostración con sus días y horarios
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoPageData'
+  /web/preview/{token}:
+    get:
+      operationId: webPreview
+      summary: Vista previa de la portada o de un artículo
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Vista previa de la portada o de un artículo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SitePreviewData'
+  /admin/site/home:
+    get:
+      operationId: adminSiteHome
+      summary: Página de inicio con su borrador y sus versiones
+      responses:
+        '200':
+          description: Página de inicio con su borrador y sus versiones
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteHomeData'
+    put:
+      operationId: adminSiteHomeSave
+      summary: Guarda el borrador de la página de inicio
+      responses:
+        '200':
+          description: Guarda el borrador de la página de inicio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteHomeData'
+    delete:
+      operationId: adminSiteHomeDiscard
+      summary: Descarta el borrador
+      responses:
+        '200':
+          description: Descarta el borrador
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteHomeData'
+  /admin/site/home/publish:
+    post:
+      operationId: adminSiteHomePublish
+      summary: Publica el borrador
+      responses:
+        '200':
+          description: Publica el borrador
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteHomeData'
+  /admin/site/home/versions/{version}/restore:
+    post:
+      operationId: adminSiteHomeRestore
+      summary: Vuelve a una versión anterior
+      parameters:
+        - in: path
+          name: version
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Vuelve a una versión anterior
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteHomeData'
+  /admin/site/demo:
+    get:
+      operationId: adminSiteDemo
+      summary: Textos de la página de demostración
+      responses:
+        '200':
+          description: Textos de la página de demostración
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoPageForm'
+    put:
+      operationId: adminSiteDemoSave
+      summary: Guarda los textos de la demostración
+      responses:
+        '200':
+          description: Guarda los textos de la demostración
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoPageForm'
+    delete:
+      operationId: adminSiteDemoRestore
+      summary: Vuelve a los textos originales
+      responses:
+        '200':
+          description: Vuelve a los textos originales
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoPageForm'
+  /admin/web/rubros/{slug}/sign:
+    put:
+      operationId: adminWebRubroSign
+      summary: Guarda la frase del letrero y el nombre propio
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Guarda la frase del letrero y el nombre propio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RubroSignSaved'
+  /admin/web/blog-ideas:
+    get:
+      operationId: adminBlogIdeas
+      summary: Ideas de temas por rubro
+      responses:
+        '200':
+          description: Ideas de temas por rubro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogIdeasData'
+    put:
+      operationId: adminBlogIdeasSave
+      summary: Guarda las ideas de temas
+      responses:
+        '200':
+          description: Guarda las ideas de temas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogIdeasData'
+  /admin/web/posts/ai:
+    post:
+      operationId: adminWebPostWrite
+      summary: Escribe un borrador con inteligencia artificial
+      responses:
+        '201':
+          description: Escribe un borrador con inteligencia artificial
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WrittenPost'
+  /admin/web/posts/autosave:
+    post:
+      operationId: adminWebPostStart
+      summary: Crea el borrador al escribir
+      responses:
+        '201':
+          description: Crea el borrador al escribir
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostEditorData'
+  /admin/web/posts/{post}/autosave:
+    put:
+      operationId: adminWebPostAutosave
+      summary: Guarda solo lo escrito
+      parameters:
+        - in: path
+          name: post
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Guarda solo lo escrito
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostEditorData'
+  /admin/web/posts/{post}/revision:
+    delete:
+      operationId: adminWebPostDropRevision
+      summary: Descarta los cambios sin publicar
+      parameters:
+        - in: path
+          name: post
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Descarta los cambios sin publicar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostEditorData'
 components:
   schemas:
+    SiteHomeText:
+      type: object
+      required: [title, text]
+      properties:
+        title: {type: string}
+        text: {type: string, nullable: true}
+    SiteSectionState:
+      type: object
+      required: [id, "on"]
+      properties:
+        id: {type: string}
+        "on": {type: boolean}
+    SiteHomePublic:
+      type: object
+      required: [sections, texts, big_rubros]
+      properties:
+        sections: {type: array, items: {$ref: '#/components/schemas/SiteSectionState'}}
+        texts: {type: object, additionalProperties: {$ref: '#/components/schemas/SiteHomeText'}}
+        big_rubros: {type: array, items: {type: string}}
+    SiteHomeLanding:
+      type: object
+      required: [title, highlight, description, primary_button, secondary_button]
+      properties:
+        title: {type: string}
+        highlight: {type: string, nullable: true}
+        description: {type: string, nullable: true}
+        primary_button: {type: string}
+        secondary_button: {type: string}
+    SiteHomeValues:
+      type: object
+      required: [landing, promo_enabled, promo_text, promo_coupon, sections, big_rubros, rubros_title, rubros_text, pricing_title, pricing_text, home_texts]
+      properties:
+        landing: {$ref: '#/components/schemas/SiteHomeLanding'}
+        promo_enabled: {type: boolean}
+        promo_text: {type: string, nullable: true}
+        promo_coupon: {type: string, nullable: true}
+        sections: {type: array, items: {$ref: '#/components/schemas/SiteSectionState'}}
+        big_rubros: {type: array, items: {type: string}}
+        rubros_title: {type: string}
+        rubros_text: {type: string, nullable: true}
+        pricing_title: {type: string}
+        pricing_text: {type: string, nullable: true}
+        home_texts: {type: object, additionalProperties: {$ref: '#/components/schemas/SiteHomeText'}}
+    SiteHomeSection:
+      type: object
+      required: [id, label, hint, filled, texts]
+      properties:
+        id: {type: string}
+        label: {type: string}
+        hint: {type: string}
+        filled: {type: boolean}
+        texts: {type: boolean}
+    SiteHomeVersion:
+      type: object
+      required: [id, note, at, by, title, current]
+      properties:
+        id: {type: string}
+        note: {type: string, nullable: true}
+        at: {type: string}
+        by: {type: string, nullable: true}
+        title: {type: string, nullable: true}
+        current: {type: boolean}
+    SiteHomeData:
+      type: object
+      required: [values, has_draft, draft_at, sections, versions, rubros, token]
+      properties:
+        values: {$ref: '#/components/schemas/SiteHomeValues'}
+        has_draft: {type: boolean}
+        draft_at: {type: string, nullable: true}
+        sections: {type: array, items: {$ref: '#/components/schemas/SiteHomeSection'}}
+        versions: {type: array, items: {$ref: '#/components/schemas/SiteHomeVersion'}}
+        rubros: {type: array, items: {$ref: '#/components/schemas/Option'}}
+        token: {type: string}
+    DemoPageStep:
+      type: object
+      required: [title, text]
+      properties:
+        title: {type: string}
+        text: {type: string}
+    DemoPageTexts:
+      type: object
+      required: [title, text, points, minutes, steps, prepare, faq, closing_title, closing_text]
+      properties:
+        title: {type: string}
+        text: {type: string}
+        points: {type: array, items: {type: string}}
+        minutes: {type: integer}
+        steps: {type: array, items: {$ref: '#/components/schemas/DemoPageStep'}}
+        prepare: {type: array, items: {type: string}}
+        faq: {type: array, items: {$ref: '#/components/schemas/SiteFaq'}}
+        closing_title: {type: string}
+        closing_text: {type: string, nullable: true}
+    DemoPageValues:
+      allOf:
+        - $ref: '#/components/schemas/DemoPageTexts'
+        - type: object
+          required: [slots]
+          properties:
+            slots:
+              type: object
+              required: [morning, noon, afternoon]
+              properties:
+                morning: {$ref: '#/components/schemas/DemoHours'}
+                noon: {$ref: '#/components/schemas/DemoHours'}
+                afternoon: {$ref: '#/components/schemas/DemoHours'}
+    DemoHours:
+      type: object
+      required: [from, to]
+      properties:
+        from: {type: string}
+        to: {type: string}
+    DemoPageForm:
+      type: object
+      required: [values]
+      properties:
+        values: {$ref: '#/components/schemas/DemoPageValues'}
+    DemoPageData:
+      type: object
+      required: [page, open, days]
+      properties:
+        page: {$ref: '#/components/schemas/DemoPageTexts'}
+        open: {type: boolean}
+        days: {type: array, items: {$ref: '#/components/schemas/DemoDay'}}
+    DemoDay:
+      type: object
+      required: [date, slots]
+      properties:
+        date: {type: string}
+        slots: {type: array, items: {type: object, required: [value, label, spoken], properties: {value: {type: string}, label: {type: string}, spoken: {type: string}}}}
+    SitePreviewData:
+      oneOf:
+        - type: object
+          required: [kind, data]
+          properties:
+            kind: {type: string, enum: [home]}
+            data: {$ref: '#/components/schemas/SiteData'}
+        - type: object
+          required: [kind, data]
+          properties:
+            kind: {type: string, enum: [post]}
+            data: {$ref: '#/components/schemas/BlogPostPage'}
+    RubroSignSaved:
+      type: object
+      required: [rubro]
+      properties:
+        rubro: {$ref: '#/components/schemas/RubroPageRow'}
+    BlogIdea:
+      type: object
+      required: [id, business_type, topic, keyword, used]
+      properties:
+        id: {type: string}
+        business_type: {type: string, nullable: true}
+        topic: {type: string}
+        keyword: {type: string, nullable: true}
+        used: {type: boolean}
+    BlogIdeasData:
+      type: object
+      required: [items, business_types, ai]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BlogIdea'}}
+        business_types: {type: array, items: {$ref: '#/components/schemas/Option'}}
+        ai: {type: boolean}
+    WrittenPost:
+      type: object
+      required: [item, doubts]
+      properties:
+        item: {$ref: '#/components/schemas/AdminPost'}
+        doubts: {type: array, items: {type: string}}
+    PostRevision:
+      type: object
+      required: [title, slug, excerpt, body, business_type, seo_title, seo_description, author, keyword, saved_at]
+      properties:
+        title: {type: string, nullable: true}
+        slug: {type: string, nullable: true}
+        excerpt: {type: string, nullable: true}
+        body: {type: string, nullable: true}
+        business_type: {type: string, nullable: true}
+        seo_title: {type: string, nullable: true}
+        seo_description: {type: string, nullable: true}
+        author: {type: string, nullable: true}
+        keyword: {type: string, nullable: true}
+        saved_at: {type: string}
+    PostEditorData:
+      type: object
+      required: [item, business_types, ai, token]
+      properties:
+        item: {$ref: '#/components/schemas/AdminPost'}
+        business_types: {type: array, items: {$ref: '#/components/schemas/Option'}}
+        ai: {type: boolean}
+        token: {type: string}
     WebMessage:
       type: object
       required: [message]
@@ -830,6 +1248,8 @@ components:
           type: boolean
         message:
           type: string
+        ai:
+          type: boolean
         items:
           type: array
           items:
@@ -1435,12 +1855,10 @@ components:
           type: number
     LeadAttention:
       type: object
-      required: [days, from, to]
+      required: [day, from, to]
       properties:
-        days:
-          type: array
-          items:
-            type: number
+        day:
+          type: integer
         from:
           type: string
         to:
@@ -1473,7 +1891,9 @@ components:
         proposal_task_days:
           type: number
         attention:
-          $ref: '#/components/schemas/LeadAttention'
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadAttention'
         demo_wait_hours:
           type: number
         templates:
@@ -1711,6 +2131,9 @@ components:
         brand:
           type: object
           properties:
+            logo_dark_url:
+              type: string
+              nullable: true
             logo_url:
               type: string
               nullable: true
@@ -1726,6 +2149,8 @@ components:
           nullable: true
         content:
           $ref: '#/components/schemas/SiteContent'
+        home:
+          $ref: '#/components/schemas/SiteHomePublic'
     SiteTestimonial:
       type: object
       required: [text, name, business, rubro, result]
@@ -1991,6 +2416,15 @@ components:
           nullable: true
         tones:
           $ref: '#/components/schemas/ColorTones'
+        tagline:
+          type: string
+          nullable: true
+        own_name:
+          type: string
+        examples:
+          type: array
+          items:
+            type: string
         vocabulary:
           type: object
           additionalProperties:
@@ -2052,6 +2486,11 @@ components:
       type: object
       required: [slug, name, group, edited, has_seo, noindex, has_image, updated_at]
       properties:
+        tagline:
+          type: string
+          nullable: true
+        own_name:
+          type: string
         slug:
           type: string
         name:
@@ -2200,6 +2639,9 @@ components:
         status:
           type: string
           enum: [draft, published]
+        state:
+          type: string
+          enum: [draft, scheduled, published]
         published_at:
           type: string
           nullable: true
@@ -2596,6 +3038,10 @@ components:
               type: array
               items:
                 type: string
+            revision:
+              allOf:
+                - $ref: '#/components/schemas/PostRevision'
+              nullable: true
             leads:
               type: number
             signups:
@@ -2803,6 +3249,10 @@ components:
       type: object
       required: [items, business_types]
       properties:
+        with_posts:
+          type: array
+          items:
+            type: string
         items:
           type: array
           items:
@@ -2815,6 +3265,14 @@ components:
       type: object
       required: [post, related]
       properties:
+        business_type:
+          allOf:
+            - $ref: '#/components/schemas/WebBusinessType'
+          nullable: true
+        image:
+          allOf:
+            - $ref: '#/components/schemas/SiteImagePublic'
+          nullable: true
         post:
           $ref: '#/components/schemas/WebPost'
         related:

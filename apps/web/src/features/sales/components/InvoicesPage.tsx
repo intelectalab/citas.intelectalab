@@ -132,7 +132,7 @@ export default function InvoicesPage() {
               onClick={() => { setSunatFilter(sunatFilter === id ? '' : id); setPage(1); }}
               className={`text-left bg-white px-4 py-3 rounded-2xl border transition-colors ${sunatFilter === id ? 'border-brand ring-2 ring-brand/20' : 'border-slate-100 hover:border-slate-300'}`}
             >
-              <span className="block text-[10px] font-semibold tracking-wider text-slate-500 uppercase">{label}</span>
+              <span className="block text-xs font-semibold text-slate-500">{label}</span>
               <span className={`block mt-0.5 text-2xl font-extrabold tabular-nums ${tone}`}>{value}</span>
             </button>
           ))}

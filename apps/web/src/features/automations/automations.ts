@@ -9,7 +9,7 @@ export const CHANNEL_OPTIONS: { value: AutomationChannel; label: string }[] = [
   { value: 'both', label: 'Correo y WhatsApp' },
 ];
 
-export const channelLabel = (channel: AutomationChannel | undefined) => ({ email: 'Correo', whatsapp: 'WhatsApp', both: 'Correo y WhatsApp' }[channel ?? 'email']);
+export const channelLabel = (channel: AutomationChannel | undefined, bySteps = false) => ({ email: 'Correo', whatsapp: 'WhatsApp', both: bySteps ? 'WhatsApp o correo' : 'Correo y WhatsApp' }[channel ?? 'email']);
 
 export type Automation = AutomatizacionesSchemas['Automation'];
 

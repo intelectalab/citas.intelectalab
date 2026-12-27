@@ -82,7 +82,7 @@ function ReferralCard() {
             { label: 'Ganado', value: stats.days > 0 ? `${stats.days} ${stats.days === 1 ? 'día gratis' : 'días gratis'}${stats.discounts ? ` y ${stats.discounts} ${stats.discounts === 1 ? 'descuento' : 'descuentos'}` : ''}` : stats.discounts ? `${stats.discounts} ${stats.discounts === 1 ? 'descuento' : 'descuentos'}` : 'Aún nada' },
           ].map((item) => (
             <div key={item.label} className="rounded-2xl bg-slate-50 border border-slate-100 px-3 py-2.5">
-              <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">{item.label}</span>
+              <span className="block text-xs font-bold text-slate-500">{item.label}</span>
               <span className="block text-base font-black text-brand-ink">{item.value}</span>
             </div>
           ))}

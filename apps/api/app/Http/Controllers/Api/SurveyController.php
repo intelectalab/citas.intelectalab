@@ -167,6 +167,10 @@ class SurveyController extends Controller
         $row = $this->find($request, $tenant, $survey);
         $validated = $request->validate(['published' => 'required|boolean']);
 
+        if (\App\Support\Microsite::active($tenant)) {
+            throw ValidationException::withMessages(['published' => 'Los comentarios que tus clientes aceptaron publicar se muestran todos en tu página. Puedes responderlos y, si alguno falta el respeto o no corresponde, reportarlo para que lo revisemos.']);
+        }
+
         if ($validated['published']) {
             if (!$row->publish_consent || !$row->comment) {
                 throw ValidationException::withMessages(['published' => 'Solo se publican las reseñas con comentario de clientes que aceptaron que se muestre.']);

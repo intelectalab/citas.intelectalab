@@ -124,7 +124,7 @@ export default function FormCoupon({ isOpen, onClose, initialData, onSaved, serv
               required
               maxLength={40}
               placeholder="Ej. BIENVENIDA10"
-              className={`${inputClass} uppercase placeholder:normal-case font-semibold tracking-wide`}
+              className={`${inputClass} placeholder:normal-case font-semibold`}
               value={form.code}
               onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })}
             />

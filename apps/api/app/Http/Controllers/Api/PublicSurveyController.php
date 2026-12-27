@@ -44,6 +44,7 @@ class PublicSurveyController extends Controller
             'detractor'    => $survey->score !== null && (int) $survey->score <= Surveys::DETRACTOR_MAX,
             'can_publish'  => Surveys::canPublish($tenant),
             'marketplace'  => Marketplace::settings($tenant)['published'],
+            'public_page'  => \App\Support\Microsite::live($tenant),
             'photo'        => !empty($survey->photo_path),
             'marketing_text' => $state === 'open' && !$this->acceptsPromotions($survey) ? \App\Support\Promotions::text($tenant) : null,
         ];
@@ -93,7 +94,7 @@ class PublicSurveyController extends Controller
             \App\Support\Promotions::accept($tenant, $survey->customer_id, 'survey');
         }
 
-        if (isset($validated['photo']) && $fresh->publish_consent && Marketplace::settings($tenant)['published']) {
+        if (isset($validated['photo']) && $fresh->publish_consent && (Marketplace::settings($tenant)['published'] || \App\Support\Microsite::active($tenant))) {
             ReviewPhoto::save($tenant->id, $fresh, $validated['photo']);
             $fresh = DB::table('surveys')->where('id', $fresh->id)->first();
         }

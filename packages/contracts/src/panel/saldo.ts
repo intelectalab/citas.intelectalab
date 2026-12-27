@@ -158,6 +158,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/whatsapp-brake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Freno de emergencia de WhatsApp */
+        get: operations["showWhatsAppBrake"];
+        /** Cambiar el freno para todos los negocios */
+        put: operations["updateWhatsAppBrake"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tenants/{tenant}/whatsapp-brake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cambiar el freno de un solo negocio */
+        put: operations["updateTenantWhatsAppBrake"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/message-wallets": {
         parameters: {
             query?: never;
@@ -389,6 +424,25 @@ export interface components {
             valid_from?: string | null;
             accept_loss?: boolean;
             note?: string | null;
+        };
+        WhatsAppBrakeInput: {
+            limit: number | null;
+        };
+        WhatsAppBrake: {
+            limit: number;
+            default: number;
+            max: number;
+            exceptions: components["schemas"]["WhatsAppBrakeTenant"][];
+            tenants: {
+                id: string;
+                name: string;
+            }[];
+        };
+        WhatsAppBrakeTenant: {
+            id: string;
+            name: string;
+            limit: number;
+            used_today: number;
         };
         TopupSettings: {
             enabled: boolean;
@@ -675,6 +729,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopupSettings"];
+                };
+            };
+        };
+    };
+    showWhatsAppBrake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppBrake"];
+                };
+            };
+        };
+    };
+    updateWhatsAppBrake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppBrakeInput"];
+            };
+        };
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppBrake"];
+                };
+            };
+        };
+    };
+    updateTenantWhatsAppBrake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppBrakeInput"];
+            };
+        };
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppBrake"];
                 };
             };
         };

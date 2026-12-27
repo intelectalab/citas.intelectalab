@@ -7,7 +7,7 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { PagedList } from '@/app/components/common/Pager';
 import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { useEffect, useState } from 'react';
-import { Bot, CheckCircle2, Copy, MessageCircle, Route, Trash2 } from 'lucide-react';
+import { Bot, CheckCircle2, Copy, MessageCircle, Route, Settings2, Trash2 } from 'lucide-react';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
 import { momentOf } from '@/features/sales/sales';
@@ -15,6 +15,9 @@ import { WHATSAPP_BADGES, type WhatsAppStatus } from '@/features/messages/messag
 import Select from '@/app/components/common/Select';
 import AssistantAiSettings, { type AssistantAi } from './AssistantAiSettings';
 import IntegrationLogList, { type IntegrationLogEntry } from './IntegrationLogList';
+import WhatsAppConnection from './WhatsAppConnection';
+import WhatsAppStarterTemplates from './WhatsAppStarterTemplates';
+import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import WhatsAppTemplatesCatalog, { TEMPLATE_TONES, type CatalogTemplate, type MetaTemplatesInfo } from './WhatsAppTemplatesCatalog';
 import Badge from '@/app/components/common/Badge';
 import Link from 'next/link';
@@ -55,6 +58,7 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [rulesNotice, setRulesNotice] = useState('');
+  const [manual, setManual] = useState(false);
   const [metaTemplates, setMetaTemplates] = useState<MetaTemplate[] | null>(null);
 
   const apply = (payload: Payload) => {
@@ -77,6 +81,16 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
       .then((res) => apply(res.data))
       .catch((err) => setError(apiError(err, 'No se pudo cargar WhatsApp.')));
   }, []);
+
+  const reload = () => {
+    api.get<Payload>('/messaging/whatsapp').then((res) => apply(res.data)).catch((err) => setError(apiError(err, 'No se pudo cargar WhatsApp.')));
+  };
+
+  const closeManual = () => {
+    if (data) apply(data);
+    setManual(false);
+    setError('');
+  };
 
   const savedProvider: Provider = data?.config?.provider ?? 'none';
   const configDirty = Boolean(data) && (provider !== savedProvider
@@ -102,6 +116,7 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
       setNotice('');
       const res = await action();
       apply(res.data);
+      setManual(false);
       done(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudo guardar.'));
@@ -173,6 +188,8 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
   };
 
   const status = data.status;
+  const embedded = data.config?.connection === 'embedded';
+  const version = JSON.stringify([data.config, data.meta_templates?.catalog.map((t) => t.status)]);
   const connected = status.state !== 'none' && status.state !== 'not_ready';
 
   return (
@@ -180,14 +197,122 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
       <section className={cardClass} data-card="whatsapp">
         <div>
           <SectionTitle><MessageCircle className="w-4 h-4 text-brand-accent" /> WhatsApp</SectionTitle>
-          <p className="text-xs text-slate-500 mt-1">Conecta el número de WhatsApp de tu empresa con la API oficial de Meta. Necesitas una cuenta de WhatsApp Business en Meta; cada conversación que inicia tu empresa tiene un costo que cobra Meta. Las claves se guardan cifradas y nunca se muestran completas.</p>
+          <p className="text-xs text-slate-500 mt-1">Conecta el número de tu empresa para enviar avisos y responder a tus clientes. Meta te cobra los mensajes directo a tu tarjeta.</p>
         </div>
 
-        <div className={`rounded-xl border px-4 py-3 text-sm font-semibold ${WHATSAPP_BADGES[status.state]}`} data-whatsapp-state={status.state}>{status.label}</div>
+        {!embedded && <div className={`rounded-xl border px-4 py-3 text-sm font-semibold ${WHATSAPP_BADGES[status.state]}`} data-whatsapp-state={status.state}>{status.label}</div>}
 
         {status.state !== 'not_ready' && (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2" role="radiogroup" aria-label="Conexión de WhatsApp">
+            <WhatsAppConnection canSave={canSave} version={version} onChange={reload} />
+
+            {canSave && (
+              <button type="button" data-wa-manual onClick={() => { setManual(true); setNotice(''); setError(''); }} className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors">
+                <Settings2 size={14} /> {savedProvider === 'none' ? 'Conectar con claves o probar sin enviar' : 'Cambiar la forma de conexión'}
+              </button>
+            )}
+
+            {savedProvider !== 'none' && !embedded && (
+              <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-2" data-wa-webhook>
+                <span className="block text-xs font-bold text-slate-700">Mensajes que te escriben los clientes</span>
+                <p className="text-xs text-slate-600">{provider === '360dialog' ? 'Con 360dialog esta dirección se registra sola al probar la conexión. Así ves aquí lo que te escriben y si cada mensaje llegó y se leyó.' : <>En Meta → WhatsApp → Configuración → Webhook, pega esta dirección y la clave de verificación, y suscríbete a &quot;messages&quot;. Así ves aquí lo que te escriben y si cada mensaje llegó y se leyó.</>}</p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input readOnly aria-label="Dirección del webhook de WhatsApp" value={data.webhook_url} onFocus={(e) => e.target.select()} className={`${inputClass} font-mono text-xs flex-1`} />
+                  <button type="button" data-copy-webhook onClick={() => copy('url', data.webhook_url)} className="flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 bg-white rounded-lg text-slate-700 hover:bg-slate-50">
+                    <Copy size={14} /> {copied === 'url' ? '¡Copiada!' : 'Copiar'}
+                  </button>
+                </div>
+                {data.config?.verify_token ? (
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input readOnly aria-label="Clave de verificación" value={data.config.verify_token} onFocus={(e) => e.target.select()} className={`${inputClass} font-mono text-xs flex-1`} />
+                    {canSave && (
+                      <button type="button" data-copy-verify onClick={() => copy('verify', data.config?.verify_token ?? '')} className="flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 bg-white rounded-lg text-slate-700 hover:bg-slate-50">
+                        <Copy size={14} /> {copied === 'verify' ? '¡Copiada!' : 'Copiar'}
+                      </button>
+                    )}
+                  </div>
+                ) : <p className="text-xs text-slate-500">La clave de verificación se crea sola al guardar.</p>}
+              </div>
+            )}
+
+            {savedProvider !== 'none' && (
+              <div className="space-y-3" data-wa-templates>
+                {data.meta_templates?.ready && <WhatsAppStarterTemplates canSave={canSave} version={version} onSent={(message) => { reload(); setNotice(message); }} />}
+                <span className={labelClass}>Plantillas aprobadas por Meta</span>
+                <p className="text-xs text-slate-500">WhatsApp solo deja escribir libremente dentro de las 24 horas después del último mensaje del cliente. Fuera de ese plazo, cada aviso necesita una plantilla aprobada en Meta. Escribe su nombre tal como está en Meta, o tráelas con el botón; sus datos van en el orden que se indica. Un aviso sin plantilla sale por correo cuando pasan las 24 horas.</p>
+                {provider !== 'simulated' && canSave && data.config && data.config.provider === provider && (
+                  <button type="button" data-load-templates disabled={busy} onClick={loadTemplates} className="px-3 py-2 text-sm font-semibold border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50">
+                    Traer las plantillas aprobadas
+                  </button>
+                )}
+                {data.meta_templates && (
+                  <WhatsAppTemplatesCatalog info={data.meta_templates} canSave={canSave && Boolean(data.config) && data.config?.provider === provider} simulated={provider === 'simulated'}
+                    onChange={(catalog, message) => { setData({ ...data, meta_templates: { ...data.meta_templates!, catalog } }); setNotice(message); }} />
+                )}
+                <div className="rounded-xl border border-slate-200 overflow-hidden">
+                  <PagedList
+                    items={data.notices}
+                    empty="Sin avisos."
+                    renderRow={(n) => (
+                      <li key={n.kind} className="px-4 py-3 space-y-2" data-wa-template={n.kind}>
+                        <span className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-800">{n.label}
+                          {(() => { const chosen = templates[n.kind]; const found = chosen?.name ? data.meta_templates?.catalog.find((t) => t.name === chosen.name && t.language === (chosen.language || 'es')) : null; return found ? <Badge tone={TEMPLATE_TONES[found.status]} nowrap data-notice-template-status={found.status}>{found.status_label}</Badge> : null; })()}
+                        </span>
+                        <span className="block text-[11px] text-slate-500">Datos: {n.vars.map((v) => `{{${v.position}}} ${v.label.toLowerCase()}`).join(' · ')}</span>
+                        {metaTemplates && metaTemplates.length > 0 && canSave && (
+                          <Select ariaLabel={`Elegir plantilla para ${n.label}`} value={templates[n.kind]?.name ? `${templates[n.kind].name}|${templates[n.kind].language}` : ''} placeholder="Elegir una plantilla aprobada" clearable
+                            options={metaTemplates.map((t) => ({ value: `${t.name}|${t.language}`, label: `${t.name} (${t.language})${t.params !== n.vars.length ? ` · usa ${t.params} datos` : ''}` }))}
+                            onChange={(e) => { const [name, language] = String(e.target.value || '|').split('|'); setTemplates({ ...templates, [n.kind]: { name: name ?? '', language: language || 'es' } }); }} />
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-[1fr_7rem] gap-2">
+                          <input aria-label={`Plantilla de ${n.label}`} maxLength={120} disabled={!canSave} placeholder="nombre_de_la_plantilla" className={`${inputClass} font-mono text-xs`}
+                            value={templates[n.kind]?.name ?? ''} onChange={(e) => setTemplates({ ...templates, [n.kind]: { name: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''), language: templates[n.kind]?.language ?? 'es' } })} />
+                          <input aria-label={`Idioma de ${n.label}`} maxLength={10} disabled={!canSave} placeholder="es" className={`${inputClass} font-mono text-xs`}
+                            value={templates[n.kind]?.language ?? ''} onChange={(e) => setTemplates({ ...templates, [n.kind]: { name: templates[n.kind]?.name ?? '', language: e.target.value.replace(/[^a-zA-Z_]/g, '') } })} />
+                        </div>
+                      </li>
+                    )}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              {canSave && savedProvider !== 'none' && (
+                <button type="button" data-save-whatsapp disabled={busy || !configDirty} onClick={save} className="px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50">
+                  {busy ? 'Guardando...' : 'Guardar las plantillas'}
+                </button>
+              )}
+              {canSave && data.config && (
+                <button type="button" data-remove-whatsapp disabled={busy} onClick={() => { setProvider('none'); run(() => api.delete('/messaging/whatsapp'), () => setNotice('Listo: WhatsApp quedó sin conectar.')); }} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 rounded-xl transition-colors">
+                  <Trash2 size={14} /> Desconectar
+                </button>
+              )}
+            </div>
+
+            {canSave && connected && !configDirty && !embedded && (
+              <div className="space-y-2 pt-4 border-t border-slate-100" data-test-whatsapp>
+                <span className={labelClass}>Probar la conexión</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input aria-label="Celular para la prueba" inputMode="tel" maxLength={30} className={`${inputClass} max-w-xs`} placeholder="Celular (opcional)" value={testTo} onChange={(e) => setTestTo(e.target.value)} />
+                  <button type="button" data-test-whatsapp-button disabled={busy} onClick={test} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold border border-brand text-brand-ink rounded-xl hover:bg-brand-soft/15 disabled:opacity-50">
+                    <CheckCircle2 size={14} /> Probar conexión
+                  </button>
+                </div>
+                <p className="text-xs text-slate-500">Comprueba que {provider === '360dialog' ? '360dialog' : 'Meta'} reconoce tus claves. Si escribes un celular, le llega la plantilla de prueba de Meta. {data.config?.tested_at ? `Última prueba: ${momentOf(data.config.tested_at)}.` : ''}</p>
+              </div>
+            )}
+
+            <SuccessAlert message={notice} />
+            {(savedProvider !== 'none' || data.log.length > 0) && <IntegrationLogList entries={data.log} />}
+          </>
+        )}
+        {!manual && <ErrorAlert message={error} />}
+      </section>
+
+      <FormDrawer isOpen={manual} onClose={closeManual} title="Cómo se conecta tu WhatsApp" subtitle="Con tus propias claves o para probar" icon={<MessageCircle size={18} />} maxWidth="max-w-2xl">
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Conexión de WhatsApp">
               {([
                 ['none', 'Sin conectar', 'Los avisos salen solo por correo.'],
                 ['simulated', 'Probar sin enviar', 'Los mensajes se arman y se guardan, pero no salen.'],
@@ -251,103 +376,16 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
                 {data.config?.saved_at && <p className="text-xs text-slate-500">Guardado el {momentOf(data.config.saved_at)}. Deja el token y la clave vacíos para no cambiarlos.</p>}
               </div>
             )}
-
-            {provider !== 'none' && (
-              <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-2" data-wa-webhook>
-                <span className="block text-xs font-bold text-slate-700">Mensajes que te escriben los clientes</span>
-                <p className="text-xs text-slate-600">{provider === '360dialog' ? 'Con 360dialog esta dirección se registra sola al probar la conexión. Así ves aquí lo que te escriben y si cada mensaje llegó y se leyó.' : <>En Meta → WhatsApp → Configuración → Webhook, pega esta dirección y la clave de verificación, y suscríbete a &quot;messages&quot;. Así ves aquí lo que te escriben y si cada mensaje llegó y se leyó.</>}</p>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <input readOnly aria-label="Dirección del webhook de WhatsApp" value={data.webhook_url} onFocus={(e) => e.target.select()} className={`${inputClass} font-mono text-xs flex-1`} />
-                  <button type="button" data-copy-webhook onClick={() => copy('url', data.webhook_url)} className="flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 bg-white rounded-lg text-slate-700 hover:bg-slate-50">
-                    <Copy size={14} /> {copied === 'url' ? '¡Copiada!' : 'Copiar'}
-                  </button>
-                </div>
-                {data.config?.verify_token ? (
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input readOnly aria-label="Clave de verificación" value={data.config.verify_token} onFocus={(e) => e.target.select()} className={`${inputClass} font-mono text-xs flex-1`} />
-                    {canSave && (
-                      <button type="button" data-copy-verify onClick={() => copy('verify', data.config?.verify_token ?? '')} className="flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 bg-white rounded-lg text-slate-700 hover:bg-slate-50">
-                        <Copy size={14} /> {copied === 'verify' ? '¡Copiada!' : 'Copiar'}
-                      </button>
-                    )}
-                  </div>
-                ) : <p className="text-xs text-slate-500">La clave de verificación se crea sola al guardar.</p>}
-              </div>
-            )}
-
-            {provider !== 'none' && (
-              <div className="space-y-2" data-wa-templates>
-                <span className={labelClass}>Plantillas aprobadas por Meta</span>
-                <p className="text-xs text-slate-500">WhatsApp solo deja escribir libremente dentro de las 24 horas después del último mensaje del cliente. Fuera de ese plazo, cada aviso necesita una plantilla aprobada en Meta. Escribe su nombre tal como está en Meta, o tráelas con el botón; sus datos van en el orden que se indica. Un aviso sin plantilla sale por correo cuando pasan las 24 horas.</p>
-                {provider !== 'simulated' && canSave && data.config && data.config.provider === provider && (
-                  <button type="button" data-load-templates disabled={busy} onClick={loadTemplates} className="px-3 py-2 text-sm font-semibold border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50">
-                    Traer las plantillas aprobadas
-                  </button>
-                )}
-                {data.meta_templates && (
-                  <WhatsAppTemplatesCatalog info={data.meta_templates} canSave={canSave && Boolean(data.config) && data.config?.provider === provider} simulated={provider === 'simulated'}
-                    onChange={(catalog, message) => { setData({ ...data, meta_templates: { ...data.meta_templates!, catalog } }); setNotice(message); }} />
-                )}
-                <div className="rounded-xl border border-slate-200 overflow-hidden">
-                  <PagedList
-                    items={data.notices}
-                    empty="Sin avisos."
-                    renderRow={(n) => (
-                      <li key={n.kind} className="px-4 py-3 space-y-2" data-wa-template={n.kind}>
-                        <span className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-800">{n.label}
-                          {(() => { const chosen = templates[n.kind]; const found = chosen?.name ? data.meta_templates?.catalog.find((t) => t.name === chosen.name && t.language === (chosen.language || 'es')) : null; return found ? <Badge tone={TEMPLATE_TONES[found.status]} nowrap data-notice-template-status={found.status}>{found.status_label}</Badge> : null; })()}
-                        </span>
-                        <span className="block text-[11px] text-slate-500">Datos: {n.vars.map((v) => `{{${v.position}}} ${v.label.toLowerCase()}`).join(' · ')}</span>
-                        {metaTemplates && metaTemplates.length > 0 && canSave && (
-                          <Select ariaLabel={`Elegir plantilla para ${n.label}`} value={templates[n.kind]?.name ? `${templates[n.kind].name}|${templates[n.kind].language}` : ''} placeholder="Elegir una plantilla aprobada" clearable
-                            options={metaTemplates.map((t) => ({ value: `${t.name}|${t.language}`, label: `${t.name} (${t.language})${t.params !== n.vars.length ? ` · usa ${t.params} datos` : ''}` }))}
-                            onChange={(e) => { const [name, language] = String(e.target.value || '|').split('|'); setTemplates({ ...templates, [n.kind]: { name: name ?? '', language: language || 'es' } }); }} />
-                        )}
-                        <div className="grid grid-cols-1 sm:grid-cols-[1fr_7rem] gap-2">
-                          <input aria-label={`Plantilla de ${n.label}`} maxLength={120} disabled={!canSave} placeholder="nombre_de_la_plantilla" className={`${inputClass} font-mono text-xs`}
-                            value={templates[n.kind]?.name ?? ''} onChange={(e) => setTemplates({ ...templates, [n.kind]: { name: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''), language: templates[n.kind]?.language ?? 'es' } })} />
-                          <input aria-label={`Idioma de ${n.label}`} maxLength={10} disabled={!canSave} placeholder="es" className={`${inputClass} font-mono text-xs`}
-                            value={templates[n.kind]?.language ?? ''} onChange={(e) => setTemplates({ ...templates, [n.kind]: { name: templates[n.kind]?.name ?? '', language: e.target.value.replace(/[^a-zA-Z_]/g, '') } })} />
-                        </div>
-                      </li>
-                    )}
-                  />
-                </div>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2">
-              {canSave && (
-                <button type="button" data-save-whatsapp disabled={busy || !configDirty} onClick={save} className="px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50">
-                  {busy ? 'Guardando...' : 'Guardar'}
-                </button>
-              )}
-              {canSave && data.config && provider !== 'none' && (
-                <button type="button" data-remove-whatsapp disabled={busy} onClick={() => { setProvider('none'); run(() => api.delete('/messaging/whatsapp'), () => setNotice('Listo: WhatsApp quedó sin conectar.')); }} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 rounded-xl transition-colors">
-                  <Trash2 size={14} /> Desconectar
-                </button>
-              )}
+            {embedded && provider === 'cloud' && <p className="text-xs text-slate-500">Hoy estás conectado con la ventana de Meta. Si pegas otras claves, se usan esas.</p>}
+            <ErrorAlert message={error} />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={closeManual} className="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+              <button type="button" data-save-manual disabled={busy || !configDirty || (embedded && provider === 'cloud' && !form.token)} onClick={save} className="px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors disabled:opacity-50">
+                {busy ? 'Guardando...' : 'Guardar'}
+              </button>
             </div>
-
-            {canSave && connected && !configDirty && (
-              <div className="space-y-2 pt-4 border-t border-slate-100" data-test-whatsapp>
-                <span className={labelClass}>Probar la conexión</span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input aria-label="Celular para la prueba" inputMode="tel" maxLength={30} className={`${inputClass} max-w-xs`} placeholder="Celular (opcional)" value={testTo} onChange={(e) => setTestTo(e.target.value)} />
-                  <button type="button" data-test-whatsapp-button disabled={busy} onClick={test} className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold border border-brand text-brand-ink rounded-xl hover:bg-brand-soft/15 disabled:opacity-50">
-                    <CheckCircle2 size={14} /> Probar conexión
-                  </button>
-                </div>
-                <p className="text-xs text-slate-500">Comprueba que {provider === '360dialog' ? '360dialog' : 'Meta'} reconoce tus claves. Si escribes un celular, le llega la plantilla de prueba de Meta. {data.config?.tested_at ? `Última prueba: ${momentOf(data.config.tested_at)}.` : ''}</p>
-              </div>
-            )}
-
-            <SuccessAlert message={notice} />
-            {provider !== 'none' && <IntegrationLogList entries={data.log} />}
-          </>
-        )}
-        <ErrorAlert message={error} />
-      </section>
+          </div>
+      </FormDrawer>
 
       {status.state !== 'not_ready' && (
         <section className={cardClass} data-card="whatsapp-rules">

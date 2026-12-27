@@ -180,7 +180,7 @@ export default function PointsAdjustDrawer({
           </div>
 
           <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 flex flex-col justify-center">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Valor equivalente</span>
+            <span className="text-xs font-bold text-slate-500">Valor equivalente</span>
             <span className="text-sm font-black text-brand-ink mt-0.5">
               {money(ptsNumber * rules.point_value, currency)}
             </span>

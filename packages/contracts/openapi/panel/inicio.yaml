@@ -1,0 +1,333 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Panel - Inicio
+  version: 1.0.0
+  description: Inicio del negocio por rol, sus vistas para quien administra, la meta del mes y los pendientes del menú. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /home:
+    get:
+      operationId: showHome
+      summary: Franja de bienvenida y vista Hoy
+      parameters:
+        - {in: query, name: branch_id, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Inicio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeData'
+  /home/menu:
+    get:
+      operationId: showHomeMenu
+      summary: Pendientes que se ven en el menú y foto del negocio
+      responses:
+        '200':
+          description: Pendientes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeMenu'
+  /home/growth:
+    get:
+      operationId: showHomeGrowth
+      summary: Oportunidades, meta, orígenes y ocupación
+      parameters:
+        - {in: query, name: branch_id, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Vistas Vender más y Cómo voy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeGrowth'
+  /home/goal:
+    put:
+      operationId: saveHomeGoal
+      summary: Guardar la meta del mes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HomeGoalInput'
+      responses:
+        '200':
+          description: Meta guardada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeGoalSaved'
+components:
+  schemas:
+    HomeMenu:
+      type: object
+      required: [messages, comments, vouchers, photo]
+      properties:
+        messages: {type: integer}
+        comments: {type: integer}
+        vouchers: {type: integer}
+        photo: {type: string, nullable: true}
+    HomePhoto:
+      type: object
+      required: [url, srcset, focus_x, focus_y]
+      properties:
+        url: {type: string}
+        srcset: {type: string, nullable: true}
+        focus_x: {type: integer}
+        focus_y: {type: integer}
+    HomeVisit:
+      type: object
+      required: [id, starts_at, who, service, professional, branch, status, status_name]
+      properties:
+        id: {type: string}
+        starts_at: {type: string}
+        who: {type: string}
+        service: {type: string, nullable: true}
+        professional: {type: string, nullable: true}
+        branch: {type: string, nullable: true}
+        status: {type: string}
+        status_name: {type: string}
+    HomeTurn:
+      type: object
+      required: [date, time, branch_id]
+      properties:
+        date: {type: string}
+        time: {type: string}
+        branch_id: {type: string}
+    HomeMate:
+      type: object
+      required: [id, name, photo, count, occupancy, next, state, until, late, who, service, appointment_id, give]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        photo: {type: string, nullable: true}
+        count: {type: integer}
+        occupancy: {type: integer, nullable: true}
+        next:
+          type: object
+          nullable: true
+          required: [who, at]
+          properties:
+            who: {type: string}
+            at: {type: string}
+        state: {type: string, enum: [busy, waiting, free, blocked, later, 'off']}
+        until: {type: string, nullable: true}
+        late: {type: boolean}
+        who: {type: string, nullable: true}
+        service: {type: string, nullable: true}
+        appointment_id: {type: string, nullable: true}
+        give:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/HomeTurn'
+    HomePending:
+      type: object
+      required: [key, count, href]
+      properties:
+        key: {type: string}
+        count: {type: integer}
+        href: {type: string}
+        names:
+          type: array
+          items: {type: string}
+    HomeFigures:
+      type: object
+      required: [appointments, collected, commission, occupancy]
+      properties:
+        appointments: {type: integer, nullable: true}
+        collected: {type: number, nullable: true}
+        commission: {type: number, nullable: true}
+        occupancy: {type: integer, nullable: true}
+    HomePerson:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+    HomeTask:
+      type: object
+      required: [id, title, customer, assigned_to, automation, due_at, done_at, done_by, overdue, can_edit]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        customer:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/HomePerson'
+        assigned_to:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/HomePerson'
+        automation: {type: string, nullable: true}
+        due_at: {type: string, nullable: true}
+        done_at: {type: string, nullable: true}
+        done_by: {type: string, nullable: true}
+        overdue: {type: boolean}
+        can_edit: {type: boolean}
+    HomeData:
+      type: object
+      required: [scope, now, headline, moment, photo, agenda, figures, team, upcoming, pending, to_confirm, tasks, can_confirm, my_day, opportunities, progress]
+      properties:
+        scope: {type: string, enum: [admin, team, own]}
+        now: {type: string}
+        headline: {type: string}
+        moment: {type: string, enum: [busy, next, done, empty, closed, none]}
+        photo:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/HomePhoto'
+        agenda: {type: boolean}
+        figures:
+          $ref: '#/components/schemas/HomeFigures'
+        team:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeMate'
+        upcoming:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeVisit'
+        pending:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomePending'
+        to_confirm:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeVisit'
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeTask'
+        can_confirm: {type: boolean}
+        my_day:
+          nullable: true
+          allOf:
+            - $ref: './configuracion.yaml#/components/schemas/MyDayData'
+        opportunities:
+          type: array
+          nullable: true
+          items: {type: string}
+        progress: {type: boolean}
+    HomeOpportunity:
+      type: object
+      required: [key, count, cost, cost_currency, href, days, approximate, channel, offer]
+      properties:
+        key: {type: string, enum: [inactive, free_hours, birthday_month, comments, growth_offer]}
+        count: {type: integer}
+        cost: {type: string, nullable: true}
+        cost_currency: {type: string}
+        href: {type: string}
+        days: {type: integer, nullable: true}
+        approximate: {type: boolean}
+        channel: {type: string, nullable: true, enum: [whatsapp, email, null]}
+        offer:
+          type: object
+          nullable: true
+          required: [name, price, currency, yearly]
+          properties:
+            name: {type: string}
+            price: {type: string}
+            currency: {type: string}
+            yearly: {type: boolean}
+    HomeGoal:
+      type: object
+      required: [month, amount, last_amount, sold, can_edit]
+      properties:
+        month: {type: string}
+        amount: {type: string, nullable: true}
+        last_amount: {type: string, nullable: true}
+        sold: {type: string}
+        can_edit: {type: boolean}
+    HomeGoalInput:
+      type: object
+      required: [month, amount]
+      properties:
+        month: {type: string}
+        amount: {type: string}
+        branch_id: {type: string, nullable: true}
+    HomeGoalSaved:
+      type: object
+      required: [month, amount]
+      properties:
+        month: {type: string}
+        amount: {type: string}
+    HomeSource:
+      type: object
+      required: [key, label, count]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        count: {type: integer}
+    HomeHeatCell:
+      type: object
+      required: [weekday, slot, percent]
+      properties:
+        weekday: {type: integer}
+        slot: {type: string}
+        percent: {type: integer, nullable: true}
+    HomeDayAmount:
+      type: object
+      required: [day, amount]
+      properties:
+        day: {type: string}
+        amount: {type: string}
+    HomeSite:
+      type: object
+      required: [live, rating, comments, photo, url, edit]
+      properties:
+        live: {type: boolean}
+        rating: {type: number, nullable: true}
+        comments: {type: integer}
+        photo:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/HomePhoto'
+        url: {type: string, nullable: true}
+        edit: {type: string}
+    HomeWallet:
+      type: object
+      required: [available, currency, emails, can_topup]
+      properties:
+        available: {type: string}
+        currency: {type: string}
+        emails: {type: integer, nullable: true}
+        can_topup: {type: boolean}
+    HomeGrowth:
+      type: object
+      required: [opportunities, goal, currency, sources, week, heat, site, wallet]
+      properties:
+        opportunities:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeOpportunity'
+        goal:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/HomeGoal'
+        currency: {type: string}
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeSource'
+        week:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/HomeDayAmount'
+        heat:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/HomeHeatCell'
+        site:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/HomeSite'
+        wallet:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/HomeWallet'

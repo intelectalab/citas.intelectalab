@@ -24,12 +24,11 @@ const LIMITS: { key: string; label: string; unit?: string }[] = [
   { key: 'users', label: 'Cuentas del equipo' },
   { key: 'branches', label: 'Sedes' },
   { key: 'appointments_month', label: 'Citas al mes' },
-  { key: 'whatsapp_month', label: 'Envíos por WhatsApp al mes (Meta te cobra cada mensaje)' },
 ];
 
 const billingFaq = (freeMonths: number) => [
   { q: '¿Cuándo se me cobra?', a: 'Durante la prueba gratis no se cobra nada. Al activar tu plan se cobra el primer periodo, por mes o por año, y luego se renueva solo.' },
-  { q: '¿Cuánto ahorro pagando el año?', a: freeMonths > 0 ? `Tienes ${freeMonthsLabel(freeMonths)}: pagas ${12 - freeMonths} meses y usas 12. El monto de cada plan se muestra al elegir «Anual».` : 'El precio anual sale más barato que pagar doce meses: la diferencia se muestra en cada plan al elegir «Anual».' },
+  { q: '¿Cuánto ahorro pagando el año?', a: freeMonths > 0 ? `Tienes ${freeMonthsLabel(freeMonths)}: pagas ${12 - freeMonths} meses y usas 12. El monto de cada plan se muestra al elegir «Pago anual».` : 'El precio anual sale más barato que pagar doce meses: la diferencia se muestra en cada plan al elegir «Pago anual».' },
   { q: '¿Puedo pagar por transferencia, Yape o Plin?', a: 'Sí, en el pago anual. El pago mensual se hace con tarjeta y cobro automático.' },
   { q: '¿Tengo un cupón, dónde lo uso?', a: 'Al crear tu cuenta, en el campo «Cupón», o después en Empresa → Tu plan. El descuento se aplica en tus primeros cobros.' },
   { q: '¿Emiten comprobante?', a: 'Sí, cada pago tiene su constancia y puedes descargarla desde Empresa.' },
@@ -65,29 +64,29 @@ export default async function PricingPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd([...schema, faqSchema])} />
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-8">
-        <div className="text-center space-y-3 max-w-2xl mx-auto">
-          <h1 className="text-3xl sm:text-5xl font-black text-brand-ink tracking-tight">{site.texts.pricing_title}</h1>
-          {site.texts.pricing_text && <p className="text-slate-500 text-sm sm:text-base">{site.texts.pricing_text}</p>}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-9">
+        <div className="space-y-3 max-w-3xl">
+          <h1 className="text-4xl sm:text-6xl font-semibold leading-[1.05] text-brand-ink tracking-tight text-balance">{site.texts.pricing_title}</h1>
+          {site.texts.pricing_text && <p className="text-lg text-ink-soft">{site.texts.pricing_text}</p>}
         </div>
         <PricingPlans plans={plans} allowSignup={site.allow_signup} />
       </section>
 
       {plans.length > 0 && (
         <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-14 space-y-4">
-          <h2 className="text-2xl font-black text-brand-ink tracking-tight">Compara los planes</h2>
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto" data-compare-plans>
-            <table className="w-full min-w-[560px] text-sm">
+          <h2 className="text-2xl sm:text-3xl font-semibold text-brand-ink tracking-tight">Compara los planes</h2>
+          <div className="overflow-x-auto" data-compare-plans role="region" aria-label="Comparación de planes" tabIndex={0}>
+            <table className="w-full min-w-[560px] text-base">
               <thead>
-                <tr className="bg-slate-50 text-left">
-                  <th className="px-4 py-3 font-bold text-slate-500">Incluye</th>
-                  {plans.map((plan) => <th key={plan.id} className={`px-4 py-3 font-bold text-center ${plan.is_popular ? 'text-brand-accent' : 'text-brand-ink'}`}>{plan.name}</th>)}
+                <tr className="border-b-2 border-slate-400 text-left">
+                  <th className="px-4 py-3 font-semibold text-brand-ink">Incluye</th>
+                  {plans.map((plan) => <th key={plan.id} className={`px-4 py-3 font-semibold text-center ${plan.is_popular ? 'text-brand-accent' : 'text-brand-ink'}`}>{plan.name}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {LIMITS.filter((limit) => plans.some((plan) => plan.limits?.[limit.key])).map((limit) => (
                   <tr key={limit.key} className="border-t border-slate-100">
-                    <td className="px-4 py-2.5 text-slate-600">{limit.label}</td>
+                    <td className="px-4 py-2.5 text-ink-soft">{limit.label}</td>
                     {plans.map((plan) => <td key={plan.id} className="px-4 py-2.5 text-center font-semibold text-slate-800">{cell(plan, limit.key)}</td>)}
                   </tr>
                 ))}
@@ -104,31 +103,32 @@ export default async function PricingPage() {
               </tbody>
             </table>
           </div>
+          <p className="text-ink-soft" data-whatsapp-price>Todos los planes pueden conectar su WhatsApp y enviar recordatorios. Meta te cobra cada mensaje aparte, en tu propia cuenta.</p>
         </section>
       )}
 
       {addons.length > 0 && (
         <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-14 space-y-4" id="complementos" data-addons>
           <div className="space-y-1">
-            <h2 className="text-2xl font-black text-brand-ink tracking-tight">Complementos</h2>
-            <p className="text-sm text-slate-500">Súmalos a cualquier plan cuando los necesites, desde la pantalla Empresa. Se cobran junto con tu plan.</p>
+            <h2 className="text-2xl sm:text-3xl font-semibold text-brand-ink tracking-tight">Complementos</h2>
+            <p className="text-ink-soft">Súmalos a cualquier plan cuando los necesites, desde la pantalla Empresa. Se cobran junto con tu plan.</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-12">
             {addons.map((addon) => (
-              <div key={addon.code} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col gap-2">
+              <div key={addon.code} className="border-t border-slate-300 py-5 flex flex-col gap-1">
                 <span className="flex items-start justify-between gap-3">
-                  <span className="font-bold text-brand-ink">{addon.name}</span>
-                  <span className="shrink-0 text-sm font-black text-brand-ink tabular-nums">{money(addon.monthly_price, addon.currency_symbol)}<span className="text-xs font-semibold text-slate-500"> /mes</span></span>
+                  <span className="text-lg font-semibold text-brand-ink">{addon.name}</span>
+                  <span className="shrink-0 font-semibold text-brand-ink tabular-nums">{money(addon.monthly_price, addon.currency_symbol)}<span className="font-normal text-ink-muted"> al mes</span></span>
                 </span>
-                {addon.description && <span className="text-sm text-slate-500">{addon.description}</span>}
+                {addon.description && <span className="text-ink-soft">{addon.description}</span>}
               </div>
             ))}
           </div>
         </section>
       )}
 
-      <section className="max-w-3xl mx-auto px-4 sm:px-6 pb-14 space-y-5">
-        <h2 className="text-2xl font-black text-brand-ink tracking-tight text-center">Preguntas sobre pagos</h2>
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-14 space-y-5">
+        <h2 className="text-2xl sm:text-3xl font-semibold text-brand-ink tracking-tight">Preguntas sobre pagos</h2>
         <Faq items={faq} />
       </section>
 

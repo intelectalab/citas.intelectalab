@@ -327,7 +327,7 @@ export default function CurrencySettings({ onDirtyChange }: { onDirtyChange?: (d
 
       {data.history.length > 0 && (
         <div className="border border-slate-100 rounded-xl overflow-hidden flex flex-col" data-card="currency-history">
-          <span className="flex items-center gap-1.5 px-4 pt-3 text-[11px] font-bold text-slate-500"><History size={12} /> Cambios de moneda</span>
+          <span className="flex items-center gap-1.5 px-4 pt-3 text-xs font-bold text-slate-500"><History size={12} /> Cambios de moneda</span>
           <PagedList
             items={data.history}
             empty="Sin cambios."
@@ -421,7 +421,7 @@ export default function CurrencySettings({ onDirtyChange }: { onDirtyChange?: (d
               <span className={labelClass}>¿Qué pasó?</span>
               <div className="grid gap-2" role="radiogroup" aria-label="Qué pasó">
                 <OptionCard type="button" role="radio" aria-checked={kind === 'relabel'} data-kind="relabel" onClick={() => setKind('relabel')} selected={kind === 'relabel'} className="text-left rounded-xl border px-4 py-3 transition-colors">
-                  <span className="flex items-center gap-2 text-sm font-bold text-brand-ink">Me equivoqué de moneda <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-emerald-50 text-emerald-700">Recomendado</span></span>
+                  <span className="flex items-center gap-2 text-sm font-bold text-brand-ink">Me equivoqué de moneda <span className="px-1.5 py-0.5 text-xs font-bold rounded-md bg-emerald-50 text-emerald-700">Recomendado</span></span>
                   <span className="block text-xs text-slate-600 mt-1">
                     Registraste en {fromSymbol || 'otra moneda'} cobros y precios que en realidad eran en {current.symbol}. Los montos se quedan igual; solo cambia la moneda.
                   </span>

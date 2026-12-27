@@ -46,7 +46,7 @@ export default function TopupDrawer({ open, wallet, options, onClose, onDone }: 
 
   useEffect(() => {
     if (!open) return;
-    setAmount(String(options.quick[0] ?? ''));
+    setAmount(String(options.quick[Math.floor(options.quick.length / 2)] ?? ''));
     setChosen(null);
     setConfirmCard(false);
     setOperation('');

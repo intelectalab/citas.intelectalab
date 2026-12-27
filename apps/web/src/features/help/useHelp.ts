@@ -114,5 +114,5 @@ export function useHelp() {
       .filter((screen) => matchesPath(screen.href, pathname))
       .sort((a, b) => b.href.length - a.href.length)[0] ?? null;
 
-  return { enabled, sections, screenFor, isAdmin: Boolean(user?.is_tenant_admin) };
+  return { enabled, loading, sections, screenFor, isAdmin: Boolean(user?.is_tenant_admin) };
 }

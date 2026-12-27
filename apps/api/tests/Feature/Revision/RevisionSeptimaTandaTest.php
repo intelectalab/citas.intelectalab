@@ -95,18 +95,17 @@ describe('revisión en pantalla de la séptima tanda', function () {
         expect($profile['role'])->toBe('Dueña');
     });
 
-    it('los límites de los planes se leen bien: 1 sede, personas que atienden y WhatsApp con mayúscula', function () {
+    it('los límites de los planes se leen bien: 1 sede, personas que atienden y sin tope de WhatsApp', function () {
         $co = $this->company();
         $plans = $this->as($co->owner)->getJson('/api/billing')->assertOk()->json('plans');
         $limits = collect($plans)->flatMap(fn ($plan) => $plan['limits'] ?? []);
 
         $oneBranch = $limits->first(fn ($row) => $row['key'] === 'branches' && $row['value'] === 1);
         $pros = $limits->first(fn ($row) => $row['key'] === 'professionals' && $row['value'] > 1);
-        $whatsapp = $limits->first(fn ($row) => $row['key'] === 'whatsapp_month' && $row['value'] > 1);
 
         expect($oneBranch['label'] ?? null)->toBe('sede')
             ->and($pros['label'] ?? null)->toBe('personas que atienden')
-            ->and($whatsapp['label'] ?? null)->toBe('envíos por WhatsApp al mes (Meta los cobra aparte)');
+            ->and($limits->pluck('key'))->not->toContain('whatsapp_month');
     });
 
     it('la llamada en la que pidieron que llamen después se anota sin suponer si es hombre o mujer', function () {

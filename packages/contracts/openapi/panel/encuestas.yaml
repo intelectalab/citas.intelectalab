@@ -190,7 +190,7 @@ components:
           nullable: true
     Survey:
       type: object
-      required: [id, status, status_label, skip_reason, score, comment, publish_consent, published, hidden, reply, google_invited, google_clicked, follow_up, follow_up_label, follow_up_note, follow_up_at, follow_up_by, send_at, sent_at, answered_at, expires_at, appointment, customer, professional, service, branch]
+      required: [id, status, status_label, skip_reason, score, comment, publish_consent, published, hidden, always_public, reply, google_invited, google_clicked, follow_up, follow_up_label, follow_up_note, follow_up_at, follow_up_by, send_at, sent_at, answered_at, expires_at, appointment, customer, professional, service, branch]
       properties:
         id:
           type: string
@@ -213,6 +213,8 @@ components:
         published:
           type: boolean
         hidden:
+          type: boolean
+        always_public:
           type: boolean
         reply:
           type: string
@@ -470,7 +472,7 @@ components:
               type: string
     PublicSurvey:
       type: object
-      required: [state, company, service, professional, date, score, google, detractor, can_publish, marketplace, photo, marketing_text]
+      required: [state, company, service, professional, date, score, google, detractor, can_publish, marketplace, public_page, photo, marketing_text]
       properties:
         marketing_text:
           type: string
@@ -501,6 +503,7 @@ components:
                 menu: {type: string}
                 soft: {type: string}
                 pair: {type: boolean}
+                font: {type: string}
             logo:
               type: string
               nullable: true
@@ -522,6 +525,8 @@ components:
         can_publish:
           type: boolean
         marketplace:
+          type: boolean
+        public_page:
           type: boolean
         photo:
           type: boolean

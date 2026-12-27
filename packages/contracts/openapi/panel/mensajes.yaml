@@ -175,6 +175,168 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WhatsAppThread'
+    put:
+      operationId: inboxUpdate
+      summary: Cambia la categoría, el responsable, el estado o la ficha unida de la conversación
+      parameters:
+        - in: path
+          name: conversation
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                category_id: {type: string, nullable: true}
+                assigned_to: {type: string, nullable: true}
+                status: {type: string, enum: [open, closed]}
+                customer_id: {type: string}
+      responses:
+        '200':
+          description: Cambia la categoría, el responsable, el estado o la ficha unida de la conversación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppThread'
+  /whatsapp/conversations/{conversation}/notes:
+    post:
+      operationId: inboxNote
+      summary: Deja una nota interna que el cliente nunca ve
+      parameters:
+        - in: path
+          name: conversation
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: {type: string}
+      responses:
+        '201':
+          description: Deja una nota interna que el cliente nunca ve
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationNote'
+  /whatsapp/conversations/{conversation}/assistant:
+    post:
+      operationId: inboxAssistant
+      summary: Devuelve la conversación a la recepcionista con IA
+      parameters:
+        - in: path
+          name: conversation
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Devuelve la conversación a la recepcionista con IA
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppThread'
+  /inbox/settings:
+    get:
+      operationId: inboxSettings
+      summary: Categorías, respuestas rápidas y reparto de la bandeja
+      responses:
+        '200':
+          description: Categorías, respuestas rápidas y reparto de la bandeja
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxSettings'
+    put:
+      operationId: inboxSaveSettings
+      summary: Guarda las categorías, las respuestas rápidas y el reparto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [categories, quick_replies, rules, share]
+              properties:
+                categories: {type: array, items: {type: object}}
+                quick_replies: {type: array, items: {$ref: '#/components/schemas/QuickReply'}}
+                rules: {type: array, items: {$ref: '#/components/schemas/ConversationRule'}}
+                share: {type: string, enum: [turns, least, none]}
+      responses:
+        '200':
+          description: Guarda las categorías, las respuestas rápidas y el reparto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxSettings'
+  /inbox/sources:
+    get:
+      operationId: inboxSources
+      summary: De dónde llegan las conversaciones y qué resultado da cada origen
+      parameters:
+        - in: query
+          name: period
+          schema: {type: string, enum: [month, prev, quarter]}
+      responses:
+        '200':
+          description: De dónde llegan las conversaciones y qué resultado da cada origen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxSources'
+  /messaging/meta:
+    get:
+      operationId: metaInbox
+      summary: Conexión de Instagram y Messenger
+      responses:
+        '200':
+          description: Conexión de Instagram y Messenger
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetaInboxStatus'
+    put:
+      operationId: metaInboxSave
+      summary: Guarda la conexión de Instagram y Messenger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [page_id]
+              properties:
+                page_id: {type: string}
+                instagram_id: {type: string, nullable: true}
+                token: {type: string, nullable: true}
+                app_secret: {type: string, nullable: true}
+      responses:
+        '200':
+          description: Guarda la conexión de Instagram y Messenger
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetaInboxStatus'
+  /messaging/meta/test:
+    post:
+      operationId: metaInboxTest
+      summary: Prueba la conexión con Meta
+      responses:
+        '200':
+          description: Prueba la conexión con Meta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetaInboxStatus'
   /whatsapp/email:
     post:
       operationId: inboxStartEmail
@@ -324,8 +486,19 @@ components:
                 type: string
     WhatsAppInbox:
       type: object
-      required: [conversations, status, can]
+      required: [conversations, counts, next_cursor, status, meta, can]
       properties:
+        counts:
+          type: object
+          required: [all, mine, unassigned, unanswered, closed]
+          properties:
+            all: {type: integer}
+            mine: {type: integer}
+            unassigned: {type: integer}
+            unanswered: {type: integer}
+            closed: {type: integer}
+        next_cursor: {type: string, nullable: true}
+        meta: {type: boolean}
         email:
           type: object
           required: [ready, outbound, inbound]
@@ -341,12 +514,15 @@ components:
           $ref: '#/components/schemas/WhatsAppStatus'
         can:
           type: object
-          required: [reply, settings]
+          required: [reply, settings, edit, all, sources]
           properties:
             reply:
               type: boolean
             settings:
               type: boolean
+            edit: {type: boolean}
+            all: {type: boolean}
+            sources: {type: boolean}
     AssistantSimulation:
       type: object
       required: [action, label, reply, reason, done]
@@ -733,11 +909,29 @@ components:
       enum: [received, queued, sent, simulated, delivered, read, failed]
     WhatsAppConversation:
       type: object
-      required: [id, phone, contact_name, customer, status, status_label, handoff_reason, handoff_summary, unread, window_open, window_ends_at, last_inbound_at, last_message_at, last]
+      required: [id, channel, channel_label, source, source_label, source_detail, category_id, category_suggested, category, assigned_to, assignee, phone, contact_name, customer, status, status_label, handoff_reason, handoff_summary, unread, window_open, window_ends_at, last_inbound_at, last_message_at, last]
       properties:
         channel:
           type: string
-          enum: [whatsapp, email]
+          enum: [whatsapp, instagram, messenger, email]
+        channel_label: {type: string}
+        source: {type: string, enum: [ad, microsite, qr, campaign, web, direct]}
+        source_label: {type: string}
+        source_detail:
+          $ref: '#/components/schemas/SourceDetail'
+        category_id: {type: string, nullable: true}
+        category_suggested: {type: boolean}
+        category:
+          allOf: [{$ref: '#/components/schemas/ConversationCategory'}]
+          nullable: true
+        assigned_to: {type: string, nullable: true}
+        assignee:
+          type: object
+          required: [id, name]
+          properties:
+            id: {type: string}
+            name: {type: string}
+          nullable: true
         email:
           type: string
           nullable: true
@@ -851,8 +1045,27 @@ components:
           nullable: true
     WhatsAppThread:
       type: object
-      required: [conversation, messages, assistant, consent, status, can]
+      required: [conversation, messages, assistant, notes, profile, team, consent, status, can]
       properties:
+        notes:
+          type: array
+          items: {$ref: '#/components/schemas/ConversationNote'}
+        profile:
+          type: object
+          required: [id, code, phone, visits, last_visit, next_visit, spent, currency]
+          properties:
+            id: {type: string}
+            code: {type: string}
+            phone: {type: string, nullable: true}
+            visits: {type: integer}
+            last_visit: {type: string, nullable: true}
+            next_visit: {type: string, nullable: true}
+            spent: {type: number, nullable: true}
+            currency: {type: string}
+          nullable: true
+        team:
+          type: array
+          items: {$ref: '#/components/schemas/InboxPerson'}
         conversation:
           $ref: '#/components/schemas/WhatsAppConversation'
         messages:
@@ -883,10 +1096,173 @@ components:
           $ref: '#/components/schemas/WhatsAppStatus'
         can:
           type: object
-          required: [reply]
+          required: [reply, assign, note, assistant]
           properties:
             reply:
               type: boolean
+            assign: {type: boolean}
+            note: {type: boolean}
+            assistant: {type: boolean}
+    InboxPerson:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+    SourceDetail:
+      type: object
+      properties:
+        source_id: {type: string}
+        headline: {type: string}
+        body: {type: string}
+        source_url: {type: string}
+        name: {type: string}
+      nullable: true
+    ConversationCategory:
+      type: object
+      required: [id, name, color, is_complaint]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        color: {type: string}
+        is_complaint: {type: boolean}
+    ConversationNote:
+      type: object
+      required: [id, kind, body, user, created_at]
+      properties:
+        id: {type: string}
+        kind: {type: string, enum: [note, event]}
+        body: {type: string}
+        user: {type: string, nullable: true}
+        created_at: {type: string}
+    QuickReply:
+      type: object
+      required: [shortcut, body]
+      properties:
+        shortcut: {type: string}
+        body: {type: string}
+    ConversationRule:
+      type: object
+      required: [match_field, match_value, assign_to]
+      properties:
+        match_field: {type: string, enum: [source, category, channel]}
+        match_value: {type: string}
+        assign_to: {type: string, nullable: true}
+    InboxChoice:
+      type: object
+      required: [value, label]
+      properties:
+        value: {type: string}
+        label: {type: string}
+    InboxSettings:
+      type: object
+      required: [categories, quick_replies, rules, share, shares, sources, channels, team, colors, limits, links, can_edit]
+      properties:
+        categories: {type: array, items: {$ref: '#/components/schemas/ConversationCategory'}}
+        quick_replies: {type: array, items: {$ref: '#/components/schemas/QuickReply'}}
+        rules: {type: array, items: {$ref: '#/components/schemas/ConversationRule'}}
+        share: {type: string, enum: [turns, least, none]}
+        shares: {type: array, items: {$ref: '#/components/schemas/InboxChoice'}}
+        sources: {type: array, items: {$ref: '#/components/schemas/InboxChoice'}}
+        channels: {type: array, items: {$ref: '#/components/schemas/InboxChoice'}}
+        team: {type: array, items: {$ref: '#/components/schemas/InboxPerson'}}
+        colors: {type: array, items: {type: string}}
+        limits:
+          type: object
+          required: [categories, quick_replies, rules]
+          properties:
+            categories: {type: integer}
+            quick_replies: {type: integer}
+            rules: {type: integer}
+        links:
+          type: object
+          required: [microsite, qr]
+          properties:
+            microsite: {type: string, nullable: true}
+            qr: {type: string, nullable: true}
+        can_edit: {type: boolean}
+    InboxResult:
+      type: object
+      required: [conversations, bookings, booked_rate, attended, sales]
+      properties:
+        conversations: {type: integer}
+        bookings: {type: integer}
+        booked_rate: {type: number}
+        attended: {type: integer}
+        sales: {type: number, nullable: true}
+    InboxSources:
+      type: object
+      required: [period, periods, months, from, to, currency, money, branch, can, totals, sources, ads, spend, team]
+      properties:
+        period: {type: string}
+        periods: {type: array, items: {$ref: '#/components/schemas/InboxChoice'}}
+        months: {type: array, items: {type: string}}
+        from: {type: string}
+        to: {type: string}
+        currency: {type: string}
+        money: {type: boolean}
+        branch: {type: string, nullable: true}
+        can:
+          type: object
+          required: [spend]
+          properties:
+            spend: {type: boolean}
+        totals: {$ref: '#/components/schemas/InboxResult'}
+        sources:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/InboxResult'
+              - type: object
+                required: [source, label, invested, cost_per_visit]
+                properties:
+                  source: {type: string}
+                  label: {type: string}
+                  invested: {type: number, nullable: true}
+                  cost_per_visit: {type: number, nullable: true}
+        ads:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/InboxResult'
+              - type: object
+                required: [id, title, url]
+                properties:
+                  id: {type: string}
+                  title: {type: string}
+                  url: {type: string, nullable: true}
+        spend:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {type: string}
+        team:
+          type: array
+          items:
+            type: object
+            required: [id, name, open, replies, minutes]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              open: {type: integer}
+              replies: {type: integer}
+              minutes: {type: integer, nullable: true}
+    MetaInboxStatus:
+      type: object
+      required: [connected, page_id, instagram_id, page_name, token_saved, app_secret_saved, verify_token, tested_at, test_ok, test_message, webhook_url, can_edit]
+      properties:
+        connected: {type: boolean}
+        page_id: {type: string}
+        instagram_id: {type: string, nullable: true}
+        page_name: {type: string, nullable: true}
+        token_saved: {type: string, nullable: true}
+        app_secret_saved: {type: string, nullable: true}
+        verify_token: {type: string, nullable: true}
+        tested_at: {type: string, nullable: true}
+        test_ok: {type: boolean, nullable: true}
+        test_message: {type: string, nullable: true}
+        webhook_url: {type: string}
+        can_edit: {type: boolean}
     AssistantOutcome:
       type: string
       enum: [booked, confirmed, rescheduled, cancelled, faq, handoff, open]

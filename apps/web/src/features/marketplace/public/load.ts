@@ -1,3 +1,4 @@
+import type { resolveColors } from '@/lib/brand';
 import { webFind, webGet } from '@/features/web/api';
 import type { MarketFilters, MarketListing, MarketSearch, MarketSitemap, MarketStatus } from './market';
 
@@ -12,7 +13,7 @@ export async function marketListing(slug: string): Promise<MarketListing | { red
   return webFind<MarketListing | { redirect: string }>(`/public/marketplace/listings/${slug}`);
 }
 
-export type ListingIdentity = { code: string | null; initials: string | null; brand: { logo: string | null } | null; privacy?: { html: string | null; updated_at: string | null } | null };
+export type ListingIdentity = { code: string | null; initials: string | null; brand: (NonNullable<Parameters<typeof resolveColors>[0]> & { logo: string | null }) | null; privacy?: { html: string | null; updated_at: string | null } | null };
 
 export async function listingIdentity(slug: string): Promise<ListingIdentity | null> {
   return webGet<ListingIdentity>(`/public/booking/${slug}`);

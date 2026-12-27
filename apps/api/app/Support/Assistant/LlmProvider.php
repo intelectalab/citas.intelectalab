@@ -6,7 +6,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
 
-abstract class LlmProvider implements Provider
+abstract class LlmProvider implements Provider, Writer
 {
     public function __construct(protected string $apiKey, protected string $model)
     {
@@ -18,6 +18,15 @@ abstract class LlmProvider implements Provider
 
     abstract public function ping(): array;
 
+    protected static function takeTime(): void
+    {
+        $limit = (int) ini_get('max_execution_time');
+
+        if ($limit > 0 && function_exists('set_time_limit')) {
+            set_time_limit(max(90, $limit));
+        }
+    }
+
     public static function system(array $context, Tools $tools): string
     {
         $tenant = $tools->tenant;
@@ -26,7 +35,7 @@ abstract class LlmProvider implements Provider
         $can = $tools->customer && $tools->canBook();
 
         return implode("\n", array_filter([
-            "Eres la recepcionista virtual de {$context['company']} y atiendes por WhatsApp en español, con un trato amable y frases cortas (máximo 3 o 4 líneas por mensaje).",
+            "Eres la recepcionista virtual de {$context['company']} y atiendes por " . ($context['channel'] ?? 'WhatsApp') . " en español, con un trato amable y frases cortas (máximo 3 o 4 líneas por mensaje).",
             'Hoy es ' . Tools::WEEKDAYS[(int) $now->dayOfWeek] . ' ' . $now->format('Y-m-d') . ' y son las ' . $now->format('H:i') . ' (hora local).',
             $name ? "La persona que escribe es cliente registrada y se llama {$name}." : 'El número que escribe no está unido a un cliente registrado.',
             'Reglas:',
@@ -42,6 +51,8 @@ abstract class LlmProvider implements Provider
             '- Solo puedes responder cuando el cliente escribe: no ofrezcas enviar recordatorios, avisos ni mensajes después, y nunca digas "voy a verificar" o "un momento": consulta las herramientas ahora y responde con el resultado.',
             '- No pidas ni repitas datos personales que no hagan falta (documento, dirección, datos de salud).',
             '- Si una herramienta responde con un error, explícalo con palabras sencillas y ofrece otra opción.',
+            '- Si una cita pide adelanto, está solo apartada: nunca digas que quedó reservada, agendada o confirmada hasta que el pago esté registrado, y nunca apruebes un pago ni una captura.',
+            $context['deposit'] ?? null,
         ]));
     }
 

@@ -45,10 +45,10 @@ class WebSite
             'canonical'        => null,
             'noindex'          => false,
             'socials'          => array_fill_keys(array_keys(self::SOCIALS), null),
-            'rubros_title'     => 'Hecho para tu rubro',
-            'rubros_text'      => 'Cada tipo de negocio empieza con sus servicios, sus palabras y sus reglas listas.',
-            'pricing_title'    => 'Precios claros, sin sorpresas',
-            'pricing_text'     => 'Empieza gratis y elige el plan cuando lo necesites. Paga por mes o ahorra pagando el año.',
+            'rubros_title'     => 'Empieza con tu rubro ya configurado',
+            'rubros_text'      => 'Tu cuenta abre con los servicios, las palabras y las reglas de tu tipo de negocio. Tú ajustas precios y horarios.',
+            'pricing_title'    => 'Paga por el tamaño que tiene tu negocio hoy',
+            'pricing_text'     => 'Empieza gratis y cambia de plan cuando crezcas.',
             'cta_title'        => 'Prueba gratis, sin tarjeta',
             'cta_text'         => 'Crea tu cuenta en minutos y empieza a agendar hoy.',
             'contact_form'     => true,
@@ -91,6 +91,10 @@ class WebSite
             'popup_text'          => null,
             'popup_delay'         => 20,
             'demo_enabled'        => true,
+            'sections'            => null,
+            'big_rubros'          => ['salon', 'barber', 'dental', 'vet'],
+            'home_texts'          => null,
+            'demo_page'           => null,
         ];
     }
 
@@ -161,9 +165,9 @@ class WebSite
         ]);
     }
 
-    public static function publicPayload(): array
+    public static function publicPayload(?array $draft = null, ?array $landing = null): array
     {
-        $site = self::settings();
+        $site = $draft ?? self::settings();
         $values = PlatformSetting::values();
         $look = PlatformLook::publicPayload()['look'] ?? [];
 
@@ -193,9 +197,14 @@ class WebSite
             'legal_name'       => $values['legal_name'],
             'legal_tax_id'     => $values['legal_tax_id'],
             'legal_address'    => $values['legal_address'],
-            'landing'          => $look['landing'] ?? null,
+            'landing'          => $landing ? array_merge($look['landing'] ?? [], $landing) : ($look['landing'] ?? null),
             'brand'            => $look['brand'] ?? null,
             'content'          => self::publicContent($site),
+            'home'             => [
+                'sections'   => HomePage::sections($site['sections']),
+                'texts'      => HomePage::texts($site['home_texts']),
+                'big_rubros' => HomePage::big($site['big_rubros']),
+            ],
         ];
     }
 
@@ -279,6 +288,9 @@ class WebSite
                     'vocabulary'  => $vocabulary,
                     'updated_at'  => $type->updated_at,
                     'group'       => $type->group ?? null,
+                    'tagline'     => trim((string) ($type->tagline ?? '')) ?: (WebRubros::SIGNS[$type->slug][0] ?? self::shorten((string) $type->description)),
+                    'own_name'    => trim((string) ($type->own_name ?? '')) ?: (WebRubros::SIGNS[$type->slug][1] ?? 'tu negocio'),
+                    'examples'    => self::examples($type->template),
                 ];
 
                 if ($withTemplate) {
@@ -306,6 +318,27 @@ class WebSite
 
                 return $row;
             })->values()->all();
+    }
+
+    private static function shorten(string $text, int $max = 45): ?string
+    {
+        $text = rtrim(trim((string) preg_replace('/\s+/u', ' ', $text)), '.');
+
+        if ($text === '' || mb_strlen($text) <= $max) {
+            return $text ?: null;
+        }
+
+        $cut = mb_substr($text, 0, $max);
+        $space = mb_strrpos($cut, ' ');
+
+        return rtrim($space ? mb_substr($cut, 0, $space) : $cut, ' ,.;:');
+    }
+
+    private static function examples(mixed $template): array
+    {
+        $template = is_string($template) ? (json_decode($template, true) ?: []) : (array) $template;
+
+        return collect($template['categories'] ?? [])->flatMap(fn ($category) => $category['services'] ?? [])->pluck('name')->filter()->take(3)->values()->all();
     }
 
     private static function defaultTerms(): string

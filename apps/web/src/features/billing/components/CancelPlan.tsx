@@ -179,7 +179,7 @@ export default function CancelPlan({ info, currency, onChanged }: { info: Cancel
           </div>
 
           <div className="space-y-2">
-            <span className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">¿Por qué te vas?</span>
+            <span className="block text-xs font-bold text-slate-600">¿Por qué te vas?</span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Motivo">
               {info.reasons.map((item) => (
                 <OptionCard key={item.key} type="button" role="radio" aria-checked={reason === item.key} data-cancel-reason={item.key} selected={reason === item.key} onClick={() => setReason(item.key)} className="rounded-xl border px-3.5 py-2.5 text-left text-sm font-semibold text-brand-ink">

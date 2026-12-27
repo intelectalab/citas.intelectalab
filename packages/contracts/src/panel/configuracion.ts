@@ -378,7 +378,7 @@ export interface paths {
         };
         /** Marca, textos del portal, documentos y códigos */
         get: operations["getBranding"];
-        /** Guardar colores y nombre corto */
+        /** Guardar colores, letra y nombre corto */
         put: operations["putBranding"];
         post?: never;
         delete?: never;
@@ -570,6 +570,7 @@ export interface components {
             pair?: boolean;
             /** @enum {string} */
             source?: "own" | "rubro" | "platform";
+            font?: string;
             primary: string;
             accent: string;
             menu: string;
@@ -581,6 +582,7 @@ export interface components {
             short_name: string | null;
             logo_url: string | null;
             logo_dark_url: string | null;
+            font?: string | null;
             colors?: components["schemas"]["BrandColors"];
         };
         SettingsModule: {
@@ -2042,7 +2044,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Guardar colores y nombre corto */
+            /** @description Guardar colores, letra y nombre corto */
             200: {
                 headers: {
                     [name: string]: unknown;

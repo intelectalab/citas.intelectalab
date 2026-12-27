@@ -66,7 +66,7 @@ export default function SmsSettings({ canSave }: { canSave: boolean }) {
   return (
     <div className="space-y-3 pt-4 border-t border-slate-100" data-card="sms">
       <div>
-        <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider"><Smartphone size={13} /> SMS de respaldo</span>
+        <span className="flex items-center gap-1.5 text-xs font-bold text-slate-600"><Smartphone size={13} /> SMS de respaldo</span>
         <p className="text-xs text-slate-500 mt-1">Si un aviso no puede salir por WhatsApp ni por correo (el cliente no tiene correo, o su correo rebotó), se manda por SMS, solo a los clientes que aceptaron recibir SMS. Las campañas no salen por SMS.</p>
       </div>
       {!data.ready ? (

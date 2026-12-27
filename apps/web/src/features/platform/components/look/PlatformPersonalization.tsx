@@ -15,8 +15,9 @@ import { inputClass, labelClass } from '@/app/components/ui/forms/styles';
 import { api } from '@/lib/axios';
 import type { PlataformaSchemas } from '@/types/panel';
 import { apiError } from '@/features/appointments/appointments';
-import { checkPrimary, initials, paletteFromImage, type LogoPalette } from '@/lib/brand';
+import { checkPrimary, cleanFont, initials, paletteFromImage, type LogoPalette } from '@/lib/brand';
 import { LOOK_DEFAULTS, PLATFORM_DEFAULTS, usePlatform, type PlatformConfig, type PlatformLook } from '@/hooks/usePlatform';
+import FontPicker from '@/features/personalization/components/FontPicker';
 import ColorField from '@/features/personalization/components/ColorField';
 import { LOGIN_BACKGROUNDS } from '../../loginPatterns';
 import LivePreview, { type PreviewPage } from './LivePreview';
@@ -384,6 +385,11 @@ export default function PlatformPersonalization() {
                   <ColorField id="progress" label="Color de avance" hint="Interruptores encendidos y barras de avance, en la consola y en todas las empresas." value={brand.accent_color} original={PLATFORM_DEFAULTS.accent_color} presets={PROGRESS_PRESETS} onChange={(v) => setBrand((c) => ({ ...c!, accent_color: v ?? PLATFORM_DEFAULTS.accent_color }))} />
                 </div>
 
+                <div className="space-y-2 pt-4 border-t border-slate-100">
+                  <FontPicker value={cleanFont(brand.font) ?? 'jakarta'} onChange={(font) => setBrand((c) => ({ ...c!, font: font ?? 'jakarta' }))} />
+                  <p className="text-xs text-slate-500">Se ve en el sitio, el ingreso y la consola, y en las empresas que no eligieron la suya.</p>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
                   {text('made-by', 'Pie "Realizado por"', brand.made_by, (v) => setBrand((c) => ({ ...c!, made_by: v || null })), { max: 80, placeholder: 'Realizado por IntelectaLab', hint: 'Vacío: no se muestra.' })}
                   {text('made-by-url', 'Enlace del pie', brand.made_by_url, (v) => setBrand((c) => ({ ...c!, made_by_url: v || null })), { max: 190, placeholder: 'https://intelectalab.com' })}
@@ -393,6 +399,7 @@ export default function PlatformPersonalization() {
 
             {current === 'landing' && (
               <div className="space-y-4">
+                <p className="text-sm text-slate-600">Estos textos también se cambian en <Link href="/admin/site/home" className="font-semibold text-brand-ink underline underline-offset-2">Sitio web → Página de inicio</Link>, con el orden de las secciones, vista previa y versiones.</p>
                 {text('landing-tag', 'Etiqueta (arriba del título)', landing.tag, (v) => setLanding((c) => ({ ...c!, tag: v || null })), { max: 60, hint: 'Vacía: no se muestra.' })}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {text('landing-title', 'Título', landing.title, (v) => setLanding((c) => ({ ...c!, title: v })), { max: 120 })}

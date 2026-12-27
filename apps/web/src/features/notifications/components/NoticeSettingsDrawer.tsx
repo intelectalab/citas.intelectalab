@@ -75,7 +75,7 @@ export default function NoticeSettingsDrawer({ isOpen, onClose }: { isOpen: bool
                   <span className="block text-sm font-semibold text-slate-800">{category.label}</span>
                   <span className="block text-xs text-slate-500">{category.desc}</span>
                   {value !== null && value !== undefined && value !== category.default && (
-                    <button type="button" onClick={() => setChosen((current) => ({ ...current, [category.key]: null }))} className="mt-1 text-[11px] font-semibold text-brand-accent hover:text-brand-ink">
+                    <button type="button" onClick={() => setChosen((current) => ({ ...current, [category.key]: null }))} className="mt-1 text-xs font-semibold text-brand-accent hover:text-brand-ink">
                       Volver a lo que usa la empresa ({category.default ? 'encendido' : 'apagado'})
                     </button>
                   )}

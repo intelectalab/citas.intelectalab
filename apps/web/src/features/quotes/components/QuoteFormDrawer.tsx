@@ -429,7 +429,7 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
 
         <div className="space-y-3 pt-2 border-t border-slate-100">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Líneas del plan de tratamiento</span>
+            <span className="text-xs font-bold text-slate-500">Líneas del plan de tratamiento</span>
             <button
               type="button"
               onClick={addLine}
@@ -730,7 +730,7 @@ export default function QuoteFormDrawer({ isOpen, onClose, board, editingQuote, 
           <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
             <div>
               <span className="block text-xs font-bold text-slate-800">Marcar como &quot;Enviado al {vocab.client.toLowerCase()}&quot; al guardar</span>
-              <span className="block text-[11px] text-slate-500">Si lo dejas apagado, se guardará como borrador.</span>
+              <span className="block text-xs text-slate-500">Si lo dejas apagado, se guardará como borrador.</span>
             </div>
             <Switch checked={sendNow} onChange={setSendNow} label="Marcar como enviado al guardar" />
           </div>

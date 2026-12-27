@@ -60,12 +60,8 @@ class BookingPageController extends Controller
     {
         $tenant = $this->tenant($request, 'settings.edit');
         $published = $request->validate(['published' => 'required|boolean'])['published'];
-        $settings = $tenant->settings ?? new \App\Models\TenantSetting(['tenant_id' => $tenant->id]);
-        $stored = $settings->booking_page ?? [];
-        $stored['published'] = (bool) $published;
-        $settings->setAttribute('booking_page', $stored);
-        $settings->save();
-        $tenant->setRelation('settings', $settings);
+        \App\Support\Microsite::writePage($tenant, fn (array $page) => array_merge($page, ['published' => (bool) $published]));
+        \App\Support\Microsite::forgetSitemap();
 
         Audit::log($request, $published ? 'booking_page.published' : 'booking_page.unpublished', ['tenant' => $tenant->id, 'entity_type' => 'tenant_settings', 'entity_id' => $tenant->id, 'entity_label' => 'Página de reservas', 'after' => ['published' => (bool) $published]]);
 
@@ -90,6 +86,8 @@ class BookingPageController extends Controller
 
         if ($before !== $slug) {
             $tenant->update(['slug' => $slug]);
+            \App\Support\Microsite::forget($tenant->id);
+            \App\Support\Microsite::forgetSitemap();
             Audit::log($request, 'booking_page.slug_changed', ['tenant' => $tenant->id, 'entity_type' => 'tenant', 'entity_id' => $tenant->id, 'entity_label' => 'Página de reservas', 'before' => ['slug' => $before], 'after' => ['slug' => $slug]]);
         }
 
@@ -136,11 +134,11 @@ class BookingPageController extends Controller
     {
         $tenant = $this->tenant($request, 'settings.edit');
         $validated = $request->validate([
-            'cover' => 'required|file|mimes:png,jpg,jpeg,webp|max:3072',
+            'cover' => 'required|' . \App\Support\PhotoFiles::RULE,
         ], [
             'cover.required' => 'Elige la imagen de portada.',
             'cover.mimes'    => 'La portada debe ser una imagen PNG, JPG o WEBP.',
-            'cover.max'      => 'La portada pesa más de 3 MB. Usa una imagen más liviana.',
+            'cover.max'      => 'La portada pesa más de 10 MB. Usa una imagen más liviana.',
         ]);
 
         PublicBooking::storeCover($tenant, $validated['cover']);

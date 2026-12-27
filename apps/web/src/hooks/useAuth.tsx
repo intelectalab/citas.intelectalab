@@ -6,6 +6,8 @@ import { setCurrencies } from '@/lib/currency';
 import { setFilterZone } from '@/app/components/ui/table/dateFilters';
 import type { AccesosSchemas } from '@/types/panel';
 import { linkThemeToAccount } from '@/hooks/useTheme';
+import { clearAgendaCopy } from '@/features/device/agendaCopy';
+import { leavePush } from '@/features/device/push';
 
 export type User = AccesosSchemas['AuthUser'];
 
@@ -38,6 +40,7 @@ const restorePlatformSession = (): boolean => {
   if (!platformToken) return false;
 
   localStorage.setItem('last_activity', String(Date.now()));
+  clearAgendaCopy();
   localStorage.setItem('auth_token', platformToken);
   localStorage.removeItem(PLATFORM_TOKEN_KEY);
   localStorage.removeItem('user');
@@ -92,6 +95,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (restorePlatformSession()) return;
 
         console.warn('[useAuth] Token inválido o expirado. Limpiando sesión...');
+        clearAgendaCopy();
         localStorage.removeItem('auth_token');
         localStorage.removeItem('user');
         setUser(null);
@@ -119,6 +123,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const login = (token: string, userData: User | AccesosSchemas['SessionUser']) => {
+    clearAgendaCopy();
     localStorage.setItem('last_activity', String(Date.now()));
     localStorage.setItem('auth_token', token);
     localStorage.setItem('user', JSON.stringify(userData));
@@ -128,10 +133,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     const token = localStorage.getItem('auth_token');
+    clearAgendaCopy();
     try {
       if (token) {
         const idle = (localStorage.getItem('logout_reason') ?? '').startsWith('idle');
-        await api.post('/logout', idle ? { reason: 'idle' } : {});
+        const endpoint = await leavePush();
+        await api.post('/logout', { ...(idle ? { reason: 'idle' } : {}), ...(endpoint ? { push_endpoint: endpoint } : {}) });
       }
     } catch (error) {
       console.error('[useAuth] Error cerrando sesión en servidor:', error);
@@ -148,6 +155,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const platformToken = localStorage.getItem('auth_token');
     const res = await api.post(`/tenants/${tenantId}/impersonate`, payload);
 
+    clearAgendaCopy();
     if (platformToken) localStorage.setItem(PLATFORM_TOKEN_KEY, platformToken);
     localStorage.setItem('last_activity', String(Date.now()));
     localStorage.setItem('auth_token', res.data.access_token);

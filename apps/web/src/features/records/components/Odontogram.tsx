@@ -92,14 +92,14 @@ export default function Odontogram({ value, onChange, disabled = false }: Odonto
               data-dentition-option={option.id ? 'child' : 'adult'}
               aria-pressed={child === option.id}
               onClick={() => setChild(option.id)}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${child === option.id ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+              className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${child === option.id ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-100'}`}
             >
               {option.label}
             </button>
           ))}
         </div>
         {otherCount > 0 && (
-          <span className="text-[11px] text-slate-500">
+          <span className="text-xs text-slate-500">
             {otherCount} {otherCount === 1 ? 'pieza marcada' : 'piezas marcadas'} en {child ? 'adulto' : 'niño'}
           </span>
         )}
@@ -120,7 +120,7 @@ export default function Odontogram({ value, onChange, disabled = false }: Odonto
 
                 return (
                   <div key={tooth} data-tooth={tooth} data-state={whole ?? (Object.keys(faces).length ? 'faces' : '')} title={title} className={`flex ${upper ? 'flex-col' : 'flex-col-reverse'} items-center gap-0.5 ${index === half ? 'ml-2' : ''}`}>
-                    <span className="text-[10px] font-bold text-slate-500">{tooth}</span>
+                    <span className="text-xs font-bold text-slate-500">{tooth}</span>
                     <svg viewBox="-1 -1 26 26" className="w-7 h-7" aria-label={title} role="group">
                       {(Object.keys(SHAPES) as (keyof typeof SHAPES)[]).map((place) => {
                         const face = faceAt(tooth, upper, place);
@@ -160,7 +160,7 @@ export default function Odontogram({ value, onChange, disabled = false }: Odonto
               data-brush={state.key}
               aria-pressed={brush === state.key}
               onClick={() => setBrush(state.key)}
-              className={`flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold transition-colors ${brush === state.key ? 'border-brand-accent ring-2 ring-brand-accent/20 text-slate-800 bg-white' : 'border-slate-200 text-slate-600 bg-white hover:border-slate-300'}`}
+              className={`flex items-center gap-1 px-2 py-1 rounded-md border text-xs font-semibold transition-colors ${brush === state.key ? 'border-brand-accent ring-2 ring-brand-accent/20 text-slate-800 bg-white' : 'border-slate-200 text-slate-600 bg-white hover:border-slate-300'}`}
             >
               <span className="w-3 h-3 rounded-sm border" style={{ backgroundColor: FILLS[state.key] ?? '#ffffff', borderColor: STROKES[state.key] ?? '#94a3b8' }} />
               {state.label}
@@ -171,13 +171,13 @@ export default function Odontogram({ value, onChange, disabled = false }: Odonto
       {disabled ? (
         <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
           {TOOTH_STATES.map((state) => (
-            <span key={state.key} className="flex items-center gap-1 text-[11px] text-slate-500">
+            <span key={state.key} className="flex items-center gap-1 text-xs text-slate-500">
               <span className="w-3 h-3 rounded-sm border" style={{ backgroundColor: FILLS[state.key], borderColor: STROKES[state.key] }} /> {state.label}
             </span>
           ))}
         </div>
       ) : (
-        <p className="text-center text-[11px] text-slate-500">
+        <p className="text-center text-xs text-slate-500">
           Elige qué marcar y haz clic en la cara del diente. Caries, restaurada y en tratamiento se marcan por cara; corona y ausente, en todo el diente.
         </p>
       )}

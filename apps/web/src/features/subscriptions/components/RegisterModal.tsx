@@ -331,7 +331,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
         {modalStep === 1 && (
           <form onSubmit={handleNextStep} className="space-y-4">
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-brand-ink uppercase">Rubro del negocio</label>
+              <label className="text-xs font-bold text-brand-ink">Rubro del negocio</label>
               <Select
                 ariaLabel="Rubro del negocio"
                 placeholder="Selecciona tu rubro"
@@ -340,7 +340,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
                 onChange={(e) => setFormData({ ...formData, business_type_id: String(e.target.value) })}
                 options={rubroOptions(businessTypes)}
               />
-              <p className="text-[11px] text-slate-500 font-medium">
+              <p className="text-xs text-slate-500 font-medium">
                 {selectedBusinessType?.description
                   ? `${selectedBusinessType.description} Tu cuenta empieza con servicios y una ficha de ejemplo de este rubro; luego puedes cambiarlos.`
                   : 'Define los nombres, los módulos y el catálogo inicial de tu cuenta.'}
@@ -349,7 +349,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-brand-ink uppercase">RUC</label>
+                <label className="text-xs font-bold text-brand-ink">RUC</label>
                 <input
                   type="text"
                   placeholder="20123456786"
@@ -361,10 +361,10 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
                   onChange={(e) => { setFormData({ ...formData, ruc: e.target.value.replace(/\D/g, '') }); setFieldErrors(({ ruc: _r, ...others }) => others); }}
                   required
                 />
-                {fieldErrors.ruc && <p className="text-[11px] font-semibold text-rose-600" data-ruc-error>{fieldErrors.ruc}</p>}
+                {fieldErrors.ruc && <p className="text-xs font-semibold text-rose-600" data-ruc-error>{fieldErrors.ruc}</p>}
               </div>
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-brand-ink uppercase">Razón Social</label>
+                <label className="text-xs font-bold text-brand-ink">Razón Social</label>
                 <input
                   type="text"
                   placeholder="Empresa Ejemplo SAC"
@@ -378,7 +378,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-brand-ink uppercase">Nombre Comercial</label>
+                <label className="text-xs font-bold text-brand-ink">Nombre Comercial</label>
                 <input
                   type="text"
                   placeholder="Mi Empresa"
@@ -388,7 +388,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-brand-ink uppercase">Celular</label>
+                <label className="text-xs font-bold text-brand-ink">Celular</label>
                 <input
                   type="tel"
                   inputMode="tel"
@@ -398,12 +398,12 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
                   value={formData.phone}
                   onChange={(e) => { setFormData({ ...formData, phone: e.target.value }); setFieldErrors(({ phone: _p, ...others }) => others); }}
                 />
-                {fieldErrors.phone && <p className="text-[11px] font-semibold text-rose-600" data-phone-error>{fieldErrors.phone}</p>}
+                {fieldErrors.phone && <p className="text-xs font-semibold text-rose-600" data-phone-error>{fieldErrors.phone}</p>}
               </div>
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-brand-ink uppercase">Dirección</label>
+              <label className="text-xs font-bold text-brand-ink">Dirección</label>
               <input
                 type="text"
                 placeholder="Av. Principal 123"
@@ -415,7 +415,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-brand-ink uppercase">Departamento</label>
+                <label className="text-xs font-bold text-brand-ink">Departamento</label>
                 <Select
                   ariaLabel="Departamento"
                   clearable={false}
@@ -425,7 +425,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-brand-ink uppercase">Distrito</label>
+                <label className="text-xs font-bold text-brand-ink">Distrito</label>
                 <input
                   type="text"
                   placeholder="Los Olivos"
@@ -446,7 +446,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
               </button>
               <button
                 type="submit"
-                className="bg-brand hover:bg-brand-hover text-white font-bold py-2 px-5 rounded-xl text-xs shadow-md transition-all cursor-pointer flex items-center gap-2"
+                className="bg-brand hover:bg-brand-hover text-white font-bold py-2 px-5 rounded-xl text-xs transition-all cursor-pointer flex items-center gap-2"
               >
                 <span>Continuar</span>
                 <ArrowRight className="w-3.5 h-3.5 text-brand-soft" />
@@ -461,7 +461,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-brand-ink uppercase">Nombres</label>
+                <label className="text-xs font-bold text-brand-ink">Nombres</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                     <User className="w-4 h-4" />
@@ -478,7 +478,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-brand-ink uppercase">Apellidos</label>
+                <label className="text-xs font-bold text-brand-ink">Apellidos</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                     <User className="w-4 h-4" />
@@ -496,7 +496,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-brand-ink uppercase">Correo Corporativo</label>
+              <label className="text-xs font-bold text-brand-ink">Correo Corporativo</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                   <Mail className="w-4 h-4" />
@@ -518,11 +518,11 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
                   required
                 />
               </div>
-              {fieldErrors.email && <p className="text-[11px] font-semibold text-rose-600" data-email-error>{fieldErrors.email}</p>}
+              {fieldErrors.email && <p className="text-xs font-semibold text-rose-600" data-email-error>{fieldErrors.email}</p>}
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-brand-ink uppercase">Contraseña</label>
+              <label className="text-xs font-bold text-brand-ink">Contraseña</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                   <Lock className="w-4 h-4" />
@@ -543,29 +543,29 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              {formData.password ? <PasswordRules value={formData.password} /> : <p className="text-[11px] text-slate-500" data-password-hint>{PASSWORD_HINT}</p>}
-              {fieldErrors.password && <p className="text-[11px] font-semibold text-rose-600" data-password-error>{fieldErrors.password}</p>}
+              {formData.password ? <PasswordRules value={formData.password} /> : <p className="text-xs text-slate-500" data-password-hint>{PASSWORD_HINT}</p>}
+              {fieldErrors.password && <p className="text-xs font-semibold text-rose-600" data-password-error>{fieldErrors.password}</p>}
             </div>
 
             {!proposal && <div className="space-y-1" data-register-coupon>
-              <label className="text-[11px] font-bold text-brand-ink uppercase" htmlFor="register-coupon">Cupón (opcional)</label>
+              <label className="text-xs font-bold text-brand-ink" htmlFor="register-coupon">Cupón (opcional)</label>
               <div className="flex gap-2">
                 <input
                   id="register-coupon"
                   type="text"
                   placeholder="Ej. FERIA20"
-                  className="flex-1 min-w-0 px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 uppercase focus:outline-hidden focus:border-brand-accent focus:bg-white font-medium"
+                  className="flex-1 min-w-0 px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-hidden focus:border-brand-accent focus:bg-white font-medium"
                   value={formData.coupon}
                   onChange={(e) => { setFormData({ ...formData, coupon: e.target.value.toUpperCase() }); setCouponText(''); setCouponError(''); }}
                 />
                 <button type="button" onClick={checkCoupon} disabled={!formData.coupon.trim()} className="px-4 py-2 text-xs font-semibold text-slate-700 border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-50 cursor-pointer">Aplicar</button>
               </div>
-              {couponText && <p className="text-[11px] font-semibold text-emerald-700" data-coupon-ok>{couponText}</p>}
-              {couponError && <p className="text-[11px] font-semibold text-rose-600" data-coupon-error>{couponError}</p>}
+              {couponText && <p className="text-xs font-semibold text-emerald-700" data-coupon-ok>{couponText}</p>}
+              {couponError && <p className="text-xs font-semibold text-rose-600" data-coupon-error>{couponError}</p>}
             </div>}
 
             <div className="space-y-1" data-register-heard>
-              <label className="text-[11px] font-bold text-brand-ink uppercase">¿Cómo nos conociste? (opcional)</label>
+              <label className="text-xs font-bold text-brand-ink">¿Cómo nos conociste? (opcional)</label>
               <Select
                 ariaLabel="¿Cómo nos conociste?"
                 placeholder="Elige una opción"
@@ -577,7 +577,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
 
             <div className="flex items-start gap-2.5 text-xs text-slate-600" data-register-sample>
               <Switch checked={formData.sample_data} onChange={(value) => setFormData({ ...formData, sample_data: value })} label="Cargar datos de ejemplo" />
-              <span><span className="font-semibold text-slate-700">Cargar datos de ejemplo</span><span className="block text-[11px] text-slate-500">Clientes y citas de prueba para ver cómo funciona. Los borras con un clic desde Primeros pasos.</span></span>
+              <span><span className="font-semibold text-slate-700">Cargar datos de ejemplo</span><span className="block text-xs text-slate-500">Clientes y citas de prueba para ver cómo funciona. Los borras con un clic desde Primeros pasos.</span></span>
             </div>
 
             <div className="space-y-1" data-register-terms>
@@ -585,7 +585,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
                 <Switch checked={formData.accept_terms} onChange={(value) => { setFormData({ ...formData, accept_terms: value }); setFieldErrors(({ accept_terms: _t, ...others }) => others); }} label="Acepto los términos y la política de privacidad" />
                 <span>Acepto los <a href="/legal/terminos" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-accent hover:text-brand-ink">términos y condiciones</a> y la <a href="/legal/privacidad" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-accent hover:text-brand-ink">política de privacidad</a>.</span>
               </div>
-              {fieldErrors.accept_terms && <p className="text-[11px] font-semibold text-rose-600" data-terms-error>{fieldErrors.accept_terms}</p>}
+              {fieldErrors.accept_terms && <p className="text-xs font-semibold text-rose-600" data-terms-error>{fieldErrors.accept_terms}</p>}
             </div>
 
             <div aria-hidden="true" className="absolute -left-[9999px] top-0 h-0 w-0 overflow-hidden">
@@ -604,7 +604,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
             {siteKey && (
               <div className="space-y-1" data-register-turnstile>
                 <div ref={turnstileBox} />
-                {fieldErrors.turnstile_token && <p className="text-[11px] font-semibold text-rose-600">{fieldErrors.turnstile_token}</p>}
+                {fieldErrors.turnstile_token && <p className="text-xs font-semibold text-rose-600">{fieldErrors.turnstile_token}</p>}
               </div>
             )}
 
@@ -623,7 +623,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
               <button
                 type="submit"
                 disabled={isLoading}
-                className="bg-brand hover:bg-brand-hover text-white font-bold py-2.5 px-5 rounded-xl text-xs shadow-md transition-all disabled:opacity-70 cursor-pointer flex items-center gap-2"
+                className="bg-brand hover:bg-brand-hover text-white font-bold py-2.5 px-5 rounded-xl text-xs transition-all disabled:opacity-70 cursor-pointer flex items-center gap-2"
               >
                 {isLoading ? (
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />

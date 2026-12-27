@@ -281,7 +281,7 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
               <OptionCard key={value} type="button" role="radio" aria-checked={mode === value} data-email-mode={value} data-building={building || undefined} disabled={!canSave || building} onClick={() => { setMode(value); setNotice(''); setError(''); }} selected={mode === value} className="text-left rounded-xl border px-4 py-3 transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
                 <span className="flex items-center justify-between gap-2">
                   <span className="block text-sm font-bold text-brand-ink">{title}</span>
-                  {building && <span className="flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800 shrink-0"><Construction size={12} /> En construcción</span>}
+                  {building && <span className="flex items-center gap-1 px-2 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-800 shrink-0"><Construction size={12} /> En construcción</span>}
                 </span>
                 <span className="block text-xs text-slate-500 mt-0.5">{building ? 'Estamos trabajando en esto. Muy pronto tus correos saldrán desde el correo de tu empresa.' : hint}</span>
               </OptionCard>
@@ -489,7 +489,7 @@ export default function MessagingSettings({ canSave, company, part, onDirtyChang
                 <div className="flex-1 min-w-0">
                   <span className="flex items-center gap-2 text-sm font-bold text-slate-800">
                     {n.label}
-                    {n.custom && <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-violet-50 text-violet-700">Texto propio</span>}
+                    {n.custom && <span className="px-1.5 py-0.5 text-xs font-bold rounded bg-violet-50 text-violet-700">Texto propio</span>}
                   </span>
                   <span className="block text-xs text-slate-500 line-clamp-2">{n.when}{n.options.hours ? ` · ${n.options.hours} h antes${n.options.second ? ' y 2 h antes' : ''}` : ''}{n.options.days !== undefined ? ` · ${n.options.days} ${n.options.days === 1 ? 'día' : 'días'} antes` : ''}</span>
                 </div>

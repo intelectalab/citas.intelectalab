@@ -71,17 +71,13 @@ class PublicBooking
 
     public static function savePage(Tenant $tenant, array $values): array
     {
-        $settings = $tenant->settings ?? new TenantSetting(['tenant_id' => $tenant->id]);
-        $stored = $settings->booking_page ?? [];
-
+        $stored = [];
         $stored['title'] = trim((string) ($values['title'] ?? '')) ?: null;
         $stored['description'] = trim((string) ($values['description'] ?? '')) ?: null;
         $stored['show_policies'] = (bool) ($values['show_policies'] ?? true);
         $stored['socials'] = collect(self::SOCIALS)->mapWithKeys(fn ($key) => [$key => trim((string) ($values['socials'][$key] ?? '')) ?: null])->all();
 
-        $settings->setAttribute('booking_page', $stored);
-        $settings->save();
-        $tenant->setRelation('settings', $settings);
+        Microsite::writePage($tenant, fn (array $page) => array_merge($page, $stored));
 
         return self::page($tenant);
     }
@@ -99,16 +95,25 @@ class PublicBooking
 
     public static function storeCover(Tenant $tenant, UploadedFile $file): void
     {
+        Uploads::assertFile($file, 'cover');
+        $bytes = (string) file_get_contents((string) $file->getRealPath());
+        PhotoFiles::read($bytes, 'cover');
         self::removeCover($tenant, false);
-        $extension = strtolower($file->extension() ?: 'jpg');
-        \App\Support\Files::disk()->putFileAs("branding/{$tenant->id}", $file, "booking-cover.{$extension}");
+        PhotoFiles::write($bytes, 'cover', "branding/{$tenant->id}/booking-cover");
         self::bumpCover($tenant);
+    }
+
+    public static function cleanCover(Tenant $tenant): ?string
+    {
+        $path = self::coverPath($tenant->id);
+
+        return $path && !str_ends_with($path, '.webp') ? PhotoFiles::rewrite($path, "branding/{$tenant->id}/booking-cover") : $path;
     }
 
     public static function removeCover(Tenant $tenant, bool $bump = true): void
     {
         if ($path = self::coverPath($tenant->id)) {
-            \App\Support\Files::disk()->delete($path);
+            PhotoFiles::delete($path);
         }
 
         if ($bump) {
@@ -118,12 +123,7 @@ class PublicBooking
 
     private static function bumpCover(Tenant $tenant): void
     {
-        $settings = $tenant->settings ?? new TenantSetting(['tenant_id' => $tenant->id]);
-        $stored = $settings->booking_page ?? [];
-        $stored['cover_version'] = now()->timestamp;
-        $settings->setAttribute('booking_page', $stored);
-        $settings->save();
-        $tenant->setRelation('settings', $settings);
+        Microsite::writePage($tenant, fn (array $page) => array_merge($page, ['cover_version' => now()->timestamp]));
     }
 
     public static function digits(?string $value): string

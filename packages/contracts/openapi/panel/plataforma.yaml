@@ -302,8 +302,73 @@ paths:
       summary: Estado de cada integración de la plataforma y de las empresas
       responses:
         '200': {description: Estado, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformIntegrationStatus'}}}}
+  /admin/integrations/meta-app:
+    get:
+      operationId: getPlatformMetaApp
+      summary: "Aplicación de Meta para conectar WhatsApp, sin mostrar claves"
+      responses:
+        '200': {description: Aplicación de Meta, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformMetaApp'}}}}
+    put:
+      operationId: savePlatformMetaApp
+      summary: Guardar la aplicación de Meta
+      responses:
+        '200': {description: Guardar la aplicación de Meta, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformMetaApp'}}}}
+    delete:
+      operationId: deletePlatformMetaApp
+      summary: Quitar la aplicación de Meta
+      responses:
+        '200': {description: Quitar la aplicación de Meta, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformMetaApp'}}}}
+  /admin/integrations/meta-app/verify-token:
+    post:
+      operationId: newPlatformMetaVerifyToken
+      summary: Crear otra clave de verificación y mostrarla una sola vez
+      responses:
+        '200': {description: Crear otra clave de verificación y mostrarla una sola vez, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformMetaApp'}}}}
+  /admin/whatsapp-connections:
+    get:
+      operationId: getWhatsappConnections
+      summary: Negocios con WhatsApp conectado y cupo semanal de Meta
+      responses:
+        '200': {description: Negocios con WhatsApp conectado y cupo semanal de Meta, content: {application/json: {schema: {$ref: '#/components/schemas/WhatsAppConnections'}}}}
 components:
   schemas:
+    PlatformMetaApp:
+      type: object
+      required: [configured, active, app_id, config_id, secret_saved, coexistence, weekly_limit, limits, webhook_url, verify_token, saved_at]
+      properties:
+        message: {type: string}
+        configured: {type: boolean}
+        active: {type: boolean}
+        app_id: {type: string, nullable: true}
+        config_id: {type: string, nullable: true}
+        secret_saved: {type: boolean}
+        coexistence: {type: boolean}
+        weekly_limit: {type: number}
+        limits:
+          type: array
+          items: {type: number}
+        webhook_url: {type: string}
+        verify_token: {type: string, nullable: true}
+        saved_at: {type: string, nullable: true}
+    WhatsAppConnections:
+      type: object
+      required: [items, week_used, week_limit]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [tenant_id, company, display_phone, connection, state, label, reason]
+            properties:
+              tenant_id: {type: string}
+              company: {type: string}
+              display_phone: {type: string}
+              connection: {type: string, enum: [embedded, manual]}
+              state: {type: string, enum: [disconnected, connected, needs_card, ready, error]}
+              label: {type: string}
+              reason: {type: string, nullable: true}
+        week_used: {type: number}
+        week_limit: {type: number}
     PlatformIntegrations:
       type: object
       required: [ai, captcha, backup_storage, ruc, log]
@@ -703,7 +768,6 @@ components:
         appointments: {type: integer}
         customers: {type: integer}
         failed: {type: integer}
-        whatsapp_percent: {type: number, nullable: true}
         upsell: {type: boolean}
         top: {allOf: [{$ref: '#/components/schemas/LimitUse'}], nullable: true}
     HealthReport:
@@ -713,7 +777,6 @@ components:
         summary: {type: object, required: [high, medium, low, alerts], properties: {high: {type: integer}, medium: {type: integer}, low: {type: integer}, alerts: {type: integer}}}
         alerts: {type: array, items: {$ref: '#/components/schemas/HealthRow'}}
         upsell: {type: array, items: {$ref: '#/components/schemas/HealthRow'}}
-        whatsapp_alert: {type: integer}
         rows: {type: array, items: {$ref: '#/components/schemas/HealthRow'}}
         signals: {type: array, items: {$ref: '#/components/schemas/KeyLabel'}}
         idle_days: {type: integer}
@@ -1043,6 +1106,7 @@ components:
             menu: {type: string, nullable: true}
             soft: {type: string}
             pair: {type: boolean}
+            font: {type: string}
             made_by: {type: string, nullable: true}
             made_by_url: {type: string, nullable: true}
             logo_url: {type: string, nullable: true}
@@ -1072,6 +1136,7 @@ components:
             cards: {type: array, items: {$ref: '#/components/schemas/LookCard'}}
             background: {type: string, enum: [brand, pattern-dots, pattern-grid, pattern-waves, image]}
             panel_side: {type: string, enum: [left, right]}
+            photo_url: {type: string, nullable: true}
             image_url: {type: string, nullable: true}
         maintenance: {allOf: [{$ref: '#/components/schemas/LookMaintenance'}], nullable: true}
     PlatformPublic:

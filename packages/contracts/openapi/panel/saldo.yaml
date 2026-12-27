@@ -145,6 +145,47 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TopupSettings'}
+  /admin/whatsapp-brake:
+    get:
+      operationId: showWhatsAppBrake
+      summary: Freno de emergencia de WhatsApp
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhatsAppBrake'}
+    put:
+      operationId: updateWhatsAppBrake
+      summary: Cambiar el freno para todos los negocios
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhatsAppBrakeInput'}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhatsAppBrake'}
+  /admin/tenants/{tenant}/whatsapp-brake:
+    put:
+      operationId: updateTenantWhatsAppBrake
+      summary: Cambiar el freno de un solo negocio
+      parameters:
+        - {in: path, name: tenant, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhatsAppBrakeInput'}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhatsAppBrake'}
   /admin/message-wallets:
     get:
       operationId: listMessageWallets
@@ -390,6 +431,35 @@ components:
         valid_from: {type: string, nullable: true}
         accept_loss: {type: boolean}
         note: {type: string, nullable: true}
+    WhatsAppBrakeInput:
+      type: object
+      required: [limit]
+      properties:
+        limit: {type: integer, nullable: true}
+    WhatsAppBrake:
+      type: object
+      required: [limit, default, max, exceptions, tenants]
+      properties:
+        limit: {type: integer}
+        default: {type: integer}
+        max: {type: integer}
+        exceptions: {type: array, items: {$ref: '#/components/schemas/WhatsAppBrakeTenant'}}
+        tenants:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: {type: string}
+              name: {type: string}
+    WhatsAppBrakeTenant:
+      type: object
+      required: [id, name, limit, used_today]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        limit: {type: integer}
+        used_today: {type: integer}
     TopupSettings:
       type: object
       required: [enabled, quick, min, max]

@@ -1,161 +1,236 @@
 'use client';
 
-import Badge from '@/app/components/common/Badge';
-import BackLink from '@/app/components/common/BackLink';
-import { ErrorAlert } from '@/app/components/common/Alert';
-import { CustomerLink } from '@/app/components/common/PersonLink';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useAuth } from '@/hooks/useAuth';
-import { Bot, Eye, Hand, Mail, MessageCircle, MessagesSquare } from 'lucide-react';
-import NewEmailDrawer from './NewEmailDrawer';
-import { DataTable, type Column, type MetricCardItem } from '@/app/components/ui/table/DataTable';
-import styles from '@/app/components/ui/table/DataTable.module.css';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Bot, ChartColumn, Mail, MessageCircle, MessagesSquare, Search, Settings2 } from 'lucide-react';
+import BackLink from '@/app/components/common/BackLink';
+import Select from '@/app/components/common/Select';
+import { LoadError, SuccessAlert } from '@/app/components/common/Alert';
+import { inputClass } from '@/app/components/ui/forms/styles';
 import { api } from '@/lib/axios';
 import { apiError } from '@/features/appointments/appointments';
-import { momentOf } from '@/features/sales/sales';
-import { WHATSAPP_BADGES, type WhatsAppConversation, type WhatsAppInbox as InboxData, type WhatsAppStatus } from '../messages';
+import { useAuth } from '@/hooks/useAuth';
 import { useVocabulary } from '@/hooks/useVocabulary';
+import { WHATSAPP_BADGES, type InboxSettings, type WhatsAppConversation as Conversation, type WhatsAppInbox as InboxData } from '../messages';
+import { INBOX, VIEWS, agoOf, filtersFrom, hasFilters, nameOf, queryOf, type InboxFilters } from '../inbox';
+import CategoryTag from './CategoryTag';
+import InboxSettingsDrawer from './InboxSettingsDrawer';
+import NewEmailDrawer from './NewEmailDrawer';
+import { EMPTY_DRAFT } from './InboxComposer';
+import WhatsAppConversation, { type Draft } from './WhatsAppConversation';
 
-type View = 'all' | 'needs_human' | 'unread' | 'open';
+const REFRESH = 20000;
+const headerButton = 'inline-flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold text-brand-ink border border-slate-200 bg-white rounded-xl hover:bg-slate-50 transition-colors';
 
-export const nameOf = (c: WhatsAppConversation) => c.customer?.name ?? c.contact_name ?? (c.channel === 'email' ? c.email ?? '' : `+${c.phone}`);
-
-export const contactOf = (c: WhatsAppConversation) => (c.channel === 'email' ? c.email ?? '' : `+${c.phone}`);
+function Row({ conversation: c, active, query }: { conversation: Conversation; active: boolean; query: string }) {
+  return (
+    <li>
+      <Link
+        href={`${INBOX}/${c.id}${query}`}
+        scroll={false}
+        data-open-conversation={c.id}
+        aria-current={active ? 'true' : undefined}
+        className={`block border-l-4 px-3 py-3 transition-colors ${active ? 'border-brand bg-brand-soft/20' : 'border-transparent hover:bg-slate-50'}`}
+      >
+        <span className="flex items-baseline justify-between gap-2">
+          <span className={`min-w-0 truncate text-sm text-slate-900 ${c.unread > 0 ? 'font-bold' : 'font-semibold'}`}>{nameOf(c)}</span>
+          <span className="shrink-0 text-xs text-slate-500">{agoOf(c.last_message_at)}</span>
+        </span>
+        <span className="mt-0.5 flex items-center gap-2">
+          <span className={`min-w-0 flex-1 truncate text-sm ${c.unread > 0 ? 'font-semibold text-slate-800' : 'text-slate-600'}`}>{c.last ? `${c.last.direction === 'out' ? 'Tú: ' : ''}${c.last.body}` : 'Sin mensajes'}</span>
+          {c.unread > 0 && <span className="shrink-0 min-w-5 rounded-full bg-cta px-1.5 text-center text-xs font-bold text-cta-on"><span className="sr-only">Sin leer: </span>{c.unread}</span>}
+        </span>
+        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          {c.category && <CategoryTag category={c.category} suggested={c.category_suggested} />}
+          {c.status === 'needs_human' && <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800" data-conversation-status={c.status}>{c.status_label}</span>}
+          <span className="text-xs text-slate-500">{c.channel_label}, {c.assignee?.name ?? 'sin responsable'}</span>
+        </span>
+      </Link>
+    </li>
+  );
+}
 
 export default function WhatsAppInbox() {
+  const router = useRouter();
+  const params = useParams<{ id?: string }>();
+  const search = useSearchParams();
   const { hasModule } = useAuth();
   const vocab = useVocabulary();
-  const [rows, setRows] = useState<WhatsAppConversation[] | null>(null);
-  const [status, setStatus] = useState<WhatsAppStatus | null>(null);
-  const [canSettings, setCanSettings] = useState(false);
-  const [canReply, setCanReply] = useState(false);
-  const [email, setEmail] = useState<InboxData['email'] | null>(null);
-  const [writing, setWriting] = useState(false);
-  const [view, setView] = useState<View>('all');
-  const [searchTerm, setSearchTerm] = useState('');
+  const selected = params.id ?? null;
+  const filters = useMemo(() => filtersFrom(search), [search]);
+  const query = queryOf(filters);
+  const [data, setData] = useState<InboxData | null>(null);
+  const [settings, setSettings] = useState<InboxSettings | null>(null);
+  const [term, setTerm] = useState(filters.q);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [more, setMore] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [configuring, setConfiguring] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const pages = useRef(1);
+  const turn = useRef(0);
+  const typed = useRef(filters.q);
+  const waiting = useRef(0);
 
-  const load = useCallback(() => {
-    api.get<InboxData>('/whatsapp/conversations')
-      .then((res) => { setRows(res.data.conversations); setStatus(res.data.status); setCanSettings(Boolean(res.data.can?.settings)); setCanReply(Boolean(res.data.can?.reply)); setEmail(res.data.email ?? null); setError(''); })
-      .catch((err) => setError(apiError(err, 'No se pudieron cargar las conversaciones.')));
-  }, []);
+  const go = useCallback((changes: Partial<InboxFilters>) => {
+    const next = queryOf({ ...filtersFrom(new URLSearchParams(window.location.search)), ...changes });
+    router.replace(`${INBOX}${selected ? `/${selected}` : ''}${next}`, { scroll: false });
+  }, [router, selected]);
+
+  const load = useCallback(async () => {
+    const mine = ++turn.current;
+    const wanted = filtersFrom(new URLSearchParams(query));
+    waiting.current = mine;
+    const base = Object.fromEntries(Object.entries(wanted).filter(([, value]) => value));
+    try {
+      let result: InboxData | null = null;
+      for (let page = 0; page < pages.current; page += 1) {
+        const cursor: string | null = result?.next_cursor ?? null;
+        if (page > 0 && !cursor) break;
+        const res: { data: InboxData } = await api.get<InboxData>('/whatsapp/conversations', { params: { ...base, ...(cursor ? { cursor } : {}) } });
+        const before: Conversation[] = result?.conversations ?? [];
+        const seen = new Set<string>(before.map((c) => c.id));
+        result = { ...res.data, conversations: [...before, ...res.data.conversations.filter((c) => !seen.has(c.id))] };
+      }
+      if (mine === turn.current && result) { setData(result); setError(''); }
+    } catch (err) {
+      if (mine === turn.current) setError(apiError(err, 'No se pudieron cargar las conversaciones.'));
+    } finally {
+      if (waiting.current === mine) waiting.current = 0;
+    }
+  }, [query]);
 
   useEffect(() => {
+    pages.current = 1;
     load();
-    const timer = setInterval(load, 30000);
+    const timer = setInterval(() => { if (!document.hidden && !waiting.current) load(); }, REFRESH);
     return () => clearInterval(timer);
   }, [load]);
 
-  const all = rows ?? [];
-  const term = searchTerm.trim().toLowerCase();
-  const data = all.filter((c) => (view === 'all'
-    || (view === 'needs_human' && c.status === 'needs_human')
-    || (view === 'unread' && c.unread > 0)
-    || (view === 'open' && c.window_open))
-    && (!term || `${nameOf(c)} ${contactOf(c)} ${c.last?.body ?? ''}`.toLowerCase().includes(term)));
+  useEffect(() => {
+    api.get<InboxSettings>('/inbox/settings').then((res) => setSettings(res.data)).catch(() => setSettings(null));
+  }, []);
 
-  const card = (title: string, value: number, icon: React.ReactNode, id: View, color: string, ring: string): MetricCardItem => ({
-    title, value, icon, iconColorClass: color,
-    borderColorClass: view === id ? ring : 'hover:border-slate-300',
-    onClick: () => setView(view === id ? 'all' : id),
-  });
+  useEffect(() => {
+    if (filters.q === typed.current) return;
+    typed.current = filters.q;
+    setTerm(filters.q);
+  }, [filters.q]);
 
-  const metricCards: MetricCardItem[] = [
-    card('Necesitan una persona', all.filter((c) => c.status === 'needs_human').length, <Hand size={18} />, 'needs_human', 'text-amber-600', 'border-amber-500 ring-2 ring-amber-500/20'),
-    card('Sin leer', all.filter((c) => c.unread > 0).length, <MessageCircle size={18} />, 'unread', 'text-sky-600', 'border-sky-500 ring-2 ring-sky-500/20'),
-    card('Se puede responder', all.filter((c) => c.window_open).length, <MessagesSquare size={18} />, 'open', 'text-emerald-600', 'border-emerald-500 ring-2 ring-emerald-500/20'),
-  ];
+  useEffect(() => {
+    if (term.trim() === filters.q) return;
+    const timer = setTimeout(() => { typed.current = term.trim(); go({ q: term.trim() }); }, 350);
+    return () => clearTimeout(timer);
+  }, [term, filters.q, go]);
 
-  const columns: Column<WhatsAppConversation>[] = [
-    {
-      header: vocab.client,
-      cell: (c) => (
-        <div key={`who-${c.id}`} className="text-sm">
-          <span className="block font-semibold text-slate-700">{c.customer ? <CustomerLink id={c.customer.id}>{c.customer.name}</CustomerLink> : <Link href={`/messages/whatsapp/${c.id}`} className={styles.customerName}>{nameOf(c)}</Link>}</span>
-          <span className="block text-xs text-slate-500">{contactOf(c)}{!c.customer ? ' · sin cliente unido' : ''}</span>
-        </div>
-      ),
-    },
-    {
-      header: 'Último mensaje',
-      cell: (c) => (
-        <div key={`last-${c.id}`} className="min-w-0 max-w-md">
-          <Link href={`/messages/whatsapp/${c.id}`} data-open-conversation={c.id} className="block text-sm text-slate-700 truncate hover:text-brand-accent">{c.last ? `${c.last.direction === 'out' ? 'Tú: ' : ''}${c.last.body}` : '—'}</Link>
-          <span className="block text-xs text-slate-500">{c.last_message_at ? momentOf(c.last_message_at) : ''}</span>
-        </div>
-      ),
-    },
-    {
-      header: 'Estado',
-      cell: (c) => (
-        <div key={`status-${c.id}`} className="flex flex-wrap items-center gap-1.5">
-          {c.channel === 'email' && <Badge tone="bg-sky-50 text-sky-700" nowrap>Correo</Badge>}
-          <Badge data-conversation-status={c.status} tone={c.status === 'needs_human' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'} nowrap>{c.status_label}</Badge>
-          {c.unread > 0 && <Badge tone="bg-sky-50 text-sky-700" bold nowrap>{c.unread} sin leer</Badge>}
-        </div>
-      ),
-    },
-    {
-      header: 'Acciones',
-      cell: (c) => (
-        <Link key={`actions-${c.id}`} href={`/messages/whatsapp/${c.id}`} title="Ver la conversación" className="inline-flex p-1.5 text-slate-500 rounded-lg hover:text-brand-ink hover:bg-slate-100 transition-colors">
-          <Eye size={16} />
-        </Link>
-      ),
-    },
-  ];
+  const loadMore = async () => {
+    pages.current += 1;
+    setMore(true);
+    await load();
+    setMore(false);
+  };
+
+  const rows = data?.conversations ?? null;
+  const status = data?.status;
+  const email = data?.email;
+  const connected = !data || status?.state !== 'none' || data.meta || Boolean(email?.ready);
 
   return (
-    <div className="space-y-6 mb-8" data-whatsapp-inbox>
-      <BackLink href="/messages">Mensajes</BackLink>
-      {status && (
-        <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${WHATSAPP_BADGES[status.state]}`} data-whatsapp-state={status.state}>
-          <span className="flex items-center gap-2 text-sm font-semibold"><MessageCircle size={16} /> WhatsApp de tu empresa: {status.label}</span>
-          <span className="flex flex-wrap items-center gap-3">
-            {hasModule('ai_assistant') && <Link href="/messages/assistant" data-open-assistant className="flex items-center gap-1 text-xs font-bold underline underline-offset-2"><Bot size={13} /> Recepcionista con IA</Link>}
-            {canSettings && <Link href="/settings#whatsapp" className="text-xs font-bold underline underline-offset-2">Configurar WhatsApp</Link>}
-          </span>
+    <div className="relative mb-8 space-y-4" data-whatsapp-inbox>
+      <div className={selected ? 'hidden lg:block' : undefined}>
+        {data?.can.all && <BackLink href="/messages">Mensajes enviados</BackLink>}
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold text-brand-ink">Conversaciones</h1>
+            <p className="text-sm text-slate-600">WhatsApp, Instagram, Messenger y correo, con responsable y origen.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {hasModule('ai_assistant') && data?.can.all && <Link href="/messages/assistant" data-open-assistant className={headerButton}><Bot size={15} /> Recepcionista con IA</Link>}
+            {email?.outbound && data?.can.reply && <button type="button" data-action="new-email" onClick={() => setWriting(true)} className={headerButton}><Mail size={15} /> Escribir un correo</button>}
+            {data?.can.sources && <Link href="/messages/origen" data-open-sources className={headerButton}><ChartColumn size={15} /> De dónde llegan</Link>}
+            {data?.can.edit && <button type="button" data-open-inbox-settings onClick={() => { setNotice(''); setConfiguring(true); }} className={headerButton}><Settings2 size={15} /> Categorías y reparto</button>}
+          </div>
+        </div>
+      </div>
+
+      {status && status.state !== 'ok' && data?.can.settings && (
+        <div className={`flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${selected ? 'hidden lg:flex' : 'flex'} ${WHATSAPP_BADGES[status.state]}`} data-whatsapp-state={status.state}>
+          <span className="flex items-center gap-2 text-sm font-semibold"><MessageCircle size={16} className="shrink-0" /> WhatsApp de tu empresa: {status.label}</span>
+          <Link href="/settings#whatsapp" className="text-xs font-bold underline underline-offset-2">Configurar los canales</Link>
         </div>
       )}
-      {email?.ready && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3" data-email-inbox={email.inbound ? 'inbound' : 'outbound'}>
-          <span className="flex items-start gap-2 text-sm text-slate-600">
-            <Mail size={16} className="mt-0.5 shrink-0 text-sky-600" />
-            {!email.outbound
-              ? 'Conecta el correo de tu empresa para escribirle a tus clientes desde aquí.'
-              : email.inbound
-                ? 'Cuando un cliente responde un correo, su respuesta llega a esta bandeja.'
-                : 'Puedes escribir correos desde aquí. Por ahora, las respuestas de los clientes llegan al correo de tu empresa.'}
-          </span>
-          {email.outbound && canReply && (
-            <button type="button" data-action="new-email" onClick={() => setWriting(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-brand hover:bg-brand-hover rounded-xl transition-colors">
-              <Mail size={14} /> Escribir un correo
-            </button>
-          )}
-          {!email.outbound && canSettings && <Link href="/settings#correo" className="text-xs font-bold underline underline-offset-2 text-slate-700">Conectar el correo</Link>}
+
+      <SuccessAlert message={notice} />
+      <LoadError message={error} onRetry={load} />
+
+      <div className={`space-y-3 ${selected ? 'hidden lg:block' : ''}`}>
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Qué conversaciones ver">
+          {VIEWS.map((view) => {
+            const on = filters.view === view.id;
+            return (
+              <button key={view.id} type="button" data-view={view.id} aria-pressed={on} onClick={() => go({ view: view.id })} className={`shrink-0 whitespace-nowrap rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition-colors ${on ? 'border-brand bg-brand text-white' : 'border-slate-200 bg-white text-brand-ink hover:bg-slate-50'}`}>
+                {view.label} {data ? data.counts[view.id] : ''}
+              </button>
+            );
+          })}
         </div>
-      )}
-      <ErrorAlert message={error} />
-      <DataTable<WhatsAppConversation>
-        title="Conversaciones"
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        sortOptions={[
-          { id: 'last', label: 'Más recientes', type: 'date', value: (c) => c.last_message_at },
-          { id: 'name', label: vocab.client, value: (c) => nameOf(c) },
-        ]}
-        columns={columns}
-        data={data}
-        getItemKey={(c) => c.id}
-        entityLabel={data.length === 1 ? 'conversación' : 'conversaciones'}
-        metricCards={metricCards}
-      />
-      {rows && all.length === 0 && (
-        <p className="text-sm text-slate-500 px-1">Aún no hay conversaciones. Aparecen aquí cuando un cliente le escribe al WhatsApp de tu empresa.</p>
-      )}
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+          <div className="relative col-span-2 lg:col-span-1">
+            <Search size={15} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <input type="text" aria-label="Buscar una conversación" placeholder="Nombre o celular" maxLength={80} value={term} onChange={(e) => setTerm(e.target.value)} className={`${inputClass} pl-9`} />
+          </div>
+          <Select ariaLabel="Categoría" placeholder="Todas las categorías" value={filters.category_id} options={(settings?.categories ?? []).map((c) => ({ value: c.id, label: c.name }))} onChange={(e) => go({ category_id: String(e.target.value) })} />
+          <Select ariaLabel="Origen" placeholder="Cualquier origen" value={filters.source} options={settings?.sources ?? []} onChange={(e) => go({ source: String(e.target.value) })} />
+          <Select ariaLabel="Canal" placeholder="Todos los canales" value={filters.channel} options={settings?.channels ?? []} onChange={(e) => go({ channel: String(e.target.value) })} />
+          <Select ariaLabel="Responsable" placeholder="Todo el equipo" value={filters.assigned_to} options={(settings?.team ?? []).map((p) => ({ value: p.id, label: p.name }))} onChange={(e) => go({ assigned_to: String(e.target.value) })} />
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white lg:grid lg:h-[max(42rem,calc(100dvh-19rem))] lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)]">
+        <div className={`min-h-0 border-slate-200 lg:flex lg:flex-col lg:border-r ${selected ? 'hidden' : ''}`}>
+          <div className="min-h-0 flex-1 overflow-y-auto" tabIndex={0} role="region" aria-label="Lista de conversaciones">
+            {rows && rows.length > 0 && <ul className="divide-y divide-slate-100">{rows.map((c) => <Row key={c.id} conversation={c} active={c.id === selected} query={query} />)}</ul>}
+            {!rows && !error && <p className="p-5 text-sm text-slate-500" role="status">Cargando...</p>}
+            {rows && rows.length === 0 && (
+              <div className="space-y-2 p-5 text-sm text-slate-600" data-empty-inbox>
+                <p>{hasFilters(filters) ? 'Ninguna conversación coincide con lo que elegiste.' : filters.view !== 'all' ? 'No hay conversaciones aquí.' : `Aún no hay conversaciones. Aparecen cuando ${vocab.pick('client', 'un', 'una')} ${vocab.client.toLowerCase()} le escribe a tu negocio.`}</p>
+                {hasFilters(filters) && <button type="button" onClick={() => { setTerm(''); go({ category_id: '', source: '', assigned_to: '', channel: '', q: '' }); }} className="font-semibold text-brand-accent underline underline-offset-2">Quitar los filtros</button>}
+                {!connected && data?.can.settings && <Link href="/settings#whatsapp" className="font-semibold text-brand-accent underline underline-offset-2">Conectar un canal</Link>}
+              </div>
+            )}
+            {data?.next_cursor && <button type="button" data-more disabled={more} onClick={loadMore} className="w-full border-t border-slate-100 px-3 py-3 text-sm font-semibold text-brand-ink hover:bg-slate-50 disabled:opacity-50">{more ? 'Cargando...' : 'Ver más conversaciones'}</button>}
+          </div>
+        </div>
+        {selected ? (
+          <WhatsAppConversation
+            key={selected}
+            id={selected}
+            back={`${INBOX}${query}`}
+            settings={settings}
+            draft={drafts[selected]}
+            onDraft={(change) => setDrafts((current) => ({ ...current, [selected]: change(current[selected] ?? EMPTY_DRAFT) }))}
+            onChanged={load}
+          />
+        ) : (
+          <div className="hidden place-content-center gap-2 p-8 text-center text-sm text-slate-600 lg:grid">
+            <MessagesSquare size={28} aria-hidden="true" className="mx-auto text-slate-500" />
+            Elige una conversación para leerla y responder.
+          </div>
+        )}
+      </div>
+
       <NewEmailDrawer isOpen={writing} onClose={() => setWriting(false)} />
+      {settings && (
+        <InboxSettingsDrawer
+          isOpen={configuring}
+          settings={settings}
+          onClose={() => setConfiguring(false)}
+          onSaved={(saved) => { setSettings(saved); setConfiguring(false); setNotice('Guardado: categorías, respuestas rápidas y reparto.'); load(); }}
+        />
+      )}
+      <p className="sr-only" aria-live="polite">{rows ? `${rows.length} conversaciones a la vista` : ''}</p>
     </div>
   );
 }

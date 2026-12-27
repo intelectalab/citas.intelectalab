@@ -14,7 +14,8 @@ export interface paths {
         /** Automatizaciones de la empresa con resultados, cupones, variables e historial */
         get: operations["automationsBoard"];
         put?: never;
-        post?: never;
+        /** Crea una automatización propia, apagada */
+        post: operations["createAutomation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28,9 +29,130 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Automatización con sus pasos */
+        get: operations["showAutomation"];
         /** Enciende, apaga o cambia una automatización y devuelve el tablero con un mensaje */
         put: operations["updateAutomation"];
+        post?: never;
+        /** Borra una automatización propia */
+        delete: operations["deleteAutomation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Con qué puede empezar, pasos, condiciones, plantillas y equipo */
+        get: operations["automationFlowOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Personas y costo aproximado del mes */
+        post: operations["estimateAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automation}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Guarda los pasos, la enciende o la apaga */
+        put: operations["saveAutomation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automation}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resultados del mes y personas en cada paso */
+        get: operations["automationStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automation}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recorre la automatización solo con quien la prueba */
+        post: operations["testAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tareas del equipo */
+        get: operations["teamTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Marca una tarea como hecha o la pasa a otra persona */
+        put: operations["updateTeamTask"];
         post?: never;
         delete?: never;
         options?: never;
@@ -43,6 +165,8 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AutomationsPayload: {
+            flows: boolean;
+            cost: components["schemas"]["AutomationsCost"];
             items: components["schemas"]["AutomationItem"][];
             types: {
                 key: components["schemas"]["AutomationType"];
@@ -117,6 +241,10 @@ export interface components {
             };
         };
         AutomationItem: {
+            inside: number;
+            steps: number | null;
+            cost: components["schemas"]["CostPair"] | null;
+            from_notice: string | null;
             id: string;
             /** @enum {string} */
             origin: "base" | "custom" | "message" | "survey";
@@ -154,6 +282,217 @@ export interface components {
         AutomationKey: "birthday" | "loyal" | "inactive" | "first_visit" | "no_show" | "appointment_cancelled" | "package_low" | "membership_expiring" | "vip";
         /** @enum {string} */
         AutomationChannel: "email" | "whatsapp" | "both";
+        CostPair: {
+            whatsapp: string | null;
+            email: string | null;
+        };
+        AutomationsCost: {
+            whatsapp: string | null;
+            email: string | null;
+            approximate: boolean;
+            days: number;
+        };
+        Named: {
+            id: string;
+            name: string;
+        };
+        Choice: {
+            key: string;
+            label: string;
+        };
+        FlowStep: {
+            id?: string;
+            /** @enum {string} */
+            type: "wait" | "send" | "stop_if" | "only_if" | "task" | "tag" | "next";
+            /** @enum {string} */
+            mode?: "for" | "appointment";
+            minutes?: number;
+            /** @enum {string} */
+            direction?: "before" | "after";
+            channel?: components["schemas"]["AutomationChannel"];
+            /** @enum {string} */
+            purpose?: "promo" | "notice";
+            subject?: string;
+            body?: string;
+            coupon_id?: string | null;
+            template?: {
+                name: string;
+                language: string;
+                params: string[];
+            } | null;
+            what?: string;
+            value?: number;
+            condition?: components["schemas"]["CustomerCondition"];
+            title?: string;
+            assigned_to?: string | null;
+            due_hours?: number;
+            /** @enum {string} */
+            action?: "add" | "remove";
+            tag_id?: string;
+        };
+        CustomerCondition: {
+            field: string;
+            op: string;
+            value: string | number | boolean;
+        };
+        ConditionField: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            kind: "number" | "money" | "service" | "professional" | "source" | "boolean";
+            ops: components["schemas"]["Choice"][];
+            options: components["schemas"]["Choice"][];
+        };
+        FlowConfig: {
+            days?: number;
+            amount?: number;
+            /** @enum {string} */
+            unit?: "hours" | "days";
+            visits?: number;
+            service_ids?: string[];
+            tag_id?: string;
+        };
+        FlowTrigger: {
+            key: string;
+            label: string;
+            when: string;
+            type: components["schemas"]["AutomationType"];
+            about: string | null;
+            notice: boolean;
+            repeat: number;
+            /** @enum {string|null} */
+            needs: "services" | "tag" | null;
+            field: {
+                /** @enum {string} */
+                key: "days" | "amount" | "visits";
+                label: string;
+                default: number;
+                min: number;
+                max: number;
+                unit: boolean;
+            } | null;
+        };
+        FlowOptions: {
+            triggers: components["schemas"]["FlowTrigger"][];
+            step_types: components["schemas"]["Choice"][];
+            stops: {
+                key: string;
+                label: string;
+                about: string | null;
+            }[];
+            conditions: components["schemas"]["ConditionField"][];
+            variables: {
+                [key: string]: {
+                    key: string;
+                    token: string;
+                    label: string;
+                }[];
+            };
+            services: components["schemas"]["Named"][];
+            tags: components["schemas"]["Named"][];
+            staff: components["schemas"]["Named"][];
+            coupons: {
+                id: string;
+                code: string;
+                description: string | null;
+            }[];
+            templates: {
+                name: string;
+                language: string;
+                body: string;
+            }[];
+            whatsapp: boolean;
+            email: boolean;
+            hours: {
+                from: number;
+                until: number;
+            };
+            max_steps: number;
+            max_custom: number;
+            inactive_days: number;
+        };
+        FlowProblem: {
+            index: number | null;
+            message: string;
+        };
+        AutomationFlow: {
+            id: string;
+            name: string;
+            custom: boolean;
+            by_steps: boolean;
+            trigger_event: string;
+            trigger_label: string;
+            when: string;
+            about: string | null;
+            conditions: components["schemas"]["FlowConfig"];
+            condition: number | null;
+            steps: components["schemas"]["FlowStep"][];
+            active: boolean;
+            repeat_days: number;
+            version: number;
+            inside: number;
+            replaces: string | null;
+            problem: components["schemas"]["FlowProblem"] | null;
+            enabled_at: string | null;
+            message?: string;
+        };
+        FlowEstimate: {
+            people: number;
+            approximate: boolean;
+            steps: {
+                step: number;
+                people: number;
+                unit: string | null;
+                /** @enum {string|null} */
+                channel: "email" | "whatsapp" | null;
+            }[];
+            whatsapp: string | null;
+            email: string | null;
+        };
+        FlowStats: {
+            entered: number;
+            read: number;
+            booked: number;
+            sales: string;
+            cost: components["schemas"]["CostPair"];
+            inside: number;
+            booked_days: number;
+            steps: {
+                step: number;
+                reached: number;
+                waiting: number;
+            }[];
+            stopped: {
+                reason: string;
+                label: string;
+                total: number;
+            }[];
+        };
+        FlowTestStarted: {
+            started: boolean;
+            email: string | null;
+            phone: string | null;
+        };
+        TeamTask: {
+            id: string;
+            title: string;
+            customer: components["schemas"]["Named"] | null;
+            assigned_to: components["schemas"]["Named"] | null;
+            automation: string | null;
+            due_at: string | null;
+            done_at: string | null;
+            done_by: string | null;
+            overdue: boolean;
+            can_edit: boolean;
+        };
+        TeamTasks: {
+            items: components["schemas"]["TeamTask"][];
+        };
+        TeamTaskSaved: {
+            id: string;
+            done_at: string | null;
+            assigned_to: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -183,6 +522,48 @@ export interface operations {
             };
         };
     };
+    createAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationFlow"];
+                };
+            };
+        };
+    };
+    showAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationFlow"];
+                };
+            };
+        };
+    };
     updateAutomation: {
         parameters: {
             query?: never;
@@ -201,6 +582,174 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AutomationsPayload"];
+                };
+            };
+        };
+    };
+    deleteAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    automationFlowOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowOptions"];
+                };
+            };
+        };
+    };
+    estimateAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowEstimate"];
+                };
+            };
+        };
+    };
+    saveAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationFlow"];
+                };
+            };
+        };
+    };
+    automationStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowStats"];
+                };
+            };
+        };
+    };
+    testAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowTestStarted"];
+                };
+            };
+        };
+    };
+    teamTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamTasks"];
+                };
+            };
+        };
+    };
+    updateTeamTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamTaskSaved"];
                 };
             };
         };

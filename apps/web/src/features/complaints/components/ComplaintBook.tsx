@@ -100,7 +100,7 @@ export default function ComplaintBook({ code }: { code?: string }) {
       <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
         {([['Razón social', issuer?.legal_name], ['RUC', issuer?.tax_id], ['Dirección', issuer?.address]] as [string, string | null | undefined][]).map(([label, value]) => (
           <div key={label} className="rounded-xl bg-slate-50 px-3 py-2">
-            <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</dt>
+            <dt className="text-xs font-bold text-slate-500">{label}</dt>
             <dd className="font-semibold text-slate-800">{value || '—'}</dd>
           </div>
         ))}

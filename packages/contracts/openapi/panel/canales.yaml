@@ -59,6 +59,46 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WhatsAppResult'
+  /integrations/whatsapp/signup:
+    get:
+      operationId: openWhatsappSignup
+      summary: Empezar la conexión con la ventana de Meta
+      responses:
+        '200': {description: Empezar la conexión con la ventana de Meta, content: {application/json: {schema: {$ref: '#/components/schemas/WhatsAppSignup'}}}}
+    post:
+      operationId: finishWhatsappSignup
+      summary: Terminar la conexión con la ventana de Meta
+      responses:
+        '200': {description: Terminar la conexión con la ventana de Meta, content: {application/json: {schema: {$ref: '#/components/schemas/WhatsAppConnectionState'}}}}
+  /integrations/whatsapp/pin:
+    post:
+      operationId: sendWhatsappPin
+      summary: Enviar el PIN que ya tenía el número
+      responses:
+        '200': {description: Enviar el PIN que ya tenía el número, content: {application/json: {schema: {$ref: '#/components/schemas/WhatsAppConnectionState'}}}}
+  /integrations/whatsapp/state:
+    get:
+      operationId: getWhatsappState
+      summary: Estado de la conexión de WhatsApp y pasos que faltan
+      responses:
+        '200': {description: Estado de la conexión de WhatsApp y pasos que faltan, content: {application/json: {schema: {$ref: '#/components/schemas/WhatsAppConnectionState'}}}}
+  /automations/recipes:
+    get:
+      operationId: getAutomationRecipes
+      summary: "Automatizaciones listas para usar, según el rubro"
+      responses:
+        '200': {description: Listas para usar, content: {application/json: {schema: {$ref: '#/components/schemas/AutomationRecipes'}}}}
+  /messaging/whatsapp/templates/starters:
+    get:
+      operationId: getWhatsappStarters
+      summary: Plantillas listas para revisar
+      responses:
+        '200': {description: Plantillas listas para revisar, content: {application/json: {schema: {$ref: '#/components/schemas/WhatsAppStarterTemplates'}}}}
+    post:
+      operationId: submitWhatsappStarter
+      summary: Enviar una plantilla revisada
+      responses:
+        '200': {description: Enviar una plantilla revisada, content: {application/json: {schema: {$ref: '#/components/schemas/WhatsAppStarterResult'}}}}
   /messaging/whatsapp/templates:
     get:
       operationId: getMessagingWhatsappTemplates
@@ -1317,8 +1357,11 @@ components:
           type: string
         config:
           type: object
-          required: [provider, phone_number_id, business_account_id, display_phone, token_saved, app_secret_saved, verify_token, templates, tested_at, test_message, saved_at]
+          required: [provider, connection, phone_number_id, business_account_id, display_phone, token_saved, app_secret_saved, verify_token, templates, tested_at, test_message, saved_at]
           properties:
+            connection:
+              type: string
+              enum: [embedded, manual]
             provider:
               type: string
               enum: [simulated, cloud, "360dialog"]
@@ -1413,9 +1456,138 @@ components:
           type: string
         language:
           type: string
+    WhatsAppSignup:
+      type: object
+      required: [app_id, config_id, state, graph_version, version, coexistence]
+      properties:
+        app_id: {type: string}
+        config_id: {type: string}
+        state: {type: string}
+        graph_version: {type: string}
+        version: {type: string}
+        coexistence: {type: boolean}
+    WhatsAppConnectionState:
+      type: object
+      required: [available, state, label, display_phone, connection, message, needs_pin, pin_phone, test_waiting, card_url, steps]
+      properties:
+        available: {type: boolean}
+        state: {type: string, enum: [disconnected, connected, needs_card, ready, error]}
+        label: {type: string}
+        display_phone: {type: string}
+        connection: {type: string, enum: [embedded, manual]}
+        message: {type: string}
+        needs_pin: {type: boolean}
+        pin_phone: {type: string, nullable: true}
+        test_waiting: {type: boolean}
+        card_url: {type: string}
+        steps:
+          type: array
+          items:
+            type: object
+            required: [key, label, hint, done]
+            properties:
+              key: {type: string, enum: [connect, card, test]}
+              label: {type: string}
+              hint: {type: string}
+              done: {type: boolean}
+    WhatsAppStarterTemplate:
+      type: object
+      required: [key, label, when, category, category_label, name, body, tokens, template]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        when: {type: string}
+        category: {type: string, enum: [UTILITY, MARKETING]}
+        category_label: {type: string}
+        name: {type: string}
+        body: {type: string}
+        tokens:
+          type: array
+          items:
+            type: object
+            required: [token, label, example]
+            properties:
+              token: {type: string}
+              label: {type: string}
+              example: {type: string}
+        template:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/CatalogTemplate'
+    WhatsAppStarterTemplates:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WhatsAppStarterTemplate'
+    AutomationRecipe:
+      type: object
+      required: [key, group, name, about, trigger, needs_coupon, notes, created, template_state, templates, steps]
+      properties:
+        key: {type: string}
+        group: {type: string, enum: [citas, volver, fidelizar, cobros, opiniones]}
+        name: {type: string}
+        about: {type: string}
+        trigger: {type: string}
+        needs_coupon: {type: boolean}
+        notes: {type: string, nullable: true}
+        created:
+          type: object
+          nullable: true
+          required: [id, active]
+          properties:
+            id: {type: string}
+            active: {type: boolean}
+        template_state: {type: string, enum: [email, missing, pending, ready]}
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/WhatsAppStarterTemplate'
+        steps:
+          type: array
+          items:
+            type: object
+            required: [type, text]
+            properties:
+              type: {type: string, enum: [wait, send, stop_if, only_if, task, tag, next]}
+              text: {type: string}
+    AutomationRecipes:
+      type: object
+      required: [items, whatsapp, coupons]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutomationRecipe'
+        whatsapp: {type: boolean}
+        coupons:
+          type: array
+          items:
+            type: object
+            required: [id, code]
+            properties:
+              id: {type: string}
+              code: {type: string}
+    WhatsAppStarterResult:
+      type: object
+      required: [message, item, items, catalog]
+      properties:
+        message: {type: string}
+        item:
+          $ref: '#/components/schemas/WhatsAppStarterTemplate'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WhatsAppStarterTemplate'
+        catalog:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogTemplate'
     CatalogTemplate:
       type: object
-      required: [id, name, language, status, status_label, category, body, params, reason, submitted_at, synced_at]
+      required: [id, name, language, status, status_label, category, body, params, reason, reason_label, submitted_at, synced_at]
       properties:
         id:
           type: string
@@ -1436,6 +1608,9 @@ components:
         params:
           type: number
         reason:
+          type: string
+          nullable: true
+        reason_label:
           type: string
           nullable: true
         submitted_at:

@@ -288,6 +288,7 @@ components:
                 menu: {type: string}
                 soft: {type: string}
                 pair: {type: boolean}
+                font: {type: string}
             logo:
               type: string
               nullable: true
@@ -637,6 +638,7 @@ components:
                 menu: {type: string}
                 soft: {type: string}
                 pair: {type: boolean}
+                font: {type: string}
             logo:
               type: string
               nullable: true
@@ -780,6 +782,7 @@ components:
                 menu: {type: string}
                 soft: {type: string}
                 pair: {type: boolean}
+                font: {type: string}
             slug:
               type: string
         contact:

@@ -28,7 +28,7 @@ export default function ReceiptButton({ path }: { path: string }) {
   };
 
   return (
-    <button type="button" data-receipt onClick={download} disabled={busy} title={failed ? 'No se pudo descargar. Inténtalo de nuevo.' : 'Descargar la constancia de pago (PDF)'} aria-label="Descargar constancia" className={`inline-flex items-center gap-1 text-[11px] font-bold ${failed ? 'text-red-600' : 'text-brand-accent hover:text-brand-ink'} disabled:opacity-60`}>
+    <button type="button" data-receipt onClick={download} disabled={busy} title={failed ? 'No se pudo descargar. Inténtalo de nuevo.' : 'Descargar la constancia de pago (PDF)'} aria-label="Descargar constancia" className={`inline-flex items-center gap-1 text-xs font-bold ${failed ? 'text-red-600' : 'text-brand-accent hover:text-brand-ink'} disabled:opacity-60`}>
       {busy ? <Loader2 size={13} className="animate-spin" /> : <FileDown size={13} />} {failed ? 'Reintentar' : 'Constancia'}
     </button>
   );

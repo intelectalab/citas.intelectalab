@@ -93,7 +93,7 @@ export default function WhatsAppTemplatesCatalog({ info, canSave, simulated, onC
                 <Badge tone={TEMPLATE_TONES[t.status] ?? TEMPLATE_TONES.UNKNOWN} nowrap data-template-status={t.status}>{t.status_label}</Badge>
               </div>
               {t.body && <p className="text-xs text-slate-600 whitespace-pre-line">{t.body}</p>}
-              {t.reason && <p className="text-xs text-rose-700">Motivo de Meta: {t.reason}</p>}
+              {t.reason && <p className="text-xs text-rose-700">Motivo de Meta: {t.reason_label ?? t.reason}</p>}
             </li>
           )}
         />

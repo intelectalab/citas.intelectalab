@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Sin conexión</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: Canvas; color: CanvasText; font-family: system-ui, sans-serif; line-height: 1.45; color-scheme: light dark; }
+    main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+    h2 { font-size: 1.1rem; margin: 1.5rem 0 .25rem; }
+    p { margin: .25rem 0; }
+    small { opacity: .8; }
+    ul { list-style: none; margin: .75rem 0 0; padding: 0; }
+    li { display: grid; grid-template-columns: 4rem 1fr; gap: .75rem; padding: .75rem 0; border-top: 1px solid GrayText; overflow-wrap: anywhere; }
+    li b { display: block; }
+    button { margin-top: 1rem; padding: .7rem 1.2rem; border: 1px solid GrayText; border-radius: .75rem; background: ButtonFace; color: ButtonText; font: inherit; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>No hay conexión a internet</h1>
+    <p id="mensaje">Revisa tu conexión e inténtalo otra vez.</p>
+    <button type="button" id="reintentar">Intentar otra vez</button>
+    <section id="agenda" hidden>
+      <h2 id="titulo">Citas de hoy</h2>
+      <small id="hora"></small>
+      <ul id="lista"></ul>
+    </section>
+  </main>
+  <script src="/sin-conexion.js"></script>
+</body>
+</html>

@@ -51,7 +51,7 @@ it('los ajustes y el blog de la consola siguen el contrato', function () {
     $this->assertContrato($this->deleteJson("/api/admin/web/posts/{$id}/cover")->assertOk()->json(), 'sitio', 'AdminPostItem');
 
     $lista = $this->getJson('/api/admin/web/posts')->assertOk()->json();
-    expect($lista['items'])->toHaveCount(1);
+    expect($lista['items'])->toHaveCount(1 + 5);
     $this->assertContrato($lista, 'sitio', 'AdminPostsList');
 });
 

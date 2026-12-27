@@ -39,7 +39,7 @@ class WebLeads
         'otro'      => 'Otro',
     ];
 
-    public const PAGES = ['home', 'pricing', 'business', 'blog', 'post', 'legal', 'signup'];
+    public const PAGES = ['home', 'pricing', 'business', 'blog', 'post', 'legal', 'signup', 'demo'];
 
     public static function cleanUtm(mixed $utm): array
     {

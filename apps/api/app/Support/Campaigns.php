@@ -3,9 +3,7 @@
 namespace App\Support;
 
 use App\Enums\AppointmentStatus;
-use App\Models\Customer;
 use App\Models\Tenant;
-use App\Models\User;
 use App\Support\Backups\Restorer;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -44,7 +42,7 @@ class Campaigns
     public const CHANNELS = [
         'email'    => 'Correo',
         'whatsapp' => 'WhatsApp',
-        'both'     => 'Correo y WhatsApp',
+        'both'     => 'WhatsApp y, si no tiene, correo',
     ];
 
     public const WA_VARIABLES = [
@@ -70,11 +68,36 @@ class Campaigns
         'no_consent'    => 'No aceptó recibir promociones por WhatsApp.',
     ];
 
+    public const EXCLUDED = [
+        'no_consent' => 'Sin permiso para recibir promociones',
+        'no_contact' => 'Sin correo o celular',
+        'recent'     => 'Recibió otra promoción hace poco',
+        'has_next'   => 'Ya tiene una cita',
+    ];
+
+    private const EXCLUDED_TEXT = [
+        'recent'   => 'Recibió otra promoción en los últimos días.',
+        'has_next' => 'Ya tiene una próxima cita.',
+    ];
+
+    public const RECENT_DAYS = 7;
+
+    public static function target(object $campaign): array
+    {
+        $json = fn ($value) => is_string($value) ? (array) json_decode($value, true) : (array) $value;
+
+        return $json($campaign->segment) + [
+            'conditions' => $json($campaign->conditions ?? []),
+            'exclusions' => $json($campaign->exclusions ?? []),
+            'unread_of'  => $campaign->resent_from ?? null,
+        ];
+    }
+
     public static function channelsOf(?string $channel): array
     {
         return match ($channel) {
             'whatsapp' => ['whatsapp'],
-            'both'     => ['email', 'whatsapp'],
+            'both'     => ['whatsapp', 'email'],
             default    => ['email'],
         };
     }
@@ -226,6 +249,16 @@ class Campaigns
             default          => $query,
         };
 
+        if (!empty($segment['conditions'])) {
+            CustomerConditions::apply($query, $segment['conditions']);
+        }
+
+        if (!empty($segment['unread_of'])) {
+            $query->whereExists(fn ($q) => $q->select(DB::raw(1))->from('marketing_campaign_recipients as ur')->join('messages as um', 'um.id', '=', 'ur.message_id')
+                ->whereColumn('ur.customer_id', 'c.id')->where('ur.marketing_campaign_id', $segment['unread_of'])
+                ->whereIn('um.status', ['sent', 'simulated', 'delivered'])->whereNull('ur.opened_at')->whereNull('ur.clicked_at'));
+        }
+
         if (!empty($segment['only_branch'])) {
             $query->whereExists(fn ($q) => $q->select(DB::raw(1))->from('appointments as b')->whereColumn('b.customer_id', 'c.id')
                 ->where('b.branch_id', $segment['only_branch'])->where('b.status', '!=', AppointmentStatus::Cancelled)
@@ -248,55 +281,107 @@ class Campaigns
                 ->leftJoin('customer_consents as cv', fn ($j) => $j->on('cv.customer_id', '=', 'c.id')->where('cv.channel', '=', 'whatsapp'));
         }
 
-        $rows = $query->get(array_merge(['c.id', 'c.email', 'c.phone', 'cc.granted', 'cc.source'], $withWhatsApp ? ['cw.granted as wa_granted', 'cw.source as wa_source', 'cv.granted as wa_notices', 'cv.revoked_at as wa_revoked_at'] : []));
+        $exclusions = $segment['exclusions'] ?? [];
+        $recentDays = (int) ($exclusions['recent_days'] ?? 0);
+
+        if ($recentDays > 0) {
+            $query->selectSub(DB::table('messages as pm')->selectRaw('count(*)')->whereColumn('pm.customer_id', 'c.id')
+                ->where(fn ($q) => $q->whereIn('pm.kind', Promotions::KINDS)->orWhereIn('pm.entity_type', Promotions::ENTITIES))
+                ->whereNotIn('pm.status', ['cancelled', 'not_sent', 'failed'])
+                ->when($segment['unread_of'] ?? null, fn ($q, $id) => $q->whereRaw('pm.entity_id IS DISTINCT FROM ?', [$id]))
+                ->whereRaw('coalesce(pm.sent_at, pm.created_at) >= ?', [now()->subDays($recentDays)->toIso8601String()]), 'recent_promos');
+        }
+
+        if (!empty($exclusions['has_next'])) {
+            $query->selectSub(DB::table('appointments as na')->selectRaw('count(*)')->whereColumn('na.customer_id', 'c.id')
+                ->whereIn('na.status', [AppointmentStatus::Pending, AppointmentStatus::Confirmed])->where('na.starts_at', '>', now()->toIso8601String()), 'next_appointments');
+        }
+
+        $rows = $query->addSelect(array_merge(['c.id', 'c.email', 'c.phone', 'cc.granted', 'cc.source'], $withWhatsApp ? ['cw.granted as wa_granted', 'cw.source as wa_source', 'cv.granted as wa_notices', 'cv.revoked_at as wa_revoked_at'] : []))->get();
 
         $connected = $withWhatsApp && WhatsApp::connected($tenant->id);
         $counts = [];
         $ids = [];
-        $reach = [];
+        $people = [];
+        $skipped = [];
+        $excluded = array_fill_keys(array_keys(self::EXCLUDED), 0);
 
         foreach ($channels as $one) {
-            $keys = array_merge(['eligible'], array_keys($one === 'email' ? self::EMAIL_REASONS : self::WA_REASONS));
+            $keys = array_merge(['eligible'], array_keys($one === 'email' ? self::EMAIL_REASONS : self::WA_REASONS), $exclusions ? array_keys(self::EXCLUDED_TEXT) : []);
             $counts[$one] = array_fill_keys($keys, 0);
             $ids[$one] = array_fill_keys($keys, []);
         }
 
         foreach ($rows as $row) {
-            foreach ($channels as $one) {
-                $reason = $one === 'email'
-                    ? match (true) {
-                        !$row->email || !filter_var(trim($row->email), FILTER_VALIDATE_EMAIL) => 'no_email',
-                        !$row->granted => 'no_consent',
-                        default => 'eligible',
-                    }
-                    : match (true) {
-                        !$connected => 'not_connected',
-                        WhatsApp::phone($row->phone) === '' => 'no_phone',
-                        $row->wa_notices === false && $row->wa_revoked_at !== null => 'unsubscribed',
-                        (bool) $row->wa_granted => 'eligible',
-                        in_array($row->wa_source, Promotions::WITHDRAWN, true), $row->granted === false && $row->source === 'unsubscribe' => 'unsubscribed',
-                        default => 'no_consent',
-                    };
+            $held = match (true) {
+                ($row->recent_promos ?? 0) > 0     => 'recent',
+                ($row->next_appointments ?? 0) > 0 => 'has_next',
+                default                            => null,
+            };
+            $reasons = [];
+            $permitted = false;
 
+            foreach ($channels as $one) {
+                $reason = $one === 'email' ? self::emailReason($row) : self::whatsappReason($row, $connected);
+                $permitted = $permitted || ($one === 'email' ? (bool) $row->granted : self::whatsappReason($row, true, true) === 'eligible');
+                $reason = $reason === 'eligible' && $held ? $held : $reason;
                 $counts[$one][$reason]++;
                 $ids[$one][$reason][] = $row->id;
+                $reasons[$one] = $reason;
 
                 if ($reason === 'eligible') {
-                    $reach[$row->id] = true;
+                    $people[$row->id] = $one;
+
+                    break;
+                }
+
+                if ($reason === $held) {
+                    break;
                 }
             }
+
+            if (isset($people[$row->id])) {
+                continue;
+            }
+
+            $one = array_key_first($reasons);
+            $excluded[$held && in_array($held, $reasons, true) ? $held : ($permitted ? 'no_contact' : 'no_consent')]++;
+            $reason = $held && in_array($held, $reasons, true) ? $held : $reasons[$one];
+            $skipped[$row->id] = [$one, self::EXCLUDED_TEXT[$reason] ?? ($one === 'email' ? self::EMAIL_REASONS : self::WA_REASONS)[$reason]];
         }
 
         $result = [
             'total'      => $rows->count(),
-            'eligible'   => count($reach),
+            'eligible'   => count($people),
             'no_consent' => $counts['email']['no_consent'] ?? 0,
             'no_email'   => $counts['email']['no_email'] ?? 0,
             'channel'    => count($channels) === 2 ? 'both' : $channels[0],
             'channels'   => $counts,
+            'excluded'   => $excluded,
         ];
 
-        return $withList ? $result + ['ids' => $ids] : $result;
+        return $withList ? $result + ['ids' => $ids, 'people' => $people, 'skipped' => $skipped] : $result;
+    }
+
+    private static function emailReason(object $row): string
+    {
+        return match (true) {
+            !$row->email || !filter_var(trim($row->email), FILTER_VALIDATE_EMAIL) => 'no_email',
+            !$row->granted                                                        => 'no_consent',
+            default                                                               => 'eligible',
+        };
+    }
+
+    private static function whatsappReason(object $row, bool $connected, bool $onlyPermission = false): string
+    {
+        return match (true) {
+            !$connected                                                 => 'not_connected',
+            !$onlyPermission && WhatsApp::phone($row->phone) === ''     => 'no_phone',
+            $row->wa_notices === false && $row->wa_revoked_at !== null  => 'unsubscribed',
+            (bool) $row->wa_granted                                     => 'eligible',
+            in_array($row->wa_source, Promotions::WITHDRAWN, true), $row->granted === false && $row->source === 'unsubscribe' => 'unsubscribed',
+            default                                                     => 'no_consent',
+        };
     }
 
     public static function waConfig(object $campaign): ?array
@@ -307,157 +392,14 @@ class Campaigns
         return !empty($value['template']) ? $value : null;
     }
 
-    public static function dispatch(Tenant $tenant, object $campaign): void
+    public static function dispatch(Tenant $tenant, object $campaign, ?string $expected = null, bool $strict = false): void
     {
-        $claimed = DB::table('marketing_campaigns')->where('id', $campaign->id)->whereIn('status', ['scheduled'])
-            ->update(['status' => 'sending', 'updated_at' => now()]);
-
-        if (!$claimed) {
-            return;
-        }
-
-        $segment = is_string($campaign->segment) ? json_decode($campaign->segment, true) : (array) $campaign->segment;
-        $channel = $campaign->channel ?: 'email';
-        $audience = self::audience($tenant, $segment, true, $channel);
-        $shortage = self::shortage(self::quotas($tenant, $audience, $channel));
-        $stats = ['audience' => $audience['total'], 'eligible' => $audience['eligible'], 'no_consent' => $audience['no_consent'], 'no_email' => $audience['no_email'], 'channels' => $audience['channels']];
-
-        if ($shortage) {
-            DB::table('marketing_campaigns')->where('id', $campaign->id)->update([
-                'status'     => 'blocked',
-                'stats'      => json_encode($stats + ['blocked' => $shortage]),
-                'updated_at' => now(),
-            ]);
-
-            foreach (Notifier::adminIds($tenant->id) as $userId) {
-                Notifier::send($tenant->id, $userId, 'plan.limit', "La campaña «{$campaign->name}» no salió", $shortage, '/campaigns/' . $campaign->id, 'campaign', $campaign->id, "campaign-blocked:{$campaign->id}");
-            }
-
-            return;
-        }
-
-        $coupon = $campaign->coupon_id ? DB::table('coupons')->where('id', $campaign->coupon_id)->first() : null;
-        $user = $campaign->created_by ? User::find($campaign->created_by) : null;
-        $base = [
-            'Empresa' => Messaging::companyName($tenant),
-            'Cupón'   => $coupon->code ?? '',
-            'Portal'  => rtrim((string) config('app.frontend_url'), '/') . '/login',
-        ];
-        $withChannel = fn (array $row, string $one) => $row + ['channel' => $one];
-
-        $skipped = [];
-        foreach ($audience['ids'] as $one => $byReason) {
-            $texts = $one === 'email' ? self::EMAIL_REASONS : self::WA_REASONS;
-
-            foreach ($texts as $reason => $text) {
-                foreach ($byReason[$reason] as $customerId) {
-                    $skipped[] = $withChannel(['id' => (string) \Illuminate\Support\Str::uuid(), 'tenant_id' => $tenant->id, 'marketing_campaign_id' => $campaign->id, 'customer_id' => $customerId, 'status' => 'skipped', 'skip_reason' => $text], $one);
-                }
-            }
-        }
-
-        foreach (array_chunk($skipped, 500) as $chunk) {
-            DB::table('marketing_campaign_recipients')->insertOrIgnore($chunk);
-        }
-
-        if (isset($audience['ids']['whatsapp'])) {
-            self::dispatchWhatsApp($tenant, $campaign, $audience['ids']['whatsapp']['eligible'], $base, $user);
-        }
-
-        Customer::where('tenant_id', $tenant->id)->whereIn('id', $audience['ids']['email']['eligible'] ?? [])->orderBy('id')
-            ->chunk(200, function ($customers) use ($tenant, $campaign, $base, $coupon, $user, $withChannel) {
-                foreach ($customers as $customer) {
-                    $recipientId = (string) \Illuminate\Support\Str::uuid();
-                    $vars = $base + ['Nombre' => $customer->first_name];
-                    $body = RichText::fill((string) $campaign->body, $vars);
-
-                    if ($coupon && !str_contains((string) $campaign->body, '[Cupón]')) {
-                        $body = RichText::append($body, "Usa el cupón {$coupon->code}" . ($coupon->description ? " ({$coupon->description})" : '') . ' en tu próxima visita.');
-                    }
-
-                    $body = self::trackLinks($body, $recipientId);
-                    $body = RichText::append($body, "—\nSi no quieres recibir más promociones de {$base['Empresa']}, entra aquí: " . self::unsubscribeUrl($recipientId));
-                    $body = self::openPixel($body, $recipientId);
-
-                    $message = Messaging::store($tenant, [
-                        'kind'        => 'campaign',
-                        'customer'    => $customer,
-                        'subject'     => Messaging::render((string) $campaign->subject, $vars),
-                        'body'        => $body,
-                        'entity_type' => 'campaign',
-                        'entity_id'   => $campaign->id,
-                        'dedupe_key'  => "campaign:{$campaign->id}:{$customer->id}",
-                        'user'        => $user,
-                    ]);
-
-                    DB::table('marketing_campaign_recipients')->insertOrIgnore($withChannel([
-                        'id'                    => $recipientId,
-                        'tenant_id'             => $tenant->id,
-                        'marketing_campaign_id' => $campaign->id,
-                        'customer_id'           => $customer->id,
-                        'status'                => $message ? 'pending' : 'failed',
-                        'message_id'            => $message->id ?? null,
-                        'skip_reason'           => $message ? null : 'No se pudo preparar el correo.',
-                    ], 'email'));
-                }
-            });
-
-        DB::table('marketing_campaigns')->where('id', $campaign->id)->update([
-            'status'     => 'sent',
-            'sent_at'    => now(),
-            'stats'      => json_encode($stats),
-            'updated_at' => now(),
-        ]);
+        CampaignSender::dispatch($tenant, $campaign, $expected, $strict);
     }
 
-    private static function dispatchWhatsApp(Tenant $tenant, object $campaign, array $customerIds, array $base, ?User $user): void
+    public static function decideWinners(): int
     {
-        $config = self::waConfig($campaign);
-
-        if (!$config || !$customerIds) {
-            return;
-        }
-
-        $template = ['name' => $config['template'], 'language' => $config['language'] ?? 'es'];
-        $params = array_values((array) ($config['params'] ?? []));
-
-        Customer::where('tenant_id', $tenant->id)->whereIn('id', $customerIds)->orderBy('id')
-            ->chunk(200, function ($customers) use ($tenant, $campaign, $base, $user, $template, $params) {
-                foreach ($customers as $customer) {
-                    $recipientId = (string) \Illuminate\Support\Str::uuid();
-                    $vars = $base + ['Nombre' => $customer->first_name, 'Apellido' => (string) $customer->last_name, 'Baja' => self::unsubscribeUrl($recipientId)];
-                    $values = [];
-
-                    foreach ($params as $i => $key) {
-                        $values[(string) ($i + 1)] = (string) ($vars[$key] ?? '');
-                    }
-
-                    $message = WhatsApp::store($tenant, [
-                        'kind'        => 'campaign',
-                        'customer'    => $customer,
-                        'subject'     => $campaign->name,
-                        'body'        => 'Plantilla de WhatsApp «' . $template['name'] . '» (' . $template['language'] . ')' . ($values ? ': ' . implode(' · ', array_filter($values, fn ($v) => $v !== '')) : ''),
-                        'entity_type' => 'campaign',
-                        'entity_id'   => $campaign->id,
-                        'dedupe_key'  => "campaign:{$campaign->id}:{$customer->id}",
-                        'user'        => $user,
-                        'vars'        => $values,
-                        'template'    => $template,
-                        'fallback'    => false,
-                    ]);
-
-                    DB::table('marketing_campaign_recipients')->insertOrIgnore([
-                        'id'                    => $recipientId,
-                        'tenant_id'             => $tenant->id,
-                        'marketing_campaign_id' => $campaign->id,
-                        'customer_id'           => $customer->id,
-                        'channel'               => 'whatsapp',
-                        'status'                => $message ? 'pending' : 'failed',
-                        'message_id'            => $message->id ?? null,
-                        'skip_reason'           => $message ? null : 'No se pudo preparar el WhatsApp.',
-                    ]);
-                }
-            });
+        return CampaignSender::decideWinners();
     }
 
     public static function dispatchDue(?string $tenantId = null): int
@@ -465,6 +407,8 @@ class Campaigns
         if ($tenantId && !Cache::add(TenantKeys::for($tenantId, 'campaigns-due'), 1, 30)) {
             return 0;
         }
+
+        CampaignSender::rescueStuck();
 
         $due = DB::table('marketing_campaigns')
             ->when($tenantId, fn ($q, $id) => $q->where('tenant_id', $id))
@@ -516,6 +460,7 @@ class Campaigns
             'clicks'     => DB::raw('clicks + 1'),
             'clicked_at' => DB::raw('coalesce(clicked_at, now())'),
         ], ['opened_at' => DB::raw('coalesce(opened_at, now())')]));
+        DB::table('automation_logs')->where('id', $recipientId)->whereNull('opened_at')->update(['opened_at' => now()]);
     }
 
     public static function openUrl(string $recipientId): string
@@ -531,6 +476,7 @@ class Campaigns
     public static function registerOpen(string $recipientId): void
     {
         DB::table('marketing_campaign_recipients')->where('id', $recipientId)->whereNull('opened_at')->update(['opened_at' => now()]);
+        DB::table('automation_logs')->where('id', $recipientId)->whereNull('opened_at')->update(['opened_at' => now()]);
     }
 
     public static function results(object $campaign): array
@@ -539,7 +485,7 @@ class Campaigns
             ->leftJoin('messages as m', 'm.id', '=', 'r.message_id')
             ->where('r.marketing_campaign_id', $campaign->id)
             ->selectRaw("count(*) FILTER (WHERE m.status IN ('sent', 'simulated', 'delivered', 'read')) AS sent")
-            ->selectRaw("count(*) FILTER (WHERE m.status IN ('queued', 'scheduled')) AS pending")
+            ->selectRaw("count(*) FILTER (WHERE m.status IN ('queued', 'scheduled') OR r.status = 'waiting') AS pending")
             ->selectRaw("count(*) FILTER (WHERE m.status IN ('failed', 'not_sent') OR r.status = 'failed') AS failed")
             ->selectRaw("count(*) FILTER (WHERE r.status = 'skipped') AS skipped")
             ->selectRaw("count(*) FILTER (WHERE m.status = 'simulated') AS simulated")

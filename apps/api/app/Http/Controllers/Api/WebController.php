@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\SaaSPlan;
 use App\Support\Currency;
+use App\Support\DemoPage;
 use App\Support\DemoRequests;
+use App\Support\HomePage;
 use App\Support\LeadProposals;
 use App\Support\PlanCoupons;
 use App\Support\RichText;
+use App\Support\SitePreview;
 use App\Support\WebLeads;
 use App\Support\WebPosts;
 use App\Support\WebRubros;
@@ -22,8 +25,13 @@ class WebController extends Controller
 {
     public function site()
     {
-        return response()->json([
-            'site'           => WebSite::publicPayload(),
+        return response()->json($this->sitePayload());
+    }
+
+    private function sitePayload(?array $draft = null): array
+    {
+        return [
+            'site'           => WebSite::publicPayload($draft['site'] ?? null, $draft['landing'] ?? null),
             'plans'          => WebSite::plans(),
             'business_types' => WebSite::businessTypes(),
             'posts'          => WebPosts::published(3),
@@ -31,7 +39,29 @@ class WebController extends Controller
             'addons'         => WebSite::addons(),
             'rubro_groups'   => collect(\App\Models\BusinessType::GROUPS)->map(fn ($name) => ['name' => $name, 'benefits' => \App\Support\WebRubros::GROUP_BENEFITS[$name] ?? []])->values(),
             'heard_from'     => collect(WebLeads::HEARD_FROM)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
-        ]);
+        ];
+    }
+
+    public function preview(string $token)
+    {
+        $data = SitePreview::read($token);
+        abort_unless($data !== null, 410, 'La vista previa venció. Ábrela otra vez desde la consola.');
+
+        if ($data['kind'] === 'home') {
+            return response()->json(['kind' => 'home', 'data' => $this->sitePayload(HomePage::preview())])->header('Cache-Control', 'no-store');
+        }
+
+        $post = DB::table('web_posts')->where('id', $data['id'])->first();
+        abort_unless($post, 404, 'No encontramos ese artículo.');
+        $revision = is_string($post->revision) ? (array) json_decode($post->revision, true) : [];
+        unset($revision['slug'], $revision['saved_at']);
+
+        return response()->json(['kind' => 'post', 'data' => $this->postPayload((object) array_merge((array) $post, array_filter($revision, fn ($value) => $value !== null)))])->header('Cache-Control', 'no-store');
+    }
+
+    public function demo()
+    {
+        return response()->json(DemoPage::publicPayload());
     }
 
     public function businessType(string $slug)
@@ -63,18 +93,32 @@ class WebController extends Controller
         return response()->json([
             'items'          => WebPosts::published(60, is_string($rubro) && $rubro !== '' ? $rubro : null),
             'business_types' => WebSite::businessTypes(),
+            'with_posts'     => WebPosts::businessTypes(),
         ]);
+    }
+
+    private function postPayload(object $post): array
+    {
+        $related = collect(WebPosts::published(4, $post->business_type));
+
+        if ($related->where('id', '!=', $post->id)->count() < 3) {
+            $related = $related->concat(WebPosts::published(8))->unique('id');
+        }
+
+        return [
+            'post'          => WebPosts::present($post, true),
+            'related'       => $related->where('id', '!=', $post->id)->take(3)->values(),
+            'business_type' => $post->business_type ? collect(WebSite::businessTypes())->firstWhere('slug', $post->business_type) : null,
+            'image'         => $post->business_type ? \App\Support\SiteImages::one(\App\Support\SiteImages::RUBRO . $post->business_type) : null,
+        ];
     }
 
     public function post(string $slug)
     {
-        $post = DB::table('web_posts')->where('slug', $slug)->where('status', 'published')->where('published_at', '<=', now())->first();
-        abort_unless($post, 404, 'No encontramos ese artículo.');
+        $post = WebPosts::visible()->where('slug', $slug)->first();
+        abort_unless($post !== null, 404, 'No encontramos ese artículo.');
 
-        return response()->json([
-            'post'    => WebPosts::present($post, true),
-            'related' => collect(WebPosts::published(4, $post->business_type))->where('slug', '!=', $slug)->take(3)->values(),
-        ]);
+        return response()->json($this->postPayload($post));
     }
 
     public function cover(string $post)
@@ -95,7 +139,7 @@ class WebController extends Controller
                 ->reject(fn ($type) => !empty($type['page']['noindex']) || !empty($type['page']['canonical']))
                 ->map(fn ($type) => ['slug' => $type['slug'], 'updated_at' => collect([$type['updated_at'], $type['page']['updated_at'] ?? null])->filter()->sortBy(fn ($date) => strtotime((string) $date))->last()])
                 ->values(),
-            'posts'            => DB::table('web_posts')->where('status', 'published')->where('published_at', '<=', now())->orderByDesc('published_at')->get(['slug', 'title', 'excerpt', 'seo_description', 'published_at', 'updated_at']),
+            'posts'            => WebPosts::visible()->orderByDesc('published_at')->get(['slug', 'title', 'excerpt', 'seo_description', 'published_at', 'updated_at']),
             'legal_updated_at' => WebSite::settings()['legal_updated_at'],
         ]);
     }
@@ -134,6 +178,8 @@ class WebController extends Controller
     public function lead(Request $request)
     {
         abort_unless(WebSite::settings()['contact_form'], 404);
+        $openings = $request->input('form') === 'demo' ? DemoRequests::openings() : [];
+        $day = is_string($request->input('preferred_on')) ? $request->input('preferred_on') : '';
 
         $values = $request->validate([
             'name'          => 'required|string|min:2|max:150',
@@ -146,12 +192,13 @@ class WebController extends Controller
             'utm'           => 'nullable|array',
             'website'       => 'nullable|max:0',
             'form'          => 'nullable|in:contact,demo',
-            'preferred_on'   => ['nullable', 'required_if:form,demo', 'date_format:Y-m-d', Rule::in(DemoRequests::days())],
-            'preferred_slot' => ['nullable', 'required_if:form,demo', Rule::in(array_keys(DemoRequests::SLOTS))],
+            'preferred_on'   => ['nullable', 'required_if:form,demo', 'date_format:Y-m-d', Rule::in(array_keys($openings))],
+            'preferred_slot' => ['nullable', 'required_if:form,demo', Rule::in(array_keys($openings[$day] ?? DemoRequests::SLOTS))],
         ], [
             'preferred_on.required_if'   => 'Elige un día para la demostración.',
             'preferred_on.in'            => 'Ese día no está disponible. Elige uno de los que ves en la página.',
             'preferred_slot.required_if' => 'Elige en qué parte del día te acomoda.',
+            'preferred_slot.in'          => 'Ese horario no está disponible ese día. Elige otro.',
             'name.required'  => 'Escribe tu nombre.',
             'phone.required' => 'Escribe tu celular para que te llamemos.',
             'consent.accepted' => 'Para llamarte necesitamos que aceptes la política de privacidad.',

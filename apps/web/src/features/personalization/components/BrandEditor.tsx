@@ -11,21 +11,24 @@ import { apiError } from '@/features/appointments/appointments';
 import { useAuth } from '@/hooks/useAuth';
 import {
   checkPrimary,
+  cleanFont,
   initials,
   paletteFromImage,
   resolveColors,
   type BrandColors,
+  type FontId,
   type LogoPalette,
   type TenantBranding,
 } from '@/lib/brand';
 import BrandPreview from './BrandPreview';
 import ColorPair from './ColorPair';
+import FontPicker from './FontPicker';
 
 import type { ConfiguracionSchemas } from '@/types/panel';
 type BrandData = ConfiguracionSchemas['BrandData'];
 
 type Variant = 'light' | 'dark';
-type Draft = { primary: string | null; accent: string | null; menu: string | null; short_name: string; touched: boolean };
+type Draft = { primary: string | null; accent: string | null; menu: string | null; short_name: string; font: FontId | null; touched: boolean };
 
 const MAX_LOGO = 1024 * 1024;
 
@@ -39,7 +42,7 @@ const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, rejec
 export default function BrandEditor() {
   const { refetchUser } = useAuth();
   const [data, setData] = useState<BrandData | null>(null);
-  const [draft, setDraft] = useState<Draft>({ primary: null, accent: null, menu: null, short_name: '', touched: false });
+  const [draft, setDraft] = useState<Draft>({ primary: null, accent: null, menu: null, short_name: '', font: null, touched: false });
   const [pending, setPending] = useState<Partial<Record<Variant, File | null>>>({});
   const [previews, setPreviews] = useState<Partial<Record<Variant, string>>>({});
   const [suggestion, setSuggestion] = useState<LogoPalette | null>(null);
@@ -56,6 +59,7 @@ export default function BrandEditor() {
       accent: payload.branding.accent,
       menu: payload.branding.menu,
       short_name: payload.branding.short_name ?? '',
+      font: cleanFont(payload.branding.font),
       touched: false,
     });
     setPending({});
@@ -75,6 +79,7 @@ export default function BrandEditor() {
     const primary = checkPrimary(draft.primary).suggestion;
     return { primary, accent: draft.accent, menu: primary, pair: true };
   }, [data, draft]);
+  const inheritedFont = cleanFont(data?.inherited.font) ?? 'jakarta';
   const canEdit = Boolean(data?.can_edit);
 
   const logoOf = (variant: Variant) => {
@@ -88,6 +93,7 @@ export default function BrandEditor() {
     || draft.accent !== data!.branding.accent
     || draft.menu !== data!.branding.menu
     || draft.short_name.trim().toUpperCase() !== (data!.branding.short_name ?? '')
+    || draft.font !== cleanFont(data!.branding.font)
     || Object.keys(pending).length > 0
   );
 
@@ -160,6 +166,7 @@ export default function BrandEditor() {
         accent: draft.accent,
         menu: draft.menu,
         short_name: draft.short_name.trim() || null,
+        font: draft.font,
       })).data;
 
       apply(payload);
@@ -227,7 +234,7 @@ export default function BrandEditor() {
     <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-5" data-card="brand">
       <div>
         <SectionTitle><Palette className="w-4 h-4 text-brand-accent" /> Mi marca</SectionTitle>
-        <p className="text-xs text-slate-500 mt-1">Tu logo y tus colores se ven en tu panel, en el portal de tus clientes, en tus correos y en tus documentos. Nada cambia para los demás hasta que pulses &quot;Guardar&quot;.</p>
+        <p className="text-xs text-slate-500 mt-1">Tu logo, tus colores y tu letra se ven en tu panel, en el portal de tus clientes, en tus correos y en tus documentos. Nada cambia para los demás hasta que pulses &quot;Guardar&quot;.</p>
       </div>
 
       <ErrorAlert message={error} />
@@ -310,6 +317,11 @@ export default function BrandEditor() {
             )}
           </div>
 
+          <div className="space-y-2 pt-4 border-t border-slate-100">
+            <FontPicker value={draft.font} inherited={inheritedFont} disabled={!canEdit} onChange={(font) => setDraft((current) => ({ ...current, font }))} />
+            <p className="text-xs text-slate-500">Se ve en tu panel, tu portal y tu página de reservas. Los correos y los documentos en PDF mantienen la suya.</p>
+          </div>
+
           <p className="text-xs text-slate-500">El resto se calcula solo para que siempre se lea bien. Los avisos (verde, ámbar y rojo) y los estados de las citas no cambian.</p>
 
           {canEdit && (
@@ -333,7 +345,7 @@ export default function BrandEditor() {
               ))}
             </div>
           </div>
-          <BrandPreview colors={colors} dark={dark} logo={logoOf('light')} logoDark={logoOf('dark')} mark={mark} tenantName={data.tenant.name} />
+          <BrandPreview colors={{ ...colors, font: draft.font ?? inheritedFont }} dark={dark} logo={logoOf('light')} logoDark={logoOf('dark')} mark={mark} tenantName={data.tenant.name} />
         </div>
       </div>
     </section>

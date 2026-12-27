@@ -20,6 +20,8 @@ class StoredFolders
 
     public const REVIEWS = 'care-records/resenas';
 
+    public const WORKS = 'care-records/trabajos';
+
     public const BLOG_IMAGES = 'blog-images';
 
     public const TENANT = [
@@ -90,7 +92,7 @@ class StoredFolders
 
     public static function rule(string $key, ?string $tenantId): ?string
     {
-        if ($tenantId && str_starts_with($key, self::REVIEWS . '/')) {
+        if ($tenantId && (str_starts_with($key, self::REVIEWS . '/') || str_starts_with($key, self::WORKS . '/'))) {
             return self::LINKED;
         }
 
@@ -140,6 +142,10 @@ class StoredFolders
         foreach ($bodies->where('body', 'like', '%' . self::BLOG_IMAGES . '/%')->select('body')->cursor() as $row) {
             preg_match_all('#/api/blog-images/([a-f0-9-]{36}\.(?:jpg|png|webp))#i', (string) $row->body, $found);
             $names += array_flip($found[1]);
+        }
+
+        if ($tenantId) {
+            $names += array_flip(DB::table('marketing_campaigns')->where('tenant_id', $tenantId)->whereNotNull('image_path')->pluck('image_path')->map(fn ($path) => basename($path))->all());
         }
 
         return array_keys($names);

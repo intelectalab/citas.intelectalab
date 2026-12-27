@@ -173,9 +173,17 @@ class EmailInbox
             'status'    => 'received',
         ]);
 
+        try {
+            $current = DB::table('whatsapp_conversations')->where('id', $conversation->id)->first();
+            Inbox\Sources::firstInbound($tenant, $current, self::withoutQuote($text), [], now());
+            Inbox\Share::run($tenant, $conversation->id);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         $who = $customer ? Person::name($customer) : ($fromName ?: $email);
 
-        foreach (Notifier::staffWith($tenant->id, 'messages.reply', null) as $userId) {
+        foreach (Inbox\Visibility::audience($tenant, DB::table('whatsapp_conversations')->where('id', $conversation->id)->first()) as $userId) {
             Notifier::send($tenant->id, $userId, 'inbox.email', "{$who} respondió por correo", mb_substr(($subject ? "{$subject} · " : '') . self::withoutQuote($text), 0, 300), '/messages/whatsapp', 'conversation', $conversation->id, 'email-in:' . $message->id);
         }
 

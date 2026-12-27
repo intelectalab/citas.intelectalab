@@ -32,7 +32,7 @@ export default function TeethPicker({ zone, onChange }: Props) {
                 aria-pressed={on}
                 aria-label={`Pieza ${tooth}`}
                 onClick={() => toggle(tooth)}
-                className={`flex-1 min-w-0 h-9 sm:h-8 rounded-md border text-[11px] sm:text-[10px] font-bold flex items-center justify-center transition-colors ${index === 8 ? 'sm:ml-1.5' : ''} ${on ? 'bg-brand text-white border-brand' : 'bg-white border-slate-200 text-slate-500 hover:border-brand'}`}
+                className={`flex-1 min-w-0 h-9 sm:h-8 rounded-md border text-xs sm:text-xs font-bold flex items-center justify-center transition-colors ${index === 8 ? 'sm:ml-1.5' : ''} ${on ? 'bg-brand text-white border-brand' : 'bg-white border-slate-200 text-slate-500 hover:border-brand'}`}
               >
                 {tooth}
               </button>
@@ -40,7 +40,7 @@ export default function TeethPicker({ zone, onChange }: Props) {
           })}
         </div>
       ))}
-      <p className="text-[11px] font-medium text-slate-500">Toca las piezas que entran en este tratamiento. Arriba el maxilar superior y abajo el inferior.</p>
+      <p className="text-xs font-medium text-slate-500">Toca las piezas que entran en este tratamiento. Arriba el maxilar superior y abajo el inferior.</p>
     </div>
   );
 }

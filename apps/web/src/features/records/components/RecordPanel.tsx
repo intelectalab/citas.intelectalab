@@ -24,7 +24,7 @@ interface RecordPanelProps {
   onChanged?: () => void;
 }
 
-const sectionTitle = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+const sectionTitle = 'text-xs font-bold text-slate-500';
 
 function ReadOnlyFields({ fields, data }: { fields: RecordField[]; data: RecordData }) {
   const filled = fields.filter((field) => !isEmptyValue(data[field.key]));
@@ -361,7 +361,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
 
             {record && !record.hidden && (record.emergency_accesses?.length ?? 0) > 0 && (
               <section className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-1.5" data-emergency-log>
-                <span className="flex items-center gap-1.5 text-xs font-bold text-amber-700 uppercase tracking-wider">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-amber-700">
                   <ShieldAlert size={14} /> Abierta por acceso de emergencia
                 </span>
                 {record.emergency_accesses!.map((access, index) => (
@@ -378,7 +378,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
             {record && record.can_see_reads && (
               <section className="border border-slate-200 rounded-xl" data-record-reads>
                 <button type="button" onClick={() => setShowReads((open) => !open)} className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left">
-                  <span className="flex items-center gap-1.5 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
                     <Eye size={14} /> Quién abrió esta ficha ({record.reads?.length ?? 0})
                   </span>
                   <ChevronDown size={15} className={`text-slate-500 transition-transform duration-200 ${showReads ? 'rotate-180' : ''}`} />
@@ -392,7 +392,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
                         {read.by_emergency && <span className="ml-1 font-semibold text-amber-700">(con acceso de emergencia)</span>}
                       </p>
                     ))}
-                    <p className="text-[11px] text-slate-500 pt-1">Solo lo ven quienes pueden ver la auditoría. Si la misma persona la abre varias veces en 10 minutos, se anota una sola vez.</p>
+                    <p className="text-xs text-slate-500 pt-1">Solo lo ven quienes pueden ver la auditoría. Si la misma persona la abre varias veces en 10 minutos, se anota una sola vez.</p>
                   </div>
                 )}
               </section>
@@ -402,7 +402,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
               <section className="p-3 bg-sky-50 border border-sky-200 rounded-xl space-y-2" data-template-update>
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-xs text-sky-800">
-                    <span className="block font-bold uppercase tracking-wider text-sky-700">La plantilla de este servicio cambió</span>
+                    <span className="block font-bold text-sky-700">La plantilla de este servicio cambió</span>
                     Este borrador conserva los campos con que se empezó. Puedes pasarlo a la plantilla actual
                     {update.name !== record?.template_name ? ` («${update.name}»)` : ''}.
                   </p>
@@ -472,7 +472,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
 
                 {record.can_request_access && (
                   <div className="p-4 bg-white border border-amber-200 rounded-xl space-y-2">
-                    <span className="flex items-center gap-1.5 text-xs font-bold text-amber-700 uppercase tracking-wider">
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-amber-700">
                       <ShieldAlert size={14} /> Acceso de emergencia
                     </span>
                     <p className="text-xs text-slate-600">
@@ -519,7 +519,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
                   {fields.map((field, index) => (
                     <div key={field.key} className="space-y-1.5" data-field={field.key}>
                       <span className="flex items-baseline gap-1.5 text-xs font-semibold text-slate-700">
-                        <span className="text-[10px] font-mono text-slate-300">{String(index + 1).padStart(2, '0')}</span>
+                        <span className="text-xs font-mono text-slate-300">{String(index + 1).padStart(2, '0')}</span>
                         {field.label}
                         {field.required && <span className="text-red-500" title="Obligatorio">*</span>}
                       </span>
@@ -533,7 +533,7 @@ export default function RecordPanel({ appointmentId, recordId = null, onClose, o
                   <section className={`rounded-xl border p-4 space-y-3 ${errors.consent ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-slate-50'}`}>
                     <div className="flex items-center justify-between gap-2">
                       <span className={sectionTitle}>Consentimiento informado</span>
-                      {requireConsent && <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-50 text-rose-700">Obligatorio</span>}
+                      {requireConsent && <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-700">Obligatorio</span>}
                     </div>
                     <p className="text-sm text-slate-600 leading-relaxed">{consentText}</p>
                     {!editable ? (

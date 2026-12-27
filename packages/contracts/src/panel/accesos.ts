@@ -1036,6 +1036,7 @@ export interface components {
             pair?: boolean;
             /** @enum {string} */
             source?: "own" | "rubro" | "platform";
+            font?: string;
             primary: string;
             accent: string;
             menu: string;
@@ -1047,6 +1048,7 @@ export interface components {
             short_name: string | null;
             logo_url: string | null;
             logo_dark_url: string | null;
+            font?: string | null;
             colors?: components["schemas"]["BrandColors"];
         };
         PlanAddonsInfo: {

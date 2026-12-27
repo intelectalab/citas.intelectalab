@@ -367,10 +367,10 @@ paths:
                 $ref: '#/components/schemas/BrandPayload'
     put:
       operationId: putBranding
-      summary: Guardar colores y nombre corto
+      summary: "Guardar colores, letra y nombre corto"
       responses:
         '200':
-          description: Guardar colores y nombre corto
+          description: "Guardar colores, letra y nombre corto"
           content:
             application/json:
               schema:
@@ -546,6 +546,8 @@ components:
         source:
           type: string
           enum: [own, rubro, platform]
+        font:
+          type: string
         primary:
           type: string
         accent:
@@ -572,6 +574,9 @@ components:
           type: string
           nullable: true
         logo_dark_url:
+          type: string
+          nullable: true
+        font:
           type: string
           nullable: true
         colors:

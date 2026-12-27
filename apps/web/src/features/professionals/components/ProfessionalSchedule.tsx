@@ -282,7 +282,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
         <div className="space-y-8 pb-4">
           <section className="space-y-4">
             <div className="flex items-end justify-between gap-4">
-              <h4 className="text-sm font-extrabold text-brand-ink uppercase tracking-wider">Horario semanal</h4>
+              <h4 className="text-sm font-extrabold text-brand-ink">Horario semanal</h4>
               {branches.length === 1 && (
                 <span className="px-2.5 py-1 text-xs font-medium bg-slate-100 text-slate-600 rounded-full">{branches[0].name}</span>
               )}
@@ -351,7 +351,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
                         const elsewhere = rows.filter((r) => r.branch_id !== branchId && r.weekday === day.weekday);
                         const nameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? 'otra sede';
                         return (
-                          <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500" data-day-hints={day.weekday}>
+                          <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500" data-day-hints={day.weekday}>
                             <span data-branch-hours>{open.length ? `Sede: ${open.map((h) => `${h.starts}–${h.ends}`).join(', ')}` : branchHours.some((h) => h.branch_id === branchId) ? 'Sede cerrada' : 'La sede no tiene horario fijo'}</span>
                             {elsewhere.length > 0 && (
                               <span data-other-branch className="text-amber-700">En {elsewhere.map((r) => `${nameOf(r.branch_id)} ${r.starts}–${r.ends}`).join(', ')}</span>
@@ -440,7 +440,7 @@ export default function ProfessionalSchedule({ isOpen, onClose, professional, in
 
           <section className="space-y-4 pt-6 border-t border-slate-100">
             <div>
-              <h4 className="flex items-center gap-2 text-sm font-extrabold text-brand-ink uppercase tracking-wider">
+              <h4 className="flex items-center gap-2 text-sm font-extrabold text-brand-ink">
                 <CalendarOff size={16} className="text-brand-accent" /> Ausencias
               </h4>
               <p className="text-xs text-slate-500 mt-1">Vacaciones, permisos o cualquier rango en que no atiende aunque su horario lo indique.</p>

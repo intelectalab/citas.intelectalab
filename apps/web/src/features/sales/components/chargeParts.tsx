@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Banknote, CreditCard, Gift, Landmark, Link2, Smartphone, Sparkles, Wallet } from 'lucide-react';
 
-export const sectionTitle = 'text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+export const sectionTitle = 'text-xs font-bold text-slate-500';
 
 export const METHOD_ICONS: Record<string, ReactNode> = {
   cash: <Banknote size={16} />,

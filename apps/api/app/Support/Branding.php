@@ -39,11 +39,17 @@ class Branding
             'short_name'    => isset($stored['short_name']) && trim((string) $stored['short_name']) !== '' ? (string) $stored['short_name'] : null,
             'logo_url'      => self::logoPath($tenant->id, 'light') ? $tenant->settings?->logo_url : null,
             'logo_dark_url' => self::logoPath($tenant->id, 'dark') ? ($stored['logo_dark_url'] ?? null) : null,
+            'font'          => Fonts::clean($stored['font'] ?? null),
             'colors'        => self::colors($tenant),
         ];
     }
 
     public static function colors(Tenant $tenant): array
+    {
+        return self::tones($tenant) + ['font' => Fonts::clean(self::stored($tenant)['font'] ?? null) ?? Fonts::platform()];
+    }
+
+    private static function tones(Tenant $tenant): array
     {
         $tenant->loadMissing(['settings', 'businessType']);
         $stored = self::stored($tenant);
@@ -87,12 +93,12 @@ class Branding
 
     public static function publicColors(Tenant $tenant): array
     {
-        return array_intersect_key(self::colors($tenant), array_flip(['primary', 'accent', 'menu', 'soft', 'pair']));
+        return array_intersect_key(self::colors($tenant), array_flip(['primary', 'accent', 'menu', 'soft', 'pair', 'font']));
     }
 
     public static function hasOwnColors(Tenant $tenant): bool
     {
-        return self::colors($tenant)['source'] === 'own';
+        return self::tones($tenant)['source'] === 'own';
     }
 
     public static function primary(Tenant $tenant): ?string
@@ -125,21 +131,28 @@ class Branding
         $stored['menu'] = $next['menu'];
         $short = trim((string) ($values['short_name'] ?? ''));
         $stored['short_name'] = $short !== '' ? mb_strtoupper(mb_substr($short, 0, 6)) : null;
+
+        if (array_key_exists('font', $values)) {
+            $stored['font'] = Fonts::clean($values['font']);
+        }
+
         $settings->setAttribute('branding', $stored);
         $settings->save();
         $tenant->setRelation('settings', $settings);
 
         $after = self::present($tenant);
-        $keys = ['primary', 'accent', 'menu', 'short_name'];
+        $keys = ['primary', 'accent', 'menu', 'short_name', 'font'];
         $changed = array_filter($keys, fn ($key) => ($before[$key] ?? null) !== ($after[$key] ?? null));
 
         if ($changed) {
+            $before['font'] = Fonts::name($before['font']);
+            $named = ['font' => Fonts::name($after['font'])] + $after;
             AuditEvent::record(
                 $request,
                 'tenant.branding_changed',
                 $tenant,
                 array_intersect_key($before, array_flip($changed)),
-                array_intersect_key($after, array_flip($changed)),
+                array_intersect_key($named, array_flip($changed)),
             );
         }
 

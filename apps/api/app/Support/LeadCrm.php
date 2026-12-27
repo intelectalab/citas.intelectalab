@@ -58,7 +58,14 @@ class LeadCrm
         'lost_reminder_days' => 60,
         'proposal_days'      => 15,
         'proposal_task_days' => 2,
-        'attention'          => ['days' => [1, 2, 3, 4, 5, 6], 'from' => '09:00', 'to' => '18:00'],
+        'attention'          => [
+            ['day' => 1, 'from' => '09:00', 'to' => '18:00'],
+            ['day' => 2, 'from' => '09:00', 'to' => '18:00'],
+            ['day' => 3, 'from' => '09:00', 'to' => '18:00'],
+            ['day' => 4, 'from' => '09:00', 'to' => '18:00'],
+            ['day' => 5, 'from' => '09:00', 'to' => '18:00'],
+            ['day' => 6, 'from' => '09:00', 'to' => '13:00'],
+        ],
         'demo_wait_hours'    => 2,
         'templates'          => [
             ['name' => 'Primer saludo', 'body' => 'Hola, {nombre}. Te escribo de {producto} porque pediste información para {negocio}. ¿Cuántas personas atienden hoy?'],
@@ -73,9 +80,33 @@ class LeadCrm
         $stored = is_array($stored) ? array_intersect_key($stored, self::DEFAULTS) : [];
         $settings = array_merge(self::DEFAULTS, $stored);
         $settings['points'] = array_merge(self::DEFAULTS['points'], array_intersect_key((array) $settings['points'], self::DEFAULTS['points']));
-        $settings['attention'] = array_merge(self::DEFAULTS['attention'], (array) $settings['attention']);
+        $settings['attention'] = self::attention($settings['attention']);
 
         return $settings;
+    }
+
+    public static function attention(mixed $stored): array
+    {
+        if (!is_array($stored)) {
+            return self::DEFAULTS['attention'];
+        }
+
+        if (!array_is_list($stored)) {
+            $stored = array_map(fn ($day) => ['day' => $day, 'from' => $stored['from'] ?? '09:00', 'to' => $stored['to'] ?? '18:00'], $stored['days'] ?? [1, 2, 3, 4, 5, 6]);
+        }
+
+        return collect($stored)->map(fn ($row) => ['day' => (int) $row['day'], 'from' => (string) $row['from'], 'to' => (string) $row['to']])->unique('day')->sortBy('day')->values()->all();
+    }
+
+    public static function hoursOn(Carbon $day, ?array $settings = null): ?array
+    {
+        if (array_key_exists($day->format('m-d'), Holidays::national($day->year))) {
+            return null;
+        }
+
+        $row = collect(($settings ?? self::settings())['attention'])->firstWhere('day', $day->dayOfWeekIso);
+
+        return $row ? [$day->copy()->setTimeFromTimeString($row['from']), $day->copy()->setTimeFromTimeString($row['to'])] : null;
     }
 
     public static function channelLabel(?string $channel): string

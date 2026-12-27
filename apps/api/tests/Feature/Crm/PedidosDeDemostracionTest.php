@@ -25,6 +25,40 @@ it('los días ofrecidos saltan domingos y feriados, y el servidor rechaza los de
     ($this->ask)(['preferred_on' => null])->assertUnprocessable()->assertJsonValidationErrors('preferred_on');
 });
 
+it('de fábrica el sábado cierra a la una y la página no ofrece la tarde', function () {
+    $days = collect($this->getJson('/api/web/demo')->assertOk()->json('days'))->keyBy('date');
+    expect(collect($days['2026-12-29']['slots'])->pluck('label', 'value')->all())->toBe(['morning' => '9 a 12', 'noon' => '12 a 3', 'afternoon' => '3 a 6'])
+        ->and(collect($days['2027-01-02']['slots'])->pluck('label', 'value')->all())->toBe(['morning' => '9 a 12', 'noon' => '12 a 1']);
+    ($this->ask)(['preferred_on' => '2027-01-02'])->assertUnprocessable()->assertJsonValidationErrors('preferred_slot');
+    ($this->ask)(['preferred_on' => '2027-01-02', 'preferred_slot' => 'morning'])->assertCreated();
+});
+
+it('cambiar el horario en Interesados cambia los días de la página y el plazo del aviso', function () {
+    $hours = [['day' => 1, 'from' => '09:00', 'to' => '18:00'], ['day' => 3, 'from' => '16:00', 'to' => '18:00']];
+    $save = fn (array $attention) => $this->as($this->ana)->putJson('/api/admin/web/leads/settings', ['settings' => ['attention' => $attention]]);
+    $save($hours)->assertOk()->assertJsonPath('settings.attention', $hours);
+
+    expect(DemoRequests::openings())->toBe(['2026-12-30' => ['afternoon' => ['16:00', '18:00']], '2027-01-04' => ['morning' => ['09:00', '12:00'], 'noon' => ['12:00', '15:00'], 'afternoon' => ['15:00', '18:00']], '2027-01-06' => ['afternoon' => ['16:00', '18:00']], '2027-01-11' => ['morning' => ['09:00', '12:00'], 'noon' => ['12:00', '15:00'], 'afternoon' => ['15:00', '18:00']]])
+        ->and(DemoRequests::deadline(Carbon::parse('2026-12-28 17:00', LeadCrm::ZONE), LeadCrm::settings())->format('Y-m-d H:i'))->toBe('2026-12-30 17:00');
+    ($this->ask)()->assertUnprocessable()->assertJsonValidationErrors('preferred_on');
+
+    $save([])->assertUnprocessable();
+    $save([['day' => 1, 'from' => '18:00', 'to' => '09:00']])->assertUnprocessable();
+    $save([$hours[0], $hours[0]])->assertUnprocessable();
+});
+
+it('un horario guardado con la forma anterior sigue valiendo', function () {
+    PlatformSetting::put(['crm.settings' => ['attention' => ['days' => [2, 6], 'from' => '10:00', 'to' => '17:00']]]);
+    expect(LeadCrm::settings()['attention'])->toBe([['day' => 2, 'from' => '10:00', 'to' => '17:00'], ['day' => 6, 'from' => '10:00', 'to' => '17:00']])
+        ->and(DemoRequests::openings()['2027-01-02'])->toBe(['morning' => ['10:00', '12:00'], 'noon' => ['12:00', '15:00'], 'afternoon' => ['15:00', '17:00']]);
+});
+
+it('si ningún día alcanza para una demostración, la página lo dice y no se queda buscando', function () {
+    PlatformSetting::put(['crm.settings' => ['attention' => [['day' => 7, 'from' => '09:00', 'to' => '09:10']]]]);
+    $this->getJson('/api/web/demo')->assertOk()->assertJsonPath('open', false)->assertJsonPath('days', []);
+    ($this->ask)()->assertUnprocessable();
+});
+
 it('sin configurar avisa a todos los administradores y no inventa un responsable', function () {
     ($this->ask)()->assertCreated();
     $lead = DB::table('web_leads')->first();

@@ -18,11 +18,11 @@ export type WhatsAppTemplate = CampanasSchemas['WhatsAppTemplate'];
 export const CHANNEL_LABELS: Record<CampaignChannel, string> = {
   email: 'Correo',
   whatsapp: 'WhatsApp',
-  both: 'Correo y WhatsApp',
+  both: 'WhatsApp y, si no tiene, correo',
 };
 
 export const channelsOf = (channel: CampaignChannel): ('email' | 'whatsapp')[] =>
-  channel === 'both' ? ['email', 'whatsapp'] : [channel];
+  channel === 'both' ? ['whatsapp', 'email'] : [channel];
 
 export const EMAIL_REASON_LABELS: Record<string, string> = {
   no_email: 'no tienen correo',
@@ -60,13 +60,19 @@ export type CampaignList = CampanasSchemas['CampaignList'];
 
 export type SegmentsList = CampanasSchemas['SegmentsList'];
 
-export const COUPON_TOKEN = '[Cupón]';
+export type CampaignGoal = CampanasSchemas['CampaignGoal'];
 
-export const copyName = (name: string) => {
-  const base = name.replace(/ \(copia( \d+)?\)$/, '');
-  const copy = `${base} (copia)`;
-  return copy.length > 150 ? `${base.slice(0, 150 - 8)} (copia)` : copy;
-};
+export type PersonResult = CampanasSchemas['PersonResult'];
+
+export type RecipientPage = CampanasSchemas['RecipientPage'];
+
+export type MessageQuote = CampanasSchemas['MessageQuote'];
+
+export type QuotePair = CampanasSchemas['QuotePair'];
+
+export type CampaignCost = CampanasSchemas['CampaignCost'];
+
+export const COUPON_TOKEN = '[Cupón]';
 
 export const CAMPAIGN_BADGES: Record<CampaignStatus, string> = {
   draft: 'bg-amber-50 text-amber-800',

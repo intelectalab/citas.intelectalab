@@ -12,6 +12,25 @@ class WebRubros
         'Mascotas'                   => ['Ficha por mascota', 'Vacunas, baños y sesiones recordados al tutor', 'Varias mascotas por tutor'],
     ];
 
+    public const SIGNS = [
+        'salon'        => ['Color, corte, uñas y spa en una agenda', 'tu salón'],
+        'barber'       => ['Con cita o por orden de llegada', 'tu barbería'],
+        'aesthetics'   => ['Facial, corporal y láser por sesiones', 'tu centro de estética'],
+        'nails'        => ['Retoques que se recuerdan solos', 'tu estudio de uñas'],
+        'tattoo'       => ['Adelanto y consentimiento firmado', 'tu estudio de tatuajes'],
+        'dental'       => ['Odontograma, presupuesto y controles', 'tu clínica dental'],
+        'medical'      => ['Presencial o por videollamada', 'tu consultorio'],
+        'physio'       => ['Plan de sesiones y evolución', 'tu centro de fisioterapia'],
+        'psychology'   => ['Notas que solo ve el terapeuta', 'tu consulta psicológica'],
+        'fitness'      => ['Clases con cupos y membresías', 'tu estudio'],
+        'podiatry'     => ['Alerta para pacientes con diabetes', 'tu centro de podología'],
+        'kids_therapy' => ['Una ficha por cada niño', 'tu centro de terapia'],
+        'nutrition'    => ['Peso, medidas y próximo control', 'tu consulta de nutrición'],
+        'vet'          => ['Historia y vacunas por mascota', 'tu veterinaria'],
+        'grooming'     => ['Precio según tamaño', 'tu peluquería canina'],
+        'dog_training' => ['Clases, paquetes y avances', 'tu escuela canina'],
+    ];
+
     private const PLAN = ['plan_ind' => 'individual', 'plan_es' => 'esencial', 'plan_pro' => 'profesional'];
 
     private const CONTENT = [

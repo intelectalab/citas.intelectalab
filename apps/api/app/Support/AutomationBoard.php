@@ -69,6 +69,7 @@ class AutomationBoard
                 'booked'         => $def['books'] ? ($booked[$kind] ?? 0) : null,
                 'blocked_reason' => self::channelProblem($tenant, WhatsApp::channel($tenant)),
                 'can_edit'       => $user->allows('settings.edit'),
+                'from_notice'    => isset(Flows\FlowRules::NOTICES[$kind]) && Flows\FlowEngine::enabled() ? $kind : null,
             ]);
 
             if ($kind === 'reminder' && $tenant->hasModule('surveys') && Surveys::available($tenant)) {
@@ -81,6 +82,7 @@ class AutomationBoard
                     'booked'         => null,
                     'blocked_reason' => self::channelProblem($tenant, WhatsApp::channel($tenant)),
                     'can_edit'       => $user->allows('surveys.edit'),
+                    'from_notice'    => Flows\FlowEngine::enabled() ? 'survey' : null,
                 ]);
             }
         }
@@ -101,10 +103,64 @@ class AutomationBoard
                 'booked'         => $ruleBooked[$rule->id] ?? 0,
                 'blocked_reason' => self::channelProblem($tenant, $channel, $rule),
                 'can_edit'       => $user->allows('automations.edit'),
+                'steps'          => Flows\FlowEngine::handles($rule) ? count(Flows\FlowSteps::of($rule)) : null,
+                'inside'         => Flows\FlowEngine::inside($rule->id),
+                'cost'           => self::costOf($tenant, $rule->id),
+            ]);
+        }
+
+        foreach (Flows\FlowRules::custom($tenant) as $rule) {
+            $steps = Flows\FlowSteps::of($rule) ?? [];
+            $items[] = self::item($rule->id, 'custom', Flows\FlowTriggers::definition($rule->trigger_event)['type'] ?? 'volver', $rule->name, Flows\FlowRules::when($rule), null, [
+                'trigger_event'  => $rule->trigger_event,
+                'channel'        => Automations::channelOf($rule),
+                'is_active'      => (bool) $rule->is_active,
+                'sent_30_days'   => $ruleSent[$rule->id] ?? 0,
+                'booked'         => $ruleBooked[$rule->id] ?? 0,
+                'blocked_reason' => $rule->is_active ? (Flows\FlowSteps::blocker($tenant, $steps)['message'] ?? null) : null,
+                'can_edit'       => $user->allows('automations.edit'),
+                'steps'          => count($steps),
+                'inside'         => Flows\FlowEngine::inside($rule->id),
+                'cost'           => self::costOf($tenant, $rule->id),
             ]);
         }
 
         return $items;
+    }
+
+    private static function costOf(Tenant $tenant, string $ruleId): ?array
+    {
+        $counts = self::ruleLogs($tenant)->where('l.automation_rule_id', $ruleId)->whereIn('m.status', Campaigns::REACHED)->where('l.created_at', '>=', self::since())
+            ->groupBy('m.channel', 'l.is_notice')->selectRaw('m.channel, l.is_notice, count(*) AS total')->get();
+
+        if ($counts->isEmpty()) {
+            return null;
+        }
+
+        $result = ['whatsapp' => null, 'email' => null];
+
+        foreach ($counts as $row) {
+            if (array_key_exists($row->channel, $result) && ($amount = Flows\FlowCosts::amount($tenant, $row->channel, $row->is_notice ? 'utility' : 'marketing', (int) $row->total)) !== null) {
+                $result[$row->channel] = bcadd($result[$row->channel] ?? '0', $amount, MessageWallet::SCALE);
+            }
+        }
+
+        return $result;
+    }
+
+    public static function cost(Tenant $tenant): array
+    {
+        $settings = Messaging::settings($tenant->id);
+        $active = array_values(array_filter(array_keys(self::MESSAGES), fn ($kind) => $settings[$kind]['enabled']));
+
+        if (Surveys::config($tenant)['enabled']) {
+            $active[] = 'survey';
+        }
+
+        $notices = DB::table('messages')->where('tenant_id', $tenant->id)->whereIn('kind', $active)->whereIn('status', Campaigns::REACHED)
+            ->where('created_at', '>=', self::since())->groupBy('channel')->selectRaw('channel, count(*) AS total')->pluck('total', 'channel')->map(fn ($n) => (int) $n)->all();
+
+        return Flows\FlowCosts::board($tenant, [...array_values(Automations::rules($tenant)), ...Flows\FlowRules::custom($tenant)], $notices);
     }
 
     private static function item(string $id, string $origin, string $type, string $name, string $when, ?string $timing, array $values): array
@@ -118,7 +174,7 @@ class AutomationBoard
             'name'         => $name,
             'when'         => $when,
             'timing'       => $timing,
-        ] + $values;
+        ] + $values + ['steps' => null, 'cost' => null, 'from_notice' => null, 'inside' => 0];
     }
 
     private static function replacedByRule(string $kind, array $settings, array $rules): bool

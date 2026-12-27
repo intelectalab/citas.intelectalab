@@ -48,6 +48,13 @@ function cfRevisar(string $codigo): array
         $carpetas[$linea] = cfCarpeta($expresion, $codigo);
     }
 
+    preg_match_all('/PhotoFiles::(?:store|write|rewrite)\(([^;]+);/', $codigo, $fotos, PREG_OFFSET_CAPTURE);
+
+    foreach ($fotos[1] as [$datos, $posicion]) {
+        $base = preg_match('/,\s*([\'"][a-z][a-z0-9_-]*\/.*|(?:self|static)::.*)$/s', $datos, $hallada) ? $hallada[1] : '';
+        $carpetas[substr_count(substr($codigo, 0, $posicion), "\n") + 1] = cfCarpeta($base, $codigo);
+    }
+
     return $carpetas;
 }
 
@@ -58,7 +65,7 @@ function cfArchivos(): array
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(app_path(), FilesystemIterator::SKIP_DOTS)) as $archivo) {
         $relativo = str_replace('\\', '/', substr($archivo->getPathname(), strlen(app_path()) + 1));
 
-        if ($archivo->getExtension() === 'php' && !str_starts_with($relativo, 'Support/Backups/')) {
+        if ($archivo->getExtension() === 'php' && !str_starts_with($relativo, 'Support/Backups/') && $relativo !== 'Support/PhotoFiles.php') {
             $archivos[$relativo] = str_replace("\r\n", "\n", (string) file_get_contents($archivo->getPathname()));
         }
     }

@@ -3,7 +3,7 @@ import Button from './Button';
 
 const LOOKS = {
   classic: {
-    footer: 'pt-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-white sticky bottom-0 py-3 mt-auto',
+    footer: 'pt-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-white sticky -bottom-4 sm:-bottom-6 -mb-4 sm:-mb-6 py-3 sm:py-4 mt-auto',
     submit: 'classic',
   },
   modern: {

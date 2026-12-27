@@ -56,7 +56,7 @@ function ProfileCard() {
       <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
         {rows.filter(([, value]) => value !== null && value !== '').map(([label, value]) => (
           <div key={label} className="min-w-0">
-            <dt className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{label}</dt>
+            <dt className="text-xs font-bold text-slate-500">{label}</dt>
             <dd className="text-sm font-semibold text-slate-800 break-words">{value}</dd>
           </div>
         ))}
@@ -118,7 +118,7 @@ function PasswordCard({ onChanged }: { onChanged: () => void }) {
       <SuccessAlert message={notice} />
       {fields.map((field) => (
         <div key={field.id} className="space-y-1.5">
-          <label htmlFor={field.id} className="block text-xs font-bold text-brand-ink uppercase tracking-wider">{field.label}</label>
+          <label htmlFor={field.id} className="block text-xs font-bold text-brand-ink">{field.label}</label>
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500"><Lock className="w-4 h-4" /></div>
             <input id={field.id} type={show ? 'text' : 'password'} required minLength={field.min} autoComplete={field.auto} value={field.value} onChange={(e) => field.set(e.target.value)} className={inputClass} />
@@ -213,7 +213,7 @@ function DevicesCard({ email, reload }: { email?: string; reload: number }) {
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-slate-800">
                   {device.label}
-                  {device.current && <span className="ml-2 px-2 py-0.5 text-[11px] font-bold rounded-md bg-brand-soft/30 text-brand-ink">Este equipo</span>}
+                  {device.current && <span className="ml-2 px-2 py-0.5 text-xs font-bold rounded-md bg-brand-soft/30 text-brand-ink">Este equipo</span>}
                 </p>
                 <p className="text-xs text-slate-500">Desde el {day(device.created_at)} · vence el {day(device.expires_at)}{device.ip ? ` · ${device.ip}` : ''}</p>
               </div>

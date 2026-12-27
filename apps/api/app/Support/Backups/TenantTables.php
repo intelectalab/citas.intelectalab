@@ -10,8 +10,8 @@ class TenantTables
     public const KEEP = [
         'users', 'user_roles', 'user_permissions', 'roles',
         'personal_access_tokens', 'sessions', 'account_tokens', 'api_keys', 'user_notifications',
-        'audit_events', 'messages', 'customer_messages', 'automation_logs', 'marketing_campaign_recipients',
-        'whatsapp_conversations', 'whatsapp_messages', 'assistant_logs', 'email_suppressions',
+        'audit_events', 'messages', 'customer_messages', 'automation_logs', 'automation_runs', 'marketing_campaign_recipients',
+        'whatsapp_conversations', 'whatsapp_messages', 'whatsapp_signups', 'conversation_categories', 'conversation_notes', 'conversation_rules', 'quick_replies', 'assistant_logs', 'email_suppressions',
         'customer_consents', 'customer_consent_events', 'tenant_integrations', 'webhook_endpoints',
         'webhook_deliveries', 'payment_webhooks', 'idempotency_keys', 'integration_logs',
         'subscriptions', 'subscription_invoices', 'payment_events', 'plan_payments', 'tenant_addons',
@@ -20,6 +20,7 @@ class TenantTables
         'message_wallets', 'message_charges', 'message_wallet_moves',
         'calendar_feeds', 'backups', 'data_exports', 'data_erasures', 'error_logs',
         'saved_reports', 'report_schedules',
+        'push_subscriptions',
         'web_leads',
     ];
 

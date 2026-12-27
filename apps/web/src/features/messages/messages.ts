@@ -75,6 +75,16 @@ export type WhatsAppThread = MensajesSchemas['WhatsAppThread'];
 
 export type WhatsAppInbox = MensajesSchemas['WhatsAppInbox'];
 
+export type InboxSettings = MensajesSchemas['InboxSettings'];
+
+export type InboxSources = MensajesSchemas['InboxSources'];
+
+export type ConversationCategory = MensajesSchemas['ConversationCategory'];
+
+export type ConversationNote = MensajesSchemas['ConversationNote'];
+
+export type MetaInboxStatus = MensajesSchemas['MetaInboxStatus'];
+
 export type ProcessResult = MensajesSchemas['ProcessResult'];
 
 export type EmailPreviewData = MensajesSchemas['EmailPreview'];

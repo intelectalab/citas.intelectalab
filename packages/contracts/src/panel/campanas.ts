@@ -108,6 +108,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/campaigns/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Envía una prueba solo a quien la pide */
+        post: operations["testCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sube la imagen del correo */
+        post: operations["uploadCampaignImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/{campaign}/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resultado de cada persona */
+        get: operations["campaignRecipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/{campaign}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crea un borrador igual */
+        post: operations["duplicateCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/{campaign}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reenvía una sola vez a quienes no leyeron */
+        post: operations["resendCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/promotions/unsubscribe/{recipient}": {
         parameters: {
             query?: never;
@@ -143,11 +228,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/growth/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lo que ve quien no tiene campañas o automatizaciones en su plan */
+        get: operations["showGrowthOffer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        GrowthOffer: {
+            missing: string[];
+            manages: boolean;
+            count: number;
+            days: number;
+            addon: {
+                name: string;
+                price: string;
+                currency: string;
+                yearly: boolean;
+            } | null;
+        };
         CampaignList: {
+            goals: components["schemas"]["CampaignGoal"][];
+            wallet: components["schemas"]["WalletState"] | null;
             campaigns: components["schemas"]["Campaign"][];
             email: components["schemas"]["EmailStatus"];
             whatsapp: components["schemas"]["WhatsAppStatus"];
@@ -190,6 +306,9 @@ export interface components {
             clicked: number;
         };
         CampaignResults: {
+            unsubscribed: number;
+            cost: components["schemas"]["CampaignCost"];
+            breakeven_appointments: number | null;
             delivered: number;
             read: number;
             reached: number;
@@ -235,6 +354,34 @@ export interface components {
             only_branch?: string;
         };
         Campaign: {
+            goal: string | null;
+            conditions: components["schemas"]["CustomerCondition"][];
+            exclusions: components["schemas"]["Exclusions"];
+            image: components["schemas"]["CampaignImage"] | null;
+            button: {
+                text: string;
+                url: string;
+            } | null;
+            variant_b: {
+                subject?: string;
+                body?: string;
+                whatsapp?: components["schemas"]["WhatsAppTemplate"];
+            } | null;
+            ab: {
+                /** @enum {string} */
+                metric: "clicks" | "reads";
+                variants: {
+                    /** @enum {string} */
+                    key: "a" | "b";
+                    sent: number;
+                    hits: number;
+                }[];
+                /** @enum {string|null} */
+                winner: "a" | "b" | null;
+                decide_at: string | null;
+                waiting: number;
+            } | null;
+            resent_from: string | null;
             id: string;
             name: string;
             status: components["schemas"]["CampaignStatus"];
@@ -293,6 +440,13 @@ export interface components {
             created_at: string;
         };
         CampaignDetail: components["schemas"]["Campaign"] & {
+            resent_as: string | null;
+            quotes: components["schemas"]["QuotePair"] | null;
+            resend: {
+                can: boolean;
+                unread: number;
+                reason: string | null;
+            };
             recipients: components["schemas"]["Recipient"][];
             booked_list: components["schemas"]["BookedAppointment"][];
             booked_days: number;
@@ -311,6 +465,27 @@ export interface components {
             label: string;
         };
         CampaignOptions: {
+            goals: components["schemas"]["CampaignGoal"][];
+            conditions: components["schemas"]["ConditionField"][];
+            max_conditions: number;
+            wa_templates: {
+                name: string;
+                language: string;
+                body: string;
+            }[];
+            exclusions: components["schemas"]["Exclusions"];
+            hours: {
+                from: number;
+                until: number;
+            };
+            best_hour: {
+                hour: string;
+                campaigns: number;
+                sent: number;
+            } | null;
+            button_url: string | null;
+            ab_full: number;
+            wallet: components["schemas"]["WalletState"] | null;
             groups: components["schemas"]["Group"][];
             services: {
                 id: string;
@@ -353,6 +528,14 @@ export interface components {
             } | null;
         };
         Audience: {
+            excluded: {
+                no_consent: number;
+                no_contact: number;
+                recent: number;
+                has_next: number;
+            };
+            quotes: components["schemas"]["QuotePair"];
+            whatsapp_note?: string | null;
             total: number;
             eligible: number;
             no_consent: number;
@@ -386,6 +569,108 @@ export interface components {
             name: string;
             unsubscribed: boolean;
             can_undo: boolean;
+        };
+        CampaignGoal: {
+            /** @enum {string} */
+            key: "win_back" | "fill_hours" | "promote" | "birthday" | "at_risk" | "custom";
+            label: string;
+            hint: string;
+            group: string;
+            count: number;
+        };
+        WalletState: {
+            available: string;
+            currency: string;
+        };
+        Exclusions: {
+            recent_days: number;
+            has_next: boolean;
+        };
+        CampaignCost: {
+            currency: string;
+            whatsapp: string | null;
+            email: string | null;
+            email_included: number;
+        };
+        CampaignImage: {
+            path: string;
+            url: string;
+        };
+        CampaignTest: {
+            sent: number;
+            /** @enum {string} */
+            channel: "email" | "whatsapp";
+            to: string | null;
+            cost: string;
+            message: string;
+        };
+        CampaignCreated: {
+            id: string;
+            recipients?: number;
+        };
+        PersonResult: {
+            id: string;
+            customer: {
+                id: string;
+                name: string;
+            };
+            /** @enum {string|null} */
+            variant: "a" | "b" | null;
+            /** @enum {string|null} */
+            channel: "email" | "whatsapp" | null;
+            /** @enum {string} */
+            status: "skipped" | "pending" | "sent" | "simulated" | "delivered" | "read" | "failed";
+            status_label: string;
+            reason: string | null;
+            sent_at: string | null;
+            opened_at: string | null;
+            clicked_at: string | null;
+            booked: boolean;
+        };
+        RecipientPage: {
+            items: components["schemas"]["PersonResult"][];
+            next_cursor: string | null;
+        };
+        QuotePair: {
+            whatsapp: components["schemas"]["MessageQuote"] | null;
+            email: components["schemas"]["MessageQuote"] | null;
+        };
+        CustomerCondition: {
+            field: string;
+            op: string;
+            value: string | number | boolean;
+        };
+        Choice: {
+            key: string;
+            label: string;
+        };
+        ConditionField: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            kind: "number" | "money" | "service" | "professional" | "source" | "boolean";
+            ops: components["schemas"]["Choice"][];
+            options: components["schemas"]["Choice"][];
+        };
+        MessageQuote: {
+            channel: string;
+            category: string;
+            /** @enum {string} */
+            billing: "meta" | "wallet" | "own" | "free";
+            currency: string;
+            unit_price: string;
+            count: number;
+            included: number;
+            included_left: number;
+            included_limit: number;
+            to_pay: number;
+            total: string;
+            available: string;
+            after: string;
+            missing: string;
+            enough: boolean;
+            approximate: boolean;
+            breakeven_appointments: number | null;
         };
     };
     responses: never;
@@ -562,6 +847,112 @@ export interface operations {
             };
         };
     };
+    testCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignTest"];
+                };
+            };
+        };
+    };
+    uploadCampaignImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignImage"];
+                };
+            };
+        };
+    };
+    campaignRecipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipientPage"];
+                };
+            };
+        };
+    };
+    duplicateCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignCreated"];
+                };
+            };
+        };
+    };
+    resendCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignCreated"];
+                };
+            };
+        };
+    };
     unsubscribeShow: {
         parameters: {
             query?: never;
@@ -624,6 +1015,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnsubscribeState"];
+                };
+            };
+        };
+    };
+    showGrowthOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Precio y dato real para ofrecer el complemento */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrowthOffer"];
                 };
             };
         };

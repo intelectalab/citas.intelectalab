@@ -137,7 +137,7 @@ export default function ScreenJump({ anchorRef }: { anchorRef: React.RefObject<H
                   >
                     <Icon size={15} className={current ? 'text-brand-accent' : 'text-slate-500'} />
                     <span className="truncate">{item.name}</span>
-                    {current && <span className="ml-auto text-[11px] font-medium text-slate-500">Aquí estás</span>}
+                    {current && <span className="ml-auto text-xs font-medium text-slate-500">Aquí estás</span>}
                   </div>
                 );
               })}

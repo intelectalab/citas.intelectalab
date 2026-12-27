@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { BookOpenText, CalendarCheck } from 'lucide-react';
 import SiteExtras from '@/features/web/components/SiteExtras';
 import CookieSettingsLink from '@/features/web/components/CookieSettingsLink';
+import { previewStyle, resolveColors } from '@/lib/brand';
 import type { SitePayload } from '@/features/web/web';
 import type { ListingIdentity } from './load';
 
@@ -21,7 +22,7 @@ export default function ListingShell({ site, slug, name, identity, bookingPath, 
   const legal = `/negocio/${slug}/legal`;
 
   return (
-    <div className="min-h-screen bg-slate-100/70 text-slate-800 font-sans flex flex-col overflow-x-clip" data-listing-shell>
+    <div style={identity?.brand ? previewStyle(resolveColors(identity.brand), false) : undefined} className="theme-scope min-h-screen bg-app text-slate-800 font-sans flex flex-col overflow-x-clip" data-listing-shell>
       <header className="w-full bg-white border-b border-slate-200/80 sticky top-0 z-40" data-listing-header>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3 min-h-16">
           <div className="flex items-center gap-3 min-w-0">
@@ -32,7 +33,7 @@ export default function ListingShell({ site, slug, name, identity, bookingPath, 
             )}
             <span className="font-black text-brand-ink truncate">{name}</span>
           </div>
-          <Link href={bookingPath} className="hidden lg:inline-flex items-center gap-2 shrink-0 rounded-xl bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-hover" data-market-book="header">
+          <Link href={bookingPath} className="hidden lg:inline-flex items-center gap-2 shrink-0 rounded-xl bg-cta px-4 py-2 text-sm font-bold text-cta-on hover:bg-cta-hover" data-market-book="header">
             <CalendarCheck size={16} /> Reservar
           </Link>
         </div>

@@ -12,6 +12,8 @@ class RichText
 
     public const IMAGE = '#^(https?://[^\s"<>/]+)?/api/blog-images/[a-f0-9-]{36}\.(jpg|png|webp)$#i';
 
+    private const PIXEL = '#^https?://[^\s"<>/]+/api/promotions/open/[a-f0-9-]{36}\?[^\s"<>]+$#i';
+
     private const URL = '#\bhttps?://[^\s<>"\']+[^\s<>"\'.,;:!?)\]]#u';
 
     public static function isHtml(?string $text): bool
@@ -108,9 +110,10 @@ class RichText
             'ol' => 'margin:0 0 14px;padding-left:22px',
             'li' => 'margin:0 0 4px',
             'a'  => "color:{$color};text-decoration:underline",
+            'button' => "display:inline-block;padding:12px 22px;background:{$color};color:#ffffff;border-radius:10px;text-decoration:none;font-weight:700",
         ];
 
-        return self::walk(self::root(self::toHtml($body)), $styles);
+        return self::walk(self::root(self::isHtml($body) ? $body : self::fromText($body)), $styles);
     }
 
     private static function root(string $html): \DOMElement
@@ -163,6 +166,17 @@ class RichText
                 continue;
             }
 
+            if ($tag === 'img' && $styles !== null) {
+                $src = trim($child->getAttribute('src'));
+                $out .= match (1) {
+                    preg_match(self::IMAGE, $src)   => '<img src="' . e($src) . '" alt="' . e(mb_substr(trim($child->getAttribute('alt')), 0, 200)) . '" style="display:block;max-width:100%;height:auto;border-radius:8px">',
+                    preg_match(self::PIXEL, $src)   => '<img src="' . e($src) . '" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">',
+                    default                         => '',
+                };
+
+                continue;
+            }
+
             if (in_array($tag, self::DROP, true)) {
                 continue;
             }
@@ -178,7 +192,7 @@ class RichText
             if ($tag === 'a') {
                 $href = self::href($child->getAttribute('href'));
                 $out .= $href && !$inLink
-                    ? '<a href="' . e($href) . '"' . ($styles !== null ? ' target="_blank" rel="noopener" style="' . $styles['a'] . '"' : '') . '>' . $inner . '</a>'
+                    ? '<a href="' . e($href) . '"' . ($styles !== null ? ' target="_blank" rel="noopener" style="' . $styles[$child->hasAttribute('data-button') ? 'button' : 'a'] . '"' : '') . '>' . $inner . '</a>'
                     : $inner;
 
                 continue;
@@ -197,7 +211,7 @@ class RichText
             }
 
             $style = $tag === 'p' && $inItem ? 'margin:0' : $styles[$tag];
-            $out .= "<{$tag} style=\"{$style}\">" . ($tag === 'p' && trim(strip_tags($inner)) === '' && !str_contains($inner, '<br>') ? '&nbsp;' : $inner) . "</{$tag}>";
+            $out .= "<{$tag} style=\"{$style}\">" . ($tag === 'p' && trim(strip_tags($inner)) === '' && !str_contains($inner, '<br>') && !str_contains($inner, '<img ') ? '&nbsp;' : $inner) . "</{$tag}>";
         }
 
         return $out;

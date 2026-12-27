@@ -90,7 +90,7 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
   return (
     <div className={`bg-slate-50/50 rounded-3xl p-6 md:p-10 border border-slate-200/80 shadow-xs ${isEmbedded ? 'w-full' : ''}`}>
       <div className="text-center max-w-2xl mx-auto space-y-3 mb-8">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-soft/20 text-brand-ink text-xs font-bold uppercase tracking-wider">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-soft/20 text-brand-ink text-xs font-bold">
           <Zap className="w-3.5 h-3.5 text-brand-accent" />
           Planes y Membresías
         </div>
@@ -132,7 +132,7 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
             return (
               <div
                 key={plan.id}
-                className="bg-white rounded-2xl border border-slate-200/80 p-6 flex flex-col justify-between shadow-2xs hover:shadow-md transition-all duration-200 hover:border-brand-accent/50"
+                className="bg-white rounded-2xl border border-slate-200/80 p-6 flex flex-col justify-between shadow-2xs transition-all duration-200 hover:border-brand-accent/50"
               >
                 <div>
                   <div className="flex items-center justify-between mb-4">
@@ -152,7 +152,7 @@ export default function PlanSelection({ isEmbedded = false }: PlanSelectionProps
                   </div>
 
                   <div className="space-y-3 pt-4 border-t border-slate-100">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+                    <span className="text-xs font-bold text-slate-500 block">
                       Incluye
                     </span>
                     <ul className="space-y-2.5 text-xs text-slate-600">
