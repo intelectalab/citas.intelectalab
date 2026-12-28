@@ -172,7 +172,7 @@ class Dunning
         $remind = self::due($config['remind_days'], $day);
 
         if ($remind !== null && !self::attempted($subscription, DunningStep::Remind, $remind)) {
-            self::remind($subscription, $day);
+            self::remind($subscription, $day, $remind === min($config['remind_days']));
             self::log($subscription, DunningStep::Remind, 'sent', null, null, null, $remind);
             $done[] = 'avisos';
         }
@@ -225,7 +225,7 @@ class Dunning
         }
     }
 
-    public static function remind(Subscription $subscription, int $day): void
+    public static function remind(Subscription $subscription, int $day, bool $first = false): void
     {
         $tenant = Tenant::find($subscription->tenant_id);
         $amount = Currency::format(Subscriptions::price($subscription->plan, $subscription->billing_cycle), $subscription->plan->currency ?? 'PEN');
@@ -239,6 +239,11 @@ class Dunning
                 . " Si no se paga antes del " . self::dateText($readOnly) . ', tu empresa quedará en solo lectura.';
 
         PlanBilling::notify($subscription->tenant_id, 'subscription.overdue', 'Tu plan está vencido', $text, "overdue:{$subscription->id}:" . Subscriptions::endOf($subscription)?->format('YmdHis') . ":{$day}");
+
+        if (!$locked && ($first || PlatformRules::get('overdue_replaces') === 'all') && PlatformGrowth\PlatformFlows::coversNotice('subscription.overdue', $subscription->tenant_id)) {
+            return;
+        }
+
         self::mailAdmins($subscription, 'Tu plan está vencido', '<p>' . e($text) . '</p><p>Págalo en Mi empresa → Plan, con el botón «Pagar ahora».</p>');
         PlatformWhatsApp::notify($subscription->tenant_id, $locked ? 'readonly' : 'overdue', [$tenant->name, (string) $subscription->plan?->getAttribute('name'), $amount, self::dateText($readOnly)]);
     }

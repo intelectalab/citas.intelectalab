@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { CHOOSE_MENU_EVENT, currentItem, recordRecent, useMenu, type MenuItem } from './menu';
 import { useAuth } from '@/hooks/useAuth';
-import { useMenuPending, useMenuPendingLoader } from '@/hooks/useMenuPending';
+import { INBOX } from '@/features/messages/inbox';
+import { useMenuPending, useMenuPendingLoader, usePlatformPending, usePlatformPendingLoader } from '@/hooks/useMenuPending';
 import { PRODUCT_LOGO, initials, isLight, resolveColors, withProductLogo } from '@/lib/brand';
 
 interface SidebarProps {
@@ -35,11 +36,11 @@ function Count({ value, badge, collapsed }: { value: number; badge: string; coll
   );
 }
 
-function Entry({ item, active, collapsed, count }: { item: MenuItem; active: boolean; collapsed: boolean; count: number }) {
+function Entry({ item, active, collapsed, count, to = item.href }: { item: MenuItem; active: boolean; collapsed: boolean; count: number; to?: string }) {
   const Icon = item.icon;
   return (
     <Link
-      href={item.href}
+      href={to}
       title={collapsed ? item.name : undefined}
       aria-label={collapsed ? item.name : undefined}
       aria-current={active ? 'page' : undefined}
@@ -67,6 +68,8 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
   const { user } = useAuth();
   const pending = useMenuPending();
   useMenuPendingLoader(Boolean(daily), userId);
+  const platformPending = usePlatformPending();
+  usePlatformPendingLoader(!loading && Boolean(user) && !user?.tenant && Boolean(user?.is_saas_admin || user?.is_saas_support), userId);
 
   useEffect(() => {
     if (loading) return;
@@ -95,9 +98,15 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
   const personName = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || 'Usuario';
   const personRole = user?.role_name ?? (user?.is_saas_admin ? 'Administrador SaaS' : user?.is_saas_support ? 'Soporte SaaS' : user?.is_tenant_admin ? 'Administrador' : 'Personal');
 
+  const consoleLine = user?.is_saas_admin || user?.is_saas_support ? <span className="block text-[13px] text-slate-300 mt-0.5" data-console-line>Consola de la plataforma</span> : null;
+
+  const targetOf = (item: MenuItem): string => (item.href === '/messages' && pending?.chats_first ? INBOX : item.href);
+
   const countOf = (item: MenuItem): number => {
     if (item.badge === 'payment_vouchers') return pending?.vouchers ?? user?.pending_vouchers ?? 0;
-    if (item.badge === 'platform_transfers') return user?.platform_pending?.transfers ?? 0;
+    if (item.badge === 'platform_transfers') return platformPending?.transfers ?? user?.platform_pending?.transfers ?? 0;
+    if (item.badge === 'platform_leads') return platformPending?.leads ?? 0;
+    if (item.badge === 'platform_inbox') return platformPending?.inbox ?? 0;
     if (item.badge === 'messages') return pending?.messages ?? 0;
     if (item.badge === 'comments') return pending?.comments ?? 0;
     return 0;
@@ -146,7 +155,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
               className="overflow-hidden space-y-0.5"
             >
               {items.map((item) => (
-                <Entry key={item.href} item={item} active={isHere(item)} collapsed={isCollapsed} count={countOf(item)} />
+                <Entry key={item.href} item={item} active={isHere(item)} collapsed={isCollapsed} count={countOf(item)} to={targetOf(item)} />
               ))}
             </motion.div>
           )}
@@ -176,13 +185,16 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
         ) : productIcon && isCollapsed ? (
           <img src={productIcon} alt={platform.product_name} className="w-8 h-8 object-contain" data-product-icon />
         ) : logo && !isCollapsed ? (
-          <img src={logo} alt={platform.product_name} className="h-9 max-w-full object-contain object-left" />
+          <span className="min-w-0">
+            <img src={logo} alt={platform.product_name} className="h-9 max-w-full object-contain object-left" />
+            {consoleLine}
+          </span>
         ) : (
           <>
             <div className={`${mark.length > 2 ? 'min-w-8 px-1.5 text-xs' : 'w-8'} h-8 bg-cta rounded-xl flex items-center justify-center text-cta-on font-semibold shrink-0`}>
               {isCollapsed && logo ? <img src={logo} alt={platform.product_name} className="w-6 h-6 object-contain" /> : mark}
             </div>
-            {!isCollapsed && <span className="font-semibold text-[17px] text-white tracking-tight truncate">{platform.product_name}</span>}
+            {!isCollapsed && <span className="min-w-0"><span className="block font-semibold text-[17px] text-white tracking-tight truncate">{platform.product_name}</span>{consoleLine}</span>}
           </>
         )}
         {onClose && (
@@ -213,15 +225,15 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobileOpen = fals
           {daily ? (
             <>
               <div className="space-y-0.5" data-menu-quick>
-                {daily.quick.map((item) => <Entry key={item.href} item={item} active={isHere(item)} collapsed={isCollapsed} count={countOf(item)} />)}
+                {daily.quick.map((item) => <Entry key={item.href} item={item} active={isHere(item)} collapsed={isCollapsed} count={countOf(item)} to={targetOf(item)} />)}
               </div>
               {daily.sections.map((section) => block(section.id, section.name, section.items, false))}
             </>
           ) : groups.map(({ group, items }) => group.groupName
-            ? block(group.id, group.groupName, items, true)
+            ? block(group.id, group.groupName, items, !group.platform || Boolean(group.open))
             : (
               <div key={group.id} className="space-y-0.5">
-                {items.map((item) => <Entry key={item.href} item={item} active={isHere(item)} collapsed={isCollapsed} count={countOf(item)} />)}
+                {items.map((item) => <Entry key={item.href} item={item} active={isHere(item)} collapsed={isCollapsed} count={countOf(item)} to={targetOf(item)} />)}
               </div>
             ))}
         </nav>

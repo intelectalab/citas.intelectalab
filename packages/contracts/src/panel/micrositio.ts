@@ -235,13 +235,29 @@ export interface components {
             icon: string | null;
             own_icon: boolean;
         };
+        SitePackage: {
+            id: string;
+            name: string;
+            description: string | null;
+            price: number;
+            currency: string;
+            items: {
+                name: string;
+                sessions: number;
+            }[];
+            sessions: number;
+            normal_total: number;
+            savings: number;
+            savings_percent: number;
+            validity_days: number;
+        };
         SiteContent: {
             about: string | null;
             team: components["schemas"]["SiteTeamMember"][];
             photos: components["schemas"]["SitePhoto"][];
             works: components["schemas"]["SiteWork"][];
             reviews: components["schemas"]["SiteReviews"] | null;
-            packages: Record<string, never>[];
+            packages: components["schemas"]["SitePackage"][];
             faq: components["schemas"]["SiteFaq"][];
         };
         PublicSite: {
@@ -252,12 +268,13 @@ export interface components {
             sections?: components["schemas"]["SiteSectionKey"][];
             offer?: components["schemas"]["SiteOffer"] | null;
             can_ask_review?: boolean;
+            gift_cards?: boolean;
             about?: string | null;
             team?: components["schemas"]["SiteTeamMember"][];
             photos?: components["schemas"]["SitePhoto"][];
             works?: components["schemas"]["SiteWork"][];
             reviews?: components["schemas"]["SiteReviews"] | null;
-            packages?: Record<string, never>[];
+            packages?: components["schemas"]["SitePackage"][];
             faq?: components["schemas"]["SiteFaq"][];
         };
         SiteConfig: {
@@ -337,6 +354,7 @@ export interface components {
             max: number;
             public_limit: number;
             sensitive: boolean;
+            can_publish: boolean;
             own_professional_id: string | null;
             site_active: boolean;
             professionals: components["schemas"]["NamedRef"][];

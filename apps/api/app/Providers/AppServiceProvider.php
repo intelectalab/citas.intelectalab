@@ -24,6 +24,15 @@ class AppServiceProvider extends ServiceProvider
 
         \Illuminate\Support\Facades\Mail::extend('mailapi', fn (array $config) => new \App\Support\Mail\ApiTransport($config));
 
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, fn () => \App\Support\DemoBusinesses::current() ? false : null);
+        \Illuminate\Support\Facades\Http::globalRequestMiddleware(function ($request) {
+            if (\App\Support\DemoBusinesses::current()) {
+                throw new \Illuminate\Http\Client\ConnectionException(\App\Support\DemoBusinesses::BLOCKED);
+            }
+
+            return $request;
+        });
+
         \Laravel\Sanctum\Sanctum::authenticateAccessTokensUsing(fn ($token, bool $valid) => \App\Support\Sessions::check($token, $valid));
 
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Database\Events\ConnectionEstablished::class, fn ($event) => \App\Support\Rls::apply($event->connection));
@@ -44,6 +53,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('public-booking-write', fn (Request $request) => Limit::perHour(10)
             ->by('write|' . $request->route('slug') . '|' . $request->ip())
             ->response($tooMany('Ya se hicieron varias reservas desde esta conexión. Espera una hora o comunícate con la empresa.')));
+
+        RateLimiter::for('demo-panel', fn (Request $request) => Limit::perHour(max(1, (int) \App\Support\DemoBusinesses::settings()['per_hour']))
+            ->by('demo-panel|' . \App\Support\VisitorIp::of($request))
+            ->response($tooMany('Ya abriste varios paneles de ejemplo desde esta conexión. Espera una hora o crea tu cuenta gratis.')));
 
         RateLimiter::for('review-link', fn (Request $request) => Limit::perHour(5)
             ->by('review-link|' . \App\Support\VisitorIp::of($request))

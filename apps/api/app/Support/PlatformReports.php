@@ -113,7 +113,7 @@ class PlatformReports
         return $this->tenants()->filter(fn ($t) => $t->monthly > 0);
     }
 
-    private function owing(): Collection
+    public function owing(): Collection
     {
         return $this->tenants()->filter(fn ($t) => in_array($t->status, ['grace', 'locked'], true) && !$t->free && $t->plan_id);
     }
@@ -180,7 +180,21 @@ class PlatformReports
         return ['count' => $rows->count(), 'amount' => round((float) $rows->where('currency', $this->currency())->sum('amount'), 2)];
     }
 
-    private static function methodLabel(object $row): string
+    public function paidRows(Carbon $from, Carbon $to): Collection
+    {
+        return $this->invoices($from, $to)
+            ->where('i.currency', $this->currency())
+            ->join('subscriptions as s', 's.id', '=', 'i.subscription_id')
+            ->leftJoin('plan_payments as pp', 'pp.invoice_id', '=', 'i.id')
+            ->get(array_merge(
+                ['i.id', 'i.tenant_id', 't.name as tenant_name', 'i.amount', 'i.paid_at', 'i.billing_reason', 's.plan_id as sub_plan'],
+                ['pp.kind as pp_kind', 'pp.provider as pp_provider', 'pp.plan_id as pp_plan'],
+                ['pp.method_label as pp_method'],
+            ))
+            ->unique('id')->values();
+    }
+
+    public static function methodLabel(object $row): string
     {
         if (!$row->pp_kind) {
             return 'Registrado a mano';
@@ -205,16 +219,7 @@ class PlatformReports
         $failedPrev = $this->failed($this->prevFrom, $this->prevTo);
         $summary = $this->summary();
 
-        $rows = $this->invoices($this->from, $this->to)
-            ->where('i.currency', $main)
-            ->join('subscriptions as s', 's.id', '=', 'i.subscription_id')
-            ->leftJoin('plan_payments as pp', 'pp.invoice_id', '=', 'i.id')
-            ->get(array_merge(
-                ['i.id', 'i.amount', 'i.paid_at', 'i.billing_reason', 's.plan_id as sub_plan'],
-                ['pp.kind as pp_kind', 'pp.provider as pp_provider', 'pp.plan_id as pp_plan'],
-                ['pp.method_label as pp_method'],
-            ))
-            ->unique('id');
+        $rows = $this->paidRows($this->from, $this->to);
 
         $byDay = $rows->groupBy(fn ($r) => Carbon::parse($r->paid_at)->setTimezone(self::ZONE)->format('Y-m-d'))->map->sum('amount');
         $days = [];
@@ -372,7 +377,7 @@ class PlatformReports
 
     private function created(Carbon $from, Carbon $to): int
     {
-        return DB::table('tenants')->whereNull('deleted_at')->where('created_at', '>=', $this->iso($from))->where('created_at', '<', $this->iso($to))->count();
+        return DB::table('tenants')->whereNull('deleted_at')->where('is_demo', false)->where('created_at', '>=', $this->iso($from))->where('created_at', '<', $this->iso($to))->count();
     }
 
     private function canceled(Carbon $from, Carbon $to): int
@@ -391,7 +396,7 @@ class PlatformReports
 
         $last = $this->to->copy()->subDay()->startOfMonth();
         $first = $last->copy()->subMonths(11);
-        $created = DB::table('tenants')->whereNull('deleted_at')->where('created_at', '>=', $this->iso($first))->get(['created_at'])
+        $created = DB::table('tenants')->whereNull('deleted_at')->where('is_demo', false)->where('created_at', '>=', $this->iso($first))->get(['created_at'])
             ->countBy(fn ($r) => Carbon::parse($r->created_at)->setTimezone(self::ZONE)->format('Y-m'));
         $months = [];
         for ($month = $first->copy(); $month->lte($last); $month->addMonth()) {

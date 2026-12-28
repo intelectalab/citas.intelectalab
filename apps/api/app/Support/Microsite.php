@@ -53,6 +53,10 @@ class Microsite
 
     public static function active(Tenant $tenant): bool
     {
+        if (DemoBusinesses::is($tenant)) {
+            return true;
+        }
+
         ['mode' => $mode, 'tenants' => $tenants] = self::rollout();
 
         return $mode === 'all' || ($mode === 'some' && in_array($tenant->id, $tenants, true));
@@ -60,7 +64,7 @@ class Microsite
 
     public static function published(Tenant $tenant): bool
     {
-        return $tenant->status === 'active' && PublicBooking::page($tenant)['published'];
+        return ($tenant->status === 'active' || DemoBusinesses::is($tenant)) && PublicBooking::page($tenant)['published'];
     }
 
     public static function live(Tenant $tenant): bool
@@ -307,7 +311,7 @@ class Microsite
             'photos'   => $has('photos') ? self::photos($tenant) : [],
             'works'    => $has('works') ? WorkPhotos::publicList($tenant) : [],
             'reviews'  => $reviews && $reviews['comments'] > 0 ? $reviews + PublicReviews::page($tenant) : null,
-            'packages' => [],
+            'packages' => $has('packages') ? OnlinePackages::forSite($tenant) : [],
             'faq'      => $has('faq') ? $config['faq'] : [],
         ];
     }
@@ -322,6 +326,7 @@ class Microsite
             'active'         => true,
             'sections'       => $on->filter(fn ($key) => !empty($content[$key]))->values()->all(),
             'offer'          => self::offer($tenant, $config['offer']),
+            'gift_cards'     => (bool) OnlineGiftCards::offer($tenant),
             'schema_type'    => Marketplace::businessType($tenant)?->slug,
             'can_ask_review' => $on->contains('reviews'),
             'canonical_url'  => TenantSites::canonical($tenant),

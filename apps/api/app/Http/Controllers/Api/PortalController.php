@@ -145,7 +145,7 @@ class PortalController extends AppointmentController
                 'can_verify_email'     => self::emailCheckReady(),
             ],
             'policies'     => $facts['policies'],
-            'modules'      => collect(['classes', 'memberships', 'quotes', 'packages', 'records'])->filter(fn (string $m) => $tenant->hasModule($m))->values(),
+            'modules'      => collect(['classes', 'memberships', 'quotes', 'packages', 'records', 'loyalty'])->filter(fn (string $m) => $tenant->hasModule($m))->values(),
             'look'       => \App\Support\PortalLook::forPortal($tenant),
             'privacy_accepted_at' => self::privacyAccepted($customer->id),
             'privacy_pending' => self::privacyPending($tenant, $customer->id),
@@ -609,7 +609,7 @@ class PortalController extends AppointmentController
         $online = $row && $row->purpose === 'sale' && $row->sale_id && DB::table('sales')->where('id', $row->sale_id)->value('notes') === \App\Support\PackageSales::ONLINE_NOTE;
         abort_unless($row && ($row->purpose === 'deposit' || $online), 404);
 
-        \App\Support\PaymentLinks::cancel($row, $online ? 'El cliente decidió no comprar el paquete.' : 'El cliente decidió no reservar.');
+        \App\Support\PaymentLinks::cancel($row, $online ? 'El cliente decidió no hacer la compra.' : 'El cliente decidió no reservar.');
 
         if ($online) {
             \App\Support\PaymentLinks::dropAbandoned($tenant->id);
@@ -1391,7 +1391,7 @@ class PortalController extends AppointmentController
             \App\Support\Loyalty::expireDue($tenant->id);
             $giftCards = DB::table('gift_cards')
                 ->where('tenant_id', $tenant->id)
-                ->where(fn ($q) => $q->where('recipient_customer_id', $customer->id)->orWhere('purchaser_customer_id', $customer->id))
+                ->where(fn ($q) => $q->where('recipient_customer_id', $customer->id)->orWhere(fn ($p) => $p->where('purchaser_customer_id', $customer->id)->where('origin', 'counter')))
                 ->where('code', 'not like', \App\Support\CustomerCredit::PREFIX . '%')
                 ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
                 ->orderByDesc('created_at')

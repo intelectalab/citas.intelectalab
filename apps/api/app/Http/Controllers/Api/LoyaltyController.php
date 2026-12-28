@@ -10,6 +10,7 @@ use App\Support\Coupons;
 use App\Support\Currency;
 use App\Support\ListPage;
 use App\Support\Loyalty;
+use App\Support\OnlineGiftCards;
 use App\Support\Person;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -136,7 +137,7 @@ class LoyaltyController extends Controller
             ])
             ->values();
 
-        $giftCards = $this->giftCardQuery($tenant)->orderByDesc('gc.created_at')->limit(300)->get()->map(fn ($gc) => $this->giftCardRow($gc))->values();
+        $giftCards = collect($this->giftCardRows($this->giftCardQuery($tenant)->orderByDesc('gc.created_at')->limit(300)->get()));
 
         $giftCardMovements = DB::table('gift_card_transactions as gct')
             ->join('gift_cards as gc', 'gc.id', '=', 'gct.gift_card_id')
@@ -206,7 +207,14 @@ class LoyaltyController extends Controller
             ]);
     }
 
-    private function giftCardRow(object $gc): array
+    private function giftCardRows(\Illuminate\Support\Collection $rows): array
+    {
+        $states = OnlineGiftCards::deliveryStates($rows);
+
+        return $rows->map(fn ($gc) => $this->giftCardRow($gc, $states[$gc->id] ?? null))->values()->all();
+    }
+
+    private function giftCardRow(object $gc, ?string $delivery): array
     {
         $iso = fn ($value) => $value ? Carbon::parse($value)->toIso8601String() : null;
         $expires = $gc->expires_at ? Carbon::parse($gc->expires_at) : null;
@@ -227,7 +235,14 @@ class LoyaltyController extends Controller
             'recipient_customer_id' => $gc->recipient_customer_id,
             'recipient_name'        => $gc->recipient_name ?: $recipientCustomer,
             'recipient_email'       => $gc->recipient_email,
+            'sale_id'               => $gc->sale_id,
             'sale_code'             => $gc->sale_code,
+            'online'                => $gc->origin === 'online',
+            'delivery_state'        => $delivery,
+            'deliver_at'            => $iso($gc->deliver_at),
+            'usable_from'           => $gc->usable_from && Carbon::parse($gc->usable_from)->isFuture() ? $iso($gc->usable_from) : null,
+            'blocked_at'            => $iso($gc->blocked_at),
+            'block_reason'          => $gc->block_reason,
             'expires_at'            => $iso($gc->expires_at),
             'days_left'             => $daysLeft,
             'created_at'            => $iso($gc->created_at),
@@ -273,7 +288,7 @@ class LoyaltyController extends Controller
         ListPage::sort($query, $request, ['created_at' => 'gc.created_at', 'balance' => 'gc.balance', 'initial_amount' => 'gc.initial_amount', 'code' => 'gc.code'], 'gc.created_at');
         $query->orderBy('gc.id');
 
-        return response()->json(ListPage::run($query, $request, fn ($rows) => $rows->map(fn ($gc) => $this->giftCardRow($gc))->all()) + [
+        return response()->json(ListPage::run($query, $request, fn ($rows) => $this->giftCardRows($rows)) + [
             'counts' => array_map('intval', (array) $counts->first()),
         ]);
     }
@@ -391,7 +406,10 @@ class LoyaltyController extends Controller
             'recipient_name'        => 'nullable|string|max:150',
             'recipient_email'       => 'nullable|email|max:250',
             'validity_days'         => 'nullable|integer|min:0|max:3650',
+            'reason'                => 'required|string|min:3|max:255',
         ], [
+            'reason.required'         => 'Escribe por qué la emites sin una venta.',
+            'reason.min'              => 'Escribe por qué la emites sin una venta.',
             'initial_amount.required' => 'Escribe el monto inicial de la gift card.',
             'initial_amount.min'      => 'El monto inicial debe ser mayor que cero.',
             'recipient_email.email'   => 'Escribe un correo válido para el destinatario.',
@@ -460,7 +478,7 @@ class LoyaltyController extends Controller
                 'amount'       => $amount,
                 'sale_id'      => null,
                 'created_at'   => now(),
-            ]);
+            ] + $this->reasonColumn($validated['reason']));
 
             return $id;
         });
@@ -470,6 +488,7 @@ class LoyaltyController extends Controller
             'amount'     => $amount,
             'purchaser'  => $this->customerName($validated['purchaser_customer_id'] ?? null),
             'recipient'  => $recipientName ?: null,
+            'reason'     => trim($validated['reason']),
             'ends_at'    => $expiresAt?->toIso8601String(),
         ]);
 
@@ -501,6 +520,7 @@ class LoyaltyController extends Controller
                 throw ValidationException::withMessages(['amount' => "Esta gift card no está activa ({$statusLabel})."]);
             }
 
+            OnlineGiftCards::assertUsable($tenant, $card, 'amount');
             $amount = round((float) $validated['amount'], 2);
             $balance = round((float) $card->balance, 2);
 
@@ -773,5 +793,63 @@ class LoyaltyController extends Controller
         ]);
 
         return $this->index($request)->header('X-Referral-Credited', $credited > 0 ? '1' : '0');
+    }
+
+    public function onlineGiftCards(Request $request)
+    {
+        return response()->json(OnlineGiftCards::present($this->tenant($request)));
+    }
+
+    public function saveOnlineGiftCards(Request $request)
+    {
+        $tenant = $this->tenant($request);
+        $values = $request->validate([
+            'enabled'     => 'required|boolean',
+            'amounts'     => 'present|array|max:3',
+            'amounts.*'   => 'numeric|min:1|max:99999999',
+            'free'        => 'required|boolean',
+            'min'         => 'required|numeric|min:1',
+            'max'         => 'required|numeric|gte:min',
+            'daily'       => 'required|numeric|min:1',
+            'refund_days' => 'required|integer|min:0|max:365',
+            'branch_id'   => ['nullable', 'uuid', Rule::exists('branches', 'id')->where('tenant_id', $tenant->id)->where('status', 'active')],
+        ], [
+            'amounts.max'   => 'Puedes poner hasta tres montos.',
+            'amounts.*.min' => 'Cada monto debe ser mayor que cero.',
+            'max.gte'       => 'El monto más alto no puede ser menor que el más bajo.',
+        ]);
+
+        $before = OnlineGiftCards::config($tenant);
+
+        if ($values['enabled'] && !$before['enabled'] && ($why = OnlineGiftCards::blocker($tenant))) {
+            throw ValidationException::withMessages(['enabled' => $why]);
+        }
+
+        $after = OnlineGiftCards::saveConfig($tenant, $values);
+        $names = fn (array $c) => ['enabled' => $c['enabled'], 'gift_amounts' => implode(', ', $c['amounts']), 'gift_free' => $c['free'], 'gift_min' => $c['min'], 'gift_max' => $c['max'], 'gift_daily' => $c['daily'], 'gift_refund_days' => $c['refund_days']];
+        [$old, $new] = Audit::changed($names($before), $names($after));
+        Audit::log($request, 'gift_card.online_settings', ['tenant' => $tenant->id, 'before' => $old ?: null, 'after' => $new ?: null]);
+
+        return $this->onlineGiftCards($request);
+    }
+
+    public function resendGiftCard(Request $request, string $giftCard)
+    {
+        $tenant = $this->tenant($request);
+        $email = $request->validate(['recipient_email' => 'nullable|email|max:250'], ['recipient_email.email' => 'Escribe un correo válido.'])['recipient_email'] ?? null;
+        $card = OnlineGiftCards::resend($tenant, $giftCard, $email);
+        $this->auditGiftCard($request, $tenant, 'gift_card.resent', $card, ['recipient' => $card->recipient_name]);
+
+        return $this->index($request);
+    }
+
+    public function blockGiftCard(Request $request, string $giftCard)
+    {
+        $tenant = $this->tenant($request);
+        $values = $request->validate(['blocked' => 'required|boolean', 'reason' => 'required|string|min:3|max:255'], ['reason.required' => 'Escribe el motivo.', 'reason.min' => 'Escribe el motivo.']);
+        [, $card] = OnlineGiftCards::block($tenant, $giftCard, (bool) $values['blocked'], $values['reason']);
+        $this->auditGiftCard($request, $tenant, $values['blocked'] ? 'gift_card.blocked' : 'gift_card.unblocked', $card, ['reason' => trim($values['reason'])]);
+
+        return $this->index($request);
     }
 }

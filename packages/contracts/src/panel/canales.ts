@@ -1036,6 +1036,7 @@ export interface components {
         };
         WhatsAppSettings: {
             status: components["schemas"]["WhatsAppStatus"];
+            manual_allowed: boolean;
             simulate_forced: boolean;
             webhook_url: string;
             config: {

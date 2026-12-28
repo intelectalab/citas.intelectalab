@@ -42,6 +42,7 @@ export default function WorkForm({ page, photo, onClose, onSaved }: { page: Work
 
   const customerId = customer?.id ?? known?.id ?? null;
   const needsPerson = page.sensitive && !customerId;
+  const locked = !page.can_publish && !photo?.published;
 
   const pickPerson = (next: { id: string } | null) => {
     if (photo?.consent && next?.id !== photo.customer?.id) { setConsent(false); setPublished(false); }
@@ -111,8 +112,8 @@ export default function WorkForm({ page, photo, onClose, onSaved }: { page: Work
           <Switch checked={consent} onChange={(value) => { setConsent(value); if (!value) setPublished(false); }} label="La persona dio su permiso" />
         </div>
         <div className="flex items-start justify-between gap-3">
-          <span><b className="block text-sm text-slate-800">Mostrar en tu página</b><span className="text-xs text-slate-500">{!consent ? 'Sin permiso no se puede publicar.' : needsPerson ? 'Elige de quién es la foto para publicarla.' : `Se ven las ${page.public_limit} más recientes.`}</span></span>
-          <Switch checked={published} disabled={!consent || needsPerson} onChange={setPublished} label="Mostrar en tu página" />
+          <span><b className="block text-sm text-slate-800">Mostrar en tu página</b><span className="text-xs text-slate-500">{locked ? 'En tu negocio las publica otra persona del equipo.' : !consent ? 'Sin permiso no se puede publicar.' : needsPerson ? 'Elige de quién es la foto para publicarla.' : `Se ven las ${page.public_limit} más recientes.`}</span></span>
+          <Switch checked={published} disabled={!consent || needsPerson || locked} onChange={setPublished} label="Mostrar en tu página" />
         </div>
       </div>
 

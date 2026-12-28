@@ -184,6 +184,7 @@ export interface components {
             status_label: string;
             /** @enum {string} */
             purpose: "sale" | "deposit";
+            online_gift: boolean;
             online_package: boolean;
             amount: number;
             currency: string;

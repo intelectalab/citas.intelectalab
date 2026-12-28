@@ -51,8 +51,15 @@ class PlatformSetting extends Model
         'growth.wallet_shadow'  => false,
         'growth.flows'          => false,
         'growth.microsite'      => null,
+        'growth.demos'          => null,
+        'growth.console'        => false,
+        'inbox'                 => null,
         'wallet_topups'         => null,
         'whatsapp_brake'        => null,
+        'courtesies'            => null,
+        'addon_offer'           => null,
+        'platform_rules'        => null,
+        'gift_card_limits'      => null,
     ];
 
     public const PUBLIC_KEYS = [

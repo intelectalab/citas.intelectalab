@@ -113,7 +113,7 @@ class Notifier
 
     private static function mailOut(string $tenantId, string $userId, string $type, string $title, ?string $body, ?string $link): void
     {
-        if (GatewayRefunds::rehearsing() || (PlatformMail::$outbox === null && !PlatformMail::ready()) || !self::wantsEmail($tenantId, $userId, $type)) {
+        if (GatewayRefunds::rehearsing() || (PlatformMail::$outbox === null && !PlatformMail::ready()) || !self::wantsEmail($tenantId, $userId, $type) || PlatformGrowth\PlatformFlows::coversNotice($type, $tenantId)) {
             return;
         }
 
@@ -562,6 +562,20 @@ class Notifier
         }
     }
 
+    public static function giftCardBought(Tenant $tenant, object $card, object $sale, ?Customer $buyer): void
+    {
+        try {
+            $title = ($buyer ? Person::name($buyer) : 'Un cliente') . ' compró una gift card en línea';
+            $body = 'Pagó ' . Currency::format((float) $sale->total, $sale->currency ?? Currency::of($tenant)) . " (venta {$sale->code}). Es un regalo para {$card->recipient_name}.";
+
+            foreach (self::staffWith($tenant->id, 'loyalty.view', $sale->branch_id) as $id) {
+                self::send($tenant->id, $id, 'gift_card.bought', $title, $body, '/loyalty/gift-cards', 'gift_card', $card->id, "gift-bought:{$card->id}");
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
     public static function packageAlert(Tenant $tenant, object $package, string $kind, int $left, ?Carbon $expires = null): void
     {
         try {
@@ -643,7 +657,7 @@ class Notifier
 
         if ($inserted > 0) {
             self::mailOut($tenantId, $userId, $type, $title, $body, $link);
-            WebPush::queue($tenantId, $userId, $title, $body, $link);
+            WebPush::queue($tenantId, $userId, $title, $body, $link, $type);
         }
     }
 

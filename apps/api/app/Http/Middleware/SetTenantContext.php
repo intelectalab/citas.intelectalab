@@ -33,6 +33,7 @@ class SetTenantContext
     public const SYSTEM_PREFIXES = [
         'api/webhooks/payments/',
         'api/webhooks/platform/whatsapp',
+        'api/webhooks/platform/meta',
         'api/plan-payments/',
     ];
 

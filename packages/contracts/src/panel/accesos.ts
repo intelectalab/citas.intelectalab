@@ -627,7 +627,13 @@ export interface components {
             } | null;
             /** @enum {string} */
             account_type: "staff" | "customer";
+            demo?: {
+                expires_at: string | null;
+                label: string;
+            } | null;
             idle_minutes: number | null;
+            offline_hide?: boolean;
+            own_professional?: boolean;
             help_enabled?: boolean;
             wallet_enabled?: boolean;
             must_change_password: boolean;
@@ -1052,6 +1058,11 @@ export interface components {
             colors?: components["schemas"]["BrandColors"];
         };
         PlanAddonsInfo: {
+            courtesies?: {
+                module: string;
+                name: string;
+                ends_on: string;
+            }[];
             pending?: {
                 id: string;
                 name: string;
@@ -1128,6 +1139,10 @@ export interface components {
             }[];
             offers: {
                 [key: string]: components["schemas"]["CancelOffer"];
+            };
+            gift_cards: {
+                count: number;
+                amount: number;
             };
             effective_at: string;
             discount: {

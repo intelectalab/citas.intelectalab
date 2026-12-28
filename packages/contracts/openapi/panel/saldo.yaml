@@ -145,6 +145,27 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TopupSettings'}
+  /admin/gift-card-limits:
+    get:
+      operationId: giftCardLimits
+      summary: Topes de la plataforma para gift cards en línea
+      responses:
+        '200':
+          description: Topes de la plataforma para gift cards en línea
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GiftCardLimits'
+    put:
+      operationId: saveGiftCardLimits
+      summary: Guarda los topes de las gift cards en línea
+      responses:
+        '200':
+          description: Guarda los topes de las gift cards en línea
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GiftCardLimits'
   /admin/whatsapp-brake:
     get:
       operationId: showWhatsAppBrake
@@ -186,6 +207,29 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/WhatsAppBrake'}
+  /admin/message-margin:
+    get:
+      operationId: showMessageMargin
+      summary: Cobrado, costo y ganancia de los correos por mes y por empresa. WhatsApp va aparte, solo como información
+      parameters:
+        - {in: query, name: from, schema: {type: string}}
+        - {in: query, name: to, schema: {type: string}}
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessageMargin'}
+  /admin/message-margin/export:
+    get:
+      operationId: exportMessageMargin
+      summary: La misma información en Excel
+      parameters:
+        - {in: query, name: from, schema: {type: string}}
+        - {in: query, name: to, schema: {type: string}}
+      responses:
+        '200':
+          description: Archivo de Excel
   /admin/message-wallets:
     get:
       operationId: listMessageWallets
@@ -230,6 +274,87 @@ paths:
               schema: {$ref: '#/components/schemas/TenantWallet'}
 components:
   schemas:
+    MarginMoney:
+      type: object
+      required: [sent, charged, cost, margin_net, included, included_cost]
+      properties:
+        sent: {type: integer}
+        charged: {type: string}
+        cost: {type: string}
+        margin_net: {type: string}
+        included: {type: integer}
+        included_cost: {type: string}
+    MarginTenant:
+      allOf:
+        - $ref: '#/components/schemas/MarginMoney'
+        - {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}}}
+    MarginMonth:
+      allOf:
+        - $ref: '#/components/schemas/MarginMoney'
+        - {type: object, required: [month], properties: {month: {type: string}}}
+    MarginWhatsAppTenant:
+      type: object
+      required: [id, name, sent, marketing, approx_cost]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        sent: {type: integer}
+        marketing: {type: integer}
+        approx_cost: {type: string}
+    MarginAddon:
+      type: object
+      nullable: true
+      required: [name, price, currency, monthly, items, joined, left, min_inactive, offer]
+      properties:
+        name: {type: string}
+        price: {type: string}
+        currency: {type: string}
+        monthly: {type: string}
+        joined: {type: integer}
+        left: {type: integer}
+        min_inactive: {type: integer}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, name, monthly, since, ends_at]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              monthly: {type: string}
+              since: {type: string}
+              ends_at: {type: string, nullable: true}
+        offer:
+          type: array
+          items:
+            type: object
+            required: [id, name, inactive]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              inactive: {type: integer}
+    MessageMargin:
+      allOf:
+        - $ref: '#/components/schemas/MarginMoney'
+        - type: object
+          required: [from, to, currency, tax_rate, enabled, liability, by_tenant, by_month, whatsapp, addon]
+          properties:
+            from: {type: string}
+            to: {type: string}
+            currency: {type: string}
+            tax_rate: {type: number}
+            enabled: {type: boolean}
+            liability: {type: string}
+            by_tenant: {type: array, items: {$ref: '#/components/schemas/MarginTenant'}}
+            by_month: {type: array, items: {$ref: '#/components/schemas/MarginMonth'}}
+            whatsapp:
+              type: object
+              required: [sent, approx_cost, by_tenant]
+              properties:
+                sent: {type: integer}
+                approx_cost: {type: string}
+                by_tenant: {type: array, items: {$ref: '#/components/schemas/MarginWhatsAppTenant'}}
+            addon: {$ref: '#/components/schemas/MarginAddon'}
     WalletIncluded:
       type: object
       required: [limit, used, left]
@@ -436,6 +561,13 @@ components:
       required: [limit]
       properties:
         limit: {type: integer, nullable: true}
+    GiftCardLimits:
+      type: object
+      required: [max_amount, max_daily, hold_hours]
+      properties:
+        max_amount: {type: integer}
+        max_daily: {type: integer}
+        hold_hours: {type: integer}
     WhatsAppBrake:
       type: object
       required: [limit, default, max, exceptions, tenants]

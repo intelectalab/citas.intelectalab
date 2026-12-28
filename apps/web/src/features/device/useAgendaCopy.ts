@@ -5,7 +5,7 @@ import { api } from '@/lib/axios';
 import { useAuth } from '@/hooks/useAuth';
 import type { Appointment } from '@/features/appointments/appointments';
 import type { PushState } from '@/features/microsite/types';
-import { agendaRows, clearAgendaCopy, DEFAULT_IDLE_MINUTES, dropStaleCopy, localDay, readPref, saveAgendaCopy } from './agendaCopy';
+import { agendaRows, clearAgendaCopy, DEFAULT_IDLE_MINUTES, dropStaleCopy, localDay, readPref, saveAgendaCopy, WHOLE_DAY } from './agendaCopy';
 import { isInstalled } from './push';
 
 export const AGENDA_PREF_EVENT = 'agenda-sin-internet';
@@ -16,7 +16,7 @@ export function useAgendaCopy(): void {
   const id = user?.id ?? null;
   const allowed = Boolean(id && user?.tenant && !user.impersonator && !user.is_saas_admin && !user.is_saas_support && can('agenda.view') && hasModule('agenda'));
   const business = user?.tenant?.name ?? '';
-  const minutes = user?.idle_minutes || DEFAULT_IDLE_MINUTES;
+  const minutes = user?.offline_hide === false ? WHOLE_DAY : user?.idle_minutes || DEFAULT_IDLE_MINUTES;
 
   useEffect(() => {
     if (!id) return;

@@ -150,6 +150,9 @@ class CustomerRecords
         }
 
         DB::table('gift_cards')->where('recipient_customer_id', $id)->update(['recipient_name' => null, 'recipient_email' => null]);
+        $bought = DB::table('gift_cards')->where('purchaser_customer_id', $id)->where('origin', 'online')->pluck('id');
+        DB::table('gift_cards')->whereIn('id', $bought)->update(['sender_name' => null, 'message' => null]);
+        DB::table('messages')->where('entity_type', 'gift_card')->whereIn('entity_id', $bought)->update(['subject' => null, 'body' => self::ERASED]);
 
         foreach (DB::table('surveys')->where('customer_id', $id)->whereNotNull('photo_path')->get(['id']) as $survey) {
             ReviewPhoto::remove((string) $customer->tenant_id, $survey);

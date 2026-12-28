@@ -36,6 +36,11 @@ class PublicBooking
         return Tenant::with(['settings', 'activeSubscription.plan'])->where('slug', $slug)->where('status', 'active')->first();
     }
 
+    public static function visible(string $slug): ?Tenant
+    {
+        return self::tenant($slug) ?? DemoBusinesses::visible($slug);
+    }
+
     public static function open(Tenant $tenant): bool
     {
         return $tenant->hasModule('booking')
@@ -62,7 +67,7 @@ class PublicBooking
         return [
             'title'         => trim((string) ($stored['title'] ?? '')) ?: $tenant->name,
             'description'   => trim((string) ($stored['description'] ?? '')) ?: null,
-            'cover_url'     => self::coverPath($tenant->id) ? rtrim((string) config('app.url'), '/') . '/api/public/booking/' . $tenant->slug . '/cover?v=' . ($stored['cover_version'] ?? 0) : null,
+            'cover_url'     => DemoBusinesses::is($tenant) ? (SiteImages::one('rubro:' . data_get($tenant->businessType, 'slug'))['url'] ?? null) : (self::coverPath($tenant->id) ? rtrim((string) config('app.url'), '/') . '/api/public/booking/' . $tenant->slug . '/cover?v=' . ($stored['cover_version'] ?? 0) : null),
             'socials'       => $socials,
             'show_policies' => (bool) ($stored['show_policies'] ?? true),
             'published'     => (bool) ($stored['published'] ?? true),

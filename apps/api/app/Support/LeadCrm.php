@@ -465,7 +465,8 @@ class LeadCrm
     public static function windowOpen(string $leadId): bool
     {
         return DB::table('web_lead_events')->where('lead_id', $leadId)->where('kind', 'whatsapp')->whereRaw("meta->>'direction' = 'in'")
-            ->where('created_at', '>=', now()->subHours(WhatsApp::WINDOW_HOURS))->exists();
+            ->where('created_at', '>=', now()->subHours(WhatsApp::WINDOW_HOURS))->exists()
+            || DB::table('platform_conversations')->where('lead_id', $leadId)->where('channel', 'whatsapp')->where('last_inbound_at', '>=', now()->subHours(WhatsApp::WINDOW_HOURS))->exists();
     }
 
     public static function exportRows(array $filters): array

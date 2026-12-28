@@ -119,3 +119,13 @@ it('pide la foto del resultado y no acepta otros archivos', function () {
     ($this->subir)(['after' => \Illuminate\Http\UploadedFile::fake()->create('nota.pdf', 10, 'application/pdf')])->assertJsonValidationErrors('after');
     ($this->subir)(['after' => \Illuminate\Http\UploadedFile::fake()->createWithContent('falsa.jpg', '<?php echo 1;')])->assertJsonValidationErrors('after');
 });
+
+it('la sesión dice quién atiende, para que el menú solo muestre las fotos a quien puede abrirlas', function () {
+    $caja = $this->staff($this->co, 'cashier');
+    $this->as($caja)->getJson('/api/user')->assertOk()->assertJsonPath('own_professional', false);
+    $this->as($caja)->getJson('/api/work-photos')->assertForbidden();
+    $persona = $this->staff($this->co, 'professional');
+    DB::table('professionals')->where('id', $this->ana->id)->update(['user_id' => $persona->id]);
+    $this->as($persona)->getJson('/api/user')->assertOk()->assertJsonPath('own_professional', true);
+    $this->as($persona)->getJson('/api/work-photos')->assertOk();
+});

@@ -456,6 +456,7 @@ class Campaigns
 
     public static function registerClick(string $recipientId): void
     {
+        \App\Support\PlatformGrowth\Sender::opened($recipientId);
         DB::table('marketing_campaign_recipients')->where('id', $recipientId)->update(array_merge([
             'clicks'     => DB::raw('clicks + 1'),
             'clicked_at' => DB::raw('coalesce(clicked_at, now())'),
@@ -475,8 +476,28 @@ class Campaigns
 
     public static function registerOpen(string $recipientId): void
     {
+        \App\Support\PlatformGrowth\Sender::opened($recipientId);
         DB::table('marketing_campaign_recipients')->where('id', $recipientId)->whereNull('opened_at')->update(['opened_at' => now()]);
         DB::table('automation_logs')->where('id', $recipientId)->whereNull('opened_at')->update(['opened_at' => now()]);
+    }
+
+    public static function resumesAt(Tenant $tenant, object $campaign): ?Carbon
+    {
+        $next = DB::table('marketing_campaign_recipients as r')
+            ->join('messages as m', 'm.id', '=', 'r.message_id')
+            ->where('r.marketing_campaign_id', $campaign->id)
+            ->whereIn('m.status', ['queued', 'scheduled'])
+            ->selectRaw("count(*) AS total, min(CASE WHEN m.status = 'scheduled' THEN m.scheduled_at ELSE now() END) AS at")
+            ->first();
+
+        if (!(int) $next->total) {
+            return null;
+        }
+
+        $at = Carbon::parse($next->at)->max(now());
+        $opening = Promotions::nextOpening($tenant, $at);
+
+        return $opening ?? ($at->isFuture() ? $at : null);
     }
 
     public static function results(object $campaign): array

@@ -106,6 +106,10 @@ class PlatformUserController extends Controller
             $this->assignRole($target, $data['role']);
         });
 
+        if ($status !== 'active' && $before['status'] === 'active') {
+            \App\Support\PlatformInbox\Share::release($target->id);
+        }
+
         if ($status !== 'active' || $before['email'] !== $data['email']) {
             $target->tokens()->delete();
 

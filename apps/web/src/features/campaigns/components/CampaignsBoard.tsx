@@ -13,7 +13,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { apiError } from '@/features/appointments/appointments';
 import { money, momentOf } from '@/features/sales/sales';
 import { unitMoney } from '@/features/wallet/wallet';
-import { CAMPAIGN_BADGES, EMAIL_NOTICE, type Campaign, type CampaignCost, type CampaignOptions, type CampaignStatus, type SegmentsList, type CampaignList } from '../campaigns';
+import { campaignTone, EMAIL_NOTICE, type Campaign, type CampaignCost, type CampaignOptions, type CampaignStatus, type SegmentsList, type CampaignList } from '../campaigns';
 import Can from '@/app/components/common/Can';
 import SectionTitle from '@/app/components/common/SectionTitle';
 
@@ -105,8 +105,8 @@ export default function CampaignsBoard() {
       header: 'Fecha',
       cell: (c) => (
         <div key={`at-${c.id}`} className="text-sm">
-          <span className="block text-slate-700">{momentOf(c.sent_at ?? c.scheduled_at ?? c.created_at)}</span>
-          <span className="block text-xs text-slate-500">{c.status === 'scheduled' ? 'Sale ese día' : c.status === 'draft' ? 'Sin enviar' : c.by ? `Por ${c.by}` : ''}</span>
+          <span className="block text-slate-700">{momentOf((c.results?.sent ? null : c.resumes_at) ?? c.sent_at ?? c.scheduled_at ?? c.created_at)}</span>
+          <span className="block text-xs text-slate-500">{c.resumes_at ? (c.results?.sent ? `Lo que falta sale el ${momentOf(c.resumes_at)}` : 'Sale ese día') : c.status === 'scheduled' ? 'Sale ese día' : c.status === 'draft' ? 'Sin enviar' : c.by ? `Por ${c.by}` : ''}</span>
         </div>
       ),
     },
@@ -144,7 +144,7 @@ export default function CampaignsBoard() {
     },
     {
       header: 'Estado',
-      cell: (c) => <Badge key={`status-${c.id}`} data-campaign-status={c.status} tone={CAMPAIGN_BADGES[c.status]} nowrap>{c.status_label}</Badge>,
+      cell: (c) => <Badge key={`status-${c.id}`} data-campaign-status={c.status} tone={campaignTone(c)} nowrap>{c.status_label}</Badge>,
     },
     {
       header: 'Acciones',

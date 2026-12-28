@@ -51,3 +51,11 @@ export const GIFT_CARD_TX_BADGES: Record<GiftCardMovementRow['type'], string> = 
   extend: 'bg-violet-50 text-violet-700',
   cancel: 'bg-rose-50 text-rose-700',
 };
+
+export type GiftCardAction = 'redeem' | 'extend' | 'cancel' | 'resend' | 'block' | 'unblock';
+
+export const deliveryLabel = (row: Pick<GiftCardRow, 'delivery_state' | 'deliver_at'>): string => {
+  if (row.delivery_state === 'scheduled' && row.deliver_at) return `se envía el ${new Date(row.deliver_at).toLocaleDateString('es-PE', { day: 'numeric', month: 'long' })}`;
+  if (row.delivery_state === 'failed') return 'el correo no salió';
+  return row.delivery_state === 'sent' ? 'enviada' : 'enviando';
+};

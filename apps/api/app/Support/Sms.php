@@ -68,6 +68,10 @@ class Sms
 
     public static function config(string $tenantId): ?array
     {
+        if (DemoBusinesses::is($tenantId)) {
+            return null;
+        }
+
         if (array_key_exists($tenantId, self::$cache)) {
             return self::$cache[$tenantId];
         }

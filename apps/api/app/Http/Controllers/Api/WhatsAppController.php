@@ -93,6 +93,11 @@ class WhatsAppController extends Controller
         ];
     }
 
+    private static function manualAllowed(?array $config): bool
+    {
+        return \App\Support\PlatformRules::get('manual_whatsapp') || !\App\Support\MetaApp::ready() || ($config && !Account::embedded($config));
+    }
+
     private function payload(Request $request, Tenant $tenant): array
     {
         $config = WhatsApp::config($tenant->id);
@@ -104,6 +109,7 @@ class WhatsAppController extends Controller
         return [
             'status'          => self::status($tenant),
             'simulate_forced' => (bool) config('services.whatsapp.simulate'),
+            'manual_allowed'  => self::manualAllowed($config),
             'webhook_url'     => rtrim((string) config('app.url'), '/') . '/api/webhooks/whatsapp/' . $tenant->id,
             'config'          => $config ? [
                 'provider'            => in_array($config['provider'], ['cloud', '360dialog'], true) ? $config['provider'] : 'simulated',
@@ -167,6 +173,7 @@ class WhatsAppController extends Controller
         $old = WhatsApp::config($tenant->id) ?? [];
         $kinds = array_keys(array_diff_key(Messaging::KINDS, array_flip(WhatsApp::EMAIL_ONLY_KINDS)));
         $keep = Account::embedded($old) && $request->input('provider') === 'cloud' && blank($request->input('token'));
+        abort_unless($keep || self::manualAllowed($old ?: null), 403, 'Conecta tu WhatsApp con el botón de Meta.');
 
         if ($keep) {
             $request->merge(['phone_number_id' => $old['phone_number_id'] ?? null, 'business_account_id' => $old['business_account_id'] ?? null, 'display_phone' => $old['display_phone'] ?? null, 'app_secret' => null, 'verify_token' => null]);

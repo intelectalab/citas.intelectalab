@@ -213,6 +213,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         PublicBookingInfo: {
+            demo: boolean;
             captcha_site_key: string | null;
             name: string;
             code: string;
@@ -382,6 +383,8 @@ export interface components {
                 savings_percent: number;
                 validity_days: number | null;
             }[];
+            gift_cards_online?: boolean;
+            slug?: string;
             gift_cards: boolean;
             phone: string | null;
             business_type: string | null;

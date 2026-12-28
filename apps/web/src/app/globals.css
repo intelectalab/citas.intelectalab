@@ -352,6 +352,7 @@ html .menu-preview[data-menu-tone='light'] .text-white { color: #1E2226; }
 .list-scroll::-webkit-scrollbar-thumb:hover { background: var(--brand-accent-solid); }
 
 .rich-text { line-height: 1.6; overflow-wrap: anywhere; }
+.rich-text:focus-visible { outline: none; }
 .rich-text > * + * { margin-top: 0.6em; }
 .rich-text p:empty::before { content: '\00a0'; }
 .rich-text h2 { font-size: 1.3em; font-weight: 600; line-height: 1.3; }

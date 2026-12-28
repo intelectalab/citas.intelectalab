@@ -18,9 +18,10 @@ interface WhatsAppTemplateFieldsProps {
   maxParams?: number;
   approved?: { name: string; language: string; body: string }[];
   hint: string;
+  optOut?: boolean;
 }
 
-export default function WhatsAppTemplateFields({ idPrefix, template, onTemplate, language, onLanguage, params, onParams, variables, maxParams = 10, approved = [], hint }: WhatsAppTemplateFieldsProps) {
+export default function WhatsAppTemplateFields({ idPrefix, template, onTemplate, language, onLanguage, params, onParams, variables, maxParams = 10, approved = [], hint, optOut = true }: WhatsAppTemplateFieldsProps) {
   const keyOf = (t: { name: string; language: string }) => `${t.name}|${t.language}`;
   const chosen = approved.find((t) => t.name === template.trim() && t.language === language.trim());
 
@@ -81,7 +82,7 @@ export default function WhatsAppTemplateFields({ idPrefix, template, onTemplate,
             <Plus size={14} /> Agregar dato {`{{${params.length + 1}}}`}
           </button>
         )}
-        {!params.includes('Baja') && <p className="text-xs text-slate-500">Si tu plantilla tiene un espacio para el enlace de baja, elige el dato «Enlace para dejar de recibir promociones».</p>}
+        {optOut && !params.includes('Baja') && <p className="text-xs text-slate-500">Si tu plantilla tiene un espacio para el enlace de baja, elige el dato «Enlace para dejar de recibir promociones».</p>}
       </div>
     </div>
   );

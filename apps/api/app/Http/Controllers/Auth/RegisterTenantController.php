@@ -64,6 +64,7 @@ class RegisterTenantController extends Controller
             'heard_from'      => ['nullable', Rule::in(array_keys(\App\Support\WebLeads::HEARD_FROM))],
             'sample_data'     => 'nullable|boolean',
             'accept_terms'    => 'required|accepted',
+            'accept_promotions' => 'nullable|boolean',
         ], [
             'ruc.regex'             => 'El RUC tiene 11 números y empieza con 10, 15, 17 o 20.',
             'accept_terms.required' => 'Para crear tu cuenta acepta los términos y la política de privacidad.',
@@ -120,6 +121,14 @@ class RegisterTenantController extends Controller
 
             return $result;
         });
+
+        if (!empty($validated['accept_promotions'])) {
+            \App\Support\Rls::bypass(function () use ($validated, $request) {
+                foreach (['email' => $validated['email'], 'whatsapp' => $validated['phone'] ?? null] as $channel => $address) {
+                    \App\Support\PlatformInbox\Consents::set($channel, $address, true, 'signup', ['at' => now()->toIso8601String(), 'ip' => $request->ip()]);
+                }
+            });
+        }
 
         \App\Support\WebLeads::fromSignup($result['tenant'], [
             'name'   => trim($validated['first_name'] . ' ' . $validated['last_name']),

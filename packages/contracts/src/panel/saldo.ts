@@ -158,6 +158,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/gift-card-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Topes de la plataforma para gift cards en línea */
+        get: operations["giftCardLimits"];
+        /** Guarda los topes de las gift cards en línea */
+        put: operations["saveGiftCardLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/whatsapp-brake": {
         parameters: {
             query?: never;
@@ -186,6 +204,40 @@ export interface paths {
         get?: never;
         /** Cambiar el freno de un solo negocio */
         put: operations["updateTenantWhatsAppBrake"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/message-margin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cobrado, costo y ganancia de los correos por mes y por empresa. WhatsApp va aparte, solo como información */
+        get: operations["showMessageMargin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/message-margin/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** La misma información en Excel */
+        get: operations["exportMessageMargin"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -248,6 +300,65 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        MarginMoney: {
+            sent: number;
+            charged: string;
+            cost: string;
+            margin_net: string;
+            included: number;
+            included_cost: string;
+        };
+        MarginTenant: components["schemas"]["MarginMoney"] & {
+            id: string;
+            name: string;
+        };
+        MarginMonth: components["schemas"]["MarginMoney"] & {
+            month: string;
+        };
+        MarginWhatsAppTenant: {
+            id: string;
+            name: string;
+            sent: number;
+            marketing: number;
+            approx_cost: string;
+        };
+        MarginAddon: {
+            name: string;
+            price: string;
+            currency: string;
+            monthly: string;
+            joined: number;
+            left: number;
+            min_inactive: number;
+            items: {
+                id: string;
+                name: string;
+                monthly: string;
+                since: string;
+                ends_at: string | null;
+            }[];
+            offer: {
+                id: string;
+                name: string;
+                inactive: number;
+            }[];
+        } | null;
+        MessageMargin: components["schemas"]["MarginMoney"] & {
+            from: string;
+            to: string;
+            currency: string;
+            tax_rate: number;
+            enabled: boolean;
+            liability: string;
+            by_tenant: components["schemas"]["MarginTenant"][];
+            by_month: components["schemas"]["MarginMonth"][];
+            whatsapp: {
+                sent: number;
+                approx_cost: string;
+                by_tenant: components["schemas"]["MarginWhatsAppTenant"][];
+            };
+            addon: components["schemas"]["MarginAddon"];
+        };
         WalletIncluded: {
             limit: number;
             used: number;
@@ -427,6 +538,11 @@ export interface components {
         };
         WhatsAppBrakeInput: {
             limit: number | null;
+        };
+        GiftCardLimits: {
+            max_amount: number;
+            max_daily: number;
+            hold_hours: number;
         };
         WhatsAppBrake: {
             limit: number;
@@ -733,6 +849,46 @@ export interface operations {
             };
         };
     };
+    giftCardLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Topes de la plataforma para gift cards en línea */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardLimits"];
+                };
+            };
+        };
+    };
+    saveGiftCardLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Guarda los topes de las gift cards en línea */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardLimits"];
+                };
+            };
+        };
+    };
     showWhatsAppBrake: {
         parameters: {
             query?: never;
@@ -800,6 +956,50 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WhatsAppBrake"];
                 };
+            };
+        };
+    };
+    showMessageMargin: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageMargin"];
+                };
+            };
+        };
+    };
+    exportMessageMargin: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archivo de Excel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -8,6 +8,7 @@ import type { AccesosSchemas } from '@/types/panel';
 import { linkThemeToAccount } from '@/hooks/useTheme';
 import { clearAgendaCopy } from '@/features/device/agendaCopy';
 import { leavePush } from '@/features/device/push';
+import { DEMO_EXIT, authToken, demoToken, endDemo } from '@/lib/session';
 
 export type User = AccesosSchemas['AuthUser'];
 
@@ -72,7 +73,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   const fetchUser = async () => {
-    const tokenGuardado = localStorage.getItem('auth_token');
+    const tokenGuardado = authToken();
+    const enDemo = Boolean(demoToken());
 
     if (!tokenGuardado) {
         setUser(null);
@@ -86,12 +88,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const userData = response.data;
 
       setUser(userData);
+      if (enDemo) return;
       localStorage.setItem('user', JSON.stringify(userData));
       linkThemeToAccount(userData.theme, userData.impersonator ? null : (theme) => { api.put('/account/theme', { theme }).catch(() => undefined); });
     } catch (error: any) {
       setUser(null);
 
-      if (error.response?.status === 401) {
+      if (error.response?.status === 401 && !enDemo) {
         if (restorePlatformSession()) return;
 
         console.warn('[useAuth] Token inválido o expirado. Limpiando sesión...');
@@ -110,7 +113,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   useEffect(() => {
-    const savedUser = localStorage.getItem('user');
+    const savedUser = demoToken() ? null : localStorage.getItem('user');
     if (savedUser) {
       try {
         setUser(JSON.parse(savedUser));
@@ -123,6 +126,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const login = (token: string, userData: User | AccesosSchemas['SessionUser']) => {
+    endDemo();
     clearAgendaCopy();
     localStorage.setItem('last_activity', String(Date.now()));
     localStorage.setItem('auth_token', token);
@@ -132,6 +136,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = async () => {
+    if (demoToken()) {
+      await api.post('/logout').catch(() => undefined);
+      endDemo();
+      window.location.href = DEMO_EXIT;
+      return;
+    }
     const token = localStorage.getItem('auth_token');
     clearAgendaCopy();
     try {

@@ -22,7 +22,7 @@ import DrawerFooter from '@/app/components/common/DrawerFooter';
 import FormDrawer from '@/app/components/ui/forms/FormDrawer';
 import { DataTable, type Column } from '@/app/components/ui/table/DataTable';
 import CostSummary from './CostSummary';
-import { CAMPAIGN_BADGES, EMAIL_NOTICE, RECIPIENT_BADGES, type Campaign, type CampaignDetail as Detail, type PersonResult, type RecipientPage } from '../campaigns';
+import { campaignTone, EMAIL_NOTICE, RECIPIENT_BADGES, type Campaign, type CampaignDetail as Detail, type PersonResult, type RecipientPage } from '../campaigns';
 import Can from '@/app/components/common/Can';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs';
@@ -140,10 +140,12 @@ export default function CampaignDetail() {
   const withWhatsApp = (data.channel ?? 'email') !== 'email';
   const byChannel = withEmail && withWhatsApp ? r?.by_channel : undefined;
 
+  const notYet = Boolean(data.resumes_at) && !r?.sent;
+
   const facts: [React.ReactNode, string, React.ReactNode][] = [
     [<Users key="a" size={15} />, 'A quiénes', data.audience],
     [<Send key="ch" size={15} />, 'Por dónde sale', data.channel_label ?? 'Correo'],
-    [<Clock key="w" size={15} />, data.status === 'scheduled' ? 'Sale' : data.sent_at ? 'Salió' : 'Creada', momentOf(data.sent_at ?? data.scheduled_at ?? data.created_at)],
+    [<Clock key="w" size={15} />, data.status === 'scheduled' || notYet ? 'Sale' : data.sent_at ? 'Salió' : 'Creada', momentOf((notYet ? data.resumes_at : data.sent_at) ?? data.scheduled_at ?? data.created_at)],
     [<Ticket key="c" size={15} />, 'Cupón', data.coupon ? `${data.coupon.code}${data.coupon.description ? ` · ${data.coupon.description}` : ''}` : 'Sin cupón'],
     [<User key="b" size={15} />, 'La creó', data.by ?? '—'],
   ];
@@ -192,7 +194,7 @@ export default function CampaignDetail() {
             <span className="w-12 h-12 rounded-2xl bg-brand-soft/20 text-brand-ink flex items-center justify-center shrink-0"><Megaphone size={22} /></span>
             <div className="min-w-0">
               <h1 className="text-xl font-black text-brand-ink tracking-tight break-words">{data.name}</h1>
-              <Badge data-status={data.status} tone={CAMPAIGN_BADGES[data.status]} bold className="inline-block mt-2">{data.status_label}</Badge>
+              <Badge data-status={data.status} tone={campaignTone(data)} bold className="inline-block mt-2">{data.status_label}</Badge>
             </div>
           </div>
 
@@ -250,6 +252,11 @@ export default function CampaignDetail() {
         </section>
 
         <div className="xl:col-span-2 space-y-5">
+          {data.resumes_at && r && (
+            <p className="text-sm border rounded-xl px-4 py-2.5 bg-sky-50 text-sky-800 border-sky-200" data-resumes>
+              {r.pending === 1 ? 'Falta 1 mensaje por salir. Saldrá' : `Faltan ${r.pending} mensajes por salir. Empezarán a salir`} el {momentOf(data.resumes_at)}, sin que hagas nada.
+            </p>
+          )}
           {data.blocked && (
             <p className="text-sm border rounded-xl px-4 py-2.5 bg-rose-50 text-rose-800 border-rose-200" data-blocked>No salió: {data.blocked}</p>
           )}

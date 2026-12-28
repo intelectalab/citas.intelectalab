@@ -8,7 +8,7 @@ beforeEach(function () {
     $this->clienta = $this->customer($this->co->tenant);
 
     $this->emitir = function (array $datos = [], $user = null) {
-        return $this->as($user ?? $this->co->owner)->postJson('/api/loyalty/gift-cards', $datos + ['initial_amount' => 100]);
+        return $this->as($user ?? $this->co->owner)->postJson('/api/loyalty/gift-cards', $datos + ['reason' => 'Motivo de prueba', 'initial_amount' => 100]);
     };
 
     $this->tarjeta = fn () => DB::table('gift_cards')->where('tenant_id', $this->co->tenant->id)->orderByDesc('created_at')->first();
@@ -103,7 +103,7 @@ it('permisos: recepción emite y descuenta pero no anula; el profesional no entr
 
 it('una empresa no puede usar, ampliar ni anular gift cards de otra', function () {
     $otra = $this->company(['modules_off' => []]);
-    $this->as($otra->owner)->postJson('/api/loyalty/gift-cards', ['initial_amount' => 100, 'code' => 'AJENA-1'])->assertOk();
+    $this->as($otra->owner)->postJson('/api/loyalty/gift-cards', ['reason' => 'Motivo de prueba', 'initial_amount' => 100, 'code' => 'AJENA-1'])->assertOk();
     $ajena = DB::table('gift_cards')->where('tenant_id', $otra->tenant->id)->first();
 
     $this->as($this->co->owner)->postJson("/api/loyalty/gift-cards/{$ajena->id}/redeem", ['amount' => 10])->assertNotFound();

@@ -19,11 +19,12 @@ interface MessageFieldsProps {
   hint?: string;
   minHeight?: number;
   previewOpen?: boolean;
+  previewable?: boolean;
 }
 
 const LINK_TOKENS = ['[Link]', '[Portal]'];
 
-export default function MessageFields({ idPrefix, subject, onSubject, body, onBody, variables = [], required = true, disabled = false, subjectPlaceholder, hint, minHeight = 200, previewOpen = false }: MessageFieldsProps) {
+export default function MessageFields({ idPrefix, subject, onSubject, body, onBody, variables = [], required = true, disabled = false, subjectPlaceholder, hint, minHeight = 200, previewOpen = false, previewable = true }: MessageFieldsProps) {
   const [target, setTarget] = useState<'subject' | 'body'>('body');
   const [preview, setPreview] = useState(previewOpen);
   const subjectRef = useRef<HTMLInputElement>(null);
@@ -77,12 +78,12 @@ export default function MessageFields({ idPrefix, subject, onSubject, body, onBo
         {hint && <p className="text-xs text-slate-500 mt-1.5">{hint}</p>}
       </div>
 
-      <div className="space-y-3">
+      {previewable && <div className="space-y-3">
         <button type="button" data-toggle-preview onClick={() => setPreview(!preview)} className="flex items-center gap-1.5 text-xs font-bold text-brand-accent hover:text-brand-ink">
           {preview ? <EyeOff size={14} /> : <Eye size={14} />} {preview ? 'Ocultar cómo le llega' : 'Ver cómo le llega'}
         </button>
         {preview && <EmailPreview subject={subject} body={body} />}
-      </div>
+      </div>}
     </>
   );
 }

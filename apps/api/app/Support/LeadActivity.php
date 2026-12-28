@@ -143,6 +143,7 @@ class LeadActivity
             }
 
             $body = $name !== '' ? self::filled($name, (array) ($template['params'] ?? []), $template['language'] ?? null) : $body;
+            PlatformInbox\Contacts::fromCrm($lead, $body, $sent, $user, $name ?: null);
         } else {
             self::text($body, 'Escribe el mensaje.');
         }

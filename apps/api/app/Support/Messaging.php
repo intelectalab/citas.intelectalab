@@ -58,6 +58,9 @@ class Messaging
         'Control'     => 'Nombre del control',
         'Presupuesto' => 'Título del presupuesto',
         'Condiciones' => 'Condiciones del paquete',
+        'Regala'      => 'Quien regala',
+        'Para'        => 'Quien recibe el regalo',
+        'Mensaje'     => 'Mensaje de quien regala',
         'Enlace'      => 'Enlace para confirmar o cancelar la cita',
         'Membresía'   => 'Nombre de la membresía',
         'Encuesta'    => 'Enlace para responder la encuesta',
@@ -232,6 +235,20 @@ Tu membresía [Membresía] vence el [Vence]. Renuévala en tu próxima visita pa
             'subject' => 'Tu paquete [Paquete] está listo',
             'body'  => "Hola [Nombre]:\n\nGracias por tu compra. Tu paquete [Paquete] trae [Sesiones] y vale hasta el [Vence].\n\n[Condiciones]\n\nReserva tus sesiones en tu portal:\n[Portal]\n\n[Empresa]",
         ],
+        'gift_card_bought' => [
+            'label' => 'Compraste una gift card',
+            'when'  => 'Al pagarse una gift card comprada en línea.',
+            'vars'  => ['Nombre', 'Monto', 'Para', 'Fecha', 'Portal', 'Empresa'],
+            'subject' => 'Tu regalo para [Para] está listo',
+            'body'  => "Hola [Nombre]:\n\nGracias por tu compra. La gift card de [Monto] para [Para] se envía [Fecha] a su correo.\n\nEn tu portal puedes ver si ya se envió o corregir el correo:\n[Portal]\n\n[Empresa]",
+        ],
+        'gift_card_delivery' => [
+            'label' => 'Te regalaron una gift card',
+            'when'  => 'En la fecha que eligió quien la compró en línea. Sale siempre: es la entrega del regalo.',
+            'vars'  => ['Nombre', 'Regala', 'Monto', 'Mensaje', 'Vence', 'Enlace', 'Empresa'],
+            'subject' => '[Regala] te regaló una gift card de [Empresa]',
+            'body'  => "Hola [Nombre]:\n\n[Regala] te regaló una gift card de [Monto] para usar en [Empresa].\n\n[Mensaje]\n\nAbre este enlace para ver tu código:\n[Enlace]\n\nVence: [Vence].\n\nNo compartas este correo: con el enlace se puede ver el código.\n\n[Empresa]",
+        ],
         'survey' => [
             'label' => 'Encuesta de satisfacción',
             'when'  => 'Unas horas después de una cita atendida, si la empresa encendió las encuestas en Encuestas y reseñas. Solo a quien aceptó recibir mensajes.',
@@ -304,6 +321,10 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
 
     public static function emailConfig(string $tenantId): ?array
     {
+        if (DemoBusinesses::is($tenantId)) {
+            return null;
+        }
+
         $own = self::ownEmailConfig($tenantId);
 
         if ($own && ($own['provider'] === 'simulated' || \App\Support\Mail\ApiTransport::ready($own))) {
@@ -445,6 +466,12 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
                 $settings['body'] = RichText::append($settings['body'], 'Enlace de la videollamada: [Videollamada]');
             }
 
+            foreach ($extra['must'] ?? [] as $token => $line) {
+                if (!str_contains($settings['body'], "[{$token}]")) {
+                    $settings['body'] = RichText::append($settings['body'], $line);
+                }
+            }
+
             if (!empty($extra['append'])) {
                 $settings['body'] = RichText::append($settings['body'], (string) $extra['append']);
             }
@@ -452,6 +479,8 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             $data = [
                 'kind'        => $kind,
                 'customer'    => $customer,
+                'to'          => $extra['to'] ?? null,
+                'to_name'     => $extra['to_name'] ?? null,
                 'subject'     => self::render($settings['subject'], $vars),
                 'body'        => RichText::fill($settings['body'], $vars),
                 'scheduled_at' => $extra['scheduled_at'] ?? null,
@@ -516,7 +545,7 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
             'kind'         => $data['kind'],
             'status'       => $status,
             'to_address'   => $email ?: null,
-            'to_name'      => $customer ? \App\Support\Person::name($customer) : null,
+            'to_name'      => $customer ? \App\Support\Person::name($customer) : ($data['to_name'] ?? null),
             'subject'      => mb_substr((string) $data['subject'], 0, 255),
             'body'         => $data['body'],
             'scheduled_at' => $scheduled ? Carbon::parse($scheduled)->utc() : null,
@@ -716,6 +745,10 @@ Te llamaremos por tu turno. Si te retiras, avísanos en recepción.
 
     public static function send(array $config, string $to, ?string $toName, string $subject, string $body, string $tenantId, array $attachments = [], array $headers = []): void
     {
+        if (DemoBusinesses::is($tenantId)) {
+            return;
+        }
+
         $mailer = Mail::build(\App\Support\Mail\ApiTransport::mailer($config, 'tls'));
 
         $tenant = Tenant::with(['settings', 'businessType'])->find($tenantId);

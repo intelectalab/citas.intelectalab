@@ -33,6 +33,7 @@ class SiteImages
         'clientes' => ['label' => 'Conoces a cada cliente', 'place' => 'Al lado de los tres puntos de la ficha', 'group' => 'sitio', 'min' => [1200, 900], 'original' => 'terapia'],
         'demo'     => ['label' => 'Página de demostración', 'place' => 'Arriba de la página para pedir una demostración', 'group' => 'sitio', 'min' => [1600, 900], 'original' => 'salon'],
         'ingreso'  => ['label' => 'Inicio de sesión', 'place' => 'Al lado del formulario para entrar', 'group' => 'sitio', 'min' => [1200, 1600], 'original' => 'terapia'],
+        'app'      => ['label' => 'Ícono de la app del panel', 'place' => 'En el celular o la computadora de quien instala el panel', 'group' => 'sitio', 'min' => [512, 512], 'original' => '/marca/app-512.png'],
         'registro' => ['label' => 'Crear una cuenta', 'place' => 'Al lado de los planes al registrarse', 'group' => 'sitio', 'min' => [1200, 1600], 'original' => 'barberia'],
     ];
 
@@ -118,6 +119,27 @@ class SiteImages
         return $info ? self::present($slot, $info, PlatformImage::find($slot)) : null;
     }
 
+    public static function appIcon(int $size): ?string
+    {
+        $row = PlatformImage::find('app');
+        $image = $row && Files::disk()->exists($row->path) ? @imagecreatefromstring((string) Files::disk()->get($row->path)) : false;
+
+        if (!$row || !$image) {
+            return null;
+        }
+
+        [$width, $height] = [imagesx($image), imagesy($image)];
+        $side = min($width, $height);
+        $canvas = imagecreatetruecolor($size, $size);
+        imagefill($canvas, 0, 0, (int) imagecolorallocate($canvas, 255, 255, 255));
+        imagealphablending($canvas, true);
+        imagecopyresampled($canvas, $image, 0, 0, (int) round(($width - $side) * $row->focus_x / 100), (int) round(($height - $side) * $row->focus_y / 100), $size, $size, $side, $side);
+        ob_start();
+        imagepng($canvas);
+
+        return (string) ob_get_clean();
+    }
+
     public static function customUrl(string $slot): ?string
     {
         $row = PlatformImage::find($slot);
@@ -150,6 +172,10 @@ class SiteImages
     {
         if ($name === null) {
             return [null, null, 'none'];
+        }
+
+        if (str_starts_with($name, '/')) {
+            return [$name, null, 'drawing'];
         }
 
         if (str_ends_with($name, '.svg')) {

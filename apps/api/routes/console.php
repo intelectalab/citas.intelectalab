@@ -31,6 +31,7 @@ Artisan::command('billing:dunning', function () {
     $bajas = \App\Support\Cancellations::runDue();
     \App\Support\Addons::retire();
     \App\Support\Addons::expireDue();
+    \App\Support\Courtesies::warn();
     $done = \App\Support\Dunning::run();
     $cuadre = \App\Support\SaasEvents::reconcile();
     $this->info("Bajas pedidas que terminaron: {$bajas}. Planes vencidos revisados: {$done['revisadas']}. Cobros intentados: {$done['cobros']}. Avisos: {$done['avisos']}. Cancelados: {$done['canceladas']}. Ingresos mensuales corregidos: {$cuadre}.");
@@ -106,6 +107,13 @@ Artisan::command('reports:send', function () {
 
 Schedule::command('reports:send')->everyFiveMinutes()->withoutOverlapping();
 
+Artisan::command('platform-reports:send', function () {
+    $done = \App\Support\PlatformSavedReports::runDue();
+    $this->info("Reportes de la consola enviados: {$done['sent']}. Con error: {$done['failed']}. Detenidos: {$done['stopped']}.");
+})->purpose('Envía por correo los reportes de la consola que ya tocan');
+
+Schedule::command('platform-reports:send')->everyFiveMinutes()->withoutOverlapping();
+
 Artisan::command('messages:send', function () {
     \App\Support\TenantJobs::forEachTenant(\App\Models\Tenant::where('status', 'active')->whereNotIn('id', \App\Support\Backups\Restorer::pausedTenants())->with('settings')->get(), fn ($tenant) => \App\Support\Messaging::generate($tenant, true));
 
@@ -119,6 +127,13 @@ Artisan::command('messages:send', function () {
 
 Schedule::command('messages:send')->everyFiveMinutes()->withoutOverlapping();
 
+Artisan::command('gift-cards:deliver', function () {
+    $sent = \App\Support\OnlineGiftCards::deliverDue();
+    $this->info("Gift cards entregadas: {$sent}.");
+})->purpose('Envía por correo las gift cards compradas en línea cuya fecha de entrega llegó');
+
+Schedule::command('gift-cards:deliver')->everyFiveMinutes()->withoutOverlapping();
+
 Artisan::command('automations:steps', function () {
     $done = \App\Support\Flows\FlowEngine::runDue();
     $winners = \App\Support\Campaigns::decideWinners();
@@ -126,6 +141,15 @@ Artisan::command('automations:steps', function () {
 })->purpose('Avanza las automatizaciones por pasos y termina las pruebas A/B de campañas');
 
 Schedule::command('automations:steps')->everyMinute()->withoutOverlapping(10);
+
+Artisan::command('platform:growth', function () {
+    $campaigns = \App\Support\PlatformGrowth\PlatformCampaigns::runDue();
+    $flows = \App\Support\PlatformGrowth\PlatformFlows::runDue();
+    $sent = \App\Support\PlatformGrowth\Sender::process();
+    $this->info("Campañas de la plataforma que salieron: {$campaigns}. Entraron a automatizaciones: {$flows['entered']}. Pasos: {$flows['steps']}. Mensajes revisados: {$sent}.");
+})->purpose('Envía las campañas de la plataforma y avanza sus automatizaciones');
+
+Schedule::command('platform:growth')->everyMinute()->withoutOverlapping(10);
 
 Artisan::command('webhooks:send', function () {
     $done = \App\Support\Webhooks::process(null, 300);
@@ -182,6 +206,12 @@ Artisan::command('notifications:prune', function () {
 })->purpose('Borra los avisos de la campana leídos hace más de 90 días y los no leídos de más de 180 días');
 
 Schedule::command('notifications:prune')->dailyAt('03:50')->withoutOverlapping();
+
+Artisan::command('platform-inbox:prune', function () {
+    $this->info('Conversaciones de venta borradas: ' . \App\Support\PlatformInbox\Conversations::prune() . '.');
+})->purpose('Borra las conversaciones de venta sin mensajes desde hace más meses que los elegidos en la consola');
+
+Schedule::command('platform-inbox:prune')->dailyAt('04:20')->withoutOverlapping();
 
 Artisan::command('crm:tareas', function () {
     $this->info('Avisos enviados: ' . \App\Support\LeadTasks::remind() . '.');
@@ -699,3 +729,30 @@ Artisan::command('digest:weekly', function () {
 })->purpose('Los lunes por la mañana envía el resumen de la semana a quien lo encendió');
 
 Schedule::command('digest:weekly')->hourlyAt(5)->withoutOverlapping();
+
+Artisan::command('demo:negocios {--rubro=} {--limpiar} {--borrar}', function () {
+    if ($this->option('borrar')) {
+        $this->info('Negocios de ejemplo borrados: ' . \App\Support\DemoBusinesses::removeAll());
+
+        return 0;
+    }
+
+    if ($this->option('limpiar')) {
+        $this->info('Paneles vencidos borrados: ' . \App\Support\DemoBusinesses::cleanup());
+
+        return 0;
+    }
+
+    if (!\App\Support\DemoBusinesses::settings()['page']) {
+        $this->info('Los negocios de ejemplo están apagados.');
+
+        return 0;
+    }
+
+    $this->info('Negocios de ejemplo renovados: ' . implode(', ', \App\Support\DemoBusinesses::rebuild($this->option('rubro') ?: null)));
+
+    return 0;
+})->purpose('Renueva los negocios de ejemplo de /demostracion; --limpiar borra los paneles vencidos y --borrar quita todos');
+
+Schedule::command('demo:negocios')->dailyAt('03:50')->withoutOverlapping();
+Schedule::command('demo:negocios --limpiar')->everyFiveMinutes()->withoutOverlapping();

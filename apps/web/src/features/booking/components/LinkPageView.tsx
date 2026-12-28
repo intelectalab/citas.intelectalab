@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AtSign, CalendarClock, ExternalLink, Gift, Globe, Loader2, MapPin, MessageCircle, Music2, Phone, Tag } from 'lucide-react';
 import { money } from '@/features/sales/sales';
 import { api } from '@/lib/axios';
+import { giftCardLink } from '@/features/gift-cards/chosen';
 import { previewStyle, resolveColors } from '@/lib/brand';
 import { portalError } from '@/features/portal/portal';
 import { ReviewsSection, TrackingConsent } from './BookingExtras';
@@ -124,7 +125,9 @@ export default function LinkPageView({ slug, initial = null }: { slug: string; i
             <span className="p-2 rounded-xl bg-brand-soft/20 text-brand-ink shrink-0"><Gift size={17} /></span>
             <span className="text-sm text-slate-600">
               <span className="block font-bold text-slate-800">Regala una gift card</span>
-              Pídela en la sede{whatsapp ? ' o escríbenos por WhatsApp' : ''} y elige el monto.
+              {data.gift_cards_online && data.slug
+                ? <>Le llega por correo el día que quieras. <a href={giftCardLink(data.slug, false)} data-link-gift-buy className="font-bold text-brand-accent underline underline-offset-2">Comprar en línea</a></>
+                : <>Pídela en la sede{whatsapp ? ' o escríbenos por WhatsApp' : ''} y elige el monto.</>}
             </span>
           </section>
         )}

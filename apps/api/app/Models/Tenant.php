@@ -20,6 +20,8 @@ class Tenant extends Model
 
     public const CODE_LENGTH = 8;
 
+    public const WITHOUT_DEMOS = 'sin-negocios-de-ejemplo';
+
     public const DEFAULT_VOCABULARY = [
         'client'     => 'Cliente',
         'clients'    => 'Clientes',
@@ -56,12 +58,18 @@ class Tenant extends Model
         'business_profile' => 'array',
         'business_profile_synced_at' => 'datetime',
         'subdomain_changed_at' => 'datetime',
+        'demo_expires_at' => 'datetime',
     ];
 
     public const PROFILE_PARTS = ['vocabulary', 'default_rules', 'dependents'];
 
     protected static function booted(): void
     {
+        static::addGlobalScope(self::WITHOUT_DEMOS, function (\Illuminate\Database\Eloquent\Builder $query) {
+            $current = \App\Support\Rls::current()['tenant'];
+            $query->where(fn ($q) => $q->whereRaw('tenants.status is distinct from ?', [\App\Support\DemoBusinesses::STATUS])->when($current, fn ($q) => $q->orWhere('tenants.id', $current)));
+        });
+
         static::creating(function (Tenant $tenant) {
             if (empty($tenant->code)) {
                 $tenant->code = static::generateCode();
@@ -189,6 +197,10 @@ class Tenant extends Model
 
     private function planInUse(): ?SaaSPlan
     {
+        if (\App\Support\DemoBusinesses::is($this)) {
+            return \App\Support\DemoBusinesses::plan();
+        }
+
         $plan = $this->activeSubscription?->plan ?? \App\Support\Subscriptions::latest($this->id)?->plan;
 
         return $plan instanceof SaaSPlan ? $plan : null;

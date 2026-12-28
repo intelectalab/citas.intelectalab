@@ -386,6 +386,7 @@ export interface components {
             name: string;
             status: components["schemas"]["CampaignStatus"];
             status_label: string;
+            resumes_at: string | null;
             segment: components["schemas"]["Segment"];
             channel: components["schemas"]["CampaignChannel"];
             channel_label: string;
@@ -648,7 +649,7 @@ export interface components {
             key: string;
             label: string;
             /** @enum {string} */
-            kind: "number" | "money" | "service" | "professional" | "source" | "boolean";
+            kind: "number" | "money" | "service" | "professional" | "source" | "boolean" | "choice";
             ops: components["schemas"]["Choice"][];
             options: components["schemas"]["Choice"][];
         };

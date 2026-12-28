@@ -805,6 +805,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DemoPageData'
+  /web/demo/panel:
+    post:
+      operationId: webDemoPanel
+      summary: Abre un panel temporal de un negocio de ejemplo
+      responses:
+        '201':
+          description: Acceso corto al panel de ejemplo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoPanelAccess'
   /web/preview/{token}:
     get:
       operationId: webPreview
@@ -912,6 +923,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DemoPageForm'
+  /admin/site/demo-businesses:
+    get:
+      operationId: adminDemoBusinesses
+      summary: Negocios de ejemplo y sus límites
+      responses:
+        '200':
+          description: Negocios de ejemplo y sus límites
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoBusinessSettings'
+    put:
+      operationId: adminDemoBusinessesSave
+      summary: Enciende o apaga los negocios de ejemplo y su panel
+      responses:
+        '200':
+          description: Negocios de ejemplo y sus límites
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoBusinessSettings'
   /admin/web/rubros/{slug}/sign:
     put:
       operationId: adminWebRubroSign
@@ -1081,6 +1113,43 @@ components:
         versions: {type: array, items: {$ref: '#/components/schemas/SiteHomeVersion'}}
         rubros: {type: array, items: {$ref: '#/components/schemas/Option'}}
         token: {type: string}
+    DemoBusiness:
+      type: object
+      required: [rubro, name, path]
+      properties:
+        rubro: {type: string}
+        name: {type: string}
+        path: {type: string}
+    DemoExamples:
+      type: object
+      required: [businesses, panel, minutes, captcha_site_key]
+      properties:
+        businesses: {type: array, items: {$ref: '#/components/schemas/DemoBusiness'}}
+        panel: {type: boolean}
+        minutes: {type: integer}
+        captcha_site_key: {type: string, nullable: true}
+    DemoPanelAccess:
+      type: object
+      required: [token, expires_at, minutes, name]
+      properties:
+        token: {type: string}
+        expires_at: {type: string}
+        minutes: {type: integer}
+        name: {type: string}
+    DemoBusinessSettings:
+      type: object
+      required: [page, panel, minutes, max_open, per_hour, max_changes, reviewed_at, reviewed_by, businesses, open_now]
+      properties:
+        page: {type: boolean}
+        panel: {type: boolean}
+        minutes: {type: integer}
+        max_open: {type: integer}
+        per_hour: {type: integer}
+        max_changes: {type: integer}
+        reviewed_at: {type: string, nullable: true}
+        reviewed_by: {type: string, nullable: true}
+        businesses: {type: array, items: {$ref: '#/components/schemas/DemoBusiness'}}
+        open_now: {type: integer}
     DemoPageStep:
       type: object
       required: [title, text]
@@ -1126,11 +1195,12 @@ components:
         values: {$ref: '#/components/schemas/DemoPageValues'}
     DemoPageData:
       type: object
-      required: [page, open, days]
+      required: [page, open, days, examples]
       properties:
         page: {$ref: '#/components/schemas/DemoPageTexts'}
         open: {type: boolean}
         days: {type: array, items: {$ref: '#/components/schemas/DemoDay'}}
+        examples: {$ref: '#/components/schemas/DemoExamples'}
     DemoDay:
       type: object
       required: [date, slots]
@@ -1204,6 +1274,9 @@ components:
       properties:
         message:
           type: string
+        token:
+          type: string
+          nullable: true
         summary:
           type: string
     WebCouponCheck:

@@ -18,6 +18,8 @@ import InboxLinks from './InboxLinks';
 interface InboxSettingsDrawerProps {
   isOpen: boolean;
   settings: InboxSettings;
+  endpoint?: string;
+  shareHint?: string;
   onClose: () => void;
   onSaved: (settings: InboxSettings) => void;
 }
@@ -29,7 +31,7 @@ const removeClass = 'shrink-0 rounded px-1.5 py-1 text-sm font-medium text-brand
 const addClass = 'inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-brand-ink hover:bg-slate-50 disabled:opacity-50';
 const titleClass = 'text-base font-bold text-brand-ink';
 
-export default function InboxSettingsDrawer({ isOpen, settings, onClose, onSaved }: InboxSettingsDrawerProps) {
+export default function InboxSettingsDrawer({ isOpen, settings, endpoint = '/inbox/settings', shareHint = 'Reciben quienes pueden responder mensajes, están activos y tienen turno hoy en la sede. Quien pide una persona también entra al reparto.', onClose, onSaved }: InboxSettingsDrawerProps) {
   const [categories, setCategories] = useState<CategoryDraft[]>([]);
   const [replies, setReplies] = useState<InboxSettings['quick_replies']>([]);
   const [rules, setRules] = useState<RuleDraft[]>([]);
@@ -110,7 +112,7 @@ export default function InboxSettingsDrawer({ isOpen, settings, onClose, onSaved
     try {
       setSaving(true);
       setError('');
-      const res = await api.put<InboxSettings>('/inbox/settings', { categories: categories.map(({ id, name: text, color }) => ({ id, name: text, color })), quick_replies: replies, rules, share });
+      const res = await api.put<InboxSettings>(endpoint, { categories: categories.map(({ id, name: text, color }) => ({ id, name: text, color })), quick_replies: replies, rules, share });
       onSaved(res.data);
     } catch (err) {
       setError(apiError(err, 'No se pudo guardar.'));
@@ -195,7 +197,7 @@ export default function InboxSettingsDrawer({ isOpen, settings, onClose, onSaved
             </div>
           )}
           <Select label="Para el resto" clearable={false} value={share} options={settings.shares} onChange={(e) => setShare(e.target.value as InboxSettings['share'])} />
-          {share !== 'none' && <p className="text-xs text-slate-600">Reciben quienes pueden responder mensajes, están activos y tienen turno hoy en la sede. Quien pide una persona también entra al reparto.</p>}
+          {share !== 'none' && <p className="text-xs text-slate-600">{shareHint}</p>}
         </section>
 
         <section className="space-y-3">
@@ -227,10 +229,12 @@ export default function InboxSettingsDrawer({ isOpen, settings, onClose, onSaved
           )}
         </section>
 
-        <section className="space-y-3">
-          <h2 className={titleClass}>Tu enlace y tu código QR</h2>
-          <InboxLinks links={settings.links} />
-        </section>
+        {(settings.links.microsite || settings.links.qr || endpoint === '/inbox/settings') && (
+          <section className="space-y-3">
+            <h2 className={titleClass}>Tu enlace y tu código QR</h2>
+            <InboxLinks links={settings.links} />
+          </section>
+        )}
 
         <div className="sticky -bottom-4 -mb-4 space-y-2 bg-white pb-4 sm:-bottom-6 sm:-mb-6 sm:pb-6">
           <ErrorAlert message={error} />

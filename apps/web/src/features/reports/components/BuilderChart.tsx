@@ -9,7 +9,7 @@ interface BuilderChartProps {
   points: BuilderResult['chart'];
   group: GroupKey;
   time: boolean;
-  metric: BuilderMetric;
+  metric: Pick<BuilderMetric, 'label' | 'type'>;
   currency?: string;
 }
 

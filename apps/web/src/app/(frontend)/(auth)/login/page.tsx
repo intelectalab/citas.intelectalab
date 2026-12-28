@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/axios';
 import { enterPanel } from '@/features/web/measure';
+import { endDemo } from '@/lib/session';
+import { keepPackage, packageId } from '@/features/packages/chosen';
+import { keepGift } from '@/features/gift-cards/chosen';
 import { withProductLogo } from '@/lib/brand';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlatform } from '@/hooks/usePlatform';
@@ -93,6 +96,26 @@ export default function AuthPage() {
   const [regSlug, setRegSlug] = useState<string | null>(null);
   const [regSite, setRegSite] = useState<{ name: string; privacy: string } | null>(null);
   const [regSiteError, setRegSiteError] = useState<string | null>(null);
+
+  const [buying, setBuying] = useState<'package' | 'gift' | null>(null);
+  const [openSession, setOpenSession] = useState<{ name: string | null; company: string } | null>(null);
+
+  useEffect(() => {
+    endDemo();
+    const params = new URLSearchParams(window.location.search);
+    const id = packageId(params.get('paquete'));
+    const gift = params.get('regalar') === '1';
+    if (!id && !gift) return;
+    if (id) keepPackage(id);
+    else keepGift();
+    setBuying(id ? 'package' : 'gift');
+    if (!localStorage.getItem('auth_token')) return;
+    let active = true;
+    api.get<AccesosSchemas['AuthUser']>('/user')
+      .then((res) => { if (active && res.data.account_type === 'customer') setOpenSession({ name: res.data.first_name, company: res.data.tenant?.name ?? '' }); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const slug = new URLSearchParams(window.location.search).get('registro');
@@ -330,6 +353,8 @@ export default function AuthPage() {
     }
   };
 
+  const keepGoing = buying && openSession && <Link href="/portal" className="inline-block text-sm font-bold text-brand-accent underline underline-offset-4" data-continue-session>Seguir como {openSession.name} en {openSession.company}</Link>;
+
   const switchMode = (mode: 'login' | 'register') => {
     setErrorMessage(null);
     setAuthMode(mode);
@@ -400,6 +425,8 @@ export default function AuthPage() {
                     {challenge ? 'Escribe el código para terminar de entrar.' : 'Ingresa con tu correo y contraseña.'}
                   </p>
                 </div>
+
+                {buying && !challenge && <p role="status" className="text-sm font-semibold text-brand-ink" data-buying-package>{buying === 'gift' ? 'Inicia sesión y te llevamos a regalar tu gift card.' : 'Inicia sesión y te llevamos al paquete que elegiste.'}</p>}{!challenge && keepGoing}
 
                 {idleNotice && !errorMessage && !challenge && (
                   <div data-notice="idle" className="p-3 rounded-xl bg-brand-soft/15 border border-brand-soft/50 text-brand-ink text-sm font-medium">
@@ -584,6 +611,7 @@ export default function AuthPage() {
                   <p className="text-sm text-slate-500 font-medium">
                     {regSlug ? 'Ingresa tus datos para entrar a su portal.' : 'Ingresa tus datos y el código que te entregó la empresa.'}
                   </p>
+                  {buying && <p role="status" className="text-sm font-semibold text-brand-ink" data-buying-package>{buying === 'gift' ? 'Después de crear tu cuenta te llevamos a regalar tu gift card. Si ya tienes una, inicia sesión.' : 'Después de crear tu cuenta te llevamos al paquete que elegiste. Si ya tienes una, inicia sesión.'}</p>}{keepGoing}
                 </div>
 
                 {errorMessage && (

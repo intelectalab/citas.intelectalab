@@ -10,6 +10,7 @@ import ChangePasswordGate from '@/features/auth/components/ChangePasswordGate';
 import IdleLogout from '@/app/components/layout/IdleLogout';
 import PanelApp from '@/features/device/PanelApp';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
+import DemoBanner from '@/app/components/layout/DemoBanner';
 import BrandStyle from '@/app/components/layout/BrandStyle';
 import BillingBanner from '@/features/billing/components/BillingBanner';
 import PlanPurchaseFrame from '@/features/web/components/PlanPurchaseFrame';
@@ -101,6 +102,7 @@ export default function DashboardLayout({
         <Sidebar isCollapsed={isCollapsed && isDesktop} setIsCollapsed={setIsCollapsed} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} />
 
         <div className="theme-scope flex-1 flex flex-col min-w-0 bg-app lg:rounded-tl-3xl overflow-hidden shadow-inner">
+          <DemoBanner />
           <ImpersonationBanner />
           <SupportAccessBanner />
           <BillingBanner />

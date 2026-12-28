@@ -15,7 +15,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     rules: {
       userAgent: '*',
       allow: ['/', '/rubros', '/precios', '/demostracion', '/blog', '/legal', '/reclamaciones', '/register', '/reservar'],
-      disallow: ['/admin', '/home', '/agenda', '/portal', '/pay', '/plan-pago', '/cita', '/print', '/kiosko', '/promociones', '/login', '/recuperar', '/restablecer', '/settings', '/companies', '/medicion', '/vista-previa'],
+      disallow: ['/admin', '/home', '/agenda', '/portal', '/pay', '/plan-pago', '/cita', '/regalo', '/print', '/kiosko', '/promociones', '/login', '/recuperar', '/restablecer', '/settings', '/companies', '/medicion', '/vista-previa'],
     },
     sitemap: `${url}/sitemap.xml`,
     host: url,

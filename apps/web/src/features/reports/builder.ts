@@ -144,7 +144,7 @@ export const isSameReport = (a: BuilderQuery, b: BuilderQuery) => {
   return clean(a) === clean(b);
 };
 
-export const formatMetric = (metric: BuilderMetric | undefined, value: string | null | undefined, currency?: string, short = false): string => {
+export const formatMetric = (metric: Pick<BuilderMetric, 'type'> | undefined, value: string | null | undefined, currency?: string, short = false): string => {
   if (value === null || value === undefined) return 'Sin datos';
   if (metric?.type === 'money') return formatMoney(value, currency, short ? 0 : undefined);
   if (metric?.type === 'percent') return `${value} %`;
@@ -156,7 +156,7 @@ export interface Change {
   tone: 'good' | 'bad' | 'same';
 }
 
-export const changeOf = (metric: BuilderMetric, current: string | null | undefined, previous: string | null | undefined): Change | null => {
+export const changeOf = (metric: Pick<BuilderMetric, 'type' | 'better'>, current: string | null | undefined, previous: string | null | undefined): Change | null => {
   if (current === null || current === undefined || previous === null || previous === undefined) return { text: 'Sin datos para comparar', tone: 'same' };
   const now = Number(current);
   const before = Number(previous);

@@ -22,7 +22,7 @@ it('nadie quita el filtro por empresa fuera de la carpeta de la plataforma', fun
             continue;
         }
 
-        if (preg_match_all('/withoutGlobalScopes?\s*\(/', $source, $matches, PREG_OFFSET_CAPTURE)) {
+        if (preg_match_all('/withoutGlobalScopes?\s*\((?!\s*Tenant::WITHOUT_DEMOS\s*\))/', $source, $matches, PREG_OFFSET_CAPTURE)) {
             foreach ($matches[0] as [$text, $offset]) {
                 $found[] = $path . ':' . (substr_count(substr($source, 0, $offset), "\n") + 1);
             }
@@ -33,7 +33,7 @@ it('nadie quita el filtro por empresa fuera de la carpeta de la plataforma', fun
 });
 
 it('la regla detecta el uso prohibido', function () {
-    $source = '<?php Customer::withoutGlobalScopes()->get(); Customer::withoutGlobalScope(TenantScope::class)->get();';
+    $source = '<?php Customer::withoutGlobalScopes()->get(); Customer::withoutGlobalScope(TenantScope::class)->get(); Tenant::withoutGlobalScope(Tenant::WITHOUT_DEMOS)->get(); Tenant::withoutGlobalScopes([Tenant::WITHOUT_DEMOS, TenantScope::class])->get();';
 
-    expect(preg_match_all('/withoutGlobalScopes?\s*\(/', $source))->toBe(2);
+    expect(preg_match_all('/withoutGlobalScopes?\s*\((?!\s*Tenant::WITHOUT_DEMOS\s*\))/', $source))->toBe(3);
 });

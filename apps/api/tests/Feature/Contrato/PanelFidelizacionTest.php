@@ -9,7 +9,7 @@ beforeEach(function () {
     $this->as($this->co->owner);
 
     $this->tarjeta = function () {
-        $this->postJson('/api/loyalty/gift-cards', ['initial_amount' => 100, 'purchaser_customer_id' => $this->clienta->id, 'recipient_customer_id' => $this->amiga->id])->assertOk();
+        $this->postJson('/api/loyalty/gift-cards', ['reason' => 'Motivo de prueba', 'initial_amount' => 100, 'purchaser_customer_id' => $this->clienta->id, 'recipient_customer_id' => $this->amiga->id])->assertOk();
 
         return DB::table('gift_cards')->where('tenant_id', $this->co->tenant->id)->orderByDesc('created_at')->first();
     };
@@ -45,7 +45,7 @@ it('ajustar puntos y registrar un referido siguen el contrato', function () {
 });
 
 it('emitir, usar, ampliar y anular una gift card siguen el contrato', function () {
-    $this->assertContrato($this->postJson('/api/loyalty/gift-cards', ['initial_amount' => 50, 'recipient_name' => 'Para mamá'])->assertOk()->json(), 'fidelizacion', 'LoyaltyBoardData');
+    $this->assertContrato($this->postJson('/api/loyalty/gift-cards', ['reason' => 'Motivo de prueba', 'initial_amount' => 50, 'recipient_name' => 'Para mamá'])->assertOk()->json(), 'fidelizacion', 'LoyaltyBoardData');
     $gc = ($this->tarjeta)();
 
     $this->assertContrato($this->postJson("/api/loyalty/gift-cards/{$gc->id}/redeem", ['amount' => 20])->assertOk()->json(), 'fidelizacion', 'LoyaltyBoardData');

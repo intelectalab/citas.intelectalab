@@ -67,9 +67,9 @@ export const minutesText = (minutes: number | null): string => {
   return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''}`;
 };
 
-export type TimelineItem = { key: string; at: string; message: WhatsAppMessage } | { key: string; at: string; note: ConversationNote };
+export type TimelineItem<M = WhatsAppMessage> = { key: string; at: string; message: M } | { key: string; at: string; note: ConversationNote };
 
-export const timelineOf = (messages: WhatsAppMessage[], notes: ConversationNote[]): TimelineItem[] =>
+export const timelineOf = <M extends { id: string; at: string | null } = WhatsAppMessage>(messages: M[], notes: ConversationNote[]): TimelineItem<M>[] =>
   [
     ...messages.map((message, order) => ({ key: `m-${message.id}`, at: message.at ?? '', message, order })),
     ...notes.map((note, order) => ({ key: `n-${note.id}`, at: note.created_at, note, order: messages.length + order })),
@@ -81,7 +81,7 @@ export const quickMatches = (text: string, replies: InboxSettings['quick_replies
   return found ? replies.filter((reply) => reply.shortcut.startsWith(found[1].toLowerCase())) : [];
 };
 
-export const originText = (c: WhatsAppConversation): string => {
+export const originText = (c: { source: string; channel: string }): string => {
   if (c.source === 'ad') return `Llegó por un anuncio en ${c.channel === 'instagram' ? 'Instagram' : c.channel === 'messenger' ? 'Facebook' : 'Meta'}`;
   if (c.source === 'campaign') return 'Respondió una campaña';
   if (c.source === 'microsite') return 'Llegó desde tu micrositio';

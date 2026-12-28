@@ -195,6 +195,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/tenants/{tenant}/courtesy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: components["parameters"]["Tenant"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dar un módulo de cortesía. No se renueva ni se cobra */
+        post: operations["giveCourtesy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tenants/{tenant}/courtesy/{module}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: components["parameters"]["Tenant"];
+                module: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Quitar una cortesía antes de su fecha */
+        delete: operations["endCourtesy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenant}/modules": {
         parameters: {
             query?: never;
@@ -398,9 +437,26 @@ export interface components {
             suspension_reason: string | null;
             created_at: string | null;
         };
+        TenantStanding: {
+            id: string;
+            status: string;
+            state_label: string;
+            reason: string;
+            /** @enum {string} */
+            tone: "ok" | "watch" | "risk" | "late" | "trial" | "muted";
+            score: number;
+            risk: boolean;
+            owes: boolean;
+            trial: boolean;
+            signals: {
+                key: string;
+                label: string;
+            }[];
+        };
         TenantListed: components["schemas"]["TenantBase"] & {
             billing_state: components["schemas"]["BillingState"];
-            mrr: number;
+            standing: components["schemas"]["TenantStanding"] | null;
+            mrr: number | null;
             active_users: number;
             appointments_30d: number;
             trial_ends_on: string | null;
@@ -533,11 +589,23 @@ export interface components {
             message: string;
             data: components["schemas"]["TenantBase"];
         };
+        CourtesyInput: {
+            module: string;
+            days?: number;
+            note?: string | null;
+        };
+        CourtesyGiven: {
+            module: string;
+            ends_at: string;
+        };
         TenantModule: {
             key: string;
             name: string;
             is_core: boolean;
             in_plan: boolean;
+            /** @enum {string} */
+            source: "core" | "plan" | "addon" | "courtesy" | "none";
+            courtesy_until: string | null;
             enabled: boolean;
             /** @enum {string|null} */
             off_reason: "no_subscription" | "plan" | "platform" | "tenant" | null;
@@ -639,6 +707,7 @@ export interface components {
         };
         TenantDetail: components["schemas"]["TenantBase"] & {
             lifecycle: components["schemas"]["TenantLifecycle"];
+            standing: components["schemas"]["TenantStanding"] | null;
             business_type: {
                 id: string;
                 slug: string;
@@ -657,6 +726,7 @@ export interface components {
             billing: components["schemas"]["Billing"];
             plan_payments: components["schemas"]["PlanPayment"][];
             modules: components["schemas"]["TenantModule"][];
+            courtesy_days: number;
             usage: components["schemas"]["TenantUsage"][];
             users: components["schemas"]["TenantMember"][];
             settings: components["schemas"]["TenantSettings"];
@@ -709,6 +779,11 @@ export interface components {
         /** @enum {string} */
         BillingState: "trial" | "active" | "grace" | "locked" | "none";
         PlanAddonsInfo: {
+            courtesies?: {
+                module: string;
+                name: string;
+                ends_on: string;
+            }[];
             pending?: {
                 id: string;
                 name: string;
@@ -783,6 +858,10 @@ export interface components {
             }[];
             offers: {
                 [key: string]: components["schemas"]["CancelOffer"];
+            };
+            gift_cards: {
+                count: number;
+                amount: number;
             };
             effective_at: string;
             discount: {
@@ -1260,6 +1339,57 @@ export interface operations {
                     "application/json": {
                         message: string;
                         change: components["schemas"]["BusinessTypeChangeEvent"] | null;
+                    };
+                };
+            };
+        };
+    };
+    giveCourtesy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: components["parameters"]["Tenant"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourtesyInput"];
+            };
+        };
+        responses: {
+            /** @description Listo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtesyGiven"];
+                };
+            };
+        };
+    };
+    endCourtesy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: components["parameters"]["Tenant"];
+                module: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        module: string;
                     };
                 };
             };

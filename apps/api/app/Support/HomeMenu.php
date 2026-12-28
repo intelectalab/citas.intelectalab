@@ -48,10 +48,20 @@ class HomeMenu
         return PublicBooking::page($tenant)['cover_url'];
     }
 
+    public static function conversationsFirst(Tenant $tenant): bool
+    {
+        return match (RuleCatalog::value($tenant, 'crm.messages_open')) {
+            'conversations' => true,
+            'sent'          => false,
+            default         => WhatsApp::connected($tenant->id) || Meta\MetaInbox::connected($tenant->id),
+        };
+    }
+
     public static function present(Tenant $tenant, User $user, ?string $branchId): array
     {
         return [
             'messages' => self::messages($tenant, $user),
+            'chats_first' => self::conversationsFirst($tenant),
             'comments' => self::comments($tenant, $user, $branchId),
             'vouchers' => CustomerTransfers::pendingCount($user),
             'photo'    => self::photo($tenant),

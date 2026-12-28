@@ -192,7 +192,7 @@ export default function WhatsAppConversation({ id, back, settings, draft = EMPTY
         <div className="space-y-3 border-b border-slate-200 p-4">
           <div className="lg:hidden"><BackLink href={back}>Conversaciones</BackLink></div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 max-sm:min-w-48 flex-1">
               <h2 className="break-words text-base font-bold text-slate-900">{nameOf(c)}</h2>
               <p className="break-words text-xs text-slate-600">{[c.channel_label, contactOf(c) !== nameOf(c) ? contactOf(c) : '', email ? c.subject ?? '' : ''].filter(Boolean).join(' · ')}</p>
             </div>

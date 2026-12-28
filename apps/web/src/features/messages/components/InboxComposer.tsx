@@ -19,6 +19,7 @@ interface InboxComposerProps {
   blocked: string | null;
   files: boolean;
   assistant: boolean;
+  assistantLabel?: string;
   busy: boolean;
   onReply: () => void;
   onNote: () => void;
@@ -28,7 +29,7 @@ interface InboxComposerProps {
 
 const CHIPS = 6;
 
-export default function InboxComposer({ draft, onDraft, quickReplies, canReply, canNote, blocked, files, assistant, busy, onReply, onNote, onFile, onAssistant }: InboxComposerProps) {
+export default function InboxComposer({ draft, onDraft, quickReplies, canReply, canNote, blocked, files, assistant, assistantLabel = 'Que responda la IA', busy, onReply, onNote, onFile, onAssistant }: InboxComposerProps) {
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [cursor, setCursor] = useState(0);
@@ -109,7 +110,7 @@ export default function InboxComposer({ draft, onDraft, quickReplies, canReply, 
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
-          {!isNote && assistant && <button type="button" data-assistant disabled={busy} onClick={onAssistant} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-brand-ink hover:bg-slate-50 disabled:opacity-50"><Bot size={15} /> Que responda la IA</button>}
+          {!isNote && assistant && <button type="button" data-assistant disabled={busy} onClick={onAssistant} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-brand-ink hover:bg-slate-50 disabled:opacity-50"><Bot size={15} /> {assistantLabel}</button>}
           {!isNote && files && !blocked && (
             <>
               <input ref={picker} type="file" accept="image/jpeg,image/png,application/pdf" className="hidden" aria-hidden="true" tabIndex={-1} data-wa-file onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }} />

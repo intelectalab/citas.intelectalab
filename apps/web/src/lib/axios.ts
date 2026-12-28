@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { clearAgendaCopy } from '@/features/device/agendaCopy';
 import { reportFieldErrors } from './formErrorFocus';
+import { DEMO_EXIT, authToken, demoToken, endDemo } from './session';
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api',
@@ -16,7 +17,7 @@ export const BRANCH_FOCUS_KEY = 'branch_focus';
 export function readBranchFocus(): string {
   if (typeof window === 'undefined') return '';
   try {
-    return localStorage.getItem(BRANCH_FOCUS_KEY) ?? '';
+    return (demoToken() ? sessionStorage.getItem('demo_branch_focus') : localStorage.getItem(BRANCH_FOCUS_KEY)) ?? '';
   } catch {
     return '';
   }
@@ -24,8 +25,9 @@ export function readBranchFocus(): string {
 
 export function saveBranchFocus(branchId: string): void {
   try {
-    if (branchId) localStorage.setItem(BRANCH_FOCUS_KEY, branchId);
-    else localStorage.removeItem(BRANCH_FOCUS_KEY);
+    const [store, key] = demoToken() ? [sessionStorage, 'demo_branch_focus'] : [localStorage, BRANCH_FOCUS_KEY];
+    if (branchId) store.setItem(key, branchId);
+    else store.removeItem(key);
   } catch {}
 }
 
@@ -40,7 +42,7 @@ export function newIdempotencyKey(): string {
 
 api.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    const token = authToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -74,6 +76,11 @@ api.interceptors.response.use((response) => response, (error) => {
   }
   if (axios.isAxiosError(error) && [402, 423].includes(error.response?.status ?? 0) && ['PLAN_LOCKED', 'TENANT_SUSPENDED', 'TENANT_RESTORING'].includes(error.response?.data?.code) && typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('plan-locked', { detail: error.response?.data?.message }));
+  }
+  if (axios.isAxiosError(error) && error.response?.status === 401 && demoToken()) {
+    endDemo();
+    window.location.assign(DEMO_EXIT);
+    return Promise.reject(error);
   }
   if (axios.isAxiosError(error) && error.response?.status === 401 && error.response.data?.code === 'SESSION_EXPIRED' && typeof window !== 'undefined' && !localStorage.getItem('platform_auth_token')) {
     const { reason, minutes } = error.response.data;

@@ -10,6 +10,7 @@ use App\Support\MessageRates;
 use App\Support\MessageWallet;
 use App\Support\Rls;
 use App\Support\WalletTopups;
+use App\Support\OnlineGiftCards;
 use App\Support\WhatsAppBrake;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -95,6 +96,35 @@ class PlatformWalletController extends Controller
         return response()->json($after);
     }
 
+    public function giftCardLimits()
+    {
+        return response()->json(OnlineGiftCards::limits());
+    }
+
+    public function saveGiftCardLimits(Request $request)
+    {
+        $values = $request->validate([
+            'max_amount' => 'required|integer|min:20|max:100000',
+            'max_daily'  => 'required|integer|gte:max_amount|max:500000',
+            'hold_hours' => 'required|integer|min:0|max:168',
+        ], [
+            'max_daily.gte'  => 'El tope por día no puede ser menor que el de una tarjeta.',
+            'max_amount.min' => 'El tope por tarjeta debe ser de 20 o más.',
+            'hold_hours.max' => 'La espera puede ser de hasta 168 horas (una semana).',
+        ]);
+
+        $before = OnlineGiftCards::limits();
+        [$old, $new] = Audit::changed($this->limitNames($before), $this->limitNames(OnlineGiftCards::saveLimits($values)));
+        Audit::log($request, 'platform.gift_card_limits_changed', ['before' => $old ?: null, 'after' => $new ?: null]);
+
+        return $this->giftCardLimits();
+    }
+
+    private function limitNames(array $limits): array
+    {
+        return ['gift_max' => $limits['max_amount'], 'gift_daily' => $limits['max_daily'], 'hold_hours' => $limits['hold_hours']];
+    }
+
     public function brake()
     {
         return response()->json(WhatsAppBrake::present());
@@ -141,7 +171,7 @@ class PlatformWalletController extends Controller
 
         return response()->json(Rls::bypass(function () use ($search) {
             $rows = DB::table('tenants as t')->leftJoin('message_wallets as w', 'w.tenant_id', '=', 't.id')
-                ->whereNull('t.deleted_at')
+                ->whereNull('t.deleted_at')->where('t.is_demo', false)
                 ->when($search !== '', fn ($q) => $q->where('t.name', 'ilike', '%' . addcslashes($search, '%_\\') . '%'), fn ($q) => $q->whereNotNull('w.tenant_id'))
                 ->orderByRaw('w.balance desc nulls last')->orderBy('t.name')->limit(200)
                 ->get(['t.id', 't.name', 'w.currency', 'w.balance', 'w.reserved', 'w.paused', 'w.auto_topup']);

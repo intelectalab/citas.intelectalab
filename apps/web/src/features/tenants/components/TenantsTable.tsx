@@ -9,6 +9,7 @@ import styles from '@/app/components/ui/table/DataTable.module.css';
 import FormTenant, { type TenantFormData } from './FormTenant';
 import Link from 'next/link';
 import { TENANT_STATUS } from '../tenantStatus';
+import { STANDING_FILTERS, STANDING_TONE, isStandingFilter, matchesStanding } from '../standing';
 import { useAuth } from '@/hooks/useAuth';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import ImpersonateDrawer from '@/features/support/components/ImpersonateDrawer';
@@ -22,7 +23,9 @@ type Tenant = EmpresasConsolaSchemas['TenantListed'];
 
 const SUBSCRIPTION_STATUS: Record<string, string> = { active: 'Activa', trialing: 'En prueba', past_due: 'Pago vencido', expired: 'Prueba vencida', canceled: 'Cancelada' };
 
-export default function TenantsTable() {
+const FILTER_LABELS: Record<string, string> = { all: 'Todas las empresas', risk: 'En riesgo', owes: 'Deben', trial: 'En prueba' };
+
+export default function TenantsTable({ initialFilter }: { initialFilter?: string }) {
   const { user } = useAuth();
   const [entering, setEntering] = useState<{ id: string; name: string } | null>(null);
   const canManage = Boolean(user?.is_saas_admin);
@@ -30,7 +33,7 @@ export default function TenantsTable() {
   const [deleting, setDeleting] = useState<Tenant | null>(null);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('all');
+  const [activeTab, setActiveTab] = useState<string>(isStandingFilter(initialFilter) ? initialFilter : 'all');
   const [searchTerm, setSearchTerm] = useState('');
 
   const [filters, setFilters] = useState<Record<string, any>>({ status: '' });
@@ -113,6 +116,9 @@ export default function TenantsTable() {
   };
 
   const safeTenants = Array.isArray(tenants) ? tenants : [];
+
+  const standingFilter = isStandingFilter(activeTab) ? activeTab : 'all';
+  const shownTenants = safeTenants.filter((tenant) => matchesStanding(tenant.standing, standingFilter));
 
   const totalActiveTenants = safeTenants.filter(t => t.status === 'active').length;
   const totalInactiveTenants = safeTenants.filter(t => t.status !== 'active').length;
@@ -207,6 +213,8 @@ export default function TenantsTable() {
 
   const handleImpersonate = (tenant: Tenant) => setEntering({ id: tenant.id, name: tenant.name });
 
+  const showIncome = safeTenants.some((tenant) => tenant.mrr !== null && tenant.mrr !== undefined);
+
   const columns: Column<Tenant>[] = [
     {
       header: 'Nombre de la empresa',
@@ -252,15 +260,15 @@ export default function TenantsTable() {
         </div>
       ),
     },
-    {
+    ...(showIncome ? [{
       header: 'Ingreso al mes',
-      cell: (tenant) => (
+      cell: (tenant: Tenant) => (
         <div key={`mrr-${tenant.id}`} className="text-xs" data-tenant-mrr>
           <span className="font-semibold text-slate-700 tabular-nums">{money(tenant.mrr ?? 0)}</span>
           {tenant.trial_ends_on && <span className="block text-xs text-sky-700">Prueba hasta el {new Date(`${tenant.trial_ends_on}T12:00:00`).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' })}</span>}
         </div>
       ),
-    },
+    }] : []),
     {
       header: 'Uso',
       cell: (tenant) => (
@@ -269,6 +277,14 @@ export default function TenantsTable() {
           <span className="block text-xs text-slate-500">{tenant.appointments_30d ?? 0} citas en 30 días</span>
         </div>
       ),
+    },
+    {
+      header: 'Cómo va',
+      cell: (tenant) => (tenant.standing ? (
+        <div key={`standing-${tenant.id}`} className="text-xs min-w-[9rem]" data-tenant-standing={tenant.standing.tone}>
+          <span className={`inline-block px-2 py-0.5 rounded-md font-semibold ${STANDING_TONE[tenant.standing.tone]}`}>{tenant.standing.reason}</span>
+        </div>
+      ) : <span key={`standing-${tenant.id}`} className="text-xs text-slate-500">Sin datos</span>),
     },
     {
       header: 'Estado',
@@ -341,7 +357,9 @@ export default function TenantsTable() {
     { header: 'Plan a medida', value: (t) => (t.subscription?.plan ? (t.subscription.plan.is_public_catalog === false ? 'Sí' : 'No') : null) },
     { header: 'Suscripción', value: (t) => (t.billing_state ? BILLING_STATES[t.billing_state].label : t.subscription?.status ? SUBSCRIPTION_STATUS[t.subscription.status] ?? t.subscription.status : null) },
     { header: 'Estado', value: (t) => (TENANT_STATUS[t.status] ?? TENANT_STATUS.inactive).label },
-    { header: 'Ingreso al mes', value: (t) => t.mrr ?? 0 },
+    { header: 'Cómo va', value: (t) => t.standing?.state_label },
+    { header: 'Motivo', value: (t) => t.standing?.reason },
+    ...(showIncome ? [{ header: 'Ingreso al mes', value: (t: Tenant) => t.mrr ?? 0 }] : []),
     { header: 'Usuarios activos', value: (t) => t.active_users ?? 0 },
     { header: 'Citas en 30 días', value: (t) => t.appointments_30d ?? 0 },
     { header: 'Fin de la prueba', type: 'date', value: (t) => t.trial_ends_on ?? null },
@@ -358,9 +376,7 @@ export default function TenantsTable() {
         primaryActionLabel={canManage ? 'Nueva empresa' : undefined}
         onPrimaryAction={canManage ? openCreateModal : undefined}
         metricCards={metricCards}
-        tabs={[
-          { id: 'all', label: 'Todas las empresas', count: safeTenants.length },
-        ]}
+        tabs={STANDING_FILTERS.map(({ id }) => ({ id, label: FILTER_LABELS[id], count: safeTenants.filter((tenant) => matchesStanding(tenant.standing, id)).length }))}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         searchTerm={searchTerm}
@@ -378,8 +394,9 @@ export default function TenantsTable() {
           { id: 'business_type', label: 'Rubro', value: (t) => t.business_type?.name },
           { id: 'plan', label: 'Plan', value: (t) => t.subscription?.plan?.name },
           { id: 'status', label: 'Estado', value: (t) => t.status },
+          ...(showIncome ? [{ id: 'mrr', label: 'Ingreso al mes', type: 'number' as const, value: (t: Tenant) => Number(t.mrr ?? 0) }] : []),
         ]}
-        data={safeTenants}
+        data={shownTenants}
         exportTitle="Empresas"
         exportScreen="admin-tenants"
         exportColumns={exportColumns}

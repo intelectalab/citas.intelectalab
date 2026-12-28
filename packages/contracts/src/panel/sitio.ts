@@ -650,6 +650,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web/demo/panel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abre un panel temporal de un negocio de ejemplo */
+        post: operations["webDemoPanel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/preview/{token}": {
         parameters: {
             query?: never;
@@ -734,6 +751,24 @@ export interface paths {
         post?: never;
         /** Vuelve a los textos originales */
         delete: operations["adminSiteDemoRestore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/demo-businesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Negocios de ejemplo y sus límites */
+        get: operations["adminDemoBusinesses"];
+        /** Enciende o apaga los negocios de ejemplo y su panel */
+        put: operations["adminDemoBusinessesSave"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -907,6 +942,35 @@ export interface components {
             rubros: components["schemas"]["Option"][];
             token: string;
         };
+        DemoBusiness: {
+            rubro: string;
+            name: string;
+            path: string;
+        };
+        DemoExamples: {
+            businesses: components["schemas"]["DemoBusiness"][];
+            panel: boolean;
+            minutes: number;
+            captcha_site_key: string | null;
+        };
+        DemoPanelAccess: {
+            token: string;
+            expires_at: string;
+            minutes: number;
+            name: string;
+        };
+        DemoBusinessSettings: {
+            page: boolean;
+            panel: boolean;
+            minutes: number;
+            max_open: number;
+            per_hour: number;
+            max_changes: number;
+            reviewed_at: string | null;
+            reviewed_by: string | null;
+            businesses: components["schemas"]["DemoBusiness"][];
+            open_now: number;
+        };
         DemoPageStep: {
             title: string;
             text: string;
@@ -940,6 +1004,7 @@ export interface components {
             page: components["schemas"]["DemoPageTexts"];
             open: boolean;
             days: components["schemas"]["DemoDay"][];
+            examples: components["schemas"]["DemoExamples"];
         };
         DemoDay: {
             date: string;
@@ -997,6 +1062,7 @@ export interface components {
         };
         WebMessage: {
             message: string;
+            token?: string | null;
             summary?: string;
         };
         WebCouponCheck: {
@@ -3124,6 +3190,26 @@ export interface operations {
             };
         };
     };
+    webDemoPanel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acceso corto al panel de ejemplo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoPanelAccess"];
+                };
+            };
+        };
+    };
     webPreview: {
         parameters: {
             query?: never;
@@ -3304,6 +3390,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DemoPageForm"];
+                };
+            };
+        };
+    };
+    adminDemoBusinesses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Negocios de ejemplo y sus límites */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoBusinessSettings"];
+                };
+            };
+        };
+    };
+    adminDemoBusinessesSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Negocios de ejemplo y sus límites */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoBusinessSettings"];
                 };
             };
         };

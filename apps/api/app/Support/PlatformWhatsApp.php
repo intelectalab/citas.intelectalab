@@ -124,17 +124,22 @@ class PlatformWhatsApp
         }
 
         foreach ($phones as $phone) {
+            $result = [];
+            $failed = null;
+
             try {
-                $template !== ''
+                $result = $template !== ''
                     ? $provider->sendTemplate($config, $phone, $template, (string) ($config['language'] ?? 'es'), array_values(array_map('strval', $params)))
                     : $provider->sendText($config, $phone, self::text($kind, $params));
                 $sent++;
             } catch (SendFailed $e) {
-                $error = $e->getMessage();
+                $error = $failed = $e->getMessage();
             } catch (\Throwable $e) {
                 report($e);
-                $error = 'No se pudo enviar el WhatsApp.';
+                $error = $failed = 'No se pudo enviar el WhatsApp.';
             }
+
+            PlatformInbox\Outbox::notice($tenantId, $phone, self::text($kind, $params), $template ?: null, ['ok' => $failed === null, 'message' => $failed] + $result);
         }
 
         IntegrationLog::write(null, 'whatsapp', $provider->key(), 'send', $error === null, $error ?? 'Aviso del plan enviado por WhatsApp (' . (self::KINDS[$kind] ?? $kind) . ").");
@@ -158,12 +163,13 @@ class PlatformWhatsApp
         $config = (array) self::config();
         $provider = WhatsApp::provider($config);
         $language = $language ?: (string) ($config['language'] ?? 'es');
+        $result = null;
         $error = $template ? self::templateBlocker($template, $language) : null;
         $error = $error ? str_replace(' El aviso salió por correo.', '', $error) : null;
 
         if (!$error) {
             try {
-                $template
+                $result = $template
                     ? $provider->sendTemplate($config, $to, $template, $language, array_values(array_map('strval', $params)))
                     : $provider->sendText($config, $to, (string) $text);
             } catch (SendFailed $e) {
@@ -176,7 +182,7 @@ class PlatformWhatsApp
 
         IntegrationLog::write(null, 'whatsapp', $provider->key(), 'send', $error === null, $error ?? 'Mensaje del equipo de la plataforma enviado por WhatsApp.');
 
-        return ['ok' => $error === null, 'message' => $error ?? 'Enviado.'];
+        return ['ok' => $error === null, 'message' => $error ?? 'Enviado.', 'id' => $result['id'] ?? null, 'simulated' => (bool) ($result['simulated'] ?? false)];
     }
 
     public static function template(string $kind): ?string

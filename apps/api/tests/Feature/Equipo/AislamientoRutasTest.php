@@ -271,7 +271,8 @@ it('ninguna ruta del portal deja ver, cambiar ni cancelar registros de otra empr
 
     \App\Models\CustomerDependent::create(['tenant_id' => $other->tenant->id, 'customer_id' => $clienta->id, 'name' => 'Mascota ajena', 'kind' => 'pet', 'status' => 'active']);
     DB::table('surveys')->insert(['id' => (string) \Illuminate\Support\Str::uuid(), 'tenant_id' => $other->tenant->id, 'appointment_id' => $cita, 'customer_id' => $clienta->id, 'token' => \Illuminate\Support\Str::random(40), 'status' => 'answered', 'score' => 9, 'comment' => 'Ajena', 'publish_consent' => true, 'answered_at' => now(), 'send_at' => now(), 'expires_at' => now()->addDays(7), 'created_at' => now(), 'updated_at' => now()]);
-    $tables = ['survey' => 'surveys', 'appointment' => 'appointments', 'class' => 'class_sessions', 'link' => 'payment_links', 'sale' => 'sales', 'quote' => 'quotes', 'plan' => 'package_plans', 'entry' => 'waitlist_entries', 'dependent' => 'customer_dependents', 'record' => 'care_records'];
+    DB::table('gift_cards')->insert(['id' => (string) \Illuminate\Support\Str::uuid(), 'tenant_id' => $other->tenant->id, 'code' => 'GC-AJENA', 'initial_amount' => 50, 'balance' => 50, 'status' => 'active', 'origin' => 'online', 'purchaser_customer_id' => $clienta->id, 'recipient_name' => 'Ajena', 'recipient_email' => 'ajena@correo.test', 'created_at' => now(), 'updated_at' => now()]);
+    $tables = ['survey' => 'surveys', 'appointment' => 'appointments', 'class' => 'class_sessions', 'link' => 'payment_links', 'sale' => 'sales', 'quote' => 'quotes', 'plan' => 'package_plans', 'entry' => 'waitlist_entries', 'dependent' => 'customer_dependents', 'record' => 'care_records', 'giftCard' => 'gift_cards'];
     $foreign = [$cita, $venta['id'], $clienta->id, $servicio->id, $extras['quote'], $extras['class']];
     $leaks = [];
     $uncovered = [];

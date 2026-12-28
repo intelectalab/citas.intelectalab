@@ -21,10 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
             'saas' => \App\Http\Middleware\EnsurePlatformStaff::class,
             'perm' => \App\Http\Middleware\EnsurePermission::class,
             'plan' => \App\Http\Middleware\EnsurePlanPaid::class,
+            'gift-guess' => \App\Http\Middleware\LimitGiftCardGuesses::class,
             'idempotent' => \App\Http\Middleware\Idempotency::class,
         ]);
         $middleware->prependToGroup('api', \App\Http\Middleware\SetTenantContext::class);
         $middleware->appendToGroup('api', \App\Http\Middleware\EnsureTenantRecords::class);
+        $middleware->appendToGroup('api', \App\Http\Middleware\EnsureDemoSafe::class);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

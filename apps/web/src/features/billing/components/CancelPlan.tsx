@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { DoorOpen, Download, Gift, Loader2, RotateCcw } from 'lucide-react';
 import OptionCard from '@/app/components/common/OptionCard';
 import { ErrorAlert } from '@/app/components/common/Alert';
@@ -171,6 +172,13 @@ export default function CancelPlan({ info, currency, onChanged }: { info: Cancel
             <li>Tus datos se conservan. Si vuelves y pagas tu plan, todo queda como estaba.</li>
             {!immediate && <li>Hasta esa fecha puedes arrepentirte con un clic.</li>}
           </ul>
+
+          {(info.gift_cards?.count ?? 0) > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 space-y-1 text-sm text-amber-900" data-cancel-gift-cards>
+              <p><b>Tienes {info.gift_cards.count} gift {info.gift_cards.count === 1 ? 'card' : 'cards'} con {money(info.gift_cards.amount)} por usar.</b> Aunque te vayas, le sigues debiendo ese saldo a tus clientes.</p>
+              <Link href="/loyalty/gift-cards" className="font-bold underline underline-offset-2">Ver y descargar la lista</Link>
+            </div>
+          )}
 
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 space-y-1">
             <span className="block text-sm font-bold text-brand-ink">Descarga tus datos antes</span>

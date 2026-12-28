@@ -337,6 +337,8 @@ export default function PayPage() {
                 <p className="text-sm text-slate-600">
                   {isDeposit
                     ? `Tu cita${link.appointment ? ` ${link.appointment}` : ''} quedó reservada y confirmada. El resto se paga en la sede.`
+                    : link.online_gift
+                      ? 'Tu gift card está lista. En tu portal puedes ver cuándo se envía.'
                     : link.online_package
                       ? 'Tu paquete ya está a tu nombre. Reserva tus sesiones desde tu portal.'
                       : `${link.company.name} ya recibió tu pago${link.paid_at ? ` (${momentOf(link.paid_at)})` : ''}.`}

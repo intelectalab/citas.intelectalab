@@ -218,7 +218,7 @@ export default function FlowEditor({ id }: { id: string }) {
               const passed = !dirty ? stats?.steps[index] : undefined;
               return (
                 <li key={step.id ?? `new-${index}`} data-step={index + 1} className={`flex flex-wrap items-start justify-between gap-3 rounded-2xl border bg-white p-4 ${problems[index] ? 'border-amber-300' : 'border-slate-200'}`}>
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <div className="flex min-w-0 flex-1 basis-full items-start gap-3 sm:basis-0">
                     <span className="rounded-xl bg-slate-100 p-2 text-slate-600"><Icon size={18} aria-hidden="true" /></span>
                     <div className="min-w-0">
                       <span className="block text-xs font-semibold text-slate-500">Paso {index + 1}</span>
@@ -234,7 +234,7 @@ export default function FlowEditor({ id }: { id: string }) {
                     </div>
                   </div>
                   {canEdit && (
-                    <div className="flex items-center">
+                    <div className="ml-auto flex items-center">
                       <button type="button" className={iconButton} aria-label={`Subir el paso ${index + 1}`} title="Subir" disabled={index === 0} onClick={() => shift(index, index - 1)}><ArrowUp size={16} /></button>
                       <button type="button" className={iconButton} aria-label={`Bajar el paso ${index + 1}`} title="Bajar" disabled={index === draft.steps.length - 1} onClick={() => shift(index, index + 1)}><ArrowDown size={16} /></button>
                       <button type="button" className={iconButton} aria-label={`Editar el paso ${index + 1}`} title="Editar" data-edit-step onClick={() => setEditing({ index, step, isNew: false })}><Pencil size={16} /></button>

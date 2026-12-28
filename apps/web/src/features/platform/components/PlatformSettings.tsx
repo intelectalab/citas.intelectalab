@@ -16,6 +16,7 @@ import PlatformIntegrationsCard from './PlatformIntegrationsCard';
 import PlatformMetaAppCard from './PlatformMetaAppCard';
 import PlatformIntegrationStatus from './PlatformIntegrationStatus';
 import PlatformPayMethods from './PlatformPayMethods';
+import PlatformRules from './PlatformRules';
 
 interface PlatformValues {
   product_name: string;
@@ -36,10 +37,10 @@ const labelClass = 'block text-[11px] font-bold text-slate-600 uppercase trackin
 const inputClass =
   'w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white text-slate-800 focus:ring-2 focus:ring-brand/20 focus:border-brand outline-none';
 
-type SectionId = 'general' | 'estado' | 'correo' | 'integraciones' | 'medios' | 'cobro' | 'monedas';
+type SectionId = 'general' | 'reglas' | 'estado' | 'correo' | 'integraciones' | 'medios' | 'cobro' | 'monedas';
 
 const SECTION_GROUPS: { title: string; sections: { id: SectionId; label: string }[] }[] = [
-  { title: 'General', sections: [{ id: 'general', label: 'Ajustes generales' }] },
+  { title: 'General', sections: [{ id: 'general', label: 'Ajustes generales' }, { id: 'reglas', label: 'Reglas de la plataforma' }] },
   { title: 'Integraciones', sections: [{ id: 'estado', label: 'Estado de integraciones' }, { id: 'correo', label: 'Correo de la plataforma' }, { id: 'integraciones', label: 'Integraciones de la plataforma' }] },
   { title: 'Cobros', sections: [{ id: 'medios', label: 'Medios para pagar el plan' }, { id: 'cobro', label: 'Cobro de los planes' }, { id: 'monedas', label: 'Monedas' }] },
 ];
@@ -299,6 +300,7 @@ export default function PlatformSettings() {
       </div>
       </div>
 
+      <div hidden={active !== 'reglas'} data-platform-section="reglas"><PlatformRules /></div>
       <div hidden={active !== 'estado'} data-platform-section="estado"><PlatformIntegrationStatus /></div>
       <div hidden={active !== 'correo'} data-platform-section="correo"><PlatformMailCard /></div>
       <div hidden={active !== 'integraciones'} data-platform-section="integraciones"><PlatformMetaAppCard /><PlatformIntegrationsCard /></div>

@@ -24,7 +24,7 @@ final class TenantJobs
 
     public static function afterResponse(callable $callback, ?string $tenantId = null): void
     {
-        if (GatewayRefunds::rehearsing()) {
+        if (GatewayRefunds::rehearsing() || DemoBusinesses::rehearsing()) {
             return;
         }
 

@@ -17,7 +17,9 @@ import { money } from '@/features/sales/sales';
 import type { SaldoSchemas } from '@/types/panel';
 import { cleanDecimal, losesMoney, unitMoney, type MessageRate } from '../wallet';
 import TenantWalletDrawer from './TenantWalletDrawer';
+import PlatformMarginPanel from './PlatformMarginPanel';
 import WhatsAppBrake from './WhatsAppBrake';
+import GiftCardLimits from './GiftCardLimits';
 
 const card = 'bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4';
 
@@ -119,6 +121,8 @@ export default function PlatformMessaging() {
       <SuccessAlert message={notice} />
       <ErrorAlert message={error} />
 
+      <PlatformMarginPanel />
+
       <section className={card} data-message-settings>
         <SectionTitle><WalletIcon size={16} className="text-brand-accent" /> Saldo para correos</SectionTitle>
         <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3">
@@ -154,6 +158,7 @@ export default function PlatformMessaging() {
       </section>
 
       <WhatsAppBrake />
+      <GiftCardLimits />
 
       <DataTable<MessageRate>
         title="Historial de tarifas"

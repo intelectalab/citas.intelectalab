@@ -7,6 +7,8 @@ use App\Models\AuditEvent;
 use App\Models\Tenant;
 use App\Support\IntegrationLog;
 use App\Support\MetaApp;
+use App\Support\PlatformInbox\Inbound;
+use App\Support\PlatformWhatsApp;
 use App\Support\Rls;
 use App\Support\WhatsApp;
 use App\Support\WhatsApp\Account;
@@ -173,11 +175,25 @@ class PlatformMetaAppController extends Controller
 
                 if ($tenant && Rls::asTenant($tenant->id, fn () => self::deliver($tenant, $one))) {
                     $done++;
+                } elseif (!$tenant && self::ownNumber($account, (array) $change)) {
+                    Rls::bypass(fn () => Inbound::whatsapp((array) ($change['value'] ?? [])));
+                    $done++;
                 }
             }
         }
 
         return response()->json(['ok' => true, 'handled' => $done]);
+    }
+
+    private static function ownNumber(string $account, array $change): bool
+    {
+        $config = (array) PlatformWhatsApp::config();
+        $number = (string) ($change['value']['metadata']['phone_number_id'] ?? '');
+        $own = (string) ($config['business_account_id'] ?? '');
+
+        return ($change['field'] ?? 'messages') === 'messages' && ($config['provider'] ?? '') === 'cloud' && $number !== '' && $number === (string) ($config['phone_number_id'] ?? '')
+            && ($own === '' || $own === $account)
+            && !DB::table('tenant_integrations')->where('kind', 'whatsapp')->where('settings->phone_number_id', $number)->exists();
     }
 
     private static function deliver(Tenant $tenant, array $payload): bool

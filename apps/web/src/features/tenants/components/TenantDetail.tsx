@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
   ArrowLeft, Ban, Building2, Calendar, CalendarCheck, Clock, CreditCard, Hash, Layers, Loader2, LogIn,
-  Mail, MapPin, MessageCircle, Puzzle, Receipt, RefreshCw, RotateCcw, Settings2, ShieldAlert, Sparkles,
+  Mail, MapPin, MessageCircle, Puzzle, Receipt, RefreshCw, RotateCcw, Send, Settings2, ShieldAlert, Sparkles,
   Stethoscope, Store, Type, UserRound, Users
 } from 'lucide-react';
 import { api } from '@/lib/axios';
@@ -21,6 +21,10 @@ import Switch from '@/app/components/common/Switch';
 import { CORE_MODULE_LABELS, MODULE_GROUPS, MODULE_LABELS } from '@/lib/modules';
 import { useModuleCatalog } from '@/lib/useModuleCatalog';
 import { SUBSCRIPTION_STATUS, TENANT_STATUS } from '../tenantStatus';
+import CourtesyDrawer, { type CourtesyTarget } from './CourtesyDrawer';
+import StandingCard from './StandingCard';
+import WriteOwnerDrawer from './WriteOwnerDrawer';
+import TenantWalletDrawer from '@/features/wallet/components/TenantWalletDrawer';
 import MemberAccessDrawer, { type TenantMember } from './MemberAccessDrawer';
 import ImpersonateDrawer from '@/features/support/components/ImpersonateDrawer';
 import { CancelDeletionDrawer, CancelSubscriptionDrawer, DeleteTenantDrawer, MarkPastDueDrawer, ReactivatePlanDrawer, VoidPaymentDrawer } from './TenantDeletionDrawers';
@@ -37,6 +41,14 @@ const OFF_REASONS: Record<string, string> = {
   plan: 'Fuera de su plan',
   platform: 'Apagado por la plataforma',
   tenant: 'Apagado por la empresa',
+};
+
+const SOURCES: Record<TenantDetailData['modules'][number]['source'], string> = {
+  core: 'Lo tienen todas las empresas',
+  plan: 'Incluido en su plan',
+  addon: 'Lo paga como complemento',
+  courtesy: 'De cortesía',
+  none: 'No lo tiene',
 };
 
 const USAGE: Record<string, { label: string; icon: React.ReactNode; tint: string; iconColor: string }> = {
@@ -127,6 +139,9 @@ export default function TenantDetail() {
   const [drawer, setDrawer] = useState<'' | 'delete' | 'undelete' | 'reactivate' | 'cancel-plan' | 'past-due'>('');
   const [voiding, setVoiding] = useState<TenantDetailData['invoices'][number] | null>(null);
   const canManage = Boolean(user?.is_saas_admin);
+  const [writing, setWriting] = useState(false);
+  const [gifting, setGifting] = useState(false);
+  const [courtesy, setCourtesy] = useState<CourtesyTarget | null>(null);
 
   const [detail, setDetail] = useState<TenantDetailData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -184,6 +199,11 @@ export default function TenantDetail() {
     }
   };
 
+  const courtesyDone = async (text: string) => {
+    setCourtesy(null);
+    await run(() => api.get<TenantDetailData>(`/tenants/${params.id}`), text);
+  };
+
   const handleImpersonate = () => setEntering(true);
 
   if (loading) {
@@ -224,17 +244,26 @@ export default function TenantDetail() {
   const renderModule = (key: string, label: string) => {
     const module = moduleByKey[key];
     if (!module) return null;
-    const canToggle = canManage && module.in_plan && !module.is_core;
+    const canToggle = canManage && module.in_plan && module.source !== 'courtesy' && !module.is_core;
     const isPlatformOff = platformOff.includes(key);
 
     return (
-      <li key={key} className="flex items-center justify-between gap-3 py-1.5">
+      <li key={key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5" data-tenant-module={key} data-module-source={module.source}>
         <span className="flex items-center gap-2 min-w-0">
           <span className={`w-2 h-2 rounded-full shrink-0 ${module.enabled ? 'bg-emerald-500' : 'bg-slate-300'}`} />
-          <span className={`text-sm truncate ${module.enabled ? 'text-slate-800 font-medium' : 'text-slate-500'}`}>{label}</span>
+          <span className="min-w-0">
+            <span className={`block text-sm ${module.enabled ? 'text-slate-800 font-medium' : 'text-slate-500'}`}>{label}</span>
+            <span className="block text-xs text-slate-500">{module.source === 'courtesy' && module.courtesy_until ? `De cortesía hasta el ${formatDate(module.courtesy_until)}` : SOURCES[module.source]}</span>
+          </span>
         </span>
         <span className="flex items-center gap-2 shrink-0">
-          {!module.enabled && <span className="text-xs text-slate-500">{OFF_REASONS[module.off_reason ?? ''] ?? ''}</span>}
+          {!module.enabled && module.off_reason !== 'plan' && <span className="text-xs text-slate-500">{OFF_REASONS[module.off_reason ?? ''] ?? ''}</span>}
+          {canManage && module.source === 'none' && module.off_reason === 'plan' && (
+            <button type="button" data-give-courtesy={key} disabled={busy} onClick={() => setCourtesy({ key, name: label, until: null })} aria-label={`Dar ${detail.courtesy_days} días de ${label}`} className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-brand-ink hover:bg-slate-50 disabled:opacity-50 cursor-pointer">Dar {detail.courtesy_days} días</button>
+          )}
+          {canManage && module.source === 'courtesy' && (
+            <button type="button" data-end-courtesy={key} disabled={busy} onClick={() => setCourtesy({ key, name: label, until: module.courtesy_until })} aria-label={`Quitar la cortesía de ${label}`} className="px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50 cursor-pointer">Quitar</button>
+          )}
           {canToggle && (
             <Switch
               checked={!isPlatformOff}
@@ -309,6 +338,15 @@ export default function TenantDetail() {
                 )}
               </div>
             </div>
+            <div className="flex flex-wrap gap-2">
+            <button type="button" data-write-owner-open onClick={() => setWriting(true)} className="px-4 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover shadow-sm transition-colors flex items-center gap-2 cursor-pointer">
+              <Send size={16} /> Escribir al dueño
+            </button>
+            {canManage && (
+              <button type="button" data-gift-balance onClick={() => setGifting(true)} className="px-4 py-2.5 text-sm font-bold bg-white border border-slate-300 text-brand-ink rounded-xl hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer">
+                <Mail size={16} /> Saldo para correos
+              </button>
+            )}
             <button
               type="button"
               onClick={handleImpersonate}
@@ -318,6 +356,7 @@ export default function TenantDetail() {
             >
               <LogIn size={16} /> Entrar al panel
             </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-slate-100 border-t border-slate-100 bg-slate-50/60">
@@ -347,7 +386,7 @@ export default function TenantDetail() {
               )}
             </div>
             {subscription && (
-              <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${subscription.is_current ? 'bg-emerald-400 text-brand-ink' : 'bg-rose-500 text-white'}`}>
+              <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${subscription.is_current ? 'bg-white/15' : 'bg-rose-500 text-white'}`}>
                 {SUBSCRIPTION_STATUS[subscription.status] ?? subscription.status}
                 {!subscription.is_current && ['active', 'trialing'].includes(subscription.status) ? ' · vencida' : ''}
               </span>
@@ -387,6 +426,8 @@ export default function TenantDetail() {
           )}
         </section>
 
+        {detail.standing && <StandingCard standing={detail.standing} className={`xl:col-span-12 ${card}`} />}
+
         <section className="xl:col-span-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
           {detail.usage.map((item) => <UsageTile key={item.key} item={item} />)}
         </section>
@@ -394,12 +435,12 @@ export default function TenantDetail() {
         <section className={`xl:col-span-7 ${card}`}>
           <CardTitle
             icon={<Puzzle size={16} />}
-            title="Módulos"
+            title="Qué puede usar"
             aside={<span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-100 text-xs font-bold text-emerald-700">{enabledCount} de {detail.modules.length} activos</span>}
           />
           <p className="text-xs text-slate-500 mb-4">
             Lo que tiene sale de su plan, menos lo que apaga su rubro, la plataforma y ella misma.
-            {canManage ? ' El interruptor decide cuáles de los módulos de su plan tiene encendidos; para darle uno que su plan no incluye, cámbiale el plan.' : ''}
+            {canManage ? ' El interruptor decide cuáles de los módulos de su plan tiene encendidos; para darle uno que su plan no incluye, dáselo unos días de cortesía o cámbiale el plan.' : ''}
           </p>
 
           <div className="flex flex-wrap gap-2 mb-4">
@@ -832,6 +873,9 @@ export default function TenantDetail() {
           />
         )}
 
+        <CourtesyDrawer tenant={{ id: detail.id, name: detail.name }} module={courtesy} days={detail.courtesy_days} onClose={() => setCourtesy(null)} onDone={courtesyDone} />
+        <WriteOwnerDrawer tenant={writing ? { id: detail.id, name: detail.name } : null} onClose={() => setWriting(false)} />
+        <TenantWalletDrawer tenant={gifting ? { id: detail.id, name: detail.name } : null} onClose={() => setGifting(false)} onChanged={() => undefined} />
         <ImpersonateDrawer isOpen={entering} onClose={() => setEntering(false)} tenant={{ id: detail.id, name: detail.name }} />
         <DeleteTenantDrawer
           isOpen={drawer === 'delete'}

@@ -1,5 +1,6 @@
 export const AGENDA_COPY_KEY = 'agenda_sin_internet';
 export const DEFAULT_IDLE_MINUTES = 30;
+export const WHOLE_DAY = 1440;
 
 const HIDDEN = new Set(['cancelled', 'no_show']);
 

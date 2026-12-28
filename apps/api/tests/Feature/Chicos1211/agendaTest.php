@@ -125,6 +125,7 @@ describe('feriados', function () {
 
 describe('sedes', function () {
     it('se marca la sede principal y la agenda la ofrece primero', function () {
+        $this->travel(1)->seconds();
         $otra = $this->branch($this->co, 'Agencia Alfa');
 
         $context = $this->as($this->co->owner)->getJson('/api/appointments/context')->assertOk()->json('branches');

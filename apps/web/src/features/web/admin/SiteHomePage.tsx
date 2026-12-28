@@ -9,6 +9,7 @@ import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { AppModal } from '@/app/components/ui/modals/AppModal';
 import { apiError } from '@/features/appointments/appointments';
 import DemoDrawer from './DemoDrawer';
+import DemoBusinessesDrawer from './DemoBusinessesDrawer';
 import HomeDrawer, { type HomeValues } from './HomeDrawer';
 import SiteTabs from './SiteTabs';
 import { plainButton, primaryButton } from './siteForm';
@@ -31,6 +32,7 @@ export default function SiteHomePage() {
   const [busy, setBusy] = useState(false);
   const [part, setPart] = useState<string | null>(null);
   const [demo, setDemo] = useState(false);
+  const [examples, setExamples] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [phone, setPhone] = useState(false);
   const [round, setRound] = useState(0);
@@ -114,6 +116,7 @@ export default function SiteHomePage() {
           <section className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100">
             {[['landing', 'Portada', data.values.landing.title], ['promo', 'Barra de promoción', data.values.promo_enabled ? data.values.promo_text : 'Apagada']].map(([id, label, text]) => <div key={id} className="flex items-center gap-3 px-4 py-3"><span className="min-w-0 flex-1"><b className="block text-sm font-semibold text-brand-ink">{label}</b><span className="block truncate text-[13px] text-slate-600">{text}</span></span><button type="button" onClick={() => setPart(id!)} className={plainButton} aria-label={`Editar ${label}`}>Editar</button></div>)}
             <div className="flex items-center gap-3 px-4 py-3"><span className="min-w-0 flex-1"><b className="block text-sm font-semibold text-brand-ink">Página de demostración</b><a href="/demostracion" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] text-slate-600 underline underline-offset-2">/demostracion <ExternalLink size={12} aria-hidden="true" /></a></span><button type="button" onClick={() => setDemo(true)} className={plainButton} aria-label="Editar Página de demostración">Editar</button></div>
+            <div className="flex items-center gap-3 px-4 py-3"><span className="min-w-0 flex-1"><b className="block text-sm font-semibold text-brand-ink">Negocios de ejemplo</b><span className="block text-[13px] text-slate-600">Página y panel para probar en /demostracion</span></span><button type="button" onClick={() => setExamples(true)} className={plainButton} aria-label="Editar Negocios de ejemplo">Editar</button></div>
           </section>
           <section className="rounded-2xl border border-slate-200 bg-white" data-home-sections>
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-2"><h2 className="font-semibold text-brand-ink">Secciones</h2><span className="text-[13px] text-slate-600">{rows.filter((row) => row.on).length} de {rows.length} visibles</span></div>
@@ -152,6 +155,7 @@ export default function SiteHomePage() {
       </div>
 
       {part && <HomeDrawer key={part} part={part} data={data} onSave={save} onClose={() => setPart(null)} />}
+      {examples && <DemoBusinessesDrawer onClose={() => setExamples(false)} onSaved={setNotice} />}
       {demo && <DemoDrawer onClose={() => setDemo(false)} onSaved={setNotice} />}
       <AppModal isOpen={Boolean(ask)} title={ask ? ASK[ask.kind].title : ''} message={ask ? `${ask.kind === 'restore' ? `Versión del ${ask.at}. ` : ''}${ASK[ask.kind].message}` : ''} confirmText={ask ? ASK[ask.kind].confirm : ''} cancelText="Cancelar" variant={ask?.kind === 'discard' ? 'danger' : 'default'} onConfirm={confirm} onClose={() => setAsk(null)} isLoading={busy} />
     </div>

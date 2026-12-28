@@ -16,7 +16,7 @@ beforeEach(function () {
 });
 
 it('devolver todo lo pagado con efectivo y gift card saca en efectivo solo lo cobrado en efectivo y repone la tarjeta una vez', function () {
-    $this->as($this->co->owner)->postJson('/api/loyalty/gift-cards', ['code' => 'REGALO-40', 'initial_amount' => 40])->assertOk();
+    $this->as($this->co->owner)->postJson('/api/loyalty/gift-cards', ['reason' => 'Motivo de prueba', 'code' => 'REGALO-40', 'initial_amount' => 40])->assertOk();
 
     $venta = ($this->vender)();
     $this->pay($this->co, $venta['id'], ['method' => 'gift_card', 'amount' => 40, 'reference' => 'REGALO-40'])->assertOk();
@@ -31,7 +31,7 @@ it('devolver todo lo pagado con efectivo y gift card saca en efectivo solo lo co
 });
 
 it('una devolución parcial reparte lo devuelto entre el efectivo y la gift card, y al terminar no devuelve de más', function () {
-    $this->as($this->co->owner)->postJson('/api/loyalty/gift-cards', ['code' => 'REGALO-40', 'initial_amount' => 40])->assertOk();
+    $this->as($this->co->owner)->postJson('/api/loyalty/gift-cards', ['reason' => 'Motivo de prueba', 'code' => 'REGALO-40', 'initial_amount' => 40])->assertOk();
 
     $venta = ($this->vender)();
     $this->pay($this->co, $venta['id'], ['method' => 'gift_card', 'amount' => 40, 'reference' => 'REGALO-40'])->assertOk();
@@ -71,7 +71,7 @@ it('lo pagado con puntos vuelve como puntos y no sale en efectivo', function () 
 });
 
 it('la ficha de la venta avisa cuánto vuelve a la gift card o a los puntos', function () {
-    $this->as($this->co->owner)->postJson('/api/loyalty/gift-cards', ['code' => 'REGALO-40', 'initial_amount' => 40])->assertOk();
+    $this->as($this->co->owner)->postJson('/api/loyalty/gift-cards', ['reason' => 'Motivo de prueba', 'code' => 'REGALO-40', 'initial_amount' => 40])->assertOk();
 
     $venta = ($this->vender)();
     $this->pay($this->co, $venta['id'], ['method' => 'gift_card', 'amount' => 40, 'reference' => 'REGALO-40'])->assertOk();

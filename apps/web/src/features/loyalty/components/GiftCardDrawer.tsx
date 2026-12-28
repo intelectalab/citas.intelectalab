@@ -30,6 +30,7 @@ export default function GiftCardDrawer({ isOpen, onClose, customers, rules, onSa
   const [recipientName, setRecipientName] = useState('');
   const [recipientEmail, setRecipientEmail] = useState('');
   const [validityDays, setValidityDays] = useState('365');
+  const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -42,6 +43,7 @@ export default function GiftCardDrawer({ isOpen, onClose, customers, rules, onSa
     setRecipientName('');
     setRecipientEmail('');
     setValidityDays(String(rules.gift_card_validity_days));
+    setReason('');
     setError('');
   }, [isOpen, rules.gift_card_validity_days]);
 
@@ -67,6 +69,7 @@ export default function GiftCardDrawer({ isOpen, onClose, customers, rules, onSa
         recipient_name: recipientName.trim() || null,
         recipient_email: recipientEmail.trim() || null,
         validity_days: validityDays !== '' ? Number(validityDays) : null,
+        reason: reason.trim(),
       });
       onSaved(res.data, 'Gift card emitida y lista para usar.');
       onClose();
@@ -175,7 +178,13 @@ export default function GiftCardDrawer({ isOpen, onClose, customers, rules, onSa
           </p>
         </div>
 
-        <DrawerFooter look="modern" onCancel={onClose} saving={saving} disabled={Number(initialAmount || 0) <= 0} savingLabel="Emitiendo..." submitLabel="Emitir gift card" />
+        <div>
+          <label className={labelClass} htmlFor="gc-reason">Motivo *</label>
+          <input id="gc-reason" required maxLength={255} placeholder="Ej. Premio del sorteo de fin de año" value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} />
+          <p className="text-xs text-slate-500 mt-1">Aquí no se cobra nada. Si el cliente la va a pagar, véndela en el Punto de venta.</p>
+        </div>
+
+        <DrawerFooter look="modern" onCancel={onClose} saving={saving} disabled={Number(initialAmount || 0) <= 0 || reason.trim().length < 3} savingLabel="Emitiendo..." submitLabel="Emitir gift card" />
       </form>
     </FormDrawer>
   );

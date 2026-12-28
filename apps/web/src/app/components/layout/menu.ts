@@ -32,6 +32,7 @@ import {
   Mail,
   BadgeCheck,
   Megaphone,
+  MessagesSquare,
   Workflow,
   CalendarClock,
   CalendarOff,
@@ -65,6 +66,7 @@ import {
   Bug,
   Layers3,
   LibraryBig,
+  PanelsTopLeft,
 } from 'lucide-react';
 
 export interface MenuItem {
@@ -78,9 +80,10 @@ export interface MenuItem {
   alsoModule?: string;
   perm?: string;
   saasAdminOnly?: boolean;
+  ownOr?: string;
   tenantOnly?: boolean;
   walletOnly?: boolean;
-  badge?: 'platform_transfers' | 'payment_vouchers' | 'messages' | 'comments';
+  badge?: 'platform_transfers' | 'platform_leads' | 'platform_inbox' | 'payment_vouchers' | 'messages' | 'comments';
   exact?: boolean;
   gateModule?: boolean;
 }
@@ -91,6 +94,7 @@ export interface MenuGroup {
   groupIcon?: LucideIcon;
   requireAdmin?: boolean;
   platform?: boolean;
+  open?: boolean;
   feature?: string;
   items: MenuItem[];
 }
@@ -109,13 +113,31 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
     ]
   },
   {
+    id: 'saas-growth',
+    groupName: 'Vender',
+    groupIcon: Filter,
+    platform: true,
+    open: true,
+    items: [
+      { name: 'Interesados', href: '/admin/funnel', icon: Filter, badge: 'platform_leads' },
+      { name: 'Bandeja', href: '/admin/inbox', icon: MessagesSquare, badge: 'platform_inbox' },
+      { name: 'Campañas', href: '/admin/campaigns', icon: Megaphone, saasAdminOnly: true },
+      { name: 'Automatizaciones', href: '/admin/automations', icon: Workflow, saasAdminOnly: true },
+      { name: 'Contactos', href: '/admin/contacts', icon: Users, saasAdminOnly: true },
+      { name: 'Recomienda y gana', href: '/admin/referrals', icon: Gift, saasAdminOnly: true },
+    ]
+  },
+  {
     id: 'saas-tenants',
     groupName: 'Empresas',
     groupIcon: Building2,
     platform: true,
+    open: true,
     items: [
       { name: 'Empresas', href: '/admin/tenants', icon: Building2 },
       { name: 'Salud de las empresas', href: '/admin/health', icon: HeartPulse },
+      { name: 'Planes SaaS', href: '/admin/plans', icon: Ticket, saasAdminOnly: true },
+      { name: 'Mensajería', href: '/admin/messaging', icon: Mail, saasAdminOnly: true },
       { name: 'Soporte', href: '/admin/support', icon: LifeBuoy },
       { name: 'Libro de Reclamaciones', href: '/admin/complaints', icon: BookOpenText, saasAdminOnly: true },
       { name: 'Marketplace', href: '/admin/marketplace', icon: Store },
@@ -123,37 +145,27 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
   },
   {
     id: 'saas-billing',
-    groupName: 'Planes y cobros',
+    groupName: 'Cobros y reportes',
     groupIcon: Wallet,
     platform: true,
     items: [
       { name: 'Cobros', href: '/admin/cobros', icon: Wallet, saasAdminOnly: true, badge: 'platform_transfers' },
-      { name: 'Planes SaaS', href: '/admin/plans', icon: Ticket, saasAdminOnly: true },
-      { name: 'Mensajería', href: '/admin/messaging', icon: Mail, saasAdminOnly: true },
       { name: 'Cupones de planes', href: '/admin/plan-coupons', icon: TicketPercent, saasAdminOnly: true },
       { name: 'Plantillas de rubros', href: '/admin/business-types', icon: Layers, saasAdminOnly: true },
       { name: 'Reportes', href: '/admin/reports', icon: ChartColumn, saasAdminOnly: true },
     ]
   },
   {
-    id: 'saas-growth',
-    groupName: 'Captación',
-    groupIcon: Filter,
-    platform: true,
-    items: [
-      { name: 'Interesados', href: '/admin/funnel', icon: Filter },
-      { name: 'Contactos', href: '/admin/contacts', icon: Users, saasAdminOnly: true },
-      { name: 'Recomienda y gana', href: '/admin/referrals', icon: Gift, saasAdminOnly: true },
-    ]
-  },
-  {
     id: 'saas-content',
-    groupName: 'Web y contenido',
+    groupName: 'Contenido',
     groupIcon: Globe,
     platform: true,
     items: [
-      { name: 'Sitio web', href: '/admin/site', icon: Globe, saasAdminOnly: true },
+      { name: 'Página de inicio', href: '/admin/site/home', icon: PanelsTopLeft, saasAdminOnly: true },
       { name: 'Blog', href: '/admin/blog', icon: Newspaper, saasAdminOnly: true },
+      { name: 'Imágenes', href: '/admin/site/images', icon: Images, saasAdminOnly: true },
+      { name: 'Colores', href: '/admin/site/colors', icon: Palette, saasAdminOnly: true },
+      { name: 'Sitio web', href: '/admin/site', icon: Globe, saasAdminOnly: true },
       { name: 'Anuncios', href: '/admin/announcements', icon: Megaphone, saasAdminOnly: true },
       { name: 'Artículos de ayuda', href: '/admin/help', icon: LibraryBig, saasAdminOnly: true },
     ]
@@ -254,7 +266,7 @@ const buildMenuGroups = (vocab: Vocabulary, hasModule: (key: string) => boolean)
       { name: 'Automatizaciones', href: '/automations', icon: Workflow, module: 'automations', perm: 'automations.view' },
       { name: 'Saldo para correos', href: '/wallet', icon: Wallet, perm: 'wallet.view', tenantOnly: true, walletOnly: true },
       { name: 'Encuestas y reseñas', href: '/surveys', icon: MessageSquareHeart, module: 'surveys', perm: 'surveys.view', gateModule: true, badge: 'comments' },
-      { name: 'Fotos de trabajos', href: '/works', icon: Images, perm: 'professionals.view|agenda.view', tenantOnly: true },
+      { name: 'Fotos de trabajos', href: '/works', icon: Images, perm: 'professionals.view|agenda.view', tenantOnly: true, ownOr: 'professionals.view' },
       { name: 'Marketplace', href: '/marketplace', icon: Store, perm: 'marketplace.view', tenantOnly: true },
       { name: 'Blog', href: '/posts', icon: Newspaper, module: 'blog', perm: 'blog.view', tenantOnly: true, gateModule: true },
       { name: 'Mensajes', href: '/messages', icon: Mail, perm: 'messages.view|messages.own', badge: 'messages' },
@@ -446,13 +458,15 @@ export const dailyMenu = (groups: VisibleGroup[], footer: MenuItem[], suggested:
   return { quick, sections: sections.filter((section) => section.items.length > 0), chosen };
 };
 
+const OFF_IN_DEMO = ['/off-peak', '/works', '/support'];
+
 export function useMenu() {
   const { user, hasFeature, hasModule, can, loading } = useAuth();
   const vocab = useVocabulary();
 
   const isSaasAdmin = Boolean(user?.is_saas_admin);
   const isSuperAdmin = Boolean(isSaasAdmin || user?.is_saas_support);
-  const hasNoPlan = !isSuperAdmin && !user?.plan_slug;
+  const hasNoPlan = !isSuperAdmin && !user?.plan_slug && !user?.demo;
 
   const groups: VisibleGroup[] = loading || hasNoPlan ? [] : buildMenuGroups(vocab, hasModule).flatMap((group) => {
     if (isSuperAdmin ? !group.platform && group.id !== 'home' : group.platform) return [];
@@ -461,9 +475,11 @@ export function useMenu() {
     const items = group.items.filter((item) => {
       if (item.saasAdminOnly && !isSaasAdmin) return false;
       if (item.tenantOnly && isSuperAdmin) return false;
+      if (user?.demo && OFF_IN_DEMO.includes(item.href)) return false;
       if (item.walletOnly && !user?.wallet_enabled) return false;
       if (item.requireAdmin && !user?.is_tenant_admin) return false;
       if (item.perm && !isSuperAdmin && !can(item.perm)) return false;
+      if (item.ownOr && !user?.own_professional && !can(item.ownOr)) return false;
       if (item.feature && !hasFeature(item.feature)) return false;
       if (item.module && !hasModule(item.module)) return false;
       if (item.alsoModule && !hasModule(item.alsoModule)) return false;

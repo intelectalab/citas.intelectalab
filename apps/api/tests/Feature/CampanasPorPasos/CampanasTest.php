@@ -164,3 +164,26 @@ it('la prueba llega solo a quien la pide y desde soporte no se envía nada', fun
     $this->withToken($token)->postJson('/api/campaigns', campanaDatos())->assertForbidden();
     $this->withToken($token)->postJson('/api/campaigns/test', campanaDatos())->assertForbidden();
 });
+
+it('enviada de noche dice que está por salir y a qué hora, y al salir queda como enviada', function () {
+    config(['promotions.from' => 9, 'promotions.until' => 20]);
+    campanaGente($this->co, 2);
+    $this->travelTo(Carbon::parse('2026-11-20 21:19', 'America/Lima'));
+    $abre = Carbon::parse('2026-11-21 09:00', 'America/Lima');
+    $id = $this->as($this->co->owner)->postJson('/api/campaigns', campanaDatos(['group' => 'all', 'channel' => 'email']))->assertCreated()->json('id');
+
+    $mirar = fn () => $this->as($this->co->owner)->getJson("/api/campaigns/{$id}")->assertOk()->json();
+    $noche = $mirar();
+    expect($noche['status_label'])->toBe('Por salir')->and($noche['results']['pending'])->toBe(2)
+        ->and(Carbon::parse($noche['resumes_at'])->equalTo($abre))->toBeTrue();
+
+    $uno = DB::table('messages')->where('entity_id', $id)->value('id');
+    DB::table('messages')->where('id', $uno)->update(['status' => 'sent', 'sent_at' => now()]);
+    expect($mirar()['status_label'])->toBe('Por salir')->and($mirar()['results']['pending'])->toBe(1);
+
+    $this->travelTo($abre->copy()->addMinute());
+    expect($mirar()['status_label'])->toBe('Enviando')->and($mirar()['resumes_at'])->toBeNull();
+
+    Messaging::process($this->co->tenant->id);
+    expect($mirar()['status_label'])->toBe('Enviada')->and($mirar()['resumes_at'])->toBeNull();
+});

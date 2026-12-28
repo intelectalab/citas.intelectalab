@@ -1347,10 +1347,11 @@ components:
           type: number
     WhatsAppSettings:
       type: object
-      required: [status, simulate_forced, webhook_url, config, notices, rules, assistant, log, waiting]
+      required: [status, simulate_forced, manual_allowed, webhook_url, config, notices, rules, assistant, log, waiting]
       properties:
         status:
           $ref: '#/components/schemas/WhatsAppStatus'
+        manual_allowed: {type: boolean}
         simulate_forced:
           type: boolean
         webhook_url:

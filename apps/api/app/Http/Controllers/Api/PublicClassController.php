@@ -19,7 +19,7 @@ class PublicClassController extends Controller
 {
     private function tenant(Request $request): Tenant
     {
-        $tenant = PublicBooking::tenant((string) $request->route('slug'));
+        $tenant = PublicBooking::visible((string) $request->route('slug'));
         abort_unless($tenant, 404, 'No encontramos esta página de reservas. Revisa el enlace.');
         abort_unless(PublicBooking::open($tenant), 403, PublicBooking::UNAVAILABLE);
         abort_unless(ClassSessions::enabled($tenant), 404, 'Esta empresa no ofrece clases en línea.');

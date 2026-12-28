@@ -474,7 +474,7 @@ components:
       properties:
         key: {type: string}
         label: {type: string}
-        kind: {type: string, enum: [number, money, service, professional, source, boolean]}
+        kind: {type: string, enum: [number, money, service, professional, source, boolean, choice]}
         ops: {type: array, items: {$ref: '#/components/schemas/Choice'}}
         options: {type: array, items: {$ref: '#/components/schemas/Choice'}}
     FlowConfig:

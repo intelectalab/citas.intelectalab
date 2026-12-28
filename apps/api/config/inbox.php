@@ -7,6 +7,8 @@ return [
     'campaign_hours'    => 72,
     'booking_days'      => 7,
     'page_size'         => 50,
+    'chat_messages'     => 60,
+    'chat_days'         => 30,
     'default_color'     => '#E2E8F0',
     'categories' => [
         ['name' => 'Quiere reservar', 'color' => '#CDF1FA'],

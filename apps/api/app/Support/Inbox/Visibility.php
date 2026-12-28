@@ -5,6 +5,7 @@ namespace App\Support\Inbox;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Access;
+use App\Support\RuleCatalog;
 use Illuminate\Support\Facades\DB;
 
 class Visibility
@@ -18,9 +19,26 @@ class Visibility
 
     public static function scope(mixed $query, User $user, string $alias = 'c'): mixed
     {
-        return self::onlyOwn($user)
-            ? $query->where(fn ($q) => $q->whereNull("{$alias}.assigned_to")->orWhere("{$alias}.assigned_to", $user->id))
-            : $query;
+        if (self::onlyOwn($user)) {
+            return $query->where(fn ($q) => $q->whereNull("{$alias}.assigned_to")->orWhere("{$alias}.assigned_to", $user->id));
+        }
+
+        if (!self::byBranch($user)) {
+            return $query;
+        }
+
+        $visit = fn (string $when, string $order) => "(SELECT v.branch_id FROM appointments v WHERE v.tenant_id = {$alias}.tenant_id AND v.customer_id = {$alias}.customer_id AND v.status <> '" . \App\Support\AppointmentFlow::CANCELLED . "'{$when} ORDER BY v.starts_at {$order} LIMIT 1)";
+        $branch = 'coalesce(' . $visit(' AND v.starts_at >= now()', 'ASC') . ', ' . $visit('', 'DESC') . ')';
+
+        return $query->where(fn ($q) => $q->where("{$alias}.assigned_to", $user->id)->orWhereRaw("{$branch} IS NULL")
+            ->when(Access::branchesOf($user), fn ($or, $ids) => $or->orWhereRaw("{$branch} IN (" . implode(',', array_fill(0, count($ids), '?')) . ')', $ids)));
+    }
+
+    private static function byBranch(User $user): bool
+    {
+        $tenant = Access::scopeOf($user) === 'branch' ? $user->tenant : null;
+
+        return $tenant instanceof Tenant && (bool) RuleCatalog::value($tenant, 'crm.own_branch_chats');
     }
 
     public static function find(Tenant $tenant, User $user, string $id): object
@@ -70,9 +88,11 @@ class Visibility
     public static function audience(Tenant $tenant, object $conversation): array
     {
         $assigned = $conversation->assigned_to ?? null;
+        $branch = RuleCatalog::value($tenant, 'crm.own_branch_chats') ? self::branchOf($conversation) : null;
 
         return User::where('tenant_id', $tenant->id)->where('status', 'active')->get()
             ->filter(fn (User $user) => $user->allows('messages.reply') && ($user->id === $assigned || ($user->allows('messages.view') && Access::scopeOf($user) !== 'own') || (!$assigned && $user->allows('messages.own'))))
+            ->filter(fn (User $user) => $branch === null || $user->id === $assigned || Access::scopeOf($user) !== 'branch' || Access::worksInBranch($user, $branch))
             ->pluck('id')->values()->all();
     }
 }

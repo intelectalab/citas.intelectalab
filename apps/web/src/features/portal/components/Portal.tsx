@@ -24,7 +24,10 @@ import PortalDependents from './PortalDependents';
 import PortalProfileExtra from './PortalProfileExtra';
 import Select from '@/app/components/common/Select';
 import PortalQuotes, { type PortalQuotesData } from './PortalQuotes';
+import PortalGiftCards, { type PortalGifts } from './PortalGiftCards';
+import { takeGift } from '@/features/gift-cards/chosen';
 import PortalShop, { type ShopData } from './PortalShop';
+import { takePackage } from '@/features/packages/chosen';
 import PortalRecords, { type PortalRecordsData } from './PortalRecords';
 import PortalPrivacy, { PortalContact } from './PortalPrivacy';
 import PortalEmail from './PortalEmail';
@@ -35,9 +38,9 @@ import { PRODUCT_LOGO, PRODUCT_NAME, inkOn } from '@/lib/brand';
 import { usePlatform } from '@/hooks/usePlatform';
 import type { PortalSchemas } from '@/types/panel';
 
-type Tab = 'home' | 'book' | 'appointments' | 'classes' | 'packages' | 'memberships' | 'benefits' | 'quotes' | 'records' | 'profile' | 'privacy';
+type Tab = 'home' | 'book' | 'appointments' | 'classes' | 'packages' | 'gifts' | 'memberships' | 'benefits' | 'quotes' | 'records' | 'profile' | 'privacy';
 
-type Section = 'catalog' | 'waiting' | 'payLinks' | 'classes' | 'packages' | 'shop' | 'quotes' | 'memberships' | 'benefits' | 'records';
+type Section = 'catalog' | 'waiting' | 'payLinks' | 'classes' | 'packages' | 'shop' | 'gifts' | 'quotes' | 'memberships' | 'benefits' | 'records';
 
 const SECTION_NAMES: Record<Section, string> = {
   catalog: 'los servicios para reservar',
@@ -46,6 +49,7 @@ const SECTION_NAMES: Record<Section, string> = {
   classes: 'las clases',
   packages: 'tus paquetes',
   shop: 'los paquetes a la venta',
+  gifts: 'las gift cards',
   quotes: 'tus presupuestos',
   memberships: 'tus membresías',
   benefits: 'tus beneficios',
@@ -171,6 +175,8 @@ export default function Portal() {
   const [benefits, setBenefits] = useState<PortalBenefitsData | null>(null);
   const [quotes, setQuotes] = useState<PortalQuotesData | null>(null);
   const [shop, setShop] = useState<ShopData | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [gifts, setGifts] = useState<PortalGifts | null>(null);
   const [classes, setClasses] = useState<PortalClassesData | null>(null);
   const [records, setRecords] = useState<PortalRecordsData | null>(null);
 
@@ -187,14 +193,30 @@ export default function Portal() {
   const loadMemberships = useCallback(() =>
     loadSection<PortalSchemas['PortalMembershipsData']>('memberships', '/portal/memberships', (data) => setMemberships(data.memberships ?? []), () => setMemberships(null)), [loadSection]);
   const loadBenefits = useCallback(() => loadSection<PortalBenefitsData>('benefits', '/portal/benefits', setBenefits, () => setBenefits(null)), [loadSection]);
-  const loadShop = useCallback(() => loadSection<ShopData>('shop', '/portal/shop', setShop, () => setShop(null)), [loadSection]);
+  const loadShop = useCallback(() => loadSection<ShopData>('shop', '/portal/shop', (data) => {
+    setShop(data);
+    const wanted = takePackage();
+    if (!wanted) return;
+    if (data.packages.some((item) => item.id === wanted)) {
+      setChosen(wanted);
+      setTab('packages');
+    } else {
+      setNotice('El paquete que elegiste ya no está a la venta en línea aquí. Pregunta en la sede o mira los demás paquetes.');
+    }
+  }, () => setShop(null)), [loadSection]);
+  const loadGifts = useCallback(() => loadSection<PortalGifts>('gifts', '/portal/gift-cards', (data) => {
+    setGifts(data);
+    if (!takeGift()) return;
+    if (data.offer) setTab('gifts');
+    else setNotice('Las gift cards ya no se venden en línea aquí. Pregunta en la sede.');
+  }, () => setGifts(null)), [loadSection]);
   const loadRecords = useCallback(() => loadSection<PortalRecordsData>('records', '/portal/records', setRecords, () => setRecords(null)), [loadSection]);
   const loadCatalog = useCallback(() => loadSection<PortalCatalog>('catalog', '/portal/catalog', setCatalog, () => setCatalog(null)), [loadSection]);
 
   const loaders = useMemo<Record<Section, () => Promise<unknown>>>(() => ({
     catalog: loadCatalog, waiting: loadWaiting, payLinks: loadPayLinks, classes: loadClasses, packages: loadPackages,
-    shop: loadShop, quotes: loadQuotes, memberships: loadMemberships, benefits: loadBenefits, records: loadRecords,
-  }), [loadCatalog, loadWaiting, loadPayLinks, loadClasses, loadPackages, loadShop, loadQuotes, loadMemberships, loadBenefits, loadRecords]);
+    shop: loadShop, gifts: loadGifts, quotes: loadQuotes, memberships: loadMemberships, benefits: loadBenefits, records: loadRecords,
+  }), [loadCatalog, loadWaiting, loadPayLinks, loadClasses, loadPackages, loadShop, loadGifts, loadQuotes, loadMemberships, loadBenefits, loadRecords]);
 
   const retry = (sections: Section[]) => {
     setRetrying(true);
@@ -212,8 +234,9 @@ export default function Portal() {
     if (usesModule(overview, 'memberships')) loadMemberships();
     loadBenefits();
     loadShop();
+    if (usesModule(overview, 'loyalty')) loadGifts();
     if (usesModule(overview, 'records')) loadRecords();
-  }, [overview, mustChangePassword, loadQuotes, loadMemberships, loadBenefits, loadShop, loadRecords]);
+  }, [overview, mustChangePassword, loadQuotes, loadMemberships, loadBenefits, loadShop, loadGifts, loadRecords]);
 
   const lateWarning = (appointment: PortalAppointment) => {
     const lateCancel = appointment.late_cancel;
@@ -344,6 +367,7 @@ export default function Portal() {
     { id: 'appointments', label: 'Mis citas', icon: <CalendarDays size={16} /> },
     ...(classes && (classes.classes.length > 0 || classes.mine.length > 0) ? [{ id: 'classes' as Tab, label: 'Clases', icon: <Users size={16} /> }] : []),
     ...((packages && packages.length > 0) || (shop && shop.packages.length > 0) ? [{ id: 'packages' as Tab, label: 'Paquetes', icon: <Boxes size={16} /> }] : []),
+    ...(gifts && (gifts.offer || gifts.bought.length > 0) ? [{ id: 'gifts' as Tab, label: 'Regalar', icon: <Gift size={16} /> }] : []),
     ...(memberships && memberships.length > 0 ? [{ id: 'memberships' as Tab, label: 'Membresías', icon: <BadgeCheck size={16} /> }] : []),
     ...(hasBenefits(benefits) ? [{ id: 'benefits' as Tab, label: 'Mis beneficios', icon: <Gift size={16} /> }] : []),
     ...(quotes && quotes.quotes.length > 0 ? [{ id: 'quotes' as Tab, label: 'Presupuestos', icon: <FileText size={16} /> }] : []),
@@ -659,9 +683,11 @@ export default function Portal() {
         {overview && !locked && tab === 'packages' && (
           <>
             {packages && packages.length > 0 && <PortalPackages packages={packages} onBook={canBook ? () => setTab('book') : undefined} />}
-            {shop && shop.packages.length > 0 && <PortalShop data={shop} onPaid={(name) => { setError(''); setNotice(`Listo: pagaste ${name} con tus puntos y ya está a tu nombre.`); loadPackages(); loadShop(); }} />}
+            {shop && shop.packages.length > 0 && <PortalShop data={shop} chosen={chosen} onPaid={(name) => { setError(''); setNotice(`Listo: pagaste ${name} con tus puntos y ya está a tu nombre.`); loadPackages(); loadShop(); }} />}
           </>
         )}
+
+        {overview && !locked && tab === 'gifts' && gifts && <PortalGiftCards data={gifts} onChanged={(next, text) => { setGifts(next); setError(''); setNotice(text); }} />}
 
         {overview && !locked && tab === 'memberships' && memberships && <PortalMemberships memberships={memberships} />}
 

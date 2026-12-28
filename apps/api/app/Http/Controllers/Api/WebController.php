@@ -61,7 +61,7 @@ class WebController extends Controller
 
     public function demo()
     {
-        return response()->json(DemoPage::publicPayload());
+        return response()->json(DemoPage::publicPayload() + ['examples' => \App\Support\DemoBusinesses::publicPayload()]);
     }
 
     public function businessType(string $slug)

@@ -99,6 +99,9 @@ export type PlataformaSchemas = import('./panel/plataforma').components['schemas
 
 export type UsuariosPlataformaSchemas = import('./panel/usuarios-plataforma').components['schemas'];
 
+export type ConsolaInicioSchemas = import('./panel/consola-inicio').components['schemas'];
+export type ConsolaReportesSchemas = import('./panel/consola-reportes').components['schemas'];
+export type ConsolaBandejaSchemas = import('./panel/consola-bandeja').components['schemas'];
 export type InicioSchemas = import('./panel/inicio').components['schemas'];
 
 export type MicrositioSchemas = import('./panel/micrositio').components['schemas'];

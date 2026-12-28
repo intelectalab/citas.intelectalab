@@ -228,6 +228,7 @@ components:
     PublicBookingInfo:
       type: object
       required:
+        - demo
         - captcha_site_key
         - name
         - code
@@ -254,6 +255,8 @@ components:
         - services_online
         - branches
       properties:
+        demo:
+          type: boolean
         captcha_site_key:
           type: string
           nullable: true
@@ -734,6 +737,8 @@ components:
               validity_days:
                 type: number
                 nullable: true
+        gift_cards_online: {type: boolean}
+        slug: {type: string}
         gift_cards:
           type: boolean
         phone:

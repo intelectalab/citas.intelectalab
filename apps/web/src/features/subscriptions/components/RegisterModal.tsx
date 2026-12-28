@@ -104,6 +104,7 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
     heard_from: '',
     sample_data: false,
     accept_terms: false,
+    accept_promotions: false,
   });
   const [couponText, setCouponText] = useState('');
   const [couponError, setCouponError] = useState('');
@@ -586,6 +587,11 @@ export function RegisterModal({ isOpen, onClose, selectedPlan, proposal = null }
                 <span>Acepto los <a href="/legal/terminos" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-accent hover:text-brand-ink">términos y condiciones</a> y la <a href="/legal/privacidad" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-accent hover:text-brand-ink">política de privacidad</a>.</span>
               </div>
               {fieldErrors.accept_terms && <p className="text-xs font-semibold text-rose-600" data-terms-error>{fieldErrors.accept_terms}</p>}
+            </div>
+
+            <div className="flex items-start gap-2.5 text-xs text-slate-600" data-register-promotions>
+              <Switch checked={formData.accept_promotions} onChange={(value) => setFormData({ ...formData, accept_promotions: value })} label="Quiero recibir novedades y ofertas" />
+              <span>Quiero recibir novedades y ofertas por correo y WhatsApp. Es opcional y puedo dejar de recibirlas cuando quiera.</span>
             </div>
 
             <div aria-hidden="true" className="absolute -left-[9999px] top-0 h-0 w-0 overflow-hidden">

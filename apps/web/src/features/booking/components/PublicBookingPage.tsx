@@ -7,6 +7,7 @@ import { previewStyle, resolveColors } from '@/lib/brand';
 import { setCurrencies } from '@/lib/currency';
 import BookingFlow from '@/features/portal/components/BookingFlow';
 import PublicClasses from './PublicClasses';
+import DemoSign from './DemoSign';
 import { guestAsk } from '@/features/portal/components/GuestFields';
 import SiteView from '@/features/microsite/SiteView';
 import InstallApp from '@/features/microsite/InstallApp';
@@ -150,10 +151,12 @@ export default function PublicBookingPage({ slug, site = null, initial = null }:
         marketingText: info.marketing_text,
         portalSignup: info.portal_signup,
         channel,
+        demo: info.demo,
         captchaSiteKey: info.captcha_site_key ?? null,
-        onStart: () => trackBooking('start', { currency: info.currency?.code ?? null }),
+        onStart: () => !info.demo && trackBooking('start', { currency: info.currency?.code ?? null }),
         onBooked: (detail) => {
           setBooked(true);
+          if (info.demo) return;
           trackBooking('complete', { ...detail, currency: info.currency?.code ?? null });
           if (channel === 'link') api.post(`/public/link/${slug}/visit`, { kind: 'booking' }).catch(() => undefined);
         },
@@ -200,7 +203,7 @@ export default function PublicBookingPage({ slug, site = null, initial = null }:
     </section>
   );
 
-  const links = (
+  const links = info.demo ? null : (
     <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-600 pb-6">
       <a href="/login" className="font-semibold hover:text-brand-ink">¿Ya tienes cuenta? Entra al portal</a>
       <a href={`/reclamaciones/${info.code}`} className="font-semibold hover:text-brand-ink">Libro de Reclamaciones</a>
@@ -219,7 +222,7 @@ export default function PublicBookingPage({ slug, site = null, initial = null }:
           footer={links}
           onOffer={(service) => { setEntry({ service, date: null }); setRound(0); setOfferKey((value) => value + 1); }}
         />
-        <TrackingConsent tracking={info.tracking} />
+        {info.demo ? <><div className="h-24 sm:h-14" aria-hidden="true" /><DemoSign /></> : <TrackingConsent tracking={info.tracking} />}
       </div>
     );
   }
@@ -341,7 +344,7 @@ export default function PublicBookingPage({ slug, site = null, initial = null }:
 
         {links}
       </div>
-      <TrackingConsent tracking={info.tracking} />
+      {info.demo ? <><div className="h-24 sm:h-14" aria-hidden="true" /><DemoSign /></> : <TrackingConsent tracking={info.tracking} />}
     </main>
   );
 }

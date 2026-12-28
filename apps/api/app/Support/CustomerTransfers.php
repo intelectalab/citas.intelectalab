@@ -409,7 +409,7 @@ class CustomerTransfers
             'purpose'          => $link?->purpose,
             'purpose_label'    => match (true) {
                 $link?->purpose === 'deposit' => 'Adelanto de una reserva',
-                $link && $link->sale_id && DB::table('sales')->where('id', $link->sale_id)->value('notes') === PackageSales::ONLINE_NOTE => 'Paquete comprado en línea',
+                $link && $link->sale_id && DB::table('sales')->where('id', $link->sale_id)->value('notes') === PackageSales::ONLINE_NOTE => OnlineGiftCards::isOnlineSale($link->sale_id) ? 'Gift card comprada en línea' : 'Paquete comprado en línea',
                 default => 'Link de pago',
             },
             'description'      => $link?->description ? \Illuminate\Support\Str::ucfirst($link->description) : null,

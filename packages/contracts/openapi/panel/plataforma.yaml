@@ -278,6 +278,18 @@ paths:
       summary: Quitar el logo o una imagen
       responses:
         '200': {description: Personalización, content: {application/json: {schema: {$ref: '#/components/schemas/LookPayload'}}}}
+  /admin/platform-rules:
+    get:
+      operationId: showPlatformRules
+      summary: Reglas de la plataforma
+      responses:
+        '200': {description: Reglas, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformRules'}}}}
+    put:
+      operationId: savePlatformRules
+      summary: Guardar reglas de la plataforma
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: {}}}}}
+      responses:
+        '200': {description: Reglas, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformRules'}}}}
   /admin/platform-settings:
     get:
       operationId: showPlatformSettings
@@ -1178,6 +1190,31 @@ components:
         legal_tax_id: {type: string, nullable: true}
         legal_address: {type: string, nullable: true}
       additionalProperties: {}
+    PlatformRuleValue:
+      oneOf: [{type: string}, {type: number}, {type: boolean}]
+    PlatformRule:
+      type: object
+      required: [key, group, type, label, desc, value, factory, min, max, options]
+      properties:
+        key: {type: string}
+        group: {type: string}
+        type: {type: string, enum: [bool, number, select]}
+        label: {type: string}
+        desc: {type: string}
+        value: {$ref: '#/components/schemas/PlatformRuleValue'}
+        factory: {$ref: '#/components/schemas/PlatformRuleValue'}
+        min: {type: integer, nullable: true}
+        max: {type: integer, nullable: true}
+        options:
+          type: array
+          nullable: true
+          items: {type: object, required: [value, label], properties: {value: {type: string}, label: {type: string}}}
+    PlatformRules:
+      type: object
+      required: [groups, rules]
+      properties:
+        groups: {type: object, additionalProperties: {type: string}}
+        rules: {type: array, items: {$ref: '#/components/schemas/PlatformRule'}}
     PlatformSettingsData:
       type: object
       required: [values, defaults]

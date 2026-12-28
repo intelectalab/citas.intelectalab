@@ -199,7 +199,7 @@ class AdminBackupController extends Controller
 
     private function companies(): array
     {
-        $tenants = DB::table('tenants')->whereNull('deleted_at')->orderBy('name')->get(['id', 'name', 'slug', 'status']);
+        $tenants = DB::table('tenants')->where('is_demo', false)->whereNull('deleted_at')->orderBy('name')->get(['id', 'name', 'slug', 'status']);
 
         $stats = DB::table('backups')->where('scope', Backup::TENANT)
             ->whereIn('status', [Backup::READY, Backup::INCOMPATIBLE])

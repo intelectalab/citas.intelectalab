@@ -102,6 +102,11 @@ class MetaApp
         return self::config()['app_id'] ?? '';
     }
 
+    public static function signingReady(): bool
+    {
+        return self::secret() !== '';
+    }
+
     public static function signed(string $raw, ?string $header, ?string $secret = null): bool
     {
         $secret ??= self::secret();

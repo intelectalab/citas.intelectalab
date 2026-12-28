@@ -65,7 +65,7 @@ class PortalLook
             '<li><p>Cobrarte y emitir tus comprobantes.</p></li>',
             '<li><p>Enviarte promociones, solo si lo aceptas. Puedes dejar de recibirlas cuando quieras desde "Mis datos".</p></li></ul>',
             '<h3>Con quién los compartimos</h3>',
-            '<p>No vendemos tus datos. Solo los usan los proveedores que nos ayudan a darte el servicio (el sistema de reservas, el envío de mensajes y el cobro en línea) y las autoridades cuando la ley lo exige, por ejemplo SUNAT para tus comprobantes.</p>',
+            '<p>No vendemos tus datos. Solo los usan los proveedores que nos ayudan a darte el servicio (el sistema de reservas, el envío de mensajes, el cobro en línea y, si nos escribes por chat, la inteligencia artificial que puede leer tus mensajes y pasar tus audios a texto) y las autoridades cuando la ley lo exige, por ejemplo SUNAT para tus comprobantes.</p>',
             '<h3>Cuánto tiempo los guardamos</h3>',
             '<p>Mientras te atendamos y, después, el tiempo que exijan las normas, por ejemplo las de comprobantes o de historias clínicas.</p>',
             '<h3>Tus derechos</h3>',

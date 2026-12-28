@@ -10,6 +10,7 @@ import {
   Copy,
   CreditCard,
   Gift,
+  Globe,
   History,
   Settings,
   Sparkles,
@@ -25,6 +26,8 @@ import {
 import styles from '@/app/components/ui/table/DataTable.module.css';
 import { useServerList } from '@/app/components/ui/table/useServerList';
 import type { FidelizacionSchemas } from '@/types/panel';
+import OnlineGiftCardsDrawer from './OnlineGiftCardsDrawer';
+import { deliveryLabel, type GiftCardAction } from '../loyalty';
 import Badge from '@/app/components/common/Badge';
 import { ErrorAlert, SuccessAlert } from '@/app/components/common/Alert';
 import { api } from '@/lib/axios';
@@ -82,7 +85,8 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
 
   const [gcDrawerOpen, setGcDrawerOpen] = useState(false);
   const [gcActionTarget, setGcActionTarget] = useState<GiftCardRow | null>(null);
-  const [gcActionMode, setGcActionMode] = useState<'redeem' | 'extend' | 'cancel' | null>(null);
+  const [gcActionMode, setGcActionMode] = useState<GiftCardAction | null>(null);
+  const [onlineOpen, setOnlineOpen] = useState(false);
   const [referralOpen, setReferralOpen] = useState(false);
   const [referralSearch, setReferralSearch] = useState('');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
@@ -405,6 +409,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
       cell: (row) => (
         <div className="text-xs">
           <span className="block font-bold text-slate-800 text-sm">{row.recipient_name || 'Al portador'}</span>
+          {row.delivery_state && row.delivery_state !== 'blocked' && row.delivery_state !== 'cancelled' && <span className="block font-semibold text-slate-600" data-gift-delivery={row.delivery_state}>En línea · {deliveryLabel(row)}</span>}
           {row.recipient_email && <span className="block text-slate-500">{row.recipient_email}</span>}
           {row.purchaser_name && <span className="block text-slate-500">Comprada por {row.purchaser_name}</span>}
         </div>
@@ -444,9 +449,13 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
     {
       header: 'Estado',
       cell: (row) => (
-        <Badge tone={GIFT_CARD_STATUS_BADGES[row.status]} bold>
-          {row.status_label}
-        </Badge>
+        <div className="space-y-1">
+          <Badge tone={row.blocked_at ? 'bg-rose-50 text-rose-700' : GIFT_CARD_STATUS_BADGES[row.status]} bold>
+            {row.blocked_at ? 'Bloqueada' : row.status_label}
+          </Badge>
+          {row.blocked_at && row.block_reason && <span className="block text-xs text-slate-500">{row.block_reason}</span>}
+          {!row.blocked_at && row.status === 'active' && row.usable_from && <span className="block text-xs text-amber-700">Se usa desde el {momentOf(row.usable_from)}</span>}
+        </div>
       ),
     },
     {
@@ -454,7 +463,7 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
       className: 'text-right',
       cell: (row) => (
         <div className="flex items-center justify-end gap-1.5">
-          {data?.can.edit && row.status === 'active' && row.balance > 0 && (
+          {data?.can.edit && row.status === 'active' && row.balance > 0 && !row.blocked_at && !row.usable_from && (
             <button
               type="button"
               onClick={() => {
@@ -477,6 +486,12 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
             >
               Ampliar
             </button>
+          )}
+          {data?.can.edit && row.online && row.status === 'active' && !row.blocked_at && (
+            <button type="button" onClick={() => { setGcActionTarget(row); setGcActionMode('resend'); }} className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors">Reenviar</button>
+          )}
+          {data?.can.delete && row.status === 'active' && (
+            <button type="button" onClick={() => { setGcActionTarget(row); setGcActionMode(row.blocked_at ? 'unblock' : 'block'); }} className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors">{row.blocked_at ? 'Desbloquear' : 'Bloquear'}</button>
           )}
           {data?.can.delete && row.status === 'active' && (
             <button
@@ -689,6 +704,12 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
           >
             <UserPlus size={14} /> Registrar referido
+          </button>
+        )}
+
+        {section === 'gift_cards' && (
+          <button type="button" onClick={() => setOnlineOpen(true)} data-online-gift-open className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors">
+            <Globe size={14} /> Venta en línea
           </button>
         )}
 
@@ -996,6 +1017,8 @@ export default function LoyaltyBoard({ section }: { section: Section }) {
         }}
         onSaved={handleSaved}
       />
+
+      <OnlineGiftCardsDrawer isOpen={onlineOpen} onClose={() => setOnlineOpen(false)} canEdit={can('settings.edit')} onSaved={(text) => { setError(''); setNotice(text); }} />
 
       <ReferralDrawer
         isOpen={referralOpen}

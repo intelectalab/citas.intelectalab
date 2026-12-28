@@ -128,6 +128,8 @@ class LinkPage
             'tracking'    => self::tracking($tenant),
             'promotions'  => $config['show_promotions'] ? self::promotions($tenant) : [],
             'gift_cards'  => $config['show_gift_cards'] && Loyalty::enabled($tenant) && Loyalty::rules($tenant)['gift_cards_enabled'],
+            'gift_cards_online' => OnlineGiftCards::available($tenant),
+            'slug'        => $tenant->slug,
             'phone'       => trim((string) (DB::table('companies')->where('tenant_id', $tenant->id)->orderBy('created_at')->value('phone') ?? '')) ?: null,
             'business_type' => $tenant->businessType?->name,
         ];

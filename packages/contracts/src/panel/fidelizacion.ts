@@ -4,6 +4,24 @@
  */
 
 export interface paths {
+    "/loyalty/online-gift-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Venta de gift cards en línea */
+        get: operations["onlineGiftCards"];
+        /** Guarda la venta de gift cards en línea */
+        put: operations["saveOnlineGiftCards"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/loyalty": {
         parameters: {
             query?: never;
@@ -212,6 +230,30 @@ export interface components {
             actor: string | null;
             created_at: string | null;
         };
+        OnlineGiftCards: {
+            config: {
+                enabled: boolean;
+                amounts: number[];
+                free: boolean;
+                min: number;
+                max: number;
+                daily: number;
+                refund_days: number;
+                branch_id: string | null;
+            };
+            limits: {
+                max_amount: number;
+                max_daily: number;
+                hold_hours: number;
+            };
+            currency: string;
+            blocker: string | null;
+            validity_days: number;
+            branches: {
+                id: string;
+                name: string;
+            }[];
+        };
         GiftCardRow: {
             id: string;
             code: string;
@@ -226,6 +268,14 @@ export interface components {
             recipient_customer_id: string | null;
             recipient_name: string | null;
             recipient_email: string | null;
+            sale_id: string | null;
+            online: boolean;
+            /** @enum {string|null} */
+            delivery_state: "scheduled" | "sending" | "sent" | "failed" | "blocked" | "cancelled" | null;
+            deliver_at: string | null;
+            usable_from: string | null;
+            blocked_at: string | null;
+            block_reason: string | null;
             sale_code: string | null;
             expires_at: string | null;
             days_left: number | null;
@@ -275,6 +325,46 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    onlineGiftCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Venta de gift cards en línea */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineGiftCards"];
+                };
+            };
+        };
+    };
+    saveOnlineGiftCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Guarda la venta de gift cards en línea */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineGiftCards"];
+                };
+            };
+        };
+    };
     loyaltyBoard: {
         parameters: {
             query?: never;

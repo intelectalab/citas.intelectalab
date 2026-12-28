@@ -6,6 +6,27 @@ info:
 servers:
   - url: /api
 paths:
+  /loyalty/online-gift-cards:
+    get:
+      operationId: onlineGiftCards
+      summary: Venta de gift cards en línea
+      responses:
+        '200':
+          description: Venta de gift cards en línea
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnlineGiftCards'
+    put:
+      operationId: saveOnlineGiftCards
+      summary: Guarda la venta de gift cards en línea
+      responses:
+        '200':
+          description: Guarda la venta de gift cards en línea
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnlineGiftCards'
   /loyalty:
     get:
       operationId: loyaltyBoard
@@ -308,9 +329,45 @@ components:
         created_at:
           type: string
           nullable: true
+    OnlineGiftCards:
+      type: object
+      required: [config, limits, currency, blocker, validity_days, branches]
+      properties:
+        config:
+          type: object
+          required: [enabled, amounts, free, min, max, daily, refund_days, branch_id]
+          properties:
+            enabled: {type: boolean}
+            amounts:
+              type: array
+              items: {type: number}
+            free: {type: boolean}
+            min: {type: number}
+            max: {type: number}
+            daily: {type: number}
+            refund_days: {type: number}
+            branch_id: {type: string, nullable: true}
+        limits:
+          type: object
+          required: [max_amount, max_daily, hold_hours]
+          properties:
+            max_amount: {type: number}
+            max_daily: {type: number}
+            hold_hours: {type: number}
+        currency: {type: string}
+        blocker: {type: string, nullable: true}
+        validity_days: {type: number}
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: {type: string}
+              name: {type: string}
     GiftCardRow:
       type: object
-      required: [id, code, initial_amount, balance, used_amount, status, status_label, purchaser_customer_id, purchaser_name, recipient_customer_id, recipient_name, recipient_email, sale_code, expires_at, days_left, created_at]
+      required: [id, code, initial_amount, balance, used_amount, status, status_label, purchaser_customer_id, purchaser_name, recipient_customer_id, recipient_name, recipient_email, sale_id, sale_code, online, delivery_state, deliver_at, usable_from, blocked_at, block_reason, expires_at, days_left, created_at]
       properties:
         id:
           type: string
@@ -342,6 +399,13 @@ components:
         recipient_email:
           type: string
           nullable: true
+        sale_id: {type: string, nullable: true}
+        online: {type: boolean}
+        delivery_state: {type: string, nullable: true, enum: [scheduled, sending, sent, failed, blocked, cancelled]}
+        deliver_at: {type: string, nullable: true}
+        usable_from: {type: string, nullable: true}
+        blocked_at: {type: string, nullable: true}
+        block_reason: {type: string, nullable: true}
         sale_code:
           type: string
           nullable: true

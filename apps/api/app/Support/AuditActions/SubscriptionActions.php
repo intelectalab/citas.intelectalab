@@ -16,11 +16,14 @@ class SubscriptionActions
         'site.domain_removed'           => ['Quitó un dominio propio', 'settings'],
         'catalog.imported'              => ['Importó el catálogo de un rubro', 'settings'],
         'business_type.reset'           => ['Restableció la plantilla de fábrica de un rubro', 'platform'],
+        'tenant.courtesy_given'         => ['Le dio un módulo de cortesía', 'companies'],
+        'tenant.courtesy_ended'         => ['Le quitó un módulo de cortesía', 'companies'],
         'tenant.marked_past_due'        => ['Marcó el pago como vencido', 'companies'],
         'funnel.stage_changed'          => ['Cambió la etapa de un contacto del embudo', 'platform'],
     ];
 
     public const FIELDS = [
+        'module'      => 'Módulo',
         'legal_name'  => 'Razón social',
         'tax_id'      => 'RUC',
         'trade_name'  => 'Nombre comercial',

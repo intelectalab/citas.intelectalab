@@ -90,7 +90,9 @@ class PlanOperationsController extends Controller
             \App\Support\Rls::bypass(fn () => WebLeads::event($leadId, 'chat', null, null, mb_substr($lines, 0, 20000)));
         }
 
-        return response()->json(['message' => '¡Gracias! Un asesor te escribirá pronto por WhatsApp.'], 201);
+        $token = \App\Support\PlatformInbox\SiteChat::start($leadId, $values, $values['transcript'] ?? []);
+
+        return response()->json(['message' => '¡Gracias! Una persona del equipo te responderá por aquí o por WhatsApp.', 'token' => $token], 201);
     }
 
     public function invoicing()

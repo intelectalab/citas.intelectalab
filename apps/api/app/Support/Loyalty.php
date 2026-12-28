@@ -235,7 +235,8 @@ class Loyalty
                 ->where('tenant_id', $tenant->id)
                 ->where('status', 'active')
                 ->where('balance', '>', 0)
-                ->where(fn ($q) => $q->where('recipient_customer_id', $customerId)->orWhere('purchaser_customer_id', $customerId))
+                ->where(fn ($q) => $q->where('recipient_customer_id', $customerId)->orWhere(fn ($p) => $p->where('purchaser_customer_id', $customerId)->where('origin', 'counter')))
+                ->whereNull('blocked_at')
                 ->where('code', 'not like', CustomerCredit::PREFIX . '%')
                 ->orderBy('expires_at')
                 ->orderByDesc('balance')
@@ -298,6 +299,8 @@ class Loyalty
             $label = mb_strtolower(self::GIFT_CARD_STATUSES[$gc->status] ?? $gc->status);
             throw ValidationException::withMessages(['reference' => "La gift card {$gc->code} ya no está disponible ({$label})."]);
         }
+
+        OnlineGiftCards::assertUsable($tenant, $gc, 'reference');
 
         $avail = round((float) $gc->balance, 2);
         if ($amount > $avail + 0.001) {
@@ -925,10 +928,12 @@ class Loyalty
             }
 
             $id = (string) Str::uuid();
-            $code = self::nextGiftCardCode($tenant->id);
-            $expires = $days > 0 ? now()->addDays($days) : null;
+            $online = !empty($details['online']);
+            $code = $online ? OnlineGiftCards::code($tenant->id) : self::nextGiftCardCode($tenant->id);
+            $own = $online ? OnlineGiftCards::columns($tenant, $sale, $details, $days) : ['expires_at' => $days > 0 ? now()->addDays($days) : null];
+            $expires = $own['expires_at'];
 
-            DB::table('gift_cards')->insert([
+            DB::table('gift_cards')->insert($own + [
                 'id'                    => $id,
                 'tenant_id'             => $tenant->id,
                 'code'                  => $code,
@@ -940,7 +945,6 @@ class Loyalty
                 'recipient_email'       => $details['recipient_email'] ?? null,
                 'sale_id'               => $sale->id,
                 'status'                => 'active',
-                'expires_at'            => $expires,
                 'created_at'            => now(),
                 'updated_at'            => now(),
             ]);
@@ -956,6 +960,10 @@ class Loyalty
                 'tenant' => $tenant->id, 'entity_type' => 'gift_card', 'entity_id' => $id, 'entity_label' => $code, 'branch_id' => $sale->branch_id,
                 'after'  => array_filter(['code' => $code, 'amount' => $amount, 'sale' => $sale->code, 'recipient' => $details['recipient_name'] ?? null, 'ends_at' => $expires?->toIso8601String()], fn ($v) => $v !== null),
             ]);
+
+            if ($online) {
+                OnlineGiftCards::issued($tenant, $id);
+            }
 
             $issued[] = ['code' => $code, 'amount' => $amount, 'recipient_name' => $details['recipient_name'] ?? null, 'expires_at' => $expires?->toIso8601String()];
         }

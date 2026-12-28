@@ -339,7 +339,7 @@ export interface components {
             key: string;
             label: string;
             /** @enum {string} */
-            kind: "number" | "money" | "service" | "professional" | "source" | "boolean";
+            kind: "number" | "money" | "service" | "professional" | "source" | "boolean" | "choice";
             ops: components["schemas"]["Choice"][];
             options: components["schemas"]["Choice"][];
         };

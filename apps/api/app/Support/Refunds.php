@@ -268,6 +268,7 @@ class Refunds
             throw ValidationException::withMessages(['method' => $data['method'] === 'cash' ? 'Esta venta no se pagó en efectivo: devuélvela por el mismo medio con que se pagó.' : 'Elige otro medio para devolver.']);
         }
 
+        DB::table('gift_cards')->where('sale_id', $sale->id)->lockForUpdate()->get(['id']);
         $usedCards = Loyalty::usedFromSale($sale->id);
 
         if ($usedCards > 0 && $amount > round(max(0, $state['available'] - $usedCards), 2) + 0.001) {

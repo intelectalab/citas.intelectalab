@@ -97,7 +97,7 @@ it('paquetes, membresías, beneficios y la tienda siguen el contrato', function 
         $this->pay($this->co, $venta['id'], ['method' => 'card', 'amount' => $venta['total']])->assertOk();
     }
     $this->postJson('/api/loyalty/points/adjust', ['customer_id' => $this->clienta->id, 'type' => 'earn', 'points' => 40, 'reason' => 'Bienvenida'])->assertOk();
-    $this->postJson('/api/loyalty/gift-cards', ['initial_amount' => 50, 'recipient_customer_id' => $this->clienta->id])->assertOk();
+    $this->postJson('/api/loyalty/gift-cards', ['reason' => 'Motivo de prueba', 'initial_amount' => 50, 'recipient_customer_id' => $this->clienta->id])->assertOk();
 
     $this->as($this->clienta);
     $paquetes = $this->getJson('/api/portal/packages')->assertOk();

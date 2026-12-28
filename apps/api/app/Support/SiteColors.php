@@ -32,7 +32,7 @@ class SiteColors
 
     private static function inheriting(): array
     {
-        return DB::table('tenants')->leftJoin('tenant_settings', 'tenant_settings.tenant_id', '=', 'tenants.id')
+        return DB::table('tenants')->where('tenants.is_demo', false)->leftJoin('tenant_settings', 'tenant_settings.tenant_id', '=', 'tenants.id')
             ->whereNotNull('tenants.business_type_id')
             ->whereNull('tenant_settings.brand_color')
             ->whereRaw("(tenant_settings.branding->>'accent') IS NULL")

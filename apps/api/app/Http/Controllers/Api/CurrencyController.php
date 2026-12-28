@@ -252,7 +252,7 @@ class CurrencyController extends Controller
         $tenants = DB::table('tenant_settings')->whereNotNull('rules')->get(['rules'])
             ->map(fn ($s) => json_decode($s->rules, true)['currency.code'] ?? Currency::DEFAULT)
             ->countBy();
-        $withoutSetting = DB::table('tenants')->count() - $tenants->sum();
+        $withoutSetting = DB::table('tenants')->where('is_demo', false)->count() - $tenants->sum();
         $plans = DB::table('saas_plans')->groupBy('currency')->selectRaw('currency, count(*) as total')->pluck('total', 'currency');
 
         return response()->json([

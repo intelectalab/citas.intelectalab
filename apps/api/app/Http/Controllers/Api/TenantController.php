@@ -40,15 +40,21 @@ class TenantController extends Controller
         $tenants = $query->latest()->get();
         $ids = $tenants->pluck('id')->all();
         $appointments = $ids ? DB::table('appointments')->whereIn('tenant_id', $ids)->where('starts_at', '>=', now()->subDays(30))->where('starts_at', '<', now())->groupBy('tenant_id')->selectRaw('tenant_id, count(*) as total')->pluck('total', 'tenant_id') : collect();
-        $tenants->each(function ($tenant) use ($appointments) {
+        $standing = \App\Support\TenantStanding::all();
+        $income = $request->user()->isSaasAdmin() || \App\Support\PlatformRules::get('support_income');
+        $tenants->each(function ($tenant) use ($appointments, $standing, $income) {
             $state = \App\Support\Subscriptions::state($tenant);
             $subscription = \App\Support\Subscriptions::latest($tenant->id);
             $tenant->setAttribute('billing_state', $state['state']);
-            $tenant->setAttribute('mrr', \App\Support\Subscriptions::mrr($subscription, $state));
+            $tenant->setAttribute('mrr', $income ? \App\Support\Subscriptions::mrr($subscription, $state) : null);
+            $tenant->setAttribute('standing', $standing[$tenant->id] ?? null);
             $tenant->setAttribute('active_users', $tenant->users->where('status', 'active')->count());
             $tenant->setAttribute('appointments_30d', (int) ($appointments[$tenant->id] ?? 0));
             $tenant->setAttribute('trial_ends_on', $state['state'] === 'trial' && $state['ends_at'] ? Carbon::parse($state['ends_at'])->setTimezone($tenant->zone())->format('Y-m-d') : null);
         });
+
+        $none = ['tone' => 'muted', 'score' => 0, 'owes' => false];
+        $tenants = $tenants->sort(fn ($a, $b) => \App\Support\TenantStanding::order($standing[$a->id] ?? $none, $standing[$b->id] ?? $none))->values();
 
         return response()->json($tenants);
     }
@@ -572,12 +578,22 @@ class TenantController extends Controller
         $tenantOff = $tenant->settings?->modules_off ?? [];
         $active = $tenant->modules();
 
-        $modules = SaasModule::orderBy('sort_order')->get()->map(function (SaasModule $module) use ($isCurrent, $planKeys, $platformOff, $tenantOff, $active) {
+        $paid = \App\Support\Addons::paidKeys($tenant->id);
+        $courtesies = collect(\App\Support\Courtesies::present($tenant))->pluck('ends_on', 'module')->all();
+
+        $modules = SaasModule::orderBy('sort_order')->get()->map(function (SaasModule $module) use ($isCurrent, $planKeys, $platformOff, $tenantOff, $active, $paid, $courtesies) {
             $inPlan = $module->is_core || in_array($module->key, $planKeys, true);
+            $source = match (true) {
+                (bool) $module->is_core             => 'core',
+                $inPlan                             => 'plan',
+                in_array($module->key, $paid, true) => 'addon',
+                isset($courtesies[$module->key])    => 'courtesy',
+                default                             => 'none',
+            };
 
             $reason = match (true) {
                 !$isCurrent                                  => 'no_subscription',
-                !$inPlan                                     => 'plan',
+                $source === 'none'                           => 'plan',
                 in_array($module->key, $platformOff, true)   => 'platform',
                 in_array($module->key, $tenantOff, true)     => 'tenant',
                 default                                      => null,
@@ -588,6 +604,8 @@ class TenantController extends Controller
                 'name'         => $module->name,
                 'is_core'      => $module->is_core,
                 'in_plan'      => $inPlan,
+                'source'       => $source,
+                'courtesy_until' => $source === 'courtesy' ? $courtesies[$module->key] : null,
                 'enabled'      => in_array($module->key, $active, true),
                 'off_reason'   => $reason,
                 'platform_off' => in_array($module->key, $platformOff, true),
@@ -660,7 +678,9 @@ class TenantController extends Controller
             'billing' => \App\Support\Subscriptions::present($tenant),
             'plan_payments' => $subscription ? \App\Support\PlanBilling::history($subscription->id) : [],
             'modules' => $modules,
+            'courtesy_days' => \App\Support\Courtesies::config()['max_days'],
             'usage'   => $usage,
+            'standing' => \App\Support\TenantStanding::all()->get($tenant->id),
             'users'   => $tenant->users->values()->map(fn ($user) => [
                 'id'         => $user->id,
                 'first_name' => $user->first_name,

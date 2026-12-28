@@ -557,6 +557,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reglas de la plataforma */
+        get: operations["showPlatformRules"];
+        /** Guardar reglas de la plataforma */
+        put: operations["savePlatformRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/platform-settings": {
         parameters: {
             query?: never;
@@ -1453,6 +1471,29 @@ export interface components {
             legal_address: string | null;
         } & {
             [key: string]: unknown;
+        };
+        PlatformRuleValue: string | number | boolean;
+        PlatformRule: {
+            key: string;
+            group: string;
+            /** @enum {string} */
+            type: "bool" | "number" | "select";
+            label: string;
+            desc: string;
+            value: components["schemas"]["PlatformRuleValue"];
+            factory: components["schemas"]["PlatformRuleValue"];
+            min: number | null;
+            max: number | null;
+            options: {
+                value: string;
+                label: string;
+            }[] | null;
+        };
+        PlatformRules: {
+            groups: {
+                [key: string]: string;
+            };
+            rules: components["schemas"]["PlatformRule"][];
         };
         PlatformSettingsData: {
             values: components["schemas"]["PlatformSettingsValues"];
@@ -2495,6 +2536,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LookPayload"];
+                };
+            };
+        };
+    };
+    showPlatformRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reglas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformRules"];
+                };
+            };
+        };
+    };
+    savePlatformRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Reglas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformRules"];
                 };
             };
         };

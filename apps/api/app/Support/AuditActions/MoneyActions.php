@@ -58,6 +58,11 @@ class MoneyActions
         'gift_card.discounted'    => ['Descontó saldo de una gift card', 'money'],
         'gift_card.extended'      => ['Amplió la vigencia de una gift card', 'money'],
         'gift_card.cancelled'     => ['Anuló una gift card', 'money'],
+        'gift_card.online_started' => ['Empezó la compra de una gift card en línea', 'money'],
+        'gift_card.resent'        => ['Volvió a enviar una gift card', 'money'],
+        'gift_card.blocked'       => ['Bloqueó una gift card', 'money'],
+        'gift_card.unblocked'     => ['Desbloqueó una gift card', 'money'],
+        'gift_card.online_settings' => ['Cambió la venta de gift cards en línea', 'money'],
         'loyalty.referral_registered' => ['Registró un cliente referido', 'money'],
         'sale.discount_authorized' => ['Autorizó con su clave un descuento alto', 'money'],
     ];
@@ -74,5 +79,6 @@ class MoneyActions
         'terms' => 'Condiciones', 'services' => 'Servicios', 'service' => 'Servicio', 'days' => 'Días', 'package' => 'Paquete',
         'refund' => 'Devolución', 'appointments' => 'Citas canceladas', 'note' => 'Nota', 'sale' => 'Venta', 'debt_action' => 'Lo que faltaba pagar',
         'purchaser' => 'Compró', 'recipient' => 'Para', 'amount' => 'Monto', 'branch' => 'Sede', 'sell_online' => 'Se vende en línea',
+        'gift_amounts' => 'Montos', 'gift_free' => 'Monto libre', 'gift_min' => 'Monto mínimo', 'gift_max' => 'Monto máximo', 'gift_daily' => 'Tope por persona al día', 'gift_refund_days' => 'Días para pedir la devolución', 'hold_hours' => 'Horas de espera de la primera compra', 'deliver_on' => 'Día de entrega',
     ];
 }

@@ -65,7 +65,7 @@ class PlanChanges
 
     public static function modulesOff(?SaaSPlan $from, SaaSPlan $to, ?string $tenantId = null): array
     {
-        $keys = array_values(array_diff($from?->moduleKeys() ?? [], $to->moduleKeys(), $tenantId ? Addons::moduleKeys($tenantId) : []));
+        $keys = array_values(array_diff($from?->moduleKeys() ?? [], $to->moduleKeys(), $tenantId ? Addons::paidKeys($tenantId) : []));
 
         if (!$keys) {
             return [];

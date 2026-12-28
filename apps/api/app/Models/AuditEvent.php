@@ -44,6 +44,7 @@ class AuditEvent extends Model
 
     protected static function booted(): void
     {
+        static::creating(fn (AuditEvent $event) => \App\Support\DemoBusinesses::is($event->tenant_id) || \App\Support\DemoBusinesses::current() ? false : null);
         static::updating(fn () => throw new \LogicException(self::LOCKED_MESSAGE));
         static::deleting(fn () => throw new \LogicException(self::LOCKED_MESSAGE));
     }

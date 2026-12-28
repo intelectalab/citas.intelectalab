@@ -221,6 +221,7 @@ class Cancellations
             'reasons'      => collect(self::REASONS)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
             'offers'       => collect(array_keys(self::REASONS))->mapWithKeys(fn ($key) => [$key => self::offerFor($subscription, $key)])->filter()->all(),
             'effective_at' => self::effectiveDate($subscription)->toIso8601String(),
+            'gift_cards'   => OnlineGiftCards::outstanding($subscription->tenant_id),
             'discount'     => (int) $subscription->discount_cycles > 0 ? ['percent' => (float) $subscription->discount_percent, 'cycles' => (int) $subscription->discount_cycles] : null,
         ];
     }

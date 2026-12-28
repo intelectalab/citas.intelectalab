@@ -125,7 +125,7 @@ class IntegrationStatus
     public static function tenants(): array
     {
         return Rls::bypass(function () {
-            $total = DB::table('tenants')->count();
+            $total = DB::table('tenants')->where('is_demo', false)->count();
             $rows = DB::table('tenant_integrations')->whereIn('kind', array_keys(self::TENANT_KINDS))->get(['tenant_id', 'kind', 'provider', 'status']);
             $failures = DB::table('integration_logs as l')
                 ->whereRaw('l.created_at = (SELECT MAX(x.created_at) FROM integration_logs x WHERE x.tenant_id = l.tenant_id AND x.kind = l.kind)')

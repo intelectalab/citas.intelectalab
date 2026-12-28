@@ -1,0 +1,209 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Reportes de la consola
+  version: 1.0.0
+  description: Constructor de reportes de ingresos de la plataforma, reportes guardados y envíos por correo. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /admin/reports/options:
+    get:
+      operationId: getConsoleReportOptions
+      summary: Listas cerradas para armar un reporte
+      responses:
+        '200': {description: Opciones, content: {application/json: {schema: {$ref: '#/components/schemas/ConsoleReportOptions'}}}}
+  /admin/reports/query:
+    post:
+      operationId: queryConsoleReport
+      summary: Filas, totales, comparación y gráfico
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConsoleReportQuery'}}}}
+      responses:
+        '200': {description: Reporte, content: {application/json: {schema: {$ref: '#/components/schemas/ConsoleReportResult'}}}}
+        '422': {description: Un valor no está en la lista}
+  /admin/reports/query/rows:
+    post:
+      operationId: listConsoleReportPayments
+      summary: Pagos que forman una fila
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [query, key], properties: {query: {$ref: '#/components/schemas/ConsoleReportQuery'}, key: {type: string}, page: {type: integer}}}}}
+      responses:
+        '200': {description: Pagos, content: {application/json: {schema: {$ref: '#/components/schemas/ConsoleReportPayments'}}}}
+  /admin/reports/query/export:
+    post:
+      operationId: exportConsoleReport
+      summary: Excel con el resumen y los pagos
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [query], properties: {query: {$ref: '#/components/schemas/ConsoleReportQuery'}, name: {type: string, nullable: true}}}}}
+      responses:
+        '200': {description: Archivo de Excel}
+  /admin/reports/saved:
+    get:
+      operationId: listConsoleSavedReports
+      summary: Reportes guardados propios y compartidos
+      responses:
+        '200': {description: Guardados, content: {application/json: {schema: {$ref: '#/components/schemas/ConsoleSavedReports'}}}}
+    post:
+      operationId: createConsoleSavedReport
+      summary: Guardar un reporte
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConsoleSavedReportInput'}}}}
+      responses:
+        '201': {description: Guardado, content: {application/json: {schema: {$ref: '#/components/schemas/ConsoleSavedReport'}}}}
+  /admin/reports/saved/{report}:
+    put:
+      operationId: updateConsoleSavedReport
+      summary: Cambiar un reporte guardado
+      parameters: [{in: path, name: report, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConsoleSavedReportInput'}}}}
+      responses:
+        '200': {description: Guardado, content: {application/json: {schema: {$ref: '#/components/schemas/ConsoleSavedReport'}}}}
+    delete:
+      operationId: deleteConsoleSavedReport
+      summary: Borrar un reporte guardado
+      parameters: [{in: path, name: report, required: true, schema: {type: string}}]
+      responses:
+        '204': {description: Borrado}
+  /admin/reports/saved/{report}/schedule:
+    put:
+      operationId: scheduleConsoleReport
+      summary: Enviar un reporte guardado por correo
+      parameters: [{in: path, name: report, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [frequency, recipients]
+              properties:
+                frequency: {$ref: '#/components/schemas/ConsoleReportFrequency'}
+                recipients: {type: array, items: {type: string}}
+                confirm_external: {type: boolean}
+      responses:
+        '200': {description: Programado, content: {application/json: {schema: {$ref: '#/components/schemas/ConsoleSavedReport'}}}}
+    delete:
+      operationId: unscheduleConsoleReport
+      summary: Quitar el envío por correo
+      parameters: [{in: path, name: report, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Sin envío, content: {application/json: {schema: {$ref: '#/components/schemas/ConsoleSavedReport'}}}}
+components:
+  schemas:
+    ConsoleReportGroup: {type: string, enum: [month, plan, business_type, channel, tenant, payment]}
+    ConsoleReportMetric: {type: string, enum: [revenue, payments, tenants, new_tenants, average, unpaid]}
+    ConsoleReportFrequency: {type: string, enum: [daily, weekly, monthly]}
+    ConsoleReportFilters:
+      type: object
+      properties: {plan: {type: string}, business_type: {type: string}, channel: {type: string}, payment: {type: string}}
+    ConsoleReportQuery:
+      type: object
+      required: [group, metrics, period]
+      properties:
+        group: {$ref: '#/components/schemas/ConsoleReportGroup'}
+        metrics: {type: array, items: {$ref: '#/components/schemas/ConsoleReportMetric'}}
+        metric: {$ref: '#/components/schemas/ConsoleReportMetric'}
+        period: {type: string}
+        from: {type: string, nullable: true}
+        to: {type: string, nullable: true}
+        compare: {type: boolean}
+        filters: {$ref: '#/components/schemas/ConsoleReportFilters'}
+        sort: {type: string, nullable: true}
+        desc: {type: boolean}
+        page: {type: integer}
+    ConsoleReportChoice:
+      type: object
+      required: [value, label]
+      properties: {value: {type: string}, label: {type: string}}
+    ConsoleReportOptions:
+      type: object
+      required: [groups, metrics, periods, presets, filters, currency]
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            required: [value, label, title, time]
+            properties: {value: {$ref: '#/components/schemas/ConsoleReportGroup'}, label: {type: string}, title: {type: string}, time: {type: boolean}}
+        metrics:
+          type: array
+          items:
+            type: object
+            required: [key, label, type, better, hint]
+            properties: {key: {$ref: '#/components/schemas/ConsoleReportMetric'}, label: {type: string}, type: {type: string, enum: [money, count]}, better: {type: string, enum: [up, down]}, hint: {type: string}}
+        periods: {type: array, items: {$ref: '#/components/schemas/ConsoleReportChoice'}}
+        presets:
+          type: array
+          items:
+            type: object
+            required: [key, label, group, metrics, period]
+            properties: {key: {type: string}, label: {type: string}, group: {$ref: '#/components/schemas/ConsoleReportGroup'}, metrics: {type: array, items: {$ref: '#/components/schemas/ConsoleReportMetric'}}, period: {type: string}}
+        filters:
+          type: object
+          required: [plan, business_type, channel, payment]
+          properties:
+            plan: {type: array, items: {$ref: '#/components/schemas/ConsoleReportChoice'}}
+            business_type: {type: array, items: {$ref: '#/components/schemas/ConsoleReportChoice'}}
+            channel: {type: array, items: {$ref: '#/components/schemas/ConsoleReportChoice'}}
+            payment: {type: array, items: {$ref: '#/components/schemas/ConsoleReportChoice'}}
+        currency: {type: string}
+    ConsoleReportValues:
+      type: object
+      additionalProperties: {type: string, nullable: true}
+    ConsoleReportResult:
+      type: object
+      required: [query, rows, totals, previous, count, page, per_page, chart, missing, range, currency]
+      properties:
+        query: {$ref: '#/components/schemas/ConsoleReportQuery'}
+        rows:
+          type: array
+          items: {type: object, required: [key, label, values], properties: {key: {type: string}, label: {type: string}, values: {$ref: '#/components/schemas/ConsoleReportValues'}}}
+        totals: {$ref: '#/components/schemas/ConsoleReportValues'}
+        previous: {allOf: [{$ref: '#/components/schemas/ConsoleReportValues'}], nullable: true}
+        count: {type: integer}
+        page: {type: integer}
+        per_page: {type: integer}
+        chart:
+          type: array
+          items: {type: object, required: [key, label, value], properties: {key: {type: string}, label: {type: string}, value: {type: string, nullable: true}}}
+        missing: {type: object, additionalProperties: {type: string}}
+        range:
+          type: object
+          required: [from, to, prev_from, prev_to]
+          properties: {from: {type: string}, to: {type: string}, prev_from: {type: string}, prev_to: {type: string}}
+        currency: {type: string}
+    ConsoleReportPayment:
+      type: object
+      required: [id, tenant_id, tenant, concept, method, amount, paid_at]
+      properties: {id: {type: string}, tenant_id: {type: string}, tenant: {type: string}, concept: {type: string}, method: {type: string}, amount: {type: string}, paid_at: {type: string}}
+    ConsoleReportPayments:
+      type: object
+      required: [count, total, page, more, items]
+      properties: {count: {type: integer}, total: {type: string}, page: {type: integer}, more: {type: boolean}, items: {type: array, items: {$ref: '#/components/schemas/ConsoleReportPayment'}}}
+    ConsoleSavedReportInput:
+      type: object
+      properties: {name: {type: string}, shared: {type: boolean}, definition: {$ref: '#/components/schemas/ConsoleReportQuery'}}
+    ConsoleSavedReport:
+      type: object
+      required: [id, name, shared, mine, by, definition, schedule]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        shared: {type: boolean}
+        mine: {type: boolean}
+        by: {type: string, nullable: true}
+        definition: {$ref: '#/components/schemas/ConsoleReportQuery'}
+        schedule:
+          type: object
+          nullable: true
+          required: [frequency, recipients, next_run_at, last_run_at, last_error]
+          properties:
+            frequency: {$ref: '#/components/schemas/ConsoleReportFrequency'}
+            recipients: {type: array, items: {type: string}}
+            next_run_at: {type: string}
+            last_run_at: {type: string, nullable: true}
+            last_error: {type: string, nullable: true}
+    ConsoleSavedReports:
+      type: object
+      required: [items]
+      properties: {items: {type: array, items: {$ref: '#/components/schemas/ConsoleSavedReport'}}}

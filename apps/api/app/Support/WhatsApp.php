@@ -29,7 +29,7 @@ class WhatsApp
 
     public const CONSENT_MODES = ['required', 'unless_revoked'];
 
-    public const EMAIL_ONLY_KINDS = ['payment_link'];
+    public const EMAIL_ONLY_KINDS = ['payment_link', 'gift_card_bought', 'gift_card_delivery'];
 
     public const STATUS_ORDER = ['queued' => 0, 'simulated' => 1, 'sent' => 1, 'delivered' => 2, 'read' => 3];
 
@@ -63,6 +63,10 @@ class WhatsApp
 
     public static function config(string $tenantId): ?array
     {
+        if (DemoBusinesses::is($tenantId)) {
+            return null;
+        }
+
         $row = self::integration($tenantId);
 
         if (!$row) {

@@ -174,7 +174,7 @@ components:
   schemas:
     PublicPaymentLink:
       type: object
-      required: [status, status_label, purpose, online_package, amount, currency, currency_info, description, expires_at, held_until, paid_at, reason, rejected, simulated, provider, gateway, locked, company, booking, appointment, culqi, transfer, voucher, conversion]
+      required: [status, status_label, purpose, online_package, online_gift, amount, currency, currency_info, description, expires_at, held_until, paid_at, reason, rejected, simulated, provider, gateway, locked, company, booking, appointment, culqi, transfer, voucher, conversion]
       properties:
         status:
           type: string
@@ -184,6 +184,7 @@ components:
         purpose:
           type: string
           enum: [sale, deposit]
+        online_gift: {type: boolean}
         online_package:
           type: boolean
         amount:

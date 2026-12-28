@@ -611,7 +611,10 @@ components:
         is_tenant_admin: {type: boolean}
         impersonator: {type: object, nullable: true, required: [name], properties: {name: {type: string}}}
         account_type: {type: string, enum: [staff, customer]}
+        demo: {type: object, nullable: true, required: [expires_at, label], properties: {expires_at: {type: string, nullable: true}, label: {type: string}}}
         idle_minutes: {type: integer, nullable: true}
+        offline_hide: {type: boolean}
+        own_professional: {type: boolean}
         help_enabled: {type: boolean}
         wallet_enabled: {type: boolean}
         must_change_password: {type: boolean}

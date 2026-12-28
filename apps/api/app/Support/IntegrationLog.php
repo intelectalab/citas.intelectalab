@@ -23,6 +23,7 @@ class IntegrationLog
         'ruc'       => 'Consulta de RUC',
         'backup_storage' => 'Copia de los respaldos',
         'meta_app'  => 'Aplicación de Meta',
+        'platform_meta' => 'Instagram y Messenger de la plataforma',
     ];
 
     public const ACTIONS = [

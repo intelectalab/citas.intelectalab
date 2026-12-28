@@ -436,6 +436,7 @@ class PaymentLinks
             'status_label' => self::STATUS_LABELS[$link->status] ?? $link->status,
             'purpose'      => $link->purpose,
             'online_package' => $link->sale_id && DB::table('sales')->where('id', $link->sale_id)->value('notes') === PackageSales::ONLINE_NOTE,
+            'online_gift'  => OnlineGiftCards::isOnlineSale($link->sale_id),
             'amount'       => round((float) $link->amount, 2),
             'currency'     => $link->currency,
             'currency_info' => Currency::present($link->currency),

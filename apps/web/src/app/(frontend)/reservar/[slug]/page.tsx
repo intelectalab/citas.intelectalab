@@ -11,6 +11,8 @@ type Params = { params: Promise<{ slug: string }> };
 
 const bookingInfo = (slug: string) => webLive(`/public/booking/${slug}`).then((data) => data as PublicInfo | null).catch(orNull);
 
+const isDemo = (slug: string) => slug.startsWith('ejemplo--');
+
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export async function generateViewport({ params }: Params): Promise<Viewport> {
@@ -20,6 +22,7 @@ export async function generateViewport({ params }: Params): Promise<Viewport> {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
+  if (isDemo(slug)) return { title: 'Negocio de ejemplo', robots: { index: false, follow: false } };
   const [host, site] = await Promise.all([siteOfSlug(slug), businessSite(slug).catch(orNull)]);
   if (!host) return { title: 'Reservar cita' };
   const info = site?.active ? await bookingInfo(slug) : null;
@@ -70,7 +73,7 @@ export default async function Page({ params }: Params) {
 
   return (
     <>
-      {info && site && <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(schemaOf(info, site))} />}
+      {info && site && !info.demo && <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(schemaOf(info, site))} />}
       <PublicBookingPage slug={slug} site={site ?? null} initial={info} />
     </>
   );

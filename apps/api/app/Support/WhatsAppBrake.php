@@ -135,7 +135,7 @@ class WhatsAppBrake
             'max'        => self::MAX,
             'exceptions' => Tenant::whereIn('id', array_keys($exceptions))->orderBy('name')->get()
                 ->map(fn (Tenant $tenant) => ['id' => $tenant->id, 'name' => $tenant->name, 'limit' => $exceptions[$tenant->id], 'used_today' => self::usedToday($tenant)])->values()->all(),
-            'tenants'    => DB::table('tenants')->whereNull('deleted_at')->orderBy('name')->get(['id', 'name'])->all(),
+            'tenants'    => DB::table('tenants')->where('is_demo', false)->whereNull('deleted_at')->orderBy('name')->get(['id', 'name'])->all(),
         ]);
     }
 

@@ -83,6 +83,8 @@ export const CAMPAIGN_BADGES: Record<CampaignStatus, string> = {
   blocked: 'bg-rose-50 text-rose-700',
 };
 
+export const campaignTone = (c: Pick<Campaign, 'status' | 'results'>) => CAMPAIGN_BADGES[c.status === 'sent' && c.results?.pending ? 'sending' : c.status];
+
 export const RECIPIENT_BADGES: Record<Recipient['state'], string> = {
   sent: 'bg-emerald-50 text-emerald-700',
   delivered: 'bg-emerald-50 text-emerald-700',

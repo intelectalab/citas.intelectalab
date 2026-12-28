@@ -41,8 +41,9 @@ export default function PlanAddons({ info, onDone }: Props) {
 
   const dropped = info.dropped ?? [];
   const pending = info.pending ?? [];
+  const courtesies = info.courtesies ?? [];
 
-  if (!info.mine.length && !info.available.length && !dropped.length && !pending.length) return null;
+  if (!info.mine.length && !info.available.length && !dropped.length && !pending.length && !courtesies.length) return null;
 
   const start = () => {
     const first = info.available.find((addon) => addon.owned < addon.max_quantity);
@@ -118,6 +119,12 @@ export default function PlanAddons({ info, onDone }: Props) {
           ))}
         </ul>
       )}
+
+      {courtesies.map((item) => (
+        <p key={item.module} data-addon-courtesy={item.module} className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+          Tienes «{item.name}» de cortesía hasta el {longDate(item.ends_on)}. No se cobra y ese día se apaga solo.
+        </p>
+      ))}
 
       {pending.map((addon) => (
         <p key={addon.id} data-addon-pending={addon.id} className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">

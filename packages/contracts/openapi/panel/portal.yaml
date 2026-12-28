@@ -283,6 +283,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PortalMessage'
+  /portal/gift-cards:
+    get:
+      operationId: portalGiftCards
+      summary: Gift cards a la venta y las que regaló el cliente
+      responses:
+        '200':
+          description: Gift cards a la venta y las que regaló el cliente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalGiftCards'
+    post:
+      operationId: portalBuyGiftCard
+      summary: Compra una gift card y devuelve el link de pago
+      responses:
+        '201':
+          description: Compra una gift card y devuelve el link de pago
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopPurchase'
+  /public/gift-cards/{token}:
+    get:
+      operationId: publicGiftCard
+      summary: Gift card que ve quien la recibe
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Gift card que ve quien la recibe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicGiftCard'
   /portal/shop:
     get:
       operationId: portalShop
@@ -2052,6 +2090,80 @@ components:
           type: array
           items:
             type: string
+    PortalGiftCards:
+      type: object
+      required: [offer, sender_name, bought]
+      properties:
+        offer:
+          type: object
+          nullable: true
+          required: [currency, amounts, free, min, max, validity_days, refund_days, hold_hours, today, last_day]
+          properties:
+            currency: {type: string}
+            amounts:
+              type: array
+              items: {type: number}
+            free: {type: boolean}
+            min: {type: number}
+            max: {type: number}
+            validity_days: {type: number}
+            refund_days: {type: number}
+            hold_hours: {type: number}
+            today: {type: string}
+            last_day: {type: string}
+        sender_name: {type: string}
+        bought:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalBoughtGiftCard'
+    PortalBoughtGiftCard:
+      type: object
+      required: [id, amount, recipient_name, recipient_email, message, state, deliver_at, delivered_at, expires_at, can_resend]
+      properties:
+        id: {type: string}
+        amount: {type: number}
+        recipient_name: {type: string, nullable: true}
+        recipient_email: {type: string, nullable: true}
+        message: {type: string, nullable: true}
+        state: {type: string, enum: [scheduled, sending, sent, failed, blocked, cancelled]}
+        deliver_at: {type: string}
+        delivered_at: {type: string, nullable: true}
+        expires_at: {type: string, nullable: true}
+        can_resend: {type: boolean}
+    PublicGiftCard:
+      type: object
+      required: [state, company, sender, recipient, message, amount, balance, currency, code, usable_from, expires_at, can_book]
+      properties:
+        state: {type: string, enum: [ready, waiting, used, expired, blocked, cancelled]}
+        company:
+          type: object
+          required: [name, slug, primary, accent, colors, logo]
+          properties:
+            name: {type: string}
+            slug: {type: string}
+            primary: {type: string}
+            accent: {type: string}
+            colors:
+              type: object
+              required: [primary, accent, menu, soft, pair]
+              properties:
+                primary: {type: string}
+                accent: {type: string}
+                menu: {type: string}
+                soft: {type: string}
+                pair: {type: boolean}
+                font: {type: string}
+            logo: {type: string, nullable: true}
+        sender: {type: string, nullable: true}
+        recipient: {type: string, nullable: true}
+        message: {type: string, nullable: true}
+        amount: {type: number}
+        balance: {type: number, nullable: true}
+        currency: {type: string}
+        code: {type: string, nullable: true}
+        usable_from: {type: string, nullable: true}
+        expires_at: {type: string, nullable: true}
+        can_book: {type: boolean}
     ShopData:
       type: object
       required:

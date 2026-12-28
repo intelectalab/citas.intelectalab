@@ -65,4 +65,12 @@ class SiteImageController extends Controller
 
         return redirect()->away($current, 302, ['Cache-Control' => 'no-store']);
     }
+
+    public function appIcon(string $size)
+    {
+        $icon = SiteImages::appIcon((int) $size);
+        abort_if($icon === null, 404);
+
+        return response($icon, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'public, max-age=300']);
+    }
 }

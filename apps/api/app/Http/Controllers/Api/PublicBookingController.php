@@ -7,6 +7,7 @@ use App\Models\Tenant;
 use App\Support\AppointmentFlow;
 use App\Support\Backups\Restorer;
 use App\Support\Branding;
+use App\Support\DemoBusinesses;
 use App\Support\Inactive;
 use App\Support\OnlineBooking;
 use App\Support\PortalLook;
@@ -24,7 +25,7 @@ class PublicBookingController extends PortalController
 {
     protected function tenant(Request $request): Tenant
     {
-        $tenant = PublicBooking::tenant((string) $request->route('slug'));
+        $tenant = PublicBooking::visible((string) $request->route('slug'));
         abort_unless($tenant, 404, 'No encontramos esta página de reservas. Revisa el enlace.');
         abort_unless(PublicBooking::open($tenant), 403, PublicBooking::UNAVAILABLE);
 
@@ -33,7 +34,7 @@ class PublicBookingController extends PortalController
 
     public function show(Request $request, string $slug)
     {
-        $tenant = PublicBooking::tenant($slug);
+        $tenant = PublicBooking::visible($slug);
         abort_unless($tenant, 404, 'No encontramos esta página de reservas. Revisa el enlace.');
 
         return response()->json($this->info($tenant));
@@ -46,8 +47,11 @@ class PublicBookingController extends PortalController
         $dependents = $tenant->dependents();
         $policies = $this->policies($tenant);
 
+        $demo = DemoBusinesses::is($tenant);
+
         return [
-            'captcha_site_key' => \App\Support\Captcha::siteKey('booking'),
+            'demo'       => $demo,
+            'captcha_site_key' => $demo ? null : \App\Support\Captcha::siteKey('booking'),
             'name'       => $tenant->name,
             'code'       => $tenant->code,
             'open'       => $open,
@@ -60,7 +64,7 @@ class PublicBookingController extends PortalController
             'contact'    => PortalLook::forPortal($tenant)['contact'],
             'privacy'    => PortalLook::privacyHtml($tenant),
             'marketing_text' => \App\Support\Promotions::text($tenant),
-            'portal_signup' => $tenant->settings?->allow_customer_signup !== false,
+            'portal_signup' => !$demo && $tenant->settings?->allow_customer_signup !== false,
             'document_types' => DB::table('type_documents')->where('status', 1)->orderBy('name')->get(['id', 'name', 'value', 'length', 'minimum']),
             'policies'   => array_merge($policies, ['booking_enabled' => $open]),
             'dependents' => ['enabled' => $dependents['enabled'], 'required' => $dependents['required'], 'items' => []],
@@ -87,7 +91,7 @@ class PublicBookingController extends PortalController
 
     public function cover(string $slug)
     {
-        $tenant = PublicBooking::tenant($slug);
+        $tenant = PublicBooking::visible($slug);
         abort_unless($tenant && ($path = PublicBooking::cleanCover($tenant)), 404);
 
         return \App\Support\Files::serve(\App\Support\PhotoFiles::sized($path, (string) request()->query('size')), ['Cache-Control' => 'public, max-age=86400']);
@@ -111,6 +115,10 @@ class PublicBookingController extends PortalController
         $tenant = $this->tenant($request);
         Restorer::assertOpen($tenant->id);
 
+        if (DemoBusinesses::is($tenant)) {
+            return DemoBusinesses::rehearse(fn () => $this->placeHold($tenant, null, $this->holdInput($request)));
+        }
+
         return $this->placeHold($tenant, null, $this->holdInput($request));
     }
 
@@ -118,7 +126,10 @@ class PublicBookingController extends PortalController
     {
         $tenant = $this->tenant($request);
         Restorer::assertOpen($tenant->id);
-        \App\Support\Captcha::assert($request, 'booking');
+        if (!DemoBusinesses::is($tenant)) {
+            \App\Support\Captcha::assert($request, 'booking');
+        }
+
         $dependents = $tenant->dependents();
 
         $validated = $request->validate([
@@ -143,6 +154,10 @@ class PublicBookingController extends PortalController
             ...PublicBooking::GUEST_MESSAGES,
             'dependent_name.required' => 'Indica el nombre de tu ' . mb_strtolower($tenant->vocabulary()['dependent']) . '.',
         ]);
+
+        if (DemoBusinesses::is($tenant)) {
+            return DemoBusinesses::rehearse(fn () => $this->reserve($request, $tenant, $validated));
+        }
 
         \App\Support\Channels::remember($validated['channel'] ?? null);
         $cacheKey = \App\Support\TenantKeys::for($tenant->id, 'public-booking', $validated['request_key']);

@@ -224,6 +224,28 @@ components:
         initials: {type: string}
         icon: {type: string, nullable: true}
         own_icon: {type: boolean}
+    SitePackage:
+      type: object
+      required: [id, name, description, price, currency, items, sessions, normal_total, savings, savings_percent, validity_days]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        description: {type: string, nullable: true}
+        price: {type: number}
+        currency: {type: string}
+        items:
+          type: array
+          items:
+            type: object
+            required: [name, sessions]
+            properties:
+              name: {type: string}
+              sessions: {type: integer}
+        sessions: {type: integer}
+        normal_total: {type: number}
+        savings: {type: number}
+        savings_percent: {type: integer}
+        validity_days: {type: integer}
     SiteContent:
       type: object
       required: [about, team, photos, works, reviews, packages, faq]
@@ -244,7 +266,7 @@ components:
             - $ref: '#/components/schemas/SiteReviews'
         packages:
           type: array
-          items: {type: object}
+          items: {$ref: '#/components/schemas/SitePackage'}
         faq:
           type: array
           items: {$ref: '#/components/schemas/SiteFaq'}
@@ -267,6 +289,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/SiteOffer'
         can_ask_review: {type: boolean}
+        gift_cards: {type: boolean}
         about: {type: string, nullable: true}
         team:
           type: array
@@ -283,7 +306,7 @@ components:
             - $ref: '#/components/schemas/SiteReviews'
         packages:
           type: array
-          items: {type: object}
+          items: {$ref: '#/components/schemas/SitePackage'}
         faq:
           type: array
           items: {$ref: '#/components/schemas/SiteFaq'}
@@ -388,7 +411,7 @@ components:
         created_at: {type: string}
     WorkPhotosPage:
       type: object
-      required: [items, meta, used, max, public_limit, sensitive, own_professional_id, site_active, professionals, services]
+      required: [items, meta, used, max, public_limit, sensitive, can_publish, own_professional_id, site_active, professionals, services]
       properties:
         items:
           type: array
@@ -405,6 +428,7 @@ components:
         max: {type: integer}
         public_limit: {type: integer}
         sensitive: {type: boolean}
+        can_publish: {type: boolean}
         own_professional_id: {type: string, nullable: true}
         site_active: {type: boolean}
         professionals:

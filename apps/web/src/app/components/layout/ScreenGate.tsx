@@ -74,9 +74,9 @@ export default function ScreenGate({ children }: { children: React.ReactNode }) 
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-8 flex items-start gap-4">
         <span className="p-3 bg-brand-soft/20 text-brand-ink rounded-2xl shrink-0"><ShieldAlert size={24} /></span>
         <div className="space-y-2">
-          <h1 className="text-xl font-black text-brand-ink tracking-tight">Tu cuenta no tiene acceso a esta pantalla</h1>
+          <h1 className="text-xl font-black text-brand-ink tracking-tight">{user.demo ? 'Esta pantalla no se abre en la prueba' : 'Tu cuenta no tiene acceso a esta pantalla'}</h1>
           <p className="text-sm text-slate-600">
-            {user.role_name ? `Tu rol (${user.role_name}) no la incluye. ` : ''}Si la necesitas para tu trabajo, pídesela a quien administra tu empresa: puede encendértela desde Usuarios y roles.
+            {user.demo ? 'Aquí puedes usar la agenda, las citas y los clientes. Con tu cuenta gratis ves todo lo demás.' : `${user.role_name ? `Tu rol (${user.role_name}) no la incluye. ` : ''}Si la necesitas para tu trabajo, pídesela a quien administra tu empresa: puede encendértela desde Usuarios y roles.`}
           </p>
           <Link href="/home" className="inline-flex items-center gap-2 pt-2 text-sm font-bold text-brand-accent hover:text-brand-ink transition-colors">
             Volver al inicio

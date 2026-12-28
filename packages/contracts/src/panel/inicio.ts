@@ -78,6 +78,7 @@ export interface components {
     schemas: {
         HomeMenu: {
             messages: number;
+            chats_first: boolean;
             comments: number;
             vouchers: number;
             photo: string | null;

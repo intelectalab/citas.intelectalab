@@ -570,7 +570,7 @@ components:
           type: string
     CancellationInfo:
       type: object
-      required: [scheduled, reasons, offers, effective_at, discount]
+      required: [scheduled, reasons, offers, effective_at, gift_cards, discount]
       properties:
         scheduled:
           type: object
@@ -595,6 +595,12 @@ components:
           type: object
           additionalProperties:
             $ref: '#/components/schemas/CancelOffer'
+        gift_cards:
+          type: object
+          required: [count, amount]
+          properties:
+            count: {type: number}
+            amount: {type: number}
         effective_at:
           type: string
         discount:
@@ -649,6 +655,18 @@ components:
       type: object
       required: [mine, available, billing_cycle, total]
       properties:
+        courtesies:
+          type: array
+          items:
+            type: object
+            required: [module, name, ends_on]
+            properties:
+              module:
+                type: string
+              name:
+                type: string
+              ends_on:
+                type: string
         pending:
           type: array
           items:

@@ -161,6 +161,10 @@ class PlatformMail
 
     public static function send(string $to, string $subject, string $body, ?Tenant $tenant = null, ?array $config = null): void
     {
+        if (DemoBusinesses::is($tenant) || DemoBusinesses::current()) {
+            return;
+        }
+
         if (EmailBounces::suppressed(null, $to)) {
             IntegrationLog::write(null, 'email', (string) (($config ?? self::config())['service'] ?? 'smtp'), 'send', false, 'No se envió «' . mb_substr($subject, 0, 80) . '» a ' . self::mask($to) . ': un correo anterior rebotó o fue marcado como spam.');
 
@@ -193,6 +197,10 @@ class PlatformMail
 
     public static function trySend(string $to, string $subject, string $body, ?Tenant $tenant = null): bool
     {
+        if (DemoBusinesses::is($tenant) || DemoBusinesses::current()) {
+            return false;
+        }
+
         if (self::$outbox === null && !self::ready()) {
             return false;
         }

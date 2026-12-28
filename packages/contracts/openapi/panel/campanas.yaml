@@ -432,7 +432,7 @@ components:
           type: string
     Campaign:
       type: object
-      required: [id, name, status, status_label, segment, channel, channel_label, whatsapp, blocked, audience, subject, body, coupon, scheduled_at, sent_at, created_at, by, stats, results, editable, goal, conditions, exclusions, image, button, variant_b, ab, resent_from]
+      required: [id, name, status, status_label, resumes_at, segment, channel, channel_label, whatsapp, blocked, audience, subject, body, coupon, scheduled_at, sent_at, created_at, by, stats, results, editable, goal, conditions, exclusions, image, button, variant_b, ab, resent_from]
       properties:
         goal: {type: string, nullable: true}
         conditions: {type: array, items: {$ref: './automatizaciones.yaml#/components/schemas/CustomerCondition'}}
@@ -482,6 +482,9 @@ components:
           $ref: '#/components/schemas/CampaignStatus'
         status_label:
           type: string
+        resumes_at:
+          type: string
+          nullable: true
         segment:
           $ref: '#/components/schemas/Segment'
         channel:

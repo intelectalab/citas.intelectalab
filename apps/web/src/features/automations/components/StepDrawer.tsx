@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { Workflow } from 'lucide-react';
 import DrawerFooter from '@/app/components/common/DrawerFooter';
@@ -11,7 +12,7 @@ import MessageFields from '@/features/messages/components/MessageFields';
 import WhatsAppTemplateFields, { templateNameValid } from '@/features/messages/components/WhatsAppTemplateFields';
 import { useVocabulary } from '@/hooks/useVocabulary';
 import ConditionFields from './ConditionFields';
-import { conditionReady, emptyCondition, UNIT_MINUTES, WAIT_UNITS, waitUnit, type FlowOptions, type FlowStep, type FlowTrigger, type WaitUnit } from '../flows';
+import { BUSINESS_WORDS, conditionReady, emptyCondition, UNIT_MINUTES, WAIT_UNITS, waitUnit, type FlowOptions, type FlowStep, type FlowTrigger, type FlowWords, type WaitUnit } from '../flows';
 
 const COUPON_TOKEN = '[Cupón]';
 
@@ -22,11 +23,12 @@ interface StepDrawerProps {
   trigger: FlowTrigger | undefined;
   about: string | null;
   triggerKey: string;
+  words?: FlowWords;
   onClose: () => void;
   onSave: (step: FlowStep) => void;
 }
 
-export default function StepDrawer({ step: initial, title, options, trigger, about, triggerKey, onClose, onSave }: StepDrawerProps) {
+export default function StepDrawer({ step: initial, title, options, trigger, about, triggerKey, words = BUSINESS_WORDS, onClose, onSave }: StepDrawerProps) {
   const vocab = useVocabulary();
   const [step, setStep] = useState<FlowStep>(initial);
   const [unit, setUnit] = useState<WaitUnit>(initial.type === 'task' ? ((initial.due_hours ?? 24) % 24 === 0 ? 'days' : 'hours') : waitUnit(initial.minutes ?? 0));
@@ -77,7 +79,7 @@ export default function StepDrawer({ step: initial, title, options, trigger, abo
                 <div>
                   <span className={labelClass}>Qué espera</span>
                   <Select ariaLabel="Qué espera" clearable={false} value={step.mode === 'appointment' ? step.direction ?? 'before' : 'for'}
-                    options={[{ value: 'for', label: 'Un tiempo' }, { value: 'before', label: 'Hasta un tiempo antes de la cita' }, { value: 'after', label: 'Hasta un tiempo después de la cita' }]}
+                    options={[{ value: 'for', label: 'Un tiempo' }, { value: 'before', label: `Hasta un tiempo antes de ${words.appointment}` }, { value: 'after', label: `Hasta un tiempo después de ${words.appointment}` }]}
                     onChange={(e) => set(e.target.value === 'for' ? { mode: 'for', direction: undefined } : { mode: 'appointment', direction: e.target.value === 'after' ? 'after' : 'before' })} />
                 </div>
               )}
@@ -92,15 +94,15 @@ export default function StepDrawer({ step: initial, title, options, trigger, abo
                 <span className={labelClass}>Qué es este mensaje</span>
                 <Select ariaLabel="Qué es este mensaje" clearable={false} value={step.purpose ?? 'promo'} options={[...(canNotice ? [{ value: 'notice', label: 'Un aviso' }] : []), { value: 'promo', label: 'Una promoción' }]}
                   onChange={(e) => set(e.target.value === 'notice' ? { purpose: 'notice', coupon_id: null } : { purpose: 'promo' })} />
-                <p className="mt-1 text-xs text-slate-500">{step.purpose === 'notice' ? 'Habla de su cita, su turno o su pago. Le llega aunque no acepte promociones y no lleva cupones.' : 'Solo les llega a quienes aceptaron recibir promociones, y como máximo una al día.'}</p>
+                <p className="mt-1 text-xs text-slate-500">{step.purpose === 'notice' ? words.noticeHint : words.promoHint}</p>
               </div>
               <div>
                 <span className={labelClass}>Por dónde sale</span>
                 <Select ariaLabel="Por dónde sale" clearable={false} value={step.channel ?? 'email'} options={[{ value: 'email', label: 'Correo' }, { value: 'whatsapp', label: 'WhatsApp' }, { value: 'both', label: 'WhatsApp y, si no se puede, correo' }]}
                   onChange={(e) => { const channel = String(e.target.value) as NonNullable<FlowStep['channel']>; set({ channel, template: channel === 'email' ? null : step.template ?? { name: '', language: 'es', params: ['Nombre'] } }); }} />
-                {withWhatsApp && !options.whatsapp && <p className="mt-1 text-xs text-amber-700">Tu empresa aún no conecta WhatsApp. Se conecta en Configuración → Mensajes → WhatsApp.</p>}
+                {withWhatsApp && !options.whatsapp && <p className="mt-1 text-xs text-amber-700">{words.noWhatsApp}</p>}
               </div>
-              {step.purpose !== 'notice' && (
+              {words.business && step.purpose !== 'notice' && (
                 <div>
                   <span className={labelClass}>Cupón</span>
                   <Select ariaLabel="Cupón" placeholder="Sin cupón" value={step.coupon_id ?? ''} options={options.coupons.map((c) => ({ value: c.id, label: c.description ? `${c.code} · ${c.description}` : c.code }))} onChange={(e) => set({ coupon_id: String(e.target.value) || null })} />
@@ -117,12 +119,13 @@ export default function StepDrawer({ step: initial, title, options, trigger, abo
                   onParams={(params) => setStep((s) => ({ ...s, template: { ...(s.template ?? { name: '', language: 'es' }), params } }))}
                   variables={variables.map((v) => ({ key: v.key, label: v.label }))}
                   approved={options.templates}
+                  optOut={words.business}
                   hint="WhatsApp solo deja empezar una conversación con una plantilla aprobada por Meta."
                 />
               )}
               {withEmail && (
-                <MessageFields idPrefix="flow-step" required={false} subject={step.subject ?? ''} onSubject={(subject) => set({ subject })} body={step.body ?? ''} onBody={(body) => set({ body })} variables={variables} minHeight={160}
-                  hint={`Cada dato se cambia por el de cada ${vocab.client.toLowerCase()}.`} />
+                <MessageFields idPrefix="flow-step" required={false} subject={step.subject ?? ''} onSubject={(subject) => set({ subject })} body={step.body ?? ''} onBody={(body) => set({ body })} variables={variables} minHeight={160} previewable={words.business}
+                  hint={`Cada dato se cambia por el de cada ${words.person ?? vocab.client.toLowerCase()}.`} />
               )}
             </>
           )}
@@ -140,7 +143,7 @@ export default function StepDrawer({ step: initial, title, options, trigger, abo
               <div>
                 <span className={labelClass}>Qué se revisa</span>
                 <Select ariaLabel="Qué se revisa" clearable={false} value={step.what ?? 'condition'}
-                  options={[{ value: 'condition', label: `Un dato de su ficha` }, { value: 'accepts_promos', label: 'Acepta recibir promociones' }, ...(about === 'appointment' ? [{ value: 'rating_lte', label: 'Dejó una calificación baja' }] : [])]}
+                  options={[{ value: 'condition', label: `Un dato de su ficha` }, { value: 'accepts_promos', label: 'Acepta recibir promociones' }, ...(words.business && about === 'appointment' ? [{ value: 'rating_lte', label: 'Dejó una calificación baja' }] : [])]}
                   onChange={(e) => { const what = String(e.target.value); set({ what, condition: what === 'condition' ? step.condition ?? emptyCondition(options.conditions) : undefined, value: what === 'rating_lte' ? 3 : undefined }); }} />
               </div>
               {step.what === 'rating_lte' && (
@@ -158,14 +161,14 @@ export default function StepDrawer({ step: initial, title, options, trigger, abo
             <>
               <div>
                 <label className={labelClass} htmlFor="flow-task-title">Qué hay que hacer *</label>
-                <input id="flow-task-title" maxLength={160} placeholder="Ej. Llamar para saber cómo le fue" className={inputClass} value={step.title ?? ''} onChange={(e) => set({ title: e.target.value })} />
+                <input id="flow-task-title" maxLength={words.taskLength} placeholder={words.taskPlaceholder} className={inputClass} value={step.title ?? ''} onChange={(e) => set({ title: e.target.value })} />
               </div>
               <div>
                 <span className={labelClass}>Quién la hace</span>
                 <Select ariaLabel="Quién la hace" placeholder="Cualquiera del equipo" value={step.assigned_to ?? ''} options={options.staff.map((s) => ({ value: s.id, label: s.name }))} onChange={(e) => set({ assigned_to: String(e.target.value) || null })} />
               </div>
               <div><span className={labelClass}>Plazo</span>{time('Plazo', ['hours', 'days'])}</div>
-              <p className="text-xs text-slate-500">La tarea se ve en el inicio de quien la tiene y en la ficha.</p>
+              <p className="text-xs text-slate-500">{words.taskHint}</p>
             </>
           )}
 
@@ -173,6 +176,7 @@ export default function StepDrawer({ step: initial, title, options, trigger, abo
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div><span className={labelClass}>Qué hace</span><Select ariaLabel="Qué hace" clearable={false} value={step.action ?? 'add'} options={[{ value: 'add', label: 'Poner la etiqueta' }, { value: 'remove', label: 'Quitar la etiqueta' }]} onChange={(e) => set({ action: e.target.value === 'remove' ? 'remove' : 'add' })} /></div>
               <div><span className={labelClass}>Etiqueta</span><Select ariaLabel="Etiqueta" placeholder="Elige" clearable={false} value={step.tag_id ?? ''} options={options.tags.map((t) => ({ value: t.id, label: t.name }))} onChange={(e) => set({ tag_id: String(e.target.value) })} /></div>
+              {options.tags.length === 0 && <p className="text-xs text-slate-600 sm:col-span-2" data-no-tags>Aún no tienes etiquetas. Créalas en <Link href="/customers" className="font-semibold text-brand-accent hover:underline">Clientes</Link>, con el botón «Etiquetas», y vuelve a este paso.</p>}
             </div>
           )}
 

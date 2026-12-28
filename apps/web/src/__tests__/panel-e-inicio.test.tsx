@@ -3,7 +3,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@te
 
 const { get, post, put, push, openNew, openDetail, state } = vi.hoisted(() => ({
   get: vi.fn(), post: vi.fn(), put: vi.fn(), push: vi.fn(), openNew: vi.fn(), openDetail: vi.fn(),
-  state: { path: '/home', roles: ['owner'], admin: true, denied: [] as string[], granted: null as string[] | null, menu: { messages: 3, comments: 2, vouchers: 0, photo: null as string | null } },
+  state: { path: '/home', roles: ['owner'], admin: true, demo: null as { expires_at: null; label: string } | null, denied: [] as string[], granted: null as string[] | null, menu: { messages: 3, comments: 2, vouchers: 0, photo: null as string | null } },
 }));
 
 vi.mock('@/lib/axios', () => ({ api: { get, post, put, delete: vi.fn() }, readBranchFocus: () => '' }));
@@ -14,7 +14,7 @@ vi.mock('@/hooks/usePlatform', async (original) => {
 });
 vi.mock('@/hooks/useAuth', () => ({
   useAuth: () => ({
-    user: { id: 'u1', first_name: 'Rosa', last_name: 'Lazo', role_name: 'Dueña', roles: state.roles, is_tenant_admin: state.admin, is_saas_admin: false, is_saas_support: false, has_active_subscription: true, plan_slug: 'pro', help_enabled: true, tenant: { id: 't1', name: 'Salón Aura', code: 'AURA1', branding: null } },
+    user: { id: 'u1', first_name: 'Rosa', last_name: 'Lazo', role_name: 'Dueña', roles: state.roles, is_tenant_admin: state.admin, own_professional: state.roles.includes('professional'), demo: state.demo, is_saas_admin: false, is_saas_support: false, has_active_subscription: true, plan_slug: 'pro', help_enabled: true, tenant: { id: 't1', name: 'Salón Aura', code: 'AURA1', branding: null } },
     can: (perm: string) => (state.granted ? perm.split('|').some((one) => state.granted!.includes(one)) : !state.denied.includes(perm)), hasModule: () => true, hasFeature: () => true, loading: false,
   }),
 }));
@@ -60,7 +60,7 @@ const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(sel
 beforeEach(() => {
   [get, post, put, push, openNew, openDetail].forEach((mock) => mock.mockReset());
   window.localStorage.clear();
-  Object.assign(state, { path: '/home', roles: ['owner'], admin: true, denied: [], granted: null, menu: { messages: 3, comments: 2, vouchers: 0, photo: null } });
+  Object.assign(state, { path: '/home', roles: ['owner'], admin: true, demo: null, denied: [], granted: null, menu: { messages: 3, comments: 2, vouchers: 0, photo: null } });
   homeData = home();
   growthData = growth();
   get.mockImplementation((url: string) => Promise.resolve({ data: url === '/home' ? homeData : url === '/home/growth' ? growthData : url === '/home/menu' ? state.menu : url === '/dashboard' ? dashboard : {} }));
@@ -100,7 +100,7 @@ const ROLES: Record<string, { perms: string[] | null; opens: string[] }> = {
   },
   cashier: {
     perms: [...views('agenda', 'customers', 'quotes', 'pos', 'products', 'inventory', 'sales', 'payments', 'cash', 'coupons', 'packages', 'memberships', 'loyalty', 'messages'), 'payments.review'],
-    opens: [...EVERYONE, ...STOCK, ...LOYALTY, ...SELLING, '/agenda', '/appointments', '/customers', '/quotes', '/payments/vouchers', '/works', '/messages'],
+    opens: [...EVERYONE, ...STOCK, ...LOYALTY, ...SELLING, '/agenda', '/appointments', '/customers', '/quotes', '/payments/vouchers', '/messages'],
   },
   professional: {
     perms: [...views('agenda', 'walkin', 'classes', 'recalls', 'blocks', 'holidays', 'attention', 'customers', 'records', 'services', 'rooms', 'quotes', 'commissions'), 'messages.own', 'reports.own'],
@@ -131,6 +131,13 @@ describe('menú del negocio', () => {
     await sidebar();
     expect(everyLink()).toEqual([...opens].sort());
     expect(all('[data-menu-section]').every((section) => section.querySelector('a'))).toBe(true);
+  });
+
+  it('el panel de ejemplo no ofrece lo que tiene apagado', async () => {
+    state.demo = { expires_at: null, label: 'Negocio de ejemplo' };
+    await sidebar();
+    expect(everyLink()).toEqual(expect.arrayContaining(['/agenda', '/services', '/packages']));
+    ['/off-peak', '/works', '/support'].forEach((href) => expect(everyLink()).not.toContain(href));
   });
 
   it('cambiar lo de arriba no hace desaparecer ni repetir nada', async () => {

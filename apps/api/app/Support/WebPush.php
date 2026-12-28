@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -181,12 +182,13 @@ class WebPush
         Rls::bypass(fn () => DB::table('push_subscriptions')->where('user_id', $userId)->where('endpoint_hash', self::hash($endpoint))->delete());
     }
 
-    public static function queue(string $tenantId, string $userId, string $title, ?string $body, ?string $link): void
+    public static function queue(string $tenantId, string $userId, string $title, ?string $body, ?string $link, ?string $type = null): void
     {
-        if (GatewayRefunds::rehearsing() || !DB::table('push_subscriptions')->where('tenant_id', $tenantId)->where('user_id', $userId)->exists()) {
+        if (GatewayRefunds::rehearsing() || DemoBusinesses::is($tenantId) || !DB::table('push_subscriptions')->where('tenant_id', $tenantId)->where('user_id', $userId)->exists()) {
             return;
         }
 
+        [$title, $body] = self::discreet($tenantId, $type, $title, $body);
         $send = function () use ($tenantId, $userId, $title, $body, $link) {
             try {
                 self::deliver($tenantId, $userId, $title, $body, $link);
@@ -200,6 +202,26 @@ class WebPush
         } else {
             TenantJobs::afterResponse($send, $tenantId);
         }
+    }
+
+    private const PLAIN = ['team', 'stock', 'summary'];
+
+    private const DISCREET = [
+        'appointments'  => 'Hay novedades en tu agenda',
+        'confirmations' => 'Hay citas sin confirmar',
+        'walkin'        => 'Hay movimiento en la cola o en la lista de espera',
+        'money'         => 'Hay un aviso de caja o pagos',
+        'records'       => 'Hay un aviso de fichas o atenciones',
+    ];
+
+    private static function discreet(string $tenantId, ?string $type, string $title, ?string $body): array
+    {
+        $category = $type === null ? null : Notifier::categoryOf($type);
+        $tenant = in_array($category, self::PLAIN, true) || ($type !== null && str_starts_with($type, 'subscription.')) ? null : Tenant::with(['settings', 'businessType'])->find($tenantId);
+
+        return !$tenant || RuleCatalog::value($tenant, 'notices.phone_details')
+            ? [$title, $body]
+            : [self::DISCREET[$category] ?? 'Tienes un aviso nuevo', 'Ábrelo para ver el detalle.'];
     }
 
     public static function internal(?string $link): string

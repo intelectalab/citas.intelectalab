@@ -273,6 +273,47 @@ paths:
                     allOf:
                       - $ref: '#/components/schemas/BusinessTypeChangeEvent'
                     nullable: true
+  /admin/tenants/{tenant}/courtesy:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+    post:
+      operationId: giveCourtesy
+      summary: Dar un módulo de cortesía. No se renueva ni se cobra
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourtesyInput'
+      responses:
+        '201':
+          description: Listo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourtesyGiven'
+  /admin/tenants/{tenant}/courtesy/{module}:
+    parameters:
+      - $ref: '#/components/parameters/Tenant'
+      - in: path
+        name: module
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: endCourtesy
+      summary: Quitar una cortesía antes de su fecha
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [module]
+                properties:
+                  module:
+                    type: string
   /tenants/{tenant}/modules:
     parameters:
       - $ref: '#/components/parameters/Tenant'
@@ -534,16 +575,39 @@ components:
         created_at:
           type: string
           nullable: true
+    TenantStanding:
+      type: object
+      required: [id, status, state_label, reason, tone, score, risk, owes, trial, signals]
+      properties:
+        id: {type: string}
+        status: {type: string}
+        state_label: {type: string}
+        reason: {type: string}
+        tone: {type: string, enum: [ok, watch, risk, late, trial, muted]}
+        score: {type: integer}
+        risk: {type: boolean}
+        owes: {type: boolean}
+        trial: {type: boolean}
+        signals:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key: {type: string}
+              label: {type: string}
     TenantListed:
       allOf:
         - $ref: '#/components/schemas/TenantBase'
         - type: object
-          required: [billing_state, mrr, active_users, appointments_30d, trial_ends_on, delete_on, business_type, subscription, users]
+          required: [billing_state, standing, mrr, active_users, appointments_30d, trial_ends_on, delete_on, business_type, subscription, users]
           properties:
             billing_state:
               $ref: './facturacion.yaml#/components/schemas/BillingState'
+            standing: {allOf: [{$ref: '#/components/schemas/TenantStanding'}], nullable: true}
             mrr:
               type: number
+              nullable: true
             active_users:
               type: integer
             appointments_30d:
@@ -820,9 +884,28 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/TenantBase'
+    CourtesyInput:
+      type: object
+      required: [module]
+      properties:
+        module:
+          type: string
+        days:
+          type: integer
+        note:
+          type: string
+          nullable: true
+    CourtesyGiven:
+      type: object
+      required: [module, ends_at]
+      properties:
+        module:
+          type: string
+        ends_at:
+          type: string
     TenantModule:
       type: object
-      required: [key, name, is_core, in_plan, enabled, off_reason, platform_off]
+      required: [key, name, is_core, in_plan, source, courtesy_until, enabled, off_reason, platform_off]
       properties:
         key:
           type: string
@@ -832,6 +915,12 @@ components:
           type: boolean
         in_plan:
           type: boolean
+        source:
+          type: string
+          enum: [core, plan, addon, courtesy, none]
+        courtesy_until:
+          type: string
+          nullable: true
         enabled:
           type: boolean
         off_reason:
@@ -1050,10 +1139,11 @@ components:
       allOf:
         - $ref: '#/components/schemas/TenantBase'
         - type: object
-          required: [lifecycle, business_type, business_profile_outdated, business_profile_synced_at, company, subscription, deletion, invoices, billing, plan_payments, modules, usage, users, settings, customer_accounts, can_impersonate]
+          required: [lifecycle, business_type, business_profile_outdated, business_profile_synced_at, company, subscription, deletion, invoices, billing, plan_payments, modules, courtesy_days, usage, standing, users, settings, customer_accounts, can_impersonate]
           properties:
             lifecycle:
               $ref: '#/components/schemas/TenantLifecycle'
+            standing: {allOf: [{$ref: '#/components/schemas/TenantStanding'}], nullable: true}
             business_type:
               type: object
               nullable: true
@@ -1106,6 +1196,8 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/TenantModule'
+            courtesy_days:
+              type: integer
             usage:
               type: array
               items:

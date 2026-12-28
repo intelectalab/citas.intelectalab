@@ -98,10 +98,10 @@ describe('editor del micrositio', () => {
     apiPut.mockImplementation((_url: string, body: { sections: unknown }) => Promise.resolve({ data: { ...datos, site: { ...datos.site, sections: body.sections }, message: 'Tu página quedó guardada.' } }));
     fireEvent.click(screen.getByLabelText('Bajar Quiénes somos'));
     await screen.findByText('Tu página quedó guardada.');
-    expect(filas()).toEqual(['team', 'about', 'photos', 'works', 'reviews', 'faq']);
+    expect(filas()).toEqual(['team', 'about', 'photos', 'works', 'reviews', 'packages', 'faq']);
     expect(apiPut.mock.calls[0][1].sections).toHaveLength(7);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Bajar Quiénes somos')));
-    expect(screen.getByRole('status').textContent).toBe('Quiénes somos pasó al lugar 2 de 6.');
+    expect(screen.getByRole('status').textContent).toBe('Quiénes somos pasó al lugar 2 de 7.');
   });
 
   it('apagar una sección la quita de la vista previa', async () => {

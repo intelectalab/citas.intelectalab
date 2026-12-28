@@ -23,6 +23,34 @@ export const WAIT_UNITS: { value: WaitUnit; label: string }[] = [
   { value: 'days', label: 'días' },
 ];
 
+export interface FlowWords {
+  appointment: string;
+  appointmentChange: string;
+  promoHint: string;
+  noticeHint: string;
+  noWhatsApp: string;
+  noWhatsAppStep: string;
+  taskHint: string;
+  taskPlaceholder: string;
+  taskLength: number;
+  person: string | null;
+  business: boolean;
+}
+
+export const BUSINESS_WORDS: FlowWords = {
+  appointment: 'la cita',
+  appointmentChange: 'Si la cita cambia de hora, la espera se ajusta sola.',
+  promoHint: 'Solo les llega a quienes aceptaron recibir promociones, y como máximo una al día.',
+  noticeHint: 'Habla de su cita, su turno o su pago. Le llega aunque no acepte promociones y no lleva cupones.',
+  noWhatsApp: 'Tu empresa aún no conecta WhatsApp. Se conecta en Configuración → Mensajes → WhatsApp.',
+  noWhatsAppStep: 'Conecta el WhatsApp de tu empresa o cambia este mensaje a correo.',
+  taskHint: 'La tarea se ve en el inicio de quien la tiene y en la ficha.',
+  taskPlaceholder: 'Ej. Llamar para saber cómo le fue',
+  taskLength: 160,
+  person: null,
+  business: true,
+};
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const waitUnit = (minutes: number): WaitUnit => (minutes > 0 && minutes % 1440 === 0 ? 'days' : minutes > 0 && minutes % 60 === 0 ? 'hours' : 'minutes');
@@ -65,21 +93,21 @@ export const conditionFor = (field: ConditionField | undefined): CustomerConditi
 
 export const conditionReady = (condition: CustomerCondition): boolean => condition.field !== '' && condition.value !== '';
 
-export const stepReady = (step: FlowStep, options: FlowOptions): string => {
+export const stepReady = (step: FlowStep, options: FlowOptions, words: FlowWords = BUSINESS_WORDS): string => {
   if (step.type !== 'send') return '';
   if (step.channel !== 'email') {
-    if (!options.whatsapp) return 'Conecta el WhatsApp de tu empresa o cambia este mensaje a correo.';
+    if (!options.whatsapp) return words.noWhatsAppStep;
     if (!step.template?.name) return 'Elige una plantilla de WhatsApp aprobada por Meta.';
   }
   if (step.channel !== 'whatsapp' && (!step.subject?.trim() || !step.body?.replace(/<[^>]*>/g, '').trim())) return 'Escribe el asunto y el mensaje del correo.';
   return '';
 };
 
-export const describeStep = (step: FlowStep, options: FlowOptions): { title: string; detail: string } => {
+export const describeStep = (step: FlowStep, options: FlowOptions, words: FlowWords = BUSINESS_WORDS): { title: string; detail: string } => {
   switch (step.type) {
     case 'wait':
       if (step.mode === 'appointment') {
-        return { title: step.minutes === 0 ? 'Esperar hasta la hora de la cita' : `Esperar hasta ${waitLabel(step.minutes ?? 0)} ${step.direction === 'after' ? 'después' : 'antes'} de la cita`, detail: 'Si la cita cambia de hora, la espera se ajusta sola.' };
+        return { title: step.minutes === 0 ? `Esperar hasta la hora de ${words.appointment}` : `Esperar hasta ${waitLabel(step.minutes ?? 0)} ${step.direction === 'after' ? 'después' : 'antes'} de ${words.appointment}`, detail: words.appointmentChange };
       }
       return { title: `Esperar ${waitLabel(step.minutes ?? 0)}`, detail: '' };
     case 'send': {

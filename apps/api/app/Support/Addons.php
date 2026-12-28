@@ -82,6 +82,11 @@ class Addons
 
     public static function moduleKeys(string $tenantId): array
     {
+        return array_values(array_unique(array_merge(self::paidKeys($tenantId), Courtesies::moduleKeys($tenantId))));
+    }
+
+    public static function paidKeys(string $tenantId): array
+    {
         return self::active($tenantId)->flatMap(fn ($row) => self::keysOf($row))->unique()->values()->all();
     }
 
@@ -170,7 +175,7 @@ class Addons
 
     public static function offers(string $tenantId, ?SaaSPlan $from, SaaSPlan $to, string $cycle): array
     {
-        $lost = array_diff($from?->moduleKeys() ?? [], $to->moduleKeys(), self::moduleKeys($tenantId));
+        $lost = array_diff($from?->moduleKeys() ?? [], $to->moduleKeys(), self::paidKeys($tenantId));
         $names = DB::table('saas_modules')->pluck('name', 'key');
 
         return self::catalog()
@@ -544,6 +549,7 @@ class Addons
         $mine = self::active($tenant->id);
 
         return [
+            'courtesies' => Courtesies::present($tenant),
             'mine' => $mine->map(fn ($row) => [
                 'id'        => $row->addon_id,
                 'name'      => $row->name,

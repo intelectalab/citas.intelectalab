@@ -1,0 +1,150 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Inicio de la consola
+  version: 1.0.0
+  description: Inicio de la consola de la plataforma y mensaje preparado para un negocio. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /admin/home:
+    get:
+      operationId: getPlatformHome
+      summary: Ingreso, cifras, pendientes de hoy, embudo y negocios; el equipo no recibe montos
+      responses:
+        '200': {description: Inicio de la consola, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformHome'}}}}
+  /admin/menu:
+    get:
+      operationId: getPlatformMenu
+      summary: Números de pendientes del menú de la consola
+      responses:
+        '200': {description: Pendientes, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformMenu'}}}}
+  /admin/tenants/{tenant}/contact:
+    get:
+      operationId: getTenantContact
+      summary: Texto y enlace de pago preparados para escribirle al dueño; no envía nada
+      parameters:
+        - {in: path, name: tenant, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Mensaje preparado, content: {application/json: {schema: {$ref: '#/components/schemas/TenantContactDraft'}}}}
+components:
+  schemas:
+    HomePhoto:
+      type: object
+      additionalProperties: true
+      required: [url, srcset, focus_x, focus_y, alt]
+      properties:
+        url: {type: string, nullable: true}
+        srcset: {type: string, nullable: true}
+        focus_x: {type: integer}
+        focus_y: {type: integer}
+        alt: {type: string, nullable: true}
+    HomeQueueItem:
+      type: object
+      required: [id, kind, title, detail, photo, href]
+      properties:
+        id: {type: string}
+        kind: {type: string, enum: [conversation, demo, task, trial, collect, write]}
+        title: {type: string}
+        detail: {type: string}
+        photo: {allOf: [{$ref: '#/components/schemas/HomePhoto'}], nullable: true}
+        href: {type: string}
+        since: {type: string, nullable: true}
+    HomeQueue:
+      type: object
+      required: [total, items]
+      properties:
+        total: {type: integer}
+        items: {type: array, maxItems: 3, items: {$ref: '#/components/schemas/HomeQueueItem'}}
+    HomeTenant:
+      type: object
+      required: [id, name, business_type, plan, monthly, currency, reason, tone, photo]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        business_type: {type: string, nullable: true}
+        plan: {type: string, nullable: true}
+        monthly: {type: string, nullable: true}
+        currency: {type: string}
+        reason: {type: string}
+        tone: {type: string, enum: [ok, watch, risk, late, trial, muted]}
+        photo: {allOf: [{$ref: '#/components/schemas/HomePhoto'}], nullable: true}
+    PlatformHome:
+      type: object
+      required: [now, currency, headline, revenue, counts, reviews, reply, sell, recover, funnel, tenants]
+      properties:
+        now: {type: string}
+        currency: {type: string}
+        headline: {type: string}
+        revenue:
+          type: object
+          nullable: true
+          required: [monthly, yearly, others, paying, months]
+          properties:
+            monthly: {type: string}
+            yearly: {type: string}
+            others:
+              type: array
+              items: {type: object, required: [currency, amount], properties: {currency: {type: string}, amount: {type: number}}}
+            paying: {type: integer}
+            months:
+              type: array
+              items: {type: object, required: [month, value], properties: {month: {type: string}, value: {type: string}}}
+        counts:
+          type: object
+          required: [trial, due, due_amount, closing, closing_amount, email_margin]
+          properties:
+            trial: {type: integer}
+            due: {type: integer}
+            due_amount: {type: string, nullable: true}
+            closing: {type: integer}
+            closing_amount: {type: string, nullable: true}
+            email_margin: {type: string, nullable: true}
+        reviews: {type: integer, nullable: true}
+        reply: {$ref: '#/components/schemas/HomeQueue'}
+        sell: {$ref: '#/components/schemas/HomeQueue'}
+        recover: {$ref: '#/components/schemas/HomeQueue'}
+        funnel:
+          type: array
+          items:
+            type: object
+            required: [step, label, count, percent]
+            properties:
+              step: {type: string, enum: [visits, leads, trials, paid]}
+              label: {type: string}
+              count: {type: integer}
+              percent: {type: integer, nullable: true}
+        tenants:
+          type: object
+          required: [limit, totals, items]
+          properties:
+            limit: {type: integer}
+            totals:
+              type: object
+              required: [all, risk, owes, trial]
+              properties: {all: {type: integer}, risk: {type: integer}, owes: {type: integer}, trial: {type: integer}}
+            items:
+              type: object
+              required: [all, risk, owes, trial]
+              properties:
+                all: {type: array, items: {$ref: '#/components/schemas/HomeTenant'}}
+                risk: {type: array, items: {$ref: '#/components/schemas/HomeTenant'}}
+                owes: {type: array, items: {$ref: '#/components/schemas/HomeTenant'}}
+                trial: {type: array, items: {$ref: '#/components/schemas/HomeTenant'}}
+    PlatformMenu:
+      type: object
+      required: [transfers, leads, inbox]
+      properties: {transfers: {type: integer}, leads: {type: integer}, inbox: {type: integer}}
+    TenantContactDraft:
+      type: object
+      required: [id, name, kind, owner, email, phone, dial, reason, link, text]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        kind: {type: string, enum: [collect, write]}
+        owner: {type: string, nullable: true}
+        email: {type: string, nullable: true}
+        phone: {type: string, nullable: true}
+        dial: {type: string, nullable: true}
+        reason: {type: string, nullable: true}
+        link: {type: string, nullable: true}
+        text: {type: string}

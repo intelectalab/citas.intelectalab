@@ -64,9 +64,10 @@ components:
   schemas:
     HomeMenu:
       type: object
-      required: [messages, comments, vouchers, photo]
+      required: [messages, chats_first, comments, vouchers, photo]
       properties:
         messages: {type: integer}
+        chats_first: {type: boolean}
         comments: {type: integer}
         vouchers: {type: integer}
         photo: {type: string, nullable: true}

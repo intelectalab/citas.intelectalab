@@ -114,6 +114,10 @@ class Subscriptions
     {
         $subscription = self::latest($tenantId);
 
+        if (!$subscription && DemoBusinesses::is($tenantId)) {
+            return ['state' => 'active', 'free' => true, 'ends_at' => null, 'grace_ends_at' => null];
+        }
+
         if (!$subscription) {
             return ['state' => 'none', 'ends_at' => null, 'grace_ends_at' => null];
         }

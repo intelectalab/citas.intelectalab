@@ -4,10 +4,12 @@ import { Fragment, type ReactNode } from 'react';
 import { ChevronDown, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { SOCIAL_ICONS, SOCIAL_NAMES, socialLink, telOf, type PublicInfo } from '@/features/booking/components/PublicBookingPage';
 import { WEEKDAYS, WEEK_ORDER, hoursText } from '@/features/marketplace/public/market';
+import SitePackages from './SitePackages';
+import { giftCardLink } from '@/features/gift-cards/chosen';
 import SiteReviewsBlock, { SiteStars } from './SiteReviewsBlock';
 import type { PublicSite, SiteSectionKey } from './types';
 
-const LINKS: Partial<Record<SiteSectionKey, string>> = { photos: 'Fotos', works: 'Trabajos', reviews: 'Comentarios', faq: 'Preguntas' };
+const LINKS: Partial<Record<SiteSectionKey, string>> = { packages: 'Paquetes', photos: 'Fotos', works: 'Trabajos', reviews: 'Comentarios', faq: 'Preguntas' };
 const TITLE = 'text-2xl font-black tracking-tight text-brand-ink @3xl:text-3xl';
 const WRAP = 'mx-auto max-w-6xl px-5';
 
@@ -141,6 +143,12 @@ export default function SiteView({ info, site, slug, booking, app, footer, previ
         </ul>
       </div>
     ),
+    packages: (
+      <div className="space-y-5" data-site-section="packages">
+        <h2 className={TITLE}>Paquetes</h2>
+        <SitePackages packages={site.packages} slug={slug} signup={info.portal_signup} demo={info.demo ?? false} preview={preview} />
+      </div>
+    ),
     reviews: <div data-site-section="reviews"><SiteReviewsBlock key={reviews?.items[0]?.id ?? 'none'} reviews={reviews} company={info.page.title} slug={slug} canAsk={site.can_ask_review ?? false} captchaKey={info.captcha_site_key ?? null} preview={preview} /></div>,
   };
 
@@ -202,6 +210,15 @@ export default function SiteView({ info, site, slug, booking, app, footer, previ
         ))}
         {!sections.includes('reviews') && site.can_ask_review && (
           <section id="reviews" className="bg-white"><div className={`${WRAP} py-10`}>{content.reviews}</div></section>
+        )}
+
+        {site.gift_cards && (
+          <section id="regalar" className="scroll-mt-16 bg-cta text-cta-on" data-site-gift-cards>
+            <div className={`${WRAP} flex flex-wrap items-center justify-between gap-4 py-8`}>
+              <div><h2 className="text-xl font-bold">Regala una gift card</h2><p className="text-sm">Elige el monto y le llega por correo el día que quieras.</p></div>
+              {preview ? <span className="rounded-xl bg-brand px-5 py-3 text-sm font-bold text-white">Regalar</span> : <a href={giftCardLink(slug, info.portal_signup)} className="rounded-xl bg-brand px-5 py-3 text-sm font-bold text-white hover:bg-brand-hover">Regalar</a>}
+            </div>
+          </section>
         )}
 
         <section id="ubicacion" className={`scroll-mt-16 ${middle.length % 2 ? 'bg-brand-tint' : 'bg-white'}`}>

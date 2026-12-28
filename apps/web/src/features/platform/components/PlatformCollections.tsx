@@ -33,9 +33,9 @@ const REASONS = ['No encontramos el abono en la cuenta.', 'El monto no coincide 
 
 const card = 'bg-white rounded-3xl border border-slate-200/80 shadow-xs';
 
-export default function PlatformCollections() {
+export default function PlatformCollections({ initialTab }: { initialTab?: string }) {
   const { refetchUser } = useAuth();
-  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('review');
+  const [tab, setTab] = useState<(typeof TABS)[number]['id']>(TABS.find((item) => item.id === initialTab)?.id ?? 'review');
   const [rows, setRows] = useState<TransferPayment[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [error, setError] = useState('');

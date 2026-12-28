@@ -264,6 +264,7 @@ describe('pantalla del asistente', function () {
             ->push(['model' => 'claude-sonnet-5-5', 'content' => [['type' => 'text', 'text' => 'OK']], 'stop_reason' => 'end_turn'])]);
 
         $this->as($this->co->owner)->putJson('/api/messaging/assistant', ['provider' => 'anthropic', 'api_key' => 'sk-ant-mala'])->assertStatus(422)->assertJsonValidationErrors('api_key');
+        $this->travel(1)->seconds();
         $res = $this->as($this->co->owner)->putJson('/api/messaging/assistant', ['provider' => 'anthropic', 'api_key' => 'sk-ant-buena-1234'])->assertOk()->json('ai');
 
         expect($res['own']['key_saved'])->toBe('••••••••1234')->and($res['own']['provider'])->toBe('anthropic')

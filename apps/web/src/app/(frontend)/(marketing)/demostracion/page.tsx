@@ -68,7 +68,7 @@ export default async function DemoPage() {
         </section>
       )}
 
-      <DemoTry types={business_types.map(({ slug, short_name, tagline, tones, examples, own_name }) => ({ slug, short_name, tagline, tones, examples, own_name }))} images={images} allowSignup={site.allow_signup} />
+      <DemoTry types={business_types.map(({ slug, short_name, tagline, tones, examples, own_name }) => ({ slug, short_name, tagline, tones, examples, own_name }))} images={images} allowSignup={site.allow_signup} examples={data?.examples} />
 
       {page && (page.prepare.length > 0 || page.faq.length > 0) && (
         <section className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20 grid grid-cols-1 lg:grid-cols-2 gap-12">

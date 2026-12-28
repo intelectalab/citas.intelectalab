@@ -20,7 +20,7 @@ type ShopCoupon = PortalSchemas['ShopCoupon'];
 export const shopPointsOff = (price: number, points: ShopData['points'] | null | undefined) =>
   points && points.can_redeem ? Math.round(Math.min(points.value, price) * 100) / 100 : 0;
 
-export default function PortalShop({ data, onPaid }: { data: ShopData; onPaid?: (name: string) => void }) {
+export default function PortalShop({ data, chosen = null, onPaid }: { data: ShopData; chosen?: string | null; onPaid?: (name: string) => void }) {
   const router = useRouter();
   const [branchId, setBranchId] = useState(data.branches.length === 1 ? data.branches[0].id : '');
   const [buying, setBuying] = useState<string | null>(null);
@@ -30,6 +30,7 @@ export default function PortalShop({ data, onPaid }: { data: ShopData; onPaid?: 
   const [coupons, setCoupons] = useState<Record<string, ShopCoupon>>({});
   const [checking, setChecking] = useState(false);
   const [usePoints, setUsePoints] = useState(false);
+  const packages = chosen ? [...data.packages].sort((a, b) => Number(b.id === chosen) - Number(a.id === chosen)) : data.packages;
   const applied = Object.keys(coupons).length > 0;
 
   const checkCoupon = async () => {
@@ -123,13 +124,14 @@ export default function PortalShop({ data, onPaid }: { data: ShopData; onPaid?: 
         {error && <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">{error}</p>}
       </div>
       <ul className="border-t border-slate-100 divide-y divide-slate-100">
-        {data.packages.map((pkg) => {
+        {packages.map((pkg) => {
           const base = coupons[pkg.id] ? coupons[pkg.id].total : pkg.price;
           const pointsOff = shopPointsOff(base, usePoints ? data.points : null);
           const toPay = Math.round((base - pointsOff) * 100) / 100;
 
           return (
-          <li key={pkg.id} className="px-5 py-4 space-y-2" data-shop-package={pkg.name}>
+          <li key={pkg.id} className={`px-5 py-4 space-y-2 ${pkg.id === chosen ? 'bg-brand-tint' : ''}`} data-shop-package={pkg.name} data-chosen={pkg.id === chosen || undefined}>
+            {pkg.id === chosen && <p role="status" className="text-xs font-bold text-brand-ink">Este es el paquete que elegiste</p>}
             <div className="flex items-start justify-between gap-3 max-sm:flex-col max-sm:gap-1">
               <div className="min-w-0">
                 <span className="block text-sm font-bold text-slate-800">{pkg.name}</span>

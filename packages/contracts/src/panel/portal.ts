@@ -362,6 +362,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/portal/gift-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gift cards a la venta y las que regaló el cliente */
+        get: operations["portalGiftCards"];
+        put?: never;
+        /** Compra una gift card y devuelve el link de pago */
+        post: operations["portalBuyGiftCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/gift-cards/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gift card que ve quien la recibe */
+        get: operations["publicGiftCard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/portal/shop": {
         parameters: {
             query?: never;
@@ -1136,6 +1171,64 @@ export interface components {
             terms_text: string;
             branch_ids: string[];
         };
+        PortalGiftCards: {
+            offer: {
+                currency: string;
+                amounts: number[];
+                free: boolean;
+                min: number;
+                max: number;
+                validity_days: number;
+                refund_days: number;
+                hold_hours: number;
+                today: string;
+                last_day: string;
+            } | null;
+            sender_name: string;
+            bought: components["schemas"]["PortalBoughtGiftCard"][];
+        };
+        PortalBoughtGiftCard: {
+            id: string;
+            amount: number;
+            recipient_name: string | null;
+            recipient_email: string | null;
+            message: string | null;
+            /** @enum {string} */
+            state: "scheduled" | "sending" | "sent" | "failed" | "blocked" | "cancelled";
+            deliver_at: string;
+            delivered_at: string | null;
+            expires_at: string | null;
+            can_resend: boolean;
+        };
+        PublicGiftCard: {
+            /** @enum {string} */
+            state: "ready" | "waiting" | "used" | "expired" | "blocked" | "cancelled";
+            company: {
+                name: string;
+                slug: string;
+                primary: string;
+                accent: string;
+                colors: {
+                    primary: string;
+                    accent: string;
+                    menu: string;
+                    soft: string;
+                    pair: boolean;
+                    font?: string;
+                };
+                logo: string | null;
+            };
+            sender: string | null;
+            recipient: string | null;
+            message: string | null;
+            amount: number;
+            balance: number | null;
+            currency: string;
+            code: string | null;
+            usable_from: string | null;
+            expires_at: string | null;
+            can_book: boolean;
+        };
         ShopData: {
             packages: components["schemas"]["ShopPackage"][];
             branches: {
@@ -1833,6 +1926,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortalMessage"];
+                };
+            };
+        };
+    };
+    portalGiftCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gift cards a la venta y las que regaló el cliente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalGiftCards"];
+                };
+            };
+        };
+    };
+    portalBuyGiftCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compra una gift card y devuelve el link de pago */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopPurchase"];
+                };
+            };
+        };
+    };
+    publicGiftCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gift card que ve quien la recibe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGiftCard"];
                 };
             };
         };

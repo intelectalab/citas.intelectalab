@@ -153,12 +153,16 @@ class CampaignController extends Controller
         $coupon = $campaign->coupon_id ? DB::table('coupons')->where('id', $campaign->coupon_id)->first(['id', 'code', 'description']) : null;
         $target = Campaigns::target($campaign);
         $results = $withResults && in_array($campaign->status, ['sending', 'sent'], true) ? $this->results($tenant, $campaign) : null;
+        $pending = (int) ($results['pending'] ?? 0);
+        $resumes = $pending > 0 ? Campaigns::resumesAt($tenant, $campaign) : null;
+        $state = $campaign->status === 'sent' && $pending > 0 ? 'sending' : $campaign->status;
 
         return [
             'id'           => $campaign->id,
             'name'         => $campaign->name,
             'status'       => $campaign->status,
-            'status_label' => Campaigns::STATUS_LABELS[$campaign->status] ?? $campaign->status,
+            'status_label' => $resumes ? 'Por salir' : (Campaigns::STATUS_LABELS[$state] ?? $state),
+            'resumes_at'   => $resumes?->toIso8601String(),
             'segment'      => $segment,
             'channel'      => $campaign->channel ?: 'email',
             'channel_label' => Campaigns::CHANNELS[$campaign->channel] ?? 'Correo',
@@ -932,6 +936,10 @@ class CampaignController extends Controller
             return redirect()->away(Campaigns::unsubscribeUrl($recipient));
         }
 
+        if ($platform = \App\Support\PlatformGrowth\Unsubscribe::handle($recipient, null)) {
+            return response()->json($platform);
+        }
+
         $row = $this->recipientForUnsubscribe($recipient);
         abort_unless($row, 404, 'Este enlace no es válido o ya no existe.');
 
@@ -940,6 +948,10 @@ class CampaignController extends Controller
 
     public function unsubscribe(string $recipient)
     {
+        if ($platform = \App\Support\PlatformGrowth\Unsubscribe::handle($recipient, false)) {
+            return response()->json($platform);
+        }
+
         $row = $this->recipientForUnsubscribe($recipient);
         abort_unless($row, 404, 'Este enlace no es válido o ya no existe.');
 
@@ -950,6 +962,10 @@ class CampaignController extends Controller
 
     public function resubscribe(string $recipient)
     {
+        if ($platform = \App\Support\PlatformGrowth\Unsubscribe::handle($recipient, true)) {
+            return response()->json($platform);
+        }
+
         $row = $this->recipientForUnsubscribe($recipient);
         abort_unless($row !== null, 404, 'Este enlace no es válido o ya no existe.');
         abort_unless($this->unsubscribeState($row)['can_undo'], 422, 'Desde este enlace ya no se puede deshacer. Pídelo en la sede o desde tu portal.');

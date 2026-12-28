@@ -504,6 +504,10 @@ export interface components {
             offers: {
                 [key: string]: components["schemas"]["CancelOffer"];
             };
+            gift_cards: {
+                count: number;
+                amount: number;
+            };
             effective_at: string;
             discount: {
                 percent: number;
@@ -531,6 +535,11 @@ export interface components {
             note: string | null;
         };
         PlanAddonsInfo: {
+            courtesies?: {
+                module: string;
+                name: string;
+                ends_on: string;
+            }[];
             pending?: {
                 id: string;
                 name: string;

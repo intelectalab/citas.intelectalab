@@ -88,7 +88,7 @@ describe('referidos entre clientes (177)', function () {
 
 describe('gift cards (178 a 180)', function () {
     it('ampliar y anular piden el motivo y lo guardan', function () {
-        $this->as($this->co->owner)->postJson('/api/loyalty/gift-cards', ['initial_amount' => 100, 'code' => 'MOTIVO-1'])->assertOk();
+        $this->as($this->co->owner)->postJson('/api/loyalty/gift-cards', ['reason' => 'Motivo de prueba', 'initial_amount' => 100, 'code' => 'MOTIVO-1'])->assertOk();
         $gc = DB::table('gift_cards')->where('tenant_id', $this->co->tenant->id)->first();
 
         $this->as($this->co->owner)->postJson("/api/loyalty/gift-cards/{$gc->id}/extend", ['days' => 30])->assertStatus(422)->assertJsonValidationErrors('reason');

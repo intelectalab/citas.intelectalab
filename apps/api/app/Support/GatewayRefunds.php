@@ -273,6 +273,9 @@ class GatewayRefunds
                 abort(409, 'La venta cambió mientras se preparaba la devolución. Vuelve a abrirla y revisa el monto.');
             }
 
+            DB::table('gift_cards')->where('sale_id', $sale->id)->lockForUpdate()->get(['id']);
+            abort_if(Loyalty::usedFromSale($sale->id) > 0 && round((float) $data['amount'], 2) > round((float) $fresh->paid - Loyalty::usedFromSale($sale->id), 2) + 0.001, 409, 'La gift card de esta venta se acaba de usar. Vuelve a abrir la venta y revisa el monto.');
+
             $parts = self::allocate($tenant, $fresh, round(array_sum(array_column($parts, 'amount')), 2));
             $operation = (string) Str::uuid();
 

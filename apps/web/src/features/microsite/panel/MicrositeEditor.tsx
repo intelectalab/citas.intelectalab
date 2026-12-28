@@ -29,6 +29,7 @@ const SCREENS: Partial<Record<SiteSectionKey, { href: string; label: string }>> 
   photos: { href: '/marketplace#marketplace-photos', label: 'Agregar' },
   works: { href: '/works', label: 'Ver' },
   reviews: { href: '/surveys', label: 'Ver' },
+  packages: { href: '/packages', label: 'Ver' },
 };
 
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -38,7 +39,7 @@ function previewOffer(offer: SiteConfig['offer']) {
 }
 
 export default function MicrositeEditor() {
-  const { can } = useAuth();
+  const { can, hasModule } = useAuth();
   const vocab = useVocabulary();
   const canEdit = can('settings.edit');
   const canPhotos = can('marketplace.edit');
@@ -72,7 +73,8 @@ export default function MicrositeEditor() {
 
   const info = data.info as unknown as PublicInfo;
   const site = draft ?? data.site;
-  const rows = site.sections.filter((section) => section.key !== 'packages');
+  const rows = site.sections.filter((section) => section.key !== 'packages' || hasModule('packages'));
+  const hidden = site.sections.filter((section) => !rows.includes(section));
   const content = { ...data.preview, about: site.about, faq: site.faq };
   const names: Record<SiteSectionKey, string> = { ...SECTION_NAMES, team: vocab.pros };
   const count: Partial<Record<SiteSectionKey, string>> = {
@@ -81,6 +83,7 @@ export default function MicrositeEditor() {
     photos: `${data.photos.length} de ${data.photos_limit}`,
     works: `${data.works_count} ${data.works_count === 1 ? 'publicada' : 'publicadas'}`,
     reviews: `${data.reviews_count} ${data.reviews_count === 1 ? 'visible' : 'visibles'}`,
+    packages: data.preview.packages.length ? `${data.preview.packages.length} con venta en línea` : 'Ninguno se vende en línea: actívalo en el paquete y ten el pago en línea encendido',
     faq: site.faq.length ? `${site.faq.length} ${site.faq.length === 1 ? 'pregunta' : 'preguntas'}` : 'Falta escribirlas',
   };
 
@@ -118,7 +121,7 @@ export default function MicrositeEditor() {
     [next[index], next[index + step]] = [next[index + step], next[index]];
     focusOn.current = { key: rows[index].key, step };
     setAnnounced(`${names[rows[index].key]} pasó al lugar ${index + step + 1} de ${rows.length}.`);
-    saveSections([...next, ...site.sections.filter((section) => section.key === 'packages')], `move-${rows[index].key}`);
+    saveSections([...next, ...hidden], `move-${rows[index].key}`);
   };
 
   const close = () => { setEditing(null); setDraft(null); };

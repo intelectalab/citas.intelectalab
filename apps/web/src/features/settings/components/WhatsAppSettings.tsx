@@ -206,7 +206,7 @@ export default function WhatsAppSettings({ canSave, onDirtyChange }: { canSave: 
           <>
             <WhatsAppConnection canSave={canSave} version={version} onChange={reload} />
 
-            {canSave && (
+            {canSave && data.manual_allowed && (
               <button type="button" data-wa-manual onClick={() => { setManual(true); setNotice(''); setError(''); }} className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors">
                 <Settings2 size={14} /> {savedProvider === 'none' ? 'Conectar con claves o probar sin enviar' : 'Cambiar la forma de conexión'}
               </button>

@@ -27,6 +27,7 @@ export interface GuestBooking {
   privacyHtml: string | null;
   marketingText?: string | null;
   portalSignup: boolean;
+  demo?: boolean;
   channel?: string | null;
   captchaSiteKey?: string | null;
   onStart?: () => void;
@@ -468,7 +469,7 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, pres
       <section className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-8 text-center space-y-4" data-booking-done>
         <span className="w-14 h-14 mx-auto rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center"><Check size={28} /></span>
         <div className="space-y-1">
-          <h2 className="text-xl font-black text-brand-ink">{isReschedule ? '¡Listo! Cambiamos tu cita' : '¡Tu cita está reservada!'}</h2>
+          <h2 className="text-xl font-black text-brand-ink">{isReschedule ? '¡Listo! Cambiamos tu cita' : guest?.demo ? 'Así se vería tu reserva' : '¡Tu cita está reservada!'}</h2>
           <p className="text-sm text-slate-600 first-letter:uppercase">
             {formatDate(dateOf(done.starts_at))}, a las {timeOf(done.starts_at)}
           </p>
@@ -498,7 +499,9 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, pres
             {done.video_url ? 'Ya tienes el enlace de la videollamada en el portal, en "Mis citas".' : 'El enlace de la videollamada te llegará antes de la cita y lo verás en el portal, en "Mis citas".'}
           </p>
         )}
-        {guest ? (
+        {guest?.demo ? (
+          <p className="text-sm text-slate-700 bg-slate-50 border border-slate-200/70 rounded-xl px-4 py-3" data-demo-done>Es un negocio de ejemplo: la reserva no se guardó y no enviamos ningún mensaje.</p>
+        ) : guest ? (
           <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200/70 rounded-xl px-4 py-3 space-y-1.5 text-left" data-guest-done>
             <p>
               {done.status === 'confirmed' ? 'Tu cita quedó confirmada.' : 'Tu cita quedó pendiente: la sede la confirmará o podrás confirmarla tú desde el portal.'}
@@ -522,11 +525,11 @@ export default function BookingFlow({ overview, catalog, reschedule, guest, pres
         {guest ? (
           <div className="flex flex-wrap justify-center gap-2">
             <a
-              href="/login"
+              href={guest.demo ? '/demostracion' : '/login'}
               data-action="go-portal"
               className="px-5 py-2.5 text-sm font-bold bg-brand text-white rounded-xl hover:bg-brand-hover transition-colors"
             >
-              Entrar al portal
+              {guest.demo ? 'Volver a la demostración' : 'Entrar al portal'}
             </a>
             <button
               type="button"

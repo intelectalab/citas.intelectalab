@@ -12,6 +12,7 @@ use App\Support\HealthData;
 use App\Support\Microsite;
 use App\Support\PhotoFiles;
 use App\Support\Rls;
+use App\Support\RuleCatalog;
 use App\Support\WorkPhotos;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +53,7 @@ class WorkPhotoController extends Controller
             'max'       => WorkPhotos::MAX,
             'public_limit' => WorkPhotos::PUBLIC_LIMIT,
             'sensitive' => HealthData::sensitive($tenant),
+            'can_publish' => $this->publishes($request, $tenant),
             'own_professional_id' => $own !== null && Str::isUuid($own) ? $own : null,
             'site_active' => Microsite::live($tenant),
             'professionals' => $this->professionals($request, $tenant),
@@ -100,6 +102,11 @@ class WorkPhotoController extends Controller
         }
     }
 
+    private function publishes(Request $request, Tenant $tenant): bool
+    {
+        return Access::ownProfessionalId($request->user()) === null || (bool) RuleCatalog::value($tenant, 'booking.staff_photos');
+    }
+
     private function permission(Request $request, Tenant $tenant, array $row, ?object $before): array
     {
         $consent = (bool) $row['consent'];
@@ -111,6 +118,10 @@ class WorkPhotoController extends Controller
 
         if ($published && $row['customer_id'] === null && HealthData::sensitive($tenant)) {
             throw ValidationException::withMessages(['customer_id' => WorkPhotos::NEEDS_CUSTOMER]);
+        }
+
+        if ($published && !$before?->published && !$this->publishes($request, $tenant)) {
+            throw ValidationException::withMessages(['published' => 'En tu negocio, las fotos las publica otra persona. Guárdala sin publicar.']);
         }
 
         $samePerson = $before && $before->consent && $before->customer_id === $row['customer_id'];

@@ -1,0 +1,905 @@
+openapi: 3.0.3
+info:
+  title: ErpSaas - Bandeja, campañas y automatizaciones de la plataforma
+  version: 1.0.0
+  description: Lo que la plataforma conversa y envía a sus interesados y a los dueños de los negocios. Los tipos se generan con npm run contracts en la raíz.
+servers:
+  - url: /api
+paths:
+  /admin/inbox:
+    get:
+      operationId: getAdminInbox
+      summary: Conversaciones de la plataforma con filtros y cantidades
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformInbox'}}}}
+  /admin/inbox/waiting:
+    get:
+      operationId: getAdminInboxWaiting
+      summary: Conversaciones sin responder, para el inicio de la consola
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/WaitingConversations'}}}}
+  /admin/inbox/options:
+    get:
+      operationId: getAdminInboxOptions
+      summary: Plantillas aprobadas y rubros
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformInboxOptions'}}}}
+  /admin/inbox/settings:
+    get:
+      operationId: getAdminInboxSettings
+      summary: Categorías, respuestas rápidas y reparto
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformInboxSettings'}}}}
+    put:
+      operationId: putAdminInboxSettings
+      summary: Guarda categorías, respuestas rápidas y reparto
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformInboxSettings'}}}}
+  /admin/inbox/switches:
+    put:
+      operationId: putAdminInboxSwitches
+      summary: Enciende o apaga las propuestas de la IA y los envíos
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformInboxSettings'}}}}
+  /admin/inbox/channels:
+    get:
+      operationId: getAdminInboxChannels
+      summary: Por dónde se reciben mensajes
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformChannels'}}}}
+  /admin/inbox/channels/meta:
+    put:
+      operationId: putAdminInboxChannelsMeta
+      summary: Guarda la página de Facebook e Instagram
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformChannels'}}}}
+    delete:
+      operationId: deleteAdminInboxChannelsMeta
+      summary: Quita la página
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformChannels'}}}}
+  /admin/inbox/channels/meta/test:
+    post:
+      operationId: postAdminInboxChannelsMetaTest
+      summary: Prueba la conexión con Meta
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformChannels'}}}}
+  /admin/inbox/{thread}:
+    get:
+      operationId: getAdminInboxThread
+      summary: Una conversación con sus mensajes y notas
+      parameters:
+        - {in: path, name: thread, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformThread'}}}}
+    put:
+      operationId: putAdminInboxThread
+      summary: Cambia estado, responsable, categoría, IA o ficha
+      parameters:
+        - {in: path, name: thread, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformThread'}}}}
+  /admin/inbox/{thread}/messages:
+    post:
+      operationId: postAdminInboxThreadMessages
+      summary: Responde como persona del equipo
+      parameters:
+        - {in: path, name: thread, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '201': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformThread'}}}}
+  /admin/inbox/{thread}/suggestion:
+    post:
+      operationId: postAdminInboxThreadSuggestion
+      summary: La IA propone una respuesta; no la envía
+      parameters:
+        - {in: path, name: thread, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformSuggestion'}}}}
+  /admin/inbox/{thread}/lead:
+    post:
+      operationId: postAdminInboxThreadLead
+      summary: Crea la ficha del interesado en el CRM
+      parameters:
+        - {in: path, name: thread, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '201': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformThread'}}}}
+  /admin/inbox/{thread}/notes:
+    post:
+      operationId: postAdminInboxThreadNotes
+      summary: Nota que solo ve el equipo
+      parameters:
+        - {in: path, name: thread, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '201': {description: Listo, content: {application/json: {schema: {$ref: './mensajes.yaml#/components/schemas/ConversationNote'}}}}
+  /web/chat/messages:
+    get:
+      operationId: getWebChatMessages
+      summary: Mensajes del chat del sitio de quien trae su clave
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/SiteChatMessages'}}}}
+    post:
+      operationId: postWebChatMessages
+      summary: Escribe en el chat del sitio
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '201': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/SiteChatMessages'}}}}
+  /admin/platform-campaigns:
+    get:
+      operationId: getAdminPlatformCampaigns
+      summary: Campañas, cifras del mes e ideas
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformCampaigns'}}}}
+    post:
+      operationId: postAdminPlatformCampaigns
+      summary: Crea el borrador
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '201': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformCampaign'}}}}
+  /admin/platform-campaigns/options:
+    get:
+      operationId: getAdminPlatformCampaignsOptions
+      summary: Objetivos, grupos, condiciones y plantillas
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformCampaignOptions'}}}}
+  /admin/platform-campaigns/audience:
+    post:
+      operationId: postAdminPlatformCampaignsAudience
+      summary: Cuántos la reciben, quiénes no y el costo
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformAudience'}}}}
+  /admin/platform-campaigns/{platformCampaign}:
+    get:
+      operationId: getAdminPlatformCampaignsPlatformCampaign
+      summary: Una campaña con sus resultados
+      parameters:
+        - {in: path, name: platformCampaign, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformCampaign'}}}}
+    put:
+      operationId: putAdminPlatformCampaignsPlatformCampaign
+      summary: Guarda el borrador
+      parameters:
+        - {in: path, name: platformCampaign, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformCampaign'}}}}
+    delete:
+      operationId: deleteAdminPlatformCampaignsPlatformCampaign
+      summary: Borra un borrador
+      parameters:
+        - {in: path, name: platformCampaign, required: true, schema: {type: string}}
+      responses:
+        '204': {description: Listo}
+  /admin/platform-campaigns/{platformCampaign}/recipients:
+    get:
+      operationId: getAdminPlatformCampaignsPlatformCampaignRecipients
+      summary: Qué pasó con cada persona
+      parameters:
+        - {in: path, name: platformCampaign, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/CampaignRecipients'}}}}
+  /admin/platform-campaigns/{platformCampaign}/send:
+    post:
+      operationId: postAdminPlatformCampaignsPlatformCampaignSend
+      summary: Envía o programa; 409 si el costo cambió
+      parameters:
+        - {in: path, name: platformCampaign, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformCampaign'}}}}
+  /admin/platform-campaigns/{platformCampaign}/test:
+    post:
+      operationId: postAdminPlatformCampaignsPlatformCampaignTest
+      summary: Envía una prueba a quien la pide
+      parameters:
+        - {in: path, name: platformCampaign, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/GrowthMessage'}}}}
+  /admin/platform-campaigns/{platformCampaign}/cancel:
+    post:
+      operationId: postAdminPlatformCampaignsPlatformCampaignCancel
+      summary: Detiene lo que no salió
+      parameters:
+        - {in: path, name: platformCampaign, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformCampaign'}}}}
+  /admin/platform-campaigns/{platformCampaign}/duplicate:
+    post:
+      operationId: postAdminPlatformCampaignsPlatformCampaignDuplicate
+      summary: Copia como borrador
+      parameters:
+        - {in: path, name: platformCampaign, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '201': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformCampaign'}}}}
+  /admin/platform-campaigns/{platformCampaign}/resend:
+    post:
+      operationId: postAdminPlatformCampaignsPlatformCampaignResend
+      summary: Reenvía una vez a quien no la leyó
+      parameters:
+        - {in: path, name: platformCampaign, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '201': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformCampaign'}}}}
+  /admin/platform-automations:
+    get:
+      operationId: getAdminPlatformAutomations
+      summary: Automatizaciones, cifras y plantillas
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformAutomations'}}}}
+    post:
+      operationId: postAdminPlatformAutomations
+      summary: Crea una, apagada
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '201': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformAutomation'}}}}
+  /admin/platform-automations/options:
+    get:
+      operationId: getAdminPlatformAutomationsOptions
+      summary: Inicios, pasos y datos para el mensaje
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformAutomationOptions'}}}}
+  /admin/platform-automations/estimate:
+    post:
+      operationId: postAdminPlatformAutomationsEstimate
+      summary: Costo aproximado del mes
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/AutomationEstimate'}}}}
+  /admin/platform-automations/{platformAutomation}:
+    get:
+      operationId: getAdminPlatformAutomationsPlatformAutomation
+      summary: Una automatización con sus pasos
+      parameters:
+        - {in: path, name: platformAutomation, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformAutomation'}}}}
+    put:
+      operationId: putAdminPlatformAutomationsPlatformAutomation
+      summary: Guarda, enciende o apaga
+      parameters:
+        - {in: path, name: platformAutomation, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformAutomation'}}}}
+    delete:
+      operationId: deleteAdminPlatformAutomationsPlatformAutomation
+      summary: Borra la automatización
+      parameters:
+        - {in: path, name: platformAutomation, required: true, schema: {type: string}}
+      responses:
+        '204': {description: Listo}
+  /admin/platform-automations/{platformAutomation}/test:
+    post:
+      operationId: postAdminPlatformAutomationsPlatformAutomationTest
+      summary: Envía un paso de prueba a quien lo pide
+      parameters:
+        - {in: path, name: platformAutomation, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: Listo, content: {application/json: {schema: {$ref: '#/components/schemas/GrowthMessage'}}}}
+components:
+  schemas:
+    InboxNamed:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+    InboxLead:
+      type: object
+      required: [id, name, business, stage_label]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        business: {type: string, nullable: true}
+        stage_label: {type: string}
+    InboxLast:
+      type: object
+      required: [body, direction, status]
+      properties:
+        body: {type: string}
+        direction: {type: string, enum: [in, out]}
+        status: {type: string}
+    PlatformConversation:
+      type: object
+      required: [id, channel, channel_label, contact_name, phone, email, status, status_label, handoff_reason, unread, window_open, window_ends_at, last_inbound_at, last_message_at, source, source_label, source_detail, category_suggested, category, assignee, ai_enabled, lead, tenant, last]
+      properties:
+        id: {type: string}
+        channel: {type: string, enum: [whatsapp, instagram, messenger, web]}
+        channel_label: {type: string}
+        contact_name: {type: string, nullable: true}
+        phone: {type: string}
+        email: {type: string, nullable: true}
+        status: {type: string, enum: [open, needs_human, closed]}
+        status_label: {type: string}
+        handoff_reason: {type: string, nullable: true}
+        unread: {type: integer}
+        window_open: {type: boolean}
+        window_ends_at: {type: string, nullable: true}
+        last_inbound_at: {type: string, nullable: true}
+        last_message_at: {type: string, nullable: true}
+        source: {type: string}
+        source_label: {type: string}
+        source_detail: {allOf: [{$ref: '#/components/schemas/PlatformConversationSource'}], nullable: true}
+        category_suggested: {type: boolean}
+        category: {allOf: [{$ref: '#/components/schemas/PlatformCategory'}], nullable: true}
+        assignee: {allOf: [{$ref: '#/components/schemas/InboxNamed'}], nullable: true}
+        ai_enabled: {type: boolean}
+        lead: {allOf: [{$ref: '#/components/schemas/InboxLead'}], nullable: true}
+        tenant: {allOf: [{$ref: '#/components/schemas/InboxNamed'}], nullable: true}
+        last: {allOf: [{$ref: '#/components/schemas/InboxLast'}], nullable: true}
+    PlatformConversationSource:
+      type: object
+      properties:
+        headline: {type: string, nullable: true}
+        source_url: {type: string, nullable: true}
+        source_id: {type: string, nullable: true}
+    PlatformCategory:
+      type: object
+      required: [id, name, color, is_complaint]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        color: {type: string}
+        is_complaint: {type: boolean}
+    InboxCounts:
+      type: object
+      required: [all, mine, unassigned, unanswered, closed]
+      properties:
+        all: {type: integer}
+        mine: {type: integer}
+        unassigned: {type: integer}
+        unanswered: {type: integer}
+        closed: {type: integer}
+    PlatformInbox:
+      type: object
+      required: [conversations, counts, next_cursor]
+      properties:
+        conversations: {type: array, items: {$ref: '#/components/schemas/PlatformConversation'}}
+        counts: {$ref: '#/components/schemas/InboxCounts'}
+        next_cursor: {type: string, nullable: true}
+        settings: {$ref: '#/components/schemas/PlatformInboxSettings'}
+    PlatformInboxMessage:
+      type: object
+      required: [id, direction, body, template, status, status_label, by, by_assistant, error, at]
+      properties:
+        id: {type: string}
+        direction: {type: string, enum: [in, out]}
+        body: {type: string}
+        template: {type: string, nullable: true}
+        status: {type: string, enum: [received, queued, sent, simulated, delivered, read, failed, not_sent]}
+        status_label: {type: string}
+        by: {type: string, nullable: true}
+        by_assistant: {type: boolean}
+        error: {type: string, nullable: true}
+        at: {type: string, nullable: true}
+    ContactLead:
+      type: object
+      required: [id, name, business, stage, stage_label]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        business: {type: string, nullable: true}
+        stage: {type: string}
+        stage_label: {type: string}
+        business_type_name: {type: string, nullable: true}
+        interest: {type: string, nullable: true}
+        interest_label: {type: string, nullable: true}
+        owner_name: {type: string, nullable: true}
+    ContactTenant:
+      type: object
+      required: [id, name, plan]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        plan: {type: string, nullable: true}
+    ContactMatch:
+      type: object
+      required: [kind, id, name, detail]
+      properties:
+        kind: {type: string, enum: [lead, tenant]}
+        id: {type: string}
+        name: {type: string}
+        detail: {type: string}
+    PlatformContact:
+      type: object
+      required: [lead, tenant, matches]
+      properties:
+        lead: {allOf: [{$ref: '#/components/schemas/ContactLead'}], nullable: true}
+        tenant: {allOf: [{$ref: '#/components/schemas/ContactTenant'}], nullable: true}
+        matches: {type: array, items: {$ref: '#/components/schemas/ContactMatch'}}
+    PlatformConversationDetail:
+      allOf:
+        - {$ref: '#/components/schemas/PlatformConversation'}
+        - type: object
+          required: [contact]
+          properties:
+            contact: {$ref: '#/components/schemas/PlatformContact'}
+    PlatformThread:
+      type: object
+      required: [conversation, messages, notes]
+      properties:
+        conversation: {$ref: '#/components/schemas/PlatformConversationDetail'}
+        messages: {type: array, items: {$ref: '#/components/schemas/PlatformInboxMessage'}}
+        notes: {type: array, items: {$ref: './mensajes.yaml#/components/schemas/ConversationNote'}}
+        sent: {type: boolean}
+        message: {type: string, nullable: true}
+        lead_id: {type: string}
+    PlatformSuggestion:
+      type: object
+      required: [text, handoff, reason]
+      properties:
+        text: {type: string, nullable: true}
+        handoff: {type: boolean}
+        reason: {type: string, nullable: true}
+    InboxLimits:
+      type: object
+      required: [categories, quick_replies, rules]
+      properties:
+        categories: {type: integer}
+        quick_replies: {type: integer}
+        rules: {type: integer}
+    InboxLinksEmpty:
+      type: object
+      required: [microsite, qr]
+      properties:
+        microsite: {type: string, nullable: true}
+        qr: {type: string, nullable: true}
+    PlatformInboxSettings:
+      type: object
+      required: [categories, quick_replies, rules, share, shares, sources, channels, team, colors, limits, links, can_edit, ai, ai_ready, sending]
+      properties:
+        categories: {type: array, items: {$ref: '#/components/schemas/PlatformCategory'}}
+        quick_replies: {type: array, items: {$ref: './mensajes.yaml#/components/schemas/QuickReply'}}
+        rules: {type: array, items: {$ref: './mensajes.yaml#/components/schemas/ConversationRule'}}
+        share: {type: string, enum: [turns, least, none]}
+        shares: {type: array, items: {$ref: './mensajes.yaml#/components/schemas/InboxChoice'}}
+        sources: {type: array, items: {$ref: './mensajes.yaml#/components/schemas/InboxChoice'}}
+        channels: {type: array, items: {$ref: './mensajes.yaml#/components/schemas/InboxChoice'}}
+        team: {type: array, items: {$ref: '#/components/schemas/InboxNamed'}}
+        colors: {type: array, items: {type: string}}
+        limits: {$ref: '#/components/schemas/InboxLimits'}
+        links: {$ref: '#/components/schemas/InboxLinksEmpty'}
+        can_edit: {type: boolean}
+        ai: {type: boolean}
+        ai_ready: {type: boolean}
+        sending: {type: boolean}
+    PlatformTemplate:
+      type: object
+      required: [name, language, body, params]
+      properties:
+        name: {type: string}
+        language: {type: string}
+        body: {type: string}
+        params: {type: integer}
+        category: {type: string}
+    PlatformInboxOptions:
+      type: object
+      required: [whatsapp, templates, business_types]
+      properties:
+        whatsapp: {type: boolean}
+        templates: {type: array, items: {$ref: '#/components/schemas/PlatformTemplate'}}
+        business_types: {type: array, items: {$ref: './mensajes.yaml#/components/schemas/InboxChoice'}}
+    ChannelWhatsApp:
+      type: object
+      required: [enabled, receives, phone, provider]
+      properties:
+        enabled: {type: boolean}
+        receives: {type: boolean}
+        phone: {type: string, nullable: true}
+        provider: {type: string, nullable: true}
+    ChannelMeta:
+      type: object
+      required: [connected, page_id, instagram_id, page_name, token_saved, app_secret_saved, shared_secret, verify_token, tested_at, test_ok, test_message, webhook_url]
+      properties:
+        connected: {type: boolean}
+        page_id: {type: string}
+        instagram_id: {type: string, nullable: true}
+        page_name: {type: string, nullable: true}
+        token_saved: {type: string, nullable: true}
+        app_secret_saved: {type: string, nullable: true}
+        shared_secret: {type: boolean}
+        verify_token: {type: string, nullable: true}
+        tested_at: {type: string, nullable: true}
+        test_ok: {type: boolean, nullable: true}
+        test_message: {type: string, nullable: true}
+        webhook_url: {type: string}
+    ChannelWeb:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+    PlatformChannels:
+      type: object
+      required: [whatsapp, meta, web]
+      properties:
+        whatsapp: {$ref: '#/components/schemas/ChannelWhatsApp'}
+        meta: {$ref: '#/components/schemas/ChannelMeta'}
+        web: {$ref: '#/components/schemas/ChannelWeb'}
+    WaitingConversation:
+      type: object
+      required: [id, name, channel, channel_label, assigned_to, waiting_since]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        channel: {type: string}
+        channel_label: {type: string}
+        assigned_to: {type: string, nullable: true}
+        waiting_since: {type: string, nullable: true}
+    WaitingConversations:
+      type: object
+      required: [total, items]
+      properties:
+        total: {type: integer}
+        items: {type: array, items: {$ref: '#/components/schemas/WaitingConversation'}}
+    SiteChatMessage:
+      type: object
+      required: [id, from, name, text, at]
+      properties:
+        id: {type: string}
+        from: {type: string, enum: [me, bot, team]}
+        name: {type: string, nullable: true}
+        text: {type: string}
+        at: {type: string, nullable: true}
+    SiteChatMessages:
+      type: object
+      required: [messages]
+      properties:
+        messages: {type: array, items: {$ref: '#/components/schemas/SiteChatMessage'}}
+    GrowthResults:
+      type: object
+      required: [sent, read, failed, skipped, pending, replied, sales, cost]
+      properties:
+        sent: {type: integer}
+        read: {type: integer}
+        failed: {type: integer}
+        skipped: {type: integer}
+        pending: {type: integer}
+        replied: {type: integer}
+        sales: {type: integer}
+        cost: {type: string}
+    GrowthTemplate:
+      type: object
+      required: [name, language, params]
+      properties:
+        name: {type: string}
+        language: {type: string}
+        params: {type: array, items: {type: string}}
+    CampaignVariant:
+      type: object
+      properties:
+        subject: {type: string}
+        body: {type: string}
+        whatsapp: {$ref: '#/components/schemas/GrowthTemplate'}
+    VariantResult:
+      type: object
+      required: [key, sent, read]
+      properties:
+        key: {type: string, enum: [a, b]}
+        sent: {type: integer}
+        read: {type: integer}
+    ResendState:
+      type: object
+      required: [can, unread, reason]
+      properties:
+        can: {type: boolean}
+        unread: {type: integer}
+        reason: {type: string, nullable: true}
+    PlatformCampaign:
+      type: object
+      required: [id, name, goal, channel, channel_label, group, group_label, conditions, recent_days, status, status_label, scheduled_at, sent_at, created_at, results, blocked, editable, resent_from]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        goal: {type: string, nullable: true}
+        channel: {type: string, enum: [whatsapp, email]}
+        channel_label: {type: string}
+        group: {type: string}
+        group_label: {type: string}
+        conditions: {type: array, items: {$ref: './automatizaciones.yaml#/components/schemas/CustomerCondition'}}
+        recent_days: {type: integer}
+        status: {type: string, enum: [draft, scheduled, sending, sent, cancelled, blocked]}
+        status_label: {type: string}
+        scheduled_at: {type: string, nullable: true}
+        sent_at: {type: string, nullable: true}
+        created_at: {type: string, nullable: true}
+        results: {allOf: [{$ref: '#/components/schemas/GrowthResults'}], nullable: true}
+        blocked: {type: string, nullable: true}
+        editable: {type: boolean}
+        resent_from: {type: string, nullable: true}
+        subject: {type: string}
+        body: {type: string}
+        whatsapp: {allOf: [{$ref: '#/components/schemas/GrowthTemplate'}], nullable: true}
+        variant_b: {allOf: [{$ref: '#/components/schemas/CampaignVariant'}], nullable: true}
+        ab_winner: {type: string, nullable: true}
+        ab_decide_at: {type: string, nullable: true}
+        comparison: {type: array, items: {$ref: '#/components/schemas/VariantResult'}, nullable: true}
+        resend: {$ref: '#/components/schemas/ResendState'}
+    CampaignMonth:
+      type: object
+      required: [sent, read, replied, sales, cost, currency]
+      properties:
+        sent: {type: integer}
+        read: {type: integer}
+        replied: {type: integer}
+        sales: {type: integer}
+        cost: {type: string}
+        currency: {type: string}
+    CampaignIdea:
+      type: object
+      required: [key, label, hint, count]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        hint: {type: string}
+        count: {type: integer}
+    PlatformCampaigns:
+      type: object
+      required: [data, total, page, pages, month, ideas, sending]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/PlatformCampaign'}}
+        total: {type: integer}
+        page: {type: integer}
+        pages: {type: integer}
+        month: {$ref: '#/components/schemas/CampaignMonth'}
+        ideas: {type: array, items: {$ref: '#/components/schemas/CampaignIdea'}}
+        sending: {type: boolean}
+    PlatformGoal:
+      type: object
+      required: [key, label, hint, group, conditions, count]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        hint: {type: string}
+        group: {type: string}
+        conditions: {type: array, items: {$ref: './automatizaciones.yaml#/components/schemas/CustomerCondition'}}
+        count: {type: integer}
+    PlatformGroup:
+      type: object
+      required: [key, label, about]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        about: {type: string, enum: [lead, tenant]}
+    GrowthField:
+      type: object
+      required: [key, label, kind, ops, options]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        kind: {type: string, enum: [number, choice]}
+        ops: {type: array, items: {$ref: './automatizaciones.yaml#/components/schemas/Choice'}}
+        options: {type: array, items: {$ref: './automatizaciones.yaml#/components/schemas/Choice'}}
+        about: {type: string}
+        unit: {type: string, nullable: true}
+    GrowthVariable:
+      type: object
+      required: [key, token, label]
+      properties:
+        key: {type: string}
+        token: {type: string}
+        label: {type: string}
+    GrowthVariables:
+      type: object
+      required: [lead, tenant]
+      properties:
+        lead: {type: array, items: {$ref: '#/components/schemas/GrowthVariable'}}
+        tenant: {type: array, items: {$ref: '#/components/schemas/GrowthVariable'}}
+    GrowthHours:
+      type: object
+      required: [from, until]
+      properties:
+        from: {type: integer}
+        until: {type: integer}
+    GrowthChannels:
+      type: object
+      required: [email, whatsapp]
+      properties:
+        email: {type: boolean}
+        whatsapp: {type: boolean}
+    CampaignLimits:
+      type: object
+      required: [conditions, params, ab_full, ab_share, ab_hours]
+      properties:
+        conditions: {type: integer}
+        params: {type: integer}
+        ab_full: {type: integer}
+        ab_share: {type: integer}
+        ab_hours: {type: integer}
+    PlatformCampaignOptions:
+      type: object
+      required: [goals, groups, fields, variables, templates, channels, recent_days, hours, limits, sending]
+      properties:
+        goals: {type: array, items: {$ref: '#/components/schemas/PlatformGoal'}}
+        groups: {type: array, items: {$ref: '#/components/schemas/PlatformGroup'}}
+        fields: {type: array, items: {$ref: '#/components/schemas/GrowthField'}}
+        variables: {$ref: '#/components/schemas/GrowthVariables'}
+        templates: {type: array, items: {$ref: '#/components/schemas/PlatformTemplate'}}
+        channels: {$ref: '#/components/schemas/GrowthChannels'}
+        recent_days: {type: array, items: {type: integer}}
+        hours: {$ref: '#/components/schemas/GrowthHours'}
+        limits: {$ref: '#/components/schemas/CampaignLimits'}
+        sending: {type: boolean}
+    AudienceReason:
+      type: object
+      required: [reason, total]
+      properties:
+        reason: {type: string}
+        total: {type: integer}
+    AudienceSample:
+      type: object
+      required: [name, business]
+      properties:
+        name: {type: string}
+        business: {type: string, nullable: true}
+    AudienceCost:
+      type: object
+      required: [known, unit, total, currency]
+      properties:
+        known: {type: boolean}
+        unit: {type: string}
+        total: {type: string}
+        currency: {type: string}
+    PlatformAudience:
+      type: object
+      required: [total, eligible, excluded, reasons, sample, cost]
+      properties:
+        total: {type: integer}
+        eligible: {type: integer}
+        excluded: {type: integer}
+        reasons: {type: array, items: {$ref: '#/components/schemas/AudienceReason'}}
+        sample: {allOf: [{$ref: '#/components/schemas/AudienceSample'}], nullable: true}
+        cost: {$ref: '#/components/schemas/AudienceCost'}
+    CampaignRecipient:
+      type: object
+      required: [id, name, address, variant, status, status_label, reason, sent_at]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        address: {type: string, nullable: true}
+        variant: {type: string, nullable: true}
+        status: {type: string}
+        status_label: {type: string}
+        reason: {type: string, nullable: true}
+        sent_at: {type: string, nullable: true}
+    CampaignRecipients:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/CampaignRecipient'}}
+        next_cursor: {type: string, nullable: true}
+    GrowthMessage:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string}
+    PlatformRecipe:
+      type: object
+      required: [key, trigger, name, hint, steps, area]
+      properties:
+        key: {type: string}
+        trigger: {type: string}
+        name: {type: string}
+        hint: {type: string}
+        steps: {type: integer}
+        area: {type: string, enum: [sell, collect, keep]}
+    PlatformTrigger:
+      type: object
+      required: [key, label, about, notice, area, stops]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        about: {type: string, enum: [lead, tenant]}
+        notice: {type: boolean}
+        area: {type: string, enum: [sell, collect, keep]}
+        stops: {type: array, items: {type: string}}
+    GrowthFieldsByAbout:
+      type: object
+      required: [lead, tenant]
+      properties:
+        lead: {type: array, items: {$ref: '#/components/schemas/GrowthField'}}
+        tenant: {type: array, items: {$ref: '#/components/schemas/GrowthField'}}
+    PlatformAutomationOptions:
+      type: object
+      required: [triggers, areas, recipes, step_types, stops, conditions, variables, templates, team, whatsapp, email, hours, max_steps, sending]
+      properties:
+        triggers: {type: array, items: {$ref: '#/components/schemas/PlatformTrigger'}}
+        areas: {type: array, items: {$ref: './automatizaciones.yaml#/components/schemas/Choice'}}
+        recipes: {type: array, items: {$ref: '#/components/schemas/PlatformRecipe'}}
+        step_types: {type: array, items: {$ref: './automatizaciones.yaml#/components/schemas/Choice'}}
+        stops: {type: array, items: {$ref: './automatizaciones.yaml#/components/schemas/Choice'}}
+        conditions: {$ref: '#/components/schemas/GrowthFieldsByAbout'}
+        variables: {$ref: '#/components/schemas/GrowthVariables'}
+        templates: {type: array, items: {$ref: '#/components/schemas/PlatformTemplate'}}
+        team: {type: array, items: {$ref: '#/components/schemas/InboxNamed'}}
+        whatsapp: {type: boolean}
+        email: {type: boolean}
+        hours: {$ref: '#/components/schemas/GrowthHours'}
+        max_steps: {type: integer}
+        sending: {type: boolean}
+    AutomationMonth:
+      type: object
+      required: [entered, good, sent, read, failed, skipped, cost]
+      properties:
+        entered: {type: integer}
+        good: {type: integer}
+        sent: {type: integer}
+        read: {type: integer}
+        failed: {type: integer}
+        skipped: {type: integer}
+        cost: {type: string}
+    AutomationEstimate:
+      type: object
+      required: [people, email, whatsapp, total, currency]
+      properties:
+        people: {type: integer}
+        email: {type: string}
+        whatsapp: {type: string}
+        total: {type: string}
+        currency: {type: string}
+    StepPassed:
+      type: object
+      required: [reached, waiting]
+      properties:
+        reached: {type: integer}
+        waiting: {type: integer}
+    StoppedReason:
+      type: object
+      required: [reason, label, total]
+      properties:
+        reason: {type: string}
+        label: {type: string}
+        total: {type: integer}
+    PlatformAutomation:
+      type: object
+      required: [id, name, trigger_event, trigger_label, about, area, area_label, active, steps_count, inside, category, blocked, month, estimate]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        trigger_event: {type: string}
+        trigger_label: {type: string}
+        about: {type: string, enum: [lead, tenant]}
+        area: {type: string, enum: [sell, collect, keep]}
+        area_label: {type: string}
+        active: {type: boolean}
+        steps_count: {type: integer}
+        inside: {type: integer}
+        category: {type: string, enum: [marketing, utility]}
+        blocked: {type: string, nullable: true}
+        month: {$ref: '#/components/schemas/AutomationMonth'}
+        estimate: {$ref: '#/components/schemas/AutomationEstimate'}
+        steps: {type: array, items: {$ref: './automatizaciones.yaml#/components/schemas/FlowStep'}}
+        enabled_at: {type: string, nullable: true}
+        passed: {type: array, items: {$ref: '#/components/schemas/StepPassed'}}
+        stopped: {type: array, items: {$ref: '#/components/schemas/StoppedReason'}}
+    AutomationsSummary:
+      type: object
+      required: [active, sent, good]
+      properties:
+        active: {type: integer}
+        sent: {type: integer}
+        good: {type: integer}
+    PlatformAutomations:
+      type: object
+      required: [items, summary, month_cost, currency, recipes, sending, days]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PlatformAutomation'}}
+        summary: {$ref: '#/components/schemas/AutomationsSummary'}
+        month_cost: {type: string}
+        currency: {type: string}
+        recipes: {type: array, items: {$ref: '#/components/schemas/PlatformRecipe'}}
+        sending: {type: boolean}
+        days: {type: integer}

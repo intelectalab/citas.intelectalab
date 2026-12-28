@@ -14,6 +14,6 @@ export async function GET() {
     display: 'standalone',
     theme_color: colors.menu,
     background_color: colors.menu,
-    icons: [192, 512].flatMap((size) => ['any', 'maskable'].map((purpose) => ({ src: `/marca/app-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose }))),
+    icons: [192, 512].flatMap((size) => ['any', 'maskable'].map((purpose) => ({ src: `/panel-icono/${size}`, sizes: `${size}x${size}`, type: 'image/png', purpose }))),
   }), { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
 }

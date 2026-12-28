@@ -29,7 +29,7 @@ class PublicSiteController extends Controller
 
     private function published(string $slug): Tenant
     {
-        $tenant = PublicBooking::tenant($slug);
+        $tenant = PublicBooking::visible($slug);
         abort_unless($tenant instanceof Tenant && Microsite::published($tenant), 404, self::NOT_FOUND);
 
         return $tenant;
@@ -45,7 +45,7 @@ class PublicSiteController extends Controller
 
     private function viewable(Request $request, string $slug): Tenant
     {
-        $tenant = PublicBooking::tenant($slug);
+        $tenant = PublicBooking::visible($slug);
         abort_unless($tenant instanceof Tenant && (Microsite::live($tenant) || Microsite::previewing($tenant->id, $request->query('preview'))), 404, self::NOT_FOUND);
 
         return $tenant;

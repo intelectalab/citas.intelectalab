@@ -433,6 +433,8 @@ class PackageController extends AppointmentController
         $after = array_filter($this->planSnapshot($id), fn ($value) => $value !== null && $value !== []);
         Audit::log($request, 'package_plan.created', ['tenant' => $tenant->id, 'entity_type' => 'package_plan', 'entity_id' => $id, 'entity_label' => $after['name'] ?? null, 'after' => $after]);
 
+        \App\Support\Microsite::forget($tenant->id);
+
         return response()->json($this->onePlan($tenant, $id), 201);
     }
 
@@ -448,6 +450,8 @@ class PackageController extends AppointmentController
         if ($after) {
             Audit::log($request, 'package_plan.updated', ['tenant' => $tenant->id, 'entity_type' => 'package_plan', 'entity_id' => $row->id, 'entity_label' => $row->name, 'before' => $before, 'after' => $after]);
         }
+
+        \App\Support\Microsite::forget($tenant->id);
 
         return response()->json($this->onePlan($tenant, $row->id));
     }
@@ -474,6 +478,8 @@ class PackageController extends AppointmentController
         }
 
         Audit::log($request, 'package_plan.deleted', ['tenant' => $tenant->id, 'entity_type' => 'package_plan', 'entity_id' => $row->id, 'entity_label' => $row->name, 'before' => $snapshot]);
+
+        \App\Support\Microsite::forget($tenant->id);
 
         return response()->json(['kept' => $sold]);
     }

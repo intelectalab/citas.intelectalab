@@ -37,6 +37,12 @@ class RuleCatalog
         'agenda.allow_override' => ['group' => 'agenda', 'type' => 'bool', 'def' => true, 'label' => 'Permitir agendar fuera de horario con autorización', 'desc' => 'Quien tenga ese permiso puede agendar una cita fuera de horario escribiendo el motivo (nunca encima de otra cita).'],
         'agenda.require_confirmation' => ['group' => 'agenda', 'type' => 'bool', 'def' => true, 'label' => 'Las citas internas nacen pendientes de confirmar', 'desc' => 'Si se desactiva, las citas creadas en recepción nacen confirmadas.'],
         'agenda.checkin_step' => ['group' => 'agenda', 'type' => 'bool', 'def' => true, 'label' => 'Registrar la llegada del cliente', 'desc' => 'Agrega los estados «Llegó» y «En atención» antes de completar.'],
+        'booking.site_packages' => ['group' => 'booking', 'type' => 'number', 'def' => 6, 'label' => 'Paquetes que se ven en tu página', 'desc' => 'Los demás se ven al entrar al portal.', 'min' => 1, 'max' => 24],
+        'booking.staff_photos' => ['group' => 'booking', 'type' => 'bool', 'def' => true, 'label' => 'Cada profesional publica las fotos de sus trabajos', 'desc' => 'Si se apaga, las sube y otra persona las publica. En los rubros de salud viene apagado.'],
+        'crm.messages_open' => ['group' => 'crm', 'type' => 'select', 'def' => 'auto', 'label' => '«Mensajes» del menú abre', 'desc' => 'Desde una pantalla se pasa a la otra con un botón.'],
+        'crm.own_branch_chats' => ['group' => 'crm', 'type' => 'bool', 'def' => false, 'label' => 'Quien trabaja en una sede ve solo sus conversaciones', 'desc' => 'La sede sale de las citas de la persona. Las conversaciones de quien todavía no tiene citas las ven todas las sedes.'],
+        'notices.phone_details' => ['group' => 'notices', 'type' => 'bool', 'def' => true, 'label' => 'Mostrar nombre y servicio en los avisos del celular', 'desc' => 'Se leen aunque el celular esté bloqueado. Si se apaga, el aviso solo dice que hay novedades. En los rubros de salud viene apagado.'],
+        'security.offline_hide' => ['group' => 'security', 'type' => 'bool', 'def' => true, 'label' => 'Ocultar la agenda sin internet tras un rato sin uso', 'desc' => 'Usa el mismo tiempo que cierra la sesión. Si se apaga, se ve todo el día; igual se borra al salir y al cambiar el día.'],
         'agenda.client_overlap' => ['group' => 'agenda', 'type' => 'bool', 'def' => true, 'label' => 'Impedir citas superpuestas del mismo cliente', 'desc' => 'Un cliente no puede tener dos citas que se crucen (salvo que se agenden encadenadas una tras otra).'],
         'agenda.waitlist_auto' => ['group' => 'agenda', 'type' => 'bool', 'def' => true, 'label' => 'Avisar a la lista de espera al liberarse un horario', 'desc' => 'Al cancelar o reprogramar, se notifica a quienes esperan ese servicio y fecha.'],
         'booking.enabled' => ['group' => 'booking', 'type' => 'bool', 'def' => true, 'label' => 'Reserva en línea encendida', 'desc' => 'Página de reservas, botón para tu web y código QR.'],
@@ -143,6 +149,7 @@ class RuleCatalog
         'reminders.hours_before' => [2 => '2 horas antes', 3 => '3 horas antes', 12 => '12 horas antes', 24 => '24 horas antes', 48 => '48 horas antes'],
         'reminders.channel'      => ['email' => 'Solo correo', 'whatsapp' => 'WhatsApp (si no se puede, correo)', 'both' => 'WhatsApp y correo'],
         'invoice.default_type'   => ['boleta' => 'Boleta', 'factura' => 'Factura', 'ticket' => 'Comprobante interno (nota de venta)'],
+        'crm.messages_open'      => ['auto' => 'Las conversaciones, si hay un canal conectado', 'conversations' => 'Las conversaciones', 'sent' => 'Los mensajes enviados'],
         'commission.base'        => ['net' => 'Neto: después de descuentos y sin IGV', 'gross' => 'Bruto: el total cobrado'],
     ];
 
@@ -173,7 +180,7 @@ class RuleCatalog
         'dependents.required' => 'required',
     ];
 
-    public const OWN = ['notices.front_desk', 'notices.absence_days', 'notices.appointments', 'notices.confirmations', 'notices.team', 'notices.walkin', 'notices.money', 'notices.customers', 'notices.stock', 'notices.records', 'notices.summary', 'notices.email', 'booking.ask_email', 'booking.ask_document', 'crm.branch_staff_all_customers', 'crm.heard_from_options', 'loyalty.tier_gold_from', 'loyalty.tier_silver_from', 'loyalty.referral_bonus', 'booking.hold_minutes', 'cancel.late_online', 'noshow.undo_hours', 'membership.max_pause_days', 'pos.refund_same_method', 'security.portal_link'];
+    public const OWN = ['notices.front_desk', 'notices.absence_days', 'notices.appointments', 'notices.confirmations', 'notices.team', 'notices.walkin', 'notices.money', 'notices.customers', 'notices.stock', 'notices.records', 'notices.summary', 'notices.email', 'booking.ask_email', 'booking.ask_document', 'crm.branch_staff_all_customers', 'crm.heard_from_options', 'loyalty.tier_gold_from', 'loyalty.tier_silver_from', 'loyalty.referral_bonus', 'booking.hold_minutes', 'cancel.late_online', 'noshow.undo_hours', 'membership.max_pause_days', 'pos.refund_same_method', 'security.portal_link', 'booking.site_packages', 'booking.staff_photos', 'crm.messages_open', 'crm.own_branch_chats', 'notices.phone_details', 'security.offline_hide'];
 
     public const LIST_LIMITS = ['items' => 20, 'length' => 40];
 
@@ -217,7 +224,7 @@ class RuleCatalog
         'crm.marketing_consent' => ['type' => 'select', 'label' => 'Permiso para los avisos por WhatsApp', 'desc' => 'Solo decide los avisos de citas, pagos y paquetes. Las promociones siempre exigen que la persona las haya aceptado (Ley 32323).', 'options' => ['required' => 'Exigir que lo acepte', 'unless_revoked' => 'A todos, salvo quien lo rechazó']],
     ];
 
-    public const TEMPLATE_SKIP = ['reminders.enabled', 'reminders.second', 'dependents.enabled', 'dependents.required', 'security.mfa_admin', 'security.lock_attempts', 'security.portal_link', 'crm.heard_from_options'];
+    public const TEMPLATE_SKIP = ['notices.phone_details', 'booking.staff_photos', 'reminders.enabled', 'reminders.second', 'dependents.enabled', 'dependents.required', 'security.mfa_admin', 'security.lock_attempts', 'security.portal_link', 'crm.heard_from_options'];
 
     public static function templateCatalog(): array
     {
@@ -384,9 +391,18 @@ class RuleCatalog
         }
 
         $stored = self::storedKey($key);
-        $raw = $tenant->rules()[$stored] ?? AppointmentFlow::RULE_DEFAULTS[$stored] ?? self::RULES[$key]['def'];
+        $raw = $tenant->rules()[$stored] ?? AppointmentFlow::RULE_DEFAULTS[$stored] ?? self::fallback($tenant, $key);
 
         return self::cast($key, self::toKit($key, $raw));
+    }
+
+    private static function fallback(Tenant $tenant, string $key): mixed
+    {
+        return match ($key) {
+            'notices.phone_details', 'booking.staff_photos' => !HealthData::sensitive($tenant),
+            'notices.summary'                               => PlatformRules::get('weekly_summary'),
+            default                                         => self::RULES[$key]['def'],
+        };
     }
 
     public static function factory(Tenant $tenant, string $key): mixed
@@ -409,7 +425,7 @@ class RuleCatalog
 
         $stored = self::storedKey($key);
         $template = $tenant->businessProfile('default_rules');
-        $raw = $template[$stored] ?? $template[$key] ?? AppointmentFlow::RULE_DEFAULTS[$stored] ?? self::RULES[$key]['def'];
+        $raw = $template[$stored] ?? $template[$key] ?? AppointmentFlow::RULE_DEFAULTS[$stored] ?? self::fallback($tenant, $key);
 
         return self::cast($key, self::toKit($key, $raw));
     }

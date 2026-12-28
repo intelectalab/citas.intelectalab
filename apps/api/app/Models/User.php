@@ -83,7 +83,7 @@ class User extends Authenticatable
 
     public function tenant(): BelongsTo
     {
-        return $this->belongsTo(Tenant::class, 'tenant_id');
+        return $this->belongsTo(Tenant::class, 'tenant_id')->withoutGlobalScope(Tenant::WITHOUT_DEMOS);
     }
 
     public function isTenantAdmin(): bool
