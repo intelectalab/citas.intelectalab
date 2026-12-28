@@ -50,7 +50,7 @@ it('las clases abiertas al público y la inscripción siguen el contrato', funct
     DB::table('services')->where('id', $yoga->id)->update(['kind' => 'group', 'capacity' => 3, 'duration_minutes' => 60, 'online_booking' => true]);
     $clase = $this->as($this->co->owner)->postJson('/api/classes', [
         'service_id' => $yoga->id, 'professional_id' => $this->ana->id, 'branch_id' => $this->co->branch->id,
-        'date' => $this->workday($this->co->tenant)->addDay()->format('Y-m-d'), 'time' => '18:00',
+        'date' => $this->workday($this->co->tenant, 4)->format('Y-m-d'), 'time' => '18:00',
     ])->assertCreated()->json('class');
     auth()->forgetGuards();
 

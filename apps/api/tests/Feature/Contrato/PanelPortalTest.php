@@ -135,7 +135,7 @@ it('presupuestos y clases del portal siguen el contrato', function () {
     DB::table('rooms')->insert(['id' => $sala, 'tenant_id' => $this->co->tenant->id, 'branch_id' => $this->co->branch->id, 'name' => 'Sala principal', 'kind' => 'room', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
     $clase = $this->as($this->co->owner)->postJson('/api/classes', [
         'service_id' => $yoga->id, 'professional_id' => $this->ana->id, 'branch_id' => $this->co->branch->id,
-        'room_id' => $sala, 'date' => $this->workday($this->co->tenant)->addDay()->format('Y-m-d'), 'time' => '18:00',
+        'room_id' => $sala, 'date' => $this->workday($this->co->tenant, 4)->format('Y-m-d'), 'time' => '18:00',
     ])->assertCreated()->json('class');
 
     $this->as($this->clienta);

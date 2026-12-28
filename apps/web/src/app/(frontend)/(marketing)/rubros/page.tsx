@@ -36,16 +36,16 @@ export default async function BusinessTypesPage() {
           <h1 className="text-4xl sm:text-6xl font-semibold leading-[1.05] text-brand-ink tracking-tight text-balance">{site.texts.rubros_title}</h1>
           {site.texts.rubros_text && <p className="text-lg text-ink-soft">{site.texts.rubros_text}</p>}
         </div>
-        {groups.map((group) => (
+        {groups.map((group, index) => (
           <div key={group.name} className="space-y-5" data-rubro-group={group.name}>
             <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
               <h2 className="text-2xl sm:text-[2.1rem] font-semibold leading-tight tracking-tight text-brand-ink">{group.name}</h2>
               <p className="text-ink-soft">{groupPhrase(group)}</p>
             </div>
-            <RubroMosaic types={group.types} images={images} />
+            <RubroMosaic types={group.types} images={images} priority={index === 0} />
           </div>
         ))}
-        {loose.length > 0 && <RubroMosaic types={sortTypes(loose, MOSAIC_ORDER)} images={images} />}
+        {loose.length > 0 && <RubroMosaic types={sortTypes(loose, MOSAIC_ORDER)} images={images} priority={groups.length === 0} />}
       </section>
       <ClosingBand title="¿No ves tu negocio?" text="Hay una plantilla general. Te la mostramos." allowSignup={site.allow_signup} second={{ href: '/demostracion', label: 'Pedir una demostración' }} />
     </>

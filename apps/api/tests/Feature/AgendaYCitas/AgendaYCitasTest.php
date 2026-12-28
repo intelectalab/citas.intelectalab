@@ -55,7 +55,7 @@ it('los horarios dicen por qué están ocupados y, si el día está lleno, sugie
     ]))->assertOk();
 
     expect($lleno->json('professionals.0.slots'))->toBe([])
-        ->and($lleno->json('next_days.0.date'))->toBe($inicio->copy()->addDay()->format('Y-m-d'))
+        ->and($lleno->json('next_days.0.date'))->toBe($this->workday($this->co->tenant, (int) now('America/Lima')->startOfDay()->diffInDays($inicio) + 1)->format('Y-m-d'))
         ->and($lleno->json('next_days.0.count'))->toBeGreaterThan(0);
 });
 

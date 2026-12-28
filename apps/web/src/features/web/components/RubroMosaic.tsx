@@ -6,7 +6,7 @@ import RubroPhoto from './RubroPhoto';
 import type { SiteImageData } from './SiteImage';
 import css from './site.module.css';
 
-export default function RubroMosaic({ types, images, four = false }: { types: WebBusinessType[]; images?: Record<string, SiteImageData>; four?: boolean }) {
+export default function RubroMosaic({ types, images, four = false, priority = false }: { types: WebBusinessType[]; images?: Record<string, SiteImageData>; four?: boolean; priority?: boolean }) {
   const count = types.length;
   const even = !four && count === 3;
   const vars = four || even ? {} : { '--last': 1 + (fillSpan(count + 3, 4) % 4), '--last-small': 1 + (fillSpan(count + 1, 2) % 2) };
@@ -16,7 +16,7 @@ export default function RubroMosaic({ types, images, four = false }: { types: We
       {types.map((type, index) => (
         <li key={type.slug} style={toneVars(type)}>
           <Link href={`/rubros/${type.slug}`} className={css.tile} data-rubro={type.slug}>
-            <RubroPhoto image={images?.[`rubro:${type.slug}`]} sizes={index === 0 && !four ? '(min-width: 1024px) 560px, 100vw' : '(min-width: 1024px) 280px, 50vw'} />
+            <RubroPhoto image={images?.[`rubro:${type.slug}`]} sizes={index === 0 && !four ? '(min-width: 1024px) 560px, 100vw' : '(min-width: 1024px) 280px, 50vw'} priority={priority && index === 0} />
             <span className={css.sign}>
               <b>{type.short_name}</b>
               {type.tagline && <span>{type.tagline}</span>}
