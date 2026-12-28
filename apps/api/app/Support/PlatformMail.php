@@ -75,6 +75,8 @@ class PlatformMail
 
     private static function touchActive(array $changes): void
     {
+        self::forget();
+
         if (!self::row()) {
             return;
         }
@@ -171,6 +173,7 @@ class PlatformMail
             return;
         }
 
+        $active = $config === null;
         $config ??= self::config();
 
         if (self::$outbox !== null) {
@@ -193,6 +196,10 @@ class PlatformMail
             }
             $mail->text(RichText::toText($body));
         });
+
+        if ($active && !empty($config['failed_at'])) {
+            self::touchActive(['failed_at' => null, 'test_message' => null]);
+        }
     }
 
     public static function trySend(string $to, string $subject, string $body, ?Tenant $tenant = null): bool
@@ -287,14 +294,15 @@ class PlatformMail
         }
 
         IntegrationLog::write(null, 'email', (string) (self::config()['service'] ?? (self::active() === 'elasticemail' ? 'elasticemail' : 'smtp')), 'test', $ok, $message);
-        self::touchActive(['test_ok' => $ok, 'tested_at' => now()->toIso8601String(), 'test_message' => $message, 'failed_at' => $ok ? null : now()->toIso8601String()]);
+        $now = now()->toIso8601String();
+        self::touchActive(['test_message' => $message, 'failed_at' => $ok ? null : $now] + ($ok || !self::ready() ? ['test_ok' => $ok, 'tested_at' => $now] : []));
 
         return ['ok' => $ok, 'message' => $message];
     }
 
     public static function markFailed(\Throwable $e, string $what): void
     {
-        self::touchActive(['test_ok' => false, 'failed_at' => now()->toIso8601String(), 'test_message' => "Falló al enviar {$what}: " . Messaging::explain($e)]);
+        self::touchActive(['failed_at' => now()->toIso8601String(), 'test_message' => "Falló al enviar {$what}: " . Messaging::explain($e)]);
     }
 
     public static function present(): array
@@ -318,7 +326,7 @@ class PlatformMail
             'tested_at'    => $config['tested_at'] ?? null,
             'test_ok'      => (bool) ($config['test_ok'] ?? false),
             'test_message' => $config['test_message'] ?? null,
-            'failed_at'    => !($config['test_ok'] ?? false) ? ($config['failed_at'] ?? null) : null,
+            'failed_at'    => $config['failed_at'] ?? null,
             'bounces'      => ['ready' => true, 'url' => EmailBounces::url(null)],
             'profile'      => self::active(),
             'profiles'     => collect(self::PROFILES)->map(function ($label, $key) {

@@ -551,13 +551,15 @@ class AccountSecurity
         }
 
         $links = [];
+        $created = [];
 
         foreach ($accounts as $account) {
             DB::table('account_tokens')->where('kind', 'reset')->where('account_type', self::type($account))->where('account_id', $account->id)->whereNull('used_at')->update(['used_at' => now()]);
 
             $token = Str::random(64);
+            $created[] = $id = (string) Str::uuid();
             DB::table('account_tokens')->insert([
-                'id'           => (string) Str::uuid(),
+                'id'           => $id,
                 'kind'         => 'reset',
                 'account_type' => self::type($account),
                 'account_id'   => $account->id,
@@ -588,13 +590,19 @@ class AccountSecurity
             ? '<p><a href="' . e($links[0]['url']) . '">Crear mi contraseña nueva</a></p>'
             : '<p>Tu correo tiene varias cuentas. Elige la que quieres cambiar:</p><ul>' . collect($links)->map(fn ($l) => '<li><a href="' . e($l['url']) . '">' . e($l['label']) . '</a></li>')->implode('') . '</ul>';
 
-        return PlatformMail::trySend(
+        $sent = PlatformMail::trySend(
             $first->email,
             'Crea tu contraseña nueva',
             '<p>Hola ' . e($first->first_name) . ':</p><p>Pediste cambiar tu contraseña' . ($tenant ? ' de <strong>' . e($tenant->name) . '</strong>' : '') . '.</p>' . $list
                 . '<p>El enlace vale ' . self::RESET_MINUTES . ' minutos y sirve una sola vez. Si no lo pediste, ignora este correo: tu contraseña sigue igual.</p>',
             $tenant,
         );
+
+        if (!$sent) {
+            DB::table('account_tokens')->whereIn('id', $created)->delete();
+        }
+
+        return $sent;
     }
 
     private static function resetRow(string $token): ?object

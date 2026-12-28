@@ -67,7 +67,14 @@ class RegisterCustomerController extends Controller
         }
 
         if ($existing) {
-            return self::checkEmail($request, $existing);
+            try {
+                return self::checkEmail($request, $existing);
+            } catch (\Throwable $e) {
+                report($e);
+                PlatformMail::markFailed($e, 'un código para crear la cuenta');
+
+                return response()->json(['message' => 'No pudimos enviarte el código en este momento. Inténtalo más tarde o comunícate con la empresa.', 'code' => 'CODE_NOT_SENT'], 503);
+            }
         }
 
         return DB::transaction(function () use ($request, $validated, $tenant, $email, $byCode) {
@@ -89,7 +96,12 @@ class RegisterCustomerController extends Controller
             ] + ($byCode ? ['verify_email_on_login' => true] : []))->save();
 
             if ($byCode) {
-                return self::checkEmail($request, $customer);
+                try {
+                    return self::checkEmail($request, $customer);
+                } catch (\Throwable $e) {
+                    report($e);
+                    PlatformMail::markFailed($e, 'un código para crear la cuenta');
+                }
             }
 
             $token = $customer->createToken('auth_token')->plainTextToken;

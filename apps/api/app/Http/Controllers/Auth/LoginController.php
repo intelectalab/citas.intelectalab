@@ -184,7 +184,7 @@ class LoginController extends Controller
             report($e);
             \App\Support\PlatformMail::markFailed($e, 'un código de ingreso');
 
-            return response()->json(['message' => 'No pudimos enviar otro código. Pulsa "Volver" y escribe tu contraseña de nuevo: esta vez entrarás sin código.', 'code' => 'CODE_NOT_SENT'], 503);
+            return response()->json(['message' => 'No pudimos enviar otro código. Pulsa "Volver" y escribe tu contraseña de nuevo: te enviaremos otro y, si el correo sigue fallando, entrarás sin código.', 'code' => 'CODE_NOT_SENT'], 503);
         }
     }
 

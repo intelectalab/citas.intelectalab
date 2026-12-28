@@ -141,7 +141,7 @@ export default function PlatformMailCard() {
   const tabSaved = Boolean(data.profiles.find((p) => p.key === tab)?.saved);
   const inUse = data.configured && tab === data.profile;
   const elastic = tab === 'elasticemail';
-  const state = data.ready ? ['Funcionando', 'bg-emerald-50 text-emerald-700'] : data.configured && data.failed_at ? ['Dejó de funcionar', 'bg-rose-50 text-rose-700'] : data.configured ? ['Falta la prueba', 'bg-amber-50 text-amber-800'] : ['Sin configurar', 'bg-slate-100 text-slate-600'];
+  const state = data.ready && data.failed_at ? ['Falló el último envío', 'bg-rose-50 text-rose-700'] : data.ready ? ['Funcionando', 'bg-emerald-50 text-emerald-700'] : data.configured && data.failed_at ? ['Dejó de funcionar', 'bg-rose-50 text-rose-700'] : data.configured ? ['Falta la prueba', 'bg-amber-50 text-amber-800'] : ['Sin configurar', 'bg-slate-100 text-slate-600'];
 
   return (
     <section className={card} data-card="platform-mail">
@@ -157,7 +157,9 @@ export default function PlatformMailCard() {
 
       {data.configured && data.failed_at && (
         <p data-mail-failed className="text-xs text-rose-700 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2.5">
-          {data.test_message} Mientras tanto nadie recibe código al entrar (entran solo con su contraseña) y no funciona recuperar la contraseña. Corrige los datos y envía una prueba para volver a activarlo.
+          {data.test_message} {data.ready
+            ? 'El sistema sigue intentando con cada pedido y este aviso se quita solo cuando un correo sale bien. Si un código de ingreso no sale, la persona entra solo con su contraseña. Si el aviso continúa, revisa los datos y envía una prueba.'
+            : 'Mientras tanto nadie recibe código al entrar (entran solo con su contraseña) y no funciona recuperar la contraseña. Corrige los datos y envía una prueba para activarlo.'}
         </p>
       )}
 
@@ -286,7 +288,7 @@ export default function PlatformMailCard() {
           </button>
         </div>
         <p className="text-xs text-slate-500">
-          {!inUse ? `La prueba sale por el servicio en uso: guarda ${tabLabel} para probarlo.` : data.tested_at ? `Última prueba ${momentOf(data.tested_at)}: ${data.test_ok ? 'llegó bien.' : 'falló.'}` : 'El correo empieza a usarse cuando una prueba sale bien.'}
+          {!inUse ? `La prueba sale por el servicio en uso: guarda ${tabLabel} para probarlo.` : data.tested_at ? (data.test_ok ? `Última prueba que salió bien: ${momentOf(data.tested_at)}.` : `Última prueba ${momentOf(data.tested_at)}: falló.`) : 'El correo empieza a usarse cuando una prueba sale bien.'}
         </p>
       </div>
 

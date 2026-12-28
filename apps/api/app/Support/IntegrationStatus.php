@@ -71,6 +71,7 @@ class IntegrationStatus
     public static function platform(): array
     {
         $mail = PlatformMail::config();
+        $mailFailed = !empty($mail['failed_at']) ? ($mail['test_message'] ?? 'Falló el último envío.') : null;
         $wa = PlatformWhatsApp::config();
         $ai = Assistant::platformConfig();
         $captcha = Captcha::config();
@@ -87,8 +88,8 @@ class IntegrationStatus
 
         return [
             self::item('email', 'Correo de la plataforma', 'Correos a las empresas: bienvenida, recuperar contraseña, cobros y avisos.', 'Consola → Configuración → Correo de la plataforma',
-                $mail ? (PlatformMail::ready() ? 'on' : 'error') : 'off', $mail ? self::label(($mail['transport'] ?? 'smtp') === 'api' ? ($mail['service'] ?? 'api') : 'smtp') : null,
-                $mail && !PlatformMail::ready() ? 'Guardado, pero falta enviar el correo de prueba.' : null),
+                $mail ? (PlatformMail::ready() && !$mailFailed ? 'on' : 'error') : 'off', $mail ? self::label(($mail['transport'] ?? 'smtp') === 'api' ? ($mail['service'] ?? 'api') : 'smtp') : null,
+                $mailFailed ?? ($mail && !PlatformMail::ready() ? 'Guardado, pero falta enviar el correo de prueba.' : null)),
             self::item('payments', 'Cobro de los planes', 'Las empresas pagan su plan con tarjeta (Culqi principal, Mercado Pago de respaldo).', 'Consola → Configuración → Cobro de los planes',
                 $payments->isNotEmpty() ? 'on' : (PlanBilling::simulated() ? 'simulated' : 'off'), $payments->implode(' y ') ?: null,
                 $payments->isNotEmpty() ? 'Principal: ' . PlanBilling::PROVIDERS[PlanBilling::primary()] . '.' : null),
