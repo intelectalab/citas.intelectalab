@@ -642,7 +642,7 @@ class TenantController extends Controller
             'lifecycle'         => \App\Support\TenantStates::of($tenant),
             'created_at'        => $tenant->created_at,
             'business_type'     => $tenant->businessType?->only(['id', 'slug', 'name', 'short_name', 'color']),
-            'business_profile_outdated' => $tenant->businessType ? $tenant->outdatedProfileParts() : [],
+            'business_profile_outdated' => $tenant->businessType instanceof \App\Models\BusinessType ? \App\Support\BusinessProfileChanges::parts($tenant, $tenant->businessType) : [],
             'business_profile_synced_at' => $tenant->business_profile_synced_at,
             'company'           => $tenant->company?->only(['legal_name', 'trade_name', 'tax_id', 'phone', 'address', 'district', 'department']),
             'subscription'      => $subscription ? [

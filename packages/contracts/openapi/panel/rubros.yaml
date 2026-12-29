@@ -780,7 +780,7 @@ components:
             type: string
     TypeTenant:
       type: object
-      required: [id, name, status, synced_at, outdated]
+      required: [id, name, status, synced_at, outdated, changes]
       properties:
         id:
           type: string
@@ -795,3 +795,28 @@ components:
           type: array
           items:
             type: string
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/TypeTenantChange'
+    TypeTenantChange:
+      type: object
+      required: [part, key, label, before, after, effect]
+      properties:
+        part:
+          type: string
+          enum: [vocabulary, default_rules, dependents]
+        key:
+          type: string
+        label:
+          type: string
+        before:
+          type: string
+          description: Lo que la empresa usa hoy
+        after:
+          type: string
+          description: Lo que trae el rubro
+        effect:
+          type: string
+          enum: [changes, own, none]
+          description: changes = cambia al aplicar; own = la empresa conserva su propio valor; none = queda igual que hoy

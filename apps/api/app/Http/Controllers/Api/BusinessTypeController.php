@@ -47,15 +47,19 @@ class BusinessTypeController extends Controller
     public function tenants(string $id)
     {
         $type = BusinessType::findOrFail($id);
-        $outdated = collect($this->outdatedTenants($type))->keyBy('id');
+        $catalog = \App\Support\BusinessProfileChanges::catalog();
 
-        $tenants = Tenant::where('business_type_id', $type->id)->orderBy('name')->get()->map(function (Tenant $tenant) use ($outdated) {
+        $tenants = Tenant::with('settings')->where('business_type_id', $type->id)->orderBy('name')->get()->map(function (Tenant $tenant) use ($type, $catalog) {
+            $changes = \App\Support\BusinessProfileChanges::of($tenant, $type, $catalog);
+            $outdated = \App\Support\BusinessProfileChanges::real($changes);
+
             return [
                 'id'        => $tenant->id,
                 'name'      => $tenant->name,
                 'status'    => $tenant->status,
                 'synced_at' => $tenant->business_profile_synced_at,
-                'outdated'  => $outdated->has($tenant->id) ? $outdated[$tenant->id]['parts'] : [],
+                'outdated'  => $outdated,
+                'changes'   => $outdated ? $changes : [],
             ];
         });
 
@@ -76,10 +80,11 @@ class BusinessTypeController extends Controller
         ]);
 
         $parts = $validated['parts'] ?? Tenant::PROFILE_PARTS;
+        $catalog = \App\Support\BusinessProfileChanges::catalog();
         $applied = 0;
 
         foreach (Tenant::whereIn('id', $validated['tenant_ids'])->get() as $tenant) {
-            $changed = array_values(array_intersect($tenant->outdatedProfileParts($type), $parts));
+            $changed = array_values(array_intersect(\App\Support\BusinessProfileChanges::parts($tenant, $type, $catalog), $parts));
 
             if (empty($changed)) {
                 continue;
@@ -120,8 +125,10 @@ class BusinessTypeController extends Controller
 
     private function outdatedTenants(BusinessType $type): array
     {
-        return Tenant::where('business_type_id', $type->id)->get()
-            ->map(fn (Tenant $tenant) => ['id' => $tenant->id, 'parts' => $tenant->outdatedProfileParts($type)])
+        $catalog = \App\Support\BusinessProfileChanges::catalog();
+
+        return Tenant::with('settings')->where('business_type_id', $type->id)->get()
+            ->map(fn (Tenant $tenant) => ['id' => $tenant->id, 'parts' => \App\Support\BusinessProfileChanges::parts($tenant, $type, $catalog)])
             ->filter(fn ($row) => !empty($row['parts']))
             ->values()
             ->all();

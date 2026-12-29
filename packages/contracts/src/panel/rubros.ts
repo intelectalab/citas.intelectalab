@@ -469,6 +469,22 @@ export interface components {
             status: string;
             synced_at: string | null;
             outdated: string[];
+            changes: components["schemas"]["TypeTenantChange"][];
+        };
+        TypeTenantChange: {
+            /** @enum {string} */
+            part: "vocabulary" | "default_rules" | "dependents";
+            key: string;
+            label: string;
+            /** @description Lo que la empresa usa hoy */
+            before: string;
+            /** @description Lo que trae el rubro */
+            after: string;
+            /**
+             * @description changes = cambia al aplicar; own = la empresa conserva su propio valor; none = queda igual que hoy
+             * @enum {string}
+             */
+            effect: "changes" | "own" | "none";
         };
     };
     responses: never;

@@ -1,6 +1,6 @@
 # Que nginx no guarde lo que se escribe en los buscadores
 
-**No está aplicado en el servidor.** Son los pasos para quien lo administra.
+**Aplicado en el servidor el 2026-12-28.** El registro conserva su nombre anterior, `/var/log/nginx/citas.access.log`. Estos pasos sirven para repetirlo en otra instalación.
 
 ## Por qué
 
@@ -30,7 +30,7 @@ grep -n "access_log" /etc/nginx/sites-available/citaspro360.conf
 3. En `/etc/nginx/sites-available/citaspro360.conf`, dentro de **cada** bloque `server { ... }`, dejar esta línea. Si ya había un `access_log`, se cambia por esta; si no había, se agrega:
 
 ```nginx
-access_log /var/log/nginx/citaspro360.access.log citas_sin_consulta;
+access_log /var/log/nginx/citas.access.log citas_sin_consulta;
 ```
 
 Si dentro de un `location` hay otro `access_log` (que no sea `off`), también se cambia: el de adentro gana.
@@ -45,8 +45,8 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ```bash
 curl -s -o /dev/null "https://citaspro360.com/api/modules?search=prueba-de-registro"
-sudo grep -c "prueba-de-registro" /var/log/nginx/citaspro360.access.log
-sudo tail -n 3 /var/log/nginx/citaspro360.access.log
+sudo grep -c "prueba-de-registro" /var/log/nginx/citas.access.log
+sudo tail -n 3 /var/log/nginx/citas.access.log
 ```
 
 El segundo comando debe responder `0`, y en el tercero debe verse `/api/modules` sin nada después.

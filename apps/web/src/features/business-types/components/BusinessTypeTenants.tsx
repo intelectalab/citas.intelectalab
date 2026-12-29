@@ -7,6 +7,7 @@ import { api } from '@/lib/axios';
 import type { RubrosSchemas } from '@/types/panel';
 
 type TypeTenant = RubrosSchemas['TypeTenant'];
+type TenantChange = RubrosSchemas['TypeTenantChange'];
 
 interface BusinessTypeTenantsProps {
   businessTypeId: string;
@@ -20,6 +21,46 @@ const PART_LABELS: Record<string, string> = {
   default_rules: 'Reglas',
   dependents: 'Dependientes',
 };
+
+const CHANGES_AT_FIRST = 4;
+
+function TenantChanges({ changes }: { changes: TenantChange[] }) {
+  const [open, setOpen] = useState(false);
+  const real = changes.filter((change) => change.effect === 'changes');
+  const quiet = changes.filter((change) => change.effect !== 'changes');
+  const shown = open ? real : real.slice(0, CHANGES_AT_FIRST);
+  const hidden = real.length - shown.length;
+
+  return (
+    <div className="basis-full pl-8 sm:pl-[4.5rem] space-y-1.5 text-xs" data-tenant-changes>
+      <ul className="space-y-1.5">
+        {shown.map((change) => (
+          <li key={`${change.part}.${change.key}`} className="text-slate-600">
+            {change.label}: <span className="text-slate-500">{change.before}</span>
+            <ArrowRight size={12} className="inline mx-1.5 text-slate-500" aria-label="pasa a" />
+            <span className="font-bold text-brand-ink">{change.after}</span>
+          </li>
+        ))}
+      </ul>
+      {real.length > CHANGES_AT_FIRST && (
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="font-semibold text-brand-ink hover:underline cursor-pointer">
+          {open ? 'Ver menos' : `Ver ${hidden} más`}
+        </button>
+      )}
+      {quiet.length > 0 && (
+        <ul className="space-y-1 text-slate-500">
+          {quiet.map((change) => (
+            <li key={`${change.part}.${change.key}`}>
+              {change.label}: {change.effect === 'own'
+                ? `conserva lo que eligió la empresa (${change.before}); el rubro trae ${change.after}`
+                : `sigue en ${change.after}`}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export default function BusinessTypeTenants({ businessTypeId, businessTypeName, refreshKey, onApplied }: BusinessTypeTenantsProps) {
   const [tenants, setTenants] = useState<TypeTenant[]>([]);
@@ -150,6 +191,8 @@ export default function BusinessTypeTenants({ businessTypeId, businessTypeName, 
               ) : (
                 <span className="text-xs font-medium text-emerald-600">Al día</span>
               )}
+
+              {isOutdated && <TenantChanges changes={tenant.changes} />}
             </li>
           );
         })}

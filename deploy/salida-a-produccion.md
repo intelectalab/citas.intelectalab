@@ -30,7 +30,7 @@ Se revisa antes de abrir el sistema a la primera empresa real (historia QA-9 del
 |---|---|
 | `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` propia | `php8.4 artisan about` en el servidor. **Hoy el servidor real tiene `APP_ENV=staging`**: antes de cambiarlo, poner en el `.env` `SECURITY_HSTS=true`, `PAYMENTS_SIMULATION=false` y `WHATSAPP_SIMULATE=false` para que nada dependa de esa palabra |
 | `.env` y `APP_KEY` guardados fuera del servidor | Seguir «Guardar las claves fuera del servidor», más abajo, y anotar la fecha |
-| Nginx no guarda lo que se escribe en los buscadores | Pendiente de aplicar: `deploy/nginx/registro-sin-busquedas.md` |
+| Nginx no guarda lo que se escribe en los buscadores | Aplicado el 2026-12-28: `deploy/nginx/registro-sin-busquedas.md` |
 | HTTPS con certificado vigente y renovación automática | `certbot certificates` |
 | Correo de la plataforma configurado y probado | Consola → Integraciones → probar |
 | Integraciones con claves reales solo en producción; en staging, modo simulado | Consola y Configuración de cada empresa |
